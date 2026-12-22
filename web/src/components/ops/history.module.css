@@ -1,0 +1,50 @@
+/* The page of the downloads of history: a card per source, a bar per product, a strip of years. */
+.sources { display: grid; gap: 20px; }
+.source { display: grid; gap: 4px; padding: 22px 26px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
+.source h3 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+.source > p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+.product { display: grid; gap: 8px; min-width: 0; padding-top: 18px; margin-top: 14px; border-top: 1px solid var(--line); }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; }
+.head h4 { margin: 0; font-size: 15px; font-weight: 600; }
+.head span { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.head b { color: var(--fg); font-weight: 600; }
+
+.does { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 13.5px; }
+.does::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.does[data-does='working']::before { background: var(--emerald); }
+.does[data-does='turn']::before, .does[data-does='provider']::before, .does[data-does='retry']::before { background: var(--amber); }
+.does[data-stuck]::before { background: var(--rose); }
+.does strong { color: var(--rose); font-weight: 600; }
+.facts { margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.error { margin: 0; padding: 6px 10px; font-size: 13px; color: var(--rose); background: var(--bad-wash); border-radius: var(--radius-s); overflow-wrap: anywhere; }
+.command { font: 11.5px var(--mono); color: var(--dim); overflow-wrap: anywhere; }
+
+/* the four kinds of a part, the same in the bar, the strip and the legend */
+[data-kind='here'] { background: var(--accent); }
+[data-kind='missing'] { background: color-mix(in srgb, var(--state-warning) 42%, var(--panel)); }
+[data-kind='open'] { background: repeating-linear-gradient(135deg, var(--accent) 0 1.5px, var(--accent-wash) 1.5px 5px); }
+[data-kind='empty'] { background: var(--line-strong); }
+
+.bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--chip); }
+.bar b { min-width: 2px; flex-basis: 0; }
+
+.strip { min-width: 0; }
+.years { display: flex; gap: 2px; height: 30px; cursor: crosshair; touch-action: pan-y; border-radius: 3px; }
+.years:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.years i { display: flex; flex-direction: column; flex: 1 1 0; min-width: 0; border-radius: 2px; overflow: hidden; }
+.years b { flex-basis: 0; min-height: 1px; }
+.years i[data-lit] { box-shadow: 0 0 0 1.5px var(--fg); }
+.told { display: flex; justify-content: space-between; gap: 12px; min-height: 20px; margin-top: 4px; font-size: 12.5px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.told span:nth-child(2) { color: var(--muted); text-align: center; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0 0 16px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.legend li { display: inline-flex; align-items: center; gap: 7px; }
+.legend b { width: 14px; height: 14px; border-radius: 3px; }
+.stuck { color: var(--rose); }
+.lead { margin-bottom: 14px; }
+.foot { margin-top: 18px; }
+@media (max-width: 560px) {
+  .source { padding: 18px 16px 20px; }
+  .years { gap: 1px; }
+}

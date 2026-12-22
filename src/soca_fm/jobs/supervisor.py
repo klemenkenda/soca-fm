@@ -24,7 +24,7 @@ from . import common as C
 from .alerts import Alerts
 from .machine import Machine
 from .pull_backup import period
-from .services import BROKEN, Service, lanes, services
+from .services import slug, BROKEN, Service, lanes, services
 
 TICK_S = 15
 PLAN_MIN = 30
@@ -41,10 +41,6 @@ TAKE_OVER = 1.5  # atena collects a feed sentinel has no values of for this many
 BLIND = 4  # asked so often (~8 minutes) without learning what sentinel has: all feeds
 DB_EVERY_S, DB_FAILS = 60, 3  # the database is asked once a minute; three silent minutes are a problem
 log = logging.getLogger("soca_fm.jobs")
-
-
-def slug(cmd: str) -> str:
-    return "dl_" + "".join(c if c.isalnum() else "_" for c in cmd.replace("--", ""))[:80].strip("_")
 
 
 # ------------------------------------------------------------------ judging

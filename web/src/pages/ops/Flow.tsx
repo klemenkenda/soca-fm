@@ -1,5 +1,6 @@
 // For operators: where the records are, from the sources to what a user may see, as a flow diagram.
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
 import { EVERY, useOpsFlow } from '../../api/queries';
 import { colourOf, FAMILIES, familyOf, type Family } from '../../components/catalogue/fields';
@@ -160,7 +161,9 @@ export function OpsFlow() {
                               {s.source}
                               <span className={css.sub}>{nameOf(`domain:${s.domain}`)}</span>
                             </td>
-                            <td>{nameOf(`step:${s.step}`)}</td>
+                            <td>
+                              {s.step === 'downloading' ? <Link to="/ops/history">{nameOf(`step:${s.step}`)}</Link> : nameOf(`step:${s.step}`)}
+                            </td>
                             <td className={css.num}>
                               {s.parts_planned ? `${full(s.parts_done)} / ${full(s.parts_planned)}` : ''}
                             </td>

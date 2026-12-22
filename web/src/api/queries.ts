@@ -75,7 +75,7 @@ export type StatusPart = Schemas['StatusPart'];
 export type State = StatusPart['state'];
 
 /** How often the pages of operations ask again (milliseconds); the pages say it beside their tabs. */
-export const EVERY = { status: 30_000, jobs: 30_000, machines: 30_000, ingest: 30_000, flow: 300_000 } as const;
+export const EVERY = { status: 30_000, jobs: 30_000, machines: 30_000, ingest: 30_000, flow: 300_000, history: 60_000 } as const;
 
 /** Every part of the system, every live feed and every source, each with its state. */
 export function useStatus(enabled = true) {
@@ -313,6 +313,17 @@ export function useOpsIngest() {
     queryKey: ['ops-ingest'],
     queryFn: () => unwrap(api.GET('/api/v1/ops/ingest', { params: { query: { limit: 30 } } })),
     refetchInterval: EVERY.ingest,
+  });
+}
+
+export type HistoryDownload = Schemas['HistoryDownload'];
+
+/** The downloads of history: the parts are counted every half hour, what each one does now every minute. */
+export function useOpsHistory() {
+  return useQuery({
+    queryKey: ['ops-history'],
+    queryFn: () => unwrap(api.GET('/api/v1/ops/history')),
+    refetchInterval: EVERY.history,
   });
 }
 

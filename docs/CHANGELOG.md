@@ -4,11 +4,19 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-22: A dashboard of the buoy Vida, D-134 (code)
+## 2026-12-22: A dashboard of the buoy Vida, D-135 (code)
 
 - New dashboard The sea off Piran: the buoy Vida (`buoy-vida`, restricted as its source): a drawing of the sea at the buoy with each value where it is measured and its age, the current by depth and hour, the year of the sea beside the years since 2008, surface against bottom with the oxygen, the roses of wind and waves, the highest waves. A new kind of widget, `buoy`, with these six views.
 - Left out, and said so on the page: currents at 20 to 22 m, high waves without wind, air values that cannot be.
 - To deploy: pull, `jobs restart api` (the new kind of widget), web build, `python -m soca_fm.api.dashboards sync`. The long views need the daily values since 2008 (`python -m soca_fm.store.maintenance aggregates`).
+
+## 2026-12-22: Operations: how the download of history goes, and what is missing (code)
+
+- New tab History (`/ops/history`, `GET /api/v1/ops/history`): the unfinished sources on top, a bar per product and a strip of years with what is here, missing, not closed yet and what the provider does not have; below them the ones whose progress nobody can count, and the finished ones. The table of downloads has moved there from Jobs and logs.
+- A download that only waits is told from one that works: why, behind which one, until when. From the notes that the downloads write already (`report_waiting`); `child.py` is as it was.
+- `jobs/plan.py` writes the parts by year into `plan.json` under `detail`; what the supervisor decides by (`commands`) is unchanged.
+- Seen on the way: a download is started again only while closed parts are missing, so the current year of the finished ones stays as of the day it was fetched (18 to 22 December). The page says so; it is not changed.
+- To deploy: pull (the supervisor reloads itself, the parts by year come with its next count, within 30 minutes), `jobs restart api`, web build.
 
 ## 2026-12-22: The Austrian gauges in the web application (code)
 

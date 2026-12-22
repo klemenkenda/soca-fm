@@ -1,19 +1,19 @@
-// For operators: the jobs the scheduler runs on this machine, their downloads, and a job's log.
+// For operators: the jobs the scheduler runs on this machine, and a job's log.
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
 import { EVERY, useOpsJobs, useOpsLog } from '../../api/queries';
 import ops from '../../components/ops/ops.module.css';
 import { LogTail, OpsTabs } from '../../components/ops/parts';
 import { Answer, Stale } from '../../components/states';
 import { Value } from '../../components/Value';
-import { formatAge, formatNumber, formatTime } from '../../format';
+import { formatAge, formatTime } from '../../format';
 import css from '../page.module.css';
 
 interface Service { title?: string; group?: string; kind?: string; every?: number; critical?: boolean }
 interface Job { state?: string; health?: string; last_ok?: number | null; last_write?: number | null; fails?: number }
 interface Problem { level?: string; title?: string; text?: string; since?: number; job?: string }
-interface Download { job?: string; state?: string; lane?: string; plan?: { done?: number; total?: number } | null; next?: number | null; last_error?: string }
 
 /** The supervisor writes its record every minute; three minutes without it is a problem itself. */
 const RECORD_STALE_S = 180;
@@ -37,8 +37,6 @@ export function OpsJobs() {
           const names = Object.keys(services).sort(
             (a, b) => (services[a]!.group ?? '').localeCompare(services[b]!.group ?? '') || a.localeCompare(b),
           );
-          const downloads = Object.entries((data.downloads ?? {}) as Record<string, Download>);
-          const complete = downloads.filter(([, d]) => d.state === 'complete');
           return (
             <>
               {data.age_s != null && data.age_s > RECORD_STALE_S && <Stale ageS={data.age_s} />}
@@ -137,57 +135,15 @@ export function OpsJobs() {
                 </div>
               </section>
 
-              <section className={css.section}>
-                <h2>{t('ops.downloads')}</h2>
-                <Downloads items={downloads.filter(([, d]) => d.state !== 'complete')} />
-                {complete.length > 0 && (
-                  <details className={ops.rest}>
-                    <summary>{t('ops.complete', { count: complete.length })}</summary>
-                    <Downloads items={complete} />
-                  </details>
-                )}
-              </section>
+              <p className={css.section}>
+                {t('ops.history.moved')}
+                <Link to="/ops/history">{t('ops.tabs.history')}</Link>
+              </p>
             </>
           );
         }}
       </Answer>
 
     </>
-  );
-}
-
-function Downloads({ items }: { items: [string, Download][] }) {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language;
-  if (items.length === 0) return <p className={css.hint}>{t('ops.noDownloads')}</p>;
-  const waits = items.some(([, d]) => d.next);
-  return (
-    <div className={css.scroll}>
-      <table className={`${css.table} ${ops.table}`}>
-        <thead>
-          <tr>
-            <th>{t('ops.command')}</th>
-            <th>{t('ops.state')}</th>
-            <th className={css.num}>{t('ops.progress')}</th>
-            {waits && <th>{t('ops.next')}</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {items.map(([command, download]) => (
-            <tr key={command}>
-              <td>
-                <span className={css.key}>{command}</span>
-                {download.last_error && <span className={css.sub}>{download.last_error}</span>}
-              </td>
-              <td className={ops.short}>{download.state ? t(`ops.states.${download.state}`, { defaultValue: download.state }) : ''}</td>
-              <td className={css.num}>
-                {download.plan?.total ? `${formatNumber(Math.floor((100 * (download.plan.done ?? 0)) / download.plan.total), lang)} %` : ''}
-              </td>
-              {waits && <td className={ops.short}>{download.next ? formatTime(download.next * 1000, lang) : ''}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }

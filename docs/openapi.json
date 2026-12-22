@@ -5676,6 +5676,350 @@
         "title": "HeatCalendarWidget",
         "type": "object"
       },
+      "HistoryDownload": {
+        "additionalProperties": false,
+        "description": "One command of the download queues. Times are seconds since 1970 (UTC).",
+        "properties": {
+          "activity": {
+            "anyOf": [
+              {
+                "enum": [
+                  "working",
+                  "turn",
+                  "provider",
+                  "silent",
+                  "queued",
+                  "retry",
+                  "by_hand",
+                  "paused",
+                  "idle"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What an unfinished one does now. `turn`: waits for another job of the same provider; `provider`: the provider does not answer; `silent`: runs, but has written nothing for two hours; `retry`: tries again at `until`.",
+            "title": "Activity"
+          },
+          "behind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The job it waits for.",
+            "title": "Behind"
+          },
+          "command": {
+            "title": "Command",
+            "type": "string"
+          },
+          "ends_from": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it would end at the quicker of the two speeds.",
+            "title": "Ends From"
+          },
+          "ends_to": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "And at the slower one. Both only of a download that works now.",
+            "title": "Ends To"
+          },
+          "failed": {
+            "description": "Its last run ended with an error.",
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "group": {
+            "description": "`finished`: nothing is missing. `unknown`: the scheduler holds it for finished, but what it consists of is known to the provider alone.",
+            "enum": [
+              "unfinished",
+              "finished",
+              "unknown"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "job": {
+            "description": "The name of its job, for its log.",
+            "title": "Job",
+            "type": "string"
+          },
+          "lane": {
+            "description": "Its queue: one command of a queue runs at a time.",
+            "title": "Lane",
+            "type": "string"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_part": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a part came last.",
+            "title": "Last Part"
+          },
+          "last_run": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When its last run ended.",
+            "title": "Last Run"
+          },
+          "parts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoryParts"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: not known how many there are."
+          },
+          "per_hour_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Parts per hour over the last 24 hours of this run, hours without an answer included.",
+            "title": "Per Hour Day"
+          },
+          "per_hour_lately": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same over the last 3 hours.",
+            "title": "Per Hour Lately"
+          },
+          "plan_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why its parts could not be counted.",
+            "title": "Plan Error"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Since when it waits.",
+            "title": "Since"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "stuck": {
+            "description": "It got no further in its last three attempts, or is silent.",
+            "title": "Stuck",
+            "type": "boolean"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it tries again.",
+            "title": "Until"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it waits, in the words of the download.",
+            "title": "Why"
+          },
+          "years": {
+            "description": "From the first planned year to the last; empty: no part has a date.",
+            "items": {
+              "$ref": "#/components/schemas/HistoryYear"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "command",
+          "source",
+          "job",
+          "lane",
+          "group",
+          "stuck",
+          "failed",
+          "years"
+        ],
+        "title": "HistoryDownload",
+        "type": "object"
+      },
+      "HistoryParts": {
+        "additionalProperties": false,
+        "description": "Parts of a download (a station and a year, a month of a grid). total = here + missing + open + empty.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the oldest file of `open_here` was written: what the provider added since is not in it.",
+            "title": "As Of"
+          },
+          "empty": {
+            "description": "Asked for; the provider had nothing.",
+            "title": "Empty",
+            "type": "integer"
+          },
+          "here": {
+            "description": "Their files are here.",
+            "title": "Here",
+            "type": "integer"
+          },
+          "missing": {
+            "description": "Still to download.",
+            "title": "Missing",
+            "type": "integer"
+          },
+          "open": {
+            "description": "Not here, and not closed at the provider yet (the current year): not missing.",
+            "title": "Open",
+            "type": "integer"
+          },
+          "open_here": {
+            "description": "Of those here, the ones the provider may still add to (the current year).",
+            "title": "Open Here",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "undated": {
+            "description": "Of all, those that belong to no year: they are not in `years`.",
+            "title": "Undated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "here",
+          "missing",
+          "open",
+          "empty",
+          "undated",
+          "open_here"
+        ],
+        "title": "HistoryParts",
+        "type": "object"
+      },
+      "HistoryYear": {
+        "additionalProperties": false,
+        "description": "The parts that reach into a year; one of several years is counted in each of them.",
+        "properties": {
+          "empty": {
+            "title": "Empty",
+            "type": "integer"
+          },
+          "here": {
+            "title": "Here",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "open": {
+            "title": "Open",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "total",
+          "here",
+          "missing",
+          "open",
+          "empty"
+        ],
+        "title": "HistoryYear",
+        "type": "object"
+      },
       "Indicator": {
         "additionalProperties": false,
         "properties": {
@@ -8350,6 +8694,54 @@
           "facts"
         ],
         "title": "OpsFlow",
+        "type": "object"
+      },
+      "OpsHistory": {
+        "additionalProperties": false,
+        "description": "The downloads of history. What is missing here are parts that were not downloaded, not gaps inside\nthe files that are here.",
+        "properties": {
+          "age_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds since the supervisor last wrote; null: never.",
+            "title": "Age S"
+          },
+          "downloads": {
+            "description": "In the order of the queues.",
+            "items": {
+              "$ref": "#/components/schemas/HistoryDownload"
+            },
+            "title": "Downloads",
+            "type": "array"
+          },
+          "now": {
+            "title": "Now",
+            "type": "number"
+          },
+          "planned_at": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the parts were last counted (every 30 minutes).",
+            "title": "Planned At"
+          }
+        },
+        "required": [
+          "now",
+          "downloads"
+        ],
+        "title": "OpsHistory",
         "type": "object"
       },
       "OpsIngest": {
@@ -19887,6 +20279,78 @@
           }
         },
         "summary": "Where the records are, from the sources to the pages",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/ops/history": {
+      "get": {
+        "description": "Every one-off download with its parts, by year: here, missing, still open at the provider, or nothing\nthere; what it does now, why it waits and when it would end. The parts are counted every 30 minutes\n(`planned_at`). Gaps inside the files that are here are not looked for.",
+        "operationId": "history_api_v1_ops_history_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "How the downloads of history go, and what is missing",
         "tags": [
           "ops"
         ]
