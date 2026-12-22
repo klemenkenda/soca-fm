@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: A warning before the numbers of a table run out (code)
+
+- The scheduler asks once an hour how far every counter of ids is, against the largest number of its column: a warning from 70 %, critical from 90 %, in Operations and on the system page. When the counters may not be read, it says so.
+- Migration 0025: the application role may read the counters (read only). Deploy: migrate, then restart the scheduler and the API; the web needs a build for the texts.
+
 ## 2026-12-22: The registry no longer runs out of numbers
 
 - The numbers of quantities, sources and forecast models (`smallint`, at most 32,767) were used up without need: each sync wrote every row with `INSERT … ON CONFLICT`, which takes a new number also when nothing changes. The highest number of a quantity was 14,090 for 133 quantities, rising by 133 at each of some 48 syncs a day: at that pace the registry would have stopped around 25 December, the sources a week later.
