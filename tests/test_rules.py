@@ -449,10 +449,10 @@ class Store:
         self.conn = schema.connect(autocommit=True)
         self.ids: dict[str, int] = {}
         c = self.conn
-        for name in ("arso_live", "radioaktivnost", "sensor_community"):
+        for name in ("arso_live", "radioaktivnost", "sensor_community", "goriva"):
             c.execute("INSERT INTO source (name, title, domain) VALUES (%s, %s, 'x')", [name, name])
         for q in quantities.read():
-            if q["code"] in ("pm2_5", "dose_rate", "discharge", "water_level", "air_temperature"):
+            if q["code"] in ("pm2_5", "dose_rate", "discharge", "water_level", "air_temperature", "fuel_price"):
                 c.execute(
                     "INSERT INTO quantity (code, name_en, unit, valid_min, valid_max) VALUES (%s, %s, %s, %s, %s)",
                     [q["code"], q["name_en"], q["unit"], float(q["valid_min"]), float(q["valid_max"])],
@@ -1084,6 +1084,18 @@ def test_a_series_in_another_unit_is_not_held_to_the_quantitys_range(store):
     store.put("t:celsius", [(0, 275.0)])
     store.run(1)
     assert [a["subject"] for a in store.alerts("r.code = 'range'")] == [f"series:{store.ids['t:celsius']}"]
+
+
+def test_a_fuel_price_of_0_001_is_no_price_and_not_out_of_range(store):
+    store.series("fuel:placeholder", "goriva", "fuel_price")
+    store.series("fuel:typo", "goriva", "fuel_price")
+    store.put("fuel:placeholder", [(0, 0.001)])  # a fuel the station does not sell (D-111)
+    store.put("fuel:typo", [(0, 1020.0)])
+    store.run(1)
+    assert [a["subject"] for a in store.alerts("r.code = 'range'")] == [f"series:{store.ids['fuel:typo']}"]
+    store.put("fuel:typo", [(60, 0.001)])  # the newest is no value: the alert ends for want of values
+    store.run(24 * 60 * 5)
+    assert all(a["state"] == "closed" for a in store.alerts("r.code = 'range'"))
 
 
 def test_a_hazard_alert_is_also_an_event_with_its_start_and_end(store):

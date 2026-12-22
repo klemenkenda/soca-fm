@@ -1809,6 +1809,14 @@ Plan 16 had a job that computes indicators and writes them as series. Those that
 
 The days above the PM10 limit use the hours of ARSO's feed and of the EEA's archive together, unchecked values included, so the number is not the official one; the definition says so.
 
+## D-111: A fuel price of 0.001 is no price, and not out of range (2026-12-22)
+
+**Context.** The stations of goriva.si (SHELL most of all) send a price of 0.001 EUR/L for a fuel they do not sell. It lies below the range of `fuel_price` (0.3 to 5), so the rule `range` held about 30 series at once as faulty sensors, alert by alert, while the value says only that there is no price. The raw data and the charts already treat it as an error, hidden when read ("Semantic layer", plan 15).
+
+**Decision.** A placeholder of a source is no value: the rule `range` does not judge it (`PLACEHOLDERS` in `rules/engine.py`, for now `goriva`: 0.001). An open alert whose newest value is a placeholder ends for want of values, as one whose value is masked. Typos (1020 for 1.020) are still out of range and still alerted.
+
+**Consequences.** No migration, no rules sync: `jobs restart rules`. The open alerts on 0.001 end at the rule's next passes. The raw files and stored values stay as they are.
+
 ## D-117: ARSO's air quality is asked for by the hour, the seven days only to fill (2026-12-22)
 
 **Context.** `arso_live` asked for ARSO's 7-day hourly air quality file (1.2 MB) every six hours. More than 99 % of each answer was stored already, and the data in the portal was up to six hours behind ARSO, so the rule `stale` opened alerts on NOx, NO₂ and CO at stations that were fine, before each next download. Asking for the same file every hour would have been 29 MB a day of what we have. The owner: no redundant downloads, in general.
