@@ -73,7 +73,7 @@ def test_the_scheduled_command_and_spec():
 
 def test_names_on_disk_stay_and_every_request_waits_its_turn(raw, caplog):
     days = {n.split(".")[0] for n in LISTED if re.fullmatch(r"[a-z_]+_\d{8}\.parquet", n)}
-    assert days and {n.rsplit("_", 1)[0] for n in days} == set(A.FEEDS) - {"aq_latest"}   # aq_latest: new (D-117)
+    assert days and {n.rsplit("_", 1)[0] for n in days} == set(A.FEEDS) - {"aq_latest", "wells"}   # new since (D-117, D-118)
     caplog.set_level(logging.INFO, logger="soca_fm.ingest")
     p = poller("2026-12-19 10:30:12", hydro(120))
     assert p.run(["hydro"], once=True) == {"hydro": 1}
@@ -101,11 +101,11 @@ def test_a_restart_does_not_ask_arso_again_before_a_feed_is_due(raw, monkeypatch
         p.poll(list(A.FEEDS), p.load_state(), due_only=True)
         return p.session.asked
 
-    assert one_round() == ["aq_latest", "aq", "aq_daily", "meteo", "hydro"]   # aq once at the start: what was missed
+    assert one_round() == ["aq_latest", "aq", "aq_daily", "meteo", "hydro", "wells"]   # aq once at the start: what was missed
     clock["t"] += pd.Timedelta(minutes=5)
     assert one_round() == []                                   # a new process five minutes later: nothing is due
     clock["t"] += pd.Timedelta(minutes=26)
-    assert one_round() == ["meteo", "hydro"]                   # the 30-minute feeds; air quality waits an hour
+    assert one_round() == ["meteo", "hydro", "wells"]                   # the 30-minute feeds; air quality waits an hour
 
 
 def test_metadata(raw):
@@ -185,3 +185,45 @@ def test_an_answer_that_has_not_changed_is_not_downloaded_again(raw):
     assert p.poll_feed("aq_latest", state) == 0                # 304: nothing parsed, nothing kept
     assert p.session.sent == [None, p.versions["aq_latest"]]
     assert len(list((raw / "files" / "aq_latest").rglob("*.xml.gz"))) == 1
+
+
+MAP = """<map name="m"><area shape="circle" alt="Kle\u010de (0541)-Ljubljansko polje&#10;x" href="a.html" />
+<area shape="circle" coords="1, 2, 10" alt="Kozarje (0300)-Ljubljansko barje&#10;Temperatura podzemne vode 12.2 st.C &#10;Globina do podzemne vode 421 cm &#10;&#10; 21.12.2026 ob 07:00" href="pod31_t_30.html" />
+<area shape="circle" alt="Lj-Mercator (De-2/05)-Ljubljansko polje &#10;Trenutno ni podatkov &#10;&#10; .. ob :" href="pod03_t_30.html" />
+<area shape="circle" alt="Lajb-Mo\u0161enik&#10;Temperatura podzemne vode 7.0 st.C &#10;Vodostaj na izvirih 67 cm &#10;&#10; 22.12.2026 ob 01:00" href="pod88_t_30.html" />
+<area shape="circle" alt="Nova (N-1/27)-Polje&#10;Globina do podzemne vode 100 cm &#10; 22.12.2026 ob 01:00" href="pod99_t_30.html" /></map>"""
+
+
+def test_the_map_of_the_wells(caplog):
+    df, meta = A.parse_wells(MAP)
+    got = df.set_index("series_id")["value"].to_dict()
+    assert got == {"arso:hydro:ground:90040:gw_level_rel_surface_cm:live": -421.0,      # a depth: below the surface
+                   "arso:hydro:ground:90040:water_temp_c:live": 12.2}
+    assert set(df["timestamp"]) == {pd.Timestamp("2026-12-21 06:00", tz="UTC")}            # the page is in CET
+    assert "N-1/27" in caplog.text                                                          # a new well is told, not lost silently
+    level = next(m for m in meta if "level" in m.series_id).record()
+    assert level["station_id"] == "90040" and level["kind"] == "ground"
+    assert semantics.lookup("arso_live", level, semantics.rows())["quantity_code"] == "groundwater_level_rel_surface"
+    with pytest.raises(ValueError):
+        A.parse_wells("<html>sorry</html>")                                                # not "no wells"
+
+
+def test_every_well_of_the_map_has_a_code_of_its_own():
+    codes = [w["sifra"] for w in A.well_codes().values()]
+    assert len(codes) == len(set(codes)) and len(codes) > 65
+
+
+def test_an_unchanged_answer_counts_as_having_the_data(raw):
+    class Same(Arso):
+        def get(self, url, **kw):
+            r = super().get(url, **kw)
+            r.headers = {"ETag": "v1"}
+            r.status_code = 304 if kw["headers"].get("If-None-Match") == "v1" else 200
+            return r
+    p = poller("2026-12-22T00:10", hydro(100))
+    p.session = Same(hydro(100))
+    state = {"feeds": {}}
+    p.poll_feed("hydro", state)
+    p.now = lambda: pd.Timestamp("2026-12-22T00:40", tz="UTC")
+    assert p.poll_feed("hydro", state) == 0
+    assert state["feeds"]["hydro"]["got"] == pd.Timestamp("2026-12-22T00:40", tz="UTC").timestamp()

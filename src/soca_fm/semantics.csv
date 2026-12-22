@@ -32,6 +32,7 @@ arso_live,tw,Sea water temperature (coastal station),water temperature,sea_tempe
 arso_live,water_temp_c,Water temperature,water temperature,water_temperature,°C,surface water,yes,measured,-1,35,
 arso_live,discharge_m3s,River discharge,discharge,discharge,m3/s,surface water,yes,measured,0,6000,
 arso_live,water_level_cm,Water level above gauge zero,water level,water_level,cm,surface water,yes,measured,-1000,3000,
+arso_live,gw_level_rel_surface_cm,Groundwater level relative to the ground surface,groundwater level,groundwater_level_rel_surface,cm,ground water,yes,measured,-20000,1000,newest reading on ARSO's map of the wells; negative = below the surface
 arso_live,pm10,PM10 particulate matter,mass concentration,pm10,µg/m3,air,yes,measured,-5,2000,small negatives are instrument noise near zero
 arso_live,pm2.5,PM2.5 particulate matter,mass concentration,pm2_5,µg/m3,air,yes,measured,-5,1500,small negatives are instrument noise near zero
 arso_live,no2,Nitrogen dioxide (NO₂),mass concentration,no2,µg/m3,air,yes,measured,-5,2000,small negatives are instrument noise near zero
