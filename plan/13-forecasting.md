@@ -2,6 +2,8 @@
 
 **Phase 3.** Depends on 04–07; forecast alerts need 11.
 
+**Done, 2026-12-22 (the owner):** all six acceptance checks are met, and a model that does worse than naive is flagged and warns of nothing (step 14, D-124). Moved to the backlog, `PLAN.md` §7a: traffic, event scores by the hour, the catchments abroad, providers' forecasts as scored models, ECMWF's rain after day 4 and river levels for the wells. Dropped: MSTL. The 24 issue times in a row are in plan 20.
+
 **State, 2026-12-22, groundwater:** forecast every day for seven days at the wells with an hourly page (`groundwater_mix`, D-121): an LSTM, a small network and trees of each well, better than both published models on the same wells and years. Not done: ECMWF's rain after day 4, river levels beside the wells.
 
 **State, 2026-12-21, rain:** ICON was tried on 2024 to 2026 and is not collected (D-105). The rain the net learns from (ERA5-Land, too little on the wettest days) comes before a better forecast of it. `arso_live` stores ARSO's running total of rain, for the stations' rain as an input.
@@ -43,7 +45,7 @@ For a defined set of targets the twin produces probabilistic forecasts on a sche
 | Rivers | discharge and level at ARSO gauges with high-water thresholds | 1 h | 72 h | ECMWF precipitation and temperature at catchment points; upstream gauges as past covariates |
 | Air | PM10, PM2.5, NO₂, O₃ at ARSO stations | 1 h | 72 h | ECMWF wind, temperature, boundary-layer proxy; calendar |
 | Power | national load, generation by type (ELES) | 1 h | 168 h | temperature, calendar |
-| Traffic | flow at NAP counters on motorways | 1 h | 48 h | calendar |
+| Traffic (in the backlog, 2026-12-22) | flow at NAP counters on motorways | 1 h | 48 h | calendar |
 | Sea | level and temperature at Koper | 1 h | 72 h | – |
 
 Keep the list in `src/soca_fm/forecast/targets.yaml` (quantity, selector, step, horizon, context length, covariates, schedule). A target group is enabled only when its series have at least the context length of recent data in the store.
@@ -68,9 +70,9 @@ Keep the list in `src/soca_fm/forecast/targets.yaml` (quantity, selector, step, 
        def predict(self, ctx: Context, horizon: int, quantiles: list[float]) -> QuantileForecast: ...
    ```
    `QuantileForecast`: array `[series, horizon, quantile]` plus the index.
-6. Baselines (CPU, always on): persistence; seasonal naive (same hour yesterday / last week); `statsforecast` AutoETS and MSTL for load and traffic. Quantiles from empirical residuals by horizon where the method gives none. Extra `models = ["statsforecast"]`.
+6. Baselines (CPU, always on): persistence; seasonal naive (same hour yesterday / last week); `statsforecast` AutoETS and MSTL for load and traffic. Quantiles from empirical residuals by horizon where the method gives none. Extra `models = ["statsforecast"]`. *(ETS was tried in the back-tests, D-082. MSTL is dropped by the owner, 2026-12-22.)*
 7. `Chronos2Forecaster`: zero-shot, batch on the sentinel GPU in `fp16`, batch size chosen so peak allocation stays under 9 GB (check `torch.cuda.max_memory_allocated`, D-013). *Read the installed `chronos-forecasting` version's documentation for the current covariate interface before coding; do not rely on memory of the API.* CPU fallback for small batches when the GPU is busy.
-8. Provider forecasts as models too: register ECMWF (already loaded), and when obtained ARSO's hydrological forecasts and CAMS, as `model` rows so they are scored on the same footing ("benchmark to beat").
+8. Provider forecasts as models too: register ECMWF (already loaded), and when obtained ARSO's hydrological forecasts and CAMS, as `model` rows so they are scored on the same footing ("benchmark to beat"). *(In the backlog, 2026-12-22.)*
 9. A model is added by one file and one line in `targets.yaml`; nothing else changes.
 
 ## D. Runs, storage, scoring
@@ -80,8 +82,9 @@ Keep the list in `src/soca_fm/forecast/targets.yaml` (quantity, selector, step, 
 12. **Never overwrite or delete issued forecasts.** Retention: keep all quantiles for 1 year, medians and 10/90 forever (a compression policy plus a yearly prune job). *(The owner's rule of 2026-12-21, D-057, replaces this: whole for 90 days, then the median at 1, 3, 6, 12, 24, 48 and 72 h for good; a daily job thins.)*
 13. Scoring job (daily): for every forecast whose valid time has passed, join with observations and write to `forecast_score(model_id, series_id, issue_date, lead_bucket, target_group, n, n_all, mae, rmse, pinball_avg, coverage_80, crps_approx, mae_ref, pinball_ref)` (migration 0013). A model is scored on the cells for which the reference gave a forecast too; `mae_ref` and `pinball_ref` are the reference on those cells (D-057). Lead buckets: 1–6 h, 7–24 h, 25–48 h, 49–72 h, beyond.
 14. Skill is always shown **relative to seasonal naive** (skill score = 1 − metric / metric_naive; the ratio per series, joined by the geometric mean) per target group, model and lead bucket, on a rolling 30 and 365 days. For rivers persistence is the stronger of the two naive forecasts (D-057): a model enabled for a group must beat both. A model worse than naive on the rolling window is flagged, and its forecast-based warnings are switched off automatically for that group.
+    *Done 2026-12-22 (D-124): on 30 days of live scores, all lead times together, once there are seven days of them.*
 15. Back-test: `python -m soca_fm.forecast backtest --group … --start … --end … --every 24h` runs the same code for past issue times and writes files (`data/forecast/backtest/<group>/<period>/`): the forecasts, the same score table, the skill table. Nothing goes into the database (D-057). Required before a model goes live for a group. Rolling origin, no tuning on the test period (PROPOSAL §6).
-16. Events matter more than averages: add an event-based score for hazard targets: for each threshold rule, hit rate, false-alarm ratio and lead time of "probability of exceedance ≥ p within the horizon", for p in a grid, over the back-test. This table is the evidence for part E.
+16. Events matter more than averages: add an event-based score for hazard targets: for each threshold rule, hit rate, false-alarm ratio and lead time of "probability of exceedance ≥ p within the horizon", for p in a grid, over the back-test. This table is the evidence for part E. *(Done by the day, D-104; by the hour it is in the backlog.)*
 
 ## E. Forecast-based warnings
 

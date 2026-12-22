@@ -1929,3 +1929,15 @@ wells with an hourly page that were in the archive the models learned from (at m
 The owner: 5 seconds for the whole country beside 30 seconds for one town "is just wrong kpi". Plan 14 had it so because the country's standard zones were to be read from `exposure_static`. Type 1 computes them instead (D-098), since it also gives roads, ages and the list of facilities, which that table does not hold.
 
 **Decision.** One municipality under 30 s, the whole country under 2 minutes, which is also what the page tells the user. Measured on sentinel with the 100-year flood zone: Celje 2.3 s, the country 85 s. Results for the country are not computed in advance.
+
+## D-124: A forecast that does worse than naive is flagged and warns of nothing (2026-12-22)
+
+Plan 13, step 14; `forecast/serve.py` (`worse_than_reference`), `rules/engine.py`. The owner asked for it and closed plan 13 with it.
+
+- **What is compared.** The live forecasts of the model shown for a group against the reference, seasonal naive, over the last 30 days of issue, all lead times together: the mean absolute error per series, the ratios joined by the geometric mean.
+- **Worse means below zero, after at least seven days with scores.** With fewer days nothing is said: one odd day must not silence the warnings of floods.
+- **What happens.** Open warnings of the group end (`closed_reason` "forecast worse than naive", with the skill in `live_skill`) and none opens. The forecast itself is still made, shown and scored, and the page Operations marks the group as needing attention, reason `worse`. When the skill is above zero again, warnings open again by themselves.
+- **For the whole group**, as the plan says. A single series that did badly in the back-tests was left out already (the rule's `least`, D-093).
+- **Against seasonal naive, not persistence.** In calm weeks persistence is hard to beat on rivers, and a flood after them is what the warnings are for.
+
+On the first day of scores no group is below zero: rivers +0.88, power +0.70, air +0.44, sea +0.01. The first day on which a group can be flagged is about 28 December.

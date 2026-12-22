@@ -65,6 +65,26 @@ def skill(conn: Conn, access: Access, group: str, model: str) -> list[Row]:
     return _rows(conn, query, {"group": group, "model": model})
 
 
+def live_skill(conn: Conn, shown: dict[str, str], since: dt.date, days: int) -> dict[str, float]:
+    """{group: skill of the live forecasts of its shown model against the reference} over the days of issue from
+    ``since`` on, all lead times together: 1 minus the geometric mean of the errors' ratio over the series.
+    Groups with scores of fewer than ``days`` days are left out. For the system itself: no access check."""
+    query = """
+        WITH g AS (SELECT * FROM unnest(%(groups)s::text[], %(models)s::text[]) AS x(name, model)),
+        f AS (SELECT g.name, f.series_id, f.issue_date, f.n, f.mae, f.mae_ref
+              FROM g JOIN model m ON m.name = g.model
+              JOIN forecast_score f ON f.model_id = m.model_id AND f.target_group = g.name
+              WHERE f.origin = 'live' AND f.n > 0 AND f.issue_date >= %(since)s),
+        s AS (SELECT name, series_id, sum(mae * n) AS err, sum(mae_ref * n) AS ref FROM f GROUP BY 1, 2)
+        SELECT name, 1 - exp(avg(ln(err / ref))) AS skill FROM s
+        WHERE err > 0 AND ref > 0
+          AND name IN (SELECT name FROM f GROUP BY name HAVING count(DISTINCT issue_date) >= %(days)s)
+        GROUP BY name
+    """
+    values = {"groups": list(shown), "models": list(shown.values()), "since": since, "days": days}
+    return {r["name"]: float(r["skill"]) for r in _rows(conn, query, values)}
+
+
 def typical_error(conn: Conn, access: Access, group: str, model: str) -> list[Row]:
     """Per quantity and lead time how far off the median forecast was in the back-tests, in the quantity's unit:
     the RMSE of every series, and of these the median, so that half of the places are better."""
