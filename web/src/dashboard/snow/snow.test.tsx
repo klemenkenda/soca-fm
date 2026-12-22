@@ -1,11 +1,13 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 
 import i18n from '../../i18n';
 import { choose, dateAt, KEYS, meanOf, Snow, winterSlot, type Record3 } from './data';
 import { All, Ranking, SameDay, Winter } from './Pictures';
-import { Scene } from './Scene';
+import { rankOf, Scene } from './Scene';
+import { daylight, NOTHING, reach, weatherAround, weatherOf } from './weather';
 
 // Invented: three winters. The second has the most snow, on two days alike; the last is not over.
 const START = Date.UTC(2000, 7, 1);
@@ -25,7 +27,11 @@ const raw = {
 } as unknown as Record3;
 const snow = new Snow(raw);
 
-const show = (what: ReactElement) => render(<MemoryRouter>{what}</MemoryRouter>);
+const show = (what: ReactElement, live = new Date().toISOString()) => {
+  const client = new QueryClient();
+  client.setQueryData(['snow-live'], { latest: { ts: live, value: -4 } });
+  return render(<QueryClientProvider client={client}><MemoryRouter>{what}</MemoryRouter></QueryClientProvider>);
+};
 
 beforeEach(async () => {
   await i18n.changeLanguage('en');
@@ -50,12 +56,20 @@ describe('the snow at Kredarica', () => {
   it('says the date of the last value, and goes to the deepest snow', () => {
     show(<Scene snow={snow} />);
     expect(screen.getByRole('heading', { name: '16 December 2002' })).toBeInTheDocument();
-    expect(screen.getByText(/The last value we have is of 16 December 2002. That is not today/)).toBeInTheDocument();
+    expect(screen.getByText(/The last value we have is of 16 December 2002. That is [\d,]+ days ago/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Deepest snow, 5 Apr 2002 \(500 cm\)/ }));
-    expect(screen.getByText('500 cm')).toBeInTheDocument();
+    // on the card and at the pole
+    expect(screen.getAllByText('500 cm')).toHaveLength(2);
     expect(screen.getByText(/60 cm of new snow/)).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('slider'), { key: 'PageDown' });
     expect(screen.getByRole('slider')).toHaveAttribute('aria-valuetext', '5 April 2001: 100 cm of snow');
+  });
+  it('says since when the station is silent, and nothing while it reports', () => {
+    const { unmount } = show(<Scene snow={snow} />);
+    expect(screen.queryByText(/missing from ARSO/)).toBeNull();
+    unmount();
+    show(<Scene snow={snow} />, '2002-12-18T20:40:00Z');
+    expect(screen.getByText(/have been missing from ARSO's feed since 18 December 2002 at 21:40/)).toBeInTheDocument();
   });
   it('says so where nothing is known, and does not call a bare place 0 cm', () => {
     show(<Scene snow={snow} />);
@@ -63,6 +77,33 @@ describe('the snow at Kredarica', () => {
     expect(screen.getByText('No depth is known for this day.')).toBeInTheDocument();
     act(() => choose(index(2001, 9, 1)));
     expect(screen.getByText('no snow cover')).toBeInTheDocument();
+  });
+  it('says in words where a depth stands among the other years', () => {
+    const others = Array.from({ length: 71 }, (_, i) => i);
+    expect([3, 10, 35, 55, 70].map((v) => rankOf(v, others))).toEqual(['muchLess', 'less', 'about', 'more', 'muchMore']);
+    // a summer without snow in any year is nothing out of the ordinary
+    expect(rankOf(0, others.map(() => 0))).toBe('about');
+  });
+  it('draws snowfall, sun and thaw only from what was measured', () => {
+    const day = index(2002, 12, 1); // the first day of a cover of 55 cm, without new snow
+    const on = (part: number, v: number) => { const m: (number | null)[][] = [[], [], []]; m[part]![day] = v; return { sunshine: m[0]!, cloud: m[1]!, warmest: m[2]! }; };
+    const of = (i: number, m = NOTHING) => weatherOf(snow, m, [], i);
+    expect(of(day)).toMatchObject({ depth: 55, falling: 0, thaw: 0, middle: 0 });
+    expect(of(index(2002, 4, 5)).falling).toBeGreaterThan(0.9);
+    // sunshine first, then cloud, and without both no sunny day
+    expect(of(day, on(0, 9)).sun).toBe(1);
+    expect(of(day, on(1, 100)).sun).toBe(0);
+    expect(of(day).sun).toBeLessThan(0.5);
+    // the snow got less on 7 April 2002: it thaws only if it was above zero
+    const less = index(2002, 4, 7);
+    const warm = (v: number) => ({ ...NOTHING, warmest: Object.assign([], { [less]: v }) as number[] });
+    expect([of(less, warm(4)).thaw, of(less, warm(-4)).thaw, of(less).thaw]).toEqual([1, 0, 0]);
+    // paused it is the day itself, at speed the mean of the days around
+    expect(reach(null)).toEqual([0, 0]);
+    expect(weatherAround(snow, NOTHING, [], less, ...reach(null))).toEqual(of(less));
+    const [near, far] = reach(120);
+    expect(weatherAround(snow, NOTHING, [], less, near, far).depth).toBeGreaterThan(of(less).depth);
+    expect([daylight(new Date(Date.UTC(2002, 5, 21))), daylight(new Date(Date.UTC(2002, 11, 21)))].map(Math.round)).toEqual([16, 8]);
   });
   it('ranks only winters that are over', () => {
     show(<Ranking snow={snow} />);

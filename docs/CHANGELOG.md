@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Kredarica: the real hut, with snow, sun and what is usual, D-149 (code)
+
+- The scene of `/dashboards/kredarica` is a photograph of the hut (Bojan Marušič, CC0) in which the snow stands as deep as measured, on the ground, the mountain and the roof. Snowfall, clouds, sun and thaw follow the measurements of the day and blend from one day to the next.
+- The pole to 7 m carries the depth of the day, the middle of all years, the range of 8 in 10 years, and a word such as "less than usual".
+- The page says when the last value is four or more days old, and since when the station's live values are missing.
+- To deploy: pull, web build.
+
 ## 2026-12-22: The 16-bit numbers are on the list for the hardening (plan)
 
 - Plan 20 has a new item, by the owner's decision: the numbers of sources, quantities and forecast models go from 16 to 32 bits, with the columns concerned, their sizes and how to do it. Until then numbers are only spent on what is new (#282) and a check warns in time (#297).

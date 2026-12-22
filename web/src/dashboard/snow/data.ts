@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { api, unwrap, type Schemas } from '../../api/client';
-import { choice, Days, slotOf } from '../through/days';
+import { choice, DAY, Days, slotOf } from '../through/days';
 
 export type Record3 = Schemas['SeriesDays'];
 const KEY = 'arso:meteo:daily:1890:';
@@ -19,6 +19,19 @@ export function useSnow() {
     queryFn: async () => new Snow(await unwrap(api.GET('/api/v1/series/days', { params: { query: { key: [...KEYS] } } }))),
     staleTime: 600_000,
   });
+}
+
+const LIVE = 'arso:obs:KREDA-ICA:t';
+/** The time of the last live temperature, if the station has been silent for more than a day; null if it reports. */
+export function useSilentSince(now: number): string | null {
+  const live = useQuery({
+    queryKey: ['snow-live'],
+    queryFn: () => unwrap(api.GET('/api/v1/series/by-key', { params: { query: { key: LIVE } } })),
+    staleTime: 600_000,
+    retry: false,
+  });
+  const ts = live.data?.latest?.ts;
+  return ts && now - Date.parse(ts) > DAY ? ts : null;
 }
 
 export interface Winter {
