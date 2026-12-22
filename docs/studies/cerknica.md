@@ -42,7 +42,7 @@ comes on top. Rain is that of E-OBS (non-commercial licence); its day may reach 
 
 ## Limits
 
-- Whether the zero of the gauge was the same since 1954 is not checked. Until it is, use the history from 2017.
+- The zero of the gauge: see the addition below. A move of both gauges at once would not show there.
 - The area in summer is what the level implies; no satellite here confirms it.
 - The threshold for water was chosen among six on the same dates; the mean error was 68 to 86 ha with any of them.
 - The terrain model held (Copernicus, 30 m) was not tried; the outlines come from the satellite scenes.
@@ -54,3 +54,17 @@ comes on top. Rain is that of E-OBS (non-commercial licence); its day may reach 
 3. Today's outline on the map from the level at which each pixel floods; below 250 cm only as "scattered water".
 4. A check on every clear Sentinel-2 pass, one or two scenes a month in winter; a warning if curve and scene part.
 5. A forecast to 5 days with ECMWF's rain, first run beside "as today"; shown only if it wins with real forecasts.
+
+## Addition of the same day: newer levels, the zero, a new fit
+
+- **Levels of 2025 to 16 November 2026 are not public.** ARSO's validated archive ended at 2024-12-31 when read on
+  18 December 2026, and its recent pages reach back 30 days. The gap stays.
+- **The gauge has not moved, as far as two gauges can show.** At high water Dolenje and Gorenje Jezero (5670) stand in one
+  lake. Their readings differ by 162 to 169 cm in every five years since 1950 (level 340 to 430 cm) and by 165 cm in
+  November and December 2026. The zeros ARSO publishes (545.556 and 547.25 m) differ by 169 cm.
+- **The new fit is still too low for December 2026.** With the four scenes of that month in the fit, each left out in turn,
+  the satellites see 29, 132, 227 and 144 ha more than the curve. It would take a level 15 cm higher; in other years 7 at most.
+- **Not the cause:** the threshold for water (five tried, all too low) and ground left wet by a falling lake (in earlier years
+  a falling lake lay below the curve, not above). The cause is not known. All four scenes are of one emptying.
+- **An honest range:** between 230 and 400 cm, 9 of 10 errors on unseen years lie between -237 and +181 ha. Three of the
+  four December scenes are inside it, that of 10 December (+249 by the first fit) is not.
