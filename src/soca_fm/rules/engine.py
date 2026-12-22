@@ -537,10 +537,14 @@ SELECT l.series_id, l.ts, l.value, s.key, s.entity_id, e.name AS place, q.name_e
    AND (a.alert_id IS NOT NULL OR (l.ts > %(now)s - %(max_age)s AND {_NOT_PLACEHOLDER} AND (l.value < {_LO} OR l.value > {_HI})))
 """
 )
-_SILENT = "l.ts <= %(now)s - greatest(%(least)s, %(k)s * coalesce(s.period, interval '0'))"
+_OWN_H = "(s.meta->>'silent_after_h')::float8"
+_SILENT = (
+    "l.ts <= %(now)s - greatest(%(least)s, %(k)s * coalesce(s.period, interval '0'), "
+    f"coalesce({_OWN_H}, 0) * interval '1 hour')"
+)
 _STALE = (
-    """
-SELECT l.series_id, l.ts, s.period, s.key, s.entity_id, e.name AS place, q.name_en AS quantity_name,
+    f"""
+SELECT l.series_id, l.ts, s.period, {_OWN_H} AS own_h, s.key, s.entity_id, e.name AS place, q.name_en AS quantity_name,
        so.name AS source, a.alert_id
 """
     + _SELECT
@@ -774,7 +778,7 @@ def _stale(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool
             # it became "the source" when the silent series became this many: the time of that one
             need = int(max(SOURCE_LEAST, -(-SOURCE_SHARE * live // 1)))
             limits = sorted(
-                pd.Timestamp(r["ts"]).tz_convert("UTC") + evaluate.stale_limit(rule, r["period"])
+                pd.Timestamp(r["ts"]).tz_convert("UTC") + evaluate.stale_limit(rule, r["period"], r["own_h"])
                 for r in rows
                 if r["source"] == name and now - pd.Timestamp(r["ts"]).tz_convert("UTC") <= evaluate.FORGET
             )
@@ -794,7 +798,7 @@ def _stale(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool
             continue
         subject = f"series:{r['series_id']}"
         ts = pd.Timestamp(r["ts"]).tz_convert("UTC")
-        s = evaluate.stale(ts, evaluate.stale_limit(rule, r["period"]), now)
+        s = evaluate.stale(ts, evaluate.stale_limit(rule, r["period"], r["own_h"]), now)
         row = open_.get((rule.rule_id or 0, subject))
         if alerts.worth_a_look(row, s, now):
             title = f"{r['place'] or r['key']}: {r['quantity_name'] or 'series'}: {rule.label_en}"

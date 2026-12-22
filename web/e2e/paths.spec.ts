@@ -416,12 +416,15 @@ test('forecasts of groundwater: where the water rises, how deep it is and will b
   await serveApi(page, table);
   await page.goto('/forecasts?group=groundwater');
   const map = page.getByRole('region', { name: 'Where the water will rise and fall' });
-  await expect(map).toContainText('higher at 1 wells and lower at 1; at 1 the change is under 5 cm');
+  await expect(map).toContainText('On 28 Dec the water is expected higher than now at 1 wells and lower at 1; at 1 the change is under 5 cm');
   const row = page.getByRole('row', { name: /Skakovci/ });
   await expect(row).toContainText('287 cm');
   await expect(row).toContainText('252 cm');
   await expect(row).toContainText('35 cm higher');
   await expect(row).toContainText('± 7.4 cm');
+  // the group is called Groundwater, and its one quantity is not named again in full
+  await expect(page.getByRole('button', { name: /Groundwater$/ })).toBeVisible();
+  await expect(page.locator('main')).not.toContainText(/relative to the/i);
   await expect(page.getByRole('row', { name: /Brezovica/ })).toContainText('no change');
   // a value a day is a line, not seven dots
   expect(await row.locator('path[data-forecast]').getAttribute('d')).toMatch(/^M[^M]*(L[^M]*){6}$/);

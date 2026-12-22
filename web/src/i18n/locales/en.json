@@ -1503,8 +1503,8 @@
   },
   "wells": {
     "title": "Where the water will rise and fall",
-    "counts": "In seven days the water is expected higher at {{rise}} wells and lower at {{fall}}; at {{steady}} the change is under {{cm}} cm.",
-    "mapLabel": "Map of the wells by the change expected in seven days",
+    "counts": "On {{day}} the water is expected higher than now at {{rise}} wells and lower at {{fall}}; at {{steady}} the change is under {{cm}} cm.",
+    "mapLabel": "Map of the wells by the change expected",
     "order": "Order",
     "orders": {
       "place": "By name",
@@ -1512,7 +1512,7 @@
       "fall": "Falling most first"
     },
     "now": "Depth now",
-    "in7days": "In 7 days",
+    "expected": "Expected",
     "water": "Water",
     "above": "{{value}} above the surface",
     "same": "no change",

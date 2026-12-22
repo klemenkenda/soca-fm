@@ -196,7 +196,7 @@ function GroupSeries({ group, daily }: { group: string; daily: boolean }) {
                         <tr key={s.series_id}>
                           <td>
                             <Link to={`/series/${s.series_id}`}>{s.place ?? seriesLabel(s, nameOf(s.quantity))}</Link>
-                            {s.place && <span className={page.sub}>{seriesLabel(s, nameOf(s.quantity))}</span>}
+                            {s.place && !isDepth(s) && <span className={page.sub}>{seriesLabel(s, nameOf(s.quantity))}</span>}
                           </td>
                           <td className={css.curveCell}>
                             {curveOf.has(s.series_id) && (

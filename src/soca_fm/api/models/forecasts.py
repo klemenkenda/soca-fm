@@ -81,7 +81,9 @@ class ForecastGroup(StatusPart):
     model: str = Field(description="The model shown.")
     models: list[str]
     reference: str
-    step_s: float = Field(description="The time between two values. From a day on, a value is the mean of the step before it.")
+    step_s: float = Field(
+        description="The time between two values. From a day on, a value is the mean of the step before it."
+    )
     horizon_s: float = Field(description="How far ahead it reaches.")
     skill: list[ForecastSkill]
     errors: list[ForecastError] = Field(description="How far off the forecasts usually were, in real units.")

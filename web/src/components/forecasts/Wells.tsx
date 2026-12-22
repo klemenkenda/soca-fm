@@ -12,7 +12,8 @@ import css from './wells.module.css';
 
 export type Order = 'place' | 'rise' | 'fall';
 
-export const isDepth = (s: ForecastSeriesItem) => s.quantity === 'groundwater_level_rel_surface';
+export const DEPTH = 'groundwater_level_rel_surface';
+export const isDepth = (s: ForecastSeriesItem) => s.quantity === DEPTH;
 
 /** How much higher the water is expected at the end of the forecast than at the newest reading; below 0: lower. */
 export const change = (s: ForecastSeriesItem) => (s.last == null || s.measured == null ? null : s.last - s.measured);
@@ -22,6 +23,13 @@ export function inOrder(wells: ForecastSeriesItem[], order: Exclude<Order, 'plac
   // those without a change stay at the end either way
   const by = (s: ForecastSeriesItem) => (change(s) == null ? Infinity : sign * change(s)!);
   return [...wells].sort((a, b) => (by(a) < by(b) ? -1 : by(a) > by(b) ? 1 : 0));
+}
+
+/** The last day a forecast speaks of, "27 Dec": its mean is labelled by the end of the day, in UTC. */
+export function lastDay(last_at: string | null | undefined, lang: string): string {
+  if (!last_at) return '';
+  const locale = lang === 'sl' ? 'sl-SI' : 'en-GB';
+  return new Date(Date.parse(last_at) - 43_200_000).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
 /** Steps of the change in cm: what is within the first one either way counts as no change. */
@@ -79,7 +87,7 @@ export function DepthPairs({ well }: { well: ForecastSeriesItem }) {
       <dd title={well.measured_at ? formatTime(well.measured_at, i18n.language) : undefined}>
         {depth(well.measured, well.unit)}
       </dd>
-      <dt>{t('wells.in7days')}</dt>
+      <dt>{well.last_at ? lastDay(well.last_at, i18n.language) : t('wells.expected')}</dt>
       <dd>{depth(well.last, well.unit)}</dd>
       <dt>{t('wells.water')}</dt>
       <dd>
@@ -126,6 +134,7 @@ export function Wells({ wells }: { wells: ForecastSeriesItem[] }) {
           fall: formatNumber(count('fall', 'fallMuch'), lang),
           steady: formatNumber(count('steady'), lang),
           cm: STEADY,
+          day: lastDay(known.map((w) => w.last_at ?? '').sort().at(-1), lang),
         })}
       </p>
       <SloveniaMap base={base.data} stations={stations} label={t('wells.mapLabel')} />

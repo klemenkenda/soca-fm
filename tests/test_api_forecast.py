@@ -223,7 +223,9 @@ def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts
             now = dt.datetime(2026, 12, 16, at, 20, tzinfo=dt.UTC)
             (r,) = by_group.series(conn, Access.system(), "air", "persistence", [PM10], now)[1]
             assert (r["highest"], r["highest_at"] and r["highest_at"].astimezone(dt.UTC).hour) == said
-            assert (r["last"], r["last_at"] and r["last_at"].astimezone(dt.UTC).hour) == ((21.0, 9) if at < 12 else (None, None))
+            assert (r["last"], r["last_at"] and r["last_at"].astimezone(dt.UTC).hour) == (
+                (21.0, 9) if at < 12 else (None, None)
+            )
     good = row["accuracy"]
     assert (good["n"], good["first"], good["last"]) == (
         60,

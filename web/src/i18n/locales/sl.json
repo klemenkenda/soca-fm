@@ -1567,8 +1567,8 @@
   },
   "wells": {
     "title": "Kje se bo voda dvignila in kje znižala",
-    "counts": "Čez sedem dni bo gladina predvidoma višja v toliko vrtinah: {{rise}}, nižja v toliko: {{fall}}; sprememba pod {{cm}} cm: {{steady}}.",
-    "mapLabel": "Zemljevid vrtin po spremembi, pričakovani v sedmih dneh",
+    "counts": "{{day}} bo gladina predvidoma višja kot zdaj v toliko vrtinah: {{rise}}, nižja v toliko: {{fall}}; sprememba pod {{cm}} cm: {{steady}}.",
+    "mapLabel": "Zemljevid vrtin po pričakovani spremembi",
     "order": "Vrstni red",
     "orders": {
       "place": "Po imenu",
@@ -1576,7 +1576,7 @@
       "fall": "Najprej največji upad"
     },
     "now": "Globina zdaj",
-    "in7days": "Čez 7 dni",
+    "expected": "Pričakovano",
     "water": "Voda",
     "above": "{{value}} nad površjem",
     "same": "brez spremembe",

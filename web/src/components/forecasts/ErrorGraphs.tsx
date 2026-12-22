@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuantities, type ForecastGroup } from '../../api/queries';
 import { formatNumber, formatUnit, plainCode } from '../../format';
 import css from './errors.module.css';
+import { DEPTH } from './Wells';
 
 type Errors = ForecastGroup['errors'];
 
@@ -94,7 +95,8 @@ export function ErrorGraphs({ errors, daily }: { errors: Errors; daily: boolean 
   if (errors.length === 0) return null;
   const key = (e: Errors[number]) => `${e.quantity} ${e.unit}`;
   const nameOf = (code: string | null | undefined) =>
-    code ? (quantities.data?.get(code)?.name ?? plainCode(code)) : t('forecasts.accuracy');
+    // of the wells there is one quantity, with a long name: the page already says that it is groundwater
+    code === DEPTH ? t('forecasts.group.groundwater') : code ? (quantities.data?.get(code)?.name ?? plainCode(code)) : t('forecasts.accuracy');
   const kinds = [...new Set(errors.map(key))].map((k) => errors.filter((e) => key(e) === k));
   const leads = [...new Set(errors.map((e) => e.lead_bucket))].sort((a, b) => a - b);
   return (

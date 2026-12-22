@@ -142,6 +142,12 @@ sentinel at `92e9574`: API restarted, `public` made, web built. `/dashboards/pub
 - `meteoalarm` also runs on atena; `pull_backup` takes over the changes sentinel missed.
 - After the pull on sentinel: `jobs restart arso_live` and `jobs restart api`, then pull on atena. Until sentinel's next poll of the air (every 6 hours) atena collects the two air feeds once, because their age is not known yet.
 
+## 2026-12-22: Plan 11, false data warnings of wells and of the national charging totals (code)
+
+- Asked by the owner. 23 wells report once a day, and the rule `stale` called them silent after 6 hours: 46 warnings every afternoon. The live series of a well now carry `meta.silent_after_h` = 36, which the rule respects; for all others nothing changes.
+- The valid range of `charging_points` reaches 20,000 (was 1,000): the totals of the country (4,561) are no longer called impossible, by the rule `range` or by a chart. It holds for single sites too.
+- To deploy: pull, `python -m soca_fm.registry sync`, `jobs restart rules`. No migration.
+
 ## 2026-12-22: Plan 13, groundwater on the Forecasts page, and errors that can be read (code)
 
 - Asked by the owner. Groundwater (its forecasts are PR #219): a map of where the water rises and falls in seven days, and per well the depth now, in seven days and the change; it can be ordered by the change. The mean of a day is drawn in the middle of the day.

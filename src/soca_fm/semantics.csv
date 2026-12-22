@@ -86,7 +86,7 @@ nap,freeFlowSpeed,Free-flow speed,speed,vehicle_speed,km/h,traffic,yes,derived,0
 nap,numberOfVacantSpaces,Vacant parking spaces,count,vacant_spaces,count,traffic,yes,measured,0,10000,
 nap,numberOfVehicles,Parked trucks,count,parked_vehicles,count,traffic,yes,measured,0,10000,
 nap,occupancy,Parking occupancy,occupancy,parking_occupancy,%,traffic,yes,measured,0,100,
-nap,charging_points_*,EV charging points ({variable}),count,charging_points,count,traffic,yes,measured,0,1000,
+nap,charging_points_*,EV charging points ({variable}),count,charging_points,count,traffic,yes,measured,0,20000,
 nap,active_*,Active traffic events ({variable}),count,active_traffic_events,count,traffic,yes,measured,0,1000,
 traffic,vsa_vozila_pldp,Average daily traffic (all vehicles),traffic volume,daily_traffic,vehicles/day,traffic,yes,measured,0,200000,
 traffic,osebna_vozila,Average daily traffic: passenger cars,traffic volume,daily_traffic,vehicles/day,traffic,yes,measured,0,200000,

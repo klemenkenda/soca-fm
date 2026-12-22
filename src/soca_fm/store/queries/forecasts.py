@@ -109,9 +109,7 @@ FIRST_DAY = (1, 7)  # the lead buckets of the first 24 hours
 LATER_DAYS = (73,)  # that of the days 4 to 7, for a group that says a value a day
 
 
-def accuracy(
-    conn: Conn, access: Access, group: str, model: str, leads: tuple[int, ...] = FIRST_DAY
-) -> dict[int, Row]:
+def accuracy(conn: Conn, access: Access, group: str, model: str, leads: tuple[int, ...] = FIRST_DAY) -> dict[int, Row]:
     """Per series how good the model was in the back-tests over these lead times: the first 24 hours of a forecast."""
     query = f"""
         SELECT x.*, 1 - x.mae / nullif(x.mae_ref, 0) AS skill,
