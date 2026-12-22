@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Scenarios: water is blue, people are orange (code)
+
+- The flood zone is blue and the residents orange; before it was a violet zone over blue municipalities. Totals have icons and colours, municipalities a bar of their residents, facilities the colour of their type; two results stand side by side with the difference also in per cent.
+- To deploy: pull and web build.
+
 ## 2026-12-22: Alerts in cards, incidents in the colour of their kind (code)
 
 - ARSO's warnings, what the forecasts expect, our own alerts and the incidents of the day each have a card with its title; the credits of one no longer stand between two others. Fires, crashes, closures and earthquakes have the colours of every page, earthquakes by magnitude.

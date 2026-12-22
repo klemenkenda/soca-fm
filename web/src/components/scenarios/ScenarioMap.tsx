@@ -128,7 +128,7 @@ export default function ScenarioMap({
     const m = map.current;
     if (!m || !zone) return;
     // not in blue as elsewhere: the residents are
-    const tiles = floodTiles(zone, m.getContainer(), dark, { tint: 'var(--cat-7)', fill: 0.6 });
+    const tiles = floodTiles(zone, m.getContainer(), dark, { tint: 'var(--cat-1)', fill: 0.6 });
     tiles.on('loading', () => setFailed(false));
     tiles.on('tileerror', () => setFailed(true));
     tiles.addTo(m);

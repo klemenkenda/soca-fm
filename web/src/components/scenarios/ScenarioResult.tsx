@@ -1,5 +1,5 @@
 // What a finished run says: the totals, always with their limits, then the map, the municipalities and the facilities.
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -15,7 +15,8 @@ import {
 import { formatNumber, formatTime, plainCode } from '../../format';
 import page from '../../pages/page.module.css';
 import { Attribution } from '../Attribution';
-import { sequential } from '../overview/geo';
+import { lookOf } from '../map/entityKinds';
+import { PEOPLE, sequential } from '../overview/geo';
 import { Answer, Failed, Loading } from '../states';
 import type { Facility, Shape } from './ScenarioMap';
 import { Total } from './Total';
@@ -52,13 +53,27 @@ export function Limits({ summary }: { summary: Summary }) {
   );
 }
 
+/** The look of a total: its colour and icon. */
+const LOOKS: Record<string, [string, string]> = {
+  people_in_area: ['var(--cat-2)', 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.500a3.2 3.2 0 0 1 0 6M18 14.500c2.2.8 3.5 2.8 3.5 5.5'],
+  people_65_plus_in_area: ['var(--cat-5)', 'M11 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM11 9.500c-2.5 0-3.5 1.7-3.5 4V22M11 9.500c1.8 0 2.7 1 3.2 2.500l2.8 1.500M12 14v8M18.5 12.500V22'],
+  buildings_in_area: ['var(--cat-7)', 'M4 21V8l7-4v17M11 21V10h9v11M2.5 21h19M7 11v.1M7 15v.1M15 14h1.500M15 17.500h1.5'],
+  assets_in_area: ['var(--accent)', 'M12 3 4 6v6c0 4.5 3.3 7.5 8 9 4.7-1.5 8-4.5 8-9V6ZM12 8.500v7M8.5 12h7'],
+  road_km_in_area: ['var(--field-other)', 'M7 21 10 3M17 21 14 3M12 5v2.500M12 11v2.500M12 17v2.5'],
+};
+
 export function Totals({ summary }: { summary: Summary }) {
   const { i18n } = useTranslation();
   const types = useScenarioTypes(i18n.language);
   return (
     <dl className={css.tiles}>
       {summary.headline.map((x) => (
-        <div key={x.indicator}>
+        <div key={x.indicator} style={{ '--tone': LOOKS[x.indicator]?.[0] ?? 'var(--field-other)' } as CSSProperties}>
+          {LOOKS[x.indicator] && (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={LOOKS[x.indicator]![1]} />
+            </svg>
+          )}
           <dt>{types.data?.indicators.get(x.indicator)?.name ?? plainCode(x.indicator)}</dt>
           <dd>
             <Total total={x} />
@@ -117,7 +132,8 @@ function Details({ results }: { results: ScenarioResults }) {
       places.flatMap((p) => (p.values.get('people_in_area')?.value ? [p.values.get('people_in_area')!.value!] : [])),
     [places],
   );
-  const classes = useMemo(() => sequential(people), [people]);
+  const most = Math.max(0, ...people);
+  const classes = useMemo(() => sequential(people, PEOPLE), [people]);
   const areas = useMemo(
     () =>
       new Map(
@@ -234,7 +250,14 @@ function Details({ results }: { results: ScenarioResults }) {
                     </td>
                     {COLUMNS.map((c) => (
                       <td key={c} className={page.num}>
-                        {told(p.values.get(c) ?? { value: 0 }, types.data?.indicators.get(c)?.unit ?? '', lang, t)}
+                        {c === 'people_in_area' && most > 0 && (
+                          <span className={css.bar} aria-hidden="true">
+                            <span style={{ width: `${(100 * (p.values.get(c)?.value ?? 0)) / most}%` }} />
+                          </span>
+                        )}
+                        <span className={c === 'people_in_area' ? css.beside : undefined}>
+                          {told(p.values.get(c) ?? { value: 0 }, types.data?.indicators.get(c)?.unit ?? '', lang, t)}
+                        </span>
                       </td>
                     ))}
                   </tr>
@@ -265,7 +288,14 @@ function Details({ results }: { results: ScenarioResults }) {
                     <td>
                       <Link to={`/entities/${r.entity_id}`}>{r.entity}</Link>
                     </td>
-                    <td>{typeOf(r)}</td>
+                    <td>
+                      <span
+                        className={css.typeDot}
+                        style={{ background: lookOf(String(r.attrs.type ?? '')).colour }}
+                        aria-hidden="true"
+                      />
+                      {typeOf(r)}
+                    </td>
                     <td>{r.attrs.inside === false ? t('scenario.near') : t('scenario.inside')}</td>
                   </tr>
                 ))}
