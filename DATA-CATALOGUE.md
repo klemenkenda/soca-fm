@@ -114,6 +114,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 | **ARSO climatological network** | `arso_meteo --dataset daily` | ~1,100 stations (main, climatological, precipitation): Tmean/max/min, precipitation, snow depth / new snow, sunshine, cloud, RH, pressure, wind | **daily, 1948→** | – | T/P | ✅ |
 | ARSO monthly climate | `arso_meteo --dataset monthly` | monthly aggregates | 1948→ | – | P | ✅ |
 | **ARSO live observations** | `arso_live --feeds meteo` | ~92 stations, latest observation; rain both of the station's own interval (`rr_val`) and as a running total since 06 or 18 UTC (`tp_12h_acc`, the one to use for amounts) | 30 min snapshot | – | T/P | ✅ |
+| **Weather stations in southern Austria** (GeoSphere Austria, D-131) | `geosphere` (live), `geosphere history` | 51 automatic stations south of 47.1° N (upper Drava and Mura, Gail, Karawanks): temperature, precipitation, humidity, pressure, mean wind, gust, global radiation, snow depth; ~374 series, live and past values in the same series | **10 min**, a few minutes behind. Archive checked by the provider, 1992→ (most stations from 1993–2006); by default taken from 2021, `--start 1992-06-01` for all of it | – (CC BY 4.0) | T/P | ✅ seen live 2026-12-22; one archive month downloaded as a test |
 | **DARS bora wind 2014** (IJS crawl) | `atena --what bundle2014` | wind speed at 6 bora stations on the H4/A1 (km/h); raw: 40,453 ARSO radar images, every 10 min | ~5 min, 2014-01 → 2014-10 | ssh to atena | P | 🧪 D-026 |
 | **ERA5-Land** (Open-Meteo) | `open_meteo --api archive --models era5_land` | T, RH, dew point, precipitation, snow, pressure, cloud, wind, radiation, ET₀, soil temperature and moisture | hourly, 1950→, ~5-day lag, ~0.1° | – (non-commercial) | P, pretraining corpus | ✅ |
 | **ERA5** (Open-Meteo) | `open_meteo --api archive --models era5` | as above at 0.25°, 1940→ | hourly | – | P | ✅ |
@@ -306,6 +307,7 @@ Checked 2026-12-19 against the page that states each licence. The source of trut
 
 - **CC BY 4.0**:
   - ARSO: monitoring data listed on OPSI as "Priznanje avtorstva", attribution "Vir: ARSO". The ARSO pages themselves state no licence.
+  - GeoSphere Austria (`geosphere`), "Datenquelle: GeoSphere Austria - https://data.hub.geosphere.at".
   - Protezione Civile FVG (`pc_fvg`), "Fonte: Protezione Civile della Regione Friuli Venezia Giulia"; its terms forbid bulk downloads.
   - SURS/SiStat, police accidents ("Vir: Policija RS"), DRSI traffic counts and the holiday list, all on OPSI.
   - EEA air quality, Eurostat, the EU Weekly Oil Bulletin.

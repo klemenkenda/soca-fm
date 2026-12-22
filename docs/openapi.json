@@ -6375,6 +6375,21 @@
             "description": "The highest level of the alerts open on the series.",
             "title": "Alert Level"
           },
+          "country": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Two letters, of a place known to be abroad.",
+            "examples": [
+              "AT"
+            ],
+            "title": "Country"
+          },
           "entity_id": {
             "title": "Entity Id",
             "type": "integer"
@@ -19151,7 +19166,7 @@
     },
     "/api/v1/latest": {
       "get": {
-        "description": "One item per entity that measures the quantity: its newest value, when it was measured, how\nold that is, and the level of an open alert. Where an entity has several series of the quantity,\nthe official one is taken, else the freshest.",
+        "description": "One item per entity that measures the quantity: its newest value, when it was measured, how\nold that is, and the level of an open alert. Where an entity has several series of the quantity,\nthe official one is taken, else the freshest. `country` is set for places abroad: leave them out\nof anything said about Slovenia.",
         "operationId": "latest_api_v1_latest_get",
         "parameters": [
           {

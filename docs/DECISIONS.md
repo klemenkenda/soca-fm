@@ -515,7 +515,6 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
 - `store.read.read_series` and `resolution_for` take `access` (changing D-032, which left the check to the caller): a series the caller may not see gives no rows, as an unknown id does. The check is on the series' row in the registry, so it holds for the lake too. `store` types it against a protocol of its own and imports nothing from `auth`.
 - Whoever adds a table that holds accounts, secrets or grants adds it to `store/grants.py` `PRIVATE`.
 
-
 ## D-034: The API: what the first version of `/api/v1` is and where it differs from plan 08 (2026-12-20)
 
 **Context.** Plan 08 names the stack (FastAPI, sync handlers over `soca_fm.store`, an in-process cache, Caddy in front) and the endpoints. This is what was built first (steps A, B, C and E for the registry and the values) and what was decided on the way. Logging in is plan 17; the API was built beside it against an agreed interface.
@@ -1859,7 +1858,6 @@ The hourly record of ARSO's wells was read once, on 18 December. ARSO's pages ho
 
 **What it costs**: about 175 requests a day more to ARSO, of the 1,500 the archives may use.
 
-
 ## D-119: A citizen PM sensor in fog or at the top of its range is no measurement, and late days are judged too (2026-12-22)
 
 Sostro's citizen sensor (11115, an SDS011) read PM10 of 675 to 1,304 ug/m3 from 17 to 20 December, at humidity
@@ -2042,6 +2040,17 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 **What ELES corrected.** Before the rule was live (15:29 local time) ELES had replaced the zeros: 1,690 MW at 12:45 UTC, Krško at 700. The alarm was therefore seen in a dry run and a replay on the values as first published, not in the live table. The corrected values keep a smaller step in the same quarter of an hour, Elektro Ljubljana from 585 to 436 MW and all distribution networks from 1,449 to 1,166, and these two warnings are open. Whether the grid or the report made it is not known.
 
 **Known limits.** `least` is 100 MW for all, too much for a small network: of shifts of -50 % at Elektro Celje 48 % are found, of -30 % none. Smaller and slow changes are for the expected bands. The values themselves are not masked: charts and forecasts still read them.
+
+## D-131: Austrian weather stations: the checked archive and the live feed are one series (2026-12-22)
+
+**Context.** Rain and snow in Carinthia and Styria reach Slovenia as the flow of the Drava and the Mura, and ARSO's stations end at the border. GeoSphere Austria gives its automatic stations through an open API (CC BY 4.0): new connector `geosphere`.
+
+- **What.** 51 stations south of 47.1° N and east of 12.9° E, eight quantities, every 10 minutes. The live data set holds three months, the climate archive goes back to 1992.
+- **One series.** The two data sets number the stations differently. They were paired by position and three days of every pair compared: temperature and gusts equal in every value, rain within 0.1 mm, pressure equal; humidity differs by at most 1 %, snow by up to 3 cm, radiation by up to 6 W/m² (12 at Klagenfurt in October, where that month was compared too). So live and past values have one key. A pair is the present site: what the provider measured at an earlier site of the same town is left out.
+- **A month comes from one of them.** It is live until 14 days after its end, then it is taken from the archive once, and the checked values replace the live ones. The live feed never asks for a month that the archive gives. Where the archive has no value, the live one stays.
+- **From 2021 by default**, about 19 million values a year (113 million). All since 1992 would be several times that; whether to take it is for the owner: `geosphere history --start 1992-06-01`.
+- **Requests.** One of about 45 kB every 10 minutes (6.5 MB a day), and for the history two a month of data, at most 180 an hour; the provider allows 240.
+- **Not official** in the sense of the registry: no Slovenian threshold holds for them, so no hazard alert comes from them.
 
 ## D-132: Alerts on values that look wrong are a class of their own (2026-12-22)
 

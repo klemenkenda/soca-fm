@@ -28,6 +28,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     "eea_aq": ("public", "CC BY 4.0 (EEA; coordinates from TOAR-II)"),
     "energy_charts": ("public", "CC BY 4.0"),
     "eurostat": ("public", "CC BY 4.0"),
+    "geosphere": ("public", "CC BY 4.0 for all data that need no login"),
     "gurs_rpe": ("public", "CC BY 4.0, GURS general terms"),
     "census_grid": ("public", "CC BY 4.0, Eurostat's reuse policy"),
     "drsv_hidro": ("public", "CC BY 4.0, stated in the dataset's record on OPSI"),

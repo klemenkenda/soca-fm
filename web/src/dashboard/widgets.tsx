@@ -22,7 +22,7 @@ import { Attribution } from '../components/Attribution';
 import { useEventNames } from '../components/overview/eventNames';
 import { diverging, sequential, WIND } from '../components/overview/geo';
 import overview from '../components/overview/overview.module.css';
-import { QuantityMap, useNewest } from '../components/overview/QuantityMap';
+import { abroad, QuantityMap, useNewest } from '../components/overview/QuantityMap';
 import { Curve, hasNoValue } from '../components/SeriesChart';
 import curve from '../components/SeriesChart.module.css';
 import { Answer, Failed, Forbidden, Loading, NoData } from '../components/states';
@@ -173,7 +173,8 @@ function MapWidget({ widget, quantity }: { widget: Of<'map'>; quantity: string }
 function Ranking({ widget: w, quantity }: { widget: Of<'ranking'>; quantity: string }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const { latest, fresh, name } = useNewest(quantity);
+  const { latest, fresh: everywhere, name } = useNewest(quantity);
+  const fresh = everywhere.filter((s) => !abroad(s)); // the coldest place of Slovenia is not a peak in Austria
   const order = w.order ?? 'highest';
   const all = fresh.map((s) => s.value);
   const low = Math.min(0, ...all);

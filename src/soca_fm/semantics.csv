@@ -406,4 +406,12 @@ pc_fvg,wave_height_mean_m,Mean wave height (buoys off Grado),wave height,wave_he
 pc_fvg,wave_height_max_m,Maximum wave height (buoys off Grado),wave height,wave_height,m,sea,yes,measured,0,25,not validated
 pc_fvg,wave_period_mean_s,Mean wave period (buoys off Grado),wave period,wave_period,s,sea,yes,measured,0,30,not validated
 pc_fvg,wave_dir_mean_deg,Mean wave direction (buoys off Grado),wave direction,wave_direction,°,sea,yes,measured,0,360,not validated
+geosphere,air_temp_c,Air temperature at 2 m,air temperature,air_temperature,°C,air,yes,measured,-50,50,southern Austria; live values unchecked
+geosphere,precipitation_mm,Precipitation (10 min),precipitation,precipitation,mm,air,yes,measured,0,100,sum of the 10 minutes before the time stamp
+geosphere,rh_pct,Relative humidity,relative humidity,relative_humidity,%,air,yes,measured,0,100,
+geosphere,pressure_hpa,Air pressure at station level,air pressure,air_pressure,hPa,air,yes,measured,600,1060,Sonnblick (3109 m) is ~690 hPa
+geosphere,wind_speed_ms,Mean wind speed (10 min),wind speed,wind_speed,m/s,air,yes,measured,0,75,
+geosphere,wind_gust_ms,Wind gust,wind speed,wind_speed,m/s,air,yes,measured,0,90,
+geosphere,global_radiation_wm2,Global solar radiation,irradiance,solar_irradiance,W/m2,air,yes,measured,-20,1600,"live values uncalibrated, up to some W/m2 off the archive"
+geosphere,snow_depth_cm,Snow depth,snow depth,snow_depth,cm,snow,yes,measured,-5,1000,live values can show a few cm of false snow
 *,*,{variable},,,,,,,,,no semantic row yet

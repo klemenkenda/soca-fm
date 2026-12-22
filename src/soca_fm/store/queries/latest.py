@@ -28,6 +28,7 @@ def latest(
 ) -> list[dict[str, Any]]:
     """One row per entity: its newest value of the quantity, from an official series if it has one,
     and the highest level of the alerts open on that series (``alert_level``, None without one).
+    Of two series of the same time the mean goes before the maximum: the wind, not its gust.
     A value whose flag masks is left out; its time stays."""
     where = [
         "s.quantity_id = %(quantity)s",
@@ -46,7 +47,7 @@ def latest(
                                          WHERE a.series_id = t.series_id AND a.state <> 'closed')] AS alert_level
         FROM (
             SELECT DISTINCT ON (e.entity_id)
-                   e.entity_id, e.name, e.type, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
+                   e.entity_id, e.name, e.type, e.attrs->>'country' AS country, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
                    s.series_id, s.source_id, s.unit, s.official, l.ts,
                    CASE WHEN f.masks THEN NULL ELSE l.value END AS value
             FROM series s JOIN series_latest l ON l.series_id = s.series_id
@@ -54,7 +55,7 @@ def latest(
             LEFT JOIN flag f ON f.flag_id = l.flag
             CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
             WHERE {" AND ".join(where)}
-            ORDER BY e.entity_id, s.official DESC, l.ts DESC, s.series_id
+            ORDER BY e.entity_id, s.official DESC, l.ts DESC, s.statistic = 'max', s.series_id
         ) t
         ORDER BY t.entity_id LIMIT %(limit)s
     """
