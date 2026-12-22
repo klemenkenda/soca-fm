@@ -440,6 +440,17 @@
     "chart": "Chart",
     "nearby": "Latest events nearby"
   },
+  "waterToday": {
+    "now": "Area now",
+    "range": "about {{area}} (between {{low}} and {{high}})",
+    "how": "Calculated by us from the level at Dolenje Jezero, not measured.",
+    "summer": "From May to September less certain: the calculation rests on satellite images from October to April, since plants hide the water in summer.",
+    "old": "Not known: the newest level is from {{age}}.",
+    "none": "Not known at this level, or the gauge gives none.",
+    "gap": "No area from January 2025 to 16 November 2026: ARSO has not published those levels.",
+    "largest": "Largest extent",
+    "largestBy": "{{area}} seen from space (contains modified Copernicus Sentinel data 2018–2026)"
+  },
   "entityMap": {
     "supplyHint": "Assumed: the nearest substation of the distribution company, not data of the operator.",
     "title": "Map of objects",
@@ -1741,6 +1752,7 @@
       "database": "Database",
       "registry": "Register of series and stations",
       "events": "Counting events",
+      "cerknica": "Lake Cerknica",
       "scenarios": "What-if scenarios",
       "rules": "Rules",
       "forecast": "Computing forecasts",
@@ -1763,6 +1775,7 @@
       "database": "Holds all measurements, events and forecasts.",
       "registry": "Keeps the list of series, stations and sources in line with what is collected.",
       "events": "Counts events per day and municipality, as series.",
+      "cerknica": "Calculates the area of the lake from the level of its gauge, every half hour.",
       "scenarios": "Computes the scenarios somebody asked for: what lies inside a flood zone or a drawn area.",
       "rules": "Compare every new value with thresholds and with what is usual, and open or close alerts.",
       "forecast": "Computes the forecasts and compares older ones with what was then measured.",
@@ -1790,6 +1803,7 @@
       "compression": "Compression of old values",
       "registry": "Update of the register",
       "event_counts": "Daily counts",
+      "cerknica": "Lake Cerknica",
       "scenarios": "Computing scenarios",
       "rules": "Checking the thresholds",
       "notify": "Sending messages",

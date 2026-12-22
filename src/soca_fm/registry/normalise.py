@@ -90,6 +90,7 @@ UNIT_SPELLINGS = {
 }
 _PLAIN = [
     "1",
+    "km2",
     "%",
     "s",
     "h",

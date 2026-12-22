@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Lake Cerknica and its area now, D-143 (code)
+
+- The lake is an object like the others; its page says the area now as a range, calculated from the level at Dolenje Jezero. New job `cerknica`, every 30 minutes; new quantity `water_area`.
+- To deploy: pull, `registry sync`, `infra cerknica` once (the lake and its history since 1954, about 77,000 values), `jobs restart api`, web build. The supervisor starts the new job by itself.
+
 ## 2026-12-22: Road sections in the page's language (code)
 
 - Road sections of which only a number is known are called "Lokalna cesta, Celje" or "Regionalna cesta R1-201, Belca" on the Slovenian pages, in the titles of alerts and in their messages; until now "Local road near Celje" everywhere. Names that somebody gave stay. The database, the API and the downloads keep the names as they were.

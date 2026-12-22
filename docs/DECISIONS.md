@@ -2154,3 +2154,19 @@ The end of a download is given as a span between its speed over the last day and
 - **2014 and today are the same quantities at the same entity**, but two series: they come from two sources, with twelve years between. A station of 2014 is today's when it has the same number and stood within 150 m; else it is one of its own. The crawl itself could not be compared here: its files are not on the machine this was written on.
 
 **Consequences.** No other archive of these systems was found, so 2015 to 2026 stay empty.
+
+## D-143: The area of Lake Cerknica is calculated from its gauge and shown as a range (2026-12-22)
+
+**Context.** The lake comes and goes, so no register has it. A study (`docs/studies/cerknica.md`) found that the level at Dolenje Jezero (ARSO 5680) gives its area: fitted on 54 clear Sentinel-2 scenes of October to April, with a mean error of 76 ha on years not used for the fit. In December 2026 the satellites saw 29 to 227 ha more than the curve, for a reason not known. The owner chose to show what there is now, and to have a better model designed meanwhile.
+
+**Decision.**
+
+- **The lake is an entity** of the type `water_body`. Its shape is the largest extent seen from space (17.2 km²).
+- **Its area is three derived series**: the area and both ends of the range that holds 9 of 10 errors on years not used for the fit. Never one number alone, always with its time and "calculated by us, not measured".
+- **By the day since 1954, and at the times of the gauge since 17 November 2026.** Between them nothing: ARSO has not published the levels of 2025 to 16 November 2026. The zero of the gauge has very probably not moved since 1954 (the study); that the lake bed is the same is assumed.
+- **No area above 480 cm**: no scene was seen there. That leaves out 568 of 25,754 days, the highest floods (61 days in 2014).
+- **May to September** the page says that it is less certain: satellites cannot check it, since plants hide the water.
+- **The curve is a file in the repository**, made by `scripts/build_cerknica.py`. The server fetches no scenes.
+- The series belong to the source `arso_hydro`: silence is noticed at the gauge, not twice.
+
+**Consequences.** After a new curve, or when ARSO publishes another year: `soca_fm.infra cerknica --again`. The outline on the map follows in a change of its own.
