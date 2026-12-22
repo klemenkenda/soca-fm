@@ -1,6 +1,6 @@
 // Events by hour over the last days: a row for each kind of event in its own colour, a column for each hour,
 // the paler the fewer began in it; earthquakes are coloured by the strongest of the hour. Days are marked below; a hover tells the hour and the count.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { EventSummary } from '../../api/queries';
@@ -9,10 +9,28 @@ import { eventColour, quakeColour, shade } from '../../colours';
 import { heatClass } from './geo';
 import css from './overview.module.css';
 
-const LABEL_W = 170;
+const LABEL_X = 17;
+/** Room for the names: as much as the longest needs, for a name must not run under the bars. */
+function labelWidth(names: string[]): number {
+  const pen = document.createElement('canvas').getContext?.('2d');
+  if (pen) pen.font = `12.5px ${getComputedStyle(document.body).fontFamily}`;
+  const longest = Math.max(0, ...names.map((n) => pen?.measureText(n).width ?? n.length * 7));
+  return Math.max(120, Math.ceil(LABEL_X + 1.07 * longest + 14));
+}
 const ROW_H = 22;
 const GAP = 2;
 const AXIS = 26;
+
+function useFontsReady(): void {
+  const [, setReady] = useState(false);
+  useEffect(() => {
+    let here = true;
+    void document.fonts?.ready.then(() => here && setReady(true));
+    return () => {
+      here = false;
+    };
+  }, []);
+}
 
 interface Props {
   summary: EventSummary;
@@ -50,10 +68,17 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
       .sort((a, b) => b.total - a.total);
   }, [summary, groupOf, hours, start]);
 
-  const plotW = Math.max(200, width - LABEL_W - 64);
+  useFontsReady(); // drawn, and so measured, again when the page's own font is there
+  const beside = labelWidth(rows.map((r) => nameOf(r.group)));
+  // on a narrow screen a name stands over its bars, which then have the whole width
+  const over = width - beside - 64 < 240;
+  const left = over ? 0 : beside;
+  const above = over ? 20 : 0;
+  const rowH = above + ROW_H + (over ? 8 : GAP);
+  const plotW = over ? width : width - left - 64;
   const cw = plotW / hours;
   const every = Math.max(1, Math.ceil(56 / (24 * cw))); // on a narrow screen not every day has room for its name
-  const height = rows.length * (ROW_H + GAP) + AXIS;
+  const height = rows.length * rowH + AXIS;
   const dayFormat = new Intl.DateTimeFormat(locale(lang), {
     weekday: 'short',
     day: 'numeric',
@@ -92,34 +117,34 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
           <g key={col}>
             <line
               className={css.dayLine}
-              x1={LABEL_W + col * cw}
-              x2={LABEL_W + col * cw}
-              y1={0}
+              x1={left + col * cw}
+              x2={left + col * cw}
+              y1={over ? height - AXIS - 4 : 0} // else it would strike through the names
               y2={height - AXIS + 6}
             />
             {i % every === 0 && (
-              <text className={css.axis} x={LABEL_W + col * cw + 4} y={height - 8}>
+              <text className={css.axis} x={left + col * cw + 4} y={height - 8}>
                 {dayFormat.format(start + col * 3_600_000)}
               </text>
             )}
           </g>
         ))}
         {rows.map((row, r) => (
-          <g key={row.group} transform={`translate(0, ${r * (ROW_H + GAP)})`}>
-            <circle className={css.rowDot} cx={5} cy={ROW_H / 2} r={4.5} fill={eventColour(row.group)} />
-            <text className={css.rowLabel} x={17} y={ROW_H / 2 + 4}>
+          <g key={row.group} transform={`translate(0, ${r * rowH})`}>
+            <circle className={css.rowDot} cx={5} cy={over ? 9 : ROW_H / 2} r={4.5} fill={eventColour(row.group)} />
+            <text className={css.rowLabel} x={LABEL_X} y={over ? 13 : ROW_H / 2 + 4}>
               {nameOf(row.group)}
             </text>
-            <text className={css.rowTotal} x={width - 4} y={ROW_H / 2 + 4} textAnchor="end">
+            <text className={css.rowTotal} x={width - 4} y={over ? 13 : ROW_H / 2 + 4} textAnchor="end">
               {formatNumber(row.total, lang)}
             </text>
-            <rect className={css.track} x={LABEL_W} y={0} width={plotW} height={ROW_H} rx={3} />
+            <rect className={css.track} x={left} y={above} width={plotW} height={ROW_H} rx={3} />
             {row.counts.map((n, col) =>
               n > 0 ? (
                 <rect
                   key={col}
-                  x={LABEL_W + col * cw + 0.5}
-                  y={0}
+                  x={left + col * cw + 0.5}
+                  y={above}
                   width={Math.max(1, cw - 1)}
                   height={ROW_H}
                   rx={1.5}
@@ -135,7 +160,7 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
         ))}
       </svg>
       {hot && cell && (
-        <div className={css.tip} role="status" style={{ left: LABEL_W + hot.col * cw, top: hot.row * (ROW_H + GAP) }}>
+        <div className={css.tip} role="status" style={{ left: left + hot.col * cw, top: hot.row * rowH + above }}>
           <b>{nameOf(cell.group)}</b>
           <span>{hourFormat.format(start + hot.col * 3_600_000)}</span>
           <span>
