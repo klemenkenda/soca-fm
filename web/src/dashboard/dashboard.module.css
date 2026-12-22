@@ -29,6 +29,20 @@
 .unseen { flex: 1; min-height: 40px; }
 .title { margin: 0 0 10px; font-size: 15px; font-weight: 650; color: color-mix(in srgb, var(--tone) 55%, var(--fg)); }
 .title a { color: inherit; }
+.titled { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
+.info {
+  flex: none; width: 22px; height: 22px; padding: 0; font: italic 600 13px/1 Georgia, serif; color: var(--muted); background: none;
+  border: 1px solid var(--line); border-radius: 50%; cursor: pointer;
+}
+.info:hover, .info[aria-expanded='true'] { color: var(--fg); border-color: var(--tone); }
+.definition { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.definition[hidden] { display: none; }
+.definition p { margin: 0 0 4px; }
+.headline { margin-bottom: 10px; }
+.headline[data-level] { padding-left: 10px; border-left: 4px solid var(--state-warning); }
+.detail { color: var(--muted); }
+.rows li[data-level='warning'] { --tone: var(--state-warning); }
+.rows li[data-level='alarm'] { --tone: var(--rose); }
 .body { flex: 1; min-height: 0; }
 .bars li { grid-template-columns: minmax(0, 1fr) minmax(90px, 1.2fr) 56px; }
 .bars li > span:nth-child(2) { height: 14px; }

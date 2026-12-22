@@ -23,6 +23,7 @@ export const NEW: { [K in Kind]: { widget: Of<K>; w: number; h: number } } = {
   stat: { widget: { type: 'stat', count: 'open_warnings' }, w: 4, h: 2 },
   alert_list: { widget: { type: 'alert_list', min_level: 'warning', top: 10 }, w: 4, h: 5 },
   official_warnings: { widget: { type: 'official_warnings' }, w: 4, h: 5 },
+  indicator: { widget: { type: 'indicator', code: 'river_state', view: 'both', top: 10 }, w: 4, h: 5 },
   ranking: { widget: { type: 'ranking', quantity: '', order: 'highest', top: 10 }, w: 4, h: 5 },
   table: { widget: { type: 'table', source: 'events', top: 10 }, w: 4, h: 5 },
   bar: { widget: { type: 'bar', by: 'type', days: 7 }, w: 4, h: 4 },
@@ -52,6 +53,12 @@ export function isComplete(w: DashboardWidget): boolean {
       return true;
   }
 }
+
+/** The indicators that are worked out when asked for; about.test.ts holds this to the list. */
+export const INDICATORS = [
+  'open_alarms', 'open_warnings', 'stations_above_threshold', 'river_state', 'aq_exceedance_days', 'feed_health',
+  'data_alerts', 'silent_series', 'system_alerts', 'loader_lag', 'rows_loaded', 'disk_free',
+];
 
 /** A name for the address from a title: "Reke in jezera" -> "reke-in-jezera". */
 export function slugOf(title: string): string {

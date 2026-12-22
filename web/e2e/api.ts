@@ -844,12 +844,24 @@ function chartOf(series: unknown, table: Record<string, Answer>) {
 }
 
 /** A dashboard of web/dashboards as `sync` stores it; every series it names is there. */
+/** An indicator with three places behind it, the first above its second level. */
+export function indicator(code: string) {
+  const about = { code, kind: 'query', title: code, definition: `What ${code} means.`, formula: 'x', unit: '{count}', update: '5 min', owner: 'SOCA-DT' };
+  const places = [
+    { name: 'Litija', value: 2, of: 3, level: 'warning', share: 1.6, lon: 14.82, lat: 46.06, series_id: 100 },
+    { name: 'Solkan', value: 1, of: 3, level: 'warning', share: 1.1, lon: 13.65, lat: 45.97, series_id: 101 },
+    { name: 'Radovljica', value: 0, of: 3, share: 0.3, lon: 14.17, lat: 46.34, series_id: 102 },
+  ];
+  return { ...about, value: 2, of: 3, computed_at: new Date().toISOString(), items: places, items_total: 3, attribution: [CREDIT] };
+}
+
 export function fromFile(table: Record<string, Answer>, slug: string): Record<string, Answer> {
   const file = JSON.parse(readFileSync(new URL(`../dashboards/${slug}.json`, import.meta.url), 'utf8')) as {
-    spec: { widgets: Record<string, { series_key?: string; series?: number }> };
+    spec: { widgets: Record<string, { series_key?: string; series?: number; code?: string }> };
   };
   const numbers = new Map<string, number>();
   for (const widget of Object.values(file.spec.widgets)) {
+    if (widget.code) table[`GET /api/v1/indicators/${widget.code}`] = { body: indicator(widget.code) };
     const key = widget.series_key;
     if (!key) continue;
     const id = numbers.get(key) ?? 100 + numbers.size;

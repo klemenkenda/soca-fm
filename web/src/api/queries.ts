@@ -553,6 +553,30 @@ export function useDashboard(slug: string, lang: string, enabled = true) {
   });
 }
 
+export type Indicator = Schemas['Indicator'];
+
+/** What every indicator means; a definition changes only with a new version of the code. */
+export function useIndicators(lang: string) {
+  return useQuery({
+    queryKey: ['indicators', lang],
+    queryFn: () => unwrap(api.GET('/api/v1/indicators', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
+    staleTime: Infinity,
+  });
+}
+
+export function useIndicator(code: string, lang: string) {
+  return useQuery({
+    queryKey: ['indicator', code, lang],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/indicators/{code}', {
+          params: { path: { code }, query: { lang: lang === 'sl' ? 'sl' : 'en' } },
+        }),
+      ),
+    refetchInterval: 60_000,
+  });
+}
+
 export function useDashboardVersions(slug: string, enabled: boolean) {
   return useQuery({
     queryKey: ['dashboard-versions', slug],

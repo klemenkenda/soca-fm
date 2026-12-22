@@ -1138,6 +1138,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/indicators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The indicators and their definitions
+         * @description What every number on a dashboard that is more than a measurement means, how it is worked out and by whom.
+         */
+        get: operations["indicators_api_v1_indicators_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/indicators/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One indicator with its values
+         * @description Worked out from what the caller may see, so two people may get different numbers. Those of kind `series` and
+         *     `widget` have a definition only: 404 here.
+         */
+        get: operations["indicator_api_v1_indicators__code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/latest": {
         parameters: {
             query?: never;
@@ -2480,7 +2521,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -4007,6 +4048,200 @@ export interface components {
              * @enum {string}
              */
             type: "heat_calendar";
+        };
+        /** Indicator */
+        Indicator: {
+            /** Attribution */
+            attribution: components["schemas"]["Credit"][];
+            /** Basis Url */
+            basis_url?: string | null;
+            /**
+             * Code
+             * @example river_state
+             */
+            code: string;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /**
+             * Definition
+             * @description One paragraph in the language asked for.
+             */
+            definition: string;
+            /** Formula */
+            formula: string;
+            /**
+             * Items
+             * @description What is behind it, the most important first.
+             */
+            items: components["schemas"]["IndicatorItem"][];
+            /** Items Total */
+            items_total: number;
+            /**
+             * Kind
+             * @description `query`: `GET /indicators/{code}` has its values; `series`: it is a series, see `series`; `widget`: a widget of a dashboard counts it.
+             * @enum {string}
+             */
+            kind: "query" | "series" | "widget";
+            /** Level */
+            level?: ("info" | "warning" | "alarm") | null;
+            /**
+             * Of
+             * @description What it is out of.
+             */
+            of?: number | null;
+            /** Owner */
+            owner: string;
+            /**
+             * Scope
+             * @description `ops`: only operators get its values.
+             */
+            scope?: string | null;
+            /**
+             * Series
+             * @description A regular expression over the keys of the series that it is.
+             */
+            series?: string | null;
+            /** Title */
+            title: string;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Update
+             * @description How often it changes.
+             */
+            update: string;
+            /**
+             * Value
+             * @description The headline.
+             */
+            value?: number | null;
+        };
+        /** IndicatorAbout */
+        IndicatorAbout: {
+            /** Basis Url */
+            basis_url?: string | null;
+            /**
+             * Code
+             * @example river_state
+             */
+            code: string;
+            /**
+             * Definition
+             * @description One paragraph in the language asked for.
+             */
+            definition: string;
+            /** Formula */
+            formula: string;
+            /**
+             * Kind
+             * @description `query`: `GET /indicators/{code}` has its values; `series`: it is a series, see `series`; `widget`: a widget of a dashboard counts it.
+             * @enum {string}
+             */
+            kind: "query" | "series" | "widget";
+            /** Owner */
+            owner: string;
+            /**
+             * Scope
+             * @description `ops`: only operators get its values.
+             */
+            scope?: string | null;
+            /**
+             * Series
+             * @description A regular expression over the keys of the series that it is.
+             */
+            series?: string | null;
+            /** Title */
+            title: string;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Update
+             * @description How often it changes.
+             */
+            update: string;
+        };
+        /**
+         * IndicatorItem
+         * @description A place, a source or an alert behind the number.
+         */
+        IndicatorItem: {
+            /** Detail */
+            detail?: string | null;
+            /** Entity Id */
+            entity_id?: number | null;
+            /** Lat */
+            lat?: number | null;
+            /** Level */
+            level?: ("info" | "warning" | "alarm") | null;
+            /** Lon */
+            lon?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Of
+             * @description What the value is out of.
+             */
+            of?: number | null;
+            /**
+             * Reading
+             * @description The measurement it was judged by.
+             */
+            reading?: number | null;
+            /** Series Id */
+            series_id?: number | null;
+            /**
+             * Share
+             * @description For a bar; can pass 1.
+             */
+            share?: number | null;
+            /** Ts */
+            ts?: string | null;
+            /**
+             * Unit
+             * @description Of the reading.
+             */
+            unit?: string | null;
+            /** Value */
+            value?: number | null;
+        };
+        /** IndicatorList */
+        IndicatorList: {
+            /** Items */
+            items: components["schemas"]["IndicatorAbout"][];
+        };
+        /**
+         * IndicatorWidget
+         * @description An indicator with a written definition: its number, the places behind it as rows, or both; or on a map.
+         */
+        IndicatorWidget: {
+            /** Code */
+            code: string;
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * Top
+             * @default 10
+             */
+            top: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "indicator";
+            /**
+             * View
+             * @default both
+             * @enum {string}
+             */
+            view: "number" | "rows" | "both" | "map";
         };
         /** IngestFile */
         IngestFile: {
@@ -10377,6 +10612,128 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    indicators_api_v1_indicators_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndicatorList"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    indicator_api_v1_indicators__code__get: {
+        parameters: {
+            query?: {
+                /** @description How many items. */
+                top?: number;
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Indicator"];
+                };
+            };
+            /** @description An indicator of operation, for operators. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
