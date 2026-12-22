@@ -2154,3 +2154,16 @@ The end of a download is given as a span between its speed over the last day and
 - **2014 and today are the same quantities at the same entity**, but two series: they come from two sources, with twelve years between. A station of 2014 is today's when it has the same number and stood within 150 m; else it is one of its own. The crawl itself could not be compared here: its files are not on the machine this was written on.
 
 **Consequences.** No other archive of these systems was found, so 2015 to 2026 stay empty.
+
+## D-140: The hourly values of EEA carry the end of their hour (2026-12-22)
+
+**Context.** `eea_aq` stores the column `Start` of EEA's files as UTC, and its series passed as labelled by the start of the hour. Compared with ARSO's own feed, which gives the end of the hour in UTC, 41 of 75 series of 2026 agree best at exactly equal stamps. So `Start` is in UTC+1, and the stored stamp is the true end of the hour. The summer hours of citizen sensors and a file fetched on 22 December say the same.
+
+**Decision.**
+
+- **The label changes, not the data.** The hourly series say `period_end`. 11.6 million values keep their time, and the two sources still have equal stamps for equal hours.
+- **The label is written into series already on disk**, because the files of finished years are never fetched again.
+- **Daily series stay as they are**: they are stamped with their date. The 16 series EEA calls `var` were not compared and stay too.
+- **2001 to 2004 get a note, no correction.** They lie about one hour later than the years after, at nearly all stations, for a reason not known. Ozone of 2000 has no usable course of the day.
+
+**Consequences.** Days above a limit are counted from the right hours (2026: 98 station-days above 50 µg/m3 or 100, depending on the label; no station above 35 days). The air forecasts filled gaps of ARSO's feed with values one hour off; their back-tests have to be run again.

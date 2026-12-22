@@ -11,6 +11,12 @@ Times are local (CET) unless marked UTC.
 - A search for an object gives first those called just so, and among equals those with a place: "Bohinjsko jezero" had a traffic counter without a place first and the lake sixth. New in the API: `GET /entities?q=…&order=match`; without `order` nothing changes.
 - To deploy: pull, web build, `jobs restart api`; the new name comes with the next run of `registry` (every 30 minutes).
 
+## 2026-12-22: Air quality of EEA: the time label of the hourly series, D-140 (code)
+
+- EEA's hours are in UTC+1 and were read as UTC, so a value carries the end of its hour, not the start. The hourly series of `eea_aq` now say `period_end`; no value and no time is moved. Until now days above a limit and the history of the air forecasts counted these hours one hour late.
+- A note on the source: 2001 to 2004 are probably one hour later still; ozone of 2000 has no usable course of the day.
+- To deploy: pull; `python -c "from soca_fm.ingest import eea_aq; eea_aq.label_series()"` (or wait for the next run of the job); `python -m soca_fm.registry sync --source eea_aq`; web build. The back-tests of the air forecasts were made with the old label and have to be run again.
+
 ## 2026-12-22: Road sections in the page's language (code)
 
 - Road sections of which only a number is known are called "Lokalna cesta, Celje" or "Regionalna cesta R1-201, Belca" on the Slovenian pages, in the titles of alerts and in their messages; until now "Local road near Celje" everywhere. Names that somebody gave stay. The database, the API and the downloads keep the names as they were.
