@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: [main]                            # a branch is tested by its pull request, once
   pull_request:
 
 permissions:
@@ -12,7 +13,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:                                      # does the pull request change anything but .md files?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.look.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2                        # the merge with main, and main itself (its first parent)
+      - name: Look at the changed files
+        id: look
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          docs_only=false
+          if [ "$EVENT" = pull_request ]; then
+            # --no-renames: code renamed to .md counts as code removed
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            if [ -n "$files" ] && ! grep -qv '\.md$' <<< "$files"; then docs_only=true; fi
+          fi
+          echo "docs_only=$docs_only" | tee -a "$GITHUB_OUTPUT"
+
+  # main requires both jobs of this matrix by name, so for documents they run with fewer steps
+  # instead of being skipped: a skipped matrix has no such names and the pull request could not merge.
   tests:
+    needs: changes
     strategy:
       fail-fast: false
       matrix:
@@ -21,31 +47,42 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        if: needs.changes.outputs.docs_only != 'true' || runner.os == 'Linux'
       - uses: astral-sh/setup-uv@v7
+        if: needs.changes.outputs.docs_only != 'true' || runner.os == 'Linux'
         with:
           enable-cache: true
           cache-dependency-glob: pyproject.toml
       - name: Install
+        if: needs.changes.outputs.docs_only != 'true' || runner.os == 'Linux'
         run: |
           uv venv --python 3.12
           uv pip install -e ".[dev,parquet,dashboard,db,lake,api,forecast,models]"
       - name: Known vulnerabilities in the installed packages
         # plan 17 step 22. An advisory without a fixed release that does not concern us is
         # excepted here with --ignore-vuln ID and a line in docs/DECISIONS.md, never silently.
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && needs.changes.outputs.docs_only != 'true'
         run: |
           uv pip freeze --exclude-editable > installed.txt
           uvx pip-audit -r installed.txt --no-deps --disable-pip
       - name: Lint
+        if: needs.changes.outputs.docs_only != 'true'
         run: |
           uv run --no-sync ruff check src tests scripts migrations
           uv run --no-sync ruff format --check src/soca_fm/config.py src/soca_fm/store src/soca_fm/auth tests/test_auth.py migrations tests/test_repo_rules.py src/soca_fm/registry tests/test_registry.py src/soca_fm/api tests/test_api.py tests/test_api_auth.py tests/test_access_rules.py tests/test_hardening.py tests/test_site_forwards_api.py tests/test_api_fuzz.py src/soca_fm/events src/soca_fm/rules tests/test_rules.py tests/test_notify.py tests/test_api_alerts.py tests/test_api_dashboards.py src/soca_fm/scenarios tests/test_api_status.py src/soca_fm/fields tests/test_fields.py tests/test_api_forecast.py src/soca_fm/infra tests/test_infra_units.py src/soca_fm/forecast src/soca_fm/models tests/test_forecast.py tests/test_forecast_runoff.py tests/test_forecast_river_net.py tests/test_infra_rivers.py tests/test_infra_roads.py tests/test_infra_health.py tests/test_infra_stations.py tests/test_infra_hazards.py tests/test_infra_population.py tests/test_infra_utilities.py tests/test_infra_buildings.py tests/test_infra_landslides.py tests/test_infra_catchments.py tests/test_event_counts.py tests/test_warnings.py tests/test_infra_reservoirs.py tests/test_infra_wildfire.py tests/test_infra_eic.py tests/test_infra_dependencies.py tests/test_tiles.py src/soca_fm/ingest/xmlsafe.py src/soca_fm/ingest/limits.py src/soca_fm/ingest/chunks.py src/soca_fm/ingest/contract.py src/soca_fm/ingest/http.py src/soca_fm/ingest/meta.py src/soca_fm/ingest/poller.py src/soca_fm/ingest/textutil.py src/soca_fm/ingest/timeutil.py src/soca_fm/jobs/machine.py src/soca_fm/jobs/peer_status.py tests/test_machine.py
       - name: Types (new packages)
+        if: needs.changes.outputs.docs_only != 'true'
         run: uv run --no-sync mypy
       - name: Tests
+        if: needs.changes.outputs.docs_only != 'true'
         run: uv run --no-sync pytest -q --cov=soca_fm --cov-report=term
+      - name: Tests that read documents
+        if: needs.changes.outputs.docs_only == 'true' && runner.os == 'Linux'
+        run: uv run --no-sync pytest -q tests/test_repo_rules.py tests/test_hardening.py
 
   database:                                     # the schema and the access layer against a real PostgreSQL
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -86,6 +123,8 @@ jobs:
         run: uv run --no-sync pytest -q -rs tests/test_schema.py tests/test_store.py tests/test_registry.py tests/test_loader.py tests/test_lake.py tests/test_api.py tests/test_auth.py tests/test_api_auth.py tests/test_api_alerts.py tests/test_api_dashboards.py tests/test_api_status.py tests/test_fields.py tests/test_rules.py tests/test_notify.py tests/test_access_rules.py tests/test_api_fuzz.py tests/test_events.py tests/test_infra_units.py tests/test_infra_rivers.py tests/test_infra_roads.py tests/test_infra_health.py tests/test_infra_stations.py tests/test_infra_hazards.py tests/test_infra_population.py tests/test_infra_utilities.py tests/test_infra_buildings.py tests/test_infra_landslides.py tests/test_infra_catchments.py tests/test_event_counts.py tests/test_warnings.py tests/test_infra_reservoirs.py tests/test_infra_wildfire.py tests/test_infra_eic.py tests/test_infra_dependencies.py tests/test_tiles.py tests/test_forecast.py tests/test_api_forecast.py tests/test_scenarios.py
 
   web:                                          # the web application (plan 15)
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
