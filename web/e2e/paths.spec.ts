@@ -271,6 +271,8 @@ test('operations, the overview: what works and what does not, and the details be
   const api = await serveApi(page, answers(OPERATOR));
   await page.goto('/ops');
   await expect(page.getByRole('heading', { level: 1, name: '1 part needs attention' })).toBeVisible();
+  // the menu says the same number
+  await expect(page.getByRole('link', { name: /^Operations 1 part needs attention/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Works Averaging/ })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/status.png' });
   await page.getByRole('button', { name: /Does not work Backup/ }).click();
@@ -711,7 +713,7 @@ test('logging in with a password, and people and groups from the menu of the per
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/login-code.png' });
   table['POST /api/v1/auth/second-factor'] = { body: { status: 'ok' } };
   table['GET /api/v1/auth/me'] = { body: { ...OPERATOR, role: 'admin' } };
-  table['GET /api/v1/status'] = { body: { components: [], feeds: [], sources: [] } };
+  table['GET /api/v1/status'] = { body: { components: [], forecasts: [], feeds: [], sources: [] } };
   await page.getByLabel('Code').fill('123456');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page).toHaveURL(/:\d+\/$/);
