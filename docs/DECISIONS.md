@@ -2102,6 +2102,19 @@ The end of a download is given as a span between its speed over the last day and
 
 **Left for later** (the owner's to decide): how often open parts are refreshed during the year.
 
+## D-136: Lakes from the state water cadastre (2026-12-22)
+
+**Context.** The owner missed lakes among the objects. The type `water_body` was there and empty; the register of water areas that gives the reservoirs (D-085) holds the lakes too, under CC BY 4.0.
+
+**Decision.**
+
+- **Lakes** are its areas of standing water called lake or pond, oxbow, intermittent lake or flooded pit, from 1 ha on, and those with a name of their own from 0.1 ha on, for the lakes in the mountains. "Ribnik" and the like are words, not names.
+- **One lake, one entity.** Along the shores the register has slivers with the lake's name; pieces of one name within 300 m are one lake.
+- **A gauge measures its lake** when the water it gives has the lake's name and lies within 300 m, or 2 km when only the gauge's settlement is known.
+- **Not taken over:** whether a lake is natural. The register says so of Velenjsko jezero, which lies where a mine sank.
+
+**Consequences.** 266 water bodies with 19.9 km2 in the register's file of 14 December 2026: 180 lakes and ponds, 45 oxbows, 41 flooded pits; 64 have a name of their own. **Lake Cerknica is not among them**: the register has no area for it. OpenStreetMap has it, in a layer of the extract that the connector `osm` does not fetch (`gis_osm_water_a_free_1`, 3.5 MB); taking it from there, under the ODbL and kept apart, is a later step. The lakes in Carinthia that `ehyd` measures are outside this register.
+
 ## D-137: The buoy Vida has a dashboard drawn for it, and three things in its data are left out (2026-12-22)
 
 **Context.** The place Vida has 65 series: 56 of NIB, 2 of ARSO and 7 old copies of ARSO's in `atena`. 42 of NIB's are one thing, the current east and north at 21 depths. A list of them tells nobody what the sea is like, and the owner asked for a dashboard with drawings.
@@ -2114,3 +2127,17 @@ The end of a download is given as a span between its speed over the last day and
 - **A high wave needs wind.** The six highest readings (up to 8.6 m) came at 2 to 4 m/s. A day counts as a storm when its strongest wind is at least 3 m/s for each metre of the wave; in the eight highest true storms it was over 4. The days left out are counted on the page.
 - **Values that a sensor cannot measure** (air at 62 °C) are said to be faults.
 - **Access** is that of the source: the dashboard is restricted, a test keeps the widget off public ones, and it offers no download.
+
+## D-138: A citizen sensor that has failed is information, not an alert (2026-12-22)
+
+**Context.** Two BME280 chips of Sensor.Community had four `range` alerts open: Deskle (-149.14 °C, 648 hPa, 0 %; so since June at the latest) and Ljubljana, Štepanjsko naselje (-147.21 °C, 632 hPa, 100 %; since 21 December). The provider's files hold the same numbers, so it is no matter of units. Frozen values like these fit a chip that answers with an empty reading. The sensors are not ours and only their owners can repair them (the owner: "this can only be informative, not a constant alert"). The humidity stuck at 100 % also hid the PM values of the same place.
+
+**Decision.**
+
+- **One impossible reading condemns the chip for that quarter hour.** Temperature outside -40 to 60 °C or pressure outside 800 to 1100 hPa: temperature, pressure and humidity of the sensor are all `invalid`. At Deskle a plausible temperature came now and then beside a frozen pressure. The raw files keep the numbers.
+- **Its humidity judges no PM.** PM without a believable humidity stays visible, as at places that have no humidity sensor.
+- **A flagged value opens no alert and ends an open one at once**, for every source: readers do not see the value, so there is nothing to warn them of.
+- **It is said where one looks at the sensor**: "not usable" on the page of the place, a sentence on that of the series.
+- When the sensor is repaired its values are shown again by themselves.
+
+**Not covered:** a humidity stuck at 100 % beside a plausible temperature and pressure (Ljubljana, Sostro, all of December) still hides the PM there.

@@ -22,6 +22,7 @@ import { Answer } from '../components/states';
 import { formatCount, plainCode } from '../format';
 import { useTheme } from '../hooks';
 import { Icon } from '../shell/icons';
+import { placeName } from '../placeName';
 
 type EntityType = Schemas['EntityType'];
 
@@ -225,7 +226,7 @@ export function EntityMapPage() {
         map.getContainer().style.cursor = found ? 'pointer' : '';
         if (!found) return void tip.remove();
         const type = String(found.props.type);
-        const lines = [String(found.props.name ?? ''), nameOf(type)];
+        const lines = [placeName(String(found.props.name ?? ''), t), nameOf(type)];
         if (type === 'supply_area') lines.push(t('entityMap.supplyHint'));
         tip.setLatLng(latlng).setContent(tipOf(lines)).addTo(map);
       });
@@ -285,7 +286,7 @@ export function EntityMapPage() {
             {found.data.items.map((e) => (
               <li key={e.entity_id}>
                 <button type="button" aria-pressed={e.entity_id === selected} onClick={() => pick(e.entity_id)}>
-                  <span className={css.srcName}>{e.name}</span>
+                  <span className={css.srcName}>{placeName(e.name, t)}</span>
                   <span className={css.n}>{nameOf(e.type)}</span>
                 </button>
               </li>

@@ -5,9 +5,10 @@ import { Link } from 'react-router';
 
 import type { Schemas } from '../../api/client';
 import { useEntity } from '../../api/queries';
-import { formatNumber, plainCode } from '../../format';
+import { formatArea, formatNumber, plainCode } from '../../format';
 import { Attribution } from '../Attribution';
 import { Answer } from '../states';
+import { placeName } from '../../placeName';
 import own from './entityMap.module.css';
 import css from './map.module.css';
 
@@ -28,12 +29,13 @@ function Facts({ data }: { data: Detail }) {
   };
   if (typeof register.kind === 'string')
     add('kind', t(`entityMap.kind.${register.kind}`, { defaultValue: plainCode(register.kind) }));
+  if (register.dry === true) add('kind', t('entityMap.kind.dry'));
   add('address', register.address);
   add('operator', register.operators ?? attrs.operator ?? attrs.franchise);
   add('voltage', register.voltage_kv, ' kV', 0);
   add('length', register.length_km ?? attrs.length_km, ' km');
   add('area', register.area_km2, ' km²');
-  add('area', register.area_m2, ' m²', 0);
+  if (typeof register.area_m2 === 'number' && register.area_m2 > 0) add('area', formatArea(register.area_m2, lang));
   add('section', register.section);
   if (data.lat != null && data.geom_quality !== 'exact') add('position', t(`geomQuality.${data.geom_quality}`));
   return (
@@ -66,7 +68,7 @@ function Ties({ ties, nameOf, onPick }: Choice & { ties: Tie[] }) {
         {list.slice(0, TIES_SHOWN).map((r) => (
           <li key={r.entity_id}>
             <button type="button" onClick={() => onPick(r.entity_id)}>
-              <span className={css.srcName}>{r.name}</span>
+              <span className={css.srcName}>{placeName(r.name, t)}</span>
               <span className={css.n}>{nameOf(r.entity_type)}</span>
             </button>
           </li>
@@ -90,7 +92,7 @@ export function EntityDrawer({ id, onClose, nameOf, onPick }: Choice & { id: num
       <Answer query={entity}>
         {(data) => (
           <>
-            <h2 className={css.drawerTitle}>{data.name}</h2>
+            <h2 className={css.drawerTitle}>{placeName(data.name, t)}</h2>
             <p className={css.drawerSub}>
               {nameOf(data.type)}. <Link to={`/entities/${data.entity_id}`}>{t('entityMap.open')}</Link>
             </p>

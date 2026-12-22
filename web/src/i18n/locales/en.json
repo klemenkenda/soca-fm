@@ -413,6 +413,16 @@
     "position": "Position",
     "codes": "Codes at the sources",
     "water": "River or water",
+    "waterKind": "Kind of water",
+    "areaBy": "{{area}}, by the state water cadastre",
+    "given": {
+      "lake": "Unnamed lake",
+      "oxbow": "Unnamed oxbow",
+      "pit": "Unnamed flooded pit",
+      "reservoir": "Unnamed reservoir",
+      "dam": "Earth dam",
+      "damOf": "Dam of {{name}}"
+    },
     "country": "Country",
     "relations": "Tied to",
     "series": "Measured here",
@@ -488,7 +498,12 @@
       "transmission": "transmission",
       "municipal": "municipal",
       "border": "at the border",
-      "metering-regulation": "metering and regulation"
+      "metering-regulation": "metering and regulation",
+      "lake": "lake or pond",
+      "oxbow": "oxbow",
+      "intermittent": "intermittent lake",
+      "pit": "flooded pit",
+      "dry": "dry reservoir: it holds water only in a flood"
     }
   },
   "relation": {
@@ -1202,6 +1217,8 @@
     "which": "Which ones",
     "short": "outside the possible range",
     "noPrice": "no price",
+    "invalid": "not usable",
+    "invalidHere": "The newest value is marked as not usable: the sensor has failed, or it cannot measure in these conditions. It is not shown here or in the chart; the files keep it as it came from the source.",
     "here": "The newest value is outside the range that is possible for this quantity. It is not shown here or in the chart; the files keep it as it came from the source."
   },
   "scenario": {

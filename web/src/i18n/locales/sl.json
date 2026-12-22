@@ -429,6 +429,16 @@
     "position": "Lega",
     "codes": "Oznake pri virih",
     "water": "Reka ali voda",
+    "waterKind": "Vrsta vode",
+    "areaBy": "{{area}}, po vodnem katastru",
+    "given": {
+      "lake": "Jezero brez imena",
+      "oxbow": "Mrtvica brez imena",
+      "pit": "Zalit kop brez imena",
+      "reservoir": "Zadrževalnik brez imena",
+      "dam": "Zemeljska pregrada",
+      "damOf": "Pregrada: {{name}}"
+    },
     "country": "Država",
     "relations": "Povezano z",
     "series": "Meritve na tem mestu",
@@ -506,7 +516,12 @@
       "transmission": "prenosni",
       "municipal": "komunalna",
       "border": "na meji",
-      "metering-regulation": "merilno-regulacijska"
+      "metering-regulation": "merilno-regulacijska",
+      "lake": "jezero ali ribnik",
+      "oxbow": "mrtvica",
+      "intermittent": "presihajoče jezero",
+      "pit": "z vodo zalit kop",
+      "dry": "suhi zadrževalnik: vodo zadrži le ob poplavi"
     }
   },
   "relation": {
@@ -1254,6 +1269,8 @@
     "which": "Kateri",
     "short": "zunaj možnega območja",
     "noPrice": "ni cene",
+    "invalid": "ni uporabna",
+    "invalidHere": "Zadnja vrednost je označena kot neuporabna: senzor je v okvari ali v teh razmerah ne more meriti. Ni prikazana ne tu ne na grafu; datoteke jo ohranijo, kot je prišla od vira.",
     "here": "Zadnja vrednost je zunaj območja, ki je za to količino mogoče. Ni prikazana ne tu ne na grafu; datoteke jo ohranijo, kot je prišla od vira."
   },
   "scenario": {

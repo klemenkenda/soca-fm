@@ -16,6 +16,7 @@
     python -m soca_fm.infra landslides                 the landslide map's grade at buildings and critical entities
     python -m soca_fm.infra catchments                 the hydrographic areas of DRSV
     python -m soca_fm.infra reservoirs                 reservoirs and earth dams
+    python -m soca_fm.infra lakes                      lakes, and the gauges on them
     python -m soca_fm.infra wildfire                   fire risk of the forest near buildings and critical entities
     python -m soca_fm.infra eic                        plants and lines behind ENTSO-E's EIC codes
     python -m soca_fm.infra exposure                   count again what lies in the hazard zones
@@ -46,6 +47,7 @@ from . import (
     graph,
     hazards,
     health,
+    lakes,
     landslides,
     maptiles,
     population,
@@ -97,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("landslides", help="the grade of the landslide map at every building and critical entity")
     sub.add_parser("catchments", help="the hydrographic areas of DRSV, four levels")
     sub.add_parser("reservoirs", help="reservoirs and earth dams of the state water cadastre")
+    sub.add_parser("lakes", help="lakes of the state water cadastre, and the gauges on them")
     sub.add_parser("wildfire", help="the fire risk of the forest near every building and critical entity")
     sub.add_parser("eic", help="the plants and lines behind the EIC codes of ENTSO-E's outages")
     sub.add_parser("exposure", help="count again what lies in the hazard zones, per municipality")
@@ -184,6 +187,11 @@ def main(argv: list[str] | None = None) -> int:
             done = reservoirs.run(conn, get_settings().data_dir)
             log.info("[reservoirs] %s", done)
             print(json.dumps(done))
+        elif a.cmd == "lakes":
+            entities.sync_types(conn)
+            done = lakes.run(conn, get_settings().data_dir)
+            log.info("[lakes] %s", done)
+            print(json.dumps(done))
         elif a.cmd == "wildfire":
             done = wildfire.run(conn, get_settings().data_dir)
             log.info("[wildfire] %s", done)
@@ -248,6 +256,7 @@ def main(argv: list[str] | None = None) -> int:
                         "landslides": landslides.check(conn),
                         "catchments": catchments.check(conn),
                         "reservoirs": reservoirs.check(conn),
+                        "lakes": lakes.check(conn),
                         "wildfire": wildfire.check(conn),
                         "eic": eic.check(conn),
                         "exposure": exposure.check(conn),
