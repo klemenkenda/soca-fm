@@ -7,6 +7,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-22: The area of a lake on its page (code)
 
 - The page of a lake or a reservoir says what kind of water it is (lake or pond, oxbow, flooded pit, dry reservoir) and its area by the state water cadastre, in km², ha or m². The panel of the map of objects gives areas in the same units; until now they were all in m².
+- Lakes, reservoirs and dams without a name of their own ("Unnamed lake", "Earth dam") are called so in Slovenian on the Slovenian pages.
 - To deploy: pull and web build. The lakes come with `python -m soca_fm.infra lakes`; reservoirs show it at once.
 
 ## 2026-12-22: A citizen sensor that has failed opens no alert, D-138 (code)

@@ -8,6 +8,7 @@ import { useEntity } from '../../api/queries';
 import { formatArea, formatNumber, plainCode } from '../../format';
 import { Attribution } from '../Attribution';
 import { Answer } from '../states';
+import { placeName } from '../../placeName';
 import own from './entityMap.module.css';
 import css from './map.module.css';
 
@@ -67,7 +68,7 @@ function Ties({ ties, nameOf, onPick }: Choice & { ties: Tie[] }) {
         {list.slice(0, TIES_SHOWN).map((r) => (
           <li key={r.entity_id}>
             <button type="button" onClick={() => onPick(r.entity_id)}>
-              <span className={css.srcName}>{r.name}</span>
+              <span className={css.srcName}>{placeName(r.name, t)}</span>
               <span className={css.n}>{nameOf(r.entity_type)}</span>
             </button>
           </li>
@@ -91,7 +92,7 @@ export function EntityDrawer({ id, onClose, nameOf, onPick }: Choice & { id: num
       <Answer query={entity}>
         {(data) => (
           <>
-            <h2 className={css.drawerTitle}>{data.name}</h2>
+            <h2 className={css.drawerTitle}>{placeName(data.name, t)}</h2>
             <p className={css.drawerSub}>
               {nameOf(data.type)}. <Link to={`/entities/${data.entity_id}`}>{t('entityMap.open')}</Link>
             </p>

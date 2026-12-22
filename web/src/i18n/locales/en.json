@@ -415,6 +415,14 @@
     "water": "River or water",
     "waterKind": "Kind of water",
     "areaBy": "{{area}}, by the state water cadastre",
+    "given": {
+      "lake": "Unnamed lake",
+      "oxbow": "Unnamed oxbow",
+      "pit": "Unnamed flooded pit",
+      "reservoir": "Unnamed reservoir",
+      "dam": "Earth dam",
+      "damOf": "Dam of {{name}}"
+    },
     "country": "Country",
     "relations": "Tied to",
     "series": "Measured here",

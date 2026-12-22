@@ -431,6 +431,14 @@
     "water": "Reka ali voda",
     "waterKind": "Vrsta vode",
     "areaBy": "{{area}}, po vodnem katastru",
+    "given": {
+      "lake": "Jezero brez imena",
+      "oxbow": "Mrtvica brez imena",
+      "pit": "Zalit kop brez imena",
+      "reservoir": "Zadrževalnik brez imena",
+      "dam": "Zemeljska pregrada",
+      "damOf": "Pregrada: {{name}}"
+    },
     "country": "Država",
     "relations": "Povezano z",
     "series": "Meritve na tem mestu",

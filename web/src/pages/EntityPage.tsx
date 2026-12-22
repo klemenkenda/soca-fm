@@ -25,6 +25,7 @@ import {
   seriesLabel,
 } from '../format';
 import { useNow } from '../hooks';
+import { placeName } from '../placeName';
 import css from './page.module.css';
 
 type SeriesWithLatest = Schemas['SeriesWithLatest'];
@@ -103,7 +104,7 @@ export function EntityPage() {
           const open = chosen ?? ordered[0]?.[1][0]?.series_id ?? null;
           return (
             <>
-              <h1>{data.name}</h1>
+              <h1>{placeName(data.name, t)}</h1>
               <OfficialWarnings at={data} />
               <dl className={css.facts}>
                 <dt>{t('entity.type')}</dt>
@@ -150,7 +151,7 @@ export function EntityPage() {
                           {t(`relation.${relation.type}.${relation.direction}`, {
                             defaultValue: plainCode(relation.type),
                           })}{' '}
-                          <Link to={`/entities/${relation.entity_id}`}>{relation.name}</Link>
+                          <Link to={`/entities/${relation.entity_id}`}>{placeName(relation.name, t)}</Link>
                         </span>
                       ))}
                     </dd>
@@ -218,7 +219,7 @@ export function EntityPage() {
                         <SeriesChart
                           key={open}
                           series={list.find((series) => series.series_id === open)!}
-                          label={`${data.name}: ${name(code)}`}
+                          label={`${placeName(data.name, t)}: ${name(code)}`}
                         />
                       </div>
                     )}
