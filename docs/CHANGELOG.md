@@ -13,6 +13,12 @@ Times are local (CET) unless marked UTC.
 - Not built: a calendar of coverage per source, the time until a river reaches a level.
 - To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
 
+## 2026-12-22 01:26: Plan 17, the second factor is optional, with a QR code, deployed on sentinel
+
+- The owner decided it (D-115): an `operator` or `admin` without a second factor gets the full role at login. My account has a section to set one up, with a QR code, and to turn it off. Who has one gives the code as before.
+- PR #199: pulled 6be8209, `npm ci`, `npm run build`, `jobs restart api`. No migration. `SOCA_FM_REQUIRE_SECOND_FACTOR` is not set on sentinel; `1` in `configs/secrets.env` brings the duty back.
+- The account `admin` has a password since today, set by the owner.
+
 ## 2026-12-22 00:59: Deployed, the dashboard for everybody
 
 sentinel at `92e9574`: API restarted, `public` made, web built. `/dashboards/public` answers without a login.
