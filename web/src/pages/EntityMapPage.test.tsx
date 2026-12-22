@@ -71,6 +71,28 @@ test('an object found by name opens with its facts and ties, and its kind is swi
   await waitFor(() => expect(screen.getByText('912 objects on the map')).toBeInTheDocument());
 });
 
+test('the lakes are on at first, and once for those who had chosen before; not where everything is off', async () => {
+  const types = API['GET /api/v1/entities/types'].body;
+  const items = [...types.items, type('water_body', 'Lake or pond', 266, 266, ['drsv_hidro'])];
+  stubApi({ ...API, 'GET /api/v1/entities/types': { body: { ...types, items } } });
+  const lakes = async () => {
+    const page = await renderApp('/objects');
+    const on = ((await screen.findByRole('checkbox', { name: /Lake or pond/ })) as HTMLInputElement).checked;
+    return { on, page };
+  };
+  for (const [saved, on] of [[null, true], ['["fire_station"]', true], ['[]', false]] as const) {
+    localStorage.clear();
+    if (saved) localStorage.setItem('soca-objects-on', saved);
+    const first = await lakes();
+    expect(first.on).toBe(on);
+    if (on) await userEvent.click(screen.getByRole('checkbox', { name: /Lake or pond/ }));
+    first.page.unmount();
+    const again = await lakes(); // switched off, they stay off
+    expect(again.on).toBe(false);
+    again.page.unmount();
+  }
+});
+
 test('road sections say that only the main roads are drawn from afar', async () => {
   localStorage.setItem('soca-objects-on', '[]');
   const types = API['GET /api/v1/entities/types'].body;

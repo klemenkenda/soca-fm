@@ -489,6 +489,36 @@ def test_a_vector_tile_is_sent_as_such_and_a_tile_that_is_not_is_refused(client)
     assert client.get(f"{V1}/tiles/events/7/69/45.mvt", params={"days": 90}).status_code == 422
 
 
+def test_a_search_gives_what_is_called_just_so_first(client, twin):
+    made = [
+        ("traffic_counter", "Bohinjsko jezero", None),
+        ("charging_site", "Hotel Bohinj, Bohinjsko jezero", None),
+        ("charging_site", "Hotel ob Bohinjsko jezero", "POINT(13.88 46.28)"),
+        ("station", "BOHINJSKO JEZERO", "POINT(13.86 46.28)"),
+        ("station", "Bohinjsko jezero 2", "POINT(13.87 46.28)"),
+    ]
+    with twin.connect() as conn:
+        conn.execute(
+            "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('traffic_counter', 'a', 'a', 'point'), "
+            "('charging_site', 'b', 'b', 'point') ON CONFLICT DO NOTHING"
+        )
+        for type_, name, wkt in made:
+            conn.execute(
+                "INSERT INTO entity (type, name, geom) VALUES (%s, %s, ST_GeomFromText(%s, 4326))", [type_, name, wkt]
+            )
+
+    def names(**params):
+        answer = ok(client.get(f"{V1}/entities", params={"q": "bohinjsko jezero", **params}), models.EntityPage)
+        return [e["name"] for e in answer["items"]], answer["next"]
+
+    one, two, three, four, five = (name for _, name, _ in made)
+    assert names()[0] == [one, two, three, four, five]  # without `order`, by id as ever
+    assert names(order="match") == ([four, one, three, five, two], None)
+    assert names(order="match", limit=2) == ([four, one], None)  # the best two; there is no page after them
+    for wrong in ({"order": "match"}, {"order": "match", "q": "Bo", "cursor": names(limit=2)[1]}):
+        assert client.get(f"{V1}/entities", params=wrong).status_code == 422
+
+
 def test_quantities_in_the_language_asked_for(client):
     body = ok(client.get(f"{V1}/quantities"), models.QuantityPage)
     by_code = {q["code"]: q for q in body["items"]}

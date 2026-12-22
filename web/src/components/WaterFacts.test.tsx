@@ -32,6 +32,13 @@ test('a lake says what kind of water it is and how large', async () => {
   expect(fact('Area')).toBe('4.6 ha, by the state water cadastre');
 });
 
+test('a lake is what its type is called, which is not said twice', async () => {
+  await show('water_body', { source: 'drsv_hidro', kind: 'lake', area_m2: 3_178_060 });
+  expect(fact('Type')).toBe('lake or pond');
+  expect(fact('Kind of water')).toBeUndefined();
+  expect(fact('Area')).toMatch(/^3\.18 km²/);
+});
+
 test('a dry reservoir says that it is empty most of the time', async () => {
   await show('reservoir', { source: 'drsv_hidro', dry: true, area_m2: 120_000 });
   expect(fact('Kind of water')).toMatch(/only in a flood/);

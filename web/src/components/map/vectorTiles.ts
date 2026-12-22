@@ -29,6 +29,8 @@ export interface Style {
   fill: number;
   /** a point's symbol, drawn in place of the shape */
   glyph?: Glyph;
+  /** where the symbol would be too small: a flat oval in place of the dot */
+  flat?: boolean;
 }
 export interface TileOptions {
   /** the address of a tile, or null where there is nothing to ask */
@@ -144,7 +146,7 @@ function draw(ctx: CanvasRenderingContext2D, things: Thing[], zoom: number, o: T
         if (shape) trace([shape.map(([x, y]) => ({ x, y }))], true);
         else {
           ctx.beginPath();
-          ctx.arc(p.x, p.y, r, 0, 2 * Math.PI);
+          ctx.ellipse(p.x, p.y, s.flat ? r * 1.45 : r, s.flat ? r * 0.8 : r, 0, 0, 2 * Math.PI);
         }
         const ring = !s.glyph && s.shape === 'ring';
         ctx.fillStyle = ring ? o.halo : s.colour;

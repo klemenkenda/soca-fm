@@ -9,7 +9,8 @@ export function WaterFacts({ type, attrs }: { type: string; attrs: Record<string
   const { t, i18n } = useTranslation();
   const register = (attrs.register ?? {}) as Record<string, unknown>;
   if (!WATERS.includes(type) || register.source !== 'drsv_hidro') return null;
-  const kind = register.dry === true ? 'dry' : register.kind;
+  // "lake or pond" is what the type itself is called
+  const kind = register.dry === true ? 'dry' : register.kind === 'lake' ? null : register.kind;
   return (
     <>
       {typeof kind === 'string' && (

@@ -17445,7 +17445,7 @@
     },
     "/api/v1/entities": {
       "get": {
-        "description": "Entities in the order of their id. As GeoJSON each feature carries its full geometry; an answer\nholds at most 5000 features and says `truncated` when there are more: draw those from the tiles.",
+        "description": "Entities in the order of their id, or the best matches of a search. As GeoJSON each feature carries its full geometry; an answer\nholds at most 5000 features and says `truncated` when there are more: draw those from the tiles.",
         "operationId": "entities_api_v1_entities_get",
         "parameters": [
           {
@@ -17544,6 +17544,22 @@
               ],
               "description": "A quantity code: entities that measure it.",
               "title": "Has Quantity"
+            }
+          },
+          {
+            "description": "`match`, with `q`: those called just so first, and what has a place before what has none. Only the first `limit` are given, without further pages.",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "id",
+              "description": "`match`, with `q`: those called just so first, and what has a place before what has none. Only the first `limit` are given, without further pages.",
+              "enum": [
+                "id",
+                "match"
+              ],
+              "title": "Order",
+              "type": "string"
             }
           },
           {
