@@ -13608,6 +13608,145 @@
         "title": "UserList",
         "type": "object"
       },
+      "WaterImages": {
+        "additionalProperties": false,
+        "properties": {
+          "first": {
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "format": "date",
+            "title": "Last",
+            "type": "string"
+          },
+          "n": {
+            "description": "How many satellite images the calculation was fitted on.",
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "first",
+          "last"
+        ],
+        "title": "WaterImages",
+        "type": "object"
+      },
+      "WaterNow": {
+        "additionalProperties": false,
+        "description": "The area of a lake that comes and goes: calculated from the level of its gauge, not measured.",
+        "properties": {
+          "area_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The area at that level.",
+            "title": "Area M2"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "high_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its upper end.",
+            "title": "High M2"
+          },
+          "images": {
+            "$ref": "#/components/schemas/WaterImages"
+          },
+          "largest_m2": {
+            "description": "The largest extent seen.",
+            "title": "Largest M2",
+            "type": "number"
+          },
+          "level_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest level of the gauge.",
+            "title": "Level Cm"
+          },
+          "low_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lower end of the range that held 9 of 10 errors.",
+            "title": "Low M2"
+          },
+          "top_cm": {
+            "description": "The highest level at which the lake was seen from space.",
+            "title": "Top Cm",
+            "type": "number"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its time.",
+            "title": "Ts"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_level",
+                  "old",
+                  "too_high"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is no area: no level, one older than 6 hours, or one above `top_cm`.",
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "top_cm",
+          "largest_m2",
+          "images"
+        ],
+        "title": "WaterNow",
+        "type": "object"
+      },
       "Xref": {
         "additionalProperties": false,
         "properties": {
@@ -18076,6 +18215,79 @@
           }
         },
         "summary": "The entities reached along relations",
+        "tags": [
+          "entities"
+        ]
+      }
+    },
+    "/api/v1/entities/{entity_id}/water": {
+      "get": {
+        "description": "Only for an entity with `water_today` among its attributes (Lake Cerknica); others answer 404. The area is\ncalculated by us from the level of a gauge, by a curve fitted on satellite images: show it with its range.",
+        "operationId": "water_api_v1_entities__entity_id__water_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "title": "Entity Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaterNow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The area of a lake that comes and goes, as it is now",
         "tags": [
           "entities"
         ]

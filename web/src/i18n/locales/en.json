@@ -445,10 +445,14 @@
     "now": "Area now",
     "range": "about {{area}} (between {{low}} and {{high}})",
     "how": "Calculated by us from the level at Dolenje Jezero, not measured.",
-    "summer": "From May to September less certain: the calculation rests on satellite images from October to April, since plants hide the water in summer.",
-    "old": "Not known: the newest level is from {{age}}.",
-    "none": "Not known at this level, or the gauge gives none.",
-    "gap": "No area from January 2025 to 16 November 2026: ARSO has not published those levels.",
+    "fitted": "The calculation and its range come from {{n}} satellite images from {{first}} to {{last}}. In December 2026 there was more water than calculated at first, for a reason we do not know; those images were then used for the range too, so it has not been tested on newer ones.",
+    "summer": "From May to September less certain: only images from October to April were used, since plants hide the water in summer.",
+    "why": {
+      "old": "Not known now: the newest level at Dolenje Jezero is from {{age}}, and we show no area from a level older than 6 hours.",
+      "too_high": "Not known: the level at Dolenje Jezero is {{level}} cm, higher than on any satellite image we used ({{top}} cm at most). The lake is about as large as its largest extent, or larger.",
+      "no_level": "Not known: there is no level from Dolenje Jezero."
+    },
+    "gap": "There is no area from January 2025 to 16 November 2026, because ARSO has not published those levels, nor for days above {{top}} cm.",
     "largest": "Largest extent",
     "largestBy": "{{area}} seen from space (contains modified Copernicus Sentinel data 2018–2026)"
   },

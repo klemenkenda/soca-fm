@@ -124,6 +124,7 @@ from .registry import (
     SourcePage,
     TrafficCounter,
     TrafficJam,
+    WaterNow,
 )
 from .scenarios import (
     Scenario,
@@ -300,5 +301,6 @@ __all__ = [
     "UserChange",
     "UserCreated",
     "UserList",
+    "WaterNow",
     "inlined",
 ]

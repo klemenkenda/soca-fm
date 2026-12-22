@@ -461,10 +461,14 @@
     "now": "Površina zdaj",
     "range": "približno {{area}} (med {{low}} in {{high}})",
     "how": "Izračunali smo jo iz vodostaja v Dolenjem Jezeru, ni izmerjena.",
-    "summer": "Od maja do septembra je manj zanesljiva: izračun temelji na satelitskih posnetkih od oktobra do aprila, ker poleti rastline zakrivajo vodo.",
-    "old": "Ni znana: zadnji vodostaj je izmerjen {{age}}.",
-    "none": "Pri tem vodostaju ni znana ali pa vodostaja ni.",
-    "gap": "Od januarja 2025 do 16. novembra 2026 površine ni: ARSO teh vodostajev ni objavil.",
+    "fitted": "Izračun in njegov razpon temeljita na satelitskih posnetkih od {{first}} do {{last}} (število: {{n}}). Decembra 2026 je bilo vode več, kot je sprva kazal izračun, vzroka pa ne poznamo; tudi ti posnetki so zato zajeti v razpon, ki na novejših še ni preizkušen.",
+    "summer": "Od maja do septembra je manj zanesljiva: uporabljeni so le posnetki od oktobra do aprila, ker poleti rastline zakrivajo vodo.",
+    "why": {
+      "old": "Zdaj ni znana: zadnji vodostaj v Dolenjem Jezeru je izmerjen {{age}}, iz vodostaja, starejšega od 6 ur, pa površine ne računamo.",
+      "too_high": "Ni znana: vodostaj v Dolenjem Jezeru je {{level}} cm, več kot na katerem koli uporabljenem satelitskem posnetku (največ {{top}} cm). Jezero je približno tako veliko kot ob največjem obsegu ali večje.",
+      "no_level": "Ni znana: vodostaja iz Dolenjega Jezera ni."
+    },
+    "gap": "Površine ni od januarja 2025 do 16. novembra 2026, ker ARSO teh vodostajev ni objavil, in ne za dni z vodostajem nad {{top}} cm.",
     "largest": "Največji obseg",
     "largestBy": "{{area}}, viden iz vesolja (vsebuje spremenjene podatke Copernicus Sentinel 2018–2026)"
   },

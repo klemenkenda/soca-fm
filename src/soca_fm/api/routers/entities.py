@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from starlette.responses import Response
 
+from soca_fm.infra import cerknica
 from soca_fm.store.queries import registry
 
 from .. import cache, models, shape
@@ -146,6 +148,28 @@ def entity(entity_id: int, request: Request, db: Database, access: Caller) -> Re
         found["series"] = [shape.series(r, latest=True) for r in rows]
         found["attribution"] = credits(request, db, sources)
         return found, sources
+
+    return cache.respond(request, access, ttl=cache.TTL_LATEST, live=True, build=build)
+
+
+@router.get(
+    "/entities/{entity_id}/water",
+    response_model=models.WaterNow,
+    summary="The area of a lake that comes and goes, as it is now",
+    responses=NOT_FOUND,
+)
+def water(entity_id: int, request: Request, db: Database, access: Caller) -> Response:
+    """Only for an entity with `water_today` among its attributes (Lake Cerknica); others answer 404. The area is
+    calculated by us from the level of a gauge, by a curve fitted on satellite images: show it with its range."""
+
+    def build() -> tuple[Any, set[int]]:
+        found = registry.entity(db.conn, access, entity_id)
+        if found is None or found["attrs"].get("water_today") is not True:
+            raise not_found("water of this entity")
+        level = registry.newest(db.conn, access, cerknica.LEVEL + "live") or {}
+        sources = {int(level["source_id"])} if level else set()
+        out = cerknica.now(level.get("value"), level.get("ts"), dt.datetime.now(dt.UTC))
+        return {**out, "attribution": credits(request, db, sources)}, sources
 
     return cache.respond(request, access, ttl=cache.TTL_LATEST, live=True, build=build)
 

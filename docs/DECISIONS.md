@@ -2177,9 +2177,10 @@ The end of a download is given as a span between its speed over the last day and
 - **The lake is an entity** of the type `water_body`. Its shape is the largest extent seen from space (17.2 km²).
 - **Its area is three derived series**: the area and both ends of the range that holds 9 of 10 errors on years not used for the fit. Never one number alone, always with its time and "calculated by us, not measured".
 - **By the day since 1954, and at the times of the gauge since 17 November 2026.** Between them nothing: ARSO has not published the levels of 2025 to 16 November 2026. The zero of the gauge has very probably not moved since 1954 (the study); that the lake bed is the same is assumed.
+- **The page says that the images of December 2026 were used for the range**, so the range is not tested on newer ones. Where there is no area it says why: an old level, one too high, or none.
 - **No area above 480 cm**: no scene was seen there. That leaves out 568 of 25,754 days, the highest floods (61 days in 2014).
 - **May to September** the page says that it is less certain: satellites cannot check it, since plants hide the water.
 - **The curve is a file in the repository**, made by `scripts/build_cerknica.py`. The server fetches no scenes.
 - The series belong to the source `arso_hydro`: silence is noticed at the gauge, not twice.
 
-**Consequences.** After a new curve, or when ARSO publishes another year: `soca_fm.infra cerknica --again`. The outline on the map follows in a change of its own.
+**Consequences.** After a new curve, or when ARSO publishes another year: `soca_fm.infra cerknica --again`. The averages by hour and day of years before the last month are not filled by themselves: the pages read the daily series as they are, but who asks the API for averages before 2008 gets none until `store.maintenance aggregates` has run over those years. The outline on the map follows in a change of its own.

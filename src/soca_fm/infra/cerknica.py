@@ -36,6 +36,7 @@ GAUGES = ("arso_hydro:5680", "arso_hydro:5670")
 LEVEL = "arso:hydro:surface:5680:water_level_cm:"
 ASSETS = Path(__file__).with_name("assets")
 AGAIN = dt.timedelta(days=3)
+FRESH = dt.timedelta(hours=6)  # an older level says nothing about now
 # what each series is made of, its step, and how its times are to be read
 FROM = {"daily": (["daily"], "1 day", "local_day"), "live": (["hourly", "live"], None, "instant")}
 NAMES = {
@@ -102,10 +103,31 @@ def area(level: Any) -> Any:
     return out
 
 
-def _lake(conn: Conn) -> int:
+def now(level: float | None, ts: dt.datetime | None, at: dt.datetime) -> dict[str, Any]:
+    """The area at the newest level in m2, or why there is none: ``no_level``, ``old`` or ``too_high``."""
     c = calibration()
-    attrs = {"origin": f"{SCHEME}:{CODE}", "register": {"kind": "intermittent"}, "water_today": True,
-             "largest_seen_m2": c["extent_ha"] * 10_000}  # fmt: skip
+    out: dict[str, Any] = {
+        "level_cm": level,
+        "ts": ts,
+        "area_m2": None,
+        "low_m2": None,
+        "high_m2": None,
+        "why_not": None,
+    }
+    if level is None or ts is None:
+        out["why_not"] = "no_level"
+    elif at - ts > FRESH:
+        out["why_not"] = "old"
+    elif level > c["top_cm"]:
+        out["why_not"] = "too_high"
+    else:
+        out.update(zip(("area_m2", "low_m2", "high_m2"), (area([level])[0] * 1e6).round().tolist(), strict=True))
+    return {**out, "top_cm": c["top_cm"], "largest_m2": c["extent_ha"] * 10_000,
+            "images": {"n": c["dates"], "first": c["first"], "last": c["last"]}}  # fmt: skip
+
+
+def _lake(conn: Conn) -> int:
+    attrs = {"origin": f"{SCHEME}:{CODE}", "register": {"kind": "intermittent"}, "water_today": True}  # fmt: skip
     row = {"name": NAME, "geom": json.dumps(outlines()[None]), "attrs": json.dumps(attrs)}
     found = conn.execute("SELECT entity_id FROM entity_xref WHERE scheme = %s AND code = %s", [SCHEME, CODE]).fetchone()
     if found:

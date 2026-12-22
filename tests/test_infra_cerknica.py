@@ -47,7 +47,9 @@ def gauge(db):
     """The gauge at Dolenje Jezero with two days of the archive and a live value."""
     entities.sync_types(db)
     quantities.sync(db)
-    source = db.execute("INSERT INTO source (name, title, domain) VALUES ('arso_hydro', 'ARSO', 'hydro') RETURNING source_id").fetchone()[0]
+    source = db.execute(
+        "INSERT INTO source (name, title, domain) VALUES ('arso_hydro', 'ARSO', 'hydro') RETURNING source_id"
+    ).fetchone()[0]
     place = db.execute(
         """INSERT INTO entity (type, name, geom, geom_quality, attrs) VALUES ('monitoring_station', 'Dolenje Jezero',
            ST_SetSRID(ST_MakePoint(14.3613, 45.7656), 4326), 'exact', '{"origin": "arso_hydro:5680"}') RETURNING entity_id"""
@@ -104,3 +106,14 @@ def test_again_changes_nothing_and_new_levels_are_added(db, gauge):
     assert len(values(db, "live")) == 2 and len(values(db, "daily")) == 1
     cerknica.run(db, again=True)
     assert len(values(db, "daily")) == 2
+
+
+def test_without_an_area_it_says_why():
+    at = LIVE + dt.timedelta(hours=1)
+    good = cerknica.now(342.0, LIVE, at)
+    assert good["why_not"] is None and good["low_m2"] < good["area_m2"] < good["high_m2"]
+    assert good["images"]["last"] == "2026-12-12" and good["images"]["n"] == 54
+    assert cerknica.now(None, None, at)["why_not"] == "no_level"
+    assert cerknica.now(342.0, LIVE, at + dt.timedelta(hours=6))["why_not"] == "old"
+    high = cerknica.now(481.0, LIVE, at)
+    assert high["why_not"] == "too_high" and high["area_m2"] is None and high["level_cm"] == 481
