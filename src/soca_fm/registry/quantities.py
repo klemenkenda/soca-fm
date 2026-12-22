@@ -20,6 +20,7 @@ import psycopg
 from soca_fm import semantics
 
 from . import normalise
+from .rows import write as write_row
 
 TABLE = Path(__file__).with_name("quantities.csv")
 COLUMNS = ("code", "name_en", "name_sl", "unit", "setting", "valid_min", "valid_max", "note")
@@ -109,24 +110,8 @@ def sync(conn: psycopg.Connection[Any], path: Path | None = None) -> int:
     """quantities.csv -> quantity. Returns the number of rows written or changed."""
     n = 0
     for r in read(path):
-        n += conn.execute(
-            """
-            INSERT INTO quantity (code, name_en, name_sl, unit, setting, valid_min, valid_max, meta)
-            VALUES (%(code)s, %(name_en)s, %(name_sl)s, %(unit)s, %(setting)s, %(valid_min)s, %(valid_max)s,
-                    CASE WHEN %(note)s::text IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('note', %(note)s::text) END)
-            ON CONFLICT (code) DO UPDATE
-               SET name_en = EXCLUDED.name_en, name_sl = EXCLUDED.name_sl, unit = EXCLUDED.unit,
-                   setting = EXCLUDED.setting, valid_min = EXCLUDED.valid_min, valid_max = EXCLUDED.valid_max,
-                   meta = EXCLUDED.meta
-             WHERE (quantity.name_en, quantity.name_sl, quantity.unit, quantity.setting, quantity.valid_min,
-                    quantity.valid_max, quantity.meta)
-                   IS DISTINCT FROM (EXCLUDED.name_en, EXCLUDED.name_sl, EXCLUDED.unit, EXCLUDED.setting,
-                                     EXCLUDED.valid_min, EXCLUDED.valid_max, EXCLUDED.meta)
-            """,
-            {
-                **{k: (r.get(k) or None) for k in ("code", "name_en", "name_sl", "unit", "setting", "note")},
-                "valid_min": float(r["valid_min"]) if r.get("valid_min") else None,
-                "valid_max": float(r["valid_max"]) if r.get("valid_max") else None,
-            },
-        ).rowcount
+        row = {k: (r.get(k) or None) for k in ("code", "name_en", "name_sl", "unit", "setting")}
+        limits = {k: float(r[k]) if r.get(k) else None for k in ("valid_min", "valid_max")}
+        meta = {"note": r["note"]} if r.get("note") else {}
+        n += write_row(conn, "quantity", "code", {**row, **limits, "meta": meta})
     return n
