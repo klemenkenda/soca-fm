@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The buoy Vida is read every day (code)
+
+- New daily job `nib_buoy`: it asks NIB only for the days since the newest value (with a week of overlap), six small requests. Until now the year 2026 stood at 18 December.
+- The air sensor of the buoy broke on 12 November 2026. Temperature and humidity are `invalid`, and so hidden, wherever its humidity is above 105 %: 63 pairs of values, 14 of the temperatures without any flag before. Nothing is deleted.
+- NIB has no newer waves, currents or bottom temperature than 27 September, nor air values than 20 November.
+- To deploy: a pull; the first run of the job sets the flags in the file of 2026.
+
 ## 2026-12-22: The end of a year no longer freezes half a file, D-135 (code)
 
 - A part of an archive that was fetched before its last day is asked for once more after it. Without this the last two weeks of 2026 would have been missing for good in six sources. No old file is asked for again (dry run on sentinel, reading only).
