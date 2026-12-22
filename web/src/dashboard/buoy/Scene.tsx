@@ -52,7 +52,7 @@ export function Scene({ buoy }: { buoy: Buoy }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const now = useNow();
-  const { query, readings, credits } = useReadings(buoy);
+  const { query, readings, unusable, credits } = useReadings(buoy);
   const { fresh, ended } = useMemo(() => sortOut(readings, now), [readings, now]);
   const whole = ended.size > 0 ? lastWhole(buoy) : null;
   const [newest, setNewest] = useState(false);
@@ -84,7 +84,7 @@ export function Scene({ buoy }: { buoy: Buoy }) {
               </div>
             )}
           </div>
-          <Drawn buoy={buoy} readings={past ? (then ?? fresh) : fresh} ended={past ? NONE : ended} dated={!past} />
+          <Drawn buoy={buoy} readings={past ? (then ?? fresh) : fresh} ended={past ? NONE : ended} unusable={past ? NONE : unusable} dated={!past} />
           <Attribution credits={credits} />
         </>
       )}
@@ -93,11 +93,13 @@ export function Scene({ buoy }: { buoy: Buoy }) {
 }
 const NONE = new Map<string, string>();
 
-function Drawn({ buoy, readings, ended, dated }: {
+function Drawn({ buoy, readings, ended, unusable, dated }: {
   buoy: Buoy;
   readings: Map<string, Reading>;
   /** Since when a part has sent nothing. */
   ended: Map<string, string>;
+  /** Of when the newest value is that was marked as invalid. */
+  unusable: Map<string, string>;
   /** Whether each value needs its own time: not when all are of one moment. */
   dated: boolean;
 }) {
@@ -134,6 +136,8 @@ function Drawn({ buoy, readings, ended, dated }: {
     return e && n && e.ts === n.ts ? { ...flow(e.value, n.value), east: e.value, north: n.value, ts: e.ts } : null;
   });
   const since = (name: string) => {
+    const bad = unusable.get(name);
+    if (bad) return t('buoy.unusable', { day: formatDay(bad, lang) });
     const ts = ended.get(name);
     return ts && <Ended ts={ts} />;
   };
@@ -445,13 +449,14 @@ function Part({ title, of, children }: { title: string; of: Reading | undefined;
 /** `at`: when it was measured, where that is not the time over the part. */
 function Fact({ value, name, at, children }: { value: string; name: string; at?: string; children?: ReactNode }) {
   const { i18n } = useTranslation();
+  const old = ageSeconds(at ?? 0, useNow()) > 86_400;
   return (
     <dl>
       <dt>{name}</dt>
       <dd className={css.value}>{value}</dd>
       {(children || at) && (
         <dd className={css.meaning}>
-          {children} {at && <time dateTime={at}>({formatDay(at, i18n.language)})</time>}
+          {children} {at && <time dateTime={at} data-old={old || undefined}>({(old ? formatDay : formatTime)(at, i18n.language)})</time>}
         </dd>
       )}
     </dl>

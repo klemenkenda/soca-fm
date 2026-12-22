@@ -47,7 +47,8 @@ test('a level higher than on any image gives no area', async () => {
   expect(fact('Area now')).toMatch(/^Not known: the level at Dolenje Jezero is 512 cm, higher than on any .*480 cm/);
 });
 
-test('the page leads to the lake on the map', async () => {
+test('the page leads to the lake on the map and to its dashboard', async () => {
   await show(1, { area_m2: 13_940_000, low_m2: 11_100_000, high_m2: 15_340_000 });
   expect(screen.getByRole('link', { name: 'Show it on the map' })).toHaveAttribute('href', '/objects?entity=5');
+  expect(screen.getByRole('link', { name: /the lake through time/ })).toHaveAttribute('href', '/dashboards/lake-cerknica');
 });

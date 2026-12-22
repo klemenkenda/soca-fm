@@ -85,6 +85,9 @@ _TS = pa.timestamp("us", tz="UTC")
 
 # raw/<source>/<name>.parquet or raw/<source>/_polls/<day>/<name>.parquet: the tables the loader reads
 TABLE = re.compile(r"^raw/(?P<source>[^/_][^/]*)/(?:_polls/(?P<day>\d{8})/)?(?P<name>[^/]+)\.parquet$")
+# Tables that a connector announces but keeps for itself: every reading in them also comes in a table above. Each
+# is named, not a whole folder: a new source that wrote only to such a place would lose its readings unseen.
+WORKING = frozenset({"raw/radioaktivnost/_polls/live/latest.parquet"})  # its days: ``radioaktivnost.stage_days``
 _DAY_TABLE = re.compile(r"^(?P<feed>.+)_(?P<day>\d{8})$")
 
 # For tests: called with the name of a step ("copied", "loaded") inside the transaction of a file.
@@ -520,6 +523,9 @@ def load_file(
     full = data_dir() / rel
     res = LoadResult(rel, source, "skipped")
     m = TABLE.match(rel)
+    if rel in WORKING:
+        res.reason = "a working copy: its readings come in other tables"
+        return res
     if not m:
         from soca_fm.events import files as event_files  # events import the store: not at the top
 
