@@ -64,6 +64,7 @@ import {
 } from '../format';
 import { useNow, useTheme } from '../hooks';
 import { Icon } from '../shell/icons';
+import { placeName } from '../placeName';
 
 /** The kinds of series, as the tree's first level. */
 const KIND_OF: Record<string, string> = {
@@ -136,7 +137,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
           const open = list.find((s) => s.series_id === chosen) ?? list[0];
           return (
             <>
-              <h2 className={css.drawerTitle}>{data.name}</h2>
+              <h2 className={css.drawerTitle}>{placeName(data.name, t)}</h2>
               <p className={css.drawerSub}>
                 {t(`entityType.${data.type}`, { defaultValue: plainCode(data.type) })}
                 {typeof data.attrs.water_body === 'string' && data.attrs.water_body && `, ${data.attrs.water_body}`}

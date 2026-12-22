@@ -1,0 +1,264 @@
+{
+ "bicikelj": {
+  "information": {
+   "last_updated": "2026-12-22T17:20:53.074Z",
+   "ttl": 300,
+   "version": "3.0",
+   "data": {
+    "stations": [
+     {
+      "station_id": "1",
+      "name": [
+       {
+        "text": "PREŠERNOV TRG-PETKOVŠKOVO NABREŽJE",
+        "language": "sl"
+       },
+       {
+        "text": "PREŠERNOV TRG-PETKOVŠKOVO NABREŽJE",
+        "language": "en"
+       }
+      ],
+      "lat": 46.051367,
+      "lon": 14.506542,
+      "address": "Prešernov trg 6",
+      "capacity": 20,
+      "_is_bonus": false,
+      "_has_overflow": false
+     },
+     {
+      "station_id": "36",
+      "name": [
+       {
+        "text": "BTC CITY ATLANTIS",
+        "language": "sl"
+       },
+       {
+        "text": "BTC CITY ATLANTIS",
+        "language": "en"
+       }
+      ],
+      "lat": 46.063081,
+      "lon": 14.547851,
+      "address": "BTC City Atlantis",
+      "capacity": 20,
+      "_is_bonus": false,
+      "_has_overflow": false
+     }
+    ]
+   }
+  },
+  "status": {
+   "last_updated": "2026-12-22T17:20:53.074Z",
+   "ttl": 5,
+   "version": "3.0",
+   "data": {
+    "stations": [
+     {
+      "station_id": "1",
+      "num_vehicles_available": 8,
+      "vehicle_types_available": [
+       {
+        "vehicle_type_id": "mechanical",
+        "count": 8
+       }
+      ],
+      "num_vehicles_disabled": 0,
+      "num_docks_available": 12,
+      "num_docks_disabled": 0,
+      "is_installed": true,
+      "is_renting": true,
+      "is_returning": true,
+      "_is_connected": true,
+      "last_reported": "2026-12-22T05:20:59Z"
+     },
+     {
+      "station_id": "36",
+      "num_vehicles_available": 2,
+      "vehicle_types_available": [
+       {
+        "vehicle_type_id": "mechanical",
+        "count": 2
+       }
+      ],
+      "num_vehicles_disabled": 0,
+      "num_docks_available": 18,
+      "num_docks_disabled": 0,
+      "is_installed": true,
+      "is_renting": true,
+      "is_returning": true,
+      "_is_connected": true,
+      "last_reported": "2026-12-22T02:16:03Z"
+     }
+    ]
+   }
+  }
+ },
+ "mbajk": {
+  "information": {
+   "last_updated": "2026-12-22T17:20:56.963Z",
+   "ttl": 300,
+   "version": "3.0",
+   "data": {
+    "stations": [
+     {
+      "station_id": "1",
+      "name": [
+       {
+        "text": "GOSPOSVETSKA C. - TURNERJEVA UL.",
+        "language": "sl"
+       },
+       {
+        "text": "GOSPOSVETSKA C. - TURNERJEVA UL.",
+        "language": "en"
+       }
+      ],
+      "lat": 46.562695,
+      "lon": 15.62935,
+      "address": "Gosposvetska cesta 69",
+      "capacity": 22,
+      "_is_bonus": false,
+      "_has_overflow": false
+     },
+     {
+      "station_id": "23",
+      "name": [
+       {
+        "text": "LJUBLJANSKA UL. - FOCHEVA",
+        "language": "sl"
+       },
+       {
+        "text": "LJUBLJANSKA UL. - FOCHEVA",
+        "language": "en"
+       }
+      ],
+      "lat": 46.545947,
+      "lon": 15.644015,
+      "address": "LJUBLJANSKA 41",
+      "capacity": 20,
+      "_is_bonus": false,
+      "_has_overflow": false
+     }
+    ]
+   }
+  },
+  "status": {
+   "last_updated": "2026-12-22T17:20:56.963Z",
+   "ttl": 5,
+   "version": "3.0",
+   "data": {
+    "stations": [
+     {
+      "station_id": "1",
+      "num_vehicles_available": 10,
+      "vehicle_types_available": [
+       {
+        "vehicle_type_id": "mechanical",
+        "count": 10
+       }
+      ],
+      "num_vehicles_disabled": 0,
+      "num_docks_available": 12,
+      "num_docks_disabled": 0,
+      "is_installed": true,
+      "is_renting": true,
+      "is_returning": true,
+      "_is_connected": true,
+      "last_reported": "2026-12-22T02:08:19Z"
+     },
+     {
+      "station_id": "23",
+      "num_vehicles_available": 0,
+      "vehicle_types_available": [
+       {
+        "vehicle_type_id": "mechanical",
+        "count": 0
+       }
+      ],
+      "num_vehicles_disabled": 0,
+      "num_docks_available": 0,
+      "num_docks_disabled": 0,
+      "is_installed": false,
+      "is_renting": false,
+      "is_returning": false,
+      "_is_connected": false,
+      "last_reported": "2026-08-12T01:07:51Z"
+     }
+    ]
+   }
+  }
+ },
+ "go2go": {
+  "information": {
+   "last_updated": 1797960003,
+   "ttl": 60,
+   "data": {
+    "stations": [
+     {
+      "station_id": "35944913",
+      "name": "Solkan - most",
+      "short_name": "5900",
+      "lat": 45.974813,
+      "lon": 13.648512,
+      "region_id": "688",
+      "is_virtual_station": false,
+      "capacity": 8
+     },
+     {
+      "station_id": "39228035",
+      "name": "Gradnikove brigade - sever",
+      "short_name": "5901",
+      "lat": 45.962509,
+      "lon": 13.647691,
+      "region_id": "688",
+      "is_virtual_station": false,
+      "capacity": 8
+     }
+    ]
+   },
+   "version": "2.3"
+  },
+  "status": {
+   "last_updated": 1797960003,
+   "ttl": 60,
+   "data": {
+    "stations": [
+     {
+      "station_id": "35944913",
+      "num_bikes_available": 1,
+      "vehicle_types_available": [
+       {
+        "vehicle_type_id": "143",
+        "count": 1
+       }
+      ],
+      "num_docks_available": 7,
+      "is_installed": true,
+      "is_renting": true,
+      "is_returning": true,
+      "last_reported": 1797960003
+     },
+     {
+      "station_id": "39228035",
+      "num_bikes_available": 3,
+      "vehicle_types_available": [
+       {
+        "vehicle_type_id": "150",
+        "count": 2
+       },
+       {
+        "vehicle_type_id": "143",
+        "count": 1
+       }
+      ],
+      "num_docks_available": 5,
+      "is_installed": true,
+      "is_renting": false,
+      "is_returning": false,
+      "last_reported": 1797960003
+     }
+    ]
+   },
+   "version": "2.3"
+  }
+ }
+}
