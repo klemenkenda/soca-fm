@@ -188,6 +188,30 @@ test('a series page says what the curve says, and offers the same values as a fi
   );
 });
 
+test('readings that nobody validates are said to be so, on the curve and with what cannot be compared', async () => {
+  const credit = { source: 'pc_fvg', title: 'Rivers across the border', attribution: 'Fonte: Protezione Civile', licence: 'CC BY 4.0' };
+  stubApi({
+    ...BASE,
+    'GET /api/v1/series/2': { body: { ...SERIES, source: 'pc_fvg', official: false, latest: LATEST, attribution: [credit], meta: {} } },
+    'GET /api/v1/series/2/data': { body: { ...DATA, attribution: [credit] } },
+  });
+  await renderApp('/series/2');
+  expect(await screen.findByText(/automatic readings, not validated/)).toBeInTheDocument();
+  expect(screen.getByRole('note')).toHaveTextContent('levels of two gauges cannot be compared');
+});
+
+test('a source without a note shows none', async () => {
+  stubApi({
+    ...BASE,
+    'GET /api/v1/series/2': { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } },
+    'GET /api/v1/series/2/data': { body: DATA },
+  });
+  await renderApp('/series/2');
+  await screen.findByTestId('chart');
+  expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  expect(screen.queryByText(/not validated/)).not.toBeInTheDocument();
+});
+
 test('a forecast series shows the newest run of one model and how good the model has been', async () => {
   const lead = (lead_bucket: number, text: string, n: number, mae: number, ref: number, coverage: number) => ({
     lead_bucket, lead: text, n, mae, rmse: 1.5 * mae, mae_reference: ref, skill: 1 - mae / ref, coverage_80: coverage,

@@ -87,7 +87,11 @@
     "asOf": "{{time}} ({{age}})",
     "of": "od {{total}}"
   },
+  "sourceNote": {
+    "pc_fvg": "Samodejne meritve, ki jih izdajatelj ne preverja. Vsak vodomer meri vodostaj od svoje ničle, zato vodostajev dveh postaj ni mogoče primerjati. Višina morja je nad italijanskim višinskim izhodiščem (IGM) in ni primerljiva s Koprom. Visokovodne vrednosti za te postaje niso znane, zato opozoril iz njih ni. Podatki o valovih lahko zamujajo več ur."
+  },
   "attribution": {
+    "unvalidated": "samodejne meritve, nepreverjene",
     "label": "Viri podatkov",
     "licence": "licenca {{licence}}"
   },

@@ -12,6 +12,7 @@ const LABEL_W = 220;
 const COUNT_W = 64;
 const TOP = 22;
 const WIDTH = 900;
+const DAY_W = 170; // room for the first day before the last one is written
 
 export function Coverage({
   variables,
@@ -67,9 +68,11 @@ export function Coverage({
             <text className={css.axis} x={at(lo)} y={12} textAnchor="start">
               {formatDay(lo, lang)}
             </text>
-            <text className={css.axis} x={at(hi)} y={12} textAnchor="end">
-              {formatDay(hi, lang)}
-            </text>
+            {formatDay(hi, lang) !== formatDay(lo, lang) && (
+              <text className={css.axis} x={Math.max(at(hi), at(lo) + DAY_W)} y={12} textAnchor="end">
+                {formatDay(hi, lang)}
+              </text>
+            )}
           </>
         )}
         {rows.map((v, i) => {

@@ -1,0 +1,108 @@
+{
+  "title_en": "Rivers and sea across the border",
+  "title_sl": "Reke in morje čez mejo",
+  "access_class": "internal",
+  "spec": {
+    "category": "environment",
+    "about_en": "The Soča, the Vipava and the Nadiža after they leave Slovenia, and the sea off Trieste and Grado.",
+    "about_sl": "Soča, Vipava in Nadiža, ko zapustijo Slovenijo, ter morje pred Trstom in Gradežem.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "soca",
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "vipava",
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "natisone",
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "slizza",
+        "x": 6,
+        "y": 5,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "sealevel",
+        "x": 0,
+        "y": 10,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "waves",
+        "x": 6,
+        "y": 10,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 3
+      }
+    ],
+    "filters": {
+      "period": "7d"
+    },
+    "widgets": {
+      "soca": {
+        "type": "timeseries",
+        "series_key": "pc_fvg:66:discharge_m3s",
+        "title_en": "Soča at Gorizia: discharge",
+        "title_sl": "Soča v Gorici (Italija): pretok"
+      },
+      "vipava": {
+        "type": "timeseries",
+        "series_key": "pc_fvg:165:discharge_m3s",
+        "title_en": "Vipava at Savogna d'Isonzo: discharge",
+        "title_sl": "Vipava v Sovodnjah ob Soči: pretok"
+      },
+      "natisone": {
+        "type": "timeseries",
+        "series_key": "pc_fvg:35:discharge_m3s",
+        "title_en": "Natisone/Nadiža at Cividale: discharge",
+        "title_sl": "Nadiža v Čedadu: pretok"
+      },
+      "slizza": {
+        "type": "timeseries",
+        "series_key": "pc_fvg:571:discharge_m3s",
+        "title_en": "Slizza/Ziljica at Tarvisio: discharge",
+        "title_sl": "Ziljica pri Trbižu: pretok"
+      },
+      "sealevel": {
+        "type": "timeseries",
+        "series_key": "pc_fvg:502:sea_level_igm_cm",
+        "title_en": "Sea level at Trieste, above the Italian datum (IGM)",
+        "title_sl": "Višina morja v Trstu, nad italijanskim izhodiščem (IGM)"
+      },
+      "waves": {
+        "type": "timeseries",
+        "series_key": "pc_fvg:576:wave_height_max_m",
+        "title_en": "Highest waves off Grado",
+        "title_sl": "Najvišji valovi pred Gradežem"
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**How to read this.** Automatic readings of the civil protection of Friuli Venezia Giulia, which nobody has validated. Do not read a gain or loss of water from the difference to ARSO's gauges upstream. No high-water levels are known here, so nothing on this page raises a warning. Sea level is not comparable with Koper: it counts from another zero. Waves can be hours late.",
+        "md_sl": "**Kako brati.** Samodejne meritve civilne zaščite Furlanije - Julijske krajine, ki jih nihče ne preverja. Iz razlike do postaj ARSO više ob toku ne sklepajte, koliko vode je reka dobila ali izgubila. Visokovodne vrednosti tu niso znane, zato s te strani ni opozoril. Višina morja ni primerljiva s Koprom, ker se šteje od druge ničle. Podatki o valovih lahko zamujajo več ur."
+      }
+    }
+  }
+}
