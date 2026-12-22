@@ -3,7 +3,16 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useForecast, useQuantities, useSeriesData, useThresholds, type Series } from '../api/queries';
+import {
+  useForecast,
+  useQuantities,
+  useSeriesData,
+  useThresholds,
+  type ForecastRun,
+  type Series,
+  type SeriesData,
+  type SeriesRule,
+} from '../api/queries';
 import { API } from '../auth';
 import { formatInstant, formatNumber, formatUnit } from '../format';
 import { Attribution } from './Attribution';
@@ -46,30 +55,84 @@ export function sameValueOnce<T extends { value: number; level: string; label: s
 /** A forecast of some days would be a speck on a chart of a year. */
 const FORECAST_DAYS = 31;
 
-/** `days`: the range is chosen outside (a dashboard's period), and the chart has no choice of its own. */
-export function SeriesChart({ series, label, days }: { series: Series; label: string; days?: number }) {
+/** With a choice of its range; asks for the values, the thresholds and the forecast apart, so that
+ * another range asks only for the values. */
+export function SeriesChart({ series, label }: { series: Series; label: string }) {
+  const { t, i18n } = useTranslation();
+  const [range, setRange] = useState<Range>((series.period_s ?? 0) >= 86400 ? '1y' : '7d');
+  const days = RANGES[range];
+  const { start, end } = span(series, days);
+  const data = useSeriesData(series.series_id, start, end);
+  const thresholds = useThresholds(series.series_id, i18n.language);
+  const near = days > 0 && days <= FORECAST_DAYS;
+  const model = useForecast(series.series_id, near).data;
+  return (
+    <div className={css.chart}>
+      <div className={css.ranges} role="group" aria-label={t('chart.range')}>
+        {(Object.keys(RANGES) as Range[]).map((key) => (
+          <button key={key} type="button" aria-pressed={range === key} onClick={() => setRange(key)}>
+            {t(`chart.ranges.${key}`)}
+          </button>
+        ))}
+      </div>
+      <Answer query={data} isEmpty={hasNoValue}>
+        {(stored) => (
+          <Curve
+            series={series}
+            label={label}
+            stored={stored}
+            start={start}
+            end={end}
+            rules={thresholds.data?.items ?? []}
+            run={near ? model?.forecast : undefined}
+          />
+        )}
+      </Answer>
+    </div>
+  );
+}
+
+export const hasNoValue = (answer: SeriesData) => answer.value.every((v) => v == null);
+
+/** The highest middle value of a forecast after the last measured one. */
+function highestAhead(forecast: { ts: string[]; value: (number | null)[] } | undefined, last: string | null | undefined) {
+  let top: { v: number; ts: string } | undefined;
+  forecast?.value.forEach((v, i) => {
+    const ts = forecast.ts[i]!;
+    if (v != null && (!last || Date.parse(ts) > Date.parse(last)) && (!top || v > top.v)) top = { v, ts };
+  });
+  return top;
+}
+
+/** The curve with its lines and its forecast, what it says in words, and the file. */
+export function Curve({ series, label, stored, start, end, rules, run, weatherKm, inDashboard }: {
+  series: Series;
+  label: string;
+  stored: SeriesData;
+  start: string;
+  end: string;
+  rules: SeriesRule[];
+  run?: ForecastRun | null;
+  /** The forecast is ECMWF's, for a grid point this far away. */
+  weatherKm?: number | null;
+  /** Without the file to download: that is on the page of the series. */
+  inDashboard?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const [range, setRange] = useState<Range>((series.period_s ?? 0) >= 86400 ? '1y' : '7d');
-  const { start, end } = span(series, days ?? RANGES[range]);
-  const data = useSeriesData(series.series_id, start, end);
   const quantities = useQuantities(lang);
   const quantity = quantities.data?.get(series.quantity ?? '');
-  const shown = useMemo(
-    () => data.data && withoutImpossible(data.data, series.unit, quantity),
-    [data.data, series.unit, quantity],
+  const { curve: answer, left } = useMemo(
+    () => withoutImpossible(stored, series.unit, quantity),
+    [stored, series.unit, quantity],
   );
-  const thresholds = useThresholds(series.series_id, lang);
-  const lines = sameValueOnce(thresholds.data?.items ?? []).map((x) => ({
+  const thresholds = sameValueOnce(rules);
+  const lines = thresholds.map((x) => ({
     value: x.value,
     level: x.level,
     label: `${x.label} ${formatNumber(x.value, lang, 3)}`,
   }));
   const unit = formatUnit(series.unit);
-  const shownDays = days ?? RANGES[range];
-  const near = shownDays > 0 && shownDays <= FORECAST_DAYS;
-  const model = useForecast(series.series_id, near).data;
-  const run = near ? model?.forecast : undefined;
   const last_ts = series.last_ts;
   const forecast = useMemo(
     () =>
@@ -86,112 +149,106 @@ export function SeriesChart({ series, label, days }: { series: Series; label: st
     [run, last_ts],
   );
 
-  return (
-    <div className={css.chart}>
-      {days === undefined && (
-        <div className={css.ranges} role="group" aria-label={t('chart.range')}>
-          {(Object.keys(RANGES) as Range[]).map((key) => (
-            <button key={key} type="button" aria-pressed={range === key} onClick={() => setRange(key)}>
-              {t(`chart.ranges.${key}`)}
-            </button>
-          ))}
-        </div>
+  if (quantities.isPending) return <Loading />; // else an impossible value would show for a moment
+  const leftOut = left > 0 && (
+    <p className={css.leftOut} role="note">
+      {t(`chart.leftOut.${answer.resolution}`, { count: left, n: formatNumber(left, lang) })}
+    </p>
+  );
+  const present = answer.value
+    .map((v, i) => ({ v, ts: answer.ts[i]! }))
+    .filter((point): point is { v: number; ts: string } => point.v != null);
+  const lows = (answer.min ?? answer.value).filter((v): v is number => v != null);
+  const highs = (answer.max ?? answer.value).filter((v): v is number => v != null);
+  const last = present.at(-1);
+  const number = (v: number) => `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
+  const peak = inDashboard ? highestAhead(forecast, last_ts) : undefined;
+  const csv = `${API}/series/${series.series_id}/data?${new URLSearchParams({ format: 'csv', start, end, resolution: answer.resolution })}`;
+  const download = (
+    <>
+      {!inDashboard && (
+        <p className={css.download}>
+          <Download href={csv} sources={[series.source]}>
+            {t('chart.csv', { count: answer.ts.length })}
+          </Download>
+        </p>
       )}
-      <Answer query={data} isEmpty={(answer) => answer.value.every((v) => v == null)}>
-        {(stored) => {
-          if (quantities.isPending) return <Loading />; // else an impossible value would show for a moment
-          const { curve: answer, left } = shown ?? { curve: stored, left: 0 };
-          const leftOut = left > 0 && (
-            <p className={css.leftOut} role="note">
-              {t(`chart.leftOut.${answer.resolution}`, { count: left, n: formatNumber(left, lang) })}
-            </p>
-          );
-          const present = answer.value
-            .map((v, i) => ({ v, ts: answer.ts[i]! }))
-            .filter((point): point is { v: number; ts: string } => point.v != null);
-          const lows = (answer.min ?? answer.value).filter((v): v is number => v != null);
-          const highs = (answer.max ?? answer.value).filter((v): v is number => v != null);
-          const last = present.at(-1);
-          const number = (v: number) => `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
-          const csv = `${API}/series/${series.series_id}/data?${new URLSearchParams({ format: 'csv', start, end, resolution: answer.resolution })}`;
-          const download = (
-            <>
-              <p className={css.download}>
-                <Download href={csv} sources={[series.source]}>
-                  {t('chart.csv', { count: answer.ts.length })}
-                </Download>
-              </p>
-              <Attribution credits={answer.attribution} />
-            </>
-          );
-          if (!last)
-            return (
-              <>
-                {leftOut}
-                {download}
-              </>
-            );
-          return (
-            <>
-              <Suspense fallback={<Loading />}>
-                <TimeChart
-                  ts={answer.ts}
-                  value={answer.value}
-                  min={answer.min}
-                  max={answer.max}
-                  unit={unit}
-                  localDay={series.time_label === 'local_day'}
-                  periodS={series.period_s}
-                  lang={lang}
-                  label={label}
-                  lines={lines}
-                  forecast={forecast}
-                />
-              </Suspense>
-              {leftOut}
-              {forecast && (
-                <p className={css.forecastKey}>
-                  <span aria-hidden="true" />
-                  {t('chart.forecast', {
-                    issued: formatInstant(forecast.issued, lang),
-                    to: formatInstant(forecast.ts.at(-1)!, lang, series.time_label),
-                  })}
-                </p>
-              )}
-              {lines.length > 0 && (
-                <ul className={css.lines} aria-label={t('chart.thresholds')}>
-                  {sameValueOnce(thresholds.data?.items ?? []).map((x) => (
-                    <li key={x.rule} data-level={x.level}>
-                      <span className={css.lineKey} aria-hidden="true" />
-                      {t(`chart.level.${x.level}`)}: {x.label}, {number(x.value)}
-                      {x.compared && ` (${x.compared})`}
-                      {x.basis_url ? (
-                        <>
-                          {' '}
-                          <a href={x.basis_url} target="_blank" rel="noreferrer noopener" title={x.basis || undefined}>
-                            {t('chart.basis')}
-                          </a>
-                        </>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className={css.summary}>
-                {t('chart.summary', {
-                  from: formatInstant(answer.ts[0]!, lang, series.time_label),
-                  to: formatInstant(last.ts, lang, series.time_label),
-                  min: number(Math.min(...lows)),
-                  max: number(Math.max(...highs)),
-                  last: number(last.v),
-                })}
-                {answer.resolution !== 'raw' && ` ${t(`chart.resolution.${answer.resolution}`)}`}
-              </p>
-              {download}
-            </>
-          );
-        }}
-      </Answer>
-    </div>
+      <Attribution credits={answer.attribution} />
+    </>
+  );
+  if (!last)
+    return (
+      <>
+        {leftOut}
+        {download}
+      </>
+    );
+  return (
+    <>
+      <Suspense fallback={<Loading />}>
+        <TimeChart
+          ts={answer.ts}
+          value={answer.value}
+          min={answer.min}
+          max={answer.max}
+          unit={unit}
+          localDay={series.time_label === 'local_day'}
+          periodS={series.period_s}
+          lang={lang}
+          label={label}
+          lines={lines}
+          forecast={forecast}
+        />
+      </Suspense>
+      {leftOut}
+      {peak && weatherKm == null && (
+        <p className={css.peak}>
+          {t('chart.peak', {
+            value: number(Number(peak.v.toPrecision(3))), // a forecast is not known to more
+            time: formatInstant(peak.ts, lang, series.time_label),
+          })}
+        </p>
+      )}
+      {forecast && (
+        <p className={css.forecastKey}>
+          <span aria-hidden="true" />
+          {t(weatherKm == null ? 'chart.forecast' : 'chart.weather', {
+            issued: formatInstant(forecast.issued, lang),
+            to: formatInstant(forecast.ts.at(-1)!, lang, series.time_label),
+            km: formatNumber(weatherKm ?? 0, lang, 0),
+          })}
+        </p>
+      )}
+      {lines.length > 0 && (
+        <ul className={css.lines} aria-label={t('chart.thresholds')}>
+          {thresholds.map((x) => (
+            <li key={x.rule} data-level={x.level}>
+              <span className={css.lineKey} aria-hidden="true" />
+              {t(`chart.level.${x.level}`)}: {x.label}, {number(x.value)}
+              {x.compared && ` (${x.compared})`}
+              {x.basis_url ? (
+                <>
+                  {' '}
+                  <a href={x.basis_url} target="_blank" rel="noreferrer noopener" title={x.basis || undefined}>
+                    {t('chart.basis')}
+                  </a>
+                </>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className={css.summary}>
+        {t('chart.summary', {
+          from: formatInstant(answer.ts[0]!, lang, series.time_label),
+          to: formatInstant(last.ts, lang, series.time_label),
+          min: number(Math.min(...lows)),
+          max: number(Math.max(...highs)),
+          last: number(last.v),
+        })}
+        {answer.resolution !== 'raw' && ` ${t(`chart.resolution.${answer.resolution}`)}`}
+      </p>
+      {download}
+    </>
   );
 }

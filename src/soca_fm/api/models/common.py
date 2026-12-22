@@ -71,6 +71,15 @@ class Ready(Model):
         description="Seconds since the scheduler of this machine last gave a sign of life; null: never, or it "
         "cannot be told. Given also when the database does not answer.",
     )
+    feeds_age_s: dict[str, dict[str, float | None]] = Field(
+        default_factory=dict,
+        description="Seconds since this machine last stored values of a live feed, by service and feed; null: never. "
+        "Only the services the second machine stands by for: it collects what is too old here.",
+    )
+    feeds_paused: list[str] = Field(
+        default_factory=list,
+        description="Of these services those that nobody shall collect at the moment.",
+    )
 
 
 State = Literal["ok", "warning", "critical", "off", "unknown"]

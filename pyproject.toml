@@ -23,7 +23,7 @@ gee = ["earthengine-api>=1.0"]
 dashboard = ["cryptography>=41", "acme>=2.0", "shapely>=2"]
 db = ["psycopg[binary,pool]>=3.2", "alembic>=1.13", "sqlalchemy>=2"]
 lake = ["duckdb>=1.1", "pyarrow>=14"]
-api = ["fastapi>=0.115", "uvicorn>=0.30", "python-multipart", "httpx>=0.27"]
+api = ["fastapi>=0.115", "uvicorn>=0.30", "python-multipart", "httpx>=0.27", "websockets>=14"]
 forecast = ["pyyaml>=6", "pyarrow>=14"]
 models = ["statsmodels>=0.15"]
 tsfm = ["torch>=2.4", "chronos-forecasting>=2"]
@@ -42,7 +42,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-soca_fm = ["*.csv", "registry/*.csv", "events/*.csv", "rules/*.csv", "forecast/*.yaml", "forecast/*.json", "scenarios/*.csv", "ingest/assets/*.geojson", "ingest/assets/*.csv", "ingest/assets/*.py"]
+soca_fm = ["*.csv", "registry/*.csv", "events/*.csv", "rules/*.csv", "indicators/*.csv", "forecast/*.yaml", "forecast/*.json", "forecast/*.npz", "scenarios/*.csv", "ingest/assets/*.geojson", "ingest/assets/*.csv", "ingest/assets/*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -82,7 +82,7 @@ ignore = ["E501"]
 python_version = "3.12"
 ignore_missing_imports = true
 follow_imports = "silent"
-files = ["src/soca_fm/config.py", "src/soca_fm/store", "src/soca_fm/registry", "src/soca_fm/auth", "src/soca_fm/api", "src/soca_fm/events", "src/soca_fm/infra", "src/soca_fm/fields", "src/soca_fm/rules", "src/soca_fm/forecast", "src/soca_fm/models", "src/soca_fm/scenarios"]
+files = ["src/soca_fm/config.py", "src/soca_fm/store", "src/soca_fm/registry", "src/soca_fm/auth", "src/soca_fm/api", "src/soca_fm/events", "src/soca_fm/infra", "src/soca_fm/fields", "src/soca_fm/rules", "src/soca_fm/forecast", "src/soca_fm/models", "src/soca_fm/scenarios", "src/soca_fm/indicators", "src/soca_fm/reports"]
 
 [[tool.mypy.overrides]]
 module = ["soca_fm.config", "soca_fm.store.*", "soca_fm.auth", "soca_fm.auth.*"]

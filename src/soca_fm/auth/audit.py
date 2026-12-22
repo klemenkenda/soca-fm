@@ -86,6 +86,7 @@ CHANGES = (
     "group.remove",
     "password.set",
     "second_factor.reset",
+    "second_factor.off",
     "token.create",
 )
 

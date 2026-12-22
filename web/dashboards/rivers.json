@@ -1,0 +1,136 @@
+{
+  "title_en": "Rivers",
+  "title_sl": "Reke",
+  "access_class": "internal",
+  "spec": {
+    "category": "environment",
+    "about_en": "Which rivers are high now, and what our forecast expects for the Sava and the Soča.",
+    "about_sl": "Katere reke so zdaj visoke in kaj naša napoved pričakuje za Savo in Sočo.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "map",
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "alerts",
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 4
+      },
+      {
+        "id": "litija",
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "solkan",
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "radovljica",
+        "x": 0,
+        "y": 11,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "catez",
+        "x": 6,
+        "y": 11,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "sirje",
+        "x": 0,
+        "y": 16,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "ranking",
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 2
+      },
+      {
+        "id": "rain",
+        "x": 6,
+        "y": 16,
+        "w": 6,
+        "h": 5
+      }
+    ],
+    "filters": {
+      "period": "7d"
+    },
+    "widgets": {
+      "map": {
+        "type": "indicator",
+        "code": "river_state",
+        "view": "map",
+        "top": 10
+      },
+      "alerts": {
+        "type": "alert_list",
+        "min_level": "warning",
+        "top": 8
+      },
+      "litija": {
+        "type": "timeseries",
+        "series_key": "arso:hydro:surface:3660:discharge_m3s:live"
+      },
+      "solkan": {
+        "type": "timeseries",
+        "series_key": "arso:hydro:surface:8180:discharge_m3s:live"
+      },
+      "radovljica": {
+        "type": "timeseries",
+        "series_key": "arso:hydro:surface:3420:discharge_m3s:live"
+      },
+      "catez": {
+        "type": "timeseries",
+        "series_key": "arso:hydro:surface:3850:discharge_m3s:live"
+      },
+      "sirje": {
+        "type": "timeseries",
+        "series_key": "arso:hydro:surface:6210:discharge_m3s:live"
+      },
+      "ranking": {
+        "type": "indicator",
+        "code": "river_state",
+        "view": "both",
+        "top": 12
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**How to read this.** The Sava from top to bottom: Radovljica, Litija, Čatež. The dashed part of a curve is our own forecast, not an official one. A big discharge is not a flood: the lines across a chart are ARSO's high-water levels of that place. The list of open warnings also holds other hazards than rivers.",
+        "md_sl": "**Kako brati.** Sava od zgoraj navzdol: Radovljica, Litija, Čatež. Črtkani del krivulje je naša napoved, ne uradna. Velik pretok še ni poplava: črte čez graf so visokovodne vrednosti ARSO za tisti kraj. Seznam odprtih opozoril vsebuje tudi druge nevarnosti, ne le rek."
+      },
+      "rain": {
+        "type": "map",
+        "quantity": "precipitation",
+        "title_en": "Rain at the stations",
+        "title_sl": "Padavine na postajah"
+      }
+    }
+  }
+}

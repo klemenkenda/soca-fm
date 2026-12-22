@@ -24,13 +24,15 @@ arso_live,ff_val,Wind speed,wind speed,wind_speed,m/s,air,yes,measured,0,75,
 arso_live,ffavg_val,Mean wind speed,wind speed,wind_speed,m/s,air,yes,measured,0,75,
 arso_live,ffmax_val,Wind gust,wind speed,wind_speed,m/s,air,yes,measured,0,75,
 arso_live,gSunRadavg,Global solar radiation,irradiance,solar_irradiance,W/m2,air,yes,measured,0,1600,cloud enhancement can briefly exceed 1300 W/m2
-arso_live,rr_val,Precipitation,precipitation,precipitation,mm,air,yes,measured,0,200,per reporting interval
+arso_live,rr_val,Precipitation,precipitation,precipitation,mm,air,yes,measured,0,200,"of the station's own interval (10 or 30 min), polled every 30 min: do not add up, use tp_12h_acc"
+arso_live,tp_12h_acc,Precipitation since 06 or 18 UTC,precipitation,precipitation,mm,air,yes,measured,0,500,running total; the value at 06 and 18 UTC closes the 12 hours
 arso_live,snow,Snow depth,snow depth,snow_depth,cm,snow,yes,measured,0,1000,Kredarica reaches ~7 m
 arso_live,vis_val,Horizontal visibility,visibility,visibility,km,air,yes,measured,0,100,
 arso_live,tw,Sea water temperature (coastal station),water temperature,sea_temperature,°C,sea,yes,measured,0,35,reported by Koper Kapitanija
 arso_live,water_temp_c,Water temperature,water temperature,water_temperature,°C,surface water,yes,measured,-1,35,
 arso_live,discharge_m3s,River discharge,discharge,discharge,m3/s,surface water,yes,measured,0,6000,
 arso_live,water_level_cm,Water level above gauge zero,water level,water_level,cm,surface water,yes,measured,-1000,3000,
+arso_live,gw_level_rel_surface_cm,Groundwater level relative to the ground surface,groundwater level,groundwater_level_rel_surface,cm,ground water,yes,measured,-20000,1000,newest reading on ARSO's map of the wells; negative = below the surface
 arso_live,pm10,PM10 particulate matter,mass concentration,pm10,µg/m3,air,yes,measured,-5,2000,small negatives are instrument noise near zero
 arso_live,pm2.5,PM2.5 particulate matter,mass concentration,pm2_5,µg/m3,air,yes,measured,-5,1500,small negatives are instrument noise near zero
 arso_live,no2,Nitrogen dioxide (NO₂),mass concentration,no2,µg/m3,air,yes,measured,-5,2000,small negatives are instrument noise near zero

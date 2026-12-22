@@ -1,0 +1,127 @@
+{
+  "title_en": "Situation of the day",
+  "title_sl": "Stanje dneva",
+  "access_class": "public",
+  "spec": {
+    "category": "situation",
+    "about_en": "What the daily report prints: official warnings, rivers, weather and air. For everybody.",
+    "about_sl": "Kar natisne dnevno poročilo: uradna opozorila, reke, vreme in zrak. Za vse.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "official",
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "rivers",
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "temperature",
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "rain",
+        "x": 6,
+        "y": 5,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "litija",
+        "x": 0,
+        "y": 11,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "ljubljana",
+        "x": 6,
+        "y": 11,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "celje",
+        "x": 0,
+        "y": 16,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "days",
+        "x": 6,
+        "y": 16,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 2
+      }
+    ],
+    "filters": {
+      "period": "7d"
+    },
+    "widgets": {
+      "official": {
+        "type": "official_warnings"
+      },
+      "rivers": {
+        "type": "indicator",
+        "code": "river_state",
+        "view": "both",
+        "top": 8
+      },
+      "temperature": {
+        "type": "map",
+        "quantity": "air_temperature"
+      },
+      "rain": {
+        "type": "map",
+        "quantity": "precipitation"
+      },
+      "litija": {
+        "type": "timeseries",
+        "series_key": "arso:hydro:surface:3660:discharge_m3s:live",
+        "title_en": "The Sava at Litija: discharge",
+        "title_sl": "Sava v Litiji: pretok"
+      },
+      "ljubljana": {
+        "type": "timeseries",
+        "series_key": "arso:obs:LJUBL-ANA_BEZIGRAD:t",
+        "title_en": "Ljubljana: air temperature",
+        "title_sl": "Ljubljana: temperatura zraka"
+      },
+      "celje": {
+        "type": "timeseries",
+        "series_key": "arso:aq:E412:pm10:1h",
+        "title_en": "Celje: PM10 particles",
+        "title_sl": "Celje: delci PM10"
+      },
+      "days": {
+        "type": "indicator",
+        "code": "aq_exceedance_days",
+        "view": "rows",
+        "top": 8
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**What this is.** SOCA-DT brings public measurements of Slovenia together. In danger follow ARSO and the civil protection; call 112. The dashed part of a curve is a forecast, not an official one. The measurements are not checked yet and may be corrected.",
+        "md_sl": "**Kaj je to.** SOČA-DT zbira javne meritve Slovenije na enem mestu. V nevarnosti upoštevajte ARSO in Civilno zaščito; pokličite 112. Črtkani del krivulje je napoved in ni uradna. Meritve še niso preverjene in se lahko popravijo."
+      }
+    }
+  }
+}

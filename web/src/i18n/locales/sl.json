@@ -38,11 +38,19 @@
     "settings": "Jezik in tema"
   },
   "secondFactor": {
-    "notice": "Vloga {{role}} zahteva drugi faktor. Dokler ne vpišete kode, delate kot analitik.",
+    "notice": "Za vlogo {{role}} vpišite kodo drugega faktorja. Do takrat delate kot analitik.",
     "action": "Vpiši kodo",
     "title": "Drugi faktor",
-    "enrol": "Vaša vloga zahteva drugi faktor. Ta ključ dodajte v aplikacijo za preverjanje pristnosti na telefonu in vpišite kodo, ki jo pokaže.",
+    "enrol": "Kodo QR preberite z aplikacijo za preverjanje pristnosti na telefonu (Google Authenticator, Microsoft Authenticator ali druga), nato vpišite šestmestno kodo, ki jo pokaže.",
     "due": "Vpišite šestmestno kodo iz aplikacije za preverjanje pristnosti.",
+    "qr": "Koda QR za aplikacijo za preverjanje pristnosti",
+    "byHand": "Če je ne morete prebrati, v aplikacijo vpišite ta ključ:",
+    "later": "Ne zdaj",
+    "on": "Vklopljen: ob vsaki prijavi vpišete kodo iz aplikacije za preverjanje pristnosti.",
+    "off": "Izklopljen. Če ga vklopite, bo vsaka prijava zahtevala še kodo iz aplikacije na telefonu, zato ukradeno geslo ne bo dovolj. Ni obvezen.",
+    "setUp": "Nastavi",
+    "turnOff": "Izklopi",
+    "sure": "Se želite odslej prijavljati brez kode?",
     "key": "Ključ",
     "open": "Odpri v aplikaciji za preverjanje pristnosti na tej napravi",
     "code": "Koda",
@@ -246,7 +254,9 @@
       "alarm": "Alarm"
     },
     "basis": "vir",
-    "forecast": "Napoved, izdana {{issued}}, do {{to}}; vrednost je v pasu v 8 od 10 primerov."
+    "forecast": "Napoved, izdana {{issued}}, do {{to}}; vrednost je v pasu v 8 od 10 primerov.",
+    "weather": "Črtkano: napoved ECMWF, izdana {{issued}}, do {{to}}, za točko mreže {{km}} km stran; krogci so njene vrednosti, črta jih le povezuje; ni prilagojena postaji.",
+    "peak": "Napoved: najvišja vrednost {{value}}, {{time}}."
   },
   "forecast": {
     "title": "Napoved",
@@ -283,7 +293,8 @@
       "seasonal_naive": "isti čas en cikel prej",
       "chronos2": "Chronos-2",
       "chronos2_nwp": "Chronos-2 z vremensko napovedjo",
-      "chronos2_runoff": "Chronos-2 z dežjem, snegom in postajami gorvodno"
+      "chronos2_runoff": "Chronos-2 z dežjem, snegom in postajami gorvodno",
+      "river_mix": "Chronos-2 in mreža, naučena za poplave"
     },
     "rmse": "RMSE ({{unit}})",
     "r2": "R²",
@@ -293,6 +304,7 @@
       "chronos2": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu se uporablja brez dodatnega učenja.",
       "chronos2_nwp": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu bere tudi vremensko napoved.",
       "chronos2_runoff": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu bere tudi pretok, pričakovan iz dežja in snega, in postaje gorvodno. To ni napoved poplav: visoke vode močno podceni.",
+      "river_mix": "Mešanica dveh napovedi: modela Chronos-2 z dežjem, snegom in postajami gorvodno ter majhne mreže, ki smo jo naučili na tridesetih letih slovenskih rek, s poudarkom na poplavah. Visoke vode so še vedno podcenjene, kadar je podcenjen napovedani dež.",
       "persistence": "Zadnja izmerjena vrednost ostane, kakršna je.",
       "seasonal_naive": "Vrednost ob istem času en cikel prej."
     }
@@ -309,6 +321,7 @@
     "nearby": "Zadnji dogodki v bližini"
   },
   "entityMap": {
+    "supplyHint": "Predpostavka: najbližja RTP distribucijskega podjetja, ne podatek upravljavca.",
     "title": "Zemljevid objektov",
     "about": "Kaj dvojček pozna in kje je, brez meritev.",
     "search": "Poiščite objekt po imenu",
@@ -345,6 +358,7 @@
       "valid": "Kje karte veljajo"
     },
     "zoomIn": "Za prikaz poplavnih območij povečajte zemljevid.",
+    "zoomInRoads": "Od daleč so narisane samo glavne ceste: za vse povečajte zemljevid.",
     "missing": "Še ni kaj pokazati",
     "missingHint": "Vrste, za katere v podatkih ni objektov ali jih vidite šele po prijavi.",
     "object": "Izbrani objekt",
@@ -500,7 +514,7 @@
     "geo": "geopodatki",
     "earth_observation": "opazovanje Zemlje",
     "calendar": "koledar",
-    "environment": "okolje",
+    "environment": "radioaktivnost",
     "mobility": "mobilnost",
     "safety": "varnost",
     "climate": "podnebje"
@@ -677,7 +691,7 @@
         "nwp": "Vremenski modeli",
         "marine": "Morje",
         "energy": "Energija",
-        "environment": "Okolje",
+        "environment": "Radioaktivnost",
         "mixed": "Več področij",
         "hydro": "Vode",
         "safety": "Varnost",
@@ -745,6 +759,7 @@
     "water": "Voda",
     "weather": "Vreme",
     "air": "Zrak",
+    "radiation": "Radioaktivnost",
     "energy": "Energija",
     "mobility": "Promet in varnost",
     "earth": "Opazovanje Zemlje",
@@ -802,6 +817,55 @@
       "satellite": "Sateliti",
       "models": "Modeli in napovedi",
       "statistics": "Statistika"
+    },
+    "source": {
+      "arso_live": "Zrak, vreme in reke zdaj (ARSO)",
+      "eea_aq": "Kakovost zraka, arhiv (EEA)",
+      "sensor_community": "Senzorji občanov",
+      "radioaktivnost": "Sevanje gama (URSJV)",
+      "calendar": "Prazniki in koledar",
+      "eo_sites": "Satelitske vrste po krajih",
+      "gee": "Sateliti (Earth Engine)",
+      "borzen": "Trg z elektriko (Borzen)",
+      "elektro_ljubljana": "Obremenitev omrežja (Ljubljana)",
+      "eles": "Prenosno omrežje (ELES)",
+      "eles_slovenija": "Odjem in proizvodnja (ELES)",
+      "energy_charts": "Elektrika (Energy-Charts)",
+      "entsoe": "Elektrika (ENTSO-E)",
+      "entsog": "Pretoki plina (ENTSOG)",
+      "gie": "Skladišča plina (GIE)",
+      "goriva": "Cene goriv",
+      "jao": "Čezmejne zmogljivosti (JAO)",
+      "plants_live": "Elektrarne zdaj",
+      "sunseed": "Pametni števci (SUNSEED)",
+      "arso_potresi": "Potresi (ARSO)",
+      "seismic": "Potresi (EMSC)",
+      "arso_hydro": "Reke in podzemna voda (ARSO)",
+      "cmems": "Jadransko morje (Copernicus)",
+      "nib_buoy": "Boja Vida (NIB)",
+      "arso_meteo": "Vremenske postaje (ARSO)",
+      "eobs": "Dnevna vremenska mreža (E-OBS)",
+      "lightning": "Strele (EUMETSAT)",
+      "nasa_power": "Vreme in sonce (NASA)",
+      "open_meteo": "Vremenski modeli (Open-Meteo)",
+      "atena": "Starejše zbirke IJS",
+      "published": "Objavljene zbirke",
+      "nap": "Ceste zdaj (NAP)",
+      "police_accidents": "Prometne nesreče (policija)",
+      "traffic": "Štetje prometa (DRSI, DARS)",
+      "copernicus_cds": "Reanaliza in poplave (Copernicus)",
+      "ecmwf_opendata": "Vremenska napoved (ECMWF)",
+      "sos112": "Intervencije (112)",
+      "cdse_stats": "Sateliti po regijah (Copernicus)",
+      "modis_ornl": "Rastje in toplota (MODIS)",
+      "eurostat": "Statistika (Eurostat)"
+    },
+    "dose": {
+      "legend": "Sevanje po ravneh",
+      "normal": "pod 250 nSv/h",
+      "warning": "opozorilo, od 250 nSv/h",
+      "alarm": "alarm, od 500 nSv/h",
+      "silent": "brez meritve v zadnjih 6 urah"
     },
     "events": "Dogodki",
     "period": "Obdobje",
@@ -939,7 +1003,9 @@
     },
     "map": "Zemljevid rezultata",
     "residents": "Prebivalci na območju (ocena)",
-    "zoneNotDrawn": "Samo poplavno območje ni narisano; občine so obarvane po številu prebivalcev na njem.",
+    "zoneZoomIn": "Občine so obarvane po številu prebivalcev na poplavnem območju. Za prikaz samega območja povečajte zemljevid.",
+    "zoneDrawn": "Poplavno območje je narisano povsod, kjer ga ima karta poplav. Šteto je le, kar leži v obarvanih občinah.",
+    "zoneFailed": "Poplavnega območja ni bilo mogoče naložiti ali pa ga manjka del.",
     "noShapes": "Krajev na zemljevidu ni bilo mogoče naložiti.",
     "byPlace": "Po občinah",
     "municipality": "Občina",
@@ -1177,13 +1243,47 @@
     "hazards": "Nevarnost",
     "faults": "Težava z merilnikom"
   },
+  "indicator": {
+    "none": "Ni česa našteti.",
+    "of": "{{n}} od {{of}}",
+    "quiet": "brez opozorila",
+    "headline": {
+      "river_state": "Postaje nad visokovodno vrednostjo",
+      "aq_exceedance_days": "Postaje z več kot 35 dnevi",
+      "silent_series": "Najdaljši molk"
+    },
+    "title": {
+      "open_alarms": "Odprti alarmi",
+      "open_warnings": "Odprta opozorila",
+      "stations_above_threshold": "Postaje nad pragom",
+      "river_state": "Stanje rek",
+      "aq_exceedance_days": "Dnevi nad mejo PM10 letos",
+      "feed_health": "Serije, ki prihajajo",
+      "data_alerts": "Podatki, ki so videti napačni",
+      "silent_series": "Najdlje brez vrednosti",
+      "system_alerts": "Odprte težave sistema",
+      "loader_lag": "Od zadnje naložene datoteke",
+      "rows_loaded": "Naložene vrstice v 24 urah",
+      "disk_free": "Prosti prostor na disku"
+    }
+  },
   "dashboard": {
     "title": "Nadzorne plošče",
     "lead": "Strani, sestavljene iz zemljevidov, grafov in seznamov: za kraj, reko ali dežurstvo.",
-    "none": "Ni še nadzornih plošč, ki bi jih lahko videli.",
+    "warnings": "Opozorila, odprta in pričakovana",
+    "none": "Drugih nadzornih plošč, ki bi jih lahko videli, ni. Nekatere so vidne šele po prijavi.",
     "new": "Nova plošča",
     "edit": "Uredi",
     "period": "Obdobje",
+    "category": "Skupina",
+    "categories": {
+      "situation": "Trenutno stanje",
+      "environment": "Okolje",
+      "safety": "Varnost in nevarnosti",
+      "infrastructure": "Energija in promet",
+      "system": "Sistem",
+      "other": "Drugo"
+    },
     "periods": {
       "1d": "1 dan",
       "7d": "7 dni",
@@ -1198,6 +1298,8 @@
       "timeseries": "Graf niza",
       "stat": "Ena številka",
       "alert_list": "Odprta opozorila",
+      "indicator": "Kazalnik",
+      "official_warnings": "Uradna opozorila",
       "ranking": "Najvišji ali najnižji kraji",
       "table": "Najnovejši dogodki",
       "bar": "Število dogodkov",
@@ -1212,6 +1314,8 @@
       "open_alarms": "Odprti alarmi",
       "open_warnings": "Odprta opozorila"
     },
+    "what": "Kaj to pomeni",
+    "basis": "Na čem temelji",
     "asOf": "Podatki: {{time}}",
     "rankingTitle": {
       "highest": "{{quantity}}: najvišje",
@@ -1222,9 +1326,14 @@
     "calendarText": "Najnižji dan {{min}}, najvišji dan {{max}}, dni z vrednostmi: {{n}}.",
     "barDays": "Šteto dni: {{n}}",
     "unset": "Izberite, kaj gradnik prikazuje.",
-    "now": "Zdaj"
+    "now": "Zdaj",
+    "draft": "osnutek, ni potrjeno",
+    "boardAbout": "Vsa država na enem zaslonu, za situacijsko sobo: opozorila, dogodki in nevarnosti na zemljevidu.",
+    "situationAbout": "Podatki za tablo: vsako opozorilo, dogodek in nevarnost s krivuljo, okolico in virom."
   },
   "dashboardEditor": {
+    "view": "Prikaz",
+    "views": {"both": "številka in seznam", "number": "številka", "rows": "seznam", "map": "zemljevid"},
     "titleEn": "Naslov v angleščini",
     "titleSl": "Naslov v slovenščini",
     "slug": "Ime v naslovu strani",
@@ -1277,7 +1386,10 @@
     "unfinished": "Nekateri gradniki še ne povedo, kaj prikazujejo.",
     "conflict": "Nekdo je ploščo medtem shranil ali pa je ime že zasedeno. Vaše spremembe so še tu.",
     "refused": "Te plošče ne morete shraniti. Ploščo za vse ureja administrator; za druge mora vaš račun videti to vrsto podatkov.",
-    "failed": "Plošče ni bilo mogoče shraniti."
+    "failed": "Plošče ni bilo mogoče shraniti.",
+    "aboutSl": "Na kaj odgovarja, v slovenščini",
+    "aboutEn": "Na kaj odgovarja, v angleščini",
+    "draft": "Osnutek: nihče ga še ni potrdil"
   },
   "status": {
     "group": {
@@ -1330,7 +1442,8 @@
     "family": {
       "water": "Voda",
       "weather": "Vreme",
-      "air": "Zrak in okolje",
+      "air": "Zrak",
+      "radiation": "Radioaktivnost",
       "energy": "Energija",
       "mobility": "Promet in varnost",
       "earth": "Zemlja in sateliti",
@@ -1505,6 +1618,7 @@
       "chronos2": "Velika nevronska mreža za časovne vrste. Vidi zadnje tedne niza in poda najverjetnejši potek naprej, s pasom, v katerem naj bi bila vrednost v 8 od 10 primerov. O rekah ali zraku ne ve ničesar: nadaljuje vzorec, ki ga vidi.",
       "chronos2_nwp": "Ista mreža kot Chronos-2, ki dobi še vremensko napoved ECMWF, zato lahko vidi prihajajočo spremembo vremena.",
       "chronos2_runoff": "Povprečje treh napovedi modela Chronos-2: samo iz postaje, s pretokom, ki ga pričakuje model snega in odtoka v porečju, in še s postajami gorvodno. Vidi prihajajoči dež in taljenje snega, izjemno poplavo pa močno podceni: 3. avgusta 2023 je dal približno osmino konice. Za poplave spremljajte opozorila ARSO.",
+      "river_mix": "Urni potek da Chronos-2 z dežjem, snegom in postajami gorvodno. Njegovo dnevno povprečje premaknemo proti napovedi majhne mreže, ki smo jo naučili na tridesetih letih dni na 151 postajah in pri kateri štejejo poplave največ: prvi dan za četrtino poti, drugi in tretji za polovico. Mreža lahko preseže najvišji kdaj izmerjeni pretok. Dežja, ki ga v vremenski napovedi ni, ne more videti: pred poplavo 4. avgusta 2023 je ECMWF napovedal približno četrtino dežja, ki je padel, in večina postaj ni dobila opozorila. Za poplave spremljajte opozorila ARSO.",
       "persistence": "Predpostavi, da zadnja izmerjena vrednost ostane, kakršna je. Za naslednje ure mirne reke jo je težko preseči, slaba pa je za vse, kar ima dnevni ritem.",
       "seasonal_naive": "Vrednost ob istem času en cikel prej: včeraj ali, pri elektriki, pred enim tednom. Vsi drugi modeli se merijo z njim: model, ki ni boljši, ni uporaben."
     },
@@ -1512,6 +1626,7 @@
       "chronos2": "Množica časovnih vrst, ki so jih zbrali avtorji. Na slovenskih podatkih ga nismo učili.",
       "chronos2_nwp": "Množica časovnih vrst, ki so jih zbrali avtorji. Na slovenskih podatkih ga nismo učili.",
       "chronos2_runoff": "Mreže Chronos-2 nismo učili. Model snega in odtoka je prilagojen dnevnim pretokom ARSO iz let 1995 do 2018 na 151 postajah.",
+      "river_mix": "Mreža: dnevni pretoki ARSO iz let 1995 do 2024 na 151 postajah, z dežjem, temperaturo in snegom iz ERA5-Land. Mreže Chronos-2 nismo učili.",
       "persistence": "Ničemer",
       "seasonal_naive": "Ničemer"
     },
@@ -1519,6 +1634,7 @@
       "chronos2": "Pretekle vrednosti niza, ki ga napoveduje",
       "chronos2_nwp": "Pretekle vrednosti niza in vremensko napoved ECMWF v najbližji točki mreže",
       "chronos2_runoff": "Pretekle vrednosti postaje in najbližjih gorvodno; dež in temperatura nad porečjem, dve leti nazaj in v napovedi ECMWF naprej",
+      "river_mix": "Pretekli pretok postaje in vseh postaj gorvodno; dež, temperaturo in sneg nad porečjem, za nazaj in v napovedi ECMWF naprej",
       "persistence": "Zadnjo vrednost; pas izhaja iz tega, koliko se je niz spreminjal prej",
       "seasonal_naive": "Vrednost en cikel prej; pas izhaja iz tega, koliko so se take vrednosti razlikovale prej"
     },
@@ -1526,6 +1642,7 @@
       "chronos2": "Amazon, objavljen z odprtimi utežmi,",
       "chronos2_nwp": "Amazon, objavljen z odprtimi utežmi,",
       "chronos2_runoff": "Model odtoka je naš; Chronos-2 je izdelal Amazon, objavljen je z odprtimi utežmi,",
+      "river_mix": "Mreža in model odtoka sta naša; Chronos-2 je izdelal Amazon, objavljen je z odprtimi utežmi,",
       "persistence": "Učbeniška metoda, naša koda",
       "seasonal_naive": "Učbeniška metoda, naša koda"
     },
@@ -1637,6 +1754,7 @@
     "useOf": "Raba",
     "allUses": "vse",
     "shown": "Prikazanih {{n}} od {{total}}, najprej najbolj ogrožene in največje",
+    "showAll": "Pokaži vse ({{n}})",
     "area": "Površina (m²)",
     "floors": "Etaže",
     "dwellings": "Stanovanja",

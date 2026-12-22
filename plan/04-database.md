@@ -6,7 +6,7 @@
 
 ## State (2026-12-20)
 
-Done and deployed (pull request #5), with one check left for the phase 1 gate (the reboot). What differs from the text below:
+Done and deployed (pull request #5), and the last check, the reboot, is met since 2026-12-21. What differs from the text below:
 
 - **Where it runs.** In Docker on sentinel, not as a Windows service (owner's decision, PLAN.md O-2). The data is in a Docker volume, not in a folder on E: a folder on E: was measured about 80 times slower (D-027). The dumps go to E:.
 - **The schema** was reviewed against plans 05–14 before the first migration; the changes are in D-028 and in the section "Schema review" below. **The migrations in `migrations/versions/` are the truth**; the DDL in this file is the design as first written.
@@ -360,7 +360,7 @@ Extend the backup service of plan 01: nightly `pg_dump -Fc -Z 6 twin` to `E:\Bac
 
 - [x] `SELECT extname, extversion FROM pg_extension` lists `timescaledb`, `postgis`, `pg_trgm`. *(2026-12-20 on sentinel: timescaledb 2.32.3, postgis 3.7.0, pg_trgm 1.6, btree_gist 1.7.)*
 - [x] `alembic upgrade head` on an empty database succeeds; `alembic downgrade base` too. *(2026-12-20: `twin` on sentinel is at revision 0007; up, down and up again run in the tests there (19 passed in 8 s) and in CI.)*
-- [ ] The service starts after a reboot without a login (covered by plan 01's reboot test if done after; otherwise restart the service and check). *(2026-12-20: restarting the container was checked: `docker stop` 0.9 s with a clean shutdown, ready 8 s after `docker start`, same for `docker restart`; restart policy `unless-stopped`. **A reboot without a login is not met and cannot be under Docker Desktop**, which runs in the owner's session and is not set to start by itself; after a reboot the database is down until Docker Desktop is started, and the scheduler's `database` alert says so. This stays with the reboot test of the phase 1 gate; the ways out are the native service above or the Linux host of plan 18.)*
+- [x] The service starts after a reboot without a login (covered by plan 01's reboot test if done after; otherwise restart the service and check). *(2026-12-21, by an unplanned one: sentinel went down without a clean shutdown between 06:57:58 and 07:04:50, for a cause not known. Windows started at 07:04:50, signed the account in by itself at 07:05:27, and Docker Desktop, set to start at sign-in, brought the container back at 07:06:27. After the unclean stop the database took connections again by itself; the loader wrote into it at 07:07:27, and what had waited in the outbox was loaded. No person was needed, but the sign-in is: without it the database stays down. Before, 2026-12-20: `docker stop` 0.9 s with a clean shutdown, ready 8 s after `docker start`.)*
 - [x] `netstat` shows 5432 bound to 127.0.0.1 only. *(2026-12-20: `TCP 127.0.0.1:5432 … LISTENING`, nothing else on 5432.)*
 - [x] CI runs the database tests against the service container. *(Job `database` in `.github/workflows/ci.yml`: bootstrap, migrations up, down and up, `tests/test_schema.py` and `tests/test_store.py` with skipping forbidden.)*
 - [x] A dump exists on `E:` and a restore was rehearsed. *(2026-12-20: `E:\Backup\soca-fm\db\twin-2026-12-20.dump`; rehearsal under "Backup".)*

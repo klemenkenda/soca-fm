@@ -1,12 +1,21 @@
 import type { Alert } from '../../api/queries';
 import { byUrgency, isUrgent } from './live';
-import { centreOf, place, together, within, type Mark } from './marks';
+import { centreOf, isPastIntervention, place, together, within, type Mark } from './marks';
 
 const square = (x: number, y: number, d: number) => ({
   type: 'Polygon',
   coordinates: [[[x, y], [x + d, y], [x + d, y + d], [x, y + d], [x, y]]],
 });
 const mark = (id: string, x: number, y: number, rank: Mark['rank']): Mark => ({ id, x, y, r: 12, rank, lines: ['Novo mesto'] });
+
+test('an intervention of the 112 is on the board for six hours; other events are not judged by that', () => {
+  const now = Date.parse('2026-12-22T12:00:00Z');
+  const past = (type: string, t_start: string) => isPastIntervention({ type, t_start }, now);
+  expect(past('intervention_fire', '2026-12-22T06:01:00Z')).toBe(false);
+  expect(past('intervention_fire', '2026-12-22T06:00:00Z')).toBe(true);
+  expect(past('earthquake', '2026-12-21T13:00:00Z')).toBe(false);
+  expect(past('closure', '2026-12-21T13:00:00Z')).toBe(false);
+});
 
 test('events of a kind beside each other are one mark; other kinds and far ones are not', () => {
   const e = (x: number, kind: 'fire' | 'crash') => ({ id: x + 1, x, y: 0, kind, fresh: x === 10 });

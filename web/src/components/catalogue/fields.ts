@@ -1,6 +1,16 @@
 // The families of fields, each with its fixed colour (tokens.css, --field-*). The colour follows the
 // family, never its rank, and every coloured mark carries its name in text beside it.
-export const FAMILIES = ['water', 'weather', 'air', 'energy', 'mobility', 'earth', 'society', 'other'] as const;
+export const FAMILIES = [
+  'water',
+  'weather',
+  'air',
+  'radiation',
+  'energy',
+  'mobility',
+  'earth',
+  'society',
+  'other',
+] as const;
 export type Family = (typeof FAMILIES)[number];
 
 const OF: Record<string, Family> = {
@@ -11,7 +21,7 @@ const OF: Record<string, Family> = {
   nwp: 'weather',
   climate: 'weather',
   aq: 'air',
-  environment: 'air',
+  environment: 'radiation', // the domain holds only the radiation early-warning network
   energy: 'energy',
   mobility: 'mobility',
   traffic: 'mobility',

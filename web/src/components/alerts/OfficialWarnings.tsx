@@ -8,6 +8,7 @@ import { Attribution } from '../Attribution';
 import { within } from '../board/marks';
 import { areaOf, wordsOf, type Official, type OfficialHazard } from '../board/official';
 import { OfficialIcon } from '../board/OfficialIcon';
+import { Answer } from '../states';
 import css from '../overview/overview.module.css';
 import own from './OfficialWarnings.module.css';
 import { gather, useOfficial } from './useOfficial';
@@ -43,6 +44,27 @@ export function OfficialWarnings({ at, hazards }: Props) {
       </ul>
       <Attribution credits={query.data?.attribution} />
     </section>
+  );
+}
+
+/** All of them as the content of a widget, which has the title; it says so when there is none. */
+export function OfficialList() {
+  const { t } = useTranslation();
+  const { query, groups } = useOfficial();
+  return (
+    <Answer query={query}>
+      {(page) => (
+        <>
+          {groups.length === 0 && <p className={css.quiet}>{t('official.none')}</p>}
+          <ul className={css.alerts}>
+            {groups.map((g) => (
+              <Warning key={g[0]!.id} of={g} />
+            ))}
+          </ul>
+          <Attribution credits={page.attribution} />
+        </>
+      )}
+    </Answer>
   );
 }
 

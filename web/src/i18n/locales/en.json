@@ -38,11 +38,19 @@
     "settings": "Language and theme"
   },
   "secondFactor": {
-    "notice": "The role {{role}} needs a second factor. Until you enter the code you work as an analyst.",
+    "notice": "To work as {{role}}, enter the code of your second factor. Until then you work as an analyst.",
     "action": "Enter the code",
     "title": "Second factor",
-    "enrol": "Your role needs a second factor. Add this key to an authenticator app on your phone, then enter the code it shows.",
+    "enrol": "Scan the QR code with an authenticator app on your phone (Google Authenticator, Microsoft Authenticator or another), then enter the six-digit code it shows.",
     "due": "Enter the six-digit code from your authenticator app.",
+    "qr": "QR code for the authenticator app",
+    "byHand": "If you cannot scan it, type this key into the app:",
+    "later": "Not now",
+    "on": "On: every login asks for a code from your authenticator app.",
+    "off": "Off. If you turn it on, every login also asks for a code from an app on your phone, so a stolen password is not enough. It is optional.",
+    "setUp": "Set it up",
+    "turnOff": "Turn it off",
+    "sure": "Log in without a code from now on?",
     "key": "Key",
     "open": "Open in the authenticator app on this device",
     "code": "Code",
@@ -232,7 +240,9 @@
       "alarm": "Alarm"
     },
     "basis": "source",
-    "forecast": "Forecast issued {{issued}}, to {{to}}; the band holds the value 8 times out of 10."
+    "forecast": "Forecast issued {{issued}}, to {{to}}; the band holds the value 8 times out of 10.",
+    "weather": "Dashed: ECMWF's forecast issued {{issued}}, to {{to}}, for a grid point {{km}} km away; the circles are its values, the line only joins them; not corrected for the station.",
+    "peak": "Forecast: highest {{value}}, {{time}}."
   },
   "forecast": {
     "title": "Forecast",
@@ -267,7 +277,8 @@
       "seasonal_naive": "same time one cycle earlier",
       "chronos2": "Chronos-2",
       "chronos2_nwp": "Chronos-2 with the weather forecast",
-      "chronos2_runoff": "Chronos-2 with rain, snow and the gauges upstream"
+      "chronos2_runoff": "Chronos-2 with rain, snow and the gauges upstream",
+      "river_mix": "Chronos-2 and a network trained for floods"
     },
     "rmse": "RMSE ({{unit}})",
     "r2": "R²",
@@ -277,6 +288,7 @@
       "chronos2": "A neural network that learned from many time series and is used here without further training.",
       "chronos2_nwp": "A neural network that learned from many time series; here it also reads the weather forecast.",
       "chronos2_runoff": "A neural network that learned from many time series; here it also reads the flow expected from rain and snow, and the gauges upstream. It is not a flood forecast: high floods come out far too low.",
+      "river_mix": "Two forecasts mixed: that of Chronos-2 with rain, snow and the gauges upstream, and that of a small network we trained on thirty years of Slovenian rivers, floods first. High floods still come out too low when the rain forecast is too low.",
       "persistence": "The newest measured value stays as it is.",
       "seasonal_naive": "The value of the same time one cycle earlier."
     }
@@ -293,6 +305,7 @@
     "nearby": "Latest events nearby"
   },
   "entityMap": {
+    "supplyHint": "Assumed: the nearest substation of the distribution company, not data of the operator.",
     "title": "Map of objects",
     "about": "What the twin knows and where it is, without measurements.",
     "search": "Find an object by name",
@@ -327,6 +340,7 @@
       "valid": "Where the maps are valid"
     },
     "zoomIn": "Zoom in to see the flood zones.",
+    "zoomInRoads": "Only the main roads are drawn from this far: zoom in to see them all.",
     "missing": "Nothing to show yet",
     "missingHint": "Kinds that have no objects in the data, or that you may see only after logging in.",
     "object": "The chosen object",
@@ -482,7 +496,7 @@
     "geo": "geodata",
     "earth_observation": "earth observation",
     "calendar": "calendar",
-    "environment": "environment",
+    "environment": "radioactivity",
     "mobility": "mobility",
     "safety": "safety",
     "climate": "climate"
@@ -651,7 +665,7 @@
         "nwp": "Weather models",
         "marine": "Sea",
         "energy": "Energy",
-        "environment": "Environment",
+        "environment": "Radioactivity",
         "mixed": "Several fields",
         "hydro": "Water",
         "safety": "Safety",
@@ -719,6 +733,7 @@
     "water": "Water",
     "weather": "Weather",
     "air": "Air",
+    "radiation": "Radioactivity",
     "energy": "Energy",
     "mobility": "Mobility and safety",
     "earth": "Earth observation",
@@ -770,6 +785,55 @@
       "satellite": "Satellite",
       "models": "Models and forecasts",
       "statistics": "Statistics"
+    },
+    "source": {
+      "arso_live": "Air quality, weather and rivers now (ARSO)",
+      "eea_aq": "Air quality, archive (EEA)",
+      "sensor_community": "Citizen air sensors",
+      "radioaktivnost": "Gamma radiation (URSJV)",
+      "calendar": "Holidays and calendar",
+      "eo_sites": "Satellite series of sites",
+      "gee": "Satellites (Earth Engine)",
+      "borzen": "Electricity market (Borzen)",
+      "elektro_ljubljana": "Network load (Ljubljana)",
+      "eles": "Transmission grid (ELES)",
+      "eles_slovenija": "Offtake and production (ELES)",
+      "energy_charts": "Electricity (Energy-Charts)",
+      "entsoe": "Electricity (ENTSO-E)",
+      "entsog": "Gas flows (ENTSOG)",
+      "gie": "Gas storage (GIE)",
+      "goriva": "Fuel prices",
+      "jao": "Cross-border capacity (JAO)",
+      "plants_live": "Power plants now",
+      "sunseed": "Smart meters (SUNSEED)",
+      "arso_potresi": "Earthquakes (ARSO)",
+      "seismic": "Earthquakes (EMSC)",
+      "arso_hydro": "Rivers and groundwater (ARSO)",
+      "cmems": "Adriatic Sea (Copernicus)",
+      "nib_buoy": "Buoy Vida (NIB)",
+      "arso_meteo": "Weather stations (ARSO)",
+      "eobs": "Daily weather grid (E-OBS)",
+      "lightning": "Lightning (EUMETSAT)",
+      "nasa_power": "Weather and sun (NASA)",
+      "open_meteo": "Weather models (Open-Meteo)",
+      "atena": "Older IJS collections",
+      "published": "Published datasets",
+      "nap": "Roads now (NAP)",
+      "police_accidents": "Traffic accidents (police)",
+      "traffic": "Traffic counts (DRSI, DARS)",
+      "copernicus_cds": "Reanalysis and floods (Copernicus)",
+      "ecmwf_opendata": "Weather forecast (ECMWF)",
+      "sos112": "Emergency interventions (112)",
+      "cdse_stats": "Satellites by region (Copernicus)",
+      "modis_ornl": "Vegetation and heat (MODIS)",
+      "eurostat": "Statistics (Eurostat)"
+    },
+    "dose": {
+      "legend": "Radiation by level",
+      "normal": "below 250 nSv/h",
+      "warning": "warning, from 250 nSv/h",
+      "alarm": "alarm, from 500 nSv/h",
+      "silent": "no reading in the last 6 hours"
     },
     "events": "Events",
     "period": "Period",
@@ -899,7 +963,9 @@
     },
     "map": "Map of the result",
     "residents": "Residents in the area (estimate)",
-    "zoneNotDrawn": "The flood zone itself is not drawn; the municipalities are coloured by the residents inside it.",
+    "zoneZoomIn": "The municipalities are coloured by the residents inside the flood zone. Zoom in to see the zone itself.",
+    "zoneDrawn": "The flood zone is drawn wherever the flood map has it. Only what lies in the coloured municipalities is counted.",
+    "zoneFailed": "The flood zone could not be loaded, or only a part of it.",
     "noShapes": "The places on the map could not be loaded.",
     "byPlace": "By municipality",
     "municipality": "Municipality",
@@ -1123,13 +1189,47 @@
     "hazards": "Hazard",
     "faults": "Trouble with a sensor"
   },
+  "indicator": {
+    "none": "Nothing to list.",
+    "of": "{{n}} of {{of}}",
+    "quiet": "no warning",
+    "headline": {
+      "river_state": "Gauges above a high-water level",
+      "aq_exceedance_days": "Stations with more than 35 days",
+      "silent_series": "The longest silence"
+    },
+    "title": {
+      "open_alarms": "Open alarms",
+      "open_warnings": "Open warnings",
+      "stations_above_threshold": "Stations above a threshold",
+      "river_state": "State of the rivers",
+      "aq_exceedance_days": "Days above the PM10 limit this year",
+      "feed_health": "Series that deliver",
+      "data_alerts": "Data that look wrong",
+      "silent_series": "Silent the longest",
+      "system_alerts": "Open problems of the system",
+      "loader_lag": "Since the last file was loaded",
+      "rows_loaded": "Rows loaded in 24 hours",
+      "disk_free": "Free space on the disk"
+    }
+  },
   "dashboard": {
     "title": "Dashboards",
     "lead": "Pages put together from maps, charts and lists, for a place, a river or a duty.",
-    "none": "There are no dashboards you may see yet.",
+    "warnings": "Warnings, open and expected",
+    "none": "There are no other dashboards you may see. Some are shown only after you log in.",
     "new": "New dashboard",
     "edit": "Edit",
     "period": "Period",
+    "category": "Group",
+    "categories": {
+      "situation": "Current situation",
+      "environment": "Environment",
+      "safety": "Safety and hazards",
+      "infrastructure": "Energy and transport",
+      "system": "System",
+      "other": "Other"
+    },
     "periods": {
       "1d": "1 day",
       "7d": "7 days",
@@ -1144,6 +1244,8 @@
       "timeseries": "Chart of a series",
       "stat": "One number",
       "alert_list": "Open warnings",
+      "indicator": "Indicator",
+      "official_warnings": "Official warnings",
       "ranking": "Highest or lowest places",
       "table": "Newest events",
       "bar": "Events counted",
@@ -1158,6 +1260,8 @@
       "open_alarms": "Open alarms",
       "open_warnings": "Open warnings"
     },
+    "what": "What this means",
+    "basis": "What it is based on",
     "asOf": "Data as of {{time}}",
     "rankingTitle": {
       "highest": "{{quantity}}: highest",
@@ -1168,9 +1272,14 @@
     "calendarText": "Lowest day {{min}}, highest day {{max}}, {{n}} days with values.",
     "barDays": "Days counted: {{n}}",
     "unset": "Choose what this widget shows.",
-    "now": "Now"
+    "now": "Now",
+    "draft": "draft, not validated",
+    "boardAbout": "The whole country on one screen, for a situation room: warnings, events and risks on the map.",
+    "situationAbout": "The data behind the board: each warning, event and risk with its curve, its surroundings and its source."
   },
   "dashboardEditor": {
+    "view": "Drawn as",
+    "views": {"both": "number and list", "number": "number", "rows": "list", "map": "map"},
     "titleEn": "Title in English",
     "titleSl": "Title in Slovenian",
     "slug": "Name in the address",
@@ -1223,7 +1332,10 @@
     "unfinished": "Some widgets do not say yet what they show.",
     "conflict": "Somebody saved this dashboard in the meantime, or the name is taken. Your changes are still here.",
     "refused": "You may not save this dashboard. One for everybody is an admin's; for the others your account has to see that kind of data.",
-    "failed": "The dashboard could not be saved."
+    "failed": "The dashboard could not be saved.",
+    "aboutSl": "What it answers, in Slovenian",
+    "aboutEn": "What it answers, in English",
+    "draft": "Draft: nobody has validated it yet"
   },
   "status": {
     "group": {
@@ -1274,7 +1386,8 @@
     "family": {
       "water": "Water",
       "weather": "Weather",
-      "air": "Air and environment",
+      "air": "Air",
+      "radiation": "Radioactivity",
       "energy": "Energy",
       "mobility": "Traffic and safety",
       "earth": "Earth and satellites",
@@ -1437,6 +1550,7 @@
       "chronos2": "A large neural network for time series. It sees the past weeks of a series and gives the most likely course ahead, with a band that should hold the value 8 times out of 10. It knows nothing of rivers or air: it continues the pattern it sees.",
       "chronos2_nwp": "The same network as Chronos-2, also given ECMWF's forecast of the weather, so that it can see a change of the weather coming.",
       "chronos2_runoff": "Three forecasts of Chronos-2, averaged: from the gauge alone, with the flow that a snow-and-runoff model of the catchment expects, and with the gauges upstream as well. It sees rain and melting snow coming, but in an extreme flood it stays far too low: on 3 August 2023 it gave about an eighth of the peak. For floods follow the warnings of ARSO.",
+      "river_mix": "The hours come from Chronos-2 with rain, snow and the gauges upstream. Their daily mean is moved towards that of a small network which we trained on thirty years of days at 151 gauges, with floods counting most: a quarter of the way on the first day, half on the second and third. The network can go beyond the highest flow ever measured. It cannot see rain that the weather forecast does not have: before the flood of 4 August 2023 ECMWF gave about a quarter of the rain that fell, and most gauges had no warning. For floods follow the warnings of ARSO.",
       "persistence": "The newest measured value is taken to stay as it is. Hard to beat for the next hours of a calm river, poor for anything with a daily rhythm.",
       "seasonal_naive": "The value at the same time one cycle earlier: yesterday, or a week ago for electricity. Every other model is measured against this one: a model that is not better is of no use."
     },
@@ -1444,6 +1558,7 @@
       "chronos2": "Many time series collected by its makers. It was not trained on Slovenian data by us.",
       "chronos2_nwp": "Many time series collected by its makers. It was not trained on Slovenian data by us.",
       "chronos2_runoff": "Chronos-2 was not trained by us. The snow-and-runoff model was fitted to ARSO's daily discharge of 1995 to 2018 at 151 gauges.",
+      "river_mix": "The network: ARSO's daily discharge of 1995 to 2024 at 151 gauges, with rain, temperature and snow from ERA5-Land. Chronos-2 was not trained by us.",
       "persistence": "Nothing",
       "seasonal_naive": "Nothing"
     },
@@ -1451,6 +1566,7 @@
       "chronos2": "The past values of the one series it forecasts",
       "chronos2_nwp": "The past values of the series, and the ECMWF weather forecast at the nearest grid point",
       "chronos2_runoff": "The past values of the gauge and of those next upstream; rain and temperature over the catchment, two years back and in ECMWF's forecast ahead",
+      "river_mix": "The past flow of the gauge and of all gauges upstream; rain, temperature and snow over the catchment, behind and in ECMWF's forecast ahead",
       "persistence": "The newest value; the band comes from how much the series moved before",
       "seasonal_naive": "The value one cycle earlier; the band comes from how much such values differed before"
     },
@@ -1458,6 +1574,7 @@
       "chronos2": "Amazon, published with open weights,",
       "chronos2_nwp": "Amazon, published with open weights,",
       "chronos2_runoff": "The runoff model by us; Chronos-2 by Amazon, published with open weights,",
+      "river_mix": "The network and the runoff model by us; Chronos-2 by Amazon, published with open weights,",
       "persistence": "A textbook method, our own code",
       "seasonal_naive": "A textbook method, our own code"
     },
@@ -1565,6 +1682,7 @@
     "useOf": "Use",
     "allUses": "all",
     "shown": "Shown {{n}} of {{total}}, the most endangered and largest first",
+    "showAll": "Show all {{n}}",
     "area": "Area (m²)",
     "floors": "Floors",
     "dwellings": "Dwellings",

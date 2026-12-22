@@ -1,6 +1,8 @@
 // The API as the end-to-end paths see it: answers from a table, inside the browser (no database,
 // no server). A request nobody expected is answered 404 and listed, so a path that needs more says so.
+import { readFileSync } from 'node:fs';
 import type { Page, Request } from '@playwright/test';
+import { PbfWriter } from 'pbf';
 
 const CREDIT = {
   source: 'arso_hydro',
@@ -833,6 +835,49 @@ export function officialWarning(
 }
 
 /** Answers the page's requests to the API from the table; returns the requests made and those nobody expected. */
+/** What a chart asks for at once, from the answers of the same table. */
+function chartOf(series: unknown, table: Record<string, Answer>) {
+  const { series_id } = series as { series_id: number };
+  const forecast = table['GET /api/v1/series/2/forecast']?.body as { forecast: object };
+  const rules = table['GET /api/v1/series/2/rules']?.body as { items: object[] };
+  return { series, data: { ...DATA, series_id }, rules: rules.items, forecast: forecast.forecast, weather_km: null };
+}
+
+/** A dashboard of web/dashboards as `sync` stores it; every series it names is there. */
+/** An indicator with three places behind it, the first above its second level. */
+export function indicator(code: string) {
+  const about = { code, kind: 'query', title: code, definition: `What ${code} means.`, formula: 'x', unit: '{count}', update: '5 min', owner: 'SOCA-DT' };
+  const places = [
+    { name: 'Litija', value: 2, of: 3, level: 'warning', share: 1.6, lon: 14.82, lat: 46.06, series_id: 100 },
+    { name: 'Solkan', value: 1, of: 3, level: 'warning', share: 1.1, lon: 13.65, lat: 45.97, series_id: 101 },
+    { name: 'Radovljica', value: 0, of: 3, share: 0.3, lon: 14.17, lat: 46.34, series_id: 102 },
+  ];
+  return { ...about, value: 2, of: 3, computed_at: new Date().toISOString(), items: places, items_total: 3, attribution: [CREDIT] };
+}
+
+export function fromFile(table: Record<string, Answer>, slug: string): Record<string, Answer> {
+  const file = JSON.parse(readFileSync(new URL(`../dashboards/${slug}.json`, import.meta.url), 'utf8')) as {
+    spec: { widgets: Record<string, { series_key?: string; series?: number; code?: string }> };
+  };
+  const numbers = new Map<string, number>();
+  for (const widget of Object.values(file.spec.widgets)) {
+    if (widget.code) table[`GET /api/v1/indicators/${widget.code}`] = { body: indicator(widget.code) };
+    const key = widget.series_key;
+    if (!key) continue;
+    const id = numbers.get(key) ?? 100 + numbers.size;
+    numbers.set(key, id);
+    delete widget.series_key;
+    widget.series = id;
+    table[`GET /api/v1/series/${id}`] = {
+      body: { ...SERIES, series_id: id, key, latest: LATEST, attribution: [CREDIT], meta: {} },
+    };
+  }
+  table[`GET /api/v1/dashboards/${slug}`] = {
+    body: { ...file, slug, title: slug, version: 1, updated_at: new Date().toISOString(), may_edit: false },
+  };
+  return table;
+}
+
 export async function serveApi(page: Page, table: Record<string, Answer>) {
   const made: Request[] = [];
   const unexpected: string[] = [];
@@ -842,6 +887,13 @@ export async function serveApi(page: Page, table: Record<string, Answer>) {
     const url = new URL(request.url());
     const key = `${request.method()} ${url.pathname}`;
     if (key === 'GET /api/v1/series/2/data') return route.fulfill({ json: DATA });
+    if (key === 'GET /api/v1/series/latest') {
+      const items = url.searchParams.getAll('id').flatMap((id) => table[`GET /api/v1/series/${id}`]?.body ?? []);
+      return route.fulfill({ json: { items, attribution: [CREDIT] } });
+    }
+    const chart = /^GET (\/api\/v1\/series\/\d+)\/chart$/.exec(key)?.[1];
+    const about = chart && table[`GET ${chart}`]?.body;
+    if (about) return route.fulfill({ json: chartOf(about, table) });
     // the board asks for ARSO's warnings at the address of the events, with their outlines
     const official = key === 'GET /api/v1/events' && url.searchParams.get('format') === 'geojson';
     if (official)
@@ -859,6 +911,29 @@ export async function serveApi(page: Page, table: Record<string, Answer>) {
     });
   });
   return { made, unexpected };
+}
+
+/** A vector tile as the database writes it: one flood zone, a square over the middle of the tile. */
+export function floodTile(): Buffer {
+  const pbf = new PbfWriter();
+  pbf.writeMessage(
+    3,
+    (_, layer) => {
+      layer.writeVarintField(15, 2);
+      layer.writeStringField(1, 'floods');
+      layer.writeMessage(
+        2,
+        (_, f) => {
+          f.writeVarintField(3, 3);
+          f.writePackedVarint(4, [9, 2048, 2048, 26, 4096, 0, 0, 4096, 4095, 0, 15]);
+        },
+        null,
+      );
+      layer.writeVarintField(5, 4096);
+    },
+    null,
+  );
+  return Buffer.from(pbf.finish());
 }
 
 /** Scenarios that are saved and run: a run is under way for two questions, then it is done. */

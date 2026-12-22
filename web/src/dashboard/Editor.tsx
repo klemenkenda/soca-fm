@@ -161,6 +161,14 @@ export function Editor({
           <span>{t('dashboardEditor.titleEn')}</span>
           <input value={draft.title_en} maxLength={120} onChange={(e) => set({ title_en: e.target.value })} />
         </label>
+        <label className={css.field}>
+          <span>{t('dashboardEditor.aboutSl')}</span>
+          <input value={spec.about_sl ?? ''} maxLength={300} onChange={(e) => setSpec({ about_sl: e.target.value || undefined })} />
+        </label>
+        <label className={css.field}>
+          <span>{t('dashboardEditor.aboutEn')}</span>
+          <input value={spec.about_en ?? ''} maxLength={300} onChange={(e) => setSpec({ about_en: e.target.value || undefined })} />
+        </label>
         {slug === null && (
           <label className={css.field}>
             <span>{t('dashboardEditor.slug')}</span>
@@ -197,6 +205,24 @@ export function Editor({
               </option>
             ))}
           </select>
+        </label>
+        <label className={css.field}>
+          <span>{t('dashboard.category')}</span>
+          <select
+            value={spec.category ?? ''}
+            onChange={(e) => setSpec({ category: (e.target.value || undefined) as DashboardSpec['category'] })}
+          >
+            {(['situation', 'environment', 'safety', 'infrastructure', 'system'] as const).map((c) => (
+              <option key={c} value={c}>
+                {t(`dashboard.categories.${c}`)}
+              </option>
+            ))}
+            <option value="">{t('dashboard.categories.other')}</option>
+          </select>
+        </label>
+        <label className={css.check}>
+          <input type="checkbox" checked={!!spec.draft} onChange={(e) => setSpec({ draft: e.target.checked || undefined })} />
+          <span>{t('dashboardEditor.draft')}</span>
         </label>
         <QuantitySelect
           label={t('dashboardEditor.quantityFilter')}

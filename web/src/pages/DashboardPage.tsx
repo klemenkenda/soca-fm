@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useDashboard, useQuantities, type DashboardChange } from '../api/queries';
 import { Answer } from '../components/states';
 import css from '../dashboard/dashboard.module.css';
+import gallery from '../dashboard/gallery.module.css';
 import { Editor } from '../dashboard/Editor';
 import { ExposureBar } from '../dashboard/exposure';
 import { Grid } from '../dashboard/Grid';
@@ -80,6 +81,7 @@ function One({ slug }: { slug: string }) {
               onDone={() => set('edit', null)}
             />
           );
+        const about = lang === 'sl' ? d.spec.about_sl || d.spec.about_en : d.spec.about_en || d.spec.about_sl;
         const own = d.spec.filters;
         const asked = params.get('period');
         const period = isPeriod(asked) ? asked : (own.period ?? '7d');
@@ -91,7 +93,13 @@ function One({ slug }: { slug: string }) {
               <Link to="/dashboards">{t('dashboard.title')}</Link>
             </p>
             <div className={css.head}>
-              <h1>{d.title}</h1>
+              <div>
+                <h1>
+                  {d.title}
+                  {d.spec.draft && <span className={gallery.draft}>{t('dashboard.draft')}</span>}
+                </h1>
+                {about && <p className={css.answers}>{about}</p>}
+              </div>
               <div className={css.tools}>
                 {own.quantity && quantity && (
                   <label className={css.choice}>

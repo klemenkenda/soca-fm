@@ -132,7 +132,7 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
 
 - **What runs and how often** is declared by each connector in its `SPEC` (`src/soca_fm/ingest/<name>.py`): a product with a `job` is a service, `downloads` are the commands of the download queue. `src/soca_fm/jobs/services.py` builds the list from them and adds the five services of the system (`dashboard`, `pull_backup`, `registry`, `lake`, `backup`). A connector that cannot be imported raises a critical alert.
 - **Start:** the Windows task `SOCA-FM supervisor` starts at boot without a login, and checks every 5 minutes. Install or repair it with `scripts\sentinel\install_supervisor.ps1`. The older task `SOCA-FM arso_potresi` is disabled and no longer needed.
-- **Tested:** after killing all processes, everything was back in 133 s. A real reboot has not been tested.
+- **Tested:** after killing all processes, everything was back in 133 s. After the reboot of 2026-12-21 (not a planned one) all services were started 54 s after Windows, and the database was in use after 2 min 37 s.
 - **Alerts** go by e-mail (`mail.ijs.si`, STARTTLS) to `SOCA_FM_ALERT_TO`, and are listed on the application's page Operations.
 - **The machine record** (`data\jobs\machine.json`, D-054): every 30 s the supervisor writes, from a thread of its own, the hardware, the use of processor, memory and every fixed disk (C:, D:, E: on sentinel), the processes of its jobs, Python processes of the project it did not start, and the eight processes holding the most memory (that ranking every 5 minutes: on Windows asking every process takes seconds). A point every 5 minutes is kept for a day. It needs `psutil`; without it only the disks are recorded.
 - **atena on the same page:** the job `peer_status` asks atena over ssh every 5 minutes (`python -m soca_fm.jobs.machine` there) and keeps the answer in `data\jobs\peer_machine.json`, with the reason when atena does not answer.
@@ -251,7 +251,7 @@ python -m alembic upgrade head                 # the schema
 python -m soca_fm.store.admin check
 ```
 
-**After a reboot the database is down** until Docker Desktop runs: it lives in the owner's session and does not start by itself. Log in, start Docker Desktop, and the container comes back (`unless-stopped`). The scheduler asks the database once a minute and opens the critical problem "The database does not answer" after three silent minutes. Starting Docker also starts containers of other projects that open ports to the network; stop those that are not needed.
+**After a reboot the database comes back by itself**, seen on 2026-12-21: the account signs in automatically, the screen is locked, Docker Desktop starts with the session and the container with it (`unless-stopped`). It depends on that sign-in: if it fails, the database is down until somebody logs in and Docker Desktop runs. The scheduler asks the database once a minute and opens the critical problem "The database does not answer" after three silent minutes. Starting Docker also starts containers of other projects that open ports to the network; stop those that are not needed.
 
 **Over ssh** `docker pull` fails ("A specified logon session does not exist"): Docker's credential store needs the owner's session. For public images point `DOCKER_CONFIG` at a folder whose `config.json` holds one made-up entry under `auths`, which keeps Docker away from the store; `D:\Users\Klemen\soca-fm-scratch\docker-anon` is such a folder. Starting and stopping containers works without it.
 
@@ -313,7 +313,7 @@ Once per installation:
 | **Incident: cut all access now** | `python -m soca_fm.auth logout-all` (ends every session, revokes every API token). The whole procedure: `docs/INCIDENT.md` |
 
 - A role says what one may do; a grant says what one may see. A new account sees what the public sees.
-- **`operator` and `admin` need a second factor**: an authenticator app on the phone (any that does TOTP). The first login shows a key to add to the app; every login then asks for the six-digit code at `/login/code`. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
+- **`operator` and `admin` can set up a second factor** (D-115): an authenticator app on the phone (any that does TOTP), from the page My account, with a QR code. Every login of that person then asks for the six-digit code at `/login/code`. `SOCA_FM_REQUIRE_SECOND_FACTOR=1` makes it a must for both roles, at once and also for sessions that are open. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
 - Switching an account off ends its sessions and stops its tokens at once. The last admin cannot be switched off.
 - If the admin's provider account is lost: switch the account off in the database as the owner role (`UPDATE app_user SET enabled = false WHERE role = 'admin'`), then run `bootstrap-admin` again.
 - Everything above is written to `audit_log`. The read-only role cannot read accounts, identities, sessions, invitations, tokens or grants.
@@ -391,7 +391,7 @@ The application under `web/` is the site: the job `dashboard` serves its built f
 | Serve a new build | nothing: files are read at each request |
 | Take a change of `src/soca_fm/dashboard/` into use | `python -m soca_fm.jobs restart dashboard` |
 
-- **Dashboards kept in files** (`web/dashboards/*.json`, D-090): `python -m soca_fm.api.dashboards sync` after a pull that changed one, after `jobs restart api`. It leaves a dashboard that somebody saved in the editor; `--force` overwrites it. No migration.
+- **Dashboards kept in files** (`web/dashboards/*.json`, D-090): `python -m soca_fm.api.dashboards sync` after a pull that changed one, after `jobs restart api`. It leaves a dashboard that somebody saved in the editor; `--force` overwrites it. A file may name a series by its key; a dashboard whose series is not in the database is left out and named in the output. No migration.
 - **A screen in a situation room:** open `/board` and log in; it renews itself. A session ends after 7 days at the latest; a red line at the top then says that somebody has to log in.
 - Node 24 is installed on sentinel. `web/dist` is not in git; without a build the site answers 503 "the web application is not built". **Build before the restart** that first brings this code.
 - A file of `web/dist` is sent as it is; every other address that is not listed in §3.5 gets the application's page, which reads the address itself.
@@ -538,6 +538,7 @@ The target groups are the file `src/soca_fm/forecast/targets.yaml`; a model is a
 - Needs the extras `db` and `forecast` (PyYAML, pyarrow); both libraries are in sentinel's environment already.
 - **Chronos-2** needs the extra `tsfm` (`torch`, `chronos-forecasting`; in sentinel's environment since D-013) and its weights in the user's Hugging Face cache, where they are; it runs on the GPU in half precision, 0.8 GB at most. If it fails the other models of the run are stored and `data\logs\forecast.log` has the error. **ETS** needs the extra `models` (`statsmodels`, installed on sentinel 2026-12-21 with `uv pip install`, which added seven packages and changed none). Do not install `statsforecast` there: it takes pandas back to 2.
 - **Rivers** (`runoff: true` in `targets.yaml`, D-102): `chronos2_runoff` reads two years of ECMWF's runs from `forecast_value`, simulates snow and flow of 151 catchments and adds the gauges upstream. The catchments and their parameters are in `src/soca_fm/forecast/runoff.json`. To fit them again (new gauges, a new register of waters, newer years), on a machine with the database, the lake and a GPU: `python -m soca_fm.forecast.runoff_fit --out runoff.json` (reads only, a few minutes), then a pull request with the file and a back-test. What a run used is in `forecast_run.inputs.groups.rivers.runoff` (newest ECMWF run, steps without one, snow in mm per gauge).
+- **The net for floods** (`river_mix`, D-104, the river forecast that is shown): `chronos2_runoff` moved towards a small net whose weights are in `src/soca_fm/forecast/river_net.npz`. It runs without a GPU. After every new `runoff.json`, and when a new year of ARSO's daily archive has been loaded (then raise the last day in `river_net_fit.py` too): `python -m soca_fm.forecast.river_net_fit --out river_net.npz` (reads only; a minute with a GPU), then a pull request with the file. To test a change, fit one with `--until 2018-12-31` and look at the years after. What it moved is in `forecast_run.inputs.groups.rivers.model` (`net`, `net_flow`, `net_level`).
 - **Weather inputs** (`covariates` of a group in `targets.yaml`, D-088): the runs of ECMWF that the job `ecmwf_opendata` loads into `forecast_value`, at each target's nearest grid point. They are read only when a model of the run reads them (`chronos2_nwp`, which runs for air). A live run reads the runs the store holds; a back-test, and a run made late, only those named at least `publication_lag.ecmwf_opendata` (9 h) before the issue time. If the weather cannot be read, the models that need none are stored and the one that does is reported as failed. Each run keeps what it read in `forecast_run.inputs.groups.<group>.covariates` (the newest run, the farthest grid point, the share missing).
 - **Band factors** (`calibration` of a group in `targets.yaml`, D-082): every back-test prints `band_factor`, by what each model's band would have had to be multiplied to hold 80 %. Take them from one period, write them into the file, and judge them by a back-test of a later period before they go live.
 - `backtest`, `targets` and `run --dry` only read the database, so they may be run from a separate worktree (§3.7, with `SOCA_FM_DATABASE_URL` in the environment and `--out` outside `data`). A back-test of rivers over two weeks, every six hours, took 3.5 minutes; of power over 53 days, 11 seconds.
@@ -564,8 +565,9 @@ Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no r
 
 What it does:
 
-- **Parallel polling** of `nap`, `traffic_nap` and `plants_live`. Every 30 minutes sentinel's job `pull_backup` fetches only the polls sentinel missed.
-- **Standby** for `arso_live`: it starts only when sentinel has been silent for about 8 minutes.
+- **Parallel polling** of `nap`, `traffic_nap`, `plants_live` and `meteoalarm` (the official warnings, D-116). Every 30 minutes sentinel's job `pull_backup` fetches only the polls sentinel missed.
+- **Standby** for `arso_live`, by feed: atena asks `/api/v1/ready` every 2 minutes how long ago sentinel last stored **values** of each feed (`feeds_age_s`), and collects a feed itself when that is more than 1.5 of its periods (weather, rivers and wells 45 minutes), until sentinel gets it again. Whether sentinel or its supervisor is up does not matter for this. When atena cannot learn the ages for about 8 minutes, it collects all four feeds. `pull_backup` fills the hole. Services in `feeds_paused` are left alone: ARSO refuses sentinel (`data\_cache\arso_net.json`, `paused_until`), or a person paused the job.
+- **Not collected on atena**, because it can all be downloaded later: `sos112_live`, `radioaktivnost_live`, `lightning`, `ecmwf_opendata` and the sources with a period of six hours or more.
 - **Alert** by e-mail when sentinel is down.
 - **Way round ARSO blocks:** when ARSO does not answer sentinel, requests go through an ssh tunnel over atena. Nothing is installed there for this.
 - It also holds the old IJS crawls read by the `atena` source (D-026). Treat them as read-only.
@@ -646,12 +648,14 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | Setting | Meaning |
 |---|---|
 | `SOCA_FM_ALERT_TO` | Address for alerts; empty means no mail |
+| `SOCA_FM_BROWSER` | The browser that prints reports (`soca_fm.reports`); empty: Edge or Chrome where they are usually installed |
 | `SOCA_FM_RULES_OUTBOUND` | `1`: hazard alerts may go to subscriptions outside the team (plan 11). Empty: to the team only |
 | `SOCA_FM_SMTP` | Mail server, default `mail.ijs.si` |
 | `SOCA_FM_ROLE` | `sentinel` (default) or `atena` |
 | `SOCA_FM_DATA_DIR` | Data folder, default `data` in the repository |
 | `SOCA_FM_ATENA_HOST` | `user@host` of the second machine, for the ARSO tunnel, the pull of missed polls and the off-site backup. No default: empty or unset turns all three off |
 | `SOCA_FM_SITE_URL` | Address of the public site. No default: without it atena does not watch sentinel and mails carry no link |
+| `SOCA_FM_REQUIRE_SECOND_FACTOR` | `1`: an `operator` or `admin` is an `analyst` until a second factor is set up and given (§3.10). Empty: only those who set one up are asked |
 | `SOCA_FM_BACKUP_DIR` | Target of the daily backup (3.3.1) |
 | `SOCA_FM_DATABASE_URL`, `SOCA_FM_DATABASE_OWNER_URL`, `SOCA_FM_DATABASE_RO_URL` | Addresses of the store for the application, the owner of the tables (migrations, dump) and the read-only role (§3.8). All empty: no database, files only. With the first one set, the scheduler watches the database |
 | `SOCA_FM_GOOGLE_CLIENT_ID`, `SOCA_FM_GOOGLE_CLIENT_SECRET`, `SOCA_FM_GITHUB_CLIENT_ID`, `SOCA_FM_GITHUB_CLIENT_SECRET` | The OAuth clients for login (§3.10). A provider without both of its values is off |

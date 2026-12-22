@@ -19,8 +19,8 @@ from typing import Any
 
 import numpy as np
 
-from .base import Context, QuantileForecast
-from .chronos2 import RIVER, Chronos2
+from .base import RIVER, Context, QuantileForecast
+from .chronos2 import Chronos2
 
 
 class Chronos2Runoff:

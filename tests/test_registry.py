@@ -9,13 +9,15 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import shutil
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from soca_fm import registry, semantics
-from soca_fm.registry import entities, normalise, quantities, series, sources
+from soca_fm.registry import entities, normalise, quantities, sections, series, sources
 from soca_fm.registry.normalise import Place
 
 RAW = Path(__file__).parent / "fixtures" / "registry" / "raw"
@@ -419,6 +421,29 @@ def test_road_weather_stations_of_two_networks_are_never_merged(groups):
     assert len(entities.clusters(same_place)) == 2
 
 
+def test_no_place_is_called_by_a_bare_code(groups):
+    for g in groups:
+        assert not re.match(r"^(weather_|wind |fcd |ev |parking |truckparking |SI0\d)", g.head.name), g.head
+    station = cluster_of(groups, "nap_weather_drsi2", "101").head  # the file of the test has no name for it
+    assert (station.name, station.nameless) == ("Road weather station 101", True)
+    record = {"series_id": "nap:weather_drsi2:216:windSpeed", "dataset": "weather_drsi2", "station": "216"}
+    called, _ = normalise.place_of("nap", record | {"name": "Pečica"})
+    assert called and (called.name, called.code, called.nameless) == ("Pečica", "216", False)
+    assert entities.clusters([normalise.place_of("nap", record)[0], called])[0].head == called
+    for source, dataset in (("published", "sloclim_v2"), ("eobs", "eobs")):
+        point = {
+            "dataset": dataset,
+            "point_id": "g0.25_46.545_16.495",
+            "point_name": "SI031",
+            "lat": 46.545,
+            "lon": 16.495,
+        }
+        there, _ = normalise.place_of(source, point)
+        assert there and (there.name, there.nameless) == ("Grid point 46.55 N 16.50 E", True), source
+    every, _ = normalise.place_of("nap", {"series_id": "nap:ev:SI:total", "dataset": "ev", "station": "SI"})
+    assert every and every.name == "All charging sites in Slovenia"
+
+
 def test_approximate_positions_do_not_merge_stations():
     def at(code, quality):
         return Place("monitoring_station", "arso_hydro", code, "Apače", "groundwater", 46.69, 15.89, quality)
@@ -661,6 +686,86 @@ def test_a_split_in_overrides_undoes_a_merge_and_the_series_follow(db, synced, m
     assert entity_of(db, "eea_station", "SI0003A") == merged
     assert rows(db, "SELECT (attrs->>'merged_into')::bigint FROM entity WHERE entity_id = %s", [apart]) == [(merged,)]
     assert rows(db, "SELECT count(*) FROM series WHERE entity_id = %s", [apart]) == [(0,)]
+
+
+def test_a_place_without_a_name_is_called_after_its_settlement_and_its_alerts_follow(db, synced):
+    station = entity_of(db, "nap_weather_drsi2", "101")
+    assert rows(db, "SELECT name FROM entity WHERE entity_id = %s", [station]) == [("Road weather station 101",)]
+    rule = rows(db, "SELECT rule_id FROM rule LIMIT 1") or rows(
+        db,
+        "INSERT INTO rule (code, class, kind, label_en, level, selector, params) "
+        "VALUES ('t', 'data', 'range', 't', 'info', '{}', '{}') RETURNING rule_id",
+    )
+    db.execute(
+        "INSERT INTO alert (rule_id, class, level, state, subject, opened_at, title, entity_id) "
+        "VALUES (%s, 'data', 'info', 'open', 's', now(), 'Road weather station 101: Wind: high', %s)",
+        [rule[0][0], station],
+    )
+    db.execute(
+        "INSERT INTO entity (type, name, geom) SELECT 'settlement', 'Pečica', ST_Buffer(geom, 0.001) "
+        "FROM entity WHERE entity_id = %s",
+        [station],
+    )
+    registry.sync(RAW, conn=db, force=True)
+    assert rows(db, "SELECT name, attrs->>'origin' FROM entity WHERE entity_id = %s", [station]) == [
+        ("Pečica", "nap_weather_drsi2:101")
+    ]
+    assert rows(db, "SELECT title FROM alert WHERE entity_id = %s", [station]) == [("Pečica: Wind: high",)]
+    # far from every settlement the made-up name stays
+    away = entity_of(db, "nap_weather_dars", "101")
+    assert rows(db, "SELECT name FROM entity WHERE entity_id = %s", [away]) == [("Road weather station 101",)]
+
+
+def test_a_road_is_called_as_people_call_it():
+    assert [sections.road(r) for r in ("AC-A2", "HC-H4", "PRK-A1", "G2-106", "R3-714", "RT-903", "LC-102120", "")] == [
+        ("A2", 1),
+        ("H4", 1),
+        ("Slip road of A1", 3),
+        ("Main road G2-106", 2),
+        ("Regional road R3-714", 3),
+        ("Regional road RT-903", 3),
+        ("Local road", 4),
+        ("Local road", 4),
+    ]
+
+
+def test_road_sections_get_their_line_and_name_and_keep_them(db, synced, tmp_path):
+    raw = tmp_path / "raw"
+    shutil.copytree(RAW, raw)
+    (eid, code) = rows(
+        db,
+        "SELECT entity_id, code FROM entity_xref JOIN entity USING (entity_id) "
+        "WHERE scheme = 'nap_fcd' AND geom IS NULL ORDER BY code LIMIT 1",
+    )[0]
+    assert sections.place(db, raw) == 0  # no table on disk
+    db.execute(
+        "INSERT INTO entity (type, name, geom) VALUES ('settlement', 'Hrušica', ST_MakeEnvelope(13.9, 46.4, 14.1, 46.5, 4326))"
+    )
+    files = raw / "nap" / "files"
+    files.mkdir(parents=True)
+
+    def table(version, road):
+        line = "LINESTRING(13.98 46.45, 13.99 46.45)"
+        pd.DataFrame({"code": [code, "none of ours"], "road": [road] * 2, "line": [line] * 2}).to_csv(
+            files / f"sections_{version}.csv.gz", index=False
+        )
+
+    def now():
+        return rows(db, "SELECT name, GeometryType(geom), geom_quality FROM entity WHERE entity_id = %s", [eid])[0]
+
+    table(9, "AC-A2")
+    assert registry.sync(raw, conn=db, force=True)["sections"] == 1
+    assert now() == ("A2 near Hrušica", "LINESTRING", "exact")
+    # the lines are NAP's: not for a visitor (D-108); the places of its stations are
+    assert rows(db, "SELECT access_class FROM entity WHERE entity_id = %s", [eid]) == [("restricted",)]
+    station = entity_of(db, "nap_weather_drsi2", "101")
+    assert rows(db, "SELECT access_class FROM entity WHERE entity_id = %s", [station]) == [("public",)]
+    # the feed knows no name: the next sync neither takes it away nor writes the section again
+    again = registry.sync(raw, conn=db, force=True)
+    assert (again["sections"], again["entities"]["updated"], now()[0]) == (0, 0, "A2 near Hrušica")
+    table(10, "G2-106")  # a newer table, by its number and not by the alphabet
+    assert registry.sync(raw, conn=db, force=True)["sections"] == 1
+    assert now()[0] == "Main road G2-106 near Hrušica"
 
 
 def test_dry_run_keeps_nothing(db):

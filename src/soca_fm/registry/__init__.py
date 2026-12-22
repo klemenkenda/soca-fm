@@ -27,7 +27,7 @@ import psycopg
 from soca_fm import semantics
 from soca_fm.store import db
 
-from . import entities, quantities, series, sources
+from . import entities, quantities, sections, series, sources
 from .normalise import NormalRecord
 
 log = logging.getLogger(__name__)
@@ -144,6 +144,7 @@ def sync(
         out["quantities"] = quantities.sync(c)
         out["entity_types"] = entities.sync_types(c)
         out["entities"] = entities.apply(c, groups)
+        out["sections"] = sections.place(c, raw)
         out["regions"] = entities.sync_regions(c)
         if dry_run:  # the series need the entities of this transaction
             for name in wanted:

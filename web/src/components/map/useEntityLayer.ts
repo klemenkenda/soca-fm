@@ -4,11 +4,20 @@ import type L from 'leaflet';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import { lookOf } from './entityKinds';
+import { glyphOf } from './glyphs';
 import { resolve } from './Leaflet';
 import { VectorTiles } from './vectorTiles';
 
 /** Several boxes ticked one after another are one question. */
 const WAIT_MS = 200;
+/** Areas that something serves: an edge and hardly any inside, as the areas of administration. */
+const OUTLINED = new Set(['catchment', 'supply_area']);
+
+/** Lines of water are thin from afar, where there are many of them; others keep their width. */
+export function lineWidth(group: string, zoom: number): number {
+  if (group !== 'water') return 1.8;
+  return zoom < 9 ? 0.7 : zoom < 11 ? 1 : zoom < 13 ? 1.4 : 1.8;
+}
 
 export function useEntityLayer(
   map: L.Map | null,
@@ -42,16 +51,17 @@ export function useEntityLayer(
       const next = new VectorTiles(
         {
           url: (z, x, y) => `/api/v1/tiles/entities/${z}/${x}/${y}.mvt?types=${types}`,
-          style: (p) => {
+          style: (p, zoom) => {
             const type = String(p.type);
             const look = lookOf(type);
-            const border = look.group === 'areas';
+            const border = look.group === 'areas' || OUTLINED.has(type);
             return {
               colour: colours.get(type) ?? '#888',
               shape: look.shape,
               dash: look.dash,
-              width: border ? 1 : 1.8,
+              width: border ? 1.2 : lineWidth(look.group, zoom),
               fill: border ? 0.03 : 0.12,
+              glyph: glyphOf(type),
             };
           },
           halo: dark ? '#131e27' : '#ffffff',

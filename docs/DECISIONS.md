@@ -261,7 +261,7 @@ None of these blocks research use, but each must be settled before the corpus, o
 
 **Alternatives.** One Windows task per source (no view of feeds, no shared queue for downloads); a workflow system such as Airflow or Prefect (a server and database to maintain for about 20 jobs).
 
-**Tested on 2026-12-19.** Killed poller: back after 7 s. Supervisor, pollers and web site killed: all back after 133 s, started by the Windows task alone. A real reboot of sentinel has not been tested.
+**Tested on 2026-12-19.** Killed poller: back after 7 s. Supervisor, pollers and web site killed: all back after 133 s, started by the Windows task alone. *(2026-12-21: sentinel rebooted without warning; all services were started 54 s after Windows.)*
 
 ## D-025: Emergency interventions from the 112 system SPIN (2026-12-19)
 
@@ -336,7 +336,7 @@ A Windows folder reaches a Linux container through a file-sharing layer; Postgre
 - Docker's disk image was not moved to E:. That would put every container of the machine on the slow disk, and it is a setting of the machine, not of this project.
 
 **Consequences.**
-- **The database does not come back after a reboot until Docker Desktop is started in the owner's session.** Collection does not depend on it (PLAN.md §2), and the scheduler raises a `database` alert. The reboot test of the phase 1 gate will show this. The ways out are the native service described in plan 04 or the Linux host of plan 18.
+- *(Since 2026-12-21 the account signs in by itself and Docker Desktop starts with it, so the database came back alone after a reboot, in under three minutes. What follows holds when that sign-in fails.)* **The database does not come back after a reboot until Docker Desktop is started in the owner's session.** Collection does not depend on it (PLAN.md §2), and the scheduler raises a `database` alert. The reboot test of the phase 1 gate will show this. The ways out are the native service described in plan 04 or the Linux host of plan 18.
 - Starting Docker Desktop also starts six containers of other projects that are set to restart always; they open ports to the network (see the change log of 2026-12-20).
 - The volume shares C: with Windows (about 1,000 GB free on 2026-12-20). The store is expected to need 15 to 60 GB; plan 06 watches it during the backfill.
 - Moving later is a dump and a restore: rehearsed at 2 million rows in 5.4 s and 7.9 s.
@@ -1445,6 +1445,9 @@ What the numbers say:
 - **ARSO's official warnings come before our own** on the board and in `/situation` (O-5, D-094), after radiation. They have ARSO's colours, its name and a shape of their own (a square). An area has one icon for all its warnings and is drawn as the worst in force; a stronger one that is only announced gets a line beside it. New is what ARSO issued within the hour. After our own come the thresholds that the forecasts expect to be passed (D-093), with a broken outline and always with their probability.
 - **The details name their origin**, in the page and not only in `/licences`: publisher, what the data mean, date and licence. For the danger areas the date is that of the file the tables hold (`register_import`), not of the newest one on disk; where the publisher gives no date (ZGS) it is the day we fetched it, and the page says so. What we chose or computed ourselves (the 100 m to a forest, the residents per building, a rule, a forecast) is said to be ours.
 
+- **The dashboards page shows cards with a live picture**: the page itself, drawn on a screen of 1280 x 800 and scaled down, when its card comes into view. No stored screenshots: they would grow old, have one language and one theme, and could show a visitor what only others may see. A picture cannot be clicked into or read out, and draws only the widgets it has room for. The widgets of an opened dashboard ask for their data when they come into view. A chart asks once for all it shows (`GET /series/{id}/chart`), and all the numbers of a dashboard ask together (`GET /series/latest`), so that a dashboard keeps to 15 calls. Sources and licences are named once, under the widgets (owner, 2026-12-21); a widget is as high as its content. Orange and red stay the colours of warnings and alarms, so no series gets them. ECMWF's temperature and wind for the nearest grid point are drawn as issued and named as ECMWF's: they are not a forecast of the station.
+- **Files name a series by its key** (`series_key`), not by its number; `sync` looks the number up and leaves out a dashboard whose series is missing. A dashboard has a sentence about itself (`about_sl`, `about_en`) and a mark `draft`.
+
 **Consequences.** The board of a logged-out screen lacks 112 interventions and road events and says so; a session ends after 7 days at the latest, so a screen in a room has to be logged in again. The dashboard is marked as a draft: nobody of its audience has used it yet (plan 16 step 1).
 
 ## D-091: Dependencies: supply areas by company from the cadastre, single road accesses, the cascade in memory (2026-12-21)
@@ -1649,3 +1652,225 @@ The owner asked for a page like the map, without sensor data, that shows every e
 - **Tiles are counted apart** in the requests per minute, five times the allowance: a visitor without a login has 60 a minute, which one look around the map would use up.
 - **Colour is the group, shape is the type** (`web/src/components/map/entityKinds.ts`). A type added to the vocabulary shows in the last group until it is named there.
 
+## D-104: River forecasts are mixed with a net that can go beyond the record (2026-12-21)
+
+The owner asked what to use for floods: something that can go beyond the values observed, so not trees; a linear regression, an MLP, or more advanced deep learning; with past values and their aggregates over the catchment as inputs. The models of our earlier study of river levels (`rok-klancic/foundation-models`: ridge, LightGBM, N-HiTS, TFT, TimesFM, Chronos-2) were looked at too. Fine-tuning Chronos-2, which that study also prepares, was not tried.
+
+**The comparison.** Daily mean flow of about 140 gauges, one to three days ahead. Learnt from 1995 to 2018 with ERA5-Land; tested on 2023 and 2024 with ECMWF's forecasts as issued. Less error than persistence on day 1, 2 and 3:
+
+| Model | all days | highest 5 % of flows |
+|---|---|---|
+| Chronos-2 with runoff (D-102) | 30 / 44 / 40 % | 27 / 34 / 28 % |
+| linear, per gauge, 79 inputs | 28 / 43 / 40 % | 40 / 49 / 37 % |
+| linear, floods weighted | 6 / 24 / 26 % | 41 / 49 / 38 % |
+| MLP, the same inputs | 43 / 52 / 48 % | 40 / 46 / 37 % |
+| **MLP, floods weighted** | 40 / 50 / 46 % | 40 / 51 / 41 % |
+| LSTM, 120 days | 41 / 49 / 45 % | 46 / 51 / 42 % |
+| LSTM with states passed along the river network | 41 / 49 / 45 % | 44 / 51 / 41 % |
+| Temporal Fusion Transformer | 41 / 49 / 46 % | 48 / 52 / 43 % |
+| N-HiTS (trained for less long) | 30 / 42 / 41 % | 37 / 48 / 37 % |
+| mean of MLP, LSTM, network, TFT | 42 / 50 / 46 % | 46 / 52 / 42 % |
+
+All of them have a straight-line path from the inputs to the answer, so that none is bound by what it has seen. A temporal convolution and a plain transformer were stopped before they were tested: they were slow and, on 2019 to 2022, the convolution was no better. The LSTM, the network and the TFT were trained once each, the MLP and the linear models are not tuned beyond what is said here; differences of two or three points mean little.
+
+**Decision.** The MLP with floods weighted (`forecast/river_net.py`). The deep sequence models are up to seven points better on the first day of high flows and equal after it; the MLP needs no GPU and no library, reads the 28 days of context there are, is fitted in a minute, and what it is given can be read in one function.
+
+- **Inputs** (76): the past flow with its changes over 1 to 10 days, means and highest values over 3 to 28; the same of the gauges next upstream and of all gauges upstream together; the simulated flow of the catchment; its rain over 1 to 28 days, temperature and snow; for the days ahead the simulated flow, rain, temperature, melt, and rain times how wet the catchment is.
+- **Beyond the record**: with 200 mm of rain in a day on a river at its mean flow it answers 22 times the mean flow, with 800 mm 90 times, in the middle over the gauges.
+- **Fit** (`forecast/river_net_fit.py`, `river_net.npz`): the shipped one on 1995 to 2024; every number in this entry that is said to be a test is of one fitted to the end of 2018.
+
+**`river_mix`** is what is shown. The net knows days, not hours, and not where the river stands this hour. So the hourly forecast of `chronos2_runoff` is moved so that its daily means come 25 % of the way to the net's on the first day, 50 % on the second and third. The weights were chosen on the summer of 2020, the one other period with hourly values. Water levels are moved by the rating curve of the gauge. If the net has missed to the same side on nearly all of the last 14 days (a river diverted, a gauge moved since 2024), the median miss is taken off.
+
+**By the hour**, less error than persistence at 7-24, 25-48 and 49-72 h, discharge, the gauge in the middle and the highest 5 % of flows:
+
+| | middle gauge | high flows |
+|---|---|---|
+| Summer 2020, ERA5-Land's rain: Chronos-2 with runoff | 26 / 27 / 30 % | 12 / 8 / 7 % |
+| the same: `river_mix` | 28 / 32 / 31 % | 18 / 20 / 17 % |
+| 2 to 18 December 2026, ECMWF as issued: Chronos-2 with runoff | 0 / 11 / 14 % | 0 / 20 / 17 % |
+| the same: `river_mix` | 8 / 31 / 31 % | 9 / 46 / 36 % |
+
+In December it was better than `chronos2_runoff` at about three gauges in four, and worse at some small and dammed ones. The correction for a constant miss was added after seeing December, so that period is not a clean test of it.
+
+The shipped files through the back-test of the system, all 326 series, 2 to 18 December, 33 issue times; skill against seasonal naive (coverage of the 10-90 % band):
+
+| Model | 1-6 h | 7-24 h | 25-48 h | 49-72 h |
+|---|---:|---:|---:|---:|
+| Chronos-2 with runoff | +0.56 (81 %) | +0.19 (79 %) | +0.20 (78 %) | +0.18 (76 %) |
+| `river_mix` | +0.56 (82 %) | +0.19 (83 %) | +0.25 (84 %) | +0.20 (82 %) |
+| `river_mix`, oracle | +0.56 | +0.20 | +0.27 | +0.26 |
+
+**Warnings of high water, replayed.** ARSO's first high-water level, daily means, every third day of 2023 and 2024, only from days on which the gauge was still below it; it was passed within three days 166 times:
+
+| Warn when the probability is at least | Chronos-2 with runoff: right / for nothing | `river_mix`: right / for nothing |
+|---|---|---|
+| 50 % (the rule of D-093) | 7 / 10 | 23 / 16 |
+| 25 % | 25 / 49 | 62 / 76 |
+| 10 % | 53 / 202 | 92 / 295 |
+
+The rule stays at 50 %: 41 % of its warnings are for nothing, already more than the one in three that plan 13 names, and at 25 % it would be more than half. It finds one crossing in seven. For the second and third level it finds next to nothing.
+
+**August 2023, replayed by the day** (the fifth acceptance check of plan 13; the owner agreed on 2026-12-21 to a replay in days, there being no hourly record). 56 gauges passed the first level, 36 on 4 August and 20 on the 5th. First warning before the day it was passed:
+
+| | two days or more | one day | that morning | never |
+|---|---:|---:|---:|---:|
+| Chronos-2 with runoff, 50 % | 0 | 0 | 3 | 53 |
+| `river_mix`, 50 % | 1 | 2 | 6 | 47 |
+| `river_mix`, 25 % | 5 | 3 | 9 | 39 |
+| `river_mix`, 10 % | 9 | 5 | 10 | 32 |
+
+In the seven weeks before (15 June to 2 August), counting each gauge and day apart, `river_mix` warned for nothing 0, 1 and 5 times at 50, 25 and 10 %, and also missed all 46 passings of the first level at 50 %. **So the system would not have warned of the flood of August 2023.** ARSO's warnings are what to follow. The days are means; the hourly peaks were higher and the levels were passed earlier than counted here.
+
+**What limits it now is the rain.** For 3 August noon to the end of the 4th the stations measured 172 mm over the catchments in the middle, ERA5-Land has 79, and ECMWF's runs of the 2nd to the 4th had 35 to 47. No model of rivers makes good for that. Next would be a finer forecast of rain or an ensemble, and the rain measured at ARSO's stations for the days behind.
+
+**Consequences.** `chronos2` alone is no longer run for rivers, so that no more is stored than before; its back-tests stay. After every new `runoff.json` the net has to be fitted again. Gauges outside the 151, and water levels without a rating curve, keep the forecast of `chronos2_runoff`.
+
+## D-105: ICON's rain is not collected for the river forecast (2026-12-21)
+
+D-104 ends with the forecast of rain as what limits floods, and a finer one as the next thing to try. It was tried on past data before anything was built, under the condition that ICON is collected live only if it is clearly better.
+
+**The test** (research only, D-009: nothing of it is in the system). Open-Meteo's archive of previous runs has ICON-EU (6.5 km), ICON-D2 (2 km, one day ahead only) and ECMWF IFS 0.25° from early 2024, each as forecast 1, 2 and 3 days before. Both providers were taken from it, so that their rain is equally old. The flood of August 2023 is before it and could not be tested. Read at the 83 points of the 0.25° grid the catchments use, so ICON's finer grid is not used in full.
+
+**Rain** over 151 catchments against ARSO's stations, daily, February 2024 to early December 2026. Error is the mean absolute one after each forecast is scaled to the stations' total, against ECMWF's; the last columns are for catchment days of 60 mm and more:
+
+| | error, day 1 / 2 / 3 | found, day 1 / 2 / 3 | of those forecast, for nothing |
+|---|---|---|---|
+| ECMWF | – | 43 / 38 / 38 % | 34 / 32 / 42 % |
+| ICON-EU | 1 % less / 2 % more / 4 % more (none beyond chance) | 63 / 53 / 51 % | 42 / 44 / 48 % |
+| ICON-D2 | 4 % more | 62 % | 41 % |
+| mean of ECMWF and ICON-EU | **10 / 8 / 8 % less** | 54 / 50 / 45 % | 30 / 29 / 33 % |
+
+**Rivers.** The net of D-104 fitted to the end of 2018 (without the Chronos-2 part of `river_mix`), 328 days of 2024, the only year with both this archive and the daily record of flow. Only the rain of the days ahead was changed, each scaled to ERA5-Land on 2025 and 2026. The first high-water level was passed within three days 120 times, most of them in September and October:
+
+| Rain ahead | less error than persistence, all days | highest 5 % of flows | warnings at 50 %: right / for nothing |
+|---|---|---|---|
+| ECMWF | 40 / 47 / 46 % | 36 / 41 / 39 % | 37 / 32 |
+| ICON-EU | 36 / 38 / 35 % | 36 / 38 / 36 % | 46 / 106 |
+| ICON-D2 on day 1, then ICON-EU | 39 / 40 / 36 % | 39 / 40 / 37 % | 43 / 106 |
+| mean of ECMWF and ICON-EU | 40 / 46 / 44 % | 37 / 43 / 41 % | 43 / 48 |
+| ERA5-Land, as if the rain were known | 40 / 47 / 49 % | 34 / 42 / 44 % | 35 / 34 |
+
+**Decision.** Not collected. ICON alone makes the rivers worse and gives three times as many warnings for nothing. The mean of the two is better rain, but on rivers it is within chance of ECMWF alone (high flows about 3 % less error, 90 % interval from 4 to 5 % worse to 5 to 7 % better), and it gives 6 more right warnings for 16 more for nothing.
+
+**What it says about D-104.** Even ERA5-Land's rain of the days ahead takes at most 5 to 7 % off the error, on the third day. The net has learnt on ERA5-Land, which has half to two thirds of the stations' rain on the wettest days, and cannot make use of better rain than that. So the rain it learns from comes before a better forecast of it: the stations' rain for the past days (about 3 points on day 1, tried on 2026-12-21, no better warnings) and, not tried, as the rain ahead in training too.
+
+One year with two wet spells is little for floods. The mean is worth another look when the net has learnt from the stations' rain, or when more of 2025 and 2026 has a daily record of flow.
+
+## D-106: A place has a name that people use; its code stays inside (2026-12-21)
+
+The owner: "names like `weather_drsi2 216` mean nothing to me".
+
+- **At the source, not on the page.** The registry gives the name, so the map, the charts, the alerts, the files and the API all say the same. The provider's code stays in `entity_xref`, in `attrs.origin` and in the series' key, which do not change.
+- **The provider's own name first.** NAP's feeds in DATEX II v3 have only numbers. The same stations in the older v2.3 feeds, and the tables of car parks and charging sites, have names; the poller asks for them once a day. Station 216 of DRSI is Pečica. "CVP - " (road weather station) before a name is left out, and a charging site also gets its town when the name does not say it.
+- **Else the settlement it stands in**, for a thing with a position (DRSI's station "Test", the grid points of SLOCLIM, which had the code of their region for a name).
+- **Else words and the number** ("Road section 1000", "Air quality station SI0035A"), never the code of a feed.
+- **Titles of alerts** begin with the name of the place and are changed with it, the closed ones too.
+- **Not done:** the 155,330 road sections of the floating-car data have a road but no name in NAP's table (109 MB); 11 old air-quality stations have neither name nor position in what we have from the EEA. Positions of car parks and charging sites are in the same tables and are not read yet.
+
+## D-107: Road sections of the floating-car data have a line and the name of their road (2026-12-22)
+
+The owner: "road segments do not show in my objects chart, it says that 155,357 are without a position". Changes the last point of D-106.
+
+- **From NAP's own table.** `b2b.fcd.datexii33.locations` has the line and the road of 781,496 sections, among them every one of the 155,377 in the feed. It dates from March 2023 and is 110 MB (3 GB unpacked), so it is fetched once by hand (`ingest nap sections`) and kept as a file of 27 MB.
+- **The registry places them**, not an importer run by hand: some new sections appear in the feed every day, and each sync places those from the file.
+- **Name: the road and the settlement** at the middle of the section: "A2 near Hrušica", "Main road G2-106 near Ribnica". Local roads are "Local road near ...", as their numbers are on no sign. Sections of one road in one settlement have the same name; the map tells them apart.
+- **On the map of objects by zoom**, as the roads are: motorways, expressways and main roads from afar, then regional roads, all from zoom 12. The panel says so.
+- **Not in `/map/sites`:** the map of measurements would have to load 155,377 more places at once.
+
+## D-108: The lines of NAP's road sections are not shown to visitors (2026-12-22)
+
+The owner decided so when the sections of D-107 were on the map. The table with their lines came under the terms of NAP's B2B registration, and no public licence was found. The class of these entities is `restricted`: a person sees them, their names and their lines after logging in, when the account's `data_class` allows it. The positions of NAP's stations, car parks and charging sites stay public, as before. To open them again: one line in `registry/normalise.py`, once NAP's terms are known to allow it.
+
+## D-115: The second factor is optional, and is set up with a QR code (2026-12-22)
+
+The owner: "currently, we do not need 2FA, there is no emergency, so this should be optional". Changes D-039 and the last word of D-097 on it.
+
+- **Who has set one up is asked for the code at every login**, as before. Who has not gets the full role at once. It is set up and turned off on the page My account, by an `operator` or `admin`.
+- **What is given up:** a stolen password or GitHub account of an admin without one opens everything. The limits on tries, the rules for passwords and the audit log stay.
+- **One setting brings the duty back**, for the time before outside users get such a role: `SOCA_FM_REQUIRE_SECOND_FACTOR=1`. It holds for open sessions too.
+- **The QR code is drawn in the browser** (`qrcode.react`), so that the key is in no picture that a server makes or keeps. The key as text stays under it, for those who cannot scan.
+
+## D-109: atena takes over single feeds that sentinel cannot get (2026-12-22)
+
+*Who decides, and by what, was changed the same day by D-116.*
+
+On 21 December the ssh key of sentinel stopped working at 22:29. The weather of ARSO comes over atena since ARSO's server does not answer sentinel, so it stopped, until 00:07. atena stood by, as D-023 has it, for a sentinel that is silent as a whole; this one was collecting everything else. The owner had expected atena to step in.
+
+**Decision.** Sentinel's supervisor names the live feeds it has not got for 1.5 of their periods, of the services atena stands by for (only `arso_live` today), and `/api/v1/ready` gives them as `hand_over`. atena, which asks that address every 2 minutes, runs the service with those feeds only, and stops when they are no longer named.
+
+- **Sentinel decides**, because it knows why a feed is missing. Nothing is handed over while ARSO refuses sentinel or drops it through atena too (the pause of the gate, `_arso_net`), so that atena is not blocked as well, nor while a person has paused the job.
+- **Not both all the time**: ARSO blocks who asks too often, and atena is the way round it.
+- **How a poll gets into the archive** is unchanged: `pull_backup` takes what falls into a hole of sentinel's own polls (D-023). It needs the same ssh key. Without it the polls wait on atena, for up to 14 days.
+- When the site does not answer, atena stays with what it was last told, until after about 8 minutes it takes over everything.
+
+**What it does not do.** The first 45 minutes of a failure stay a hole of up to an hour or so for weather and rivers: the feeds show only the present.
+
+## D-110: Indicators are worked out when asked for, not written to `obs` (2026-12-22)
+
+Plan 16 had a job that computes indicators and writes them as series. Those that count events are such series already (`events/counts.py`). The others are queries behind `GET /indicators/{code}`: they say how things are now, they depend on what the caller may see (a stored number would show a visitor the count of alerts they may not know of), and the slowest takes 0.9 s on sentinel and is cached for 5 minutes. What is lost is their history. One whose past is needed becomes a series then.
+
+The days above the PM10 limit use the hours of ARSO's feed and of the EEA's archive together, unchecked values included, so the number is not the official one; the definition says so.
+
+## D-111: A fuel price of 0.001 is no price, and not out of range (2026-12-22)
+
+**Context.** The stations of goriva.si (SHELL most of all) send a price of 0.001 EUR/L for a fuel they do not sell. It lies below the range of `fuel_price` (0.3 to 5), so the rule `range` held about 30 series at once as faulty sensors, alert by alert, while the value says only that there is no price. The raw data and the charts already treat it as an error, hidden when read ("Semantic layer", plan 15).
+
+**Decision.** A placeholder of a source is no value: the rule `range` does not judge it (`PLACEHOLDERS` in `rules/engine.py`, for now `goriva`: 0.001). An open alert whose newest value is a placeholder ends for want of values, as one whose value is masked. Typos (1020 for 1.020) are still out of range and still alerted.
+
+**Consequences.** No migration, no rules sync: `jobs restart rules`. The open alerts on 0.001 end at the rule's next passes. The raw files and stored values stay as they are.
+
+## D-116: atena judges by sentinel's data, and collects the official warnings too (2026-12-22)
+
+With D-109 sentinel named the feeds it was missing. The owner called that bad design: a sentinel that is wrong about itself gets no help. It was also wrong in one case: a stored raw answer counted as "got the feed", even when no value could be read from it. The owner asked for a check of whether sentinel gets data, not whether the machine is up; for ARSO not to be polled by both all the time; and for the live sources that cannot be had later to run on atena too.
+
+**Decision.**
+
+- The poller notes when values of a feed were last stored. `/api/v1/ready` gives these ages as they are (`feeds_age_s`), without the supervisor or the database. **atena decides**: more than 1.5 periods without values, and it collects that feed. This replaces `hand_over`.
+- If atena cannot learn the ages four times in a row (about 8 minutes), it collects everything it stands by for. "Not known" counts as "not collected".
+- What stays from D-109: nobody asks in sentinel's place while ARSO refuses it or a person paused the job (`feeds_paused`).
+- **`meteoalarm` runs on both machines.** A warning that is replaced or withdrawn leaves the feed at once. Its files are kept only when something changed, so `pull_backup` compares the messages, not the times, and takes over the changes sentinel missed, half an hour after they were seen.
+
+**Looked at and left on sentinel**, because an outage loses nothing that cannot be fetched afterwards: `sos112_live` (the list goes back a day and a half, and the archive has every incident), `radioaktivnost_live` (the archive takes any dates), `lightning` (EUMETSAT's archive), `ecmwf_opendata` (runs of July 2026 were still in the bucket), `arso_potresi` (a window of 30 days), `goriva` (a public hourly archive). The preliminary hourly series of the 112 list would keep a hole after an outage of more than a day and a half.
+
+**What it does not do.** Weather and rivers show only the present, so a failure of sentinel's polls alone still costs up to about 45 minutes of them, and an outage of the machine about 8.
+
+## D-117: ARSO's air quality is asked for by the hour, the seven days only to fill (2026-12-22)
+
+**Context.** `arso_live` asked for ARSO's 7-day hourly air quality file (1.2 MB) every six hours. More than 99 % of each answer was stored already, and the data in the portal was up to six hours behind ARSO, so the rule `stale` opened alerts on NOx, NO₂ and CO at stations that were fine, before each next download. Asking for the same file every hour would have been 29 MB a day of what we have. The owner: no redundant downloads, in general.
+
+**Decision.**
+- `aq_latest` (ARSO's `ones_zrak_urni_podatki_zadnji.xml`, the last hour of all stations, 7.5 kB) every hour.
+- `aq` (the 7 days) only to fill what `aq_latest` missed: once when the job starts, after a skipped hour, after a failed request of `aq_latest`. Otherwise it is not asked for, and it is not watched for staleness (it would hand itself over to atena).
+- Every request of `arso_live` carries the version of the last answer (`If-None-Match`). An answer that has not changed (304) is not downloaded, parsed or kept.
+- A correction ARSO makes to an hour it already published is no longer picked up, unless that hour is filled for another reason. ARSO's official daily statistics (`aq_daily`) stay as they were.
+
+**Consequences.** About 0.2 MB a day instead of 4.8 MB, and air quality at most about an hour behind ARSO. To deploy: pull, `jobs restart arso_live` right after one of its polls; the same pull on atena. No migration. The new feed's day tables are `aq_latest_<day>.parquet` beside `aq_<day>.parquet`; the series and their keys are the same.
+
+## D-118: Groundwater is a live source (2026-12-22)
+
+The hourly record of ARSO's wells was read once, on 18 December. ARSO's pages hold 30 days, and nothing in the schedule read them again. The owner: groundwater "should be a live service".
+
+**Decision.** Two ways, for two purposes.
+
+- **`wells`, a feed of `arso_live`, every 30 minutes, one request.** ARSO's map of the wells carries the newest reading of about 70 wells in the texts of its points. About half report every half hour, the others once a day. atena stands by for it like for the other feeds. Stored as depth from the surface in cm, negative below it, as the hourly pages have it. ARSO's map names the wells and not their codes, so `ingest/assets/arso_wells.csv` says which is which; a name that is not in it is logged. Two wells (Hrastje ŠM-1/2c, Levec Le-2/01) are not in the archive and have codes of ours, `pod01` and `pod02`.
+- **`arso_wells`, once a day (`arso_hydro --mode wells`)**: the page of every well that has one, 127 of about 580. It brings the full hourly record and the wells that are not on the map. It asks without queueing behind the archives, which take weeks, and only waits for its turn at the ARSO gate.
+
+**An unchanged answer counts as having the data** (`arso_live`). Since D-117 ARSO's feeds are asked "only if changed". The daily air values change once a day, so by D-116 atena would have collected them for most of every day.
+
+**What it costs**: about 175 requests a day more to ARSO, of the 1,500 the archives may use.
+
+
+## D-119: A citizen PM sensor in fog or at the top of its range is no measurement, and late days are judged too (2026-12-22)
+
+Sostro's citizen sensor (11115, an SDS011) read PM10 of 675 to 1,304 ug/m3 from 17 to 20 December, at humidity
+of exactly 100 %, while ARSO's stations in Ljubljana had 3 to 20. No rule caught it. Sensor.Community's
+archive brings a day at once, the day after, and the rule `neighbour_pm` judged only the last five hours.
+
+**Decision.**
+- `sensor_community` flags PM `invalid` (hidden from readers and alerts, kept in the raw files) in a quarter hour
+  in which the humidity sensor of the same place reads 95 % or more, and at 999.9 ug/m3 or above, the top of the
+  SDS011's range. Water droplets in fog are counted as particles; at the top the sensor no longer measures.
+- `neighbour_pm` looks back two days (`NEIGHBOUR_BACK`). An hour judged before is not judged again: an alert opens
+  only after the last one of the series ended.
+
+**Next**: the live values of Sensor.Community (plan 11, C), so that citizen sensors are minutes behind, not a day.

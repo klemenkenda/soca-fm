@@ -1286,6 +1286,25 @@
             "title": "Access Class",
             "type": "string"
           },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "situation",
+                  "environment",
+                  "safety",
+                  "infrastructure",
+                  "system"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As in its document; without one it stands under other.",
+            "title": "Category"
+          },
           "may_edit": {
             "description": "Whether the caller may save a new version.",
             "title": "May Edit",
@@ -1456,6 +1475,25 @@
             "title": "Access Class",
             "type": "string"
           },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "situation",
+                  "environment",
+                  "safety",
+                  "infrastructure",
+                  "system"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As in its document; without one it stands under other.",
+            "title": "Category"
+          },
           "may_edit": {
             "description": "Whether the caller may save a new version.",
             "title": "May Edit",
@@ -1541,6 +1579,62 @@
       "DashboardSpec": {
         "additionalProperties": false,
         "properties": {
+          "about_en": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One sentence: the question it answers.",
+            "title": "About En"
+          },
+          "about_sl": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "About Sl"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "situation",
+                  "environment",
+                  "safety",
+                  "infrastructure",
+                  "system"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The group it stands in on the page of dashboards.",
+            "title": "Category"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Nobody of its audience has used it yet; the pages say so.",
+            "title": "Draft"
+          },
           "filters": {
             "$ref": "#/components/schemas/DashboardFilters"
           },
@@ -1565,7 +1659,9 @@
                     "exposure_ranking": "#/components/schemas/ExposureRankingWidget",
                     "exposure_summary": "#/components/schemas/ExposureSummaryWidget",
                     "heat_calendar": "#/components/schemas/HeatCalendarWidget",
+                    "indicator": "#/components/schemas/IndicatorWidget",
                     "map": "#/components/schemas/MapWidget",
+                    "official_warnings": "#/components/schemas/OfficialWarningsWidget",
                     "ranking": "#/components/schemas/RankingWidget",
                     "stat": "#/components/schemas/StatWidget",
                     "table": "#/components/schemas/TableWidget",
@@ -1586,6 +1682,12 @@
                   },
                   {
                     "$ref": "#/components/schemas/AlertListWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OfficialWarningsWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/IndicatorWidget"
                   },
                   {
                     "$ref": "#/components/schemas/RankingWidget"
@@ -5247,6 +5349,515 @@
         "title": "HeatCalendarWidget",
         "type": "object"
       },
+      "Indicator": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "basis_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis Url"
+          },
+          "code": {
+            "examples": [
+              "river_state"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "definition": {
+            "description": "One paragraph in the language asked for.",
+            "title": "Definition",
+            "type": "string"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "items": {
+            "description": "What is behind it, the most important first.",
+            "items": {
+              "$ref": "#/components/schemas/IndicatorItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "items_total": {
+            "title": "Items Total",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "`query`: `GET /indicators/{code}` has its values; `series`: it is a series, see `series`; `widget`: a widget of a dashboard counts it.",
+            "enum": [
+              "query",
+              "series",
+              "widget"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "info",
+                  "warning",
+                  "alarm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is out of.",
+            "title": "Of"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`ops`: only operators get its values.",
+            "title": "Scope"
+          },
+          "series": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A regular expression over the keys of the series that it is.",
+            "title": "Series"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "update": {
+            "description": "How often it changes.",
+            "title": "Update",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The headline.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "title",
+          "definition",
+          "formula",
+          "update",
+          "owner",
+          "computed_at",
+          "items",
+          "items_total",
+          "attribution"
+        ],
+        "title": "Indicator",
+        "type": "object"
+      },
+      "IndicatorAbout": {
+        "additionalProperties": false,
+        "properties": {
+          "basis_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Basis Url"
+          },
+          "code": {
+            "examples": [
+              "river_state"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "definition": {
+            "description": "One paragraph in the language asked for.",
+            "title": "Definition",
+            "type": "string"
+          },
+          "formula": {
+            "title": "Formula",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`query`: `GET /indicators/{code}` has its values; `series`: it is a series, see `series`; `widget`: a widget of a dashboard counts it.",
+            "enum": [
+              "query",
+              "series",
+              "widget"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "owner": {
+            "title": "Owner",
+            "type": "string"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`ops`: only operators get its values.",
+            "title": "Scope"
+          },
+          "series": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A regular expression over the keys of the series that it is.",
+            "title": "Series"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "update": {
+            "description": "How often it changes.",
+            "title": "Update",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "kind",
+          "title",
+          "definition",
+          "formula",
+          "update",
+          "owner"
+        ],
+        "title": "IndicatorAbout",
+        "type": "object"
+      },
+      "IndicatorItem": {
+        "additionalProperties": false,
+        "description": "A place, a source or an alert behind the number.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "info",
+                  "warning",
+                  "alarm"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the value is out of.",
+            "title": "Of"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The measurement it was judged by.",
+            "title": "Reading"
+          },
+          "series_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Id"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a bar; can pass 1.",
+            "title": "Share"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the reading.",
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "IndicatorItem",
+        "type": "object"
+      },
+      "IndicatorList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IndicatorAbout"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "IndicatorList",
+        "type": "object"
+      },
+      "IndicatorWidget": {
+        "additionalProperties": false,
+        "description": "An indicator with a written definition: its number, the places behind it as rows, or both; or on a map.",
+        "properties": {
+          "code": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "top": {
+            "default": 10,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Top",
+            "type": "integer"
+          },
+          "type": {
+            "const": "indicator",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "both",
+            "enum": [
+              "number",
+              "rows",
+              "both",
+              "map"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "code"
+        ],
+        "title": "IndicatorWidget",
+        "type": "object"
+      },
       "IngestFile": {
         "additionalProperties": false,
         "properties": {
@@ -7165,6 +7776,47 @@
         "title": "Node",
         "type": "object"
       },
+      "OfficialWarningsWidget": {
+        "additionalProperties": false,
+        "description": "ARSO's official warnings, in force and announced.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "official_warnings",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "OfficialWarningsWidget",
+        "type": "object"
+      },
       "OpenInvitation": {
         "additionalProperties": false,
         "properties": {
@@ -8247,6 +8899,32 @@
             "description": "The database answered.",
             "title": "Database",
             "type": "boolean"
+          },
+          "feeds_age_s": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "description": "Seconds since this machine last stored values of a live feed, by service and feed; null: never. Only the services the second machine stands by for: it collects what is too old here.",
+            "title": "Feeds Age S",
+            "type": "object"
+          },
+          "feeds_paused": {
+            "description": "Of these services those that nobody shall collect at the moment.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Feeds Paused",
+            "type": "array"
           },
           "last_loaded": {
             "anyOf": [
@@ -9363,7 +10041,7 @@
             "title": "Key"
           },
           "state": {
-            "description": "`none`: the role needs no code; `enrol`: add the key to an app, then give its code; `due`: give the code; `ok`: given.",
+            "description": "`none`: not for this role; `enrol`: none is set up: add the key to an app, then give its code; `due`: give the code; `ok`: given.",
             "enum": [
               "none",
               "enrol",
@@ -9609,6 +10287,58 @@
           "access_class"
         ],
         "title": "Series",
+        "type": "object"
+      },
+      "SeriesChart": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SeriesData",
+            "description": "The values over the last `days` before the last one."
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastRun"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest run of the model shown; null when nothing forecasts the series, or the range is long."
+          },
+          "rules": {
+            "description": "The thresholds: the lines across the chart.",
+            "items": {
+              "$ref": "#/components/schemas/SeriesRule"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "series": {
+            "$ref": "#/components/schemas/SeriesDetail"
+          },
+          "weather_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when `forecast` is not ours but ECMWF's, as issued: the kilometres to its grid point.",
+            "title": "Weather Km"
+          }
+        },
+        "required": [
+          "series",
+          "data",
+          "rules",
+          "forecast",
+          "weather_km"
+        ],
+        "title": "SeriesChart",
         "type": "object"
       },
       "SeriesData": {
@@ -10039,6 +10769,31 @@
           "evaluation"
         ],
         "title": "SeriesForecast",
+        "type": "object"
+      },
+      "SeriesLatest": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesWithLatest"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SeriesLatest",
         "type": "object"
       },
       "SeriesPage": {
@@ -14307,8 +15062,58 @@
       }
     },
     "/api/v1/auth/second-factor": {
+      "delete": {
+        "description": "From a session in which its code was given; 403 before that.",
+        "operationId": "turn_second_factor_off_api_v1_auth_second_factor_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Turn one's own second factor off",
+        "tags": [
+          "auth"
+        ]
+      },
       "get": {
-        "description": "The roles `operator` and `admin` give a code from an authenticator app at every login; until\nthen the session acts as an `analyst` (`pending_role` of `/auth/me`). At the first login the\nanswer holds the key to add to the app, and the same key until it is confirmed with a code.",
+        "description": "An `operator` or `admin` can set up an authenticator app and then gives its code at every login;\nuntil then the session acts as an `analyst` (`pending_role` of `/auth/me`). While none is set up the\nanswer holds the key to add to the app, the same one until it is confirmed with a code.",
         "operationId": "second_factor_state_api_v1_auth_second_factor_get",
         "responses": {
           "200": {
@@ -14358,7 +15163,7 @@
         ]
       },
       "post": {
-        "description": "403 for a code that is wrong or was used, and after five tries in a minute.",
+        "description": "403 for a code that is wrong or was used, and after five tries in a minute. The first right code\nof a new key turns the second factor on.",
         "operationId": "give_second_factor_api_v1_auth_second_factor_post",
         "requestBody": {
           "content": {
@@ -14873,7 +15678,7 @@
     },
     "/api/v1/auth/users/{user_id}/second-factor": {
       "delete": {
-        "description": "For a lost phone. The person's sessions end, and the next login shows a new key.",
+        "description": "For a lost phone. The person's sessions end; they can set up a new one.",
         "operationId": "reset_second_factor_api_v1_auth_users__user_id__second_factor_delete",
         "parameters": [
           {
@@ -17846,6 +18651,201 @@
         ]
       }
     },
+    "/api/v1/indicators": {
+      "get": {
+        "description": "What every number on a dashboard that is more than a measurement means, how it is worked out and by whom.",
+        "operationId": "indicators_api_v1_indicators_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicatorList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The indicators and their definitions",
+        "tags": [
+          "indicators"
+        ]
+      }
+    },
+    "/api/v1/indicators/{code}": {
+      "get": {
+        "description": "Worked out from what the caller may see, so two people may get different numbers. Those of kind `series` and\n`widget` have a definition only: 404 here.",
+        "operationId": "indicator_api_v1_indicators__code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many items.",
+            "in": "query",
+            "name": "top",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "description": "How many items.",
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Top",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Indicator"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An indicator of operation, for operators."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One indicator with its values",
+        "tags": [
+          "indicators"
+        ]
+      }
+    },
     "/api/v1/latest": {
       "get": {
         "description": "One item per entity that measures the quantity: its newest value, when it was measured, how\nold that is, and the level of an open alert. Where an entity has several series of the quantity,\nthe official one is taken, else the freshest.",
@@ -20060,6 +21060,76 @@
         ]
       }
     },
+    "/api/v1/series/latest": {
+      "get": {
+        "description": "For the numbers of a dashboard, in one call. A series that does not exist, or is not the\ncaller's to see, is left out.",
+        "operationId": "series_latest_api_v1_series_latest_get",
+        "parameters": [
+          {
+            "description": "Series ids, one parameter for each.",
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Series ids, one parameter for each.",
+              "items": {
+                "type": "integer"
+              },
+              "maxItems": 100,
+              "minItems": 1,
+              "title": "Id",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesLatest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Several series with their latest values",
+        "tags": [
+          "series"
+        ]
+      }
+    },
     "/api/v1/series/{series_id}": {
       "get": {
         "description": "What the series is, its latest value and the one before it.",
@@ -20128,6 +21198,129 @@
           }
         },
         "summary": "One series with its latest value",
+        "tags": [
+          "series"
+        ]
+      }
+    },
+    "/api/v1/series/{series_id}/chart": {
+      "get": {
+        "description": "The series with its latest value, its values over the last `days` before that value, its\nthresholds and its newest forecast: the answers of `/series/{series_id}`, `/data`, `/rules` and\n`/forecast` together. A temperature or wind that we do not forecast has ECMWF's forecast for the nearest\ngrid point, and `weather_km` says how far that is. `forecast` is null when there is neither, and for\nmore than 31 days.",
+        "operationId": "series_chart_api_v1_series__series_id__chart_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "series_id",
+            "required": true,
+            "schema": {
+              "title": "Series Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How far back from the last value of the series.",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "How far back from the last value of the series.",
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "As for `/series/{series_id}/data`.",
+            "in": "query",
+            "name": "max_points",
+            "required": false,
+            "schema": {
+              "default": 1500,
+              "description": "As for `/series/{series_id}/data`.",
+              "maximum": 5000,
+              "minimum": 10,
+              "title": "Max Points",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesChart"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What a chart of a series shows, in one answer",
         "tags": [
           "series"
         ]

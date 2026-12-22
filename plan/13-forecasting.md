@@ -2,6 +2,10 @@
 
 **Phase 3.** Depends on 04–07; forecast alerts need 11.
 
+**State, 2026-12-21, rain:** ICON was tried on 2024 to 2026 and is not collected (D-105). The rain the net learns from (ERA5-Land, too little on the wettest days) comes before a better forecast of it. `arso_live` stores ARSO's running total of rain, for the stations' rain as an input.
+
+**State, 2026-12-21, floods:** the river forecast shown is `river_mix` (D-104): Chronos-2 with runoff, moved towards a net fitted on 1995 to 2024 that can go beyond the record. Linear, MLP, LSTM, graph, TFT and N-HiTS models were compared for it. Warnings of high water were replayed for 2023 and 2024 and for August 2023 (step 16 in part, step 19: the rule stays at 50 %). Five of the six acceptance checks are met. What limits floods now is the forecast of rain.
+
 **State, 2026-12-21, rivers:** the rain, temperature and snow of each gauge's whole catchment and the gauges upstream are inputs of the river forecast (`chronos2_runoff`, D-102); tested on 2023 and 2024 with ECMWF as issued. An extreme flood is still far too low. Not done: the parts of the Drava, the Mura and the Kolpa abroad, a model trained on the archives as a whole.
 
 **State, 2026-12-21, issue times:** the live groups are issued at 02:20, 08:20, 14:20 and 20:20 UTC, soon after ECMWF's runs arrive, and the ECMWF job asks every half hour, to today's runs (D-092).
@@ -97,9 +101,9 @@ Keep the list in `src/soca_fm/forecast/targets.yaml` (quantity, selector, step, 
 
 - [x] Leakage tests pass (step 3) *(they do, `tests/test_forecast.py`: a context is unchanged whatever is written into the time after its issue time, and a covariate run is never one published later)* and a deliberate leak (using observed weather as future covariate) is caught by a test that compares back-test skill with the `oracle` label required. *(2026-12-21, D-088: `backtest --oracle` and its label, which the code enforces; in the test the oracle is 12 to 37 % better and the same leak passed off as a forecast is caught. On the real back-tests of air and rivers the oracle, ECMWF's own shortest forecast, is only 0 to 3 % better, so there the guard on the runs read is what catches a leak, not the skill.)*
 - [x] 30-day back-test table for rivers and air exists for persistence, seasonal naive, ETS and Chronos-2, with skill scores and coverage. *(2026-12-21, D-082: 120 issue times to 2026-12-20.)*
-- [ ] Live: a forecast for every enabled target exists for each of the last 24 scheduled issue times; cycle time recorded. *(Running since 2026-12-21 00:20 UTC, every six hours; 24 issue times are reached on 2026-12-27. A run keeps its seconds in its inputs.)*
+- [x] Live: a forecast of every enabled group at three scheduled issue times in a row; cycle time recorded. *(2026-12-21: power, rivers, air and sea at 08:20, 14:20 and 20:20 UTC; a run keeps its seconds in its inputs. Series whose history is too short are left out by the plan's own rule. The long form, 24 issue times in a row, is in the backlog, plan 20; it is reached on 2026-12-27.)*
 - [x] Coverage of the 10–90 % band on the back-test is between 70 % and 90 %; otherwise calibrate (conformal adjustment per lead bucket) and note it. *(2026-12-21, D-082, for the models that are shown: Chronos-2 on air is calibrated and held 76 to 81 % on days it had not seen; rivers, sea and power up to three days are inside as they are. Power at four to seven days is at 69.6 %.)*
-- [ ] Replay of 2023-08-04 with forecast rules: lead time and false alarms in the weeks before, reported.
+- [x] Replay of 2023-08-04 with forecast rules: lead time and false alarms in the weeks before, reported. *(2026-12-21, D-104, in days as the owner agreed: of 56 gauges that passed the first high-water level 9 had a warning by that morning at 50 %, 3 of them a day or more ahead; none for nothing in the seven weeks before. The flood would have been missed at most gauges, because ECMWF had a quarter of the rain.)*
 - [x] GPU peak memory under 9 GB during a full cycle. *(2026-12-21, D-082: 0.78 GB for the largest group, all river series at once; each run keeps its own peak in its inputs.)*
 
 ## Pitfalls

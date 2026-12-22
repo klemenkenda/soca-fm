@@ -1,12 +1,13 @@
 // One's own account: who it is for, its groups, the ways to log in and the password.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
-import { useAccount, useChangePassword, useLinkProvider, type User } from '../api/accounts';
+import { useAccount, useChangePassword, useLinkProvider, useTurnCodeOff, type User } from '../api/accounts';
 import { useProviders } from '../api/queries';
-import { returnPath } from '../auth';
+import { codePath, returnPath } from '../auth';
 import css from '../components/account/account.module.css';
-import { NewPassword, Note, PROVIDERS, ProviderMark, Refusal } from '../components/account/parts';
+import { NewPassword, Note, PROVIDERS, ProviderMark, Refusal, Sure } from '../components/account/parts';
 import { Answer } from '../components/states';
 import page from './page.module.css';
 
@@ -18,6 +19,26 @@ export function AccountPage() {
       <h1>{t('account.title')}</h1>
       <Answer query={account}>{(me) => <Mine me={me} />}</Answer>
     </>
+  );
+}
+
+/** The code of an authenticator app, which a person may ask for at every login of theirs. */
+function SecondFactor({ on }: { on: boolean }) {
+  const { t } = useTranslation();
+  const off = useTurnCodeOff();
+  return (
+    <section className={page.section} style={{ maxWidth: 560 }} aria-label={t('secondFactor.title')}>
+      <h2>{t('secondFactor.title')}</h2>
+      <p>{t(on ? 'secondFactor.on' : 'secondFactor.off')}</p>
+      {on ? (
+        <Sure ask={t('secondFactor.sure')} onYes={() => off.mutate()}>
+          {t('secondFactor.turnOff')}
+        </Sure>
+      ) : (
+        <Link to={codePath('/account')}>{t('secondFactor.setUp')}</Link>
+      )}
+      <Refusal error={off.error} />
+    </section>
   );
 }
 
@@ -65,6 +86,7 @@ function Mine({ me }: { me: User }) {
         )}
         <Refusal error={link.error} />
       </section>
+      {(me.role === 'operator' || me.role === 'admin') && <SecondFactor on={me.has_second_factor} />}
       <section className={page.section} style={{ maxWidth: 420 }}>
         <h2>{t(me.has_password ? 'account.change' : 'account.first')}</h2>
         {change.isSuccess && <Note level="good">{t('account.changed')}</Note>}

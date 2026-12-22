@@ -7,13 +7,17 @@ roads      road_edge     public roads: under z 8 motorways, expressways and main
                          z 13 forest roads and paths too
 rivers     river_edge    watercourses: under z 9 those over 10 m wide, under z 11 over 2 m, then all
 entities   entity        the given types, areas too, at every zoom; without types all that are not areas,
-                         under z 10 only the critical ones. Only what the caller may see.
+                         under z 10 only the critical ones. Only what the caller may see. Of the road
+                         sections (a hundred and fifty thousand) under z 8 motorways, expressways and
+                         main roads, under z 11 also regional roads, then all
 floods     hazard_zone   the zones of one flood scenario (default Q100), from z 10
 events     event         events that began in the last days (default 7, at most 31), with type,
                          severity and start; only what the caller may see, as ``GET /events``
 
 Lines and areas are simplified by about a pixel of their zoom (``ST_SimplifyPreserveTopology``)
-before they are clipped to the tile (``ST_AsMVTGeom``, extent 4096, buffer 64).
+before they are clipped to the tile (``ST_AsMVTGeom``, extent 4096, buffer 160). Things are looked for
+in the tile widened by that buffer, so that a point near the edge of the next tile is in this one too:
+its symbol reaches over the edge and would otherwise be cut off there.
 """
 
 from __future__ import annotations
@@ -26,14 +30,27 @@ import psycopg
 from .access import Access
 
 EXTENT = 4096
-BUFFER = 64
+BUFFER = 160  # units of the tile's grid: 20 px of the web's 512 px tiles, more than half the largest symbol
 SPECK = 24  # units of the tile's grid
+# areas of water that are shown by a pictogram from afar, where the area would be a speck of colour:
+# below this many units of the grid (16 px of the web's tiles) across, a reservoir is a point
+BLOBS = ("reservoir", "water_body")
+BLOB = 128
 MAX_ZOOM = 16
 LAYERS = ("roads", "rivers", "entities", "floods", "events")
 FLOOD_SCENARIOS = ("Q10", "Q100", "Q500", "valid")
 FLOODS_FROM = 10
 # entity types that are areas or are drawn from their own tables: in the entity layer only when asked for by name
-AREAS = ("country", "statistical_region", "admin_unit", "municipality", "settlement", "watercourse", "catchment")
+AREAS = (
+    "country",
+    "statistical_region",
+    "admin_unit",
+    "municipality",
+    "settlement",
+    "watercourse",
+    "catchment",
+    "road_segment",
+)
 MEDIA_TYPE = "application/vnd.mapbox-vector-tile"
 _EARTH = 2 * math.pi * 6378137
 
@@ -51,12 +68,18 @@ def _road_classes(z: int) -> int:
     return 4 if z < 8 else 7 if z < 10 else 13 if z < 13 else 99
 
 
+def _section_classes(z: int) -> int:
+    """The classes of ``registry.sections`` that are drawn at a zoom."""
+    return 2 if z < 8 else 3 if z < 11 else 4
+
+
 def _min_width(z: int) -> int:
     return 5 if z < 9 else 3 if z < 11 else 0
 
 
 _TILE = """
-WITH b AS (SELECT ST_TileEnvelope(%(z)s, %(x)s, %(y)s) AS env, ST_Transform(ST_TileEnvelope(%(z)s, %(x)s, %(y)s), 4326) AS env4326),
+WITH b AS (SELECT ST_TileEnvelope(%(z)s, %(x)s, %(y)s) AS env,
+                  ST_Transform(ST_Expand(ST_TileEnvelope(%(z)s, %(x)s, %(y)s), %(margin)s), 4326) AS env4326),
 f AS (
   SELECT ST_AsMVTGeom({geom}, b.env, {extent}, {buffer}) AS geom, {props}
     FROM {source}, b
@@ -80,7 +103,7 @@ def query(
 ) -> tuple[str | None, dict[str, Any]]:
     """The SQL of one layer's tile and its parameters (without z/x/y); None when the layer has
     nothing at this zoom."""
-    params: dict[str, Any] = {"layer": layer, "tol": pixel_m(z)}
+    params: dict[str, Any] = {"layer": layer, "tol": pixel_m(z), "margin": BUFFER * pixel_m(z)}
     if layer == "roads":
         params["classes"] = _road_classes(z)
         source, props = "road_edge r", "r.class, r.name, r.section"
@@ -100,15 +123,25 @@ def query(
         if types:  # asked for by name: also areas, also from afar
             where += " AND e.type = ANY(%(types)s)"
             params["types"] = types
+            if "road_segment" in types and _section_classes(z) < 4:
+                where += (
+                    " AND (e.type <> 'road_segment'"
+                    " OR coalesce((e.attrs->'register'->>'class')::int, 1) <= %(sections)s)"
+                )
+                params["sections"] = _section_classes(z)
         else:
             where += " AND e.type <> ALL(%(areas)s)" + (" AND t.critical" if z < 10 else "")
             params["areas"] = list(AREAS)
         # what is smaller than about three pixels of the screen (a bridge, a hamlet) is drawn as a point:
         # as a line or an area it would vanish in the grid of the tile. A piece of a river or a pipeline is not:
         # it belongs to a longer line
+        # (a reservoir or a lake from further: ``BLOBS``)
         params["speck"] = SPECK * pixel_m(z) / 111320
+        params["blob"] = BLOB * pixel_m(z) / 111320
+        params["blobs"] = list(BLOBS)
+        small = "(CASE WHEN e.type = ANY(%(blobs)s) THEN %(blob)s ELSE %(speck)s END)"
         geom = (
-            "CASE WHEN (t.geom_kind <> 'line' OR e.type = 'tunnel') AND ST_XMax(e.geom) - ST_XMin(e.geom) < %(speck)s AND ST_YMax(e.geom) - ST_YMin(e.geom) < %(speck)s "
+            f"CASE WHEN (t.geom_kind <> 'line' OR e.type = 'tunnel') AND ST_XMax(e.geom) - ST_XMin(e.geom) < {small} AND ST_YMax(e.geom) - ST_YMin(e.geom) < {small} "
             f"THEN ST_Transform(ST_PointOnSurface(e.geom), 3857) ELSE {_simplified('e.geom')} END"
         )
     elif layer == "floods":

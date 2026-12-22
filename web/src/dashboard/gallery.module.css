@@ -1,0 +1,26 @@
+/* The dashboards as cards, each with a picture of itself, in groups: four or five to a row on a desktop. */
+/* a link that looks like a button: it opens a page */
+.make { display: inline-flex; align-items: center; text-decoration: none; color: var(--panel-solid); background: var(--accent); border-color: var(--accent); }
+.make:hover { background: var(--accent-strong); }
+.group { margin: 28px 0 0; }
+.group > h2 { margin: 0 0 12px; font-size: 16px; font-weight: 650; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(215px, (100% - 64px) / 5)), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.card {
+  position: relative; display: flex; flex-direction: column; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.card:hover, .card:focus-within { border-color: var(--accent); box-shadow: 0 6px 20px rgb(14 34 48 / 0.12); }
+.picture { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--bg); border-bottom: 1px solid var(--line); }
+.screen { position: absolute; top: 0; left: 0; overflow: hidden; transform-origin: 0 0; pointer-events: none; }
+.page { padding: 24px; }
+.text { display: grid; gap: 4px; padding: 11px 13px 13px; }
+.text h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin: 0; font-size: 14.5px; font-weight: 650; }
+.text .draft { margin-left: 0; }
+.text h3 a { color: inherit; text-decoration: none; }
+/* the whole card leads there */
+.text h3 a::after { content: ''; position: absolute; inset: 0; }
+.text h3 a:focus-visible { outline: none; }
+.card:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.text p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.draft { display: inline-block; margin-left: 8px; padding: 1px 8px; font-size: 11.5px; font-weight: 600; vertical-align: 2px; color: var(--muted); background: var(--chip); border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }

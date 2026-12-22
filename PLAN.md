@@ -122,7 +122,7 @@ Each row names the plan that closes it.
 
 | Gap | Plan |
 |---|---|
-| No backup of data or secrets; reboot of sentinel untested; five downloads outside supervision | [01](plan/01-stabilise-ops.md) |
+| No backup of data or secrets; reboot of sentinel untested (seen to work on 2026-12-21); five downloads outside supervision | [01](plan/01-stabilise-ops.md) |
 | Two diverged branches, no CI, no lint or typing, no configuration object, hard-coded personal defaults | [02](plan/02-repo-ci-config.md) |
 | 20 s page loads, hourly 15 GB rebuilds, public operational detail | [03](plan/03-quick-wins.md) |
 | No database, no registry, no common series identity, no entity identity | [04](plan/04-database.md), [05](plan/05-registry.md), [06](plan/06-loader-and-backfill.md) |
@@ -170,12 +170,12 @@ Before any of this is redistributed or shown to third parties, the licence list 
 
 Durations are rough and assume one maintainer with coding agents; phases 2 and 3 overlap.
 
-**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plans 02 and 03 are done. Phase 1 has begun: plan 04 is done (the database runs on sentinel in Docker, its data in a Docker volume, its dumps on E:; it does not come back by itself after a reboot, which the phase 1 gate will show). Plan 05 is done: the job `registry` filled the live database on 2026-12-20 (170,431 series) and its checks passed there. Plan 06 is written and tested against a local database; its checks on sentinel and the backfill are still to come. Plan 07 is done: deployed, and the job `lake` has built the twelve sources against the live registry. What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
+**State, 2026-12-20:** 🟢 done · 🟠 being worked on · ⚪ not started. Phase 0 is closed except for the reboot test, which moved to the phase 1 gate; plans 02 and 03 are done. Phase 1 has begun: plan 04 is done (the database runs on sentinel in Docker, its data in a Docker volume, its dumps on E:; it came back by itself after the reboot of 2026-12-21). Plan 05 is done: the job `registry` filled the live database on 2026-12-20 (170,431 series) and its checks passed there. Plan 06 is written and tested against a local database; its checks on sentinel and the backfill are still to come. Plan 07 is done: deployed, and the job `lake` has built the twelve sources against the live registry. What was done on which day is in [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
 | Phase | Outcome | Plans | Rough size | Gate to pass |
 |---|---|---|---|---|
 | 🟢 **0 Stabilise** | Nothing can be lost; the worst waits are gone; the code has one branch and CI | 00, 01, 02, 03 | 1–2 weeks | Restore from backup rehearsed; cold sensor page under 2 s; CI green. *(Passed 2026-12-20. The reboot test was moved to the phase 1 gate by the owner's decision.)* |
-| 🟠 **1 Backbone** | Database, registry and loader run beside the old site; an API serves from them; the old pages read the API | 04, 05, 06, 07, 08 | 4–6 weeks | sentinel rebooted on purpose and everything came back, the database included if it runs there (moved from phase 0; do it on a working day, early in the phase); for 200 sampled series the API returns the same values as the raw files; latest value within 1 min of the file being written; series store, inventory scan and pickles deleted |
+| 🟠 **1 Backbone** | Database, registry and loader run beside the old site; an API serves from them; the old pages read the API | 04, 05, 06, 07, 08 | 4–6 weeks | sentinel rebooted on purpose and everything came back, the database included if it runs there (moved from phase 0; *met on 2026-12-21 by an unplanned reboot, database included*); for 200 sampled series the API returns the same values as the raw files; latest value within 1 min of the file being written; series store, inventory scan and pickles deleted |
 | ⚪ **2 Twin core** | Events, alerts with a life cycle and delivery, data-quality checks, entities; connectors under one contract | 09, 10, 11, 12 (register part) | 5–7 weeks | A replayed flood day (2023-08-04) and a replayed sensor fault raise the expected alerts once each; every station is one entity |
 | 🟠 **3 Forecasts** | Forecasts for rivers, air quality, load and traffic, stored with quantiles, scored every day; forecast-based warnings; unusual values and suspect sensors told apart | 13, 19, 21 | 5–8 weeks, overlapping phase 2 | Baselines and Chronos-2 scored on a rolling window; forecast warnings back-tested on past exceedances with stated hit and false-alarm rates |
 | ⚪ **4 Infrastructure and what-if** | Hazard and population layers, dependency graph, four scenario types | 12 (layers and graph), 14 | 6–10 weeks | Each scenario type reproduced on a known past event and reviewed by a domain expert |
@@ -212,7 +212,7 @@ flowchart LR
   p21["⚪ <b>21</b> Anomaly detection<br/><i>phase 3, after 11</i>"]:::todo
   p14["🟠 <b>14</b> Scenarios<br/><i>phase 4</i>"]:::doing
   p15["🟠 <b>15</b> Web application<br/><i>phase 5</i>"]:::doing
-  p16["⚪ <b>16</b> Dashboards<br/><i>phase 5</i>"]:::todo
+  p16["🟢 <b>16</b> Dashboards<br/><i>phase 5</i>"]:::done
   p17a["🟢 <b>17</b> part 1: login, sessions,<br/>tokens, access classes<br/><i>before 08</i>"]:::done
   p17["🟢 <b>17</b> part 2: security<br/>and governance<br/><i>what concerns production: 18 G</i>"]:::done
   p18["⚪ <b>18</b> Deployment target<br/><i>host decided in phase 0, move in phase 5</i>"]:::todo
@@ -272,7 +272,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 13 Forecasting | 🟠 | Opus; Sonnet for baselines, endpoints, panels | **Fable: evaluation design and leakage review** | Silent errors invalidate every number after |
 | 14 Scenarios | 🟠 | Opus; Sonnet for endpoints and exports | **Fable: specification of each type and its validation** | A plausible but wrong design does real harm |
 | 15 Web application | 🟠 | Sonnet | Opus for the skeleton, map architecture and dashboard engine | Bulk of components is routine |
-| 16 Dashboards | ⚪ | Sonnet | Opus for indicator definitions | Definitions and SQL |
+| 16 Dashboards | 🟢 | Sonnet | Opus for indicator definitions | Definitions and SQL |
 | 17 Security and governance | 🟢 | Opus; Sonnet for registers and plumbing | **Fable: threat model and access-control review; an external human review before the phase 5 gate** | |
 | 18 Deployment target | ⚪ | Opus; Sonnet for compose and runbook text | owner present for the cut-over | Live migration |
 | 19 Foundation-model track | ⚪ | Opus (code); Sonnet (cards, exports, plots) | **Fable: experiment design and reading results** | Research judgement |
@@ -281,11 +281,19 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 
 ## 7a. Backlog: left to do, not in a plan's checks
 
-Things put off on purpose. An item leaves the list when it is done or dropped by the owner.
+Things put off on purpose. An item leaves the list when it is done or dropped by the owner. Checks that need days, or people who use the system for days, are the other half of the backlog: [plan/20](plan/20-hardening.md).
 
 | Item | What it needs | From |
 |---|---|---|
 | **Slow traffic on whole road stretches**, as on the old map: speed on every stretch that takes twice the usual time or more, now, over 24 hours and over a week | NAP's table with the shapes of about 107,000 stretches (about 3 GB), fetched once and reduced to the shapes; the travel times are collected already | Plan 15; D-099, owner 2026-12-21 |
+| **The earthquake hazard** on the map and in the exposure | ARSO's map server, which answers 503 | Plan 12 |
+| **An official list of fire and police stations** in place of OpenStreetMap's | A list from the services themselves | Plan 12; D-101 |
+| **Retries of `arso_meteo` through the shared helper** | The end of its archive download | Plan 09 |
+| **How long the pollers keep the raw answers** (gzipped copy of every poll, `raw_every`): none, the last 30 days, or all. All are kept for now; about 0.3 GB on 2026-12-22, growing by 1 to 2 GB a year, mostly NAP. Downloaded archives (E-OBS, published datasets, CDS, registers) are the data itself and not part of this | The owner's choice; then `raw_every` or a pruning step in `poller.py`. Existing copies are deleted only on the owner's word (`data/raw/`) | Owner 2026-12-22 |
+| **Four more dashboards**: `mobility`, `safety-interventions`, `municipality`, `forecast-skill` | Indicators for the first two; the accuracy of forecasts is on the Forecasts page already | Plan 16, part C |
+| **The daily report every morning, a weekly report on data quality, a monthly one on interventions and costs** | The owner's word on who receives them; the daily one is made and mailed on request | Plan 16, part D |
+| **Calendar of data coverage per source** on `data-quality` | An indicator of coverage per day | Plan 16, part C |
+| **Time until a river reaches a high-water level**, as a ranking on `rivers` | An indicator worked out from the forecast band | Plan 16, part C |
 
 ## 8. Decisions that are yours
 

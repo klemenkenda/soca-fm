@@ -1,12 +1,15 @@
 // The widgets on their grid; in the editor each has a handle to move it and a corner to resize it,
 // for the mouse, a finger and the arrow keys.
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { DashboardSpec } from '../api/queries';
+import type { DashboardSpec, DashboardWidget } from '../api/queries';
+import { CreditsBelow } from '../components/Attribution';
 import css from './dashboard.module.css';
+import { useSeen } from './inView';
 import { COLUMNS, moveTo, resizeTo, type Place } from './layout';
 import type { Filters } from './spec';
+import { tonesOf } from './tones';
 import { Widget } from './widgets';
 
 /** The height of a row and the gap between two, as in dashboard.module.css. */
@@ -38,10 +41,34 @@ function past(layout: Place[], p: Place, down: boolean): number {
   return above.length ? Math.max(...above) : 0;
 }
 
-export function Grid({ spec, filters, editing }: { spec: DashboardSpec; filters: Filters; editing?: Editing }) {
+/** The series whose newest value a widget shows as a number. */
+function numbersOf(spec: DashboardSpec): number[] {
+  const ids = spec.layout.flatMap((p) => {
+    const w = spec.widgets[p.id];
+    return w?.type === 'stat' && !w.count && w.series ? [w.series] : [];
+  });
+  return [...new Set(ids)].sort((a, b) => a - b);
+}
+
+/** The widget from the moment it comes into view. */
+function InTime(props: { widget: DashboardWidget; filters: Filters; numbers: number[] }) {
+  const { ref, seen } = useSeen<HTMLDivElement>();
+  return seen ? <Widget {...props} /> : <div ref={ref} className={css.unseen} />;
+}
+
+export function Grid({ spec, filters, editing, picture }: {
+  spec: DashboardSpec;
+  filters: Filters;
+  editing?: Editing;
+  /** A picture of it: drawn whole at once, and as wide on a telephone as on a desk. */
+  picture?: boolean;
+}) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: string; way: Way; x: number; y: number; from: Place[] } | null>(null);
+
+  const numbers = numbersOf(spec);
+  const tones = tonesOf(spec);
 
   const begin = (way: Way, id: string) => (e: PointerEvent<HTMLButtonElement>) => {
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -75,7 +102,8 @@ export function Grid({ spec, filters, editing }: { spec: DashboardSpec; filters:
   const dragging = { onPointerMove: go, onPointerUp: end, onPointerCancel: end };
 
   return (
-    <div ref={box} className={css.grid} data-editing={editing ? true : undefined}>
+    <CreditsBelow>
+    <div ref={box} className={css.grid} data-editing={editing ? true : undefined} data-picture={picture || undefined}>
       {spec.layout.map((p) => {
         const w = spec.widgets[p.id];
         if (!w) return null;
@@ -86,7 +114,13 @@ export function Grid({ spec, filters, editing }: { spec: DashboardSpec; filters:
             className={css.widget}
             data-type={w.type}
             data-selected={editing?.selected === p.id || undefined}
-            style={{ gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}
+            style={
+              {
+                gridColumn: `${p.x + 1} / span ${p.w}`,
+                gridRow: `${p.y + 1} / span ${p.h}`,
+                '--tone': tones.get(p.id),
+              } as CSSProperties
+            }
           >
             {editing && (
               <button
@@ -105,7 +139,11 @@ export function Grid({ spec, filters, editing }: { spec: DashboardSpec; filters:
             )}
             {/* while it is edited a click chooses the widget, it does not follow its links */}
             <div className={css.inside} inert={editing ? true : undefined}>
-              <Widget widget={w} filters={filters} />
+              {picture ? (
+                <Widget widget={w} filters={filters} numbers={numbers} />
+              ) : (
+                <InTime widget={w} filters={filters} numbers={numbers} />
+              )}
             </div>
             {editing && (
               <button
@@ -121,5 +159,6 @@ export function Grid({ spec, filters, editing }: { spec: DashboardSpec; filters:
         );
       })}
     </div>
+    </CreditsBelow>
   );
 }

@@ -313,6 +313,9 @@ class Place:
     elevation: float | None = None
     access_class: str = "public"
     attrs: tuple[tuple[str, Any], ...] = ()
+    # The provider gives no name, only a code. ``name`` is then made of words and the code, and a thing with a
+    # position is called after the settlement it stands in (``entities.apply``).
+    nameless: bool = False
 
     @property
     def xref(self) -> tuple[str, str]:
@@ -406,6 +409,18 @@ _NAP_PLACES = {
     "parking": ("car_park", None),
     "truckparking": ("car_park", None),
 }
+# What a thing is called while nothing better is known than its number: never by the code of the feed alone.
+_NAP_WORDS = {
+    "weather_dars": "Road weather station",
+    "weather_drsi1": "Road weather station",
+    "weather_drsi2": "Road weather station",
+    "wind": "Wind station",
+    "fcd": "Road section",
+    "traveltimes": "Road section",
+    "ev": "Charging site",
+    "parking": "Car park",
+    "truckparking": "Truck park",
+}
 _PLANTS = {"krsko": ("monitoring_station", "meteo"), "sava_nek": ("monitoring_station", "hydro")}
 _POINT_SOURCES = {  # model points: the towns and grid points of ingest/geo.py share one scheme
     "copernicus_cds": "point",
@@ -453,11 +468,15 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         name_: str | None = None,
         kind: str | None = None,
         access: str = "public",
+        nameless: bool = False,
         **attrs: Any,
     ) -> tuple[Place | None, str | None]:
         nm = name_ or name or str(code_)
+        if type_ == "grid_point" and _NUTS3.match(nm):  # the code of its region where a name would be
+            where = f"{lat:.2f} N {lon:.2f} E" if lat is not None and lon is not None else str(code_)
+            nm, nameless = f"Grid point {where}", True
         a = tuple(sorted((k, v) for k, v in attrs.items() if v not in (None, "")))
-        return Place(type_, scheme, str(code_), nm, kind, lat, lon, quality, elev, access, a), problem
+        return Place(type_, scheme, str(code_), nm, kind, lat, lon, quality, elev, access, a, nameless), problem
 
     amp2020 = source == "atena" and dataset.startswith("arso_amp_2020")  # the crawl of ARSO's station pages (D-026)
     if (source in ("arso_hydro", "arso_live") and (source == "arso_hydro" or domain == "hydro") and code) or amp2020:
@@ -481,7 +500,9 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
             "monitoring_station",
             "eea_station",
             m["station_code"],
+            name_=name or f"Air quality station {m['station_code']}",
             kind="air_quality",
+            nameless=name is None,
             station_type=m.get("station_type"),
         )
     if source == "nib_buoy" and code:
@@ -493,8 +514,13 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
     if source == "nap":
         if dataset in _NAP_PLACES and code:
             type_, nap_kind = _NAP_PLACES[dataset]
+            if dataset == "ev" and code == "SI":  # the sum of all sites
+                name = "All charging sites in Slovenia"
+            # the lines of all road sections are a table of NAP, which has no public licence (D-108)
+            access = "restricted" if dataset == "fcd" else "public"
             # DARS and DRSI number their stations independently: one scheme per feed, never merged
-            return at(type_, f"nap_{dataset}", code, name_=name or f"{dataset} {code}", kind=nap_kind)
+            return at(type_, f"nap_{dataset}", code, name_=name or f"{_NAP_WORDS[dataset]} {code}", kind=nap_kind,
+                      access=access, nameless=name is None)  # fmt: skip
         return country("SI"), problem
     if source == "traffic" and code:
         return at("traffic_counter", "drsi_counter", code, road=m.get("road"), section=m.get("section"))

@@ -1,4 +1,7 @@
 """Offline tests for the NAP B2B parsers (synthetic DATEX II v3 snippets)."""
+import gzip
+import gzip
+
 import pandas as pd
 
 from soca_fm.ingest import nap
@@ -53,3 +56,64 @@ def test_parking_with_false_utf16_declaration():
     df = nap.parse("parking", PARKING, FETCHED, {})
     assert df.series_id.tolist() == ["nap:parking:131-0005:numberOfVacantSpaces"]
     assert df.value.tolist() == [5.0]
+
+
+def names(reader, xml):
+    return nap.parse_names(reader, nap._xml(xml.encode()))
+
+
+def test_names_are_those_people_use():
+    assert nap.clean_name("CVP - Kranj - most") == "Kranj - most" and nap.clean_name("VP - Dragomer") == "Dragomer"
+    assert nap.clean_name("Terme_Olimia ") == "Terme Olimia" and nap.clean_name("Cvpetje") == "Cvpetje"
+    assert nap.clean_name("Test") is None and nap.clean_name("CVP - ") is None and nap.clean_name(None) is None
+    assert nap.clean_name("undefined") is None
+
+
+def test_names_of_road_weather_and_of_wind_by_its_position():
+    assert names("source", """<x><source><sourceIdentification>DRSI2;216</sourceIdentification><sourceName><values>
+        <value lang="sl">Pečica</value></values></sourceName></source><source><sourceIdentification>DRSI2;3</sourceIdentification>
+        <sourceName><values><value lang="sl">Test</value></values></sourceName></source></x>""") == {"216": "Pečica"}
+    assert names("position", """<x><siteMeasurements><measuredValue index="1"><measuredValue><measurementEquipmentTypeUsed>
+        <values><value lang="sl">WSS</value><value lang="sl">Ajdovščina zahod</value></values></measurementEquipmentTypeUsed>
+        <basicData><latitude>45.885986</latitude><longitude>13.887062</longitude></basicData></measuredValue></measuredValue>
+        </siteMeasurements></x>""") == {nap._spot(45.885986, 13.887062): "Ajdovščina zahod"}
+
+
+def test_names_of_sites_say_the_town_when_the_name_does_not():
+    def site(name, city, operator="Celje"):
+        return f"""<energyInfrastructureSite id="{name}"><name><values><value>{name}</value></values></name>
+            <locationReference><city><values><value>{city}</value></values></city></locationReference>
+            <operator><name><values><value>Firma</value></values></name><city><values><value>{operator}</value></values></city>
+            </operator></energyInfrastructureSite>"""
+
+    assert names("table", f"<x>{site('MOL bencinski servis', 'Prevalje')}{site('Prešernova Velenje', 'Velenje')}</x>") == {
+        "MOL bencinski servis": "MOL bencinski servis, Prevalje", "Prešernova Velenje": "Prešernova Velenje"}
+    park = """<x><hierarchyElementGeneral id="56"><name><values><value>Ravne (Kozina)</value></values></name>
+        <operator><city><values><value>Celje</value></values></city></operator></hierarchyElementGeneral></x>"""
+    assert names("table", park) == {"56": "Ravne (Kozina)"}
+
+
+def _section(number, road, line):
+    return (
+        f'<predefinedLocationReference xsi:type="PredefinedLocation" id="{number}" version="7" xmlns="http://datex2.eu/schema/3/locationReferencing">'
+        f"<location><gmlLineString><posList>{line}</posList></gmlLineString><linearElement><roadName><values>"
+        f'<value lang="sl">{road}</value></values></roadName><roadNumber>0001</roadNumber></linearElement></location>'
+        "</predefinedLocationReference>"
+    )
+
+
+def test_road_sections_are_read_piece_by_piece_from_a_table_packed_twice():
+    page = (
+        '<?xml version="1.0"?><PredefinedLocationsPublication profileVersion="15943">'
+        + _section(70, "AC-A2", "46.45395391 13.98982809 46.45350910 13.99003090")
+        + _section(71, "LC-102120", "46.1 14.1")  # one point is no line
+        + _section(72, "R3-714", "46.1 14.1 46.2 14.2 46.3 14.3")
+        + "</PredefinedLocationsPublication>"
+    ).encode()
+    expected = [
+        ("15943", "70", "AC-A2", "LINESTRING(13.989828 46.453954, 13.990031 46.453509)"),
+        ("15943", "72", "R3-714", "LINESTRING(14.100000 46.100000, 14.200000 46.200000, 14.300000 46.300000)"),
+    ]
+    for payload in (page, gzip.compress(page), gzip.compress(gzip.compress(page))):
+        for block in (50, 1 << 20):
+            assert list(nap.parse_sections(nap.unpacked(payload), block)) == expected

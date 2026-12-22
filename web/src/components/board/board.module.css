@@ -1,7 +1,8 @@
 /* The board fills the screen and shows nothing else. --u is one unit of the map (1000 wide): icons and names are
    measured in it, so they keep their proportion to the map on every screen, and `place` can keep them apart. */
 .board {
-  --w: min(100vw, calc(100vh * var(--ratio))); --u: calc(var(--w) / 1000);
+  --vw: var(--screen-w, 1vw); --vh: var(--screen-h, 1vh); /* a miniature of the board gives the size of its own screen */
+  --w: min(calc(var(--vw) * 100), calc(calc(var(--vh) * 100) * var(--ratio))); --u: calc(var(--w) / 1000);
   --risk-flood: var(--field-water); --risk-landslide: #96622c; --risk-wildfire: #c9541a;
   position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; overflow: hidden; background: var(--bg); color: var(--fg);
 }
@@ -9,22 +10,22 @@
 .map { position: relative; width: var(--w); height: calc(var(--w) / var(--ratio)); }
 .map > svg { display: block; width: 100%; height: 100%; }
 .title {
-  position: absolute; z-index: 2; top: 2.2vh; left: 1.6vw; display: flex; align-items: center; gap: 0.5em; margin: 0;
-  font-size: clamp(18px, 1.9vw, 44px); font-weight: 680;
+  position: absolute; z-index: 2; top: calc(var(--vh) * 2.2); left: calc(var(--vw) * 1.6); display: flex; align-items: center; gap: 0.5em; margin: 0;
+  font-size: clamp(18px, calc(var(--vw) * 1.9), 44px); font-weight: 680;
 }
 .title svg { width: 1.6em; height: 1.6em; color: var(--accent); }
-.clock { position: absolute; z-index: 2; top: calc(3.4vh + clamp(18px, 1.9vw, 44px) * 1.6); left: 1.6vw; display: grid; gap: 0.15em; font-size: clamp(12px, 0.9vw, 22px); }
+.clock { position: absolute; z-index: 2; top: calc(calc(var(--vh) * 3.4) + clamp(18px, calc(var(--vw) * 1.9), 44px) * 1.6); left: calc(var(--vw) * 1.6); display: grid; gap: 0.15em; font-size: clamp(12px, calc(var(--vw) * 0.9), 22px); }
 .clock time { font-size: 2.5em; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
 .loaded { color: var(--muted); }
-.licences { position: absolute; z-index: 2; right: 1.6vw; bottom: 1.8vh; font-size: clamp(12px, 0.8vw, 18px); color: var(--muted); }
-.banners { position: absolute; z-index: 3; top: 0; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; width: max-content; max-width: 46vw; }
+.licences { position: absolute; z-index: 2; right: calc(var(--vw) * 1.6); bottom: calc(var(--vh) * 1.8); font-size: clamp(12px, calc(var(--vw) * 0.8), 18px); color: var(--muted); }
+.banners { position: absolute; z-index: 3; top: 0; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; width: max-content; max-width: calc(var(--vw) * 46); }
 .banner {
-  margin: 0; padding: 0.5em 1.2em; font-size: clamp(14px, 1.1vw, 28px); font-weight: 650; color: #fff; background: #b92c2c;
+  margin: 0; padding: 0.5em 1.2em; font-size: clamp(14px, calc(var(--vw) * 1.1), 28px); font-weight: 650; color: #fff; background: #b92c2c;
   border-radius: 0 0 10px 10px; text-align: center;
 }
 /* radiation: over everything else */
 .urgent {
-  display: flex; gap: 1em; align-items: center; padding: 0.7em 1.4em; font-size: clamp(16px, 1.5vw, 38px); line-height: 1.25; color: #fff; text-decoration: none;
+  display: flex; gap: 1em; align-items: center; padding: 0.7em 1.4em; font-size: clamp(16px, calc(var(--vw) * 1.5), 38px); line-height: 1.25; color: #fff; text-decoration: none;
   background: #b00020; border-radius: 0 0 14px 14px; box-shadow: 0 0 calc(var(--u) * 30) calc(var(--u) * 8) #ff2d2d; animation: alarm 1.1s ease-in-out infinite alternate;
 }
 .urgent[data-level='warning'] { background: #a34a00; box-shadow: 0 0 calc(var(--u) * 26) calc(var(--u) * 6) #ff8a1f; }

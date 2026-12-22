@@ -1,8 +1,12 @@
 {
-  "title_en": "Exposure to hazards (draft, not validated)",
-  "title_sl": "Ogroženost (osnutek, ni potrjeno)",
+  "title_en": "Exposure to hazards",
+  "title_sl": "Ogroženost",
   "access_class": "internal",
   "spec": {
+    "category": "safety",
+    "about_en": "How many people and buildings are in flood, landslide and wildfire areas, by municipality.",
+    "about_sl": "Koliko ljudi in stavb je na območjih poplav, plazov in požarov, po občinah.",
+    "draft": true,
     "layout": [
       {
         "id": "map",

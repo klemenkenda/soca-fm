@@ -4,10 +4,263 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-21: Plan 14, scenarios count facilities in a second again (code)
+## 2026-12-22: Plan 14, scenarios count facilities in seconds again (code)
 
-- With the fire and police stations (approximate positions) the count of facilities in a flood zone took minutes. The query starts from the facilities now: 0.5 s for Celje, 27 s for the whole country, the same answers. To deploy: pull, `jobs restart scenarios`.
-- PR #169 (`L-OSM`) was deployed at 19:46.
+- With the fire and police stations (approximate positions) the count of facilities in a flood zone took minutes: the first run on sentinel, Celje at 100 years, took 7 min 41 s. The query starts from the facilities now, and with municipalities chosen only from those that touch them. Measured on sentinel, the same answers: 39 for Celje, 108 for Ljubljana. The whole country takes about 27 s.
+- To deploy: pull, `jobs restart scenarios`. No migration.
+- PR #169 (`L-OSM`) was deployed on 21 December at 19:46.
+
+## 2026-12-22: Plan 11, citizen PM in fog is no measurement, late days are judged (code)
+
+- Asked by the owner: Sostro's citizen sensor showed PM10 above 1,000 ug/m3 for days and no alert came. Not a unit: the sensor reads 999.9 at most, its humidity was 100 % throughout, and ARSO's stations nearby had 3 to 20. Fog, counted as dust.
+- `sensor_community`: PM is flagged `invalid` where the same place's humidity is 95 % or more, and at the top of the sensor's range. December is read again each day, so its values get the flags on the next run.
+- `neighbour_pm` looks back two days, for the archive's day that comes the day after (D-119).
+- To deploy: pull, `jobs restart rules`. No migration.
+
+## 2026-12-22: Plan 16, smaller cards in groups on the page of dashboards (code)
+
+- Asked by the owner: four or five cards to a row on a desktop, in groups (Current situation, Environment, Safety and hazards, Energy and transport, System), and "New dashboard" is a button.
+- The group is `category` in the dashboard's document and is chosen in the editor; one without it stands under Other. The list `GET /dashboards` returns it.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, `npm run build` in `web`. No migration.
+
+## 2026-12-22: Plan 16, load times measured and the first daily report mailed (deployed)
+
+- `reports/browser.py` (#208) on sentinel since 01:45, with `websockets` 17.4 in its `.venv`. A report made there is whole: six pages, all nine widgets. One was mailed on request at 01:56 and received.
+- All ten dashboards, logged in as an administrator, second load in Chrome: 10 to 13 API calls, the last answer after 0.4 to 0.6 s, none failed. With these two all six checks of plan 16 have passed. What the plan names and nobody has built is in the backlog (`PLAN.md` §7a).
+
+## 2026-12-22 02:09: Deployed, radioactivity as a group of its own on the map
+
+sentinel at `027955c` (#209): web built, API restarted. Checked: 73 stations under Radioactivity for a logged-in admin, none for a visitor; the chart of Iskrba and the list beside it end at the same value and time.
+
+## 2026-12-22: Plan 17, radioactivity has a group of its own on the map (code)
+
+- Asked by the owner: URSJV's stations are no longer under Air but under Radioactivity, with their own colour, on the map, in the catalogue and on the pages of the state. Stations are coloured by their newest reading: from 250 nSv/h warning, from 500 nSv/h alarm (the levels of the alert rules), grey without a reading for 6 hours. Who sees them does not change: the source stays restricted.
+- The sources in the layers of the map have short names; the full title is in the hover.
+- The end of a series was up to an hour behind its latest value (the loader writes `series.last_ts` once an hour), so a chart ended early and a list gave the newest value an older time. The API now takes the time of `series_latest`.
+- Looked at: from 10 to 18 December most of URSJV's stations have no values (16 of 72 on some days). Its site has none either; the daily job reads the year again, so values filled in later will come.
+- To deploy: pull, `npm run build` in `web`, `jobs restart api`. No migration.
+
+## 2026-12-22: Plan 13, air quality by the hour without downloading what we have (code)
+
+- `arso_live` asks for ARSO's last hour of air quality (7.5 kB) every hour, and for the 7-day file (1.2 MB) only to fill an hour it missed (D-117). Unchanged answers of every ARSO feed are not downloaded again (ETag). About 0.2 MB a day instead of 4.8 MB.
+- Air quality is at most about an hour behind ARSO, not up to six: the stale alerts on NOx, NO₂ and CO at working stations end. MB Vrbanski's NOx stays alerted: ARSO itself has none since 21 December 17:00.
+- To deploy: pull, `jobs restart arso_live` right after one of its polls; the same pull on atena. No migration.
+
+## 2026-12-22: Plan 16, the daily report waits until the page is whole (code)
+
+- The first report made on sentinel (01:35, sent to nobody) was printed while most widgets were still loading, and passed as good because only its size was checked. The browser is now led over its debugging port (`reports/browser.py`): it prints when every widget is drawn and nothing is loading. A widget that failed or a refused request means no report.
+- New package `websockets` in the extra `api`.
+- To deploy: pull, `uv pip install "websockets>=14"` (or the extra `api` again). No migration, no restart.
+
+## 2026-12-22 01:35: Deployed, indicators and the daily report on request
+
+sentinel at `b0d8273` (01:18: API restarted, `ops-collection` and `data-quality` made, `rivers` and `air` changed, web built) and at `ed83609` (01:35: `daily-situation` made).
+
+## 2026-12-22: groundwater live (D-118)
+
+- `arso_live` has a feed `wells`: the newest depth and temperature of about 70 wells, every 30 minutes, from one page. New service `arso_wells`: the hourly record of 127 wells, once a day.
+- An unchanged answer of ARSO no longer lets atena take a feed over.
+- D-116 was deployed on 22 December at 01:39 (sentinel) and 01:39 (atena). atena took all four feeds, and gave them back one by one as sentinel got them.
+- After the pull on sentinel: `jobs restart arso_live`; then pull on atena.
+
+## 2026-12-22: Plan 16, a daily report on request (code)
+
+- `python -m soca_fm.reports daily [--to ADDRESS]`: prints the new public dashboard `daily-situation` with Edge or Chrome without a window, keeps it as `data/reports/daily/<day>.pdf` and mails it to the addresses given, each by itself. Without `--to` nothing is sent.
+- The browser is not logged in, so a report holds public data only. Nothing is made while the site does not answer or the loader is over an hour behind.
+- It is not scheduled, and it does not read `subscription`: who gets it every morning is still to be decided (plan 20).
+- The charts of `public` have titles in both languages.
+- To deploy: pull, `python -m soca_fm.api.dashboards sync`. No migration, no restart. `SOCA_FM_BROWSER` only if the browser is somewhere unusual.
+
+## 2026-12-22: Plan 11, fuel prices of 0.001 no longer alerted (code)
+
+- A price of 0.001 from goriva.si is a fuel the station does not sell, not a faulty value: the rule `range` no longer opens alerts on it (D-111). About 30 open alerts (SHELL's 95 and premium diesel) end at the next passes. Typos such as 1020 are still alerted.
+- To deploy: pull, `jobs restart rules`. No migration, no rules sync.
+
+## 2026-12-22: Plan 16, indicators with a written definition, and dashboards for the team (code)
+
+- `src/soca_fm/indicators/indicators.csv`: every number on a dashboard that is more than a measurement, with its definition in both languages, formula, unit and owner. `GET /indicators` lists them, `GET /indicators/{code}` has the values of the twelve that are worked out when asked for (D-110). `python -m soca_fm.indicators [code]` does the same at the command line.
+- Widgets that show one have an "i" with the definition. New widget `indicator`: number, list or map.
+- New dashboards `ops-collection` and `data-quality`, both drafts; their numbers need the scope `ops`. `rivers` shows the gauges by ARSO's high-water levels, and rain; `air` the days above the PM10 limit this year.
+- A test holds every indicator on a dashboard file to a definition and to a test of its own.
+- Not built: a calendar of coverage per source, the time until a river reaches a level.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
+
+## 2026-12-22 01:26: Plan 17, the second factor is optional, with a QR code, deployed on sentinel
+
+- The owner decided it (D-115): an `operator` or `admin` without a second factor gets the full role at login. My account has a section to set one up, with a QR code, and to turn it off. Who has one gives the code as before.
+- PR #199: pulled 6be8209, `npm ci`, `npm run build`, `jobs restart api`. No migration. `SOCA_FM_REQUIRE_SECOND_FACTOR` is not set on sentinel; `1` in `configs/secrets.env` brings the duty back.
+- The account `admin` has a password since today, set by the owner.
+
+## 2026-12-22 00:59: Deployed, the dashboard for everybody
+
+sentinel at `92e9574`: API restarted, `public` made, web built. `/dashboards/public` answers without a login.
+
+## 2026-12-22: Plan 16, a dashboard for everybody (code)
+
+- `public`, "Slovenia today": ARSO's official warnings, a map with a choice of quantity, the Sava at Litija, temperature in Ljubljana, PM10 in Celje, the highest rivers, and what the site is. Marked as a draft. Our own warnings are not on it (O-5).
+- New widget `official_warnings`.
+- A dashboard of class `public` may only name series that are public and from a public source: `PUT /dashboards/{slug}` answers 422, and `python -m soca_fm.api.dashboards sync` leaves such a file out. A test asks, as nobody in particular, for everything the public files show, beside hidden values of the same quantities.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
+
+## 2026-12-22: The backlog: checks that need days of use leave the plans
+
+- Decided by the owner. Moved from plans 13, 16 and 18 to plan 20, each with a short form that stays in its plan where one is possible: the week of use of every dashboard, five daily reports in a row, 24 issue times in a row, 30 days of probe data, the old site's two weeks. Plan 13's short form is met. `PLAN.md` §7a also names three things that were left over from closed plans.
+
+## 2026-12-22 00:41: Plan 13, PM10 at six more stations deployed on sentinel
+
+- `main` at `355b110`: `jobs restart forecast`, between two issue times. Compared before and after: of 3,920 series only the six have another history. Their first forecast is that of 02:20 UTC.
+
+## 2026-12-22: atena judges by sentinel's data; the official warnings on both machines (D-116)
+
+- atena no longer waits for sentinel to name what it is missing: it reads how long ago sentinel last stored values of each ARSO feed, and collects what is too old. A raw answer without values no longer counts.
+- `/api/v1/ready`: `feeds_age_s` and `feeds_paused` in place of `hand_over`.
+- `meteoalarm` also runs on atena; `pull_backup` takes over the changes sentinel missed.
+- After the pull on sentinel: `jobs restart arso_live` and `jobs restart api`, then pull on atena. Until sentinel's next poll of the air (every 6 hours) atena collects the two air feeds once, because their age is not known yet.
+
+## 2026-12-22: Plan 13, PM10 at six more stations is forecast (code)
+
+- Zagorje, LJ Bežigrad, MB Titova, CE bolnica, NG Grčna and Koper had no forecast of PM10: `eea_aq` has two hourly series for each, one that ended years ago (2008 to 2011) and one that runs, and of several none was used. Now the one still measured when the live series began is used, if there is exactly one. Checked on sentinel from 11 to 18 December: 168 hours at each station, correlation 1.000 with the live values, mean difference 0.25 µg/m³ (rounding).
+- To deploy: pull and restart the forecast job.
+
+## 2026-12-22 01:08: atena takes over single feeds of ARSO, deployed on both machines
+
+- PR #194: pull on sentinel and `jobs restart api`; pull on atena. No hand-over has happened yet.
+- The reboot of sentinel on 21 December (down between 06:57:58 and 07:04:50, not a clean shutdown, cause not known) is recorded as the reboot test of plans 01 and 04: everything came back without a person.
+
+## 2026-12-22: atena takes over single feeds of ARSO (code)
+
+- Until now atena collected `arso_live` only when sentinel was silent as a whole. Now sentinel hands over the feeds it has not got for 1.5 of their periods, and takes them back when it has them (D-109). New field `hand_over` in `GET /api/v1/ready`.
+- To deploy: pull on sentinel, `jobs restart api`; pull on atena. The supervisors start again by themselves. No migration, `web/` need not be built (only its types changed).
+
+## 2026-12-22 00:20: Plan 16, year calendars and the board's six hours deployed on sentinel
+
+- `main` at `21035e4`: `python -m soca_fm.api.dashboards sync` (`air` and `energy` changed), `npm run build`. Checked as a visitor: both calendars get their days (352 and 366), `/board` and `/situation` load without errors. Interventions are not shown to visitors, so the six hours are checked by tests only.
+
+## 2026-12-22: Plan 16, year calendars of air and electricity (code)
+
+- `air`: a calendar of the daily PM10 in Ljubljana, from the European Environment Agency's hourly values (the series of ARSO's live feed begin on 2026-12-11). `energy`: a calendar of the daily load in place of the chart of lignite, so that the dashboard stays at 15 calls.
+- To deploy: pull and `python -m soca_fm.api.dashboards sync`. They need the daily averages of the past year (below).
+
+## 2026-12-22 00:46: Plan 15, the lines of NAP's road sections only for those who may see them, deployed on sentinel
+
+- The owner decided it (D-108); it closes the open point of the entry of 00:33. PR #193: pulled 5caed3b, `python -m soca_fm.registry sync` (155,426 sections now `restricted`, 28 of them new), `jobs restart api`, which also empties its store of tiles. No migration, no web build.
+- Checked as a visitor: no section in the tiles, in search or by its id (404). The ten travel-time routes ("LJ - KP") and the stations of NAP are public as before. A browser that had loaded the tiles between 00:33 and 00:46 may keep them for up to six hours.
+- An account sees the sections when its `data_class` is `restricted` or higher; new accounts begin with `public`.
+
+## 2026-12-22 00:33: Plan 15, road sections on the map of objects, deployed on sentinel
+
+- The owner: the map of objects said that 155,357 road sections are without a position. NAP's table of locations has them all (D-107). PR #190: pulled 5004c7f, `jobs restart api`, `npm run build`, `python -m soca_fm.ingest nap sections` (by hand, once: `raw/nap/files/sections_15943.csv.gz`, 27 MB), `python -m soca_fm.registry sync` (52 s): 155,398 sections placed and named, none left without a line. No migration.
+- Checked as a visitor: lines from afar and near, tiles of 20 to 260 KB in 0.1 to 0.3 s, `/map/sites` 57 KB as it has no road lines. Gaps in a road are sections from which the feed has sent no travel time yet.
+- PR #186 (names of the grid points of `eobs`) was deployed at 00:13: no place is called by a bare code.
+- Open, for the owner: the lines and names are visible without logging in, as are all places, while the source `nap` is `restricted` (no public licence).
+
+## 2026-12-22: Plan 16, the board shows interventions of the 112 for six hours (code)
+
+- Decided by the owner: an intervention leaves the situation board six hours after it began (before: 24 hours). `/situation`, the alerts page and the number in the menu keep the last 24 hours. Earthquakes, police accidents and closed roads stay as they were.
+- To deploy: pull and build `web/`.
+
+## 2026-12-22: the daily averages of the past year filled in on sentinel
+
+- With the owner's approval: `obs_1d` refreshed from 2025-12-15 to 2026-11-21, a month at a time, 36 s in all; about 60,000 rows of a day more in each month. The sources backfilled on 2026-12-20 had averages of the last 30 days only. Checked: four series of Energy-Charts have every day they have values for, equal to the mean of `obs`.
+- Not done: `obs_1h`, and `obs_1d` before 2025-12-15 (`python -m soca_fm.store.maintenance aggregates` does both).
+
+## 2026-12-21 23:42: Plan 16, ECMWF's forecast in a chart said correctly, deployed on sentinel
+
+- `main` at `f5bb32e`: `jobs restart api`, `npm run build`. Checked: temperature keeps ECMWF's forecast, daily values no longer get it.
+
+## 2026-12-21: Plan 12, pictograms on the map of objects (code)
+
+- Points of most types are drawn as a white pictogram on a badge of their group's colour, in the map and in its list: following DTK 50 where it has a sign (a bridge's brackets, a dam's wall, a spring, P for parking), else the signs usual on web maps (an aeroplane, a fuel pump, a plug for charging, a flame for fire stations). Too small to read (zoomed far out) the badge is drawn alone.
+- A reservoir or a lake is a point until it is 16 px across, then its area.
+- Assumed supply areas are drawn as catchments are, an edge with hardly any inside; under the pointer they say that they are an assumption.
+- Rivers and other lines of water are thinner from afar.
+- To deploy: pull, `jobs restart api`, build `web/`. No migration.
+
+## 2026-12-22 00:08: Plan 15 and 5, places have names that people use, deployed on sentinel
+
+- The owner: names like `weather_drsi2 216` mean nothing. That station is now Pečica. The poller `nap` reads the operators' names from NAP's own tables once a day: road weather and wind stations, car parks, charging sites (D-106). Codes, series ids and values are as before.
+- What has no name of its own is called after its settlement, or by words and its number ("Road section 1000"). Titles of alerts were changed with the names.
+- PR #184: pulled acb87a6, `jobs restart nap` at 00:00 between two polls, `python -m soca_fm.registry sync` once by hand at 00:07, so as not to wait for the job: 157,470 places renamed, 155,377 of them road sections. No migration, no web build.
+- Seen afterwards: 39 grid points of `eobs` still had the code of their region for a name; the rule now holds for every grid point (code; to deploy: pull, the job `registry` does the rest).
+
+## 2026-12-21: Plan 16, ECMWF's forecast in a chart said correctly (code)
+
+- The caption said "a point every 12 hours"; the newest run has one every 6 hours for three days, then every 12 and 24. It now says that the circles are the values and the line only joins them.
+- Daily values and extremes (minimum, maximum) no longer get this forecast: it says what is at a moment.
+- To deploy: pull, `jobs restart api`, build `web/`.
+
+## 2026-12-21 23:27: Plan 16, dashboards with more colour and with the forecasts deployed on sentinel
+
+- `main` at `f69d8f4`, with #178 and #179: `jobs restart api`, `python -m soca_fm.api.dashboards sync` (only `energy` changed), `npm run build`. Checked as a visitor: the charts of rivers, air and weather come with forecasts, except Zagorje PM10, which has no run; ELES is hidden from visitors, as it should be.
+
+## 2026-12-21: Plan 13, ICON's rain tried on past data; the running total of rain deployed
+
+- ICON is not collected for the river forecast: alone it is worse, averaged with ECMWF it is better rain but no surely better rivers (D-105). No code. The scripts and data are in the plan-13 outputs folder on sentinel (`icon_test.py`, `icon_rain.npz`).
+- PR #177 at 23:08: pull on sentinel and atena, `jobs restart arso_live`. No `tp_12h_acc` had arrived by 23:27: since 22:29 the ssh agent on sentinel refuses to sign, so `arso_live` cannot take its way round over atena for meteo.arso.gov.si, which does not answer sentinel. `pull_backup` and `peer_status` fail for the same reason. It was so before the pull; also seen this morning at 09:05. A restart of the service `ssh-agent` at 23:44 did not help; the owner loading the key again did, by 23:47. Why the agent stopped is not known. The first running totals came at 00:07 on 22 December, from 99 stations; the weather between 22:06 and then is missing. meteo.arso.gov.si still takes connections from sentinel and does not answer them.
+
+## 2026-12-21: Plan 16, dashboards with more colour and with the forecasts (code)
+
+- Asked by the owner: a widget no longer scrolls by itself, the rows grow with what they hold; sources and licences are named once, at the bottom of the page; no files to download in a dashboard (the title of a chart leads to the page of its series, which has them); every series has a colour of its own.
+- Forecasts: a chart says the highest value expected; `alert_list` also shows the thresholds the forecasts expect to be passed; `energy` has two more charts, offtake and production of ELES with our forecast for a week (restricted: only for who may see ELES).
+- `GET /series/{id}/chart`: a measured air temperature or wind that we do not forecast comes with ECMWF's newest run at the nearest grid point, 5 days ahead, as issued; `weather_km` is the distance.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
+
+## 2026-12-21 23:17: Plan 15 and 14, the flood zone on the map of a scenario's result, deployed on sentinel
+
+- A result on an official flood zone draws the zone of its return period, from zoom 11 on, in violet (the residents' scale is blue); the municipalities fade so that it is seen. A note says when to zoom in, that only the coloured municipalities are counted, and when the zone could not be loaded.
+- From the tiles the API had already. The layer is shared with `/objects` (`web/src/components/map/floodZones.ts`). No scenario has been looked at with it on sentinel yet.
+- PR #178: pulled 60cf7ef, `web/` built. No migration, no restart.
+
+## 2026-12-21 22:55: Plan 16, fewer API calls of a dashboard deployed on sentinel
+
+- Pulled ede7fc8 (PR #176), `jobs restart api`, then `npm ci` and `npm run build` in `web/`. Looked at live as a visitor only: `/dashboards`, `/board` and `/situation` without errors.
+
+## 2026-12-21: Plan 12, symbols no longer cut off at tile edges (code)
+
+- A vector tile also holds what lies up to 20 px beyond its edge (buffer 160 of 4096, was 64), and things are looked for in the tile widened by that much. A symbol near the edge of a tile is drawn by the next tile as well, instead of being cut in half on the map of objects and the other maps of vector tiles.
+- To deploy: pull, `jobs restart api` (empties the tile cache of the API). No migration, no web build. Browsers may keep tiles they already have for up to 6 hours.
+
+## 2026-12-21: Plan 13, live station rain without gaps (code)
+
+- `arso_live` now also stores `tp_12h_acc`, ARSO's running total of rain since 06 or 18 UTC. `rr_val` is the rain of the station's own interval: 84 of about 100 stations report every 10 minutes and are polled every 30, so it held 890 of the 2,586 mm that fell at them between polls from 18 to 21 December. The other 16 report every 30 minutes and lose nothing.
+- Amounts are differences of `tp_12h_acc`; the value at 06 and 18 UTC closes the 12 hours. `rr_val` stays as it is.
+- Not done: the running totals before the deployment are only in the raw snapshots (`raw/arso_live/files/meteo`), from which they can be read again.
+- To deploy: pull, `jobs restart arso_live` right after one of its polls; the job `registry` adds the series. The same pull on atena, which polls when sentinel does not. No migration.
+
+## 2026-12-21: Plan 16, fewer API calls of a dashboard (code)
+
+- New: `GET /series/{id}/chart`, the series, its values, thresholds and forecast in one answer. The charts and year calendars of dashboards use it; the charts of other pages ask as before.
+- New: `GET /series/latest?id=…&id=…`: the numbers of a dashboard ask for their latest values together.
+- An end-to-end test reads each of the five example dashboards to the end and holds it to 15 API calls (it was 23 to 29).
+- The dashboards page no longer tells a visitor "no dashboards" under two cards.
+- To deploy: pull, `jobs restart api`, then build `web/` (in this order: the new pages need the new endpoints). No migration.
+
+## 2026-12-21: Plan 15, a gap in the chart in place of an impossible value (deployed on sentinel)
+
+- A value outside the range of its quantity is not drawn: the curve has a gap, and a note under the chart says how many were left out. An hour or a day goes out whole when its lowest or highest value is impossible. Stored values, range alerts and the files to download stay as they are.
+- PR #171: pull, `web/` built. No migration.
+
+## 2026-12-21: Plan 15, models compared on the same forecasts (deployed on sentinel)
+
+- On the page of a model, the models of a group are compared only on the forecasts that every one of them made (same series, day and lead time). The accuracy by quantity still uses all back-tests of the model (D-100).
+- No R2 for a series whose spread is below a thousandth of its size; a negative one is shown as "below 0".
+- PR #166: pull, `jobs restart api`, `web/` built. No migration.
+
+## 2026-12-21 19:55: Plan 13, the net for floods deployed on sentinel
+
+- Pulled 13d6c15 (PR #172), `npm ci` and `npm run build` in `web/`, `jobs restart forecast` and `api`. `river_mix` is the river forecast shown. `forecast run --group rivers` once by hand: 322 series for the 14:20 UTC issue time, so that the pages did not wait for the 20:20 UTC run.
+- Scores of a back-test of `river_mix` from 2 to 17 December kept as history (62,101 rows with those of persistence and seasonal naive).
+- With it PR #161 went live too: the catchments are run from the first ECMWF run there is.
+
+## 2026-12-21 19:53: Plan 16, the example dashboards and the cards deployed on sentinel
+
+- Pulled ed98105 (PR #163), `jobs restart api`, `python -m soca_fm.api.dashboards sync` (five made, `exposure` changed), `web/` built. Looked at live as a visitor only: two cards, 12 API calls, no errors.
+
+## 2026-12-21: Plan 13, a net for floods in the river forecast (code)
+
+- New model `river_mix`, shown for rivers in place of `chronos2_runoff` (D-104): the latter moved towards a small net fitted on ARSO's daily archive of 1995 to 2024, which can go beyond the record. `forecast/river_net.py`, `river_net_fit.py`, `river_net.npz` (0.6 MB). `chronos2` alone is no longer run for rivers. No migration.
+- The flood of August 2023 and the high waters of 2023 and 2024 were replayed: more warnings are right than before, and most crossings are still missed.
+- To deploy: pull, `jobs restart forecast`, `jobs restart api`, build `web/`; then a back-test of rivers with `--keep-scores`, because a warning needs the skill of the model shown.
 
 ## 2026-12-21: Plan 14, scenarios say when facilities come from OpenStreetMap (code)
 
@@ -43,6 +296,12 @@ Times are local (CET) unless marked UTC.
 
 - Pulled 7accc38 (PR #160), `jobs restart forecast` and `api`. `forecast run --group rivers` once by hand at 18:38, so that the pages did not wait for the 20:20 UTC run: `chronos2_runoff` for the 14:20 UTC issue time, made with what had been measured by then. Scores of a back-test of 2 to 17 December kept as history (82,802 rows, all four models).
 - Then a fix (to deploy: pull, `jobs restart forecast`): the catchments were run from 28 days before the first ECMWF run read, as if it had been dry. The simulated flow changes by at most 1 %.
+
+## 2026-12-21: Plan 16, five example dashboards and the dashboards page as cards (code)
+
+- New in `web/dashboards/`: `rivers`, `air`, `weather`, `energy`, `events`, for those who are logged in, all marked as drafts. The page `/dashboards` shows every dashboard, the situation board and `/situation` as a card with a live picture of the page (D-090).
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
+- PR #156 (closed accidents leave the board) was deployed at 17:59: pulled f1a8296, `web/` built.
 
 ## 2026-12-21: Plan 13, river forecasts read rain, snow and the gauges upstream (code)
 

@@ -15,7 +15,7 @@ import { glyphOf, shapeOf } from '../components/alerts/kinds';
 import css from '../components/board/board.module.css';
 import { Glyph } from '../components/board/Glyph';
 import { useLive, type LiveAlert } from '../components/board/live';
-import { place, together, within, type Mark } from '../components/board/marks';
+import { isPastIntervention, place, together, within, type Mark } from '../components/board/marks';
 import { areaOf, byArea, freeSpot } from '../components/board/official';
 import { OfficialIcon } from '../components/board/OfficialIcon';
 import { roundPeople } from '../components/exposure/choice';
@@ -27,15 +27,28 @@ import { useWatch } from '../shell/Wall';
 
 const units = (n: number) => `calc(var(--u) * ${n})`;
 
+/** The board on a screen: it watches the connection and the version. */
 export function Board() {
+  return <BoardPicture problem={useWatch()} />;
+}
+
+/** What the board shows; also the picture on its card among the dashboards. */
+export function BoardPicture({ problem = null }: { problem?: string | null }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const problem = useWatch();
   const me = useMe();
   const roads = useMapRoads();
-  const { base, alerts, expected, official, events: told, risks, centres, municipalityAt, failed } = useLive(lang);
-  // an accident or a closed road that its source has ended leaves the board; /situation keeps it, as ended
-  const events = useMemo(() => told.filter((e) => !(e.over && (e.kind === 'crash' || e.kind === 'closure'))), [told]);
+  const { base, now, alerts, expected, official, events: told, risks, centres, municipalityAt, failed } = useLive(lang);
+  // an accident or a closed road that its source has ended leaves the board, and so does an intervention of the 112
+  // after six hours; /situation keeps them for the whole day
+  const minute = Math.floor(now / 60_000) * 60_000;
+  const events = useMemo(
+    () =>
+      told.filter(
+        (e) => !(e.over && (e.kind === 'crash' || e.kind === 'closure')) && !isPastIntervention(e.event, minute),
+      ),
+    [told, minute],
+  );
 
   const valueOf = useMemo(
     () => (a: Alert) => {

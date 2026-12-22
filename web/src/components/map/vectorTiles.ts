@@ -6,6 +6,7 @@ import L from 'leaflet';
 import { PbfReader } from 'pbf';
 
 import { corners, type Shape } from './entityKinds';
+import { BADGE, drawGlyph, type GlyphPart } from './glyphs';
 
 const SIZE = 512; // twice the usual side: a quarter of the requests
 const DEEPEST = 17; // of the map; the API's tiles end one level sooner, as ours are twice as large
@@ -26,6 +27,8 @@ export interface Style {
   dash?: number[];
   /** opacity of an area's inside; 0: the edge alone */
   fill: number;
+  /** a point's pictogram, drawn on a badge in place of the shape */
+  glyph?: GlyphPart[];
 }
 export interface TileOptions {
   /** the address of a tile, or null where there is nothing to ask */
@@ -120,6 +123,12 @@ function draw(ctx: CanvasRenderingContext2D, things: Thing[], zoom: number, o: T
     if (t.kind === 1) {
       ctx.setLineDash([]);
       const r = radiusAt(zoom) * (chosen ? 1.7 : 1);
+      if (s.glyph) {
+        const edge = chosen ? (o.strong ?? s.colour) : o.halo;
+        for (const p of t.parts.flat())
+          drawGlyph(ctx, s.glyph, p.x, p.y, r * BADGE, { colour: s.colour, ink: '#ffffff', edge, edgeWidth: chosen ? 2.5 : 1.2 });
+        continue;
+      }
       for (const p of t.parts.flat()) {
         const shape = corners(s.shape, p.x, p.y, r);
         if (shape) trace([shape.map(([x, y]) => ({ x, y }))], true);
@@ -238,6 +247,6 @@ export class VectorTiles extends L.GridLayer {
     const x = Math.floor(p.x / SIZE);
     const y = Math.floor(p.y / SIZE);
     const held = this.held.get(`${z}/${x}/${y}`);
-    return held ? thingAt(held.things, { x: p.x - x * SIZE, y: p.y - y * SIZE }, radiusAt(z)) : null;
+    return held ? thingAt(held.things, { x: p.x - x * SIZE, y: p.y - y * SIZE }, radiusAt(z) * BADGE) : null;
   }
 }

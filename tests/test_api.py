@@ -574,6 +574,52 @@ def test_series_by_source_quantity_entity_and_key(client):
         assert client.get(url).status_code == 404, url
 
 
+def test_several_series_with_their_latest_values(client):
+    def latest(*ids):
+        return ok(client.get(f"{V1}/series/latest", params={"id": ids}), models.SeriesLatest)
+
+    page = latest(7, 1, 7, 25, 999)  # a smart meter and an unknown one are left out, without a word
+    assert [i["series_id"] for i in page["items"]] == [1, 7]
+    for item in page["items"]:
+        one = ok(client.get(f"{V1}/series/{item['series_id']}"))
+        assert item == {k: v for k, v in one.items() if k not in ("meta", "attribution")}
+    assert [c["source"] for c in page["attribution"]] == ["arso_live"]
+    assert latest(25)["items"] == []
+    assert client.get(f"{V1}/series/latest").status_code == 422
+
+
+def test_a_chart_is_the_other_answers_in_one(client):
+    def chart(series, **params):
+        return ok(client.get(f"{V1}/series/{series}/chart", params=params), models.SeriesChart)
+
+    for number, days in ((1, 1), (7, 1), (7, 30)):
+        body = chart(number, days=days)
+        assert body["series"] == ok(client.get(f"{V1}/series/{number}"))
+        window = {"start": body["data"]["start"], "end": body["data"]["end"], "max_points": 1500}
+        assert body["data"] == ok(client.get(f"{V1}/series/{number}/data", params=window))
+        assert body["rules"] == ok(client.get(f"{V1}/series/{number}/rules"))["items"]
+        assert body["data"]["ts"] and body["data"]["end"] > body["series"]["last_ts"]  # the last value is in it
+    assert chart(7, days=366)["data"]["start"] == body["series"]["first_ts"]  # no further back than the series
+    assert chart(7, days=1, max_points=10)["data"]["resolution"] != "raw"
+    for hidden in (25, 999):  # a smart meter, and no series at all: the same answer
+        assert client.get(f"{V1}/series/{hidden}/chart").status_code == 404
+    assert client.get(f"{V1}/series/1/chart", params={"days": 0}).status_code == 422
+
+
+def test_a_series_ends_at_its_latest_value_even_when_its_row_lags(client, twin):
+    """The loader writes series.last_ts up to an hour late: until then the end is that of series_latest."""
+    with twin.connect() as c:
+        c.execute("UPDATE series SET last_ts = last_ts - interval '50 minutes' WHERE series_id = 1")
+        entity = c.execute("SELECT entity_id FROM series WHERE series_id = 1").fetchone()[0]
+    body = ok(client.get(f"{V1}/series/1/chart", params={"days": 1}))
+    latest = body["series"]["latest"]["ts"]
+    assert body["series"]["last_ts"] == latest == body["data"]["ts"][-1]
+    here = {s["series_id"]: s for s in ok(client.get(f"{V1}/entities/{entity}"))["series"]}
+    assert here[1]["last_ts"] == latest
+    site = next(s for s in ok(client.get(f"{V1}/map/sites"))["sites"] if s["entity_id"] == entity)
+    assert site["last_ts"] >= latest
+
+
 def test_the_values_of_a_series_as_columns(client):
     def data(series, **params):
         return ok(client.get(f"{V1}/series/{series}/data", params=params), models.SeriesData)

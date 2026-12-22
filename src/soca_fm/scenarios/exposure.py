@@ -153,7 +153,9 @@ WITH kind AS (SELECT code FROM entity_type
 -- first the facilities asked for, then the shape: from the shape's thousands of pieces the database would
 -- compare each with every entity of any type (minutes instead of half a second)
 asked AS MATERIALIZED (
-  SELECT e.entity_id, e.geom, e.geom_quality FROM entity e JOIN kind k ON k.code = e.type WHERE e.geom IS NOT NULL),
+  SELECT e.entity_id, e.geom, e.geom_quality FROM entity e JOIN kind k ON k.code = e.type
+   WHERE e.geom IS NOT NULL  -- with municipalities chosen, only what touches them can be in the answer
+     AND (%(area)s::bigint[] IS NULL OR EXISTS (SELECT 1 FROM _muni m WHERE ST_Intersects(m.geom, e.geom)))),
 cut AS MATERIALIZED (SELECT entity_id, ST_Subdivide(geom, 64) AS geom FROM asked),  -- long lines in short pieces
 near AS (
   SELECT q.entity_id, bool_or(q.inside) AS inside, ST_Union(q.geom) FILTER (WHERE q.inside) AS shape FROM (

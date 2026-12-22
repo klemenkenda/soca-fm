@@ -44,6 +44,10 @@ def ready() -> Response:
     except (OSError, ValueError, TypeError, KeyError):
         body["supervisor_age_s"] = None
     try:
+        body["feeds_age_s"], body["feeds_paused"] = report.feeds_age(), report.feeds_paused()
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):  # not known: the second machine then collects
+        body["feeds_age_s"], body["feeds_paused"] = {}, []
+    try:
         with store_db.connect() as conn:
             body["schema_revision"] = system.revision(conn)
             state = system.loader_state(conn)

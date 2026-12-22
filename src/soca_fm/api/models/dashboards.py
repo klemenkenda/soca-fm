@@ -67,6 +67,21 @@ class AlertListWidget(Widget):
     top: int = Field(10, ge=1, le=50)
 
 
+class OfficialWarningsWidget(Widget):
+    """ARSO's official warnings, in force and announced."""
+
+    type: Literal["official_warnings"]
+
+
+class IndicatorWidget(Widget):
+    """An indicator with a written definition: its number, the places behind it as rows, or both; or on a map."""
+
+    type: Literal["indicator"]
+    code: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]{0,63}$")]
+    view: Literal["number", "rows", "both", "map"] = "both"
+    top: int = Field(10, ge=1, le=50)
+
+
 class RankingWidget(Widget):
     """The places with the highest (or lowest) newest value of a quantity."""
 
@@ -138,6 +153,8 @@ AnyWidget = Annotated[
     | TimeseriesWidget
     | StatWidget
     | AlertListWidget
+    | OfficialWarningsWidget
+    | IndicatorWidget
     | RankingWidget
     | TableWidget
     | BarWidget
@@ -173,7 +190,14 @@ class DashboardFilters(Model):
     )
 
 
+Category = Literal["situation", "environment", "safety", "infrastructure", "system"]
+
+
 class DashboardSpec(Model):
+    category: Category | None = Field(None, description="The group it stands in on the page of dashboards.")
+    about_en: str | None = Field(None, max_length=300, description="One sentence: the question it answers.")
+    about_sl: str | None = Field(None, max_length=300)
+    draft: bool | None = Field(None, description="Nobody of its audience has used it yet; the pages say so.")
     layout: list[Place] = Field(max_length=WIDGETS_MAX)
     filters: DashboardFilters
     widgets: dict[WidgetId, AnyWidget] = Field(max_length=WIDGETS_MAX)
@@ -197,6 +221,10 @@ class DashboardSpec(Model):
             raise ValueError("a widget shows a hazard, and the dashboard has no such filter")
         return self
 
+    def series(self) -> list[int]:
+        """The series that its widgets name."""
+        return sorted({n for w in self.widgets.values() if (n := getattr(w, "series", None))})
+
 
 class DashboardItem(Model):
     slug: str = Field(examples=["rivers"])
@@ -206,6 +234,7 @@ class DashboardItem(Model):
     access_class: Literal["public", "restricted", "internal"]
     version: int
     updated_at: dt.datetime
+    category: Category | None = Field(None, description="As in its document; without one it stands under other.")
     may_edit: bool = Field(description="Whether the caller may save a new version.")
 
 

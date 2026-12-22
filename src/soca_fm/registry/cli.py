@@ -182,7 +182,7 @@ def main(argv: list[str] | None = None) -> int:
             e = res["entities"]
             log.info(
                 "%s%d sources, %d quantities, %d entity types changed; entities: %d in all, %d new, %d changed, "
-                "%d codes written, %d merged; %d region outlines",
+                "%d codes written, %d merged; %d region outlines, %d road sections placed",
                 "DRY RUN, nothing kept: " if a.dry_run else "",
                 res["sources"],
                 res["quantities"],
@@ -193,6 +193,7 @@ def main(argv: list[str] | None = None) -> int:
                 e["xrefs"],
                 e["merged"],
                 res["regions"],
+                res["sections"],
             )
             for name, n in res["series"].items():
                 if n:

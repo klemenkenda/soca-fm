@@ -1,0 +1,124 @@
+{
+  "title_en": "Air quality",
+  "title_sl": "Kakovost zraka",
+  "access_class": "internal",
+  "spec": {
+    "category": "environment",
+    "about_en": "Where the air is bad now, how it changed in the last days and what our forecast expects.",
+    "about_sl": "Kje je zrak zdaj slab, kako se je spreminjal v zadnjih dneh in kaj pričakuje naša napoved.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "map",
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "ranking",
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 6
+      },
+      {
+        "id": "zagorje",
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "celje",
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "no2",
+        "x": 0,
+        "y": 11,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "o3",
+        "x": 6,
+        "y": 11,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "year",
+        "x": 0,
+        "y": 22,
+        "w": 12,
+        "h": 3
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 2
+      },
+      {
+        "id": "days",
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 6
+      }
+    ],
+    "filters": {
+      "period": "7d",
+      "quantity": "pm10"
+    },
+    "widgets": {
+      "map": {
+        "type": "map",
+        "quantity": "$quantity"
+      },
+      "ranking": {
+        "type": "ranking",
+        "quantity": "$quantity",
+        "top": 10
+      },
+      "zagorje": {
+        "type": "timeseries",
+        "series_key": "arso:aq:E415:pm10:1h"
+      },
+      "celje": {
+        "type": "timeseries",
+        "series_key": "arso:aq:E412:pm10:1h"
+      },
+      "no2": {
+        "type": "timeseries",
+        "series_key": "arso:aq:E415:no2:1h"
+      },
+      "o3": {
+        "type": "timeseries",
+        "series_key": "arso:aq:E423:o3:1h"
+      },
+      "year": {
+        "type": "heat_calendar",
+        "series_key": "eea:aq:SPO-SI0003A_00005_101:PM10:hour",
+        "title_en": "PM10 in Ljubljana (Bežigrad), mean of each day of the last year",
+        "title_sl": "PM10 v Ljubljani (Bežigrad), povprečje vsakega dne v zadnjem letu"
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**How to read this.** Hourly values are not checked yet and may be corrected. The legal limits for particles hold for the mean of a day, not for an hour, so a high hour alone is no exceedance. The calendar shows the means of days in Ljubljana, as reported to the European Environment Agency; the newest days come later.",
+        "md_sl": "**Kako brati.** Urne vrednosti še niso preverjene in se lahko popravijo. Zakonske meje za delce veljajo za dnevno povprečje, ne za uro, zato ena visoka ura še ni preseganje. Koledar kaže dnevna povprečja v Ljubljani, kot so sporočena Evropski agenciji za okolje; zadnji dnevi pridejo pozneje."
+      },
+      "days": {
+        "type": "indicator",
+        "code": "aq_exceedance_days",
+        "view": "both",
+        "top": 12
+      }
+    }
+  }
+}

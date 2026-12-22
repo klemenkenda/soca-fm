@@ -41,6 +41,7 @@ from .auth import (
     UserCreated,
     UserList,
 )
+from .chart import SeriesChart
 from .common import (
     Credit,
     Health,
@@ -92,6 +93,7 @@ from .forecasts import (
     ForecastStep,
     SeriesForecast,
 )
+from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
 from .ops import OpsFlow, OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .registry import (
     Catalogue,
@@ -114,6 +116,7 @@ from .registry import (
     QuantityPage,
     Series,
     SeriesDetail,
+    SeriesLatest,
     SeriesPage,
     Source,
     SourceDetail,
@@ -210,6 +213,10 @@ __all__ = [
     "GroupName",
     "GroupSource",
     "Health",
+    "Indicator",
+    "IndicatorAbout",
+    "IndicatorItem",
+    "IndicatorList",
     "Invitation",
     "LatestItem",
     "LatestPage",
@@ -264,9 +271,11 @@ __all__ = [
     "SecondFactor",
     "SecondFactorCode",
     "Series",
+    "SeriesChart",
     "SeriesData",
     "SeriesDetail",
     "SeriesForecast",
+    "SeriesLatest",
     "SeriesPage",
     "SeriesRule",
     "SeriesRules",

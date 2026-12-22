@@ -75,12 +75,15 @@ export const LAST_GROUP = 'measuring';
 const SHAPES: Shape[] = ['circle', 'square', 'triangle', 'diamond', 'down', 'cross', 'hexagon', 'ring'];
 const DASHES: Record<string, number[]> = {
   gas_pipeline: [7, 4],
-  supply_area: [3, 4],
+  supply_area: [6, 4], // delimited as a catchment is: both are areas that something serves
   catchment: [6, 4],
   municipality: [8, 3],
   admin_unit: [3, 3],
   statistical_region: [12, 4],
 };
+/** Zoom of the map from which every road section is drawn; from further only the greater roads. */
+export const SECTIONS_FROM = 12;
+
 /** What a visitor sees first: the places that matter in an emergency. */
 export const FIRST = ['fire_station', 'police_station', 'hospital', 'health_centre', 'power_plant', 'substation', 'dam', 'airport'];
 

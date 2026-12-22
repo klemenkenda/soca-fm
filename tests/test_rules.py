@@ -449,10 +449,10 @@ class Store:
         self.conn = schema.connect(autocommit=True)
         self.ids: dict[str, int] = {}
         c = self.conn
-        for name in ("arso_live", "radioaktivnost", "sensor_community"):
+        for name in ("arso_live", "radioaktivnost", "sensor_community", "goriva"):
             c.execute("INSERT INTO source (name, title, domain) VALUES (%s, %s, 'x')", [name, name])
         for q in quantities.read():
-            if q["code"] in ("pm2_5", "dose_rate", "discharge", "water_level", "air_temperature"):
+            if q["code"] in ("pm2_5", "dose_rate", "discharge", "water_level", "air_temperature", "fuel_price"):
                 c.execute(
                     "INSERT INTO quantity (code, name_en, unit, valid_min, valid_max) VALUES (%s, %s, %s, %s, %s)",
                     [q["code"], q["name_en"], q["unit"], float(q["valid_min"]), float(q["valid_max"])],
@@ -1086,6 +1086,18 @@ def test_a_series_in_another_unit_is_not_held_to_the_quantitys_range(store):
     assert [a["subject"] for a in store.alerts("r.code = 'range'")] == [f"series:{store.ids['t:celsius']}"]
 
 
+def test_a_fuel_price_of_0_001_is_no_price_and_not_out_of_range(store):
+    store.series("fuel:placeholder", "goriva", "fuel_price")
+    store.series("fuel:typo", "goriva", "fuel_price")
+    store.put("fuel:placeholder", [(0, 0.001)])  # a fuel the station does not sell (D-111)
+    store.put("fuel:typo", [(0, 1020.0)])
+    store.run(1)
+    assert [a["subject"] for a in store.alerts("r.code = 'range'")] == [f"series:{store.ids['fuel:typo']}"]
+    store.put("fuel:typo", [(60, 0.001)])  # the newest is no value: the alert ends at once, not days later
+    store.run(61)
+    assert all(a["state"] == "closed" for a in store.alerts("r.code = 'range'"))
+
+
 def test_a_hazard_alert_is_also_an_event_with_its_start_and_end(store):
     c = store.conn
     c.execute("INSERT INTO event_type (code, name_en) VALUES ('threshold_exceedance', 'Threshold exceedance')")
@@ -1265,3 +1277,30 @@ def test_a_warning_from_a_forecast_ends_when_the_next_forecast_is_calm(store, mo
     assert store.alerts()[0]["evidence"]["closed_reason"] == "no longer expected"
     assert run(18, 0.6) == ["closed", "open"]
     assert engine._due(rule, T0, {}) is True
+
+
+def test_a_citizen_sensor_far_from_its_neighbours_is_judged_when_its_day_comes_late(store):
+    keys = [f"arso:aq:E{i}:pm2_5:1h" for i in range(4)]
+    for i, k in enumerate(keys):
+        store.series(k, "arso_live", "pm2_5")
+        store.conn.execute(
+            "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(%s, 46.05), 4326) WHERE entity_id = "
+            "(SELECT entity_id FROM series WHERE key = %s)",
+            [14.5 + 0.02 * i, k],
+        )
+        store.put(k, [(m, 10 + i) for m in range(0, 24 * 60 + 1, 60)])
+    cit = "sensor_community:7:pm25"
+    store.series(cit, "sensor_community", "pm2_5", official=False)
+    store.conn.execute(
+        "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(14.53, 46.06), 4326) WHERE entity_id = "
+        "(SELECT entity_id FROM series WHERE key = %s)",
+        [cit],
+    )
+    store.run(24 * 60)  # the day passes, nothing from the citizen yet
+    assert not store.alerts("r.code = 'neighbour_pm'")
+    store.put(cit, [(m, 650) for m in range(0, 24 * 60 + 1, 15)])  # the archive brings the whole day the day after
+    store.run(30 * 60)
+    got = store.alerts("r.code = 'neighbour_pm'")
+    assert len(got) == 1 and got[0]["opened_at"] < T0 + 24 * 60 * MIN
+    store.run(31 * 60)
+    assert len(store.alerts("r.code = 'neighbour_pm'")) == 1  # judged once, not again

@@ -240,3 +240,74 @@ def curves(conn: Conn, access: Access, group: str, model: str, ids: list[int]) -
 
 
 __all__ = ["CURVE_STEP_S", "accuracy", "curves", "evaluation", "groups", "series", "skill"]
+
+
+# quantity of a station -> the fields of ECMWF that say it, and how they become its value and unit
+_WEATHER = {
+    ("air_temperature", "Cel"): (["2t"], "max(v.value) - 273.15"),
+    ("wind_speed", "m/s"): (["10u", "10v"], "sqrt(sum(v.value ^ 2))"),
+}
+WEATHER_KM = 25.0  # the grid has a point every 0.25 degrees; a station further from all of them lies outside it
+
+
+def weather_ahead(conn: Conn, access: Access, series_id: int, ahead: dt.timedelta) -> Row | None:
+    """For a measured temperature or wind that we do not forecast: ECMWF's newest run at the grid point
+    nearest to the station, with the distance. As issued: not corrected for the station's height. It says what
+    is at a moment, so extremes and values of a whole day do not get it."""
+    seen = access.clause("s.access_class", "s.source_id")
+    about = _rows(
+        conn,
+        f"""SELECT q.code, s.unit, ST_X(ST_PointOnSurface(e.geom)) AS lon, ST_Y(ST_PointOnSurface(e.geom)) AS lat
+            FROM series s JOIN entity e USING (entity_id) JOIN quantity q ON q.quantity_id = s.quantity_id
+            WHERE s.series_id = %(id)s AND s.kind = 'measured' AND e.geom IS NOT NULL
+              AND s.statistic IN ('instant', 'mean') AND coalesce(s.period, '0') < interval '1 day'
+              AND {seen} AND {access.clause("e.access_class")}""",
+        {"id": series_id},
+    )
+    if not about or (about[0]["code"], about[0]["unit"]) not in _WEATHER:
+        return None
+    fields, value = _WEATHER[about[0]["code"], about[0]["unit"]]
+    found = _rows(
+        conn,
+        f"""
+        WITH run AS (
+          SELECT r.run_id, r.issue_time, m.version, m.kind FROM forecast_run r JOIN model m USING (model_id)
+          WHERE m.name = 'ecmwf_opendata:ifs/0p25' AND r.scenario_run_id IS NULL AND r.status = 'done'
+          ORDER BY r.issue_time DESC LIMIT 1),
+        point AS (  -- where a grid point lies is in its key: ecmwf:<lat>_<lon>:<field>
+          SELECT s.series_id, s.source_id, split_part(s.key, ':', 2) AS name
+          FROM series s JOIN source so USING (source_id)
+          WHERE so.name = 'ecmwf_opendata' AND s.variable = ANY(%(fields)s) AND {seen}
+            AND s.key ~ '^ecmwf:-?[0-9.]+_-?[0-9.]+:'
+            AND EXISTS (SELECT FROM forecast_value v, run WHERE v.series_id = s.series_id AND v.run_id = run.run_id
+                        AND v.valid_ts >= run.issue_time)),
+        nearest AS (
+          SELECT name, source_id, ST_Distance(
+                   ST_SetSRID(ST_MakePoint(split_part(name, '_', 2)::float, split_part(name, '_', 1)::float), 4326)::geography,
+                   ST_SetSRID(ST_MakePoint(%(lon)s, %(lat)s), 4326)::geography) / 1000 AS km
+          FROM point GROUP BY name, source_id HAVING count(*) = cardinality(%(fields)s) ORDER BY km LIMIT 1)
+        SELECT run.issue_time, run.version, run.kind, n.km, n.source_id, v.valid_ts AS ts, {value} AS value
+        FROM nearest n JOIN point p USING (name) CROSS JOIN run
+        JOIN forecast_value v ON v.series_id = p.series_id AND v.run_id = run.run_id
+             AND v.valid_ts BETWEEN run.issue_time AND run.issue_time + %(ahead)s
+        WHERE n.km <= %(km)s
+        GROUP BY run.issue_time, run.version, run.kind, n.km, n.source_id, v.valid_ts
+        HAVING count(v.value) = cardinality(%(fields)s)
+        ORDER BY v.valid_ts
+        """,
+        {"fields": fields, "lon": about[0]["lon"], "lat": about[0]["lat"], "ahead": ahead, "km": WEATHER_KM},
+    )
+    if len(found) < 2:
+        return None
+    first = found[0]
+    return {
+        "km": first["km"],
+        "source_id": first["source_id"],
+        "forecast": {
+            "issue_time": first["issue_time"],
+            "version": first["version"],
+            "kind": first["kind"],
+            "step": str(found[1]["ts"] - first["ts"]),
+            "values": [{"ts": r["ts"], "p50": r["value"]} for r in found],
+        },
+    }

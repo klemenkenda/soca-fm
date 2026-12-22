@@ -1,0 +1,134 @@
+{
+  "title_en": "Collection",
+  "title_sl": "Zbiranje podatkov",
+  "access_class": "internal",
+  "spec": {
+    "category": "system",
+    "about_en": "Is everything being collected and loaded? For the team.",
+    "about_sl": "Ali se vse zbira in nalaga? Za ekipo.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "health",
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "id": "lag",
+        "x": 3,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "id": "disk",
+        "x": 6,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "id": "problems",
+        "x": 9,
+        "y": 0,
+        "w": 3,
+        "h": 2
+      },
+      {
+        "id": "system",
+        "x": 0,
+        "y": 2,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "sources",
+        "x": 6,
+        "y": 2,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "rows",
+        "x": 0,
+        "y": 7,
+        "w": 6,
+        "h": 7
+      },
+      {
+        "id": "silent",
+        "x": 6,
+        "y": 7,
+        "w": 6,
+        "h": 7
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 2
+      }
+    ],
+    "filters": {
+      "period": "7d"
+    },
+    "widgets": {
+      "health": {
+        "type": "indicator",
+        "code": "feed_health",
+        "view": "number",
+        "top": 10
+      },
+      "lag": {
+        "type": "indicator",
+        "code": "loader_lag",
+        "view": "number",
+        "top": 10
+      },
+      "disk": {
+        "type": "indicator",
+        "code": "disk_free",
+        "view": "number",
+        "top": 10
+      },
+      "problems": {
+        "type": "indicator",
+        "code": "system_alerts",
+        "view": "number",
+        "top": 10
+      },
+      "system": {
+        "type": "indicator",
+        "code": "system_alerts",
+        "view": "rows",
+        "top": 12
+      },
+      "sources": {
+        "type": "indicator",
+        "code": "feed_health",
+        "view": "rows",
+        "top": 12
+      },
+      "rows": {
+        "type": "indicator",
+        "code": "rows_loaded",
+        "view": "rows",
+        "top": 15
+      },
+      "silent": {
+        "type": "indicator",
+        "code": "silent_series",
+        "view": "rows",
+        "top": 15
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**Where to go on.** Each job with its log, the machines and the files of the loader are on the page [Operations](/ops). The numbers here need the role of an operator.",
+        "md_sl": "**Kam naprej.** Posamezna opravila z dnevniki, računalniki in datoteke nalagalnika so na strani [Delovanje](/ops). Za številke tukaj je potrebna vloga operaterja."
+      }
+    }
+  }
+}

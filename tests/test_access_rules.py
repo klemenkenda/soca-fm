@@ -146,6 +146,7 @@ PATH_VALUES = {
     "event_id": ["hidden_event", "public_event"],
     "alert_id": ["hidden_alert", "public_alert"],
     "name": ["sunseed", "arso_live", "loader"],  # a source; a job of the scheduler
+    "code": ["open_warnings", "river_state", "feed_health", "data_alerts", "rows_loaded"],  # an indicator
     "provider": ["github"],
     "slug": ["hidden-dashboard", "public-dashboard"],
     "token": ["a" * 43],
@@ -167,6 +168,7 @@ REQUIRED = {
     "municipality": "public_entity",
     "quantity": "active_power",
     "key": "hidden_key",
+    "id": "hidden_series",
     "type": "test_secret",
     "a": "hidden_run",
     "b": "hidden_run",

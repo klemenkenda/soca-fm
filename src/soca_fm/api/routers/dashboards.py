@@ -111,6 +111,8 @@ def save(slug: Named, body: models.DashboardChange, db: Database, access: Editor
         raise Problem(403, "A dashboard for everybody is made and changed by an admin.")
     if not access.may_see(body.access_class):
         raise Problem(403, "You would not see a dashboard of this class yourself.")
+    if body.access_class == "public" and (closed := queries.hidden_from(db.conn, Access(), body.spec.series())):
+        raise Problem(422, f"A dashboard for everybody shows public data only; not public: series {closed}.")
     try:
         version = queries.save(
             db.conn,

@@ -37,7 +37,7 @@ export function ModelPage() {
               <dt>{t('model.origin')}</dt>
               <dd>
                 {t(`model.from.${data.name}`, { defaultValue: '–' })}{' '}
-                {data.name.startsWith('chronos2') && (
+                {(data.name.startsWith('chronos2') || data.name === 'river_mix') && (
                   <a href="https://huggingface.co/amazon/chronos-2">{t('model.card')}</a>
                 )}
               </dd>

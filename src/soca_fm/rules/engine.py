@@ -55,8 +55,19 @@ SETTLE_S = 2.0  # after a notice: files come in bursts
 # looks this far behind the previous one, so that nothing falls between two passes.
 OVERLAP = dt.timedelta(minutes=5)
 SUSPECT_KINDS = ("range", "flatline", "spike")
+# values a source sends in place of a value it does not have, by source: they are no value, so not out of
+# range either (D-111). The fuel stations of goriva.si send a price of 0.001 for a fuel they do not sell
+PLACEHOLDERS: dict[str, tuple[float, ...]] = {"goriva": (0.001,)}
+_NOT_PLACEHOLDER = (
+    " AND ".join(
+        f"NOT (so.name = '{name}' AND l.value = ANY(ARRAY[{', '.join(map(repr, values))}]::float8[]))"
+        for name, values in PLACEHOLDERS.items()
+    )
+    or "true"
+)
 SOURCE_SHARE = 0.2  # of a source's live series silent together: the source is silent, not they
 SOURCE_LEAST = 10
+NEIGHBOUR_BACK = pd.Timedelta(days=2)  # the rule neighbour looks this far back, for data that comes late
 SLOW_EVERY = pd.Timedelta(minutes=15)  # gap and neighbour read a day of values: not at every pass
 
 Conn = psycopg.Connection[Any]
@@ -518,12 +529,12 @@ _HI = f"coalesce((s.meta->>'valid_max')::float8, CASE WHEN {_SAME_UNIT} THEN q.v
 _RANGE = (
     f"""
 SELECT l.series_id, l.ts, l.value, s.key, s.entity_id, e.name AS place, q.name_en AS quantity_name,
-       {_LO} AS lo, {_HI} AS hi
+       {_LO} AS lo, {_HI} AS hi, NOT ({_NOT_PLACEHOLDER}) AS placeholder
 """
     + _SELECT
     + f"""
    AND NOT (l.flag = ANY(%(masking)s)) AND l.ts <= %(now)s + interval '1 hour'
-   AND (a.alert_id IS NOT NULL OR (l.ts > %(now)s - %(max_age)s AND (l.value < {_LO} OR l.value > {_HI})))
+   AND (a.alert_id IS NOT NULL OR (l.ts > %(now)s - %(max_age)s AND {_NOT_PLACEHOLDER} AND (l.value < {_LO} OR l.value > {_HI})))
 """
 )
 _SILENT = "l.ts <= %(now)s - greatest(%(least)s, %(k)s * coalesce(s.period, interval '0'))"
@@ -671,7 +682,9 @@ def _neighbour(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: 
     if not scope:
         return
     hi = now.floor("h")  # whole hours only
-    lo = hi - pd.Timedelta(hours=rule.persist + 2)
+    # back far enough for what comes late: Sensor.Community's archive brings a day at once, the day after.
+    # Hours judged before are not judged again: an alert opens only after the last one of the series ended
+    lo = hi - max(pd.Timedelta(hours=rule.persist + 2), NEIGHBOUR_BACK)
     args = {"ids": list(scope), "lo": lo.to_pydatetime(), "hi": hi.to_pydatetime(), "masking": list(flags.MASKING)}
     means = pd.DataFrame(conn.execute(_MEANS, args).fetchall(), columns=["series_id", "hour", "value"])
     if not means.empty:
@@ -728,7 +741,10 @@ def _range(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool
         subject = f"series:{r['series_id']}"
         seen.add(subject)
         ts = pd.Timestamp(r["ts"]).tz_convert("UTC")
-        s = evaluate.out_of_range(ts, r["value"], r["lo"], r["hi"], rule)
+        # a placeholder is no value (D-111): it opens nothing, and ends an open alert at once, as a value
+        # in range does, not only after days without values
+        lo, hi = (None, None) if r["placeholder"] else (r["lo"], r["hi"])
+        s = evaluate.out_of_range(ts, r["value"], lo, hi, rule)
         row = open_.get((rule.rule_id or 0, subject))
         if alerts.worth_a_look(row, s, now):
             title = f"{r['place'] or r['key']}: {r['quantity_name']}: {rule.label_en}"

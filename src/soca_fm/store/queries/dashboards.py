@@ -19,7 +19,7 @@ Row = dict[str, Any]
 
 KEPT = 20  # versions of a dashboard
 
-_COLUMNS = "d.slug, d.title_en, d.title_sl, d.access_class, d.version, d.updated_at"
+_COLUMNS = "d.slug, d.title_en, d.title_sl, d.access_class, d.version, d.updated_at, d.spec->>'category' AS category"
 
 
 class Changed(Exception):
@@ -31,6 +31,25 @@ def dashboards(conn: Conn, access: Access) -> list[Row]:
         return cur.execute(
             f"SELECT {_COLUMNS} FROM dashboard d WHERE {access.clause('d.access_class')} ORDER BY d.slug"
         ).fetchall()
+
+
+def series_number(conn: Conn, access: Access, key: str) -> int | None:
+    """The ``series_id`` of a key, for a definition file that names its series by key."""
+    row = conn.execute(
+        f"SELECT s.series_id FROM series s WHERE s.key = %s AND {access.clause('s.access_class')}", [key]
+    ).fetchone()
+    return int(row[0]) if row else None
+
+
+def hidden_from(conn: Conn, access: Access, series: list[int]) -> list[int]:
+    """Those of ``series`` that ``access`` may not see, by the class of the series or of its source, and those that
+    do not exist. For a dashboard for everybody it is asked with the access of nobody in particular."""
+    seen = conn.execute(
+        "SELECT s.series_id FROM series s JOIN source so USING (source_id) WHERE s.series_id = ANY(%s) "
+        f"AND {access.clause('s.access_class', 's.source_id')} AND {access.clause('so.access_class')}",
+        [series],
+    ).fetchall()
+    return sorted(set(series) - {int(r[0]) for r in seen})
 
 
 def dashboard(conn: Conn, access: Access, slug: str) -> Row | None:

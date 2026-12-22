@@ -39,7 +39,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 | `POST /auth/password`, `GET /auth/account` | change one's own password; one's own account |
 | `GET /auth/login`, `GET /auth/login/{provider}` | leads to the login page; the start of a login at the provider |
 | `GET /auth/callback/{provider}` | where the provider sends the browser back; sets the session cookie |
-| `GET`, `POST /auth/second-factor` | whether an `operator` or `admin` still owes the code of their authenticator app (at the first login with the key); give the code |
+| `GET`, `POST`, `DELETE /auth/second-factor` | whether an `operator` or `admin` owes the code of an authenticator app (with the key while none is set up); give the code; turn one's own off |
 | `POST /auth/logout`, `GET /auth/me` | end the session; who the caller is (also for nobody: `anonymous`) |
 | `POST /auth/link/{provider}` | a logged-in person adds the other provider |
 | `GET`, `POST /auth/tokens`, `DELETE /auth/tokens/{id}` | the caller's API tokens; the token itself is shown once, when made |
@@ -53,7 +53,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 - A request that changes something and rides on the cookie must carry the header `X-Requested-With: soca`, or it is refused with 403. Requests with a token do not need it.
 - A token has scopes (`read`, `read:restricted`, `write:scenarios`, `ops`) and never gives more than its owner may do. Without `read:restricted` it sees public data only. A token cannot make tokens or change accounts.
 - A refused login always looks the same, whatever the cause.
-- An `operator` or `admin` is an `analyst` until the second factor is given in the session: `/auth/me` then has `pending_role`, and the login sends the browser to `/login/code` first.
+- An `operator` or `admin` who has a second factor (or must have one, `SOCA_FM_REQUIRE_SECOND_FACTOR`) is an `analyst` until it is given in the session: `/auth/me` then has `pending_role`, and the login sends the browser to `/login/code` first.
 
 ## Endpoints
 
@@ -74,7 +74,9 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 | `GET /entities/{id}/related` | The entities reached along relations: `type`, `depth` (1 to 5), `direction`. |
 | `GET /series` | Series by `source`, `quantity`, `entity`, `kind`, `official`, `q` (key). |
 | `GET /series/{id}`, `GET /series/by-key` | One series with its latest value. |
+| `GET /series/latest` | Several series (`id`, repeated, up to 100) with their latest values; what the caller may not see is left out. |
 | `GET /series/{id}/data` | Its values: `start`, `end`, `resolution` (`auto`, `raw`, `1h`, `1d`), `max_points`, `format=csv`. |
+| `GET /series/{id}/chart` | What a chart of it shows, in one answer: the series, its values over the last `days` before its last value (`max_points`), its thresholds and its newest forecast (up to 31 days); for a measured temperature or wind without one ECMWF's at the nearest grid point, `weather_km` away. |
 | `POST /data/query` | The values of up to 50 series over one range. |
 | `GET /latest` | The newest value of a `quantity` at every entity, with `bbox` and `type`: what a map draws. |
 | `GET /ops/jobs`, `GET /ops/jobs/{name}/log`, `GET /ops/ingest` | For operators (scope `ops`): the scheduler's record, the end of a job's log, what the loader did lately. Never cached. |
@@ -82,8 +84,9 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 
 | `GET /events` | What happened, newest first: by `type` (a type stands for the types below it), `start`, `end` (of the event's beginning), `bbox`, `source`, `entity`, `min_severity`, `open` (road events still listed). `format=geojson` for a FeatureCollection (up to 5000 features). |
 | `GET /events/{id}` | One event with its geometry. |
-| `GET /dashboards`, `GET /dashboards/{slug}` | The dashboards the caller may see; one with its document: `layout`, `filters`, `widgets` (D-078). |
-| `PUT /dashboards/{slug}`, `GET /dashboards/{slug}/versions` | An analyst who is logged in saves one (`version`: the one that was edited, 0 for a new one; 409 when another was saved since) and sees its last 20 versions. |
+| `GET /dashboards`, `GET /dashboards/{slug}` | The dashboards the caller may see; one with its document: `layout`, `filters`, `widgets`, `about_sl`, `about_en`, `draft` (D-078, D-090). |
+| `GET /indicators`, `GET /indicators/{code}` | The indicators with their definitions; one with its value and the places behind it, as the caller may see them. 403 for one of operation without the scope `ops`, 404 for one that is a series or a widget's own count (D-110). |
+| `PUT /dashboards/{slug}`, `GET /dashboards/{slug}/versions` | An analyst who is logged in saves one (`version`: the one that was edited, 0 for a new one; 409 when another was saved since; 422 when one of class `public` names a series that is not) and sees its last 20 versions. |
 | `GET /map/roads` | Motorways and main roads as lines, for a map of the whole country without tiles (D-090). |
 | `GET /exposure`, `GET /exposure/buildings` | What lies in a hazard area by municipality or by kind, with the time it was counted (`refreshed_at`) and the files behind it (`origins`: publisher, date, licence); the single buildings of one municipality, for admins only (D-080, D-090). |
 | `GET /events/density` | Events of a `type` per cell of about 2 km for a `period` of `month`, `year`, `years3` or `all`, with `min_severity`. The period ends with the newest event where a source publishes months later. |

@@ -14,6 +14,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 from test_api import V1, app, insider, ok, twin  # noqa: E402, F401  (fixtures)
 
 from soca_fm.api import models  # noqa: E402
+from soca_fm.api.errors import Problem  # noqa: E402
+from soca_fm.api.routers import forecasts as routes  # noqa: E402
 from soca_fm.auth import Access  # noqa: E402
 from soca_fm.forecast import serve, targets  # noqa: E402
 from soca_fm.store import db as store_db  # noqa: E402
@@ -114,6 +116,66 @@ def test_a_series_shows_the_newest_run_of_one_model_and_its_evaluation(app, fore
     assert live["origin"] == "live" and live["leads"][0]["skill"] == pytest.approx(
         0.5
     )  # never mixed with the back-test
+
+
+def test_a_chart_carries_the_newest_run_unless_it_is_of_a_year(app, forecasts, monkeypatch):  # noqa: F811
+    anybody = TestClient(app)
+    url = V1 + f"/series/{PM10}"
+    near = ok(anybody.get(url + "/chart", params={"days": 31}), models.SeriesChart)
+    assert near["forecast"] == ok(anybody.get(url + "/forecast"))["forecast"] and near["forecast"]["values"]
+    assert ok(anybody.get(url + "/chart", params={"days": 32}))["forecast"] is None
+
+    def missing():
+        raise Problem(503, "Forecasts are not available on this server.")
+
+    monkeypatch.setattr(routes, "serving", missing)
+    without = ok(anybody.get(url + "/chart", params={"days": 30}), models.SeriesChart)
+    assert without["forecast"] is None and without["data"]["ts"] == near["data"]["ts"]
+
+
+def test_a_station_we_do_not_forecast_has_the_weather_of_the_nearest_grid_point(app, forecasts):  # noqa: F811
+    with store_db.connect() as conn:
+        quantity = "(SELECT quantity_id FROM quantity WHERE code = 'air_temperature')"
+        station, lon, lat = conn.execute(
+            f"SELECT s.series_id, ST_X(e.geom), ST_Y(e.geom) FROM series s JOIN entity e USING (entity_id) WHERE s.unit = 'Cel' "
+            f"AND s.kind = 'measured' AND s.access_class = 'public' AND s.quantity_id = {quantity} ORDER BY 1 LIMIT 1"
+        ).fetchone()
+        source = conn.execute(
+            "INSERT INTO source (name, title, domain, access_class) VALUES ('ecmwf_opendata', 'ECMWF', 'nwp', 'public') RETURNING source_id"
+        ).fetchone()[0]
+        model = conn.execute(
+            "INSERT INTO model (name, version, kind) VALUES ('ecmwf_opendata:ifs/0p25', 'provider', 'nwp') RETURNING model_id"
+        ).fetchone()[0]
+        run = conn.execute(
+            "INSERT INTO forecast_run (model_id, issue_time) VALUES (%s, '2026-12-16T00:00Z') RETURNING run_id", [model]
+        ).fetchone()[0]
+        for north, kelvin in ((0.1, 280.15), (0.2, 290.15)):  # the nearer one counts
+            point = conn.execute(
+                "INSERT INTO series (key, source_id, variable, unit, kind, access_class) VALUES (%s, %s, '2t', 'K', 'forecast', 'public') "
+                "RETURNING series_id",
+                [f"ecmwf:{lat + north:.2f}_{lon:.2f}:2t", source],
+            ).fetchone()[0]
+            for h in (0, 12, 24, 240):
+                conn.execute(
+                    "INSERT INTO forecast_value (run_id, series_id, valid_ts, q, value) VALUES "
+                    "(%s, %s, '2026-12-16T00:00Z'::timestamptz + make_interval(hours => %s), -1, %s)",
+                    [run, point, h, kelvin],
+                )
+    anybody = TestClient(app)
+    chart = ok(anybody.get(V1 + f"/series/{station}/chart"), models.SeriesChart)
+    assert chart["weather_km"] == pytest.approx(11.1, abs=0.7) and chart["forecast"]["kind"] == "nwp"
+    assert [v["p50"] for v in chart["forecast"]["values"]] == [
+        pytest.approx(7.0)
+    ] * 3  # Celsius; ten days on is too far
+    assert "ecmwf_opendata" in [c["source"] for c in chart["data"]["attribution"]]  # its licence asks for it
+    kinds = ("statistic = 'max'", "statistic = 'mean', period = '1 day'", "statistic = 'mean', period = '15 min'")
+    for days, (kind, has) in enumerate(zip(kinds, (False, False, True), strict=True), 8):  # new days: not cached
+        with store_db.connect() as conn:
+            conn.execute(f"UPDATE series SET {kind} WHERE series_id = %s", [station])
+        other = ok(anybody.get(V1 + f"/series/{station}/chart", params={"days": days}))
+        assert (other["weather_km"] is not None, other["forecast"] is not None) == (has, has)
+    ours = ok(anybody.get(V1 + f"/series/{PM10}/chart"))
+    assert ours["weather_km"] is None and ours["forecast"]["kind"] == "baseline"
 
 
 def test_another_model_may_be_asked_for_and_what_is_not_forecast_says_so(app, forecasts, insider):  # noqa: F811

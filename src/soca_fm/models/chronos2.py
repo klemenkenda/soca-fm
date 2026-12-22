@@ -31,10 +31,9 @@ from typing import Any
 
 import numpy as np
 
-from .base import Context, QuantileForecast, last_valid
+from .base import CATCHMENT, RIVER, Context, QuantileForecast, last_valid
 
 WEIGHTS = "amazon/chronos-2"
-RIVER = ("runoff", "upstream")  # inputs of the river gauges: read by the models that name them (chronos2_runoff)
 MIN_VALUES = 32  # a series with fewer known values in its context is not forecast
 
 _lock = threading.Lock()
@@ -100,7 +99,7 @@ class Chronos2:
         names: list[str] = []
         behind: list[str] = []  # inputs known up to the issue time only
         if self.covariates:
-            mine = [k for k in ctx.past_covariates if (k in self.fields if self.fields else k not in RIVER)]
+            mine = [k for k in ctx.past_covariates if (k in self.fields if self.fields else k not in RIVER + CATCHMENT)]
             names = sorted(set(mine) & set(ctx.future_covariates))
             behind = sorted(set(mine) - set(names)) if self.fields else []
             if not names:

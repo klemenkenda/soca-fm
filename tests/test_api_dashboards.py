@@ -147,3 +147,136 @@ def test_dashboards_from_files_do_not_overwrite_what_somebody_saved(app, twin, p
     with twin.connect() as conn:
         assert files.sync(conn, tmp_path) == {"flood": "edited by somebody, left"}
         assert files.sync(conn, tmp_path, force=True) == {"flood": "changed"}
+
+
+def test_a_file_names_its_series_by_key(twin, tmp_path):  # noqa: F811
+    from soca_fm.api import dashboards as files
+
+    with twin.connect() as conn:
+        number, key = conn.execute("SELECT series_id, key FROM series ORDER BY series_id DESC LIMIT 1").fetchone()
+        document = {k: v for k, v in body().items() if k != "version"}
+        document["spec"]["widgets"]["w2"] = {"type": "stat", "series_key": key}
+        (tmp_path / "one.json").write_text(json.dumps(document), encoding="utf-8")
+        document["spec"]["widgets"]["w2"] = {"type": "stat", "series_key": "no:such"}
+        (tmp_path / "two.json").write_text(json.dumps(document), encoding="utf-8")
+        assert files.sync(conn, tmp_path) == {"one": "made", "two": "series missing, left"}
+        made = queries.dashboard(conn, Access.system(), "one")
+        assert made["spec"]["widgets"]["w2"] == {"type": "stat", "series": number}
+
+
+def _asks(widget, quantity):
+    """The addresses a widget takes its data from. A new type has to be added here before it is on a public dashboard."""
+    code = quantity if widget.get("quantity") == "$quantity" else widget.get("quantity")
+    return {
+        "map": [f"/latest?quantity={code}"],
+        "ranking": [f"/latest?quantity={code}"],
+        "timeseries": [f"/series/{widget.get('series')}/chart"],
+        "heat_calendar": [f"/series/{widget.get('series')}/chart?days=365"],
+        "stat": [f"/series/latest?id={widget.get('series')}"],
+        "official_warnings": ["/events?format=geojson&type=warning_flood&type=warning_wind"],
+        "indicator": [f"/indicators/{widget.get('code')}"],
+        "text": [],
+    }[widget["type"]]
+
+
+def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, twin, people):  # noqa: F811
+    """Plan 16's check, over what the widgets of every public file ask for, as somebody who is not logged in."""
+    from soca_fm.api import dashboards as files
+
+    documents = {p: json.loads(p.read_text(encoding="utf-8")) for p in files.FOLDER.glob("*.json")}
+    public = {p: d for p, d in documents.items() if d["access_class"] == "public"}
+    assert public
+    with twin.connect() as conn:
+        opened = conn.execute(
+            "SELECT source_id FROM source WHERE access_class = 'public' ORDER BY 1 LIMIT 1"
+        ).fetchone()[0]
+        closed = conn.execute(
+            "SELECT source_id FROM source WHERE access_class <> 'public' ORDER BY 1 LIMIT 1"
+        ).fetchone()[0]
+        place = conn.execute(
+            "SELECT entity_id FROM entity WHERE access_class = 'public' ORDER BY 1 LIMIT 1"
+        ).fetchone()[0]
+        for kind in ("warning_flood", "warning_wind"):
+            conn.execute("INSERT INTO event_type (code, name_en) VALUES (%s, %s) ON CONFLICT DO NOTHING", [kind, kind])
+        conn.execute(
+            "INSERT INTO event (type, source_id, ext_id, t_start, geom, access_class) VALUES ('warning_wind', %s, "
+            "'SECRET-warning', now(), ST_SetSRID(ST_MakePoint(14.5, 46.05), 4326), 'restricted')",
+            [closed],
+        )
+        for document in public.values():
+            spec = document["spec"]
+            for widget in spec["widgets"].values():
+                if key := widget.get("series_key"):
+                    conn.execute(
+                        "INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, 'public') "
+                        "ON CONFLICT (key) DO NOTHING",
+                        [key, opened, place],
+                    )
+                code = (
+                    spec["filters"].get("quantity") if widget.get("quantity") == "$quantity" else widget.get("quantity")
+                )
+                if code:  # a value of the same quantity that is nobody's to see
+                    conn.execute(
+                        "INSERT INTO quantity (code, name_en, unit) VALUES (%s, %s, '1') ON CONFLICT DO NOTHING",
+                        [code, code],
+                    )
+                    number = conn.execute(
+                        "INSERT INTO series (key, source_id, entity_id, quantity_id, access_class) SELECT %s, %s, %s, quantity_id, "
+                        "'restricted' FROM quantity WHERE code = %s ON CONFLICT (key) DO UPDATE SET key = excluded.key RETURNING series_id",
+                        [f"SECRET:{code}", closed, place, code],
+                    ).fetchone()[0]
+                    conn.execute(
+                        "INSERT INTO series_latest (series_id, ts, value) VALUES (%s, now(), 987654) ON CONFLICT DO NOTHING",
+                        [number],
+                    )
+        conn.commit()
+        done = files.sync(conn)
+        conn.commit()
+        assert {done[p.stem] for p in public} == {"made"}
+        names = {r[0] for r in conn.execute("SELECT name FROM source WHERE access_class = 'public'")}
+    asked = 0
+    for path in public:
+        shown = people["nobody"].get(f"{V1}/dashboards/{path.stem}").json()["spec"]
+        for widget in shown["widgets"].values():
+            for address in _asks(widget, shown["filters"].get("quantity")):
+                answer = people["nobody"].get(V1 + address)
+                assert answer.status_code == 200, (address, answer.text)
+                assert "SECRET" not in answer.text and "987654" not in answer.text, address
+                body = answer.json()
+                credits = body.get("attribution") or body.get("data", {}).get("attribution") or []
+                assert {c["source"] for c in credits} <= names, address
+                asked += 1
+    assert asked >= 5
+
+
+def test_a_dashboard_for_everybody_may_not_name_a_series_that_is_not(twin, people, tmp_path):  # noqa: F811
+    from soca_fm.api import dashboards as files
+
+    def with_series(number, access_class="public"):
+        document = body(access_class=access_class)
+        document["spec"]["widgets"]["w2"] = {"type": "stat", "series": number}
+        return document
+
+    with twin.connect() as conn:
+        opened = conn.execute(
+            "SELECT s.series_id FROM series s JOIN source so USING (source_id) WHERE s.access_class = 'public' "
+            "AND so.access_class = 'public' ORDER BY 1 LIMIT 1"
+        ).fetchone()[0]
+        closed, key = conn.execute(
+            "SELECT series_id, key FROM series WHERE access_class <> 'public' ORDER BY 1 LIMIT 1"
+        ).fetchone()
+        assert queries.hidden_from(conn, Access(), [opened, closed, 999999]) == [closed, 999999]
+        conn.execute(
+            "UPDATE source SET access_class = 'restricted' WHERE source_id = (SELECT source_id FROM series WHERE series_id = %s)",
+            [opened],
+        )
+        assert queries.hidden_from(conn, Access(), [opened]) == [opened]  # a public series of a source that is not
+        conn.rollback()
+        document = {k: v for k, v in with_series(1).items() if k != "version"}
+        document["spec"]["widgets"]["w2"] = {"type": "stat", "series_key": key}
+        (tmp_path / "all.json").write_text(json.dumps(document), encoding="utf-8")
+        assert files.sync(conn, tmp_path) == {"all": "not public, left"}
+    url = V1 + "/dashboards/all"
+    assert people["admin"].put(url, json=with_series(closed)).status_code == 422
+    assert people["admin"].put(url, json=with_series(opened)).status_code == 200
+    assert people["admin"].put(V1 + "/dashboards/some", json=with_series(closed, "internal")).status_code == 200

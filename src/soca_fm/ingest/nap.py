@@ -26,6 +26,14 @@ Parsers (DATEX II v3 unless noted):
   geojson     Border delays (GeoJSON): numeric feature properties per crossing.
   raw         Kept only as gzip payloads (VMS status, TMP active strategies).
 
+Names of places are not in these feeds, only numbers. They come from the provider's tables (``NAMES``),
+asked for once a day, and go to the metadata; numbers and series ids stay as they are.
+
+The travel times of ``fcd`` are of road sections known by number. Their lines and roads are in a table of 781,496
+sections (110 MB, unchanged since 2023), fetched by hand and read by ``soca_fm.registry.sections``:
+
+  python -m soca_fm.ingest nap sections     raw/nap/files/sections_<version>.csv.gz
+
 A gzip copy of the payload is also kept for the small feeds (``raw_every`` polls),
 so categorical content (road-surface state, event descriptions, VMS texts) can be
 re-parsed later. The counters feed keeps running in ``traffic --what nap``.
@@ -36,10 +44,14 @@ profile (granted 2026-12-18 until 2029-12-18). See DATA-CATALOGUE.md §7b.
 from __future__ import annotations
 
 import datetime as dt
+import gzip
+import io
 import json
 import logging
 import re
+import time
 from collections import Counter
+from collections.abc import Iterator
 from xml.etree import ElementTree as ET
 
 import pandas as pd
@@ -48,7 +60,7 @@ from . import limits
 from .xmlsafe import fromstring as xml_fromstring
 
 from . import timeutil
-from .common import get_session, write_series_meta
+from .common import get_session, save_raw, write_series_meta
 from .contract import Alias, Connector, Options, Product
 from .meta import SeriesMeta
 from .poller import FeedSpec, Poller
@@ -94,6 +106,19 @@ DATASETS: dict[str, tuple[str, str, int]] = {
     "vms": ("b2b.dars.vms.datexii3.status", "raw", 4),
     "tmp": ("b2b.dars.tmp.datexii3.operations", "raw", 1),
 }
+# key -> (B2B code, reader) of the table that has the names of its places. The road weather in DATEX II v3 has
+# numbers alone; the same stations in v2.3 have names.
+NAMES: dict[str, tuple[str, str]] = {
+    "weather_dars": ("b2b.weather.dars", "source"),
+    "weather_drsi1": ("b2b.weather.drsi1", "source"),
+    "weather_drsi2": ("b2b.weather.drsi2", "source"),
+    "wind": ("b2b.wind", "position"),
+    "parking": ("b2b.sipark.datexii33.table", "table"),
+    "truckparking": ("b2b.truckparking.datexii3.table", "table"),
+    "ev": ("b2b.prometej.energyInfrastructureTablePublication", "table"),
+}
+NAMES_EVERY, NAMES_RETRY = 86_400.0, 3_600.0      # seconds; after a failure sooner
+SECTIONS = "b2b.fcd.datexii33.locations"      # the lines and roads of the FCD segments
 # FCD segments: keep only the travel time (free-flow time is static, delay is derivable)
 KEEP_PARAMS = {"fcd": {"travelTime"}}
 UNITS = {"duration": "s", "speed": "km/h", "windSpeed": "km/h", "percentage": "%", "temperature": "°C",
@@ -284,6 +309,101 @@ def parse_geojson(payload, key, fetched, meta):
     return rows
 
 
+# ----------------------------------------------------------------------------- names
+def _text(e) -> str | None:
+    v = _child(e, "value") if e is not None else None
+    return v.text if v is not None else None
+
+
+def clean_name(name: str | None) -> str | None:
+    """A name as people read it: without "CVP - " (road weather station) before it and without underscores.
+    None when it says nothing (a station of DRSI is called "Test", a town of a charging site "undefined")."""
+    name = re.sub(r"^C?VP\s*-\s*", "", " ".join((name or "").replace("_", " ").split()))
+    return None if name.lower() in ("", "test", "undefined") else name
+
+
+def _spot(lat, lon) -> str | None:
+    lat, lon = _num(lat), _num(lon)
+    return None if lat is None or lon is None else f"{lat:.4f},{lon:.4f}"
+
+
+def parse_names(reader: str, root) -> dict[str, str]:
+    """{number of the place: its name}; for ``position`` the key is where it stands, as the older wind feed
+    has no numbers."""
+    out: dict[str, str] = {}
+    for e in root.iter():
+        tag, key, name = _tag(e), None, None
+        if reader == "source" and tag == "source":
+            ident = _child(e, "sourceIdentification")
+            key = ident.text.split(";")[-1].strip() if ident is not None and ident.text else None      # DRSI2;216
+            name = clean_name(_text(_child(e, "sourceName")))
+        elif reader == "position" and tag == "measuredValue" and e.get("index"):
+            lat, lon, what = _child(e, "latitude"), _child(e, "longitude"), _child(e, "measurementEquipmentTypeUsed")
+            if lat is not None and lon is not None and what is not None:      # the kind of instrument, then the place
+                key = _spot(lat.text, lon.text)
+                said = [v.text for v in what.iter() if _tag(v) == "value"]
+                name = clean_name(said[-1]) if len(said) > 1 else None
+        elif reader == "table" and tag in ("energyInfrastructureSite", "hierarchyElementGeneral"):
+            key = e.get("id")
+            name = clean_name(_text(next((c for c in e if _tag(c) == "name"), None)))
+            where = next((c for c in e if _tag(c) == "locationReference"), None)      # not the operator's address
+            city = clean_name(_text(_child(where, "city"))) if where is not None else None
+            if name and city and city.lower() not in name.lower():      # nine sites are called "MOL bencinski servis"
+                name = f"{name}, {city}"
+        if key and name:
+            out.setdefault(key, name)
+    return out
+
+
+# -------------------------------------------------------------------------- sections
+_END = b"</predefinedLocationReference>"
+_SECTION = re.compile(rb'<predefinedLocationReference\b[^>]*?\bid="([^"]+)"')
+_VERSION = re.compile(rb'\bprofileVersion="(\w+)"')
+_LINE = re.compile(rb"<posList[^>]*>([^<]+)</posList>")
+_ROAD = re.compile(rb"<roadName>.*?<value[^>]*>([^<]+)</value>", re.S)
+
+
+def unpacked(payload: bytes) -> io.BufferedIOBase:
+    """The document as a stream: it is 3 GB, packed twice."""
+    f: io.BufferedIOBase = io.BytesIO(payload)
+    while f.read(2) == b"\x1f\x8b":
+        f.seek(0)
+        f = io.BufferedReader(gzip.GzipFile(fileobj=f, mode="rb"), 1 << 20)      # type: ignore[arg-type]
+    f.seek(0)
+    return f
+
+
+def parse_sections(f, block: int = 1 << 24) -> Iterator[tuple[str, str, str, str]]:
+    """(version, number, road, line as WKT) of every section that has a line. Read piece by piece, as the
+    document is far too large for a parser that holds it whole."""
+    rest, version = b"", ""
+    while data := f.read(block):
+        *whole, rest = (rest + data).split(_END)
+        for piece in whole:
+            if not version and (v := _VERSION.search(piece)):
+                version = v[1].decode()
+            ident, line, road = _SECTION.search(piece), _LINE.search(piece), _ROAD.search(piece)
+            if not ident or not line:
+                continue
+            xy = [f"{float(c):.6f}" for c in line[1].split()]
+            if len(xy) < 4 or len(xy) % 2:
+                continue
+            points = ", ".join(f"{lon} {lat}" for lat, lon in zip(xy[::2], xy[1::2], strict=True))
+            yield version, ident[1].decode(), road[1].decode().strip() if road else "", f"LINESTRING({points})"
+
+
+def fetch_sections() -> list[str]:
+    rows = list(parse_sections(unpacked(Nap()._get(SECTIONS))))
+    if len(rows) < 100_000:
+        raise RuntimeError(f"{SECTIONS}: only {len(rows)} sections with a line; not kept")
+    table = pd.DataFrame([r[1:] for r in rows], columns=["code", "road", "line"]).drop_duplicates("code")
+    data = gzip.compress(table.to_csv(index=False).encode(), 6)
+    name = f"sections_{rows[0][0] or 'x'}.csv.gz"
+    save_raw(data, NAME, name)
+    log.info("[%s] %s: %d sections, %.1f MB", NAME, name, len(table), len(data) / 1e6)
+    return [name]
+
+
 PARSERS = {"quantity": parse_quantity, "parking": parse_parking, "ev": parse_ev,
            "situations": parse_situations}
 
@@ -307,7 +427,8 @@ _LIMITS = {k: dt.timedelta(minutes=130 if k == "vms" else 50) for k in DATASETS}
 SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[Product("feeds", mode="poll", every=EVERY, critical=True, job="nap", args="--loop-minutes 15", hosts=("sentinel", "atena"),
-                      title="NAP road feeds: weather, wind, travel times, parking, charging, events", feeds=_LIMITS)],
+                      title="NAP road feeds: weather, wind, travel times, parking, charging, events", feeds=_LIMITS),
+              Product("sections", mode="import", chunked=False, title="NAP: lines and roads of the FCD sections")],
     aliases=[Alias("--datasets", to="only"), Alias("--loop-minutes", to="every")],
 )
 
@@ -321,12 +442,16 @@ class Nap(Poller):
                                     raw_every=raw_every, parsed=kind != "raw")
                       for key, (_code, kind, raw_every) in DATASETS.items()}
         self.session, self.auth = session, None
-        self.written: set[str] = set()       # series described by this process
+        self.written: dict[str, str | None] = {}      # series described by this process: the name they got
+        self.names: dict[str, dict[str, str]] = {}    # feed: {number or position: name}
+        self.names_due: dict[str, float] = {}
 
     def fetch(self, feed: str) -> bytes:
+        return self._get(DATASETS[feed][0])
+
+    def _get(self, code: str) -> bytes:
         self.session = self.session or get_session(retries=3)
         self.auth = self.auth or NapAuth(self.session)
-        code = DATASETS[feed][0]
         r = self.session.get(DATA_URL + code, headers=self.auth.header(), timeout=180)
         if r.status_code == 401:
             r = self.session.get(DATA_URL + code, headers=self.auth.header(force=True), timeout=180)
@@ -342,12 +467,38 @@ class Nap(Poller):
     def extra_provenance(self, feed: str) -> dict:
         return {"nap_code": DATASETS[feed][0]}
 
+    def _names(self, feed: str) -> dict[str, str]:
+        """The names of a feed's places. A table that cannot be read costs no poll: the names known stay."""
+        if feed in NAMES and time.monotonic() >= self.names_due.get(feed, 0.0):
+            code, reader = NAMES[feed]
+            wait = NAMES_RETRY
+            try:
+                found = parse_names(reader, _xml(self._get(code)))
+                if found:
+                    self.names[feed], wait = found, NAMES_EVERY
+                else:
+                    log.warning("[%s] %s: no names in %s", NAME, feed, code)
+            except Exception as e:
+                log.warning("[%s] %s: names not read: %s: %s", NAME, feed, type(e).__name__, e)
+            self.names_due[feed] = time.monotonic() + wait
+        return self.names.get(feed, {})
+
     def _meta(self, feed, spec, metas, fstate) -> None:
-        """Only series this process has not described yet (a feed has thousands, the same at every poll)."""
-        new = [series_meta(m, spec.time) for m in metas or () if m["series_id"] not in self.written]
+        """Only series this process has not described yet, or not by this name (a feed has thousands, the same
+        at every poll). Without a name none is written, so that one written before stays."""
+        names, new, called = self._names(feed), [], {}
+        for m in metas or ():
+            name = names.get(str(m.get("station"))) or names.get(_spot(m.get("lat"), m.get("lon")) or "")
+            name = name or clean_name(m.get("name"))
+            sid = m["series_id"]
+            if sid in self.written and name in (None, self.written[sid]):
+                continue
+            m = {k: v for k, v in m.items() if k != "name"} | ({"name": name} if name else {})
+            new.append(series_meta(m, spec.time))
+            called[sid] = name
         if new:
             write_series_meta(NAME, new)      # a file that would not change is not written again
-            self.written.update(m.series_id for m in new)
+            self.written.update(called)
 
 
 def series_meta(m: dict, time_source: str) -> SeriesMeta:
@@ -368,6 +519,8 @@ def series_meta(m: dict, time_source: str) -> SeriesMeta:
 
 
 def run(product: str, opts: Options) -> list[str] | None:
+    if product == "sections":
+        return ["sections"] if opts.dry_run else fetch_sections()
     keys = opts.items(list(DATASETS))
     bad = sorted(set(keys) - set(DATASETS))
     if bad:
