@@ -9,10 +9,15 @@ Times are local (CET) unless marked UTC.
 - `/latest` says the country of a place abroad. Rankings on the dashboards leave such places out; on the maps of a quantity they carry their country, and a station beyond the edge of the map no longer counts or stretches the scale. Where a station gives the mean wind and the gust at the same time, the map shows the mean.
 - To deploy: pull, `jobs restart api`, web build. Before the stations in Austria (`geosphere`) go live.
 
+## 2026-12-22: Weather stations in southern Austria, live and since 2021 (code)
+
+- New source `geosphere`: 51 stations of GeoSphere Austria, every 10 minutes, with the provider's checked archive in the same series (D-131). The smallest plausible air pressure is now 600 hPa (Sonnblick, 3109 m, has about 690).
+- To deploy: pull, then `jobs restart registry`, `loader` and `api`, and a web build for the name of the source; the supervisor starts the loop `geosphere` and the download queue `noauth:geosphere` (do not start them by hand). After the first load `jobs restart registry` once more. The queue brings about 113 million values (71 months, about 230 MB of Parquet) in an hour or more.
+
 ## 2026-12-22: Plan 21 begun: a level that changes at once is an alert, D-130 (code)
 
 - At 13:45 ELES's report put most of its series at or near zero and left them there (Slovenia's consumption from 1,849 to 347 MW). No rule saw it. New rule kind `jump`: a warning for each consumption series of ELES, and one alarm for the source when four or more series jump within an hour.
-- To deploy: pull, web build, `rules sync`, `jobs restart rules`.
+- Deployed on sentinel at 15:29 (1b79b43): pull, web build, `rules sync`, `jobs restart rules`.
 
 ## 2026-12-22: The Italian gauges in the web application (code)
 
