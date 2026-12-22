@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The value before the newest is never a hidden one (code)
+
+- `prev_value` of the API ignored the flag: for the buoy Vida it still gave 65.35 °C and 409 % humidity. The loader now keeps the last value that is not hidden. No page, rule or alert uses the field.
+- To deploy: pull, `jobs restart loader`. Rows of running series correct themselves; 9 rows of series that ended or pause stay as they are.
+
 ## 2026-12-22: Kredarica: the real hut, with snow, sun and what is usual, D-149 (code)
 
 - The scene of `/dashboards/kredarica` is a photograph of the hut (Bojan Marušič, CC0) in which the snow stands as deep as measured, on the ground, the mountain and the roof. Snowfall, clouds, sun and thaw follow the measurements of the day and blend from one day to the next.

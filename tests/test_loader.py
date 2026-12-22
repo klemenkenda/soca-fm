@@ -205,6 +205,29 @@ def test_a_new_version_of_a_file_changes_only_what_differs(store):
     assert loader.exact_counts("goriva") == 1 and q(store, "SELECT n_obs, last_ts FROM series") == [(3, at(20))]
 
 
+def test_a_hidden_value_is_not_the_one_before_the_newest(store):
+    from soca_fm.store import loader
+
+    key, latest = "goriva:1:95", "SELECT ts, value, flag, prev_ts, prev_value FROM series_latest"
+
+    def load(name, *rows):
+        loader.load_file(write("goriva", name, frame([(key, *r) for r in rows])), "goriva")
+        return q(store, latest)[0]
+
+    assert load("a", (0, 1.0), (10, 2.0), (20, 60.0)) == (at(20), 60.0, 0, at(10), 2.0)
+    # the sensor goes on failing, and what it said is flagged afterwards, the newest and the ones before it
+    assert load("b", (30, 65.0), (40, 62.0)) == (at(40), 62.0, 0, at(30), 65.0)
+    assert load("b", (20, 60.0, "invalid"), (30, 65.0, "invalid"), (40, 62.0, "invalid")) == (at(40), 62.0, 4, at(10), 2.0)
+    assert load("c", (50, 61.0, "invalid")) == (at(50), 61.0, 4, at(10), 2.0)
+    assert load("d", (60, 3.0)) == (at(60), 3.0, 0, at(10), 2.0)                      # repaired
+    assert load("e", (70, 4.0)) == (at(70), 4.0, 0, at(60), 3.0)
+    # two values of one file, the older one hidden; and a series that never had a good one
+    assert load("f", (80, 99.0, "invalid"), (90, 5.0)) == (at(90), 5.0, 0, at(70), 4.0)
+    key = "goriva:2:95"
+    latest += " JOIN series USING (series_id) WHERE key = 'goriva:2:95'"
+    assert load("g", (0, 98.0, "invalid"), (10, 99.0, "invalid")) == (at(10), 99.0, 4, None, None)
+
+
 def test_the_latest_file_wins_and_a_file_found_late_only_fills(store):
     from soca_fm.store import loader
 
