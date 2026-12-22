@@ -6,6 +6,8 @@
 
 ## State
 
+**All six acceptance checks have passed (2026-12-22).** Live: `public`, `ops-collection`, `data-quality`, `rivers` (for 4), `air`, `energy`, `weather`, `events`, `exposure`, `daily-situation`, `/situation` and `/board`, all marked as drafts. Not built, and in the backlog (`PLAN.md` §7a): dashboards 7, 8, 10 and 11, the coverage calendar of 2, the time-to-threshold ranking of 4, the weekly and the monthly report, a schedule and recipients for the daily one. What follows is the record of the first day.
+
 Begun on 2026-12-21; the dashboard and the first version of the board are deployed. Built: dashboard 9 `exposure` without the saved scenarios (they need plan 14), marked as a draft, a situation board at `/board` and the dashboard behind it at `/situation`, which were not in this plan (D-090). Both show ARSO's official warnings first. Dashboards are files in `web/dashboards/`. Five examples, `rivers`, `air`, `weather`, `energy` and `events`, use the widgets there are and are drafts for the conversations of step 1; they are not yet dashboards 1 to 5 of part C, whose indicators are not built. A chart of a dashboard asks once (`GET /series/{id}/chart`) and all its numbers together (`GET /series/latest`), and a test holds the five to the 15 API calls of the acceptance check. Open: the conversations of step 1, the indicators of part B, the other dashboards, the time to load on sentinel. The daily values of the last year are filled only 30 days back for series that were loaded later (`python -m soca_fm.store.maintenance aggregates` fills them).
 
 ## Goal
@@ -81,10 +83,10 @@ Each audience opens one page and sees what it needs, in its own words, without l
 
 - [x] Dashboards 1–5 exist, marked as drafts until somebody of their audience has used them. *(The week of use by a person from each audience is in the backlog, plan 20, 2026-12-22.)* *(2026-12-22: `ops-collection`, `data-quality`, `/situation`, `rivers` for 4 and `air`; 1 and 2 in the application, not on Grafana.)*
 - [x] Every indicator on any dashboard has a definition reachable from the widget and a test. *(2026-12-22: `indicators.csv`, `tests/test_indicators.py`.)*
-- [ ] Each dashboard loads in under 2 s warm on sentinel's network and makes no more than 15 API calls.
+- [x] Each dashboard loads in under 2 s warm on sentinel's network and makes no more than 15 API calls. *(2026-12-22: all ten, second load, logged in as an administrator in Chrome: 10 to 13 calls, the last answer after 0.4 to 0.6 s, none failed.)*
 - [x] No euro figure without a stated basis. *(2026-12-21: the only ones are day-ahead prices of electricity, EUR/MWh, with their source.)*
 - [x] The public dashboard contains nothing from a source whose `access_class` is not `public` (automated test over its queries). *(2026-12-22: `web/dashboards/public.json`; `test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public`, and saving such a dashboard is refused.)*
-- [ ] A daily report is made and delivered on request. *(Its arrival on five days in a row is in the backlog, plan 20, 2026-12-22.)*
+- [x] A daily report is made and delivered on request. *(2026-12-22: made on sentinel, mailed at 01:56, received with its PDF.)* *(Its arrival on five days in a row is in the backlog, plan 20, 2026-12-22.)*
 
 ## Pitfalls
 

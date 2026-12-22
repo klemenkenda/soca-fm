@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 16, load times measured and the first daily report mailed (deployed)
+
+- `reports/browser.py` (#208) on sentinel since 01:45, with `websockets` 17.4 in its `.venv`. A report made there is whole: six pages, all nine widgets. One was mailed on request at 01:56 and received.
+- All ten dashboards, logged in as an administrator, second load in Chrome: 10 to 13 API calls, the last answer after 0.4 to 0.6 s, none failed. With these two all six checks of plan 16 have passed. What the plan names and nobody has built is in the backlog (`PLAN.md` §7a).
+
 ## 2026-12-22 02:09: Deployed, radioactivity as a group of its own on the map
 
 sentinel at `027955c` (#209): web built, API restarted. Checked: 73 stations under Radioactivity for a logged-in admin, none for a visitor; the chart of Iskrba and the list beside it end at the same value and time.
