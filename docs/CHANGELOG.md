@@ -10,6 +10,13 @@ Times are local (CET) unless marked UTC.
 - The supervisor ends the process of a download that was taken out of the code. Before, it went on, also one that only waited in a queue.
 - To deploy: a pull; the supervisor reloads itself, ends the process that has waited for ARSO's gate since 21 December and starts the job. The first run takes about a day, since a page waits for each station and year of the weather archive.
 
+## 2026-12-22: Lakes are easier to find (code)
+
+- The type `water_body` is called "Lake or pond" / "Jezero ali ribnik"; it was "Water body" / "Vodno telo", which nobody took for lakes.
+- Lakes are on from the start on the map of objects, once also for those who had chosen their layers before (not where everything was off). They have a colour of their own, turquoise, and lie flat from afar; nearer they are filled in their outline.
+- A search for an object gives first those called just so, and among equals those with a place: "Bohinjsko jezero" had a traffic counter without a place first and the lake sixth. New in the API: `GET /entities?q=…&order=match`; without `order` nothing changes.
+- To deploy: pull, web build, `jobs restart api`; the new name comes with the next run of `registry` (every 30 minutes).
+
 ## 2026-12-22: Air quality of EEA: the time label of the hourly series, D-140 (code)
 
 - EEA's hours are in UTC+1 and were read as UTC, so a value carries the end of its hour, not the start. The hourly series of `eea_aq` now say `period_end`; no value and no time is moved. Until now days above a limit and the history of the air forecasts counted these hours one hour late.
