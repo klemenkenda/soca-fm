@@ -156,14 +156,19 @@ def sync(conn: psycopg.Connection[Any], mods: dict[str, Any] | None = None) -> i
 
 def ensure(conn: psycopg.Connection[Any], name: str) -> int:
     """The id of a source, made with its name alone when no ingest module describes it
-    (a folder under data/raw that nothing in the code writes any more)."""
-    row = conn.execute("SELECT source_id FROM source WHERE name = %s", [name]).fetchone()
-    if row:
-        return int(row[0])
-    row = conn.execute(
-        "INSERT INTO source (name, title, domain, access_class, meta) VALUES (%s, %s, 'other', %s, %s::jsonb) "
-        "RETURNING source_id",
-        [name, name, access_class(name), json.dumps({"access_reason": "no ingest module of this name"})],
-    ).fetchone()
+    (a folder under data/raw that nothing in the code writes any more).
+
+    Another process may be making the same row (the loader and the registry both meet a new source):
+    the insert then waits for it and does nothing, and the row is read again."""
+    find = "SELECT source_id FROM source WHERE name = %s"
+    row = conn.execute(find, [name]).fetchone()
+    if row is None:
+        row = conn.execute(
+            "INSERT INTO source (name, title, domain, access_class, meta) VALUES (%s, %s, 'other', %s, %s::jsonb) "
+            "ON CONFLICT (name) DO NOTHING RETURNING source_id",
+            [name, name, access_class(name), json.dumps({"access_reason": "no ingest module of this name"})],
+        ).fetchone()
+    if row is None:
+        row = conn.execute(find, [name]).fetchone()
     assert row is not None
     return int(row[0])
