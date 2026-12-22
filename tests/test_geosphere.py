@@ -138,6 +138,25 @@ def test_the_first_poll_fills_the_month_and_the_next_asks_only_for_what_is_new(a
     assert p.since("live") == pd.Timestamp("2027-02-01", tz="UTC")
 
 
+def test_a_server_that_hangs_holds_a_poll_for_two_minutes_at_most(monkeypatch):
+    seen = []
+
+    class Answer:
+        raise_for_status = staticmethod(lambda: None)
+        json = staticmethod(dict)
+
+    monkeypatch.setattr(geosphere, "fetch", lambda session, url, **kw: seen.append((session, kw)) or Answer())
+    p, now = Fake(), pd.Timestamp("2026-12-22 14:20", tz="UTC")
+    p.session = None  # a real one, which is asked for nothing
+    for start in (now - pd.Timedelta(hours=1), now - pd.Timedelta(days=9)):  # a usual poll, one after an outage
+        monkeypatch.setattr(p, "since", lambda feed, start=start: start)
+        p.fetch("live")
+    assert [kw["timeout"] for _, kw in seen] == [45, 180] and seen[0][1]["attempts"] == 2
+    assert seen[0][0].get_adapter(geosphere.API).max_retries.total == 0
+    geosphere.ask(None, None, geosphere.ARCHIVE, list(geosphere.STATIONS)[:1], now, now)
+    assert seen[-1][1]["timeout"] == 180
+
+
 def test_the_history_is_fetched_once(asked):
     opts = default_options(geosphere.SPEC, today=TODAY, start=dt.date(2026, 10, 1), end=dt.date(2026, 10, 31))
     assert geosphere.run("history", opts) == ["history_202610"]
