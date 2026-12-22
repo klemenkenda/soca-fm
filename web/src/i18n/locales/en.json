@@ -1300,6 +1300,7 @@
     "seriousOnly": "only with dead or badly injured",
     "cutNoEnd": "end not known",
     "cutsMore": "and {{n}} more",
+    "cutsHidden": "Power cuts are shown only to signed-in people with access to them. That nothing is drawn does not mean that there are no cuts.",
     "cutsMissing": "Cuts that last or are announced, from Elektro Maribor, Gorenjska and Primorska. The areas of Elektro Ljubljana and Elektro Celje are missing: an empty map there does not mean that there are no cuts.",
     "policeUntil": "Police accidents from {{from}} to {{to}}: the police publish them months later.",
     "eventsUnplaced": "{{n}} of them have no place and are not on the map.",

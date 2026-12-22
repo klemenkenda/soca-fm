@@ -1348,6 +1348,7 @@
     "seriousOnly": "samo z mrtvimi ali hudo poškodovanimi",
     "cutNoEnd": "konec ni znan",
     "cutsMore": "in še {{n}}",
+    "cutsHidden": "Izklope vidijo samo prijavljeni z dostopom do njih. Če ni nič narisano, to ne pomeni, da izklopov ni.",
     "cutsMissing": "Izklopi, ki trajajo ali so napovedani, pri podjetjih Elektro Maribor, Gorenjska in Primorska. Območji Elektra Ljubljana in Elektra Celje manjkata: prazen zemljevid tam ne pomeni, da izklopov ni.",
     "policeUntil": "Policijski podatki o nesrečah od {{from}} do {{to}}: policija jih objavi z nekajmesečnim zamikom.",
     "eventsUnplaced": "Brez kraja jih je {{n}}; teh na zemljevidu ni.",

@@ -506,7 +506,9 @@ export function MapPage() {
     for (const c of summary.data?.cells ?? []) by.set(groupOf(c.type), (by.get(groupOf(c.type)) ?? 0) + c.n);
     return by;
   }, [summary.data, groupOf]);
-  const cuts = usePowerCuts(!long);
+  // without access there is no answer to count: a 0 would read as "no cuts"
+  const mayCuts = sources.data?.items.some((s) => s.name === 'power_cuts') ?? false;
+  const cuts = usePowerCuts(!long && mayCuts);
   const unplacedCuts = cuts.data?.filter((e) => e.lon == null).length ?? 0;
   const cutLine = (e: EventItem) => {
     const a = e.attrs as { station?: string; places?: string[]; town?: string; reason?: string; distributor?: string };
@@ -573,7 +575,7 @@ export function MapPage() {
   const cellDeg = (long ? densityData.find(Boolean)?.cell_deg : summary.data?.cell_deg) ?? 0.05;
   /** What is known of a layer's number: of a long period only once the layer is on. */
   const totalOf = (g: string) =>
-    long ? densityData.find((d) => d?.type === g)?.n : g === 'power_cut' ? (cuts.data?.length ?? 0) : (eventTotals.get(g) ?? 0);
+    g === 'power_cut' && !mayCuts ? undefined : long ? densityData.find((d) => d?.type === g)?.n : g === 'power_cut' ? cuts.data?.length : (eventTotals.get(g) ?? 0);
   const police = long ? densityData.find((d) => d?.type === 'traffic_accident') : undefined;
   const picture = useMemo(
     () =>
@@ -930,7 +932,7 @@ export function MapPage() {
                 {g === 'earthquake' && heat.has(g) && <QuakeLegend />}
                 {g === 'power_cut' && heat.has(g) && (
                   <p className={css.hint}>
-                    {t('map.cutsMissing')}
+                    {t(mayCuts ? 'map.cutsMissing' : 'map.cutsHidden')}
                     {unplacedCuts > 0 && ` ${t('map.eventsUnplaced', { n: formatNumber(unplacedCuts, lang) })}`}
                   </p>
                 )}
