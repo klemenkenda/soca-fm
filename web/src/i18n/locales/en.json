@@ -832,6 +832,7 @@
       "arso_hydro": "Rivers and groundwater (ARSO)",
       "cmems": "Adriatic Sea (Copernicus)",
       "nib_buoy": "Buoy Vida (NIB)",
+      "pc_fvg": "Rivers and sea across the border (Friuli)",
       "arso_meteo": "Weather stations (ARSO)",
       "eobs": "Daily weather grid (E-OBS)",
       "lightning": "Lightning (EUMETSAT)",

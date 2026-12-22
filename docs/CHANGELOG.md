@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Rivers and sea across the Italian border (code)
+
+- New source `pc_fvg`: gauges of Friuli Venezia Giulia's civil protection, among them the Soča below the border, every 15 minutes (D-128). New quantity `sea_level_igm`.
+- To deploy: pull, then `jobs restart registry`, `loader` and `api`, and a web build for the name of the source; the supervisor starts the new loop `pc_fvg` (do not start it by hand).
+
 ## 2026-12-22: Operations: how much works, and shorter counts (code)
 
 - Every group of the overview says how many of its parts work. Tiles of sources have the colour of their field. Counts in the data flow and the loader are written 1.94M, the exact number in the title; the delay of the loader is given in minutes from two minutes on.
