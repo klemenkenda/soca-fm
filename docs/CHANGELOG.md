@@ -66,6 +66,17 @@ sentinel at the merge of #217 (with #173): web built, `scenarios` restarted. Cel
 - ARSO's pages of the wells are asked between 06:40 and 08:10 UTC, after the wells that report once a day.
 - To deploy: put `groundwater_mix.npz` into `data/forecast`, pull, `jobs restart forecast`, build the web. No migration, no new library.
 
+## 2026-12-22: Operations, ARSO's way through atena watched (code)
+
+- Asked by the owner after a look at the operations pages: ARSO was the trouble.
+  - ARSO does not answer sentinel directly; everything goes through the ssh tunnel to atena, which failed five times on 21 Dec.
+  - The pull of missed polls took the same polls of 21 Dec every half hour and merged the day again.
+  - The Live page showed atena's arso_live as late for feeds sentinel has.
+- The operations alerts now show the tunnel down (critical), ARSO not answering sentinel directly and ARSO paused (warnings). The tunnel is tried three times. The pull remembers what it took. atena standing in is judged by the feeds it covers (D-123).
+- The menu's number beside Alerts counted hazards only, while the status page shows operators the rules' alerts on sensors and sources too (71 and 3 against 1). Operators now see those in the menu as a badge of their own.
+- The cause of the tunnel failures: sentinel's key has a passphrase, so ssh depends on the agent. `SOCA_FM_ATENA_KEY` lets a key of its own, without passphrase, be used for ssh to atena.
+- To deploy: pull, `npm run build` in `web`, `jobs restart api`, `jobs restart arso_live` between two polls. Then the key (D-123).
+
 ## 2026-12-22: Plan 11, citizen sensors live (code)
 
 - Asked by the owner: the citizen sensors were a day behind. `sensor_community live`, a new loop `sensor_community_live` on sentinel, asks Sensor.Community's live API for Slovenia every 5 minutes (about 2 kB, only the last 5 minutes). Same series as the archive, 15-minute means; the archive's day replaces them the day after (D-120).

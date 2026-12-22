@@ -623,6 +623,7 @@
       "runsSummary_one": "The last run; {{bad}} with errors",
       "runsSummary_other": "The last {{count}} runs; {{bad}} with errors",
       "run": "{{time}}: {{rows}} rows, {{errors}} errors",
+      "covers": "standing in for sentinel with {{feeds}}; sentinel has the others",
       "feedsOk_one": "its feed on time",
       "feedsOk_other": "all {{count}} feeds on time"
     },
@@ -1875,6 +1876,10 @@
         "how": "An estimate: the 2021 census per square kilometre, spread over the homes there by floor area."
       }
     }
+  },
+  "faults": {
+    "count_one": "{{count}} alert on sensors or sources (operators)",
+    "count_other": "{{count}} alerts on sensors and sources (operators)"
   },
   "official": {
     "title": "Official warnings of ARSO",

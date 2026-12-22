@@ -656,6 +656,7 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | `SOCA_FM_ROLE` | `sentinel` (default) or `atena` |
 | `SOCA_FM_DATA_DIR` | Data folder, default `data` in the repository |
 | `SOCA_FM_ATENA_HOST` | `user@host` of the second machine, for the ARSO tunnel, the pull of missed polls and the off-site backup. No default: empty or unset turns all three off |
+| `SOCA_FM_ATENA_KEY` | A key without passphrase, used only for ssh to the second machine (`-i`, no agent). Empty: ssh's own keys. A key with a passphrase in the agent fails now and then on Windows: ssh waits at a prompt nobody sees (D-123) |
 | `SOCA_FM_SITE_URL` | Address of the public site. No default: without it atena does not watch sentinel and mails carry no link |
 | `SOCA_FM_REQUIRE_SECOND_FACTOR` | `1`: an `operator` or `admin` is an `analyst` until a second factor is set up and given (§3.10). Empty: only those who set one up are asked |
 | `SOCA_FM_BACKUP_DIR` | Target of the daily backup (3.3.1) |

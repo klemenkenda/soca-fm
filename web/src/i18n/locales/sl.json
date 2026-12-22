@@ -645,6 +645,7 @@
       "runsSummary_few": "Zadnji {{count}} zagoni; {{bad}} z napakami",
       "runsSummary_other": "Zadnjih {{count}} zagonov; {{bad}} z napakami",
       "run": "{{time}}: {{rows}} vrstic, {{errors}} napak",
+      "covers": "namesto sentinela zbira {{feeds}}; ostale ima sentinel",
       "feedsOk_one": "vir podatkov pravočasen",
       "feedsOk_two": "oba vira podatkov pravočasna",
       "feedsOk_few": "vsi {{count}} viri podatkov pravočasni",
@@ -1945,6 +1946,12 @@
         "how": "Ocena: popis 2021 po kvadratnih kilometrih, razdeljen na stanovanja po površini."
       }
     }
+  },
+  "faults": {
+    "count_one": "{{count}} opozorilo na senzorjih ali virih (operaterji)",
+    "count_two": "{{count}} opozorili na senzorjih in virih (operaterji)",
+    "count_few": "{{count}} opozorila na senzorjih in virih (operaterji)",
+    "count_other": "{{count}} opozoril na senzorjih in virih (operaterji)"
   },
   "official": {
     "title": "Uradna opozorila ARSO",

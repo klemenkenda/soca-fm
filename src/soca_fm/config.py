@@ -84,6 +84,7 @@ class Settings:
     site_url: str  # the public site; empty: what needs it is off
     peer_host: str  # user@host of the other machine, for ssh; empty: no fallback, no off-site copy
     ssh_program: str
+    peer_key: str  # a key without passphrase for ssh to the other machine; empty: ssh's own keys and agent
     backup_dir: str  # where jobs.backup copies to; empty: no backup (reported as a failure)
     alert_to: str = dataclasses.field(repr=False, default="")
     smtp_host: str = ""
@@ -108,6 +109,7 @@ def _read() -> Settings:
         site_url=value("SOCA_FM_SITE_URL").rstrip("/"),
         peer_host=value("SOCA_FM_ATENA_HOST"),
         ssh_program=value("SOCA_FM_SSH", "ssh"),
+        peer_key=value("SOCA_FM_ATENA_KEY"),
         backup_dir=value("SOCA_FM_BACKUP_DIR"),
         alert_to=value("SOCA_FM_ALERT_TO"),
         smtp_host=value("SOCA_FM_SMTP"),

@@ -289,11 +289,14 @@ function TroubleCount() {
 
 /** Beside "Alerts" in the menu: how many official warnings there are, how many
  * alerts are open (both red when one is an alarm), how many the forecasts expect and how
- * many incidents the last day had. Where the menu is only icons there is room for one number, their sum. */
+ * many incidents the last day had; for operators also the rules' alerts on sensors and sources,
+ * as the status page counts them. Where the menu is only icons there is room for one number, their sum. */
 function AlertCount({ mini }: { mini: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const open = useAlerts(['hazard'], lang).data?.items ?? [];
+  const operator = hasRole(useMe().data, 'operator');
+  const faults = useAlerts(['data', 'system'], lang, operator).data?.items ?? [];
   const expected = useExpected(lang).data?.items.length ?? 0;
   const incidents = useIncidents().items.length;
   const official = useOfficial().groups;
@@ -302,6 +305,7 @@ function AlertCount({ mini }: { mini: boolean }) {
     { of: 'open', n: open.length, text: t('alerts.count', { count: open.length, n: open.length }) },
     { of: 'expected', n: expected, text: t('expected.count', { count: expected }) },
     { of: 'incidents', n: incidents, text: t('incidents.count', { count: incidents }) },
+    { of: 'faults', n: operator ? faults.length : 0, text: t('faults.count', { count: faults.length }) },
   ].filter((c) => c.n > 0);
   if (counts.length === 0) return null;
   const short = (n: number) => (n > 99 ? '99+' : n);

@@ -1930,6 +1930,27 @@ The owner: 5 seconds for the whole country beside 30 seconds for one town "is ju
 
 **Decision.** One municipality under 30 s, the whole country under 2 minutes, which is also what the page tells the user. Measured on sentinel with the 100-year flood zone: Celje 2.3 s, the country 85 s. Results for the country are not computed in advance.
 
+## D-123: How sentinel reaches ARSO is watched, and ssh to atena has a key of its own (2026-12-22)
+
+ARSO does not answer sentinel directly (a firewall, it seems), so every ARSO request goes through an ssh
+tunnel to atena. On 21 December atena logged 33 logins from sentinel cut off midway, and five weather polls
+were lost. sentinel's key has a passphrase. When the Windows ssh-agent cannot give it, ssh waits at a prompt
+nobody sees, BatchMode or not. After 30 s the tunnel gives up and kills it.
+
+**Decision.**
+- **Seen by the operators** (`supervisor.arso_route`, on the alerts of the operations pages): the tunnel is
+  down (critical, until it opens again); ARSO does not answer sentinel directly (warning, while requests go
+  through atena); requests to ARSO are paused (warning). `_arso_net` records when the tunnel last opened and
+  failed, and when the direct way last failed.
+- **A tunnel is tried three times** (after 5 and 20 s) before a poll is given up.
+- **`SOCA_FM_ATENA_KEY`**: a key without passphrase, used only for ssh to atena (the tunnel, the pull of
+  missed polls, the off-site backup), with `IdentitiesOnly` and no agent. On atena it is limited to
+  sentinel's address and to no pty and no forwarding of agents or X11.
+- **The pull of missed polls remembers what it took** (`backup.json` `taken`). A poll merged into a day table
+  can vanish from it when sentinel's own poll of the same instants wins; it then looked missing again, and was
+  taken every half hour. ARSO's seven days (`aq`) only fill, so no poll of it is a hole.
+- **atena standing in with some feeds** is judged on the Live page by those feeds alone (`covers`).
+
 ## D-124: A forecast that does worse than naive is flagged and warns of nothing (2026-12-22)
 
 Plan 13, step 14; `forecast/serve.py` (`worse_than_reference`), `rules/engine.py`. The owner asked for it and closed plan 13 with it.
