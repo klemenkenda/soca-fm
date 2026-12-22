@@ -313,6 +313,70 @@ test('the dashboards are cards, each with a picture of itself that nobody can cl
   await expect(page.getByText('Far below')).toBeVisible();
 });
 
+for (const motion of ['no-preference', 'reduce'] as const)
+  test(`the water of the lake is drawn at the level of the day that is named, motion: ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await serveApi(page, fromFile(board(answers(ANALYST)), 'lake-cerknica'));
+    await page.goto('/dashboards/lake-cerknica');
+    const lake = page.locator('section[data-type="lake"]').first();
+    await lake.locator('canvas').waitFor();
+    // in one frame: the level in words, and the share of the floor that is painted as water
+    const watch = (ms: number) =>
+      lake.evaluate(
+        (el, time) =>
+          new Promise<[number, number][]>((done) => {
+            const seen: [number, number][] = [];
+            const start = performance.now();
+            const look = () => {
+              const c = el.querySelector('canvas')!;
+              const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+              let [floor, water] = [0, 0];
+              for (let i = 0; i < px.length; i += 16) if (px[i + 3]! > 200) {
+                floor++;
+                if (px[i + 2]! > px[i]! + 25) water++;
+              }
+              const level = /level (\d+) cm/.exec(el.querySelector('[role="slider"]')!.getAttribute('aria-valuetext')!);
+              if (level && floor) seen.push([Number(level[1]), water / floor]);
+              if (performance.now() - start < time) requestAnimationFrame(look);
+              else done(seen);
+            };
+            requestAnimationFrame(look);
+          }),
+        ms,
+      );
+    const agree = (seen: [number, number][], what: string) => {
+      expect(seen.length, what).toBeGreaterThan(0);
+      for (const [level, water] of seen) {
+        const said = `${what}: ${level} cm, ${Math.round(water * 100)} % water`;
+        if (level > 400) expect(water, said).toBeGreaterThan(0.85);
+        if (level < 200) expect(water, said).toBeLessThan(0.25);
+      }
+    };
+    await expect.poll(async () => (await watch(0))[0]?.[1] ?? 0).toBeGreaterThan(0.3); // the floor has loaded
+    for (const speed of ['week/s', 'month/s', '4 months/s']) {
+      await lake.getByText(speed, { exact: true }).click();
+      await lake.getByRole('button', { name: 'Play' }).click();
+      const seen = await watch(speed === '4 months/s' ? 3000 : 1200);
+      agree(seen, `play, ${speed}`);
+      if (speed === '4 months/s') expect(Math.max(...seen.map((s) => s[0])) - Math.min(...seen.map((s) => s[0]))).toBeGreaterThan(200);
+      if (speed === 'month/s') {
+        await lake.getByRole('button', { name: /Highest water/ }).click(); // a jump in the middle of play
+        await page.waitForTimeout(900);
+        agree(await watch(0), 'a jump during play');
+      } else await lake.getByRole('button', { name: 'Pause' }).click();
+    }
+    const slider = (await lake.getByRole('slider').boundingBox())!;
+    await page.mouse.move(slider.x + slider.width * 0.2, slider.y + slider.height / 2);
+    await page.mouse.down();
+    for (let k = 0; k < 40; k++) await page.mouse.move(slider.x + slider.width * (0.2 + (k % 20) * 0.02), slider.y + slider.height / 2);
+    for (const at of [0.3, 0.32, 0.34, 0.35, 0.37]) {
+      await page.mouse.move(slider.x + slider.width * at, slider.y + slider.height / 2);
+      await page.waitForTimeout(700); // still held: it has to come to rest at every day
+      agree(await watch(0), 'dragged');
+    }
+    await page.mouse.up();
+  });
+
 for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));

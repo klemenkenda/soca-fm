@@ -1,5 +1,5 @@
 // The lake itself: its floor as it lies between the hills, filling and emptying with the slider below it.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Attribution } from '../../components/Attribution';
@@ -33,11 +33,12 @@ function useStill() {
   return still;
 }
 
-/** The floor on a canvas. A jump to another day is a rise or fall of half a second, unless motion is not wanted. */
+/** The floor on a canvas. A jump to another day is a short rise or fall; in play every day is drawn as it is. */
 function Water3D({ lake, moment, width, height, narrow, still }: { lake: Lake; moment: Moment; width: number; height: number; narrow: boolean; still: boolean }) {
   const floor = useFloor();
   const ref = useRef<HTMLCanvasElement>(null);
   const shown = useRef<number | null>(null);
+  const end = useRef(0);
   const dense = Math.min(1.5, window.devicePixelRatio || 1);
   const [w, h] = [Math.round(width * dense), Math.round(height * dense)];
   const view = useMemo(
@@ -49,25 +50,42 @@ function Water3D({ lake, moment, width, height, narrow, still }: { lake: Lake; m
   );
   const points = useMemo(() => (floor && w > 0 ? cast(floor, view) : null), [floor, view, w]);
   const { level, between } = moment;
-  useEffect(() => {
+  // Drawn with the words of the same day, before the browser shows either. Where the water moves, one movement goes on
+  // from day to day: a new day only gives it a new end. (One that began anew with every day would never leave its start.)
+  const draw = useRef<(v: number | null) => void>(() => {});
+  const frame = useRef(0);
+  useLayoutEffect(() => {
     const ctx = ref.current?.getContext('2d');
     if (!ctx || !points) return;
-    const from = shown.current;
-    const draw = (v: number | null) => {
+    draw.current = (v) => {
       shown.current = v;
       paint(ctx, points, waterOf(lake, v, v === level ? between : null));
     };
-    if (still || from === null || level === null || Math.abs(from - level) < 12) return draw(level);
-    let frame = 0;
-    const start = performance.now();
+    const from = shown.current;
+    if (still || from === null || level === null || (!frame.current && Math.abs(from - level) < 12)) {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      return draw.current(level);
+    }
+    end.current = level;
+    if (frame.current) return;
+    let last = performance.now();
     const step = (now: number) => {
-      const f = Math.min(1, (now - start) / 550);
-      draw(f < 1 ? from + (level - from) * (1 - (1 - f) ** 3) : level);
-      if (f < 1) frame = requestAnimationFrame(step);
+      const v = end.current + (shown.current! - end.current) * Math.exp(-Math.max(0, now - last) / 110);
+      last = now;
+      const there = Math.abs(v - end.current) < 1;
+      frame.current = there ? 0 : requestAnimationFrame(step);
+      draw.current(there ? end.current : v);
     };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
+    frame.current = requestAnimationFrame(step);
   }, [points, lake, level, between, still]);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+    },
+    [],
+  );
   return <canvas ref={ref} width={w} height={h} className={css.floor} aria-hidden="true" />;
 }
 
@@ -181,7 +199,7 @@ export function Scene({ lake }: { lake: Lake }) {
           <div className={css.scene} data-narrow={narrow || undefined}>
             <div className={css.picture} style={{ height }}>
               <Land part="behind" />
-              <Water3D lake={lake} moment={m} width={width} height={height} narrow={narrow} still={still} />
+              <Water3D lake={lake} moment={m} width={width} height={height} narrow={narrow} still={still || playing} />
               <Land part="before" />
               {m.level === null && <p className={css.unknown}>{t('lake.noLevel')}</p>}
             </div>

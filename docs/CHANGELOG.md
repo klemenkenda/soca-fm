@@ -12,6 +12,10 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-22: Lake Cerknica, corrections after a look at the live pages (code)
 
 - The panel of the map names the Copernicus Sentinel data, as their licence asks. The largest extent is dashed also when the lake is chosen, as the text says. The whole lake is in view beside the panel. The lake's page has paragraphs, details behind "More", and the names of its series in both languages.
+
+## 2026-12-22: Lake Cerknica: the water follows the day in play (code)
+
+- In play, and while the slider was dragged quickly, the water stood still while the day, level and area went on. It was seen on the live page and not in the tests, which ran with less motion. Now every day of play is drawn as it is, and a browser test compares the drawn water with the level named, with and without motion.
 - To deploy: pull, web build.
 
 ## 2026-12-22: Power cuts of three distributors, D-145 (code)
