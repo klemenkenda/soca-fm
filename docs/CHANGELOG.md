@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Lake Cerknica, corrections after a look at the live pages (code)
+
+- The panel of the map names the Copernicus Sentinel data, as their licence asks. The largest extent is dashed also when the lake is chosen, as the text says. The whole lake is in view beside the panel. The lake's page has paragraphs, details behind "More", and the names of its series in both languages.
+- To deploy: pull, web build.
+
 ## 2026-12-22: The water of Lake Cerknica on the map of objects (code)
 
 - The lake chosen on the map of objects: the water at today's level is filled, the largest extent is a dashed edge. Below 250 cm no outline, and the page says why. Tiles of entities have a new property `changes`.

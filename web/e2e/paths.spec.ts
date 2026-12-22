@@ -1027,6 +1027,7 @@ test('the map draws the water of a lake that comes and goes, and none where it i
   const drawer = page.getByRole('complementary', { name: 'The chosen object' });
   await expect(drawer).toContainText('About 13.9 km² (between 11.1 km² and 15.3 km²)');
   await expect(drawer).toContainText('not measured');
+  await expect(drawer).toContainText('contains modified Copernicus Sentinel data'); // the licence asks for it
   const drawn = page.locator('.leaflet-water-today-pane path');
   await expect(drawn).toHaveCount(1);
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/lake.png' });

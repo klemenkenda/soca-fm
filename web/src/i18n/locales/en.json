@@ -457,6 +457,13 @@
     "drawn": "Filled: the water at this level, calculated too, so its edge may be off by tens of metres or more. Like the area, it is probably too small. Dashed: the largest extent seen from space.",
     "notDrawn": "Dashed: the largest extent seen from space. Below {{from}} cm the lake is scattered water, and where it lies is too uncertain to draw.",
     "onlyLargest": "Dashed: the largest extent seen from space, not the water that is there now.",
+    "more": "More about the calculation",
+    "credit": "Outline: contains modified Copernicus Sentinel data 2018–2026.",
+    "series": {
+      "area": "Area of the lake, calculated from the level",
+      "area_low": "Area of the lake, lower end of the range",
+      "area_high": "Area of the lake, upper end of the range"
+    },
     "gap": "There is no area from January 2025 to 16 November 2026, because ARSO has not published those levels, nor for days above {{top}} cm.",
     "largest": "Largest extent",
     "largestBy": "{{area}} seen from space (contains modified Copernicus Sentinel data 2018–2026)"
