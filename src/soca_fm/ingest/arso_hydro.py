@@ -386,12 +386,15 @@ SPEC = Connector(
     products=[Product("archive", mode="backfill"),                    # one file per station, whole history
               Product("recent", mode="periodic"),                     # one file per station and run day
               # the hourly record of every well that has such a page, before its 30 days are over (D-118)
-              Product("wells", mode="periodic", every=dt.timedelta(days=1), job="arso_wells", args="--mode wells",
+              Product("wells", mode="periodic", every=dt.timedelta(minutes=30), job="arso_wells",
+                      # half of the wells report once a day, at 06 UTC, and the forecast is made at 08:20 (D-121)
+                      args="--mode wells --between 06:40-08:10",
                       title="ARSO groundwater: hourly record of the wells", timeout=dt.timedelta(hours=10),
                       late=dt.timedelta(days=4)),
               Product("stations", mode="import", chunked=False)],     # the station table and coordinates
     default=("archive",),
     options=[Opt("--kinds", default="surface,ground"),
+             Opt("--between", help="wells: ask only between these times of the day (UTC), 06:40-08:10"),
              Opt("--stations", default="all", help="'all' or comma-separated sifra codes"),
              Opt("--pause", type=float, default=15.0, help="seconds to wait after each response"),
              Opt("--wait-wfs", type=float, default=0,
@@ -514,10 +517,18 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     return _chunks(product, _stations_offline(opts.get("kinds", "surface,ground").split(",")), opts)
 
 
+def _within(span: str, now: dt.datetime | None = None) -> bool:
+    """Whether it is between two times of the day in UTC, "06:40-08:10"."""
+    a, b = span.split("-")
+    return a <= f"{now or dt.datetime.now(dt.timezone.utc):%H:%M}" < b
+
+
 def run(product: str, opts: Options) -> list[str] | None:
     if opts.dry_run:
         return [] if product == "stations" else run_chunks(NAME, plan(product, opts), lambda c: None, opts)
     if product == "wells":        # a live service: it does not queue behind the archives, only for its turn
+        if opts.get("between") and not _within(opts.get("between")):
+            return []             # not the time of day; a page asked today is not asked again anyway
         return _run(product, opts, arso_session(pause=opts.get("pause", 15.0)), ["ground"])
     sess = arso_session(wait=True, pause=opts.get("pause", 15.0))   # paces every request; failures: rerun to resume
     kinds = opts.get("kinds", "surface,ground").split(",")

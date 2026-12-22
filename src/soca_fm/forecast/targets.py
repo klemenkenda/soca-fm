@@ -73,6 +73,8 @@ class Group:
     calibration: dict[str, dict[int, float]] = dataclasses.field(default_factory=dict)
     covariates: Covariates | None = None  # weather forecasts as inputs, as issued (weather.py)
     runoff: bool = False  # river gauges: simulated flow and the gauges upstream as inputs (runoff.py)
+    wells: bool = False  # groundwater: the weather at the wells as input (wells.py)
+    means: bool = False  # a step is the mean of the readings in it, also where a reading is an instant
 
     def slot(self, now: pd.Timestamp) -> pd.Timestamp:
         """The newest scheduled issue time at or before ``now``."""
@@ -161,9 +163,13 @@ def parse(doc: dict[str, Any]) -> Targets:
             },
             covariates=_covariates(name, g.get("covariates")),
             runoff=bool(g.get("runoff", False)),
+            wells=bool(g.get("wells", False)),
+            means=bool(g.get("means", False)),
         )
         if group.runoff and RUNOFF_SOURCE not in lags:
             raise ValueError(f"group {name}: publication_lag must name {RUNOFF_SOURCE!r}, which drives the runoff")
+        if group.wells and RUNOFF_SOURCE not in lags:
+            raise ValueError(f"group {name}: publication_lag must name {RUNOFF_SOURCE!r}, whose weather the wells read")
         if group.covariates and group.covariates.source not in lags:
             # a provider's run is published hours after the time it is named by: never left to a default
             raise ValueError(f"group {name}: publication_lag must name {group.covariates.source!r}")
@@ -292,6 +298,9 @@ def resolve(group: Group, conn: psycopg.Connection[Any]) -> list[SeriesInfo]:
                 remarks.setdefault(f"several history series in {source}, none is used", []).append(info.key)
             elif candidates:
                 older.append(candidates[0])
+        if group.means:
+            info = dataclasses.replace(info, statistic="mean")
+            older = [dataclasses.replace(h, statistic="mean") for h in older]
         out.append(dataclasses.replace(info, history=tuple(older)))
     for remark, keys in remarks.items():
         log.warning("group %s: %d series %s (%s%s)", group.name, len(keys), remark, ", ".join(keys[:3]),

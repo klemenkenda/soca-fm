@@ -63,6 +63,7 @@ class Context:
     future_covariates: dict[str, Array] = dataclasses.field(default_factory=dict)  # name -> [series, H]
     season: int = 24  # steps in the main cycle
     inputs: dict[str, Any] = dataclasses.field(default_factory=dict)  # kept with the run
+    wells: Any = None  # groundwater: the models and the weather at the wells (forecast/wells.py)
 
     @property
     def static(self) -> pd.DataFrame:
