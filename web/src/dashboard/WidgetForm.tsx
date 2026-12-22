@@ -249,6 +249,7 @@ function Fields({ widget: w, onChange, hasFilter }: Props<DashboardWidget> & { h
           />
         </>
       );
+    case 'official_warnings':
     case 'exposure_map':
     case 'exposure_summary':
       return null;

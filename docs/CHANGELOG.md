@@ -4,10 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-22: atena takes over single feeds of ARSO (code)
+## 2026-12-22: Plan 16, a dashboard for everybody (code)
 
-- Until now atena collected `arso_live` only when sentinel was silent as a whole. Now sentinel hands over the feeds it has not got for 1.5 of their periods, and takes them back when it has them (D-109). New field `hand_over` in `GET /api/v1/ready`.
-- To deploy: pull on sentinel, `jobs restart api`; pull on atena. The supervisors start again by themselves. No migration, `web/` need not be built (only its types changed).
+- `public`, "Slovenia today": ARSO's official warnings, a map with a choice of quantity, the Sava at Litija, temperature in Ljubljana, PM10 in Celje, the highest rivers, and what the site is. Marked as a draft. Our own warnings are not on it (O-5).
+- New widget `official_warnings`.
+- A dashboard of class `public` may only name series that are public and from a public source: `PUT /dashboards/{slug}` answers 422, and `python -m soca_fm.api.dashboards sync` leaves such a file out. A test asks, as nobody in particular, for everything the public files show, beside hidden values of the same quantities.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
 
 ## 2026-12-22: The backlog: checks that need days of use leave the plans
 
@@ -21,6 +23,11 @@ Times are local (CET) unless marked UTC.
 
 - Zagorje, LJ Bežigrad, MB Titova, CE bolnica, NG Grčna and Koper had no forecast of PM10: `eea_aq` has two hourly series for each, one that ended years ago (2008 to 2011) and one that runs, and of several none was used. Now the one still measured when the live series began is used, if there is exactly one. Checked on sentinel from 11 to 18 December: 168 hours at each station, correlation 1.000 with the live values, mean difference 0.25 µg/m³ (rounding).
 - To deploy: pull and restart the forecast job.
+
+## 2026-12-22: atena takes over single feeds of ARSO (code)
+
+- Until now atena collected `arso_live` only when sentinel was silent as a whole. Now sentinel hands over the feeds it has not got for 1.5 of their periods, and takes them back when it has them (D-109). New field `hand_over` in `GET /api/v1/ready`.
+- To deploy: pull on sentinel, `jobs restart api`; pull on atena. The supervisors start again by themselves. No migration, `web/` need not be built (only its types changed).
 
 ## 2026-12-22 00:20: Plan 16, year calendars and the board's six hours deployed on sentinel
 

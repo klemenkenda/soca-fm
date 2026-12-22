@@ -1,0 +1,96 @@
+{
+  "title_en": "Slovenia today",
+  "title_sl": "Slovenija danes",
+  "access_class": "public",
+  "spec": {
+    "about_en": "Official warnings and what is measured now: rivers, weather and air. For everybody.",
+    "about_sl": "Uradna opozorila in trenutne meritve: reke, vreme in zrak. Za vse.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "official",
+        "x": 0,
+        "y": 0,
+        "w": 5,
+        "h": 6
+      },
+      {
+        "id": "map",
+        "x": 5,
+        "y": 0,
+        "w": 7,
+        "h": 6
+      },
+      {
+        "id": "litija",
+        "x": 0,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "ljubljana",
+        "x": 6,
+        "y": 6,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "celje",
+        "x": 0,
+        "y": 11,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "rivers",
+        "x": 6,
+        "y": 11,
+        "w": 6,
+        "h": 5
+      },
+      {
+        "id": "about",
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 2
+      }
+    ],
+    "filters": {
+      "period": "7d",
+      "quantity": "air_temperature"
+    },
+    "widgets": {
+      "official": {
+        "type": "official_warnings"
+      },
+      "map": {
+        "type": "map",
+        "quantity": "$quantity"
+      },
+      "litija": {
+        "type": "timeseries",
+        "series_key": "arso:hydro:surface:3660:discharge_m3s:live"
+      },
+      "ljubljana": {
+        "type": "timeseries",
+        "series_key": "arso:obs:LJUBL-ANA_BEZIGRAD:t"
+      },
+      "celje": {
+        "type": "timeseries",
+        "series_key": "arso:aq:E412:pm10:1h"
+      },
+      "rivers": {
+        "type": "ranking",
+        "quantity": "discharge",
+        "top": 10
+      },
+      "about": {
+        "type": "text",
+        "md_en": "**What this is.** SOCA-DT brings public measurements of Slovenia together. In danger follow ARSO and the civil protection; call 112. The dashed part of a curve is a forecast, not an official one. The measurements are not checked yet and may be corrected.",
+        "md_sl": "**Kaj je to.** SOČA-DT zbira javne meritve Slovenije na enem mestu. V nevarnosti upoštevajte ARSO in Civilno zaščito; pokličite 112. Črtkani del krivulje je napoved in ni uradna. Meritve še niso preverjene in se lahko popravijo."
+      }
+    }
+  }
+}

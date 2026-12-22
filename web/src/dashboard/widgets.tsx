@@ -17,6 +17,7 @@ import {
   type Series,
 } from '../api/queries';
 import { AlertList } from '../components/alerts/AlertList';
+import { OfficialList } from '../components/alerts/OfficialWarnings';
 import { Attribution } from '../components/Attribution';
 import { useEventNames } from '../components/overview/eventNames';
 import { diverging, sequential } from '../components/overview/geo';
@@ -59,6 +60,12 @@ export function Widget({ widget: w, filters, numbers }: {
       return w.count ? <Count widget={w} count={w.count} /> : <Newest widget={w} id={w.series!} numbers={numbers} />;
     case 'alert_list':
       return <Alerts widget={w} />;
+    case 'official_warnings':
+      return (
+        <Frame widget={w} title={t('official.title')}>
+          <OfficialList />
+        </Frame>
+      );
     case 'table':
       return <Events widget={w} />;
     case 'bar':

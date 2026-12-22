@@ -1603,6 +1603,7 @@
                     "exposure_summary": "#/components/schemas/ExposureSummaryWidget",
                     "heat_calendar": "#/components/schemas/HeatCalendarWidget",
                     "map": "#/components/schemas/MapWidget",
+                    "official_warnings": "#/components/schemas/OfficialWarningsWidget",
                     "ranking": "#/components/schemas/RankingWidget",
                     "stat": "#/components/schemas/StatWidget",
                     "table": "#/components/schemas/TableWidget",
@@ -1623,6 +1624,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/AlertListWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OfficialWarningsWidget"
                   },
                   {
                     "$ref": "#/components/schemas/RankingWidget"
@@ -7200,6 +7204,47 @@
           "depth"
         ],
         "title": "Node",
+        "type": "object"
+      },
+      "OfficialWarningsWidget": {
+        "additionalProperties": false,
+        "description": "ARSO's official warnings, in force and announced.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "official_warnings",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "OfficialWarningsWidget",
         "type": "object"
       },
       "OpenInvitation": {
