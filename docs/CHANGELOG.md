@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Lake Cerknica: play of the coming days (code)
+
+- A button of its own plays the forecast from today to its last day, one day a second; without a forecast it is not there. Play from the past slows to the same pace when it reaches today. Two violet lines show the lowest and the highest shore expected, and the picture itself says "Forecast" and, after the seventh day, that rain is hardly foreseen.
+- The lines of the earlier years begin with their own level and are no longer joined to today's.
+- To deploy: pull, web build.
+
 ## 2026-12-22: Lake Cerknica: the coming days on its dashboard (code)
 
 - The slider goes on into the days of the forecast (D-146), each with its range; from the eighth day on the page says that rain is hardly foreseen. A new picture, the coming weeks: the forecast, and what the lake did in earlier years from a similar level, named as past years and not as a forecast.

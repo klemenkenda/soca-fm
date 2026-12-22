@@ -159,7 +159,11 @@
       "areaAhead": "Area, forecast",
       "levelThen": "Level in earlier years"
     },
-    "aheadNote": "Water where the level is likely to reach; striped where only a higher level would. The true level lies outside this range about once in ten times.",
+    "playAhead": "Play the coming days",
+    "rainShort": "rain is hardly foreseen this far ahead",
+    "aheadSign_one": "Forecast for tomorrow",
+    "aheadSign_other": "Forecast, {{count}} days ahead",
+    "aheadNote": "The violet lines are the lowest (solid) and the highest shore (dashed) that are expected; the water between them is striped. The true level lies outside this range about once in ten times.",
     "loose": "Below {{from}} cm the lake is scattered water. How much there is we calculate, where it lies we do not know: the specks show the amount, not the places.",
     "noForecast": "There is no forecast of the lake yet. When there is one, the slider goes on into the days ahead.",
     "sceneNote": "Seen from the south-west. The colours of the floor, the hills, the trees, the reeds and the birds are scenery; the darker the water, the higher the level stands above the one that floods the place.",
