@@ -3,6 +3,7 @@
   "title_sl": "Vreme",
   "access_class": "internal",
   "spec": {
+    "category": "environment",
     "about_en": "What the stations measure now: temperature, snow and precipitation, and the year in Ljubljana.",
     "about_sl": "Kaj postaje merijo zdaj: temperatura, sneg in padavine ter leto v Ljubljani.",
     "draft": true,

@@ -3,6 +3,7 @@
   "title_sl": "Slovenija danes",
   "access_class": "public",
   "spec": {
+    "category": "situation",
     "about_en": "Official warnings and what is measured now: rivers, weather and air. For everybody.",
     "about_sl": "Uradna opozorila in trenutne meritve: reke, vreme in zrak. Za vse.",
     "draft": true,

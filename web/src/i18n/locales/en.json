@@ -1221,6 +1221,15 @@
     "new": "New dashboard",
     "edit": "Edit",
     "period": "Period",
+    "category": "Group",
+    "categories": {
+      "situation": "Current situation",
+      "environment": "Environment",
+      "safety": "Safety and hazards",
+      "infrastructure": "Energy and transport",
+      "system": "System",
+      "other": "Other"
+    },
     "periods": {
       "1d": "1 day",
       "7d": "7 days",

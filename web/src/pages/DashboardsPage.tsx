@@ -1,4 +1,4 @@
-// The dashboards the reader may see as cards, each with a picture of itself (`Miniature`), the situation board and the
+// The dashboards the reader may see as cards in groups, each with a picture of itself (`Miniature`), the situation board and the
 // dashboard behind it among them, and the way to a new one for those who may make it.
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,9 @@ import { SituationPage } from './SituationPage';
 
 const Grid = lazy(() => import('../dashboard/Grid').then((m) => ({ default: m.Grid })));
 
+/** The groups in their order; the last holds those whose document names none. */
+const GROUPS = ['situation', 'environment', 'safety', 'infrastructure', 'system', 'other'] as const;
+
 /** Rows of the grid (64 px and a gap of 16) that a picture has room for: what lies below is not fetched. */
 const ROWS = Math.ceil(SCREEN.h / 80);
 
@@ -28,23 +31,36 @@ export function DashboardsPage() {
         {(answer) => (
           <>
             {answer.may_create && (
-              <p>
-                <Link to="/dashboards/new">{t('dashboard.new')}</Link>
-              </p>
+              <Link to="/dashboards/new" className={`${page.button} ${css.make}`}>
+                {t('dashboard.new')}
+              </Link>
             )}
-            <ul className={css.cards}>
-              <Card to="/board" title={t('nav.board')} about={t('dashboard.boardAbout')}>
-                <BoardPicture />
-              </Card>
-              <Card to="/situation" title={t('live.title')} about={t('dashboard.situationAbout')}>
-                <div className={css.page}>
-                  <SituationPage />
-                </div>
-              </Card>
-              {answer.items.map((d) => (
-                <Stored key={d.slug} slug={d.slug} title={d.title} />
-              ))}
-            </ul>
+            {GROUPS.map((group) => {
+              const items = answer.items.filter((d) => (d.category ?? 'other') === group);
+              if (group !== 'situation' && items.length === 0) return null;
+              return (
+                <section key={group} className={css.group} aria-labelledby={`group-${group}`}>
+                  <h2 id={`group-${group}`}>{t(`dashboard.categories.${group}`)}</h2>
+                  <ul className={css.cards}>
+                    {group === 'situation' && (
+                      <>
+                        <Card to="/board" title={t('nav.board')} about={t('dashboard.boardAbout')}>
+                          <BoardPicture />
+                        </Card>
+                        <Card to="/situation" title={t('live.title')} about={t('dashboard.situationAbout')}>
+                          <div className={css.page}>
+                            <SituationPage />
+                          </div>
+                        </Card>
+                      </>
+                    )}
+                    {items.map((d) => (
+                      <Stored key={d.slug} slug={d.slug} title={d.title} />
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
             {answer.items.length === 0 && <p className={page.hint}>{t('dashboard.none')}</p>}
           </>
         )}
@@ -65,10 +81,10 @@ function Card({ to, title, about, draft, children }: {
     <li className={css.card}>
       <Miniature>{children}</Miniature>
       <div className={css.text}>
-        <h2>
+        <h3>
           <Link to={to}>{title}</Link>
           {draft && <span className={css.draft}>{t('dashboard.draft')}</span>}
-        </h2>
+        </h3>
         {about && <p>{about}</p>}
       </div>
     </li>

@@ -190,7 +190,11 @@ class DashboardFilters(Model):
     )
 
 
+Category = Literal["situation", "environment", "safety", "infrastructure", "system"]
+
+
 class DashboardSpec(Model):
+    category: Category | None = Field(None, description="The group it stands in on the page of dashboards.")
     about_en: str | None = Field(None, max_length=300, description="One sentence: the question it answers.")
     about_sl: str | None = Field(None, max_length=300)
     draft: bool | None = Field(None, description="Nobody of its audience has used it yet; the pages say so.")
@@ -230,6 +234,7 @@ class DashboardItem(Model):
     access_class: Literal["public", "restricted", "internal"]
     version: int
     updated_at: dt.datetime
+    category: Category | None = Field(None, description="As in its document; without one it stands under other.")
     may_edit: bool = Field(description="Whether the caller may save a new version.")
 
 
