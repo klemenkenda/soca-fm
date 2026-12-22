@@ -71,6 +71,10 @@ class Ready(Model):
         description="Seconds since the scheduler of this machine last gave a sign of life; null: never, or it "
         "cannot be told. Given also when the database does not answer.",
     )
+    hand_over: dict[str, list[str]] = Field(
+        default_factory=dict,
+        description="Live feeds this machine cannot get at the moment, by service: the second machine collects them.",
+    )
 
 
 State = Literal["ok", "warning", "critical", "off", "unknown"]
