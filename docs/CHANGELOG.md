@@ -10,6 +10,11 @@ Times are local (CET) unless marked UTC.
 - Live services: state, last runs and age have fixed places; on a phone each cell names its machine. Processes: what each job does in place of "running". Overview has the title of the other pages, so the tabs stay in place.
 - Jobs and logs: a log opens under its job, a job that always runs says when it last wrote, finished downloads are folded. Loader: the busiest sources first, those without a new file in one line.
 
+## 2026-12-22: Shorter CI (code)
+
+- A pull request that changes only `.md` files runs the secret scan and the tests that read documents; the rest of CI is left out. A branch is tested by its pull request only, no longer a second time by the push; a branch without a pull request is not tested. After a merge everything runs on `main`, as before.
+- To deploy: nothing beyond a pull.
+
 ## 2026-12-22: Stations abroad are told apart (code)
 
 - `/latest` says the country of a place abroad. Rankings on the dashboards leave such places out; on the maps of a quantity they carry their country, and a station beyond the edge of the map no longer counts or stretches the scale. Where a station gives the mean wind and the gust at the same time, the map shows the mean.
