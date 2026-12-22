@@ -6,7 +6,7 @@ import L from 'leaflet';
 import { PbfReader } from 'pbf';
 
 import { corners, type Shape } from './entityKinds';
-import { BADGE, drawGlyph, type GlyphPart } from './glyphs';
+import { drawGlyph, type Glyph, LARGER } from './glyphs';
 
 const SIZE = 512; // twice the usual side: a quarter of the requests
 const DEEPEST = 17; // of the map; the API's tiles end one level sooner, as ours are twice as large
@@ -27,8 +27,8 @@ export interface Style {
   dash?: number[];
   /** opacity of an area's inside; 0: the edge alone */
   fill: number;
-  /** a point's pictogram, drawn on a badge in place of the shape */
-  glyph?: GlyphPart[];
+  /** a point's symbol, drawn in place of the shape */
+  glyph?: Glyph;
 }
 export interface TileOptions {
   /** the address of a tile, or null where there is nothing to ask */
@@ -104,8 +104,8 @@ export function thingAt(things: Thing[], p: Pt, reach: number): Thing | null {
   return best;
 }
 
-/** The least radius of a badge whose pictogram can be read, in pixels. */
-const READABLE = 7;
+/** The least half size at which a symbol can be read, in pixels. */
+const READABLE = 6.5;
 
 function draw(ctx: CanvasRenderingContext2D, things: Thing[], zoom: number, o: TileOptions) {
   const trace = (parts: Pt[][], close: boolean) => {
@@ -116,8 +116,12 @@ function draw(ctx: CanvasRenderingContext2D, things: Thing[], zoom: number, o: T
     }
   };
   const isChosen = (t: Thing) => o.chosen != null && t.props.id === o.chosen;
-  // areas under lines under points; the chosen one last of its kind
-  const order = [...things].sort((a, b) => b.kind - a.kind || Number(isChosen(a)) - Number(isChosen(b)));
+  // areas under lines under points; of the points the common types under the rare, so that one power plant
+  // is not lost among fire stations; the chosen one last of its kind
+  const many = new Map<unknown, number>();
+  for (const t of things) many.set(t.props.type, (many.get(t.props.type) ?? 0) + 1);
+  const rare = (t: Thing) => (t.kind === 1 ? -many.get(t.props.type)! : 0);
+  const order = [...things].sort((a, b) => b.kind - a.kind || Number(isChosen(a)) - Number(isChosen(b)) || rare(a) - rare(b));
   ctx.lineJoin = 'round';
   for (const t of order) {
     const s = o.style(t.props, zoom);
@@ -126,22 +130,23 @@ function draw(ctx: CanvasRenderingContext2D, things: Thing[], zoom: number, o: T
     if (t.kind === 1) {
       ctx.setLineDash([]);
       const r = radiusAt(zoom) * (chosen ? 1.7 : 1);
-      if (s.glyph) {
+      if (s.glyph && (chosen || r * LARGER >= READABLE)) {
         const edge = chosen ? (o.strong ?? s.colour) : o.halo;
-        // too small for a pictogram: white strokes would only wash the colour out
-        const plain = !chosen && r * BADGE < READABLE;
-        for (const p of t.parts.flat())
-          drawGlyph(ctx, plain ? [] : s.glyph, p.x, p.y, plain ? r * 1.15 : r * BADGE, { colour: s.colour, ink: '#ffffff', edge, edgeWidth: chosen ? 2.5 : 1.2 });
+        for (const p of t.parts.flat()) {
+          // the chosen one: a dark edge around the pale one, so that the shape stays clear
+          if (chosen) drawGlyph(ctx, s.glyph, p.x, p.y, r * LARGER, { colour: s.colour, edge, edgeWidth: 4 });
+          drawGlyph(ctx, s.glyph, p.x, p.y, r * LARGER, { colour: s.colour, edge: o.halo, edgeWidth: 1.6 });
+        }
         continue;
       }
       for (const p of t.parts.flat()) {
-        const shape = corners(s.shape, p.x, p.y, r);
+        const shape = s.glyph ? null : corners(s.shape, p.x, p.y, r); // too small for its symbol: a dot
         if (shape) trace([shape.map(([x, y]) => ({ x, y }))], true);
         else {
           ctx.beginPath();
           ctx.arc(p.x, p.y, r, 0, 2 * Math.PI);
         }
-        const ring = s.shape === 'ring';
+        const ring = !s.glyph && s.shape === 'ring';
         ctx.fillStyle = ring ? o.halo : s.colour;
         ctx.fill();
         ctx.strokeStyle = chosen ? (o.strong ?? s.colour) : ring ? s.colour : o.halo;
@@ -252,6 +257,6 @@ export class VectorTiles extends L.GridLayer {
     const x = Math.floor(p.x / SIZE);
     const y = Math.floor(p.y / SIZE);
     const held = this.held.get(`${z}/${x}/${y}`);
-    return held ? thingAt(held.things, { x: p.x - x * SIZE, y: p.y - y * SIZE }, radiusAt(z) * BADGE) : null;
+    return held ? thingAt(held.things, { x: p.x - x * SIZE, y: p.y - y * SIZE }, radiusAt(z) * LARGER) : null;
   }
 }
