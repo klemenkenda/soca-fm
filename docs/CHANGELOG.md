@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Stations abroad are told apart (code)
+
+- `/latest` says the country of a place abroad. Rankings on the dashboards leave such places out; on the maps of a quantity they carry their country, and a station beyond the edge of the map no longer counts or stretches the scale. Where a station gives the mean wind and the gust at the same time, the map shows the mean.
+- To deploy: pull, `jobs restart api`, web build. Before the stations in Austria (`geosphere`) go live.
+
 ## 2026-12-22: Weather stations in southern Austria, live and since 2021 (code)
 
 - New source `geosphere`: 51 stations of GeoSphere Austria, every 10 minutes, with the provider's checked archive in the same series (D-131). The smallest plausible air pressure is now 600 hPa (Sonnblick, 3109 m, has about 690).

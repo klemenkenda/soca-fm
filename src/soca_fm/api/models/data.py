@@ -17,6 +17,7 @@ class LatestItem(Model):
     entity_id: int
     name: str
     type: str
+    country: str | None = Field(None, description="Two letters, of a place known to be abroad.", examples=["AT"])
     lon: float | None = None
     lat: float | None = None
     series_id: int

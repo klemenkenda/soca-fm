@@ -83,6 +83,27 @@ test('a dashboard is shown to a visitor without its editor', async () => {
   expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
 });
 
+test('a ranking of Slovenia leaves out the stations abroad', async () => {
+  const place = (id: number, name: string, value: number, country: string | null) => ({
+    entity_id: id, name, type: 'monitoring_station', country, lon: 14.5, lat: 46.1, series_id: id, ts: new Date().toISOString(),
+    value, unit: 'Cel', official: false, age_s: 60, alert_level: null,
+  });
+  stubApi({
+    'GET /api/v1/auth/me': { body: ANONYMOUS },
+    'GET /api/v1/quantities': { body: { items: [{ code: 'air_temperature', name: 'Air temperature', unit: 'Cel' }] } },
+    'GET /api/v1/latest': { body: { quantity: 'air_temperature', truncated: false, attribution: [], items: [place(1, 'Sonnblick', -12, 'AT'), place(2, 'Kredarica', -8, null)] } },
+    'GET /api/v1/dashboards/open': {
+      body: {
+        ...DASHBOARD, slug: 'open',
+        spec: { filters: {}, layout: [{ id: 'cold', x: 0, y: 0, w: 6, h: 4 }], widgets: { cold: { type: 'ranking', quantity: 'air_temperature', order: 'lowest', top: 5 } } },
+      },
+    },
+  });
+  await renderApp('/dashboards/open');
+  expect(await screen.findByRole('link', { name: 'Kredarica' })).toBeInTheDocument();
+  expect(screen.queryByText('Sonnblick')).not.toBeInTheDocument();
+});
+
 test('somebody else saved it: the editor says so and keeps the changes', async () => {
   const calls = stubApi({
     'GET /api/v1/auth/me': { body: person('analyst') },
