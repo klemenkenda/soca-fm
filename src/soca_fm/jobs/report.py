@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import time
 
+from ..ingest import common as ingest
 from . import common as C
 
 _hist: dict = {"stamp": None, "runs": {}}
@@ -71,10 +72,41 @@ def age() -> float | None:
     return time.time() - s["at"] if s.get("at") else None
 
 
-def hand_over() -> dict[str, list[str]]:
-    """{service: feeds} the supervisor gives to the second machine because it cannot get them (D-109)."""
-    given = (C.read_json(C.STATE) or {}).get("hand_over")
-    return given if isinstance(given, dict) else {}
+def feeds_age(now: float | None = None) -> dict[str, dict[str, float | None]]:
+    """{service: {feed: seconds since this machine's own poll last stored values}} of the services the
+    second machine stands by for; None: never. It judges by this whether to step in (D-116). From the
+    poller's own state: a raw answer without values does not count, nor does a poll that ``pull_backup``
+    brought from the second machine, and the supervisor need not run. A service whose state cannot be
+    read is left out: the second machine takes that for "not known"."""
+    now, out = now or time.time(), {}
+    for s in _standby():
+        state = C.read_json(ingest.RAW_DIR / s.args.split()[1] / "_polls" / "state.json")
+        feeds = state.get("feeds") if isinstance(state, dict) else None
+        if isinstance(feeds, dict):
+            got = {f: (feeds.get(f) or {}).get("got") for f in s.feeds}
+            out[s.name] = {f: None if t is None else round(max(0.0, now - t), 1) for f, t in got.items()}
+    return out
+
+
+def feeds_paused(now: float | None = None) -> list[str]:
+    """Of the same services those that nobody shall collect at the moment: paused by a person, or refused by ARSO."""
+    refused = arso_paused(now or time.time())
+    return [s.name for s in _standby()
+            if (C.CONTROL / f"pause-{s.name}").exists() or (s.name.startswith("arso") and refused)]
+
+
+def _standby() -> list:
+    from .services import services
+    return [s for s in services("sentinel") if "standby" in s.on.split(",")]
+
+
+def arso_paused(now: float) -> bool:
+    """ARSO refused this machine, or drops it through atena too: nobody else asks in its place (``_arso_net``)."""
+    from ..ingest._arso_net import load_state
+    try:
+        return load_state()["paused_until"] > now
+    except (OSError, ValueError, KeyError, TypeError):
+        return True                              # unknown: rather a hole in a feed than atena blocked as well
 
 
 def snapshot() -> dict:

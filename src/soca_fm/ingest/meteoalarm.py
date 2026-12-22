@@ -48,7 +48,7 @@ SPEC = Connector(
     name=NAME, domain=DOMAIN, title=DESCRIPTION, auth=AUTH, provenance=PROVENANCE,
     products=[Product("warnings", mode="periodic", every=dt.timedelta(minutes=10), job="meteoalarm",
                       title="Official warnings of ARSO", timeout=dt.timedelta(minutes=5), late=dt.timedelta(minutes=60),
-                      chunked=False)],
+                      hosts=("sentinel", "atena"), chunked=False)],   # a replaced message cannot be had later
 )
 
 

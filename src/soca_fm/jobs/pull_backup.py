@@ -11,6 +11,7 @@ merged into the day tables by them; each gets a provenance record with ``importe
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import hashlib
 import io
 import json
@@ -36,7 +37,11 @@ GLOBS = ["nap/_polls/*/*.parquet", "nap/files/*/*.gz", "traffic/files/nap/*/*.gz
          "traffic/_polls/*/*.parquet", "traffic/nap_????????T????.parquet",
          "arso_live/_polls/*/*.parquet", "arso_live/files/*/*/*.gz",
          # plants_live: single polls (plan 09), and the day tables a machine on the older code still appends to
-         "plants_live/_polls/*/*.parquet", "plants_live/*_????????.parquet"]
+         "plants_live/_polls/*/*.parquet", "plants_live/*_????????.parquet",
+         # the official warnings: a file only when a message came or went
+         "meteoalarm/files/*/warnings_*.json.gz"]
+WARNINGS = "meteoalarm/files/"
+SETTLED = 1800            # a change seen by atena is left to sentinel's own poll for this long
 _DAY_HMS = re.compile(r"^(.*/)(\d{8})/(.+)_(\d{6})\.parquet$")            # nap/_polls/20261219/fcd_103000.parquet
 SAME_FEED = {"traffic/nap": "traffic/_polls/nap"}       # older layout of a feed -> the key its polls have now
 _STAMP = re.compile(r"^(.*?)(?:\d{8}/)?([^/]+)_(\d{8}T\d{4,6})\.[\w.]+$")   # .../fcd_20261219T103000.gz
@@ -182,40 +187,85 @@ def fill_plants(paths: list[str], now: float) -> int:
     return n
 
 
+def choose_warnings(theirs: dict[str, set[str]], ours: dict[float, set[str]], now: float) -> tuple[list[str], list[str]]:
+    """(polls of the warnings to take over, polls that need no second look). A file is there only when the
+    messages changed, so a hole does not show in the times: taken is what differs from our state at that
+    time and what no poll of ours says soon after."""
+    ours, take, done = dict(ours), [], []
+    for path in sorted(theirs, key=lambda p: parse(p)[1]):
+        t = parse(path)[1]
+        if t > now - SETTLED:
+            break
+        before = max((x for x in ours if x <= t), default=None)
+        soon = [m for x, m in ours.items() if t < x <= t + SETTLED]
+        done.append(path)
+        if before is not None and ours[before] != theirs[path] and theirs[path] not in soon:   # nothing before our first poll
+            take.append(path)
+            ours[t] = theirs[path]
+    return take, done
+
+
+def fill_warnings(paths: list[str], seen: list[str], now: float) -> tuple[int, list[str]]:
+    """(files taken over, polls on the backup that were looked at)."""
+    from ..ingest import meteoalarm as W
+    root = ingest.RAW_DIR
+    new = [p for p in paths if p not in seen and parse(p)[1] <= now - SETTLED and not (root / p).exists()]
+    if not new:
+        return 0, [p for p in seen if p in paths]
+    blobs = dict(fetch(new))
+    ours = {}
+    for f in (root / WARNINGS).glob("*/warnings_*.json.gz"):
+        ours[parse(f.relative_to(root).as_posix())[1]] = W.identifiers(gzip.decompress(f.read_bytes()))
+    take, done = choose_warnings({p: W.identifiers(gzip.decompress(b)) for p, b in blobs.items()}, ours, now)
+    for path in take:                       # in the order of their times: the loader ends a warning by the next poll
+        out = _keep(path, blobs[path])
+        ingest.note_events_file(W.NAME, out, blobs[path])
+    return len(take), [p for p in seen if p in paths] + done
+
+
+def _keep(path: str, blob: bytes) -> Path:
+    """A file of the backup under its own name, with its provenance."""
+    from ..ingest._arso_net import HOST
+    out = ingest.RAW_DIR / path
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_name(out.name + ".part")
+    tmp.write_bytes(blob)
+    tmp.replace(out)
+    ingest.record_retrieval(path.split("/", 1)[0], out, content=blob, kind="imported", imported_from=HOST.split("@")[-1])
+    return out
+
+
 def main() -> int:
     if "--list" in sys.argv:
         listing()
         return 0
-    from ..ingest._arso_net import HOST
     now = time.time()
     remote = json.loads(ssh(REMOTE).decode("utf-8"))
     old = C.read_json(C.JOBS / "backup.json", {}) or {}
     up = remote["age_s"] is not None and remote["age_s"] < 600
     state = {"peer_at": now if up else old.get("peer_at"), "peer_jobs": remote["jobs"], "pulled": old.get("pulled", 0),
-             "pulled_at": old.get("pulled_at")}
+             "pulled_at": old.get("pulled_at"), "warnings_seen": old.get("warnings_seen") or []}
     C.write_json(C.JOBS / "backup.json", state)
     # day tables of plants_live are not polls: handled apart
-    want = choose([p for p in remote["files"] if not _plants_day_table(p)], files(ingest.RAW_DIR), now)
+    want = choose([p for p in remote["files"] if not _plants_day_table(p) and not p.startswith(WARNINGS)],
+                  files(ingest.RAW_DIR), now)
     n = 0
     for path, blob in fetch(want):
-        out = ingest.RAW_DIR / path
-        if out.exists():
+        if (ingest.RAW_DIR / path).exists():
             continue
-        out.parent.mkdir(parents=True, exist_ok=True)
-        tmp = out.with_name(out.name + ".part")
-        tmp.write_bytes(blob)
-        tmp.replace(out)
-        ingest.record_retrieval(path.split("/", 1)[0], out, content=blob, kind="imported",
-                                imported_from=HOST.split("@")[-1])
+        _keep(path, blob)
         if path.endswith(".parquet"):       # a table: the loader has to hear of it (plan 06)
             ingest.write_notice(path.split("/", 1)[0], f"raw/{path}", hashlib.sha256(blob).hexdigest(), None, "imported")
         n += 1
     recent = {f"{dt.datetime.fromtimestamp(now - k * 86400, dt.timezone.utc):%Y%m%d}" for k in range(3)}
     holes = [p for p in remote["files"] if _plants_day_table(p) and Path(p).stem[-8:] in recent]
     n += fill_plants(holes, now)
+    warned, state["warnings_seen"] = fill_warnings([p for p in remote["files"] if p.startswith(WARNINGS)],
+                                                   state["warnings_seen"], now)
+    n += warned
     if n:
         state.update(pulled=state["pulled"] + n, pulled_at=now)
-        C.write_json(C.JOBS / "backup.json", state)
+    C.write_json(C.JOBS / "backup.json", state)
     log.info("backup %s, %d files there, %d polls taken over", "is up" if up else "supervisor is SILENT", len(remote["files"]), n)
     return 0
 
