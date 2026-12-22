@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Lake Cerknica: its history in a quarter of a second (code)
+
+- Whenever the answer had fallen out of the cache, `GET /api/v1/lakes/cerknica/history` took 6 s for a visitor without a login. The numbers of the series are now looked up before the readings are asked for: 0.24 s on sentinel, with the same answer.
+- To deploy: pull, `jobs restart api`.
+
 ## 2026-12-22: Lake Cerknica through time, D-148 (code)
 
 - New dashboard Lake Cerknica (`lake-cerknica`, public): the floor of the lake between its hills, filling and emptying with one slider from 1954 over today into the days ahead, with a play button and jumps to the highest water and the longest dry time; the same date in other years; the usual year; every day since 1954 at a glance. A new kind of widget, `lake`.
