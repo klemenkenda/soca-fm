@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuantities, useSeries, useSeriesList, type DashboardWidget } from '../api/queries';
 import { plainCode, seriesLabel } from '../format';
 import css from './dashboard.module.css';
-import { PERIODS, type Of, type Period } from './spec';
+import { INDICATORS, PERIODS, type Of, type Period } from './spec';
 
 interface Props<W extends DashboardWidget> {
   widget: W;
@@ -247,6 +247,24 @@ function Fields({ widget: w, onChange, hasFilter }: Props<DashboardWidget> & { h
             max={31}
             onChange={(days) => onChange({ ...w, days })}
           />
+        </>
+      );
+    case 'indicator':
+      return (
+        <>
+          <Select
+            label={t('dashboardEditor.shows')}
+            value={w.code}
+            options={INDICATORS.map((c) => [c, t(`indicator.title.${c}`)])}
+            onChange={(code) => onChange({ ...w, code })}
+          />
+          <Select
+            label={t('dashboardEditor.view')}
+            value={w.view ?? 'both'}
+            options={(['both', 'number', 'rows', 'map'] as const).map((v) => [v, t(`dashboardEditor.views.${v}`)])}
+            onChange={(view) => onChange({ ...w, view })}
+          />
+          {top(w.top, (n) => onChange({ ...w, top: n }))}
         </>
       );
     case 'official_warnings':

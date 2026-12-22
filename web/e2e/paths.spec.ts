@@ -12,7 +12,7 @@ import {
   board,
   dashboards,
   floodTile,
-  fromFile,
+  fromFile, indicator,
   officialWarning,
   people,
   scenarios,
@@ -304,7 +304,7 @@ test('the dashboards are cards, each with a picture of itself that nobody can cl
   await expect(page.getByText('Far below')).toBeVisible();
 });
 
-for (const slug of ['public', 'rivers', 'air', 'weather', 'energy', 'events'])
+for (const slug of ['public', 'rivers', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
@@ -335,6 +335,25 @@ for (const slug of ['public', 'rivers', 'air', 'weather', 'energy', 'events'])
     expect(calls.length, calls.join('\n')).toBeLessThanOrEqual(15);
     expect(api.unexpected).toEqual([]);
   });
+
+test('the "i" of a widget says what its number means, and nothing is asked for before', async ({ page }) => {
+  const table = fromFile(board(answers(ANALYST)), 'rivers');
+  table['GET /api/v1/indicators'] = { body: { items: [indicator('river_state'), indicator('open_warnings')] } };
+  const api = await serveApi(page, table);
+  await page.goto('/dashboards/rivers');
+  const first = page.locator('section[data-type="indicator"]').first();
+  await expect(first.getByRole('img')).toBeVisible();
+  const asked = () => api.made.filter((r) => /\/indicators(\?|$)/.test(r.url())).length;
+  expect(asked()).toBe(0);
+  await first.getByRole('button', { name: 'What this means' }).click();
+  await expect(first.getByText('What river_state means.')).toBeVisible();
+  expect(asked()).toBe(1);
+  await first.getByRole('button', { name: 'What this means' }).click();
+  await expect(first.getByText('What river_state means.')).toBeHidden();
+  // a plain measurement has none
+  await expect(page.locator('section[data-type="timeseries"]').first().getByRole('button', { name: 'What this means' })).toHaveCount(0);
+  expect(api.unexpected).toEqual([]);
+});
 
 test('forecasts: from the overview to the curve of one place', async ({ page }) => {
   const api = await serveApi(page, answers(OPERATOR));
@@ -634,6 +653,7 @@ test('logging in with a password, and people and groups from the menu of the per
   await page.getByRole('main').getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/\/login\/code/);
   await expect(page.getByText('AAAA BBBB CCCC')).toBeVisible();
+  await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/login-code.png' });
   table['POST /api/v1/auth/second-factor'] = { body: { status: 'ok' } };
   table['GET /api/v1/auth/me'] = { body: { ...OPERATOR, role: 'admin' } };

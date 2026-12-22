@@ -1,8 +1,9 @@
-// The second factor: the code of an authenticator app, and at the first login the key to put into it.
+// The second factor: the code of an authenticator app, and when it is set up the key to put into it.
 import { useQueryClient } from '@tanstack/react-query';
+import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 
 import { useGiveCode, useSecondFactor } from '../api/accounts';
 import { ApiError } from '../api/client';
@@ -33,6 +34,11 @@ export function LoginCode() {
               <p className={css.intro}>{t(state === 'enrol' ? 'secondFactor.enrol' : 'secondFactor.due')}</p>
               {key && uri && (
                 <>
+                  {/* drawn here, so that the key goes nowhere else; dark on white in every theme, or phones do not read it */}
+                  <div className={css.qr}>
+                    <QRCodeSVG value={uri} size={208} level="M" marginSize={4} title={t('secondFactor.qr')} />
+                  </div>
+                  <p className={css.byHand}>{t('secondFactor.byHand')}</p>
                   <code className={css.key} aria-label={t('secondFactor.key')}>
                     {key.match(/.{1,4}/g)!.join(' ')}
                   </code>
@@ -73,6 +79,11 @@ export function LoginCode() {
                   {t('secondFactor.send')}
                 </button>
               </form>
+              {state === 'enrol' && (
+                <p className={css.later}>
+                  <Link to={next}>{t('secondFactor.later')}</Link>
+                </p>
+              )}
             </>
           );
         }}

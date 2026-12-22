@@ -1781,6 +1781,15 @@ The owner: "road segments do not show in my objects chart, it says that 155,357 
 
 The owner decided so when the sections of D-107 were on the map. The table with their lines came under the terms of NAP's B2B registration, and no public licence was found. The class of these entities is `restricted`: a person sees them, their names and their lines after logging in, when the account's `data_class` allows it. The positions of NAP's stations, car parks and charging sites stay public, as before. To open them again: one line in `registry/normalise.py`, once NAP's terms are known to allow it.
 
+## D-115: The second factor is optional, and is set up with a QR code (2026-12-22)
+
+The owner: "currently, we do not need 2FA, there is no emergency, so this should be optional". Changes D-039 and the last word of D-097 on it.
+
+- **Who has set one up is asked for the code at every login**, as before. Who has not gets the full role at once. It is set up and turned off on the page My account, by an `operator` or `admin`.
+- **What is given up:** a stolen password or GitHub account of an admin without one opens everything. The limits on tries, the rules for passwords and the audit log stay.
+- **One setting brings the duty back**, for the time before outside users get such a role: `SOCA_FM_REQUIRE_SECOND_FACTOR=1`. It holds for open sessions too.
+- **The QR code is drawn in the browser** (`qrcode.react`), so that the key is in no picture that a server makes or keeps. The key as text stays under it, for those who cannot scan.
+
 ## D-109: atena takes over single feeds that sentinel cannot get (2026-12-22)
 
 *Who decides, and by what, was changed the same day by D-116.*
@@ -1795,6 +1804,20 @@ On 21 December the ssh key of sentinel stopped working at 22:29. The weather of 
 - When the site does not answer, atena stays with what it was last told, until after about 8 minutes it takes over everything.
 
 **What it does not do.** The first 45 minutes of a failure stay a hole of up to an hour or so for weather and rivers: the feeds show only the present.
+
+## D-110: Indicators are worked out when asked for, not written to `obs` (2026-12-22)
+
+Plan 16 had a job that computes indicators and writes them as series. Those that count events are such series already (`events/counts.py`). The others are queries behind `GET /indicators/{code}`: they say how things are now, they depend on what the caller may see (a stored number would show a visitor the count of alerts they may not know of), and the slowest takes 0.9 s on sentinel and is cached for 5 minutes. What is lost is their history. One whose past is needed becomes a series then.
+
+The days above the PM10 limit use the hours of ARSO's feed and of the EEA's archive together, unchecked values included, so the number is not the official one; the definition says so.
+
+## D-111: A fuel price of 0.001 is no price, and not out of range (2026-12-22)
+
+**Context.** The stations of goriva.si (SHELL most of all) send a price of 0.001 EUR/L for a fuel they do not sell. It lies below the range of `fuel_price` (0.3 to 5), so the rule `range` held about 30 series at once as faulty sensors, alert by alert, while the value says only that there is no price. The raw data and the charts already treat it as an error, hidden when read ("Semantic layer", plan 15).
+
+**Decision.** A placeholder of a source is no value: the rule `range` does not judge it (`PLACEHOLDERS` in `rules/engine.py`, for now `goriva`: 0.001). An open alert whose newest value is a placeholder ends for want of values, as one whose value is masked. Typos (1020 for 1.020) are still out of range and still alerted.
+
+**Consequences.** No migration, no rules sync: `jobs restart rules`. The open alerts on 0.001 end at the rule's next passes. The raw files and stored values stay as they are.
 
 ## D-116: atena judges by sentinel's data, and collects the official warnings too (2026-12-22)
 

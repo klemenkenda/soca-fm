@@ -50,6 +50,14 @@ export function useGiveCode() {
   });
 }
 
+export function useTurnCodeOff() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.DELETE('/api/v1/auth/second-factor')),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['account'] }),
+  });
+}
+
 export function useAccount() {
   return useQuery({ queryKey: ['account'], queryFn: () => unwrap(api.GET('/api/v1/auth/account')) });
 }

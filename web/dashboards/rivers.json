@@ -16,10 +16,10 @@
       },
       {
         "id": "alerts",
-        "x": 6,
-        "y": 0,
-        "w": 6,
-        "h": 6
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 4
       },
       {
         "id": "litija",
@@ -59,16 +59,23 @@
       {
         "id": "ranking",
         "x": 6,
-        "y": 16,
+        "y": 0,
         "w": 6,
-        "h": 5
+        "h": 6
       },
       {
         "id": "note",
         "x": 0,
-        "y": 21,
+        "y": 25,
         "w": 12,
         "h": 2
+      },
+      {
+        "id": "rain",
+        "x": 6,
+        "y": 16,
+        "w": 6,
+        "h": 5
       }
     ],
     "filters": {
@@ -76,8 +83,10 @@
     },
     "widgets": {
       "map": {
-        "type": "map",
-        "quantity": "discharge"
+        "type": "indicator",
+        "code": "river_state",
+        "view": "map",
+        "top": 10
       },
       "alerts": {
         "type": "alert_list",
@@ -105,14 +114,21 @@
         "series_key": "arso:hydro:surface:6210:discharge_m3s:live"
       },
       "ranking": {
-        "type": "ranking",
-        "quantity": "discharge",
+        "type": "indicator",
+        "code": "river_state",
+        "view": "both",
         "top": 12
       },
       "note": {
         "type": "text",
         "md_en": "**How to read this.** The Sava from top to bottom: Radovljica, Litija, Čatež. The dashed part of a curve is our own forecast, not an official one. A big discharge is not a flood: the lines across a chart are ARSO's high-water levels of that place. The list of open warnings also holds other hazards than rivers.",
         "md_sl": "**Kako brati.** Sava od zgoraj navzdol: Radovljica, Litija, Čatež. Črtkani del krivulje je naša napoved, ne uradna. Velik pretok še ni poplava: črte čez graf so visokovodne vrednosti ARSO za tisti kraj. Seznam odprtih opozoril vsebuje tudi druge nevarnosti, ne le rek."
+      },
+      "rain": {
+        "type": "map",
+        "quantity": "precipitation",
+        "title_en": "Rain at the stations",
+        "title_sl": "Padavine na postajah"
       }
     }
   }

@@ -38,11 +38,19 @@
     "settings": "Jezik in tema"
   },
   "secondFactor": {
-    "notice": "Vloga {{role}} zahteva drugi faktor. Dokler ne vpišete kode, delate kot analitik.",
+    "notice": "Za vlogo {{role}} vpišite kodo drugega faktorja. Do takrat delate kot analitik.",
     "action": "Vpiši kodo",
     "title": "Drugi faktor",
-    "enrol": "Vaša vloga zahteva drugi faktor. Ta ključ dodajte v aplikacijo za preverjanje pristnosti na telefonu in vpišite kodo, ki jo pokaže.",
+    "enrol": "Kodo QR preberite z aplikacijo za preverjanje pristnosti na telefonu (Google Authenticator, Microsoft Authenticator ali druga), nato vpišite šestmestno kodo, ki jo pokaže.",
     "due": "Vpišite šestmestno kodo iz aplikacije za preverjanje pristnosti.",
+    "qr": "Koda QR za aplikacijo za preverjanje pristnosti",
+    "byHand": "Če je ne morete prebrati, v aplikacijo vpišite ta ključ:",
+    "later": "Ne zdaj",
+    "on": "Vklopljen: ob vsaki prijavi vpišete kodo iz aplikacije za preverjanje pristnosti.",
+    "off": "Izklopljen. Če ga vklopite, bo vsaka prijava zahtevala še kodo iz aplikacije na telefonu, zato ukradeno geslo ne bo dovolj. Ni obvezen.",
+    "setUp": "Nastavi",
+    "turnOff": "Izklopi",
+    "sure": "Se želite odslej prijavljati brez kode?",
     "key": "Ključ",
     "open": "Odpri v aplikaciji za preverjanje pristnosti na tej napravi",
     "code": "Koda",
@@ -1185,6 +1193,30 @@
     "hazards": "Nevarnost",
     "faults": "Težava z merilnikom"
   },
+  "indicator": {
+    "none": "Ni česa našteti.",
+    "of": "{{n}} od {{of}}",
+    "quiet": "brez opozorila",
+    "headline": {
+      "river_state": "Postaje nad visokovodno vrednostjo",
+      "aq_exceedance_days": "Postaje z več kot 35 dnevi",
+      "silent_series": "Najdaljši molk"
+    },
+    "title": {
+      "open_alarms": "Odprti alarmi",
+      "open_warnings": "Odprta opozorila",
+      "stations_above_threshold": "Postaje nad pragom",
+      "river_state": "Stanje rek",
+      "aq_exceedance_days": "Dnevi nad mejo PM10 letos",
+      "feed_health": "Serije, ki prihajajo",
+      "data_alerts": "Podatki, ki so videti napačni",
+      "silent_series": "Najdlje brez vrednosti",
+      "system_alerts": "Odprte težave sistema",
+      "loader_lag": "Od zadnje naložene datoteke",
+      "rows_loaded": "Naložene vrstice v 24 urah",
+      "disk_free": "Prosti prostor na disku"
+    }
+  },
   "dashboard": {
     "title": "Nadzorne plošče",
     "lead": "Strani, sestavljene iz zemljevidov, grafov in seznamov: za kraj, reko ali dežurstvo.",
@@ -1207,6 +1239,7 @@
       "timeseries": "Graf niza",
       "stat": "Ena številka",
       "alert_list": "Odprta opozorila",
+      "indicator": "Kazalnik",
       "official_warnings": "Uradna opozorila",
       "ranking": "Najvišji ali najnižji kraji",
       "table": "Najnovejši dogodki",
@@ -1222,6 +1255,8 @@
       "open_alarms": "Odprti alarmi",
       "open_warnings": "Odprta opozorila"
     },
+    "what": "Kaj to pomeni",
+    "basis": "Na čem temelji",
     "asOf": "Podatki: {{time}}",
     "rankingTitle": {
       "highest": "{{quantity}}: najvišje",
@@ -1238,6 +1273,8 @@
     "situationAbout": "Podatki za tablo: vsako opozorilo, dogodek in nevarnost s krivuljo, okolico in virom."
   },
   "dashboardEditor": {
+    "view": "Prikaz",
+    "views": {"both": "številka in seznam", "number": "številka", "rows": "seznam", "map": "zemljevid"},
     "titleEn": "Naslov v angleščini",
     "titleSl": "Naslov v slovenščini",
     "slug": "Ime v naslovu strani",

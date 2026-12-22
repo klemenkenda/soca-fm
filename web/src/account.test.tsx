@@ -105,6 +105,8 @@ test('the second factor shows the key once and takes the code', async () => {
   stubApi(answers);
   const { router } = await renderApp('/login/code?next=%2Faccount');
   expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: /QR code/ })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Not now' })).toHaveAttribute('href', '/account');
   await userEvent.type(screen.getByLabelText('Code'), '123456');
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('not accepted');
@@ -112,6 +114,31 @@ test('the second factor shows the key once and takes the code', async () => {
   await userEvent.type(screen.getByLabelText('Code'), '654321');
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
   await waitFor(() => expect(router.state.location.pathname).toBe('/account'));
+});
+
+test('the second factor is set up and turned off from the account, by those who may have one', async () => {
+  const answers: Record<string, { status?: number; body: unknown }> = {
+    ...LISTS,
+    'GET /api/v1/auth/me': { body: person('admin') },
+    'GET /api/v1/auth/account': { body: { ...ANA, role: 'admin', has_second_factor: false } },
+    'DELETE /api/v1/auth/second-factor': { body: { status: 'ok' } },
+  };
+  const calls = stubApi(answers);
+  const first = await renderApp('/account');
+  const link = await screen.findByRole('link', { name: 'Set it up' });
+  expect(link).toHaveAttribute('href', '/login/code?next=%2Faccount');
+  first.unmount();
+  answers['GET /api/v1/auth/account'] = { body: { ...ANA, role: 'admin', has_second_factor: true } };
+  const second = await renderApp('/account');
+  await userEvent.click(await screen.findByRole('button', { name: 'Turn it off' }));
+  expect(sent(calls, 'DELETE', '/second-factor')).toBeUndefined(); // asks once more
+  await userEvent.click(screen.getByRole('button', { name: 'Turn it off' }));
+  await waitFor(() => expect(sent(calls, 'DELETE', '/second-factor')).toBeDefined());
+  second.unmount();
+  answers['GET /api/v1/auth/account'] = { body: { ...ANA, role: 'viewer' } };
+  await renderApp('/account');
+  expect(await screen.findByRole('heading', { name: 'My account' })).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Second factor' })).not.toBeInTheDocument();
 });
 
 test('an admin adds a person and puts one into a group, from the menu of the person', async () => {
