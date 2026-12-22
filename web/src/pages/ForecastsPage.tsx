@@ -20,7 +20,7 @@ import type { OfficialHazard } from '../components/board/official';
 import { Expected } from '../components/alerts/Expected';
 import { Attribution } from '../components/Attribution';
 import { Answer, NoData } from '../components/states';
-import { ErrorTable, rough } from '../components/forecasts/ErrorTable';
+import { ErrorPlots, rough } from '../components/forecasts/ErrorPlots';
 import { DepthPairs, inOrder, isDepth, Wells, type Order } from '../components/forecasts/Wells';
 import { SmallCurve } from '../components/status/SmallCurve';
 import { StateIcon } from '../components/status/StateIcon';
@@ -94,7 +94,7 @@ export function GroupFacts({ group }: { group: ForecastGroup }) {
         {'. '}
         {t(`forecast.modelShort.${group.model}`, { defaultValue: '' })}
       </p>
-      <ErrorTable errors={group.errors} />
+      <ErrorPlots errors={group.errors} />
     </section>
   );
 }

@@ -71,8 +71,5 @@
 .pairs small { margin-left: 8px; color: var(--dim); font-size: 12.5px; white-space: nowrap; }
 .r2 { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .reading { max-width: 76ch; margin: 14px 0 0; color: var(--muted); font-size: 13px; }
-.leads td, .leads th { white-space: nowrap; }
-.leads td:first-child { white-space: normal; }
-.own td { background: var(--accent-wash); }
 .runs { margin-top: 18px; }
 .runs summary { margin-bottom: 10px; color: var(--accent); cursor: pointer; }

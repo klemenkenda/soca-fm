@@ -252,19 +252,9 @@
     "band": "Its curve is in the chart above.",
     "none": "No current forecast of the model {{model}} is stored for this series.",
     "origin": {
-      "backtest": "How good it was on history",
-      "live": "How good the issued forecasts have been"
+      "backtest": "tried on history",
+      "live": "forecasts issued"
     },
-    "period_one": "Forecasts issued from {{from}} to {{to}}, on {{count}} day, compared with what was measured.",
-    "period_other": "Forecasts issued from {{from}} to {{to}}, on {{count}} days, compared with what was measured.",
-    "against": "Skill is counted against the model \"{{reference}}\" on the same forecasts.",
-    "isReference": "This is the simple model that every other model is compared with.",
-    "lead": "Time ahead",
-    "error": "Mean error ({{unit}})",
-    "skill": "Skill",
-    "coverage": "Inside the band",
-    "n": "Values compared",
-    "reading": "Skill above 0 % means a smaller error than the simple model; the band should hold about 80 % of the measured values.",
     "leads": {
       "1": "1–6 h",
       "7": "7–24 h",
@@ -283,8 +273,6 @@
       "river_mix": "Chronos-2 and a network trained for floods",
       "groundwater_mix": "three models of our own, averaged"
     },
-    "rmse": "RMSE ({{unit}})",
-    "r2": "R²",
     "aboutModel": "About the model: {{model}}",
     "belowZero": "below 0",
     "modelShort": {
@@ -295,7 +283,10 @@
       "groundwater_mix": "The mean of three models we trained on twenty years of Slovenian wells: two neural networks and decision trees for each well. They read the level, the rain of the stations and ECMWF's forecast. From the fifth day on they expect the usual rain of the season.",
       "persistence": "The newest measured value stays as it is.",
       "seasonal_naive": "The value of the same time one cycle earlier."
-    }
+    },
+    "howGood": "How good it is",
+    "period_backtest": "Tried on history: forecasts for {{from}} to {{to}}, compared with what was measured.",
+    "period_live": "Issued: forecasts of {{from}} to {{to}}, compared with what was then measured."
   },
   "entity": {
     "name": "Name",
@@ -1283,7 +1274,12 @@
   },
   "dashboardEditor": {
     "view": "Drawn as",
-    "views": {"both": "number and list", "number": "number", "rows": "list", "map": "map"},
+    "views": {
+      "both": "number and list",
+      "number": "number",
+      "rows": "list",
+      "map": "map"
+    },
     "titleEn": "Title in English",
     "titleSl": "Title in Slovenian",
     "slug": "Name in the address",
@@ -1543,9 +1539,7 @@
     "newest": "The newest is of {{time}}.",
     "noRun": "No forecast has been made yet.",
     "rmse": "RMSE {{value}}",
-    "rmseBy": "RMSE by prediction horizon",
     "rmseIs": "RMSE is the typical size of the forecast error, with large misses counting more; lower is better. It is from trials on history and holds for a middling place: half do better, half worse.",
-    "share": "mean error {{share}}",
     "search": "Find a place",
     "place": "Place",
     "quantity": "Quantity",
@@ -1563,8 +1557,8 @@
     "accuracyNoteDaily": "RMSE is that of the days 4 to 7 of a forecast, tried on history. R² is 1 for a perfect forecast and 0 for one no better than the mean of the series.",
     "notTried": "not tried on history yet",
     "model": "The values are predicted by the model",
-    "seriesCount_one": "{{count}} series",
-    "seriesCount_other": "{{count}} series"
+    "hoursAhead": "hours ahead",
+    "rangeAhead": "{{range}} ahead"
   },
   "model": {
     "noAbout": "This model has no description yet.",
@@ -1617,17 +1611,11 @@
     "reading": "How to read the numbers",
     "terms": {
       "r2": "R²",
-      "rmse": "RMSE",
-      "share": "Mean error in percent",
-      "skill": "Against the reference",
-      "coverage": "Inside the band"
+      "rmse": "RMSE"
     },
     "means": {
       "r2": "How much of the variation of a series the forecast explains. 1: perfect; 0: no better than the mean; below 0: worse. A slow river has a high R² with any model, so compare the models with each other.",
-      "rmse": "The usual size of the error in the unit of the series; large misses count more.",
-      "share": "The mean absolute error in percent of the mean measured value.",
-      "skill": "How much smaller (+) or larger (-) the mean error is than that of the simple reference on the same forecasts.",
-      "coverage": "How often the measured value lay inside the 80 % band. About 80 % is right; less means that the band is too narrow."
+      "rmse": "The usual size of the error in the unit of the series; large misses count more."
     },
     "shown": "This is the model whose forecast the portal shows.",
     "notShown": "It runs beside the model shown, for comparison.",
@@ -1643,9 +1631,6 @@
     "notTried": "Not tried on history yet.",
     "byQuantity": "Accuracy by quantity and time ahead, median of the series",
     "beside": "Beside the other models",
-    "model": "Model",
-    "skillIs": "{{skill}} against the reference",
-    "coverageIs": "{{share}} inside the band",
     "period": "Tried on forecasts issued between {{from}} and {{to}}, not on every day between; {{n}} values were compared with what was measured. Each model saw only what was known at the time.",
     "same": "All models on the same forecasts, issued between {{from}} and {{to}}: only those that every one of them made. {{n}} values of this model were compared with what was measured.",
     "runs": "Newest runs",
@@ -1657,7 +1642,8 @@
     "devices": {
       "cuda": "graphics card",
       "cpu": "processor"
-    }
+    },
+    "r2Better": "R², 1 is perfect and 0 no better than the mean"
   },
   "expected": {
     "title": "Expected warnings",
