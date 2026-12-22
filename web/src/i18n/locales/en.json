@@ -942,6 +942,8 @@
     "which": "Which ones",
     "short": "outside the possible range",
     "noPrice": "no price",
+    "invalid": "not usable",
+    "invalidHere": "The newest value is marked as not usable: the sensor has failed, or it cannot measure in these conditions. It is not shown here or in the chart; the files keep it as it came from the source.",
     "here": "The newest value is outside the range that is possible for this quantity. It is not shown here or in the chart; the files keep it as it came from the source."
   },
   "scenario": {

@@ -2063,3 +2063,17 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 - **Shown first.** The page Alerts opens for operators with hazards and unusual values; missing data and the system are a click away. The menu counts unusual values beside Alerts, and no longer among the troubles beside Operations.
 - **Subscriptions** name the class `values` for themselves. There were none when this was changed.
 - *Suspect* of plan 21 (a value outside its band, neighbours inside) will be of this class.
+
+## D-138: A citizen sensor that has failed is information, not an alert (2026-12-22)
+
+**Context.** Two BME280 chips of Sensor.Community had four `range` alerts open: Deskle (-149.14 °C, 648 hPa, 0 %; so since June at the latest) and Ljubljana, Štepanjsko naselje (-147.21 °C, 632 hPa, 100 %; since 21 December). The provider's files hold the same numbers, so it is no matter of units. Frozen values like these fit a chip that answers with an empty reading. The sensors are not ours and only their owners can repair them (the owner: "this can only be informative, not a constant alert"). The humidity stuck at 100 % also hid the PM values of the same place.
+
+**Decision.**
+
+- **One impossible reading condemns the chip for that quarter hour.** Temperature outside -40 to 60 °C or pressure outside 800 to 1100 hPa: temperature, pressure and humidity of the sensor are all `invalid`. At Deskle a plausible temperature came now and then beside a frozen pressure. The raw files keep the numbers.
+- **Its humidity judges no PM.** PM without a believable humidity stays visible, as at places that have no humidity sensor.
+- **A flagged value opens no alert and ends an open one at once**, for every source: readers do not see the value, so there is nothing to warn them of.
+- **It is said where one looks at the sensor**: "not usable" on the page of the place, a sentence on that of the series.
+- When the sensor is repaired its values are shown again by themselves.
+
+**Not covered:** a humidity stuck at 100 % beside a plausible temperature and pressure (Ljubljana, Sostro, all of December) still hides the PM there.

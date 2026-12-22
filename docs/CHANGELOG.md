@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: A citizen sensor that has failed opens no alert, D-138 (code)
+
+- Two weather chips of Sensor.Community (Deskle; Ljubljana, Štepanjsko naselje) send about -148 °C and 640 hPa. What a chip says in such a quarter hour is now flagged `invalid`, its humidity too, which no longer hides the PM measured beside it. The page of the place and of the series say that the value is not usable.
+- An open `range` alert ends as soon as the newest value is flagged invalid, for every source; before, it stayed for four days.
+- To deploy: pull, web build, `jobs restart sensor_community_live` and `jobs restart rules`. The daily run of the archive then flags the current month again; earlier months stay as they are.
+
 ## 2026-12-22: The pages of Operations put in order (code)
 
 - Machines: the day curves stand on one line, in a card and between the cards; free disk space is drawn against the size of the disk. The database says what it is, PostgreSQL with TimescaleDB and PostGIS (`extensions` in `/ops/machines`). atena is asked every 5 minutes, so a record of that age is no longer orange.

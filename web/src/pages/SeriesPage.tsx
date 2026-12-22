@@ -65,9 +65,9 @@ export function SeriesPage() {
                     </Download>
                   )}
                 </div>
-                {wrong && (
+                {(wrong || (data.latest && data.latest.value == null)) && (
                   <p className={states.leftOut} role="note">
-                    {t('possible.here')}
+                    {t(wrong ? 'possible.here' : 'possible.invalidHere')}
                   </p>
                 )}
                 <SeriesChart series={data} label={name} />

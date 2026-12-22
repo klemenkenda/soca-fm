@@ -255,3 +255,33 @@ def test_live_is_a_loop_of_its_own_and_the_archive_stays_the_default():
     svc = {s.name: s for s in services.SERVICES}
     assert svc["sensor_community_live"].kind == "loop" and svc["sensor_community_live"].args.endswith("sensor_community live")
     assert svc["sensor_community"].args.endswith("soca_fm.ingest sensor_community")
+
+
+def test_a_failed_weather_chip_is_invalid_as_a_whole_and_judges_no_pm(raw):
+    """Deskle and Stepanjsko naselje, December 2026: -149 degC, 650 hPa and 0 or 100 % humidity."""
+    csv = ("sensor_id;sensor_type;location;lat;lon;timestamp;pressure;altitude;pressure_sealevel;temperature;humidity\n"
+           "8;BME280;51963;46.052;14.544;2026-12-21T00:01:00;97099.22;;;7.37;100.00\n"      # it works, in fog
+           "8;BME280;51963;46.052;14.544;2026-12-21T00:16:00;97099.22;;;7.30;90.00\n"       # it fails in this quarter
+           "8;BME280;51963;46.052;14.544;2026-12-21T00:18:00;63232.84;;;-147.21;100.00\n"
+           "8;BME280;51963;46.052;14.544;2026-12-21T00:31:00;63232.84;;;-147.21;100.00\n"
+           "8;BME280;51963;46.052;14.544;2026-12-21T00:46:00;65060.53;;;19.37;0.00\n")      # the pressure alone tells
+    df = sensor_community.parse_day(csv, 8)
+    by = {(s.rsplit(":", 1)[1], f"{t:%H%M}"): q for s, t, q in zip(df["series_id"], df["timestamp"], df["quality_flag"])}
+    for var in ("temperature", "pressure", "humidity"):
+        assert [by[var, t] for t in ("0000", "0015", "0030", "0045")] == ["", "invalid", "invalid", "invalid"]
+    rh = sensor_community.humidity_of(df)
+    assert list(rh.index) == [pd.Timestamp("2026-12-21T00:00Z")]
+    pm = pd.DataFrame({"series_id": "sensor_community:7:pm10", "value": 13.0, "quality_flag": "",
+                       "timestamp": pd.to_datetime(["2026-12-21T00:00Z", "2026-12-21T00:30Z"])})
+    assert list(sensor_community.mask_humid(pm, rh)["quality_flag"]) == ["invalid", ""]     # the fog counts, the fault does not
+
+
+def test_live_a_failed_weather_chip_does_not_hide_the_pm_beside_it(raw):
+    live = sensor_community.Live()
+    poll = [_rec(56181, 51963, "2026-12-22 01:02:00", "SDS011", {"P1": 13, "P2": 8}),
+            _rec(56182, 51963, "2026-12-22 01:02:30", "BME280", {"humidity": 100, "pressure": 63232.84, "temperature": -147.21}),
+            _rec(9822, 4950, "2026-12-22 01:02:30", "BME280", {"humidity": 80, "pressure": 97000, "temperature": 3})]
+    df, _ = live.parse("live", json.dumps(poll).encode(), pd.Timestamp("2026-12-22T01:05Z"))
+    flags = {k.split(":", 1)[1]: q for k, q in zip(df["series_id"], df["quality_flag"])}
+    assert {k for k, q in flags.items() if q == "invalid"} == {"56182:humidity", "56182:pressure", "56182:temperature"}
+    assert len(flags) == 8 and flags["56181:pm10"] == flags["56181:pm25"] == ""
