@@ -9,6 +9,13 @@ Times are local (CET) unless marked UTC.
 - sentinel at `e03ef87` (#213): API restarted, ten dashboards synced, web built. Looked at as an administrator: five groups, room for five cards to a row.
 - Owner's decision: the daily report is sent on request only. Nothing was scheduled; the item left the backlog.
 
+## 2026-12-22: Plan 11, citizen PM in fog is no measurement, late days are judged (code)
+
+- Asked by the owner: Sostro's citizen sensor showed PM10 above 1,000 ug/m3 for days and no alert came. Not a unit: the sensor reads 999.9 at most, its humidity was 100 % throughout, and ARSO's stations nearby had 3 to 20. Fog, counted as dust.
+- `sensor_community`: PM is flagged `invalid` where the same place's humidity is 95 % or more, and at the top of the sensor's range. December is read again each day, so its values get the flags on the next run.
+- `neighbour_pm` looks back two days, for the archive's day that comes the day after (D-119).
+- To deploy: pull, `jobs restart rules`. No migration.
+
 ## 2026-12-22: Plan 16, smaller cards in groups on the page of dashboards (code)
 
 - Asked by the owner: four or five cards to a row on a desktop, in groups (Current situation, Environment, Safety and hazards, Energy and transport, System), and "New dashboard" is a button.
