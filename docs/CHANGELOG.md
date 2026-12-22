@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 11, fuel prices of 0.001 no longer alerted (code)
+
+- A price of 0.001 from goriva.si is a fuel the station does not sell, not a faulty value: the rule `range` no longer opens alerts on it (D-111). About 30 open alerts (SHELL's 95 and premium diesel) end at the next passes. Typos such as 1020 are still alerted.
+- To deploy: pull, `jobs restart rules`. No migration, no rules sync.
+
 ## 2026-12-22: Plan 16, indicators with a written definition, and dashboards for the team (code)
 
 - `src/soca_fm/indicators/indicators.csv`: every number on a dashboard that is more than a measurement, with its definition in both languages, formula, unit and owner. `GET /indicators` lists them, `GET /indicators/{code}` has the values of the twelve that are worked out when asked for (D-110). `python -m soca_fm.indicators [code]` does the same at the command line.
