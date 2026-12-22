@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The river of a gauge on its page (code)
+
+- The page of a place says which river or water it measures, for ARSO's gauges and for the Italian ones, and the country of a place abroad. The registry keeps the `river` of `pc_fvg` as `water_body`, as it does for ARSO.
+- To deploy: pull, `jobs restart registry`, web build.
+
 ## 2026-12-22: Stations abroad are told apart (code)
 
 - `/latest` says the country of a place abroad. Rankings on the dashboards leave such places out; on the maps of a quantity they carry their country, and a station beyond the edge of the map no longer counts or stretches the scale. Where a station gives the mean wind and the gust at the same time, the map shows the mean.

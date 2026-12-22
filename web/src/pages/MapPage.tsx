@@ -139,6 +139,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
               <h2 className={css.drawerTitle}>{data.name}</h2>
               <p className={css.drawerSub}>
                 {t(`entityType.${data.type}`, { defaultValue: plainCode(data.type) })}
+                {typeof data.attrs.water_body === 'string' && data.attrs.water_body && `, ${data.attrs.water_body}`}
                 {data.lat != null &&
                   data.lon != null &&
                   `, ${formatNumber(data.lat, lang, 4)}° N ${formatNumber(data.lon, lang, 4)}° E`}{' '}

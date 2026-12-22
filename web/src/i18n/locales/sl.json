@@ -319,6 +319,8 @@
     "type": "Vrsta",
     "position": "Lega",
     "codes": "Oznake pri virih",
+    "water": "Reka ali voda",
+    "country": "Država",
     "relations": "Povezano z",
     "series": "Meritve na tem mestu",
     "noSeries": "S tem mestom ni povezana nobena časovna vrsta, ki jo smete videti.",

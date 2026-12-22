@@ -50,6 +50,18 @@ def test_missing_values_and_other_sensors_are_left_out():
     assert values.empty and not metas
 
 
+def test_a_gauge_carries_its_river_as_the_gauges_of_arso_do():
+    record = {
+        "source": "pc_fvg",
+        "series_id": "pc_fvg:165:discharge_m3s",
+        "variable": "discharge_m3s",
+        "station_id": "165",
+    }
+    place = normalise.normalise("pc_fvg", {**record, "river": "Vipacco (Vipava)"}).place
+    assert dict(place.attrs) == {"country": "IT", "water_body": "Vipacco (Vipava)"}
+    assert dict(normalise.normalise("pc_fvg", record).place.attrs) == {"country": "IT"}  # not known: not said
+
+
 def test_every_series_has_a_meaning_and_a_place():
     values, metas = read()
     table = semantics.rows()

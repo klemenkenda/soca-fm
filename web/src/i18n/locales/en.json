@@ -305,6 +305,8 @@
     "type": "Type",
     "position": "Position",
     "codes": "Codes at the sources",
+    "water": "River or water",
+    "country": "Country",
     "relations": "Tied to",
     "series": "Measured here",
     "noSeries": "No series you may see are tied to this place.",
