@@ -24,7 +24,7 @@ export function shortLicence(licence: string): string {
 }
 
 /** Sources whose publisher does not check the readings: said beside the name wherever the data is shown. */
-const UNVALIDATED = new Set(['pc_fvg']);
+const UNVALIDATED = new Set(['pc_fvg', 'ehyd']);
 
 /** What a reader has to know before comparing the values of a source; nothing for most sources. */
 export function SourceNote({ source }: { source: string }) {

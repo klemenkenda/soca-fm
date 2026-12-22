@@ -88,7 +88,8 @@
     "of": "of {{total}}"
   },
   "sourceNote": {
-    "geosphere": "Weather stations in Austria, not in Slovenia: they are on the maps, but not in rankings, and no Slovenian warning thresholds hold for them. The newest values are not checked by the publisher; 14 days after the end of a month they are replaced by the checked archive. Precipitation is the sum of 10 minutes.",
+    "ehyd": "Raw readings of gauges in Austria that the publisher has not checked. About one value an hour arrives, normally 45 to 90 minutes old. Each lake counts its level from its own zero, so levels of two lakes cannot be compared. Power plants regulate the Drava, the Möll and the Mura. No Slovenian high-water levels hold for these gauges, so they raise no warnings.",
+    "geosphere": "Weather stations in Austria, not in Slovenia: the main map has them all, the maps of one quantity only those within 10 km of the border, and rankings none; no Slovenian warning thresholds hold for them. The newest values are not checked by the publisher; 14 days after the end of a month they are replaced by the checked archive. Precipitation is the sum of 10 minutes.",
     "pc_fvg": "Automatic readings that the publisher does not validate. Each river gauge counts its level from its own zero, so levels of two gauges cannot be compared. Sea level is above the Italian height datum (IGM) and not comparable with Koper. No high-water levels are known for these gauges, so they raise no warnings. Waves can be hours late."
   },
   "attribution": {

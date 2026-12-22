@@ -12,6 +12,11 @@ Times are local (CET) unless marked UTC.
 - Seen on the way: a download is started again only while closed parts are missing, so the current year of the finished ones stays as of the day it was fetched (18 to 22 December). The page says so; it is not changed.
 - To deploy: pull (the supervisor reloads itself, the parts by year come with its next count, within 30 minutes), `jobs restart api`, web build.
 
+## 2026-12-22: The Austrian gauges in the web application (code)
+
+- The dashboard Rivers and sea across the border has the Drava at Lavamünd and the Mura at Mureck too, before they reach Slovenia. The credit of `ehyd` says that its readings are not validated, and its page what cannot be compared. The note on `geosphere` says which maps have its stations.
+- To deploy: pull, web build, then `python -m soca_fm.api.dashboards sync`.
+
 ## 2026-12-22: Map of objects: symbols with shapes of their own
 
 - The white line drawings in a coloured circle could not be read at the size of the map. Each type is now a solid shape in its group's colour with a pale edge: a flame, a shield, a cross, a lightning bolt, a dam, a fuel pump, a train. The list beside the map has the same ones.

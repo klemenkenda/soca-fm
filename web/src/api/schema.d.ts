@@ -4255,7 +4255,7 @@ export interface components {
             failed: boolean;
             /**
              * Group
-             * @description `finished`: nothing is missing. `unknown`: its last run ended well, but what it consists of is known to the provider alone.
+             * @description `finished`: nothing is missing. `unknown`: the scheduler holds it for finished, but what it consists of is known to the provider alone.
              * @enum {string}
              */
             group: "unfinished" | "finished" | "unknown";
