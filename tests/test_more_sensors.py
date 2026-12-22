@@ -116,6 +116,8 @@ def test_radioaktivnost_latest_hands_its_readings_to_the_loader(tmp_path, monkey
     assert again.count("raw/radioaktivnost/_polls/20261219/latest.parquet") == 2
     assert again.count("raw/radioaktivnost/_polls/20261218/latest.parquet") == 1
     loader = pytest.importorskip("soca_fm.store.loader")
+    # what is announced and is no table of the loader is one of the working copies it knows by name
+    assert {n for n in notices() if not loader.TABLE.match(n)} == loader.WORKING
     m = loader.TABLE.match(again[-1])
     assert m and m["source"] == "radioaktivnost" and m["day"] == "20261219" and m["name"] == "latest"
 
