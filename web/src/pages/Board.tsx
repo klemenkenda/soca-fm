@@ -1,5 +1,5 @@
 // The board of a situation room (D-090): Slovenia over the whole screen, live warnings and events as icons, and the
-// municipalities with the most people at risk. It is read from afar, so what has to be known is written beside each
+// municipalities with the most people at risk, where a warning or high water makes that risk matter (D-129). It is read from afar, so what has to be known is written beside each
 // icon: no menu and no key; only the mark, the title, the time and the way to the licences. Whoever has a mouse clicks
 // an icon and gets the dashboard with the data behind it (`/situation`). Drawn without background tiles, so it needs
 // no other site and owes no credit on the page itself. Radiation comes before everything: a line over the map and the
@@ -38,7 +38,7 @@ export function BoardPicture({ problem = null }: { problem?: string | null }) {
   const lang = i18n.language;
   const me = useMe();
   const roads = useMapRoads();
-  const { base, now, alerts, expected, official, events: told, risks, centres, municipalityAt, failed } = useLive(lang);
+  const { base, now, alerts, expected, official, events: told, nowAtRisk: risks, centres, municipalityAt, failed } = useLive(lang);
   // an accident or a closed road that its source has ended leaves the board, and so does an intervention of the 112
   // after six hours; /situation keeps them for the whole day
   const minute = Math.floor(now / 60_000) * 60_000;
@@ -157,11 +157,11 @@ export function BoardPicture({ problem = null }: { problem?: string | null }) {
               : t(`board.kind.${e.kind}`);
           return { id: `e${e.id}`, x: e.x, y: e.y, r: 11, rank: 'event', lines: [name] };
         }),
-      ...risks.flatMap(({ risk, row }): Mark[] => {
+      ...risks.flatMap(({ risk, degree, row }): Mark[] => {
         const centre = centres.get(row.municipality_id ?? 0);
         if (!centre) return [];
         const [x, y] = project(...centre);
-        const line = t(`board.risk.${risk}`, { n: formatNumber(roundPeople(row.people!), lang) });
+        const line = t(`board.risk.${risk}.${degree}`, { n: formatNumber(roundPeople(row.people!), lang) });
         const lines = [row.municipality ?? '', line];
         return [{ id: `r${risk}-${row.municipality_id}`, x, y, r: 13, rank: 'risk', lines }];
       }),
@@ -234,7 +234,6 @@ export function BoardPicture({ problem = null }: { problem?: string | null }) {
               key={m.entity_id}
               className={css.area}
               data-alert={alarmed.get(m.entity_id)}
-              data-risk={tint.get(m.entity_id)}
               d={pathOf(m.geometry)}
             />
           ))}
@@ -248,6 +247,12 @@ export function BoardPicture({ problem = null }: { problem?: string | null }) {
               d={pathOf(o!.geometry)}
             />
           ))}
+          {/* over ARSO's areas, whose colour would turn theirs to grey */}
+          {base?.municipalities
+            .filter((m) => tint.has(m.entity_id))
+            .map((m) => (
+              <path key={m.entity_id} className={css.atRisk} data-risk={tint.get(m.entity_id)} d={pathOf(m.geometry)} />
+            ))}
           {base?.rivers.map((r) => (
             <path key={r.entity_id} className={css.river} d={pathOf(r.geometry)} />
           ))}

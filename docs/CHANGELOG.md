@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: The board shows risks only where they matter, D-129 (code)
+
+- Municipalities at risk of floods, landslides and fires are on the situation board only where ARSO warns of rain, floods or fire, or a river is or is expected to be high. The number of people follows the strength of the warning: a 10-, 100- or 500-year flood, and so for the grades of landslides and fires. The page behind the board lists all three. On a quiet day there are none on the board.
+- To deploy: pull and web build.
+
 ## 2026-12-22: Rivers and sea across the Italian border (code)
 
 - New source `pc_fvg`: gauges of Friuli Venezia Giulia's civil protection, among them the Soča below the border, every 15 minutes (D-128). New quantity `sea_level_igm`.

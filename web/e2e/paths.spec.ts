@@ -470,6 +470,9 @@ test('the board: the map, the risks and the way to the licences, and nothing els
   const table = board(answers(OPERATOR));
   const api = await serveApi(page, table);
   await page.setViewportSize({ width: 1920, height: 1080 });
+  table['official warnings'] = {
+    body: { type: 'FeatureCollection', attribution: [], features: [officialWarning(80, 'warning_flood', 2, -1, 6)] },
+  };
   const told = table['GET /api/v1/events']!.body as { items: { event_id: number; t_start: string }[] };
   const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
   told.items.push(
@@ -486,6 +489,9 @@ test('the board: the map, the risks and the way to the licences, and nothing els
   await expect(page.locator('path[data-kind=motorway]')).toBeAttached();
   await expect(page.locator('li[data-rank=event][data-new]')).toHaveCount(3); // began just now
   await expect(page.locator('li[data-rank=risk][data-new]')).toHaveCount(0);
+  // ARSO's orange warning of floods makes that risk matter, and only that one, at the extent it stands for
+  await expect(page.locator('li[data-rank=risk]').first()).toContainText('people at risk in a 100-year flood');
+  await expect(page.locator('li[data-rank=risk]').filter({ hasText: /landslide|wildfire|10-year/ })).toHaveCount(0);
   const clock = page.locator('main time');
   const before = await clock.innerText();
   await expect(clock).not.toHaveText(before); // it goes by itself
@@ -686,9 +692,14 @@ test('from the board to the data: a warning, an event, a risk; radiation comes b
   await page.getByRole('link', { name: 'Situation board' }).first().click();
   await page.locator('li[data-rank=event] a > span:first-child').first().click();
   await expect(page.getByRole('heading', { level: 2, name: /Within 15 km/ })).toBeVisible();
+  table['official warnings'] = {
+    body: { type: 'FeatureCollection', attribution: [], features: [officialWarning(80, 'warning_flood', 2, -1, 6)] },
+  };
   await page.goto('/board');
   await page.locator('li[data-rank=risk] a > span:first-child').first().click();
   await expect(page.getByText('A standing risk, not something happening now.')).toBeVisible();
+  // the flood at each of its extents
+  for (const years of [10, 100, 500]) await expect(page.getByRole('cell', { name: `${years}-year flood` })).toBeVisible();
   expect(api.unexpected).toEqual([]);
 });
 
