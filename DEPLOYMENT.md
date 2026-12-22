@@ -566,7 +566,7 @@ Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no r
 What it does:
 
 - **Parallel polling** of `nap`, `traffic_nap` and `plants_live`. Every 30 minutes sentinel's job `pull_backup` fetches only the polls sentinel missed.
-- **Standby** for `arso_live`: it starts only when sentinel has been silent for about 8 minutes.
+- **Standby** for `arso_live`: it runs when sentinel has been silent for about 8 minutes (all feeds), and since D-109 also for single feeds that sentinel, though running, has not got for 1.5 of their periods (weather and rivers 45 minutes, air 9 hours). Sentinel says which in `hand_over` of `/api/v1/ready`; atena asks every 2 minutes and stops when sentinel has them again. `pull_backup` fills the hole. Nothing is handed over while ARSO refuses sentinel (`data\_cache\arso_net.json`, `paused_until`) or while the job is paused.
 - **Alert** by e-mail when sentinel is down.
 - **Way round ARSO blocks:** when ARSO does not answer sentinel, requests go through an ssh tunnel over atena. Nothing is installed there for this.
 - It also holds the old IJS crawls read by the `atena` source (D-026). Treat them as read-only.

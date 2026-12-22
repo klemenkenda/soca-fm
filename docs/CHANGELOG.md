@@ -6,7 +6,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-22: Plan 16, indicators with a written definition, and dashboards for the team (code)
 
-- `src/soca_fm/indicators/indicators.csv`: every number on a dashboard that is more than a measurement, with its definition in both languages, formula, unit and owner. `GET /indicators` lists them, `GET /indicators/{code}` has the values of the twelve that are worked out when asked for (D-109). `python -m soca_fm.indicators [code]` does the same at the command line.
+- `src/soca_fm/indicators/indicators.csv`: every number on a dashboard that is more than a measurement, with its definition in both languages, formula, unit and owner. `GET /indicators` lists them, `GET /indicators/{code}` has the values of the twelve that are worked out when asked for (D-110). `python -m soca_fm.indicators [code]` does the same at the command line.
 - Widgets that show one have an "i" with the definition. New widget `indicator`: number, list or map.
 - New dashboards `ops-collection` and `data-quality`, both drafts; their numbers need the scope `ops`. `rivers` shows the gauges by ARSO's high-water levels, and rain; `air` the days above the PM10 limit this year.
 - A test holds every indicator on a dashboard file to a definition and to a test of its own.
@@ -36,6 +36,11 @@ sentinel at `92e9574`: API restarted, `public` made, web built. `/dashboards/pub
 
 - Zagorje, LJ Bežigrad, MB Titova, CE bolnica, NG Grčna and Koper had no forecast of PM10: `eea_aq` has two hourly series for each, one that ended years ago (2008 to 2011) and one that runs, and of several none was used. Now the one still measured when the live series began is used, if there is exactly one. Checked on sentinel from 11 to 18 December: 168 hours at each station, correlation 1.000 with the live values, mean difference 0.25 µg/m³ (rounding).
 - To deploy: pull and restart the forecast job.
+
+## 2026-12-22: atena takes over single feeds of ARSO (code)
+
+- Until now atena collected `arso_live` only when sentinel was silent as a whole. Now sentinel hands over the feeds it has not got for 1.5 of their periods, and takes them back when it has them (D-109). New field `hand_over` in `GET /api/v1/ready`.
+- To deploy: pull on sentinel, `jobs restart api`; pull on atena. The supervisors start again by themselves. No migration, `web/` need not be built (only its types changed).
 
 ## 2026-12-22 00:20: Plan 16, year calendars and the board's six hours deployed on sentinel
 
