@@ -14,6 +14,7 @@ import {
   useMe,
   useEventSummary,
   useEventTypes,
+  useLatest,
   useMapBase,
   useMapField,
   useMapFields,
@@ -43,6 +44,7 @@ import {
 } from '../components/map/Leaflet';
 import { FieldLegend } from '../components/map/FieldLegend';
 import { busy, fieldOf } from '../components/map/fields';
+import { DOSE_LEVELS, doseColour, doseLevel, RADIATION_SOURCE } from '../components/map/radiation';
 import css from '../components/map/map.module.css';
 import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
 import { impossible, insteadOf, LeftOut } from '../components/possible';
@@ -267,6 +269,7 @@ export function MapPage() {
 
   const domainOf = useMemo(() => new Map((sources.data?.items ?? []).map((s) => [s.name, s.domain])), [sources.data]);
   const titleOf = useMemo(() => new Map((sources.data?.items ?? []).map((s) => [s.name, s.title])), [sources.data]);
+  const shortOf = (source: string) => t(`map.source.${source}`, { defaultValue: titleOf.get(source) ?? source });
   const familyOfSource = useCallback((source: string) => familyOf(domainOf.get(source) ?? ''), [domainOf]);
 
   // the tree: kind → field → source, with how many places each holds
@@ -303,6 +306,20 @@ export function MapPage() {
     [q, liveOnly, now, visibleGroup],
   );
 
+  // the radiation stations, for those who may see them, by the level of their newest reading
+  const hasDose = tree.get('measured')?.has('radiation') ?? false;
+  const dose = useLatest(hasDose ? 'dose_rate' : undefined);
+  const doseAt = useMemo(() => new Map((dose.data?.items ?? []).map((r) => [r.entity_id, r])), [dose.data]);
+  const doseCounts = useMemo(() => {
+    const out = new Map<string, number>();
+    for (const s of sites.data?.sites ?? [])
+      if (s.groups.some((g) => g.source === RADIATION_SOURCE)) {
+        const level = doseLevel(doseAt.get(s.entity_id));
+        out.set(level, (out.get(level) ?? 0) + 1);
+      }
+    return out;
+  }, [sites.data, doseAt]);
+
   const dots: Dot[] = useMemo(
     () =>
       // a place asked for in the address is shown whatever the layers say
@@ -310,19 +327,24 @@ export function MapPage() {
         .filter((s) => passes(s) || s.entity_id === selected)
         .map((s) => {
           const g = visibleGroup(s) ?? s.groups[0]!;
+          const reading = g.source === RADIATION_SOURCE && dose.data ? doseAt.get(s.entity_id) : undefined;
           return {
             id: s.entity_id,
             lon: s.lon!,
             lat: s.lat!,
-            colour: colourOf(familyOfSource(g.source)),
+            colour:
+              g.source === RADIATION_SOURCE && dose.data
+                ? doseColour(doseLevel(reading))
+                : colourOf(familyOfSource(g.source)),
             tip: [
               s.name,
+              reading?.value != null ? `${formatNumber(reading.value, lang, 0)} ${formatUnit(reading.unit)}` : '',
               t('map.seriesCount', { count: s.n_series, n: formatNumber(s.n_series, lang) }),
               s.last_ts ? t('map.newest', { age: formatAge((now - Date.parse(s.last_ts)) / 1000, lang) }) : '',
             ].filter(Boolean),
           };
         }),
-    [sites.data, passes, visibleGroup, familyOfSource, t, lang, now, selected],
+    [sites.data, passes, visibleGroup, familyOfSource, dose.data, doseAt, t, lang, now, selected],
   );
   const [showExpected, setShowExpected] = useState(true);
   const expected = useExpected(lang);
@@ -800,12 +822,23 @@ export function MapPage() {
                                       checked={!off.has(`${kind}|${src}`)}
                                       onChange={(e) => toggle([`${kind}|${src}`], e.target.checked)}
                                     />
-                                    <span className={css.srcName}>{titleOf.get(src) ?? src}</span>
+                                    <span className={css.srcName}>{shortOf(src)}</span>
                                     <span className={css.n}>{formatCompact(n, lang)}</span>
                                   </label>
                                 </li>
                               ))}
                           </ul>
+                          {fam === 'radiation' && dose.data && (
+                            <ul className={css.paces} aria-label={t('map.dose.legend')}>
+                              {DOSE_LEVELS.filter((l) => l.level !== 'silent' || doseCounts.has(l.level)).map((l) => (
+                                <li key={l.level}>
+                                  <i style={{ width: 10, height: 10, background: l.colour }} aria-hidden="true" />
+                                  <span>{t(`map.dose.${l.level}`)}</span>
+                                  <span className={css.n}>{formatNumber(doseCounts.get(l.level) ?? 0, lang)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
                         </li>
                       );
                     })}

@@ -606,6 +606,20 @@ def test_a_chart_is_the_other_answers_in_one(client):
     assert client.get(f"{V1}/series/1/chart", params={"days": 0}).status_code == 422
 
 
+def test_a_series_ends_at_its_latest_value_even_when_its_row_lags(client, twin):
+    """The loader writes series.last_ts up to an hour late: until then the end is that of series_latest."""
+    with twin.connect() as c:
+        c.execute("UPDATE series SET last_ts = last_ts - interval '50 minutes' WHERE series_id = 1")
+        entity = c.execute("SELECT entity_id FROM series WHERE series_id = 1").fetchone()[0]
+    body = ok(client.get(f"{V1}/series/1/chart", params={"days": 1}))
+    latest = body["series"]["latest"]["ts"]
+    assert body["series"]["last_ts"] == latest == body["data"]["ts"][-1]
+    here = {s["series_id"]: s for s in ok(client.get(f"{V1}/entities/{entity}"))["series"]}
+    assert here[1]["last_ts"] == latest
+    site = next(s for s in ok(client.get(f"{V1}/map/sites"))["sites"] if s["entity_id"] == entity)
+    assert site["last_ts"] >= latest
+
+
 def test_the_values_of_a_series_as_columns(client):
     def data(series, **params):
         return ok(client.get(f"{V1}/series/{series}/data", params=params), models.SeriesData)
