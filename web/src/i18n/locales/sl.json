@@ -1656,7 +1656,13 @@
     "horizon": "Horizont napovedi",
     "r2Title": "R² za modele in horizonte napovedi",
     "r2Is": "R² je 1 pri popolni napovedi in 0 pri taki, ki ni boljša od povprečja. Vsi modeli so primerjani na istih preteklih napovedih.",
-    "rmseTitle": "RMSE po horizontih napovedi"
+    "rmseTitle": "RMSE po horizontih napovedi",
+    "atEnd": "Na koncu",
+    "way": {
+      "rising": "raste",
+      "falling": "pada",
+      "steady": "brez večjih sprememb"
+    }
   },
   "model": {
     "noAbout": "Ta model še nima opisa.",

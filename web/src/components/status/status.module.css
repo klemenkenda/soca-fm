@@ -50,7 +50,12 @@
 }
 .choice button[aria-pressed='true'] { font-weight: 600; border-color: var(--accent); background: var(--accent-wash); }
 .choice button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.expected { margin: 0 0 20px; }
 .facts { font-size: 14px; }
+.again td { border-top-color: transparent; }
+tr:has(+ .again) td { border-bottom-color: transparent; }
+.quantity { font-weight: 450 !important; font-size: 13px; }
+.way { margin-left: 8px; color: var(--tone, var(--accent)); font-size: 10.5px; }
 .facts p { max-width: 76ch; margin: 0 0 12px; color: var(--muted); }
 .filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
 .filters input, .filters select {
@@ -60,9 +65,9 @@
 .filters input { width: 260px; max-width: 100%; }
 .panel .facts { margin-top: 16px; }
 .curve { display: block; }
-.curve polygon { fill: var(--band); }
+.curve polygon { fill: color-mix(in srgb, var(--tone, var(--cyan)) 20%, transparent); }
 .curve line { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 3; }
-.curve path { fill: none; stroke: var(--cyan); stroke-width: 1.5; stroke-linejoin: round; }
+.curve path { fill: none; stroke: var(--tone, var(--cyan)); stroke-width: 1.7; stroke-linejoin: round; }
 .curve path[data-forecast] { stroke-dasharray: 3.5 2.5; }
 .curveCell { width: 246px; padding-top: 6px !important; padding-bottom: 6px !important; vertical-align: middle !important; }
 .pairs { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }

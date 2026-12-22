@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Forecasts: shorter, by place, and where it goes (code)
+
+- The quantities of one place stand together, 30 rows before one asks for all, an arrow for rising or falling. Where nothing higher is ahead than now, the row says the value at the end and not a "highest" in the next hour. Curves in the colour of their field.
+- To deploy: pull and web build.
+
 ## 2026-12-22: Map of objects: the police in blue, plain dots from far (code)
 
 - Police stations have a dark blue of their own among 912 fire stations. Over the whole country an object is a filled dot in its colour; its pictogram comes with zooming in, once it can be read.

@@ -1586,7 +1586,13 @@
     "horizon": "Prediction horizon",
     "r2Title": "R² for the models and prediction horizons",
     "r2Is": "R² is 1 for a perfect forecast and 0 for one no better than the mean. All models are compared on the same past forecasts.",
-    "rmseTitle": "RMSE by prediction horizon"
+    "rmseTitle": "RMSE by prediction horizon",
+    "atEnd": "At the end",
+    "way": {
+      "rising": "rising",
+      "falling": "falling",
+      "steady": "steady"
+    }
   },
   "model": {
     "noAbout": "This model has no description yet.",
