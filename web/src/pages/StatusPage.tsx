@@ -25,6 +25,7 @@ import { FAMILIES, familyOf } from '../components/catalogue/fields';
 import { Failed, Loading } from '../components/states';
 import { StateIcon } from '../components/status/StateIcon';
 import css from '../components/status/status.module.css';
+import { isBad, troubleOf, worst } from '../components/status/trouble';
 import { formatAge, formatCompact, formatDuration, formatTime } from '../format';
 import { useNow } from '../hooks';
 import { GroupFacts } from './ForecastsPage';
@@ -38,11 +39,6 @@ interface Tile {
   note?: string;
   details: ReactNode;
 }
-
-const ORDER: State[] = ['ok', 'off', 'unknown', 'warning', 'critical'];
-const worst = (states: State[]): State =>
-  states.reduce<State>((a, b) => (ORDER.indexOf(b) > ORDER.indexOf(a) ? b : a), states[0] ?? 'unknown');
-const isBad = (state: State) => state === 'warning' || state === 'critical';
 
 /** Where a part of the system has a page of its own; `ops` pages are for operators. */
 const PAGE_OF: Record<string, string> = {
@@ -262,17 +258,16 @@ export function StatusPage() {
     { id: 'sources', tiles: sources },
   ];
   // the headline is about the system: high water is not a fault of it
-  const bad = [...system, ...data.forecasts, ...feeds].filter((x) => isBad(x.state));
-  const overall: State = bad.length > 0 ? worst(bad.map((x) => x.state)) : 'ok';
+  const trouble = troubleOf(data);
   const chosen = groups.flatMap((g) => g.tiles).find((x) => x.id === open);
 
   return (
     <>
       <OpsTabs />
       <header className={css.head}>
-        <StateIcon state={overall} size={40} />
+        <StateIcon state={trouble.state} size={40} />
         <div>
-          <h1>{bad.length === 0 ? t('status.allWell') : t('status.attention', { count: bad.length })}</h1>
+          <h1>{trouble.count === 0 ? t('status.allWell') : t('status.attention', { count: trouble.count })}</h1>
           <p>{t('status.asOf', { time: formatTime(data.time, lang) })}</p>
         </div>
       </header>

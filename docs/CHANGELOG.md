@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 15, Operations in the menu says how many parts of the system need attention (code)
+
+- Asked by the owner. The number is that of the heading on the page Operations: components, processing (rules, forecasts, messages, scenarios), live sources and stalled downloads. Amber, red when a part is broken, "!" when the system does not answer. Alerts on measured values are not in it. Operators and admins see it.
+- The rules' alerts on sources are not added: they copy the scheduler's problems, which are counted already.
+- To deploy: pull, `npm run build` in `web`. No migration, no restart.
+
 ## 2026-12-22: Plan 14, four of the six acceptance checks met (documents)
 
 - The time a scenario may take is changed (D-122): one municipality 30 s, the whole country 2 minutes. Measured on sentinel: 2.3 s for Celje, 85 s for the country (computed and rolled back, nothing saved).

@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
-import { useAlerts, useExpected, useLogout, useMe } from '../api/queries';
+import { useAlerts, useExpected, useLogout, useMe, useStatus } from '../api/queries';
 import { codePath, hasRole } from '../auth';
 import { useOfficial } from '../components/alerts/useOfficial';
 import { useIncidents } from '../components/board/useIncidents';
+import { troubleOf } from '../components/status/trouble';
 import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES } from '../i18n';
 import type { Page } from '../pages';
@@ -217,6 +218,7 @@ export function Shell({ pages }: { pages: Page[] }) {
                   <Icon name={page.icon ?? 'situation'} />
                   <span className={css.label}>{t(page.label!)}</span>
                   {page.path === 'alerts' && <AlertCount mini={mini} />}
+                  {page.path === 'ops' && <TroubleCount />}
                 </NavLink>
               </li>
             ))}
@@ -263,6 +265,25 @@ export function Shell({ pages }: { pages: Page[] }) {
         </main>
       </div>
     </div>
+  );
+}
+
+/** Beside "Operations" in the menu: how many parts of the system need attention (red when one is broken), as
+ * the heading of that page says. A system that does not answer is a "!". */
+function TroubleCount() {
+  const { t } = useTranslation();
+  const status = useStatus();
+  const { count, state } = status.data ? troubleOf(status.data) : { count: 0, state: 'ok' };
+  const silent = status.isError;
+  if (!silent && count === 0) return null;
+  const words = silent ? t('status.silent') : t('status.attention', { count });
+  return (
+    <span className={css.badges} title={words}>
+      <span className={css.badge} data-of="system" data-alarm={silent || state === 'critical' || undefined} aria-hidden="true">
+        {silent ? '!' : count > 99 ? '99+' : count}
+      </span>
+      <span className={css.hiddenText}>{words}</span>
+    </span>
   );
 }
 
