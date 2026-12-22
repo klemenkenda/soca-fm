@@ -202,3 +202,12 @@ def test_without_any_record_every_download_is_listed(tmp_path, monkeypatch):
     answer = downloads.history(NOW)
     assert answer["age_s"] is None and answer["planned_at"] is None
     assert [d["command"] for d in answer["downloads"]] == [c for commands in lanes().values() for c in commands]
+
+
+def test_every_download_and_its_source_have_a_name_in_both_languages():
+    for lang in ("en", "sl"):
+        file = common.PROJECT_ROOT / "web" / "src" / "i18n" / "locales" / f"{lang}.json"
+        names = json.loads(file.read_text(encoding="utf-8"))["ops"]["history"]
+        for command in (c for commands in lanes().values() for c in commands):
+            assert names["what"].get(slug(command)), f"{lang}: ops.history.what.{slug(command)}"
+            assert names["source"].get(command.split()[0]), f"{lang}: ops.history.source.{command.split()[0]}"

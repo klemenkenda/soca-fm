@@ -14,6 +14,7 @@ import { ForecastsPage } from './pages/ForecastsPage';
 import { Licences } from './pages/Licences';
 import { ModelPage } from './pages/ModelPage';
 import { OpsJobs } from './pages/ops/Jobs';
+import { OpsHistory } from './pages/ops/History';
 import { OpsLive } from './pages/ops/Live';
 import { OpsFlow } from './pages/ops/Flow';
 import { OpsLoader } from './pages/ops/Loader';
@@ -152,6 +153,7 @@ export const PAGES: Page[] = [
   { path: 'ops', label: 'nav.ops', least: 'operator', icon: 'ops', element: <StatusPage /> },
   { path: 'ops/machines', least: 'operator', element: <OpsOverview /> },
   { path: 'ops/live', least: 'operator', element: <OpsLive /> },
+  { path: 'ops/history', least: 'operator', element: <OpsHistory /> },
   { path: 'ops/processes', least: 'operator', element: <OpsProcesses /> },
   { path: 'ops/jobs', least: 'operator', element: <OpsJobs /> },
   { path: 'ops/loader', least: 'operator', element: <OpsLoader /> },

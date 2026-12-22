@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Operations: how the download of history goes, and what is missing (code)
+
+- New tab History (`/ops/history`, `GET /api/v1/ops/history`): the unfinished sources on top, a bar per product and a strip of years with what is here, missing, not closed yet and what the provider does not have; below them the ones whose progress nobody can count, and the finished ones. The table of downloads has moved there from Jobs and logs.
+- A download that only waits is told from one that works: why, behind which one, until when. From the notes that the downloads write already (`report_waiting`); `child.py` is as it was.
+- `jobs/plan.py` writes the parts by year into `plan.json` under `detail`; what the supervisor decides by (`commands`) is unchanged.
+- Seen on the way: a download is started again only while closed parts are missing, so the current year of the finished ones stays as of the day it was fetched (18 to 22 December). The page says so; it is not changed.
+- To deploy: pull (the supervisor reloads itself, the parts by year come with its next count, within 30 minutes), `jobs restart api`, web build.
+
 ## 2026-12-22: Map of objects: symbols with shapes of their own
 
 - The white line drawings in a coloured circle could not be read at the size of the map. Each type is now a solid shape in its group's colour with a pale edge: a flame, a shield, a cross, a lightning bolt, a dam, a fuel pump, a train. The list beside the map has the same ones.

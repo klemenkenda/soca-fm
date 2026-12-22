@@ -76,8 +76,8 @@ class HistoryDownload(Model):
     job: str = Field(description="The name of its job, for its log.")
     lane: str = Field(description="Its queue: one command of a queue runs at a time.")
     group: Literal["unfinished", "finished", "unknown"] = Field(
-        description="`finished`: nothing is missing. `unknown`: its last run ended well, but what it consists of is "
-        "known to the provider alone."
+        description="`finished`: nothing is missing. `unknown`: the scheduler holds it for finished, but what it "
+        "consists of is known to the provider alone."
     )
     activity: (
         Literal["working", "turn", "provider", "silent", "queued", "retry", "by_hand", "paused", "idle"] | None
