@@ -297,6 +297,29 @@ class SeriesDetail(SeriesWithLatest):
     attribution: list[Credit] = []
 
 
+class WaterImages(Model):
+    n: int = Field(description="How many satellite images the calculation was fitted on.")
+    first: dt.date
+    last: dt.date
+
+
+class WaterNow(Model):
+    """The area of a lake that comes and goes: calculated from the level of its gauge, not measured."""
+
+    level_cm: float | None = Field(None, description="The newest level of the gauge.")
+    ts: dt.datetime | None = Field(None, description="Its time.")
+    area_m2: float | None = Field(None, description="The area at that level.")
+    low_m2: float | None = Field(None, description="The lower end of the range that held 9 of 10 errors.")
+    high_m2: float | None = Field(None, description="Its upper end.")
+    why_not: Literal["no_level", "old", "too_high"] | None = Field(
+        None, description="Why there is no area: no level, one older than 6 hours, or one above `top_cm`."
+    )
+    top_cm: float = Field(description="The highest level at which the lake was seen from space.")
+    largest_m2: float = Field(description="The largest extent seen.")
+    images: WaterImages
+    attribution: list[Credit] = []
+
+
 class EntityDetail(Entity):
     valid_from: dt.date | None = None
     valid_to: dt.date | None = None

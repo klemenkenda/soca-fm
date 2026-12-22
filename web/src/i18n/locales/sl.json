@@ -457,6 +457,22 @@
     "chart": "Graf",
     "nearby": "Zadnji dogodki v bližini"
   },
+  "waterToday": {
+    "now": "Površina zdaj",
+    "range": "približno {{area}} (med {{low}} in {{high}})",
+    "how": "Izračunali smo jo iz vodostaja v Dolenjem Jezeru, ni izmerjena.",
+    "fitted": "Izračun in njegov razpon temeljita na satelitskih posnetkih od {{first}} do {{last}} (število: {{n}}). Decembra 2026 je bilo vode več, kot je sprva kazal izračun, vzroka pa ne poznamo; tudi ti posnetki so zato zajeti v razpon, ki na novejših še ni preizkušen.",
+    "other": "Verjetno je prenizka: karta ZRC SAZU (2026), narisana tudi po višini tal in 13 vodomernih mestih, kaže pri vodostajih od 140 do 420 cm za 1,5 do 2,4 km² več, nad tem pa do 4,3 km² več. Morda upošteva tudi vodo pod rastlinami, ki je sateliti ne vidijo.",
+    "summer": "Od maja do septembra je manj zanesljiva: uporabljeni so le posnetki od oktobra do aprila, ker poleti rastline zakrivajo vodo.",
+    "why": {
+      "old": "Zdaj ni znana: zadnji vodostaj v Dolenjem Jezeru je izmerjen {{age}}, iz vodostaja, starejšega od 6 ur, pa površine ne računamo.",
+      "too_high": "Ni znana: vodostaj v Dolenjem Jezeru je {{level}} cm, več kot na katerem koli uporabljenem satelitskem posnetku (največ {{top}} cm). Jezero je približno tako veliko kot ob največjem obsegu ali večje.",
+      "no_level": "Ni znana: vodostaja iz Dolenjega Jezera ni."
+    },
+    "gap": "Površine ni od januarja 2025 do 16. novembra 2026, ker ARSO teh vodostajev ni objavil, in ne za dni z vodostajem nad {{top}} cm.",
+    "largest": "Največji obseg",
+    "largestBy": "{{area}}, viden iz vesolja (vsebuje spremenjene podatke Copernicus Sentinel 2018–2026)"
+  },
   "entityMap": {
     "supplyHint": "Predpostavka: najbližja RTP distribucijskega podjetja, ne podatek upravljavca.",
     "title": "Zemljevid objektov",
@@ -1812,6 +1828,7 @@
       "database": "Baza podatkov",
       "registry": "Register vrst in postaj",
       "events": "Štetje dogodkov",
+      "cerknica": "Cerkniško jezero",
       "scenarios": "Scenariji »kaj če«",
       "rules": "Pravila",
       "forecast": "Računanje napovedi",
@@ -1834,6 +1851,7 @@
       "database": "Hrani vse meritve, dogodke in napovedi.",
       "registry": "Skrbi, da se seznam vrst, postaj in virov ujema z zbranimi podatki.",
       "events": "Šteje dogodke po dnevih in občinah ter jih shrani kot vrste.",
+      "cerknica": "Vsake pol ure izračuna površino jezera iz vodostaja merilne postaje.",
       "scenarios": "Računa scenarije, ki jih kdo naroči: kaj leži na poplavnem ali narisanem območju.",
       "rules": "Vsako novo vrednost primerjajo s pragovi in z običajnim ter odprejo ali zaprejo opozorila.",
       "forecast": "Računa napovedi in starejše primerja s tem, kar je bilo potem izmerjeno.",
@@ -1861,6 +1879,7 @@
       "compression": "Stiskanje starih vrednosti",
       "registry": "Osveževanje registra",
       "event_counts": "Dnevno štetje",
+      "cerknica": "Cerkniško jezero",
       "scenarios": "Računanje scenarijev",
       "rules": "Preverjanje pragov",
       "notify": "Pošiljanje sporočil",

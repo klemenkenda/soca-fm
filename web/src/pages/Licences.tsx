@@ -42,7 +42,7 @@ export function Licences() {
                     </td>
                     <td className={css.credit}>
                       {creditOf(s)}
-                      {s.citations.length > 0 && (
+                      {!!s.citations?.length && ( // an older API or a page left open has no list
                         <details>
                           <summary>{t('licences.cited', { count: s.citations.length })}</summary>
                           <ul>

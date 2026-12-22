@@ -867,6 +867,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/entities/{entity_id}/water": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The area of a lake that comes and goes, as it is now
+         * @description Only for an entity with `water_today` among its attributes (Lake Cerknica); others answer 404. The area is
+         *     calculated by us from the level of a gauge, by a curve fitted on satellite images: show it with its range.
+         */
+        get: operations["water_api_v1_entities__entity_id__water_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/events": {
         parameters: {
             query?: never;
@@ -7500,6 +7521,76 @@ export interface components {
             /** Items */
             items: components["schemas"]["User"][];
         };
+        /** WaterImages */
+        WaterImages: {
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            /**
+             * N
+             * @description How many satellite images the calculation was fitted on.
+             */
+            n: number;
+        };
+        /**
+         * WaterNow
+         * @description The area of a lake that comes and goes: calculated from the level of its gauge, not measured.
+         */
+        WaterNow: {
+            /**
+             * Area M2
+             * @description The area at that level.
+             */
+            area_m2?: number | null;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * High M2
+             * @description Its upper end.
+             */
+            high_m2?: number | null;
+            images: components["schemas"]["WaterImages"];
+            /**
+             * Largest M2
+             * @description The largest extent seen.
+             */
+            largest_m2: number;
+            /**
+             * Level Cm
+             * @description The newest level of the gauge.
+             */
+            level_cm?: number | null;
+            /**
+             * Low M2
+             * @description The lower end of the range that held 9 of 10 errors.
+             */
+            low_m2?: number | null;
+            /**
+             * Top Cm
+             * @description The highest level at which the lake was seen from space.
+             */
+            top_cm: number;
+            /**
+             * Ts
+             * @description Its time.
+             */
+            ts?: string | null;
+            /**
+             * Why Not
+             * @description Why there is no area: no level, one older than 6 hours, or one above `top_cm`.
+             */
+            why_not?: ("no_level" | "old" | "too_high") | null;
+        };
         /** Xref */
         Xref: {
             /** Code */
@@ -10351,6 +10442,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Neighbourhood"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    water_api_v1_entities__entity_id__water_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaterNow"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */

@@ -228,6 +228,16 @@ export function useEntity(id: number, lang: string, enabled = true) {
   });
 }
 
+/** The area now of a lake that comes and goes (`water_today` among its attributes). */
+export function useWaterNow(id: number, enabled = true) {
+  return useQuery({
+    enabled,
+    queryKey: ['water', id],
+    queryFn: () => unwrap(api.GET('/api/v1/entities/{entity_id}/water', { params: { path: { entity_id: id } } })),
+    refetchInterval: 60_000,
+  });
+}
+
 export function useSeries(id: number, enabled = true) {
   return useQuery({
     enabled,

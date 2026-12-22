@@ -8,13 +8,23 @@ Times are local (CET) unless marked UTC.
 
 - Google Earth Engine, Copernicus Marine, the Copernicus Climate Data Store and the published datasets said "product DOIs below" where nothing was listed. The page now lists each product we hold files of, with its authors and DOI; the sentences point there. Where our records name no DOI (Sentinel-1 and Sentinel-5P), it says so.
 - All 34 DOIs were asked at doi.org on 22 December and carry the titles we have. Not listed, as we hold no files of them: the sea level forecast of Copernicus Marine and the CAMS reanalyses.
-- Deploy: restart the API, build the web; the registry job writes the lists at its next run.
+- Deploy: restart the API, build the web, in any order; the registry job writes the lists at its next run.
 
 ## 2026-12-22: Credits with real dates in place of placeholders (code)
 
 - The credits of 13 sources said `<date of the file>`, `[year]`, `<code>` and the like. The registry now fills in dates, years and table names from the files we hold at every sync (`registry/credits.py`), so they follow new downloads; what is not known is left out.
 - Beside data only the credit that belongs to them is shown: the landslide map of DRSV only with landslides, the tables of Eurostat and SURS only on the page Data and licences, which has every credit in full.
 - Tests: no placeholder in any credit, with files and without, nor in the texts of the site. Deploy: restart the API and the registry job runs by itself within 30 minutes (until then the old texts stay); no migration.
+
+## 2026-12-22: Lake Cerknica and its area now, D-143 (code)
+
+- The lake is an object like the others; its page says the area now as a range, calculated from the level at Dolenje Jezero. New job `cerknica`, every 30 minutes; new quantity `water_area`; new in the API: `GET /entities/{id}/water`. Without an area the page says why.
+- To deploy: pull, `registry sync`, `infra cerknica` once (the lake and its history since 1954, about 77,000 values), `python -m soca_fm.store.maintenance aggregates --from-day 2026-11-17` (five weeks, of all series, since the views know no single series; else the averages of the weeks before are missing from the charts of the new live series), `jobs restart api`, web build. The supervisor starts the new job by itself.
+
+## 2026-12-22: The API goes on hearing the loader when a source is new (code)
+
+- When the loader named a source registered after the API had started, the API's listener waited for itself for ever. From then on new values showed only when the kept answers ran out: after 15 seconds for the latest values, 10 for alerts, 30 for an open range of a series. A restart of the API helped until the next new source.
+- To deploy: pull, `jobs restart api`.
 
 ## 2026-12-22: The registry no longer runs out of numbers
 

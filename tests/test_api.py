@@ -887,6 +887,21 @@ def test_the_listener_hears_the_loader(twin):
         while c.get("arso") is not None and time.monotonic() < deadline:
             time.sleep(0.05)
         assert c.get("arso") is None and c.get("eea") is not None
+        # a source registered since the listener began: it reads the names again and goes on listening
+        with twin.connect() as conn:
+            (new,) = conn.execute(
+                "INSERT INTO source (name, title, domain) VALUES ('registered_since', 'x', 'air') RETURNING source_id"
+            ).fetchone()
+        c.put("new", cache.entry(b"{}", 60, live=True, sources=[new]))
+        for name, key in (("registered_since", "new"), ("arso_live", "arso")):
+            if key == "arso":
+                c.put("arso", cache.entry(b"{}", 60, live=True, sources=[1]))
+            with twin.connect() as conn:
+                conn.execute("SELECT pg_notify('obs_loaded', %s)", [name])
+            deadline = time.monotonic() + 10
+            while c.get(key) is not None and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert c.get(key) is None, name
     finally:
         listener.stop()
         listener.join(30)  # it looks up from its wait once a second; a busy machine may take longer
@@ -1057,3 +1072,34 @@ def test_what_the_loader_did(operator, twin):
     ]
     one = ok(operator.get(f"{V1}/ops/ingest", params={"source": "eea_aq", "limit": 1}))
     assert [f["path"] for f in one["files"]] == ["raw/eea_aq/tables/a.parquet"]
+
+
+def test_the_area_of_a_lake_that_comes_and_goes(client):
+    """Only the lake has it; the level is the newest one that no flag hides (D-143)."""
+    from soca_fm.store import db as store_db
+
+    with store_db.use(None) as conn:
+        source = conn.execute(
+            "SELECT source_id FROM source WHERE access_class = 'public' ORDER BY 1 LIMIT 1"
+        ).fetchone()[0]
+        lake = conn.execute(
+            "INSERT INTO entity (type, name, attrs) VALUES ((SELECT code FROM entity_type LIMIT 1), 'Lake', "
+            "'{\"water_today\": true}') RETURNING entity_id"
+        ).fetchone()[0]
+        conn.commit()
+        assert ok(client.get(f"{V1}/entities/{lake}/water"), models.WaterNow)["why_not"] == "no_level"
+        series = conn.execute(
+            """INSERT INTO series (key, source_id, entity_id, variable, unit, statistic, kind, access_class)
+               VALUES ('arso:hydro:surface:5680:water_level_cm:live', %s, %s, 'water_level_cm', 'cm', 'instant', 'measured', 'public')
+               RETURNING series_id""",
+            [source, lake],
+        ).fetchone()[0]
+        conn.execute(
+            "INSERT INTO series_latest (series_id, ts, value) VALUES (%s, now() - interval '1 hour', 342)", [series]
+        )
+        conn.commit()
+    # another application: its cache holds nothing of the first
+    got = ok(TestClient(create_app(listen=False)).get(f"{V1}/entities/{lake}/water"), models.WaterNow)
+    assert got["level_cm"] == 342 and got["low_m2"] < got["area_m2"] < got["high_m2"] < got["largest_m2"]
+    assert got["attribution"]
+    assert client.get(f"{V1}/entities/1/water").status_code == 404

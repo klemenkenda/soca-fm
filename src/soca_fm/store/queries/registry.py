@@ -602,3 +602,17 @@ __all__ = [
     "variables",
     "visible_series",
 ]
+
+
+def newest(conn: Conn, access: Access, key: str) -> Row | None:
+    """The newest value of a series that no flag hides, or None: series_id, source_id, ts, value."""
+    found = _rows(
+        conn,
+        f"""
+        SELECT s.series_id, s.source_id, l.ts, l.value FROM series s JOIN series_latest l USING (series_id)
+          LEFT JOIN flag f ON f.flag_id = l.flag
+         WHERE s.key = %s AND l.value IS NOT NULL AND NOT coalesce(f.masks, false)
+           AND {access.clause("s.access_class", "s.source_id")}""",
+        [key],
+    )
+    return found[0] if found else None

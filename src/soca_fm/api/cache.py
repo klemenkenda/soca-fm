@@ -284,7 +284,9 @@ class Listener(threading.Thread):
                     self.cache.invalidate()  # whatever was said while nobody listened
                     self.ready.set()
                     while not self._halt.is_set():
-                        for note in conn.notifies(timeout=1.0):
+                        # a list: while the generator is open it holds the connection's lock, and a query
+                        # from inside the loop would wait for it for ever
+                        for note in list(conn.notifies(timeout=1.0, stop_after=1)):
                             if note.payload not in ids:  # a source registered since: read them again
                                 ids = {name: int(i) for i, name in conn.execute("SELECT source_id, name FROM source")}
                             self.cache.invalidate(ids.get(note.payload))
