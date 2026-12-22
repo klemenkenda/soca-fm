@@ -60,8 +60,9 @@ export function useEntityLayer(
               shape: look.shape,
               dash: look.dash,
               width: border ? 1.2 : lineWidth(look.group, zoom),
-              fill: border ? 0.03 : 0.12,
+              fill: border ? 0.03 : look.flat ? 0.45 : 0.12,
               glyph: glyphOf(type),
+              flat: look.flat,
             };
           },
           halo: dark ? '#131e27' : '#ffffff',

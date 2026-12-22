@@ -7,6 +7,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-22: Lakes are easier to find (code)
 
 - The type `water_body` is called "Lake or pond" / "Jezero ali ribnik"; it was "Water body" / "Vodno telo", which nobody took for lakes.
+- Lakes are on from the start on the map of objects, once also for those who had chosen their layers before (not where everything was off). They have a colour of their own, turquoise, and lie flat from afar; nearer they are filled in their outline.
 - A search for an object gives first those called just so, and among equals those with a place: "Bohinjsko jezero" had a traffic counter without a place first and the lake sixth. New in the API: `GET /entities?q=…&order=match`; without `order` nothing changes.
 - To deploy: pull, web build, `jobs restart api`; the new name comes with the next run of `registry` (every 30 minutes).
 
