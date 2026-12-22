@@ -1,6 +1,6 @@
 // The first page: is everything all right. One tile a part, with a green, orange or red mark; what is
 // behind it opens beside the tiles, and from there the full pages.
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
@@ -9,12 +9,12 @@ import { hasRole } from '../auth';
 import { OpsTabs } from '../components/ops/parts';
 import { AlertList } from '../components/alerts/AlertList';
 import { Expected } from '../components/alerts/Expected';
-import { FAMILIES, familyOf } from '../components/catalogue/fields';
+import { colourOf, FAMILIES, familyOf } from '../components/catalogue/fields';
 import { Failed, Loading } from '../components/states';
 import { StateIcon } from '../components/status/StateIcon';
 import css from '../components/status/status.module.css';
 import { isBad, troubleOf, worst } from '../components/status/trouble';
-import { formatAge, formatCompact, formatDuration, formatTime } from '../format';
+import { formatAge, formatCount, formatDuration, formatTime } from '../format';
 import { useNow } from '../hooks';
 import { GroupFacts } from './ForecastsPage';
 
@@ -25,6 +25,8 @@ interface Tile {
   state: State;
   /** One short line; a tile that is well has none. */
   note?: string;
+  /** The colour of its field, for the sources. */
+  colour?: string;
   details: ReactNode;
 }
 
@@ -52,6 +54,9 @@ const PAGE_OF: Record<string, string> = {
   other: '/ops/jobs',
 };
 const STAGES = ['store', 'compute', 'serve'] as const;
+
+/** What should work: an archive at rest does not count. */
+const awake = (tiles: Tile[]) => tiles.filter((x) => x.state !== 'off');
 
 export function StatusPage() {
   const { t, i18n } = useTranslation();
@@ -148,6 +153,7 @@ export function StatusPage() {
       name: t(`status.family.${family}`),
       state: awake.length > 0 ? worst(awake) : 'off',
       note: bad > 0 ? t('status.sourcesBad', { count: bad, all: items.length }) : undefined,
+      colour: colourOf(family),
       details: <Sources items={items} />,
     };
   });
@@ -225,7 +231,14 @@ export function StatusPage() {
       {groups.map((g) =>
         g.tiles.length === 0 && !g.more ? null : (
           <section key={g.id} className={css.group} aria-labelledby={`status-${g.id}`}>
-            <h2 id={`status-${g.id}`}>{t(`status.group.${g.id}`)}</h2>
+            <div className={css.groupHead}>
+              <h2 id={`status-${g.id}`}>{t(`status.group.${g.id}`)}</h2>
+              {awake(g.tiles).length > 1 && (
+                <span>
+                  {t('status.fine', { n: g.tiles.filter((x) => x.state === 'ok').length, all: awake(g.tiles).length })}
+                </span>
+              )}
+            </div>
             <ul className={css.tiles}>
               {g.tiles.map((x) => (
                 <li key={x.id}>
@@ -238,7 +251,10 @@ export function StatusPage() {
                   >
                     <StateIcon state={x.state} />
                     <span>
-                      <span className={css.name}>{x.name}</span>
+                      <span className={css.name}>
+                        {x.name}
+                        {x.colour && <i style={{ background: x.colour } as CSSProperties} aria-hidden="true" />}
+                      </span>
                       {x.note && <span className={css.note}>{x.note}</span>}
                     </span>
                   </button>
@@ -355,7 +371,7 @@ function Sources({ items }: { items: Status['sources'] }) {
               </b>
               <span>
                 {t(s.live ? 'status.live' : 'status.archive')}
-                {s.n_obs > 0 && `, ${t('status.values', { n: formatCompact(s.n_obs, lang) })}`}
+                {s.n_obs > 0 && `, ${t('status.values', { n: formatCount(s.n_obs, lang) })}`}
               </span>
             </div>
           </li>

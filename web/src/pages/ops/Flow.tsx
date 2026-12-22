@@ -7,7 +7,7 @@ import { OpsTabs } from '../../components/ops/parts';
 import ops from '../../components/ops/ops.module.css';
 import { Sankey } from '../../components/ops/Sankey';
 import { Answer } from '../../components/states';
-import { formatCompact, formatNumber, plainCode } from '../../format';
+import { formatCount, formatNumber, plainCode } from '../../format';
 import css from '../page.module.css';
 
 export function OpsFlow() {
@@ -62,14 +62,14 @@ export function OpsFlow() {
                     <div>
                       <dt>{t('ops.flow.fact.collected')}</dt>
                       <dd title={full(f.collected)}>
-                        {formatCompact(f.collected, lang)}
+                        {formatCount(f.collected, lang)}
                         <small>{t('ops.flow.fact.inSeries', { series: full(f.series) })}</small>
                       </dd>
                     </div>
                     <div>
                       <dt>{t('ops.flow.fact.waiting')}</dt>
                       <dd title={full(f.waiting)}>
-                        {`≈ ${formatCompact(f.waiting, lang)}`}
+                        {`≈ ${formatCount(f.waiting, lang)}`}
                         <small>{t('ops.flow.fact.guess')}</small>
                       </dd>
                     </div>
@@ -85,8 +85,8 @@ export function OpsFlow() {
                     <div>
                       <dt>{t('ops.flow.fact.hourly')}</dt>
                       <dd title={full(f.hourly)}>
-                        {f.hourly == null ? '–' : formatCompact(f.hourly, lang)}
-                        <small>{t('ops.flow.fact.daily', { rows: f.daily == null ? '–' : formatCompact(f.daily, lang) })}</small>
+                        {f.hourly == null ? '–' : formatCount(f.hourly, lang)}
+                        <small>{t('ops.flow.fact.daily', { rows: f.daily == null ? '–' : formatCount(f.daily, lang) })}</small>
                       </dd>
                     </div>
                   </dl>
@@ -97,7 +97,7 @@ export function OpsFlow() {
                     legend={legend}
                     guessed="step:waiting"
                     nameOf={nameOf}
-                    say={(n) => formatCompact(n, lang)}
+                    say={(n) => formatCount(n, lang)}
                     label={t('ops.flow.title')}
                   />
                   <p className={css.hint}>{t('ops.flow.note')}</p>
@@ -123,7 +123,7 @@ export function OpsFlow() {
                           <tr key={n.id}>
                             <td>{heads[n.column]}</td>
                             <td>{nameOf(n.id)}</td>
-                            <td className={css.num}>{full(n.records)}</td>
+                            <Count n={n.records} />
                             <td className={css.num}>
                               {n.column < 2 || f.collected <= 0
                                 ? `${formatNumber((100 * n.records) / Math.max(1, f.collected + f.waiting), lang, 1)} %`
@@ -164,12 +164,12 @@ export function OpsFlow() {
                             <td className={css.num}>
                               {s.parts_planned ? `${full(s.parts_done)} / ${full(s.parts_planned)}` : ''}
                             </td>
-                            <td className={css.num}>{s.waiting > 0 ? `≈ ${full(s.waiting)}` : ''}</td>
-                            <td className={css.num}>{full(s.db)}</td>
-                            <td className={css.num}>{full(s.lake)}</td>
-                            <td className={css.num}>{full(s.events)}</td>
-                            <td className={css.num}>{full(s.registers)}</td>
-                            <td className={css.num}>{full(s.series)}</td>
+                            <td className={css.num}>{s.waiting > 0 ? `≈ ${formatCount(s.waiting, lang)}` : ''}</td>
+                            <Count n={s.db} />
+                            <Count n={s.lake} />
+                            <Count n={s.events} />
+                            <Count n={s.registers} />
+                            <Count n={s.series} />
                           </tr>
                         ))}
                       </tbody>
@@ -182,5 +182,15 @@ export function OpsFlow() {
         </Answer>
       </section>
     </>
+  );
+}
+
+/** A count in a table: 1.94M from a million on, all its digits in the title. */
+function Count({ n }: { n: number | null | undefined }) {
+  const { i18n } = useTranslation();
+  return (
+    <td className={css.num} title={n == null ? undefined : formatNumber(n, i18n.language, 0)}>
+      {n == null ? '–' : formatCount(n, i18n.language)}
+    </td>
   );
 }
