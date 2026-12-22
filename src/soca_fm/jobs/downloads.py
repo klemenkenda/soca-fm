@@ -20,6 +20,8 @@ from .services import lanes, slug
 TURN_S = 900  # a wait for ARSO's turn shorter than this is part of the work: the jobs take turns
 SILENT_S = 2 * 3600  # running, nothing written for this long and no word why
 STUCK = 3  # attempts in a row that got no further
+PARTS = ("total", "here", "missing", "open", "empty", "undated", "open_here", "as_of")
+LATELY_H = 3  # what is meant by the speed of now
 MIN_PARTS = 3  # fewer parts than this are no speed
 
 
@@ -56,15 +58,13 @@ def activity(d: dict, note: dict | None, now: float) -> str:
     return {"by hand": "by_hand", "waiting": "retry", "queued": "queued", "paused": "paused"}.get(state, "idle")
 
 
-def speed(parts: dict, started: float | None, at: float) -> float | None:
-    """Parts per hour, measured on the files that came in this run, of the last day at most; None: too few to say."""
+def speed(parts: dict, started: float | None, at: float, hours: int) -> float | None:
+    """Parts per hour, measured on the files that came in the last ``hours`` of this run; None: too few to say."""
     if not started:
         return None
-    hours = min(24.0, (at - started) / 3600)
-    if hours < 1:
-        return None
-    came = sum(parts["hours"][: int(hours)])
-    return came / int(hours) if came >= MIN_PARTS else None
+    window = min(hours, int((at - started) // 3600))
+    came = sum(parts["hours"][:window])
+    return came / window if came >= MIN_PARTS else None
 
 
 def _one(command: str, lane: str, plan: dict, d: dict, notes: list[dict], at: float, now: float) -> dict[str, Any]:
@@ -77,7 +77,10 @@ def _one(command: str, lane: str, plan: dict, d: dict, notes: list[dict], at: fl
     else:  # the plan asks the provider, has no parts, or could not be made: nobody can say how far it is
         group = "unknown" if d.get("state") in ("complete", None) and not known.get("error") else "unfinished"
     active = group == "unfinished"
-    rate = speed(parts, d.get("last_start"), at) if parts and active and does == "working" else None
+    # a provider that was down for hours makes the two speeds differ much: the end is given as a span
+    moves = parts is not None and active and does == "working"
+    day, lately = (speed(parts, d.get("last_start"), at, h) if moves else None for h in (24, LATELY_H))
+    ends = sorted(at + parts["missing"] / r * 3600 for r in (day, lately) if r)
     failed = bool(d.get("last_exit")) and d.get("state") != "running"
     return {
         "command": command,
@@ -96,13 +99,15 @@ def _one(command: str, lane: str, plan: dict, d: dict, notes: list[dict], at: fl
         "plan_error": known.get("error"),
         "last_part": parts["last"] if parts else d.get("last_write"),
         "last_run": d.get("last_end"),
-        "parts": {k: parts[k] for k in ("total", "here", "missing", "open", "empty", "undated")} if parts else None,
+        "parts": {k: parts[k] for k in PARTS} if parts else None,
         "years": [
             {"year": y, "total": t, "here": h, "empty": e, "open": o, "missing": t - h - e - o}
             for y, t, h, e, o in (parts["years"] if parts else [])
         ],
-        "rate_per_h": round(rate, 2) if rate else None,
-        "ends_at": at + parts["missing"] / rate * 3600 if parts and rate else None,
+        "per_hour_day": round(day, 2) if day else None,
+        "per_hour_lately": round(lately, 2) if lately else None,
+        "ends_from": ends[0] if ends else None,
+        "ends_to": ends[-1] if ends else None,
     }
 
 

@@ -253,16 +253,21 @@ def detail(source: str, chunks: Iterable[Chunk]) -> dict[str, Any]:
     will replace), ``empty`` (closed, the provider had nothing), ``open`` (not here, and the provider may
     still add to it) or missing, which is the rest. ``years``: ``[year, parts, here, empty, open]``; a part
     of several years counts in each of them, one without dates in ``undated`` alone. ``last``: when a part
-    came last; ``hours``: the closed parts that came in each of the last 24 hours, the newest first."""
+    came last; ``hours``: the closed parts that came in each of the last 24 hours, the newest first.
+    ``open_here``: the open parts that are here, ``as_of``: when the oldest of their files was written; what
+    the provider added since is not in it."""
     arch, by_year = Archive(source), {}
     n = {"total": 0, "here": 0, "empty": 0, "open": 0, "undated": 0}
     last, hours = 0.0, [0] * 24
+    open_here: list[float] = []
     for c in chunks:
         t = arch.files.get(arch._safe(c.name) + arch.suffix) if c.path is None else arch._own(c.path)
         if t is None and c.open and c.supersedes:
             t = arch.older(c)
         if t is not None:
             what = "here"
+            if c.open:
+                open_here.append(t)
         elif c.open:
             what = "open"
         elif c.name in arch.empty:
@@ -286,7 +291,14 @@ def detail(source: str, chunks: Iterable[Chunk]) -> dict[str, Any]:
             if what != "missing":
                 row[("here", "empty", "open").index(what) + 2] += 1
     n["missing"] = n["total"] - n["here"] - n["empty"] - n["open"]
-    return {**n, "last": last or None, "hours": hours, "years": [by_year[y] for y in sorted(by_year)]}
+    return {
+        **n,
+        "open_here": len(open_here),
+        "as_of": min(open_here, default=None),
+        "last": last or None,
+        "hours": hours,
+        "years": [by_year[y] for y in sorted(by_year)],
+    }
 
 
 def _remove_superseded(source: str, chunk: Chunk) -> None:

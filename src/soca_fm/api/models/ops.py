@@ -51,6 +51,10 @@ class HistoryParts(Model):
     open: int = Field(description="Not here, and not closed at the provider yet (the current year): not missing.")
     empty: int = Field(description="Asked for; the provider had nothing.")
     undated: int = Field(description="Of all, those that belong to no year: they are not in `years`.")
+    open_here: int = Field(description="Of those here, the ones the provider may still add to (the current year).")
+    as_of: float | None = Field(
+        None, description="When the oldest file of `open_here` was written: what the provider added since is not in it."
+    )
 
 
 class HistoryYear(Model):
@@ -95,8 +99,12 @@ class HistoryDownload(Model):
     last_run: float | None = Field(None, description="When its last run ended.")
     parts: HistoryParts | None = Field(None, description="null: not known how many there are.")
     years: list[HistoryYear] = Field(description="From the first planned year to the last; empty: no part has a date.")
-    rate_per_h: float | None = Field(None, description="Parts per hour, measured in this run, of the last day at most.")
-    ends_at: float | None = Field(None, description="When it would end at that speed; only of one that works now.")
+    per_hour_day: float | None = Field(
+        None, description="Parts per hour over the last 24 hours of this run, hours without an answer included."
+    )
+    per_hour_lately: float | None = Field(None, description="The same over the last 3 hours.")
+    ends_from: float | None = Field(None, description="When it would end at the quicker of the two speeds.")
+    ends_to: float | None = Field(None, description="And at the slower one. Both only of a download that works now.")
 
 
 class OpsHistory(Model):

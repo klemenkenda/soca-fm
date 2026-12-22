@@ -66,7 +66,9 @@ def job_log(
     return _private(report.log_tail(name, lines))
 
 
-@router.get("/history", response_model=models.OpsHistory, summary="How the downloads of history go, and what is missing")
+@router.get(
+    "/history", response_model=models.OpsHistory, summary="How the downloads of history go, and what is missing"
+)
 def history(access: Operator) -> Response:
     """Every one-off download with its parts, by year: here, missing, still open at the provider, or nothing
     there; what it does now, why it waits and when it would end. The parts are counted every 30 minutes
