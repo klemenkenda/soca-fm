@@ -1093,8 +1093,8 @@ def test_a_fuel_price_of_0_001_is_no_price_and_not_out_of_range(store):
     store.put("fuel:typo", [(0, 1020.0)])
     store.run(1)
     assert [a["subject"] for a in store.alerts("r.code = 'range'")] == [f"series:{store.ids['fuel:typo']}"]
-    store.put("fuel:typo", [(60, 0.001)])  # the newest is no value: the alert ends for want of values
-    store.run(24 * 60 * 5)
+    store.put("fuel:typo", [(60, 0.001)])  # the newest is no value: the alert ends at once, not days later
+    store.run(61)
     assert all(a["state"] == "closed" for a in store.alerts("r.code = 'range'"))
 
 

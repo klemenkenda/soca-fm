@@ -36,7 +36,8 @@ CLOCK_URLS = ("https://www.cloudflare.com", "https://www.google.com", "https://w
 CLOCK_EVERY_S = 3600
 CLOCK_WARN_S, CLOCK_CRIT_S = 30, 120
 LAG_EVERY_S, LAG_MIN = 60, 15         # notices that wait for the loader longer than 15 min are a problem
-HAND_OVER = 1.5                       # a feed silent for this many of its periods is given to atena (D-109)
+TAKE_OVER = 1.5                       # atena collects a feed sentinel has no values of for this many periods (D-116)
+BLIND = 4                             # asked so often (~8 minutes) without learning what sentinel has: all feeds
 DB_EVERY_S, DB_FAILS = 60, 3          # the database is asked once a minute; three silent minutes are a problem
 log = logging.getLogger("soca_fm.jobs")
 
@@ -159,36 +160,29 @@ def loader_lag(now: float) -> tuple[int, float]:
     return n, max(0.0, now - oldest)
 
 
-def arso_paused(now: float) -> bool:
-    """ARSO refused this machine, or drops it through atena too: nobody else asks in its place (``_arso_net``)."""
-    from ..ingest._arso_net import load_state
-    try:
-        return load_state()["paused_until"] > now
-    except (OSError, ValueError, KeyError, TypeError):
-        return True                              # unknown: rather a hole in a feed than atena blocked as well
-
-
-def hand_over(jobs: dict[str, dict], now: float, since: float) -> dict[str, list[str]]:
-    """{service: feeds} that sentinel cannot get at the moment and atena should: only of the services
-    atena stands by for. The time before ``since`` (start of supervision) does not count."""
+def silent_feeds(ages: dict, paused: list) -> dict[str, list[str]] | None:
+    """{service: feeds} atena has to collect, judged by how long ago sentinel last stored values of each.
+    None: sentinel does not say it of every service atena stands by for."""
     out = {}
-    for s in services("sentinel"):
-        j = jobs.get(s.name) or {}
-        if "standby" not in s.on.split(",") or not j or j.get("paused"):
+    for s in services("atena"):
+        if "standby" not in s.on.split(",") or s.name in paused:
             continue
+        have = ages.get(s.name)
+        if not isinstance(have, dict):
+            return None
         silent = [f for f in s.feeds
-                  if now - max(j.get("feeds", {}).get(f, 0), since) > HAND_OVER * period(f"{s.name}/_polls/{f}")]
-        if silent and not (s.name.startswith("arso") and arso_paused(now)):
+                  if have.get(f) is None or have[f] > TAKE_OVER * period(f"{s.name}/_polls/{f}")]
+        if silent:
             out[s.name] = silent
     return out
 
 
-def sentinel_says(site: str) -> tuple[float | None, dict[str, list[str]]]:
-    """(seconds since sentinel's supervisor gave a sign of life, the feeds it hands over), as its web site says.
+def sentinel_says(site: str) -> tuple[float | None, dict[str, list[str]] | None]:
+    """(seconds since sentinel's supervisor gave a sign of life, the feeds it is not getting), from its web site.
 
     Asked of the API first (``/api/v1/ready``, which says it also with status 503, when only the
-    database is down), then of the old site's ``/api/jobs`` for a sentinel that does not say it
-    there yet. Raises when the site does not answer at all."""
+    database is down), then of the old site's ``/api/jobs``, which knows nothing of the feeds
+    (None). Raises when the site does not answer at all."""
     try:
         try:
             with urllib.request.urlopen(site + "/api/v1/ready", timeout=30) as r:
@@ -198,12 +192,11 @@ def sentinel_says(site: str) -> tuple[float | None, dict[str, list[str]]]:
                 raise
             body = json.loads(e.read().decode("utf-8"))
         if "supervisor_age_s" in body:
-            given = body.get("hand_over")
-            return body["supervisor_age_s"], given if isinstance(given, dict) else {}
+            return body["supervisor_age_s"], silent_feeds(body.get("feeds_age_s") or {}, body.get("feeds_paused") or [])
     except (urllib.error.HTTPError, ValueError, AttributeError, TypeError):
         pass                                    # no API there, or an older one: the old address
     with urllib.request.urlopen(site + "/api/jobs", timeout=30) as r:
-        return json.loads(r.read().decode("utf-8")).get("age_s"), {}
+        return json.loads(r.read().decode("utf-8")).get("age_s"), None
 
 
 class Supervisor:
@@ -331,11 +324,11 @@ class Supervisor:
 
     def duty(self, s: Service) -> Service | None:
         """The service as this machine has to run it now. None: sentinel does it. On atena a standby
-        service runs whole while sentinel is down, and with the feeds sentinel hands over else."""
-        if self.role == "sentinel" or "standby" not in s.on.split(",") or not self.peer.get("ok", True):
+        service runs with the feeds sentinel gets no values of, and whole while that cannot be told."""
+        if self.role == "sentinel" or "standby" not in s.on.split(",") or self.peer.get("blind", 0) >= BLIND:
             return s
-        given = (self.peer.get("hand_over") or {}).get(s.name) or []
-        feeds = {f: limit for f, limit in s.feeds.items() if f in given}      # only names this machine knows
+        silent = (self.peer.get("silent") or {}).get(s.name) or []
+        feeds = {f: limit for f, limit in s.feeds.items() if f in silent}
         if not feeds:
             return None
         return s if len(feeds) == len(s.feeds) else dataclasses.replace(s, args=f"{s.args} --feeds {','.join(feeds)}", feeds=feeds)
@@ -548,16 +541,18 @@ class Supervisor:
             self.peer = {"name": "sentinel", "fails": 0, "why": "SOCA_FM_SITE_URL is not set", "ok": True,
                          "seen": self.peer.get("seen")}
             return
-        why, given = None, self.peer.get("hand_over") or {}                  # no answer: as it was
+        why, silent = None, None
         try:
-            age, given = sentinel_says(SITE)                                 # its own clock: ours differs
+            age, silent = sentinel_says(SITE)                                # its own clock: ours differs
             if age is None or age > 600:
                 why = "The web site answers, but the job supervisor has stopped"
         except Exception as e:
             why = f"{SITE} does not answer ({type(e).__name__})"
         fails = 0 if why is None else self.peer.get("fails", 0) + 1
         self.peer = {"name": "sentinel", "fails": fails, "why": why, "ok": fails < 4,          # ~8 minutes
-                     "hand_over": given,
+                     # what to collect goes by the data alone; not told: as it was, and all feeds after a while
+                     "blind": 0 if silent is not None else self.peer.get("blind", 0) + 1,
+                     "silent": (self.peer.get("silent") or {}) if silent is None else silent,
                      "seen": now if why is None else self.peer.get("seen")}
 
     # -------------------------------------------------------------- main loop
@@ -599,7 +594,6 @@ class Supervisor:
         C.write_json(C.STATE, {
             "at": now, "host": socket.gethostname(), "role": self.role, "pid": os.getpid(), "started": self.started,
             "since": self.since, "boot": self.boot, "free_gb": self.free_gb, "clock_offset_s": self.clock, "services": info,
-            "hand_over": hand_over(self.jobs, now, self.since) if self.role == "sentinel" else {},
             "jobs": {k: self.jobs[k] for k in info}, "downloads": self.down, "alerts": self.alerts.dump(), "peer": self.peer})
 
 

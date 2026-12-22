@@ -40,9 +40,13 @@ def ready() -> Response:
     role may not read it; that does not make the service unready."""
     body = {"status": "ok", "database": True, "schema_revision": None, "last_loaded": None, "loader_lag_s": None}
     try:  # the second machine watches the scheduler through this; it must not depend on the database
-        body["supervisor_age_s"], body["hand_over"] = report.age(), report.hand_over()
+        body["supervisor_age_s"] = report.age()
     except (OSError, ValueError, TypeError, KeyError):
-        body["supervisor_age_s"], body["hand_over"] = None, {}
+        body["supervisor_age_s"] = None
+    try:
+        body["feeds_age_s"], body["feeds_paused"] = report.feeds_age(), report.feeds_paused()
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):  # not known: the second machine then collects
+        body["feeds_age_s"], body["feeds_paused"] = {}, []
     try:
         with store_db.connect() as conn:
             body["schema_revision"] = system.revision(conn)

@@ -5488,12 +5488,19 @@ export interface components {
              */
             database: boolean;
             /**
-             * Hand Over
-             * @description Live feeds this machine cannot get at the moment, by service: the second machine collects them.
+             * Feeds Age S
+             * @description Seconds since this machine last stored values of a live feed, by service and feed; null: never. Only the services the second machine stands by for: it collects what is too old here.
              */
-            hand_over?: {
-                [key: string]: string[];
+            feeds_age_s?: {
+                [key: string]: {
+                    [key: string]: number | null;
+                };
             };
+            /**
+             * Feeds Paused
+             * @description Of these services those that nobody shall collect at the moment.
+             */
+            feeds_paused?: string[];
             /**
              * Last Loaded
              * @description When the loader last finished a file.

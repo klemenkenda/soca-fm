@@ -182,6 +182,43 @@ def test_holes_filled_from_backup():
     assert B.choose(theirs, ours, t + 45 * 60) == [theirs[1], theirs[2]]
 
 
+def test_warnings_sentinel_missed_are_taken_in_order():
+    def at(hm):
+        return f"meteoalarm/files/20261222/warnings_20261222T{hm}00.json.gz"
+
+    def t(hm):
+        return B.parse(at(hm))[1]
+    a, ab, c = {"a"}, {"a", "b"}, {"c"}
+    # sentinel was away from 08:00 to 12:00. b came and went meanwhile: both changes are needed, or b would stay
+    ours, now = {t("0700"): a}, t("1300")
+    assert B.choose_warnings({at("0704"): a, at("0900"): ab, at("1000"): a}, ours, now)[0] == [at("0900"), at("1000")]
+    # both machines up: atena sees the same changes a little earlier or later, nothing is taken
+    both = {t("0700"): a, t("0900"): ab}
+    assert B.choose_warnings({at("0704"): a, at("0856"): ab}, both, now) == ([], [at("0704"), at("0856")])
+    # too fresh to tell: looked at again next time
+    assert B.choose_warnings({at("1250"): c}, both, now) == ([], [])
+    assert B.choose_warnings({at("0900"): c}, {}, now)[0] == []         # nothing before our first poll
+
+
+def test_warnings_from_the_backup_reach_the_loader(tmp_path, monkeypatch):
+    import gzip
+    from soca_fm.ingest import common
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+
+    def blob(*ids):
+        return gzip.compress(json.dumps({"warnings": [{"alert": {"identifier": i}} for i in ids]}).encode())
+    names = [f"meteoalarm/files/20261222/warnings_20261222T{x}00.json.gz" for x in ("0700", "0900", "1000")]
+    (tmp_path / names[0]).parent.mkdir(parents=True)
+    (tmp_path / names[0]).write_bytes(blob("a"))
+    there, asked, told = {names[1]: blob("a", "b"), names[2]: blob("a")}, [], []
+    monkeypatch.setattr(B, "fetch", lambda paths: asked.append(paths) or [(p, there[p]) for p in paths])
+    monkeypatch.setattr(common, "note_events_file", lambda source, path, content=None: told.append(path.name))
+    now = B.parse(names[2])[1] + 2 * H
+    n, seen = B.fill_warnings(names[1:], [], now)
+    assert n == 2 and told == [n_.rsplit("/", 1)[1] for n_ in names[1:]] and (tmp_path / names[1]).exists()
+    assert B.fill_warnings(names[1:], seen, now) == (0, seen) and len(asked) == 1          # nothing is fetched twice
+
+
 def test_late_polls_merge_into_the_day_table(tmp_path, monkeypatch):
     import datetime as dt
     import pandas as pd
@@ -222,7 +259,10 @@ def test_history_files_are_not_fetched_daily(tmp_path, monkeypatch):
 
 
 def test_atena_takes_over_when_sentinel_is_silent(jobdir, monkeypatch):
-    monkeypatch.setattr(S, "SITE", "http://127.0.0.1:9")            # nothing listens there
+    def nobody(url, timeout):
+        raise urllib.error.URLError("refused")
+    monkeypatch.setattr(S, "SITE", "http://site.example")
+    monkeypatch.setattr(S.urllib.request, "urlopen", nobody)
     sup = S.Supervisor("atena")
     arso = next(s for s in SERVICES if s.name == "arso_live")
     assert sup.waits_for_peer(arso)
@@ -233,43 +273,49 @@ def test_atena_takes_over_when_sentinel_is_silent(jobdir, monkeypatch):
     assert not sup.waits_for_peer(arso) and "sentinel is down" == sup.surroundings(1001.0)["peer"]["title"]
 
 
-def test_sentinel_hands_over_the_feeds_it_cannot_get(jobdir, monkeypatch):
-    now = 1e6
-    monkeypatch.setattr(S, "arso_paused", lambda now: False)
-    good = {"aq_latest": now - 50 * 60, "aq_daily": now - 5 * H, "meteo": now - 35 * 60, "hydro": now - 60}
-    jobs = {"arso_live": {"feeds": good}, "nap": {"feeds": {}}}         # nap: atena polls it anyway
-    assert S.hand_over(jobs, now, 0) == {}                              # a poll that is a little late is none
-    jobs["arso_live"]["feeds"] = {**good, "meteo": now - 46 * 60}
-    assert S.hand_over(jobs, now, 0) == {"arso_live": ["meteo"]}
-    assert S.hand_over(jobs, now, now - 600) == {}                      # just started: give it time
-    assert S.hand_over({"arso_live": {**jobs["arso_live"], "paused": True}}, now, 0) == {}      # paused by a person
-    assert S.hand_over({}, now, 0) == {}
-    monkeypatch.setattr(S, "arso_paused", lambda now: True)             # refused by ARSO: atena must not be next
-    assert S.hand_over(jobs, now, 0) == {}
+def test_atena_judges_by_the_age_of_sentinels_data():
+    good = {"aq_latest": 50 * 60, "aq_daily": 5 * H, "meteo": 35 * 60, "hydro": 60}
+    assert S.silent_feeds({"arso_live": good}, []) == {}                # a poll that is a little late is none
+    assert S.silent_feeds({"arso_live": {**good, "meteo": 46 * 60}}, []) == {"arso_live": ["meteo"]}
+    assert S.silent_feeds({"arso_live": {**good, "aq_latest": None}}, []) == {"arso_live": ["aq_latest"]}          # never got it
+    assert S.silent_feeds({"arso_live": {"meteo": 60}}, []) == {"arso_live": ["aq_latest", "aq_daily", "hydro"]}
+    assert S.silent_feeds({}, []) is None                               # sentinel does not say
+    assert S.silent_feeds({"arso_live": {**good, "meteo": 9 * H}}, ["arso_live"]) == {} == S.silent_feeds({}, ["arso_live"])
 
 
 def test_arso_paused_reads_the_gate(tmp_path, monkeypatch):
     from soca_fm.ingest import common
-    monkeypatch.setattr(common, "CACHE_DIR", tmp_path)
-    assert not S.arso_paused(1000.0)                                    # no request yet
-    (tmp_path / "arso_net.json").write_text(json.dumps({"paused_until": 2000.0, "reason": "HTTP 403"}))
-    assert S.arso_paused(1000.0) and not S.arso_paused(2001.0)
-    (tmp_path / "arso_net.json").write_text("{")
-    assert S.arso_paused(1000.0)                                        # not known: leave ARSO alone
-
-
-def test_the_supervisor_writes_what_it_hands_over_and_the_report_reads_it(jobdir, monkeypatch):
     from soca_fm.jobs import report
-    assert report.hand_over() == {}
-    monkeypatch.setattr(S, "arso_paused", lambda now: False)
-    now = time.time()
-    for role, expected in (("sentinel", {"arso_live": ["meteo"]}), ("atena", {})):
-        sup = S.Supervisor(role)
-        sup.since = now - 10 * H
-        sup.jobs = {s.name: {"feeds": {}} for s in S.services(role)}
-        sup.jobs["arso_live"]["feeds"] = {"aq_latest": now, "aq_daily": now, "hydro": now, "meteo": now - H}
-        sup.save(now)
-        assert report.hand_over() == expected
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path)
+    assert not report.arso_paused(1000.0)                               # no request yet
+    (tmp_path / "arso_net.json").write_text(json.dumps({"paused_until": 2000.0, "reason": "HTTP 403"}))
+    assert report.arso_paused(1000.0) and not report.arso_paused(2001.0)
+    (tmp_path / "arso_net.json").write_text("{")
+    assert report.arso_paused(1000.0)                                   # not known: leave ARSO alone
+
+
+def test_sentinel_says_when_it_last_stored_values_not_when_something_answered(jobdir, tmp_path, monkeypatch):
+    import pandas as pd
+    from soca_fm.ingest import arso_live, common
+    from soca_fm.jobs import report
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(report, "arso_paused", lambda now: False)
+    assert report.feeds_age() == {}                                     # nothing known: atena then collects
+    poller, state = arso_live.Live(), {"feeds": {}}
+    monkeypatch.setattr(poller, "fetch", lambda feed: b"<data/>")
+    row = {"series_id": ["arso:obs:X:t"], "timestamp": [pd.Timestamp("2026-12-22", tz="UTC")], "value": [1.0]}
+    monkeypatch.setattr(poller, "parse", lambda feed, payload, at: (pd.DataFrame(row if feed == "hydro" else {}), []))
+    assert poller.poll(["meteo", "hydro"], state, due_only=False) == {"meteo": 0, "hydro": 1}
+    assert list((tmp_path / "raw/arso_live/files/meteo").rglob("*.gz"))         # an answer was kept, without values
+    ages = report.feeds_age()["arso_live"]
+    assert ages["meteo"] is None and ages["aq_latest"] is None and 0 <= ages["hydro"] < 60
+    assert report.feeds_paused() == []
+    (jobdir / "control").mkdir(exist_ok=True)
+    (jobdir / "control" / "pause-arso_live").touch()
+    assert report.feeds_paused() == ["arso_live"]                       # by a person
+    (jobdir / "control" / "pause-arso_live").unlink()
+    monkeypatch.setattr(report, "arso_paused", lambda now: True)        # refused by ARSO: atena must not be next
+    assert report.feeds_paused() == ["arso_live"]
 
 
 def test_atena_takes_over_single_feeds_and_gives_them_back(jobdir, monkeypatch):
@@ -290,25 +336,25 @@ def test_atena_takes_over_single_feeds_and_gives_them_back(jobdir, monkeypatch):
         return sup.jobs["arso_live"]
 
     assert step(1000.0, {})["standby"] and not started
-    j = step(1100.0, {"hand_over": {"arso_live": ["meteo"], "nap": ["wind"]}})
+    j = step(1100.0, {"silent": {"arso_live": ["meteo"], "nap": ["wind"]}})
     assert not j["standby"] and started == [arso.args + " --feeds meteo"] and j["watched_from"] == 1100.0
-    step(1200.0, {"hand_over": {"arso_live": ["meteo"]}})
+    step(1200.0, {"silent": {"arso_live": ["meteo"]}})
     assert len(started) == 1                                            # the same feeds: it goes on
     # the feeds it did not take are not its problem; the one it took is
     late = {"feeds": {"meteo": 0}}
     assert S.problems(sup.duty(arso), late, 1e6, 0)["stale:arso_live"]["title"].endswith("1 of 1 feeds")
-    step(1300.0, {"hand_over": {"arso_live": ["hydro", "meteo"]}})      # one more: started again with both
+    step(1300.0, {"silent": {"arso_live": ["hydro", "meteo"]}})      # one more: started again with both
     assert started[1:] == [arso.args + " --feeds meteo,hydro"] and len(stopped) == 1
-    step(1400.0, {"ok": False, "hand_over": {"arso_live": ["meteo"]}})   # sentinel is down altogether: all feeds
+    step(1400.0, {"blind": S.BLIND, "silent": {"arso_live": ["meteo"]}})   # nothing is known of sentinel: all feeds
     assert started[2:] == [arso.args] and len(stopped) == 2
     j = step(1500.0, {})
     assert j["standby"] and len(stopped) == 3 and len(started) == 3 and "duty" not in j
     assert len(j.get("restarts", [])) < S.CRASHES                       # changes of duty are no crashes
-    assert step(1600.0, {"hand_over": {"arso_live": ["unknown"]}})["standby"]     # a feed this code does not know
+    assert step(1600.0, {"silent": {"arso_live": ["unknown"]}})["standby"]     # a feed this code does not know
     command = started[1].split("soca_fm.ingest arso_live ")[1].split()
     assert cli.parse_command(arso_live, command)[1].only == ("meteo", "hydro")
     sentinel = S.Supervisor("sentinel")
-    sentinel.peer = {"ok": True, "hand_over": {"arso_live": ["meteo"]}}
+    sentinel.peer = {"ok": True, "silent": {"arso_live": ["meteo"]}}
     assert sentinel.duty(arso) is arso
 
 
@@ -335,7 +381,7 @@ def test_atena_asks_the_api_for_sentinels_sign_of_life_and_the_old_site_if_it_mu
     site = f"http://127.0.0.1:{server.server_address[1]}"
     try:
         answers.update({"/api/v1/ready": (200, {"status": "ok", "supervisor_age_s": 12.5}), "/api/jobs": (200, {"age_s": 99})})
-        assert S.sentinel_says(site) == (12.5, {})                 # an API that knows of no hand-over yet
+        assert S.sentinel_says(site) == (12.5, None)               # an API that says nothing of the feeds
         # the database is down: the API still says how the supervisor is, with status 503
         answers["/api/v1/ready"] = (503, {"status": "unavailable", "supervisor_age_s": 700})
         assert S.sentinel_says(site)[0] == 700
@@ -344,7 +390,7 @@ def test_atena_asks_the_api_for_sentinels_sign_of_life_and_the_old_site_if_it_mu
         # an API that does not say it yet, none at all, or one the site cannot reach: the old address
         for old in ((200, {"status": "ok"}), (404, {}), (502, {})):
             answers["/api/v1/ready"] = old
-            assert S.sentinel_says(site) == (99, {})
+            assert S.sentinel_says(site) == (99, None)
         del answers["/api/jobs"]
         with pytest.raises(urllib.error.HTTPError):
             S.sentinel_says(site)
@@ -356,12 +402,22 @@ def test_atena_asks_the_api_for_sentinels_sign_of_life_and_the_old_site_if_it_mu
         answers["/api/v1/ready"] = (200, {"supervisor_age_s": 601})
         sup.ask_sentinel(1100.0)
         assert "supervisor has stopped" in sup.peer["why"] and sup.peer["fails"] == 1
-        answers["/api/v1/ready"] = (200, {"supervisor_age_s": 5, "hand_over": {"arso_live": ["meteo"]}})
+        assert sup.peer["blind"] == 2                              # it said nothing of its data, twice
+        good = {"aq_latest": 60, "aq_daily": 60, "meteo": 60, "hydro": 60}
+        # the data decides, not the supervisor: it has stopped, but its job goes on and gets three feeds
+        answers["/api/v1/ready"] = (200, {"supervisor_age_s": 9999, "feeds_age_s": {"arso_live": {**good, "meteo": 9 * H}}})
         sup.ask_sentinel(1200.0)
-        assert sup.peer["ok"] and sup.peer["hand_over"] == {"arso_live": ["meteo"]}
+        assert sup.peer["blind"] == 0 and sup.peer["silent"] == {"arso_live": ["meteo"]}
         answers["/api/v1/ready"] = (502, {})
+        arso = next(s for s in SERVICES if s.name == "arso_live")
+        for n in range(1, S.BLIND):
+            sup.ask_sentinel(1200.0 + n)
+            assert sup.peer["silent"] == {"arso_live": ["meteo"]} and sup.duty(arso).args.endswith("--feeds meteo")   # as it was
         sup.ask_sentinel(1300.0)
-        assert sup.peer["ok"] and sup.peer["hand_over"] == {"arso_live": ["meteo"]}      # no answer: as it was
+        assert sup.duty(arso) is arso                              # nothing known for ~8 minutes: all of it
+        answers["/api/v1/ready"] = (200, {"supervisor_age_s": 5, "feeds_age_s": {"arso_live": good}})
+        sup.ask_sentinel(1400.0)
+        assert sup.duty(arso) is None and sup.peer["ok"]
     finally:
         server.shutdown()
         server.server_close()

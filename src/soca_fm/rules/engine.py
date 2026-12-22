@@ -528,12 +528,12 @@ _HI = f"coalesce((s.meta->>'valid_max')::float8, CASE WHEN {_SAME_UNIT} THEN q.v
 _RANGE = (
     f"""
 SELECT l.series_id, l.ts, l.value, s.key, s.entity_id, e.name AS place, q.name_en AS quantity_name,
-       {_LO} AS lo, {_HI} AS hi
+       {_LO} AS lo, {_HI} AS hi, NOT ({_NOT_PLACEHOLDER}) AS placeholder
 """
     + _SELECT
     + f"""
-   AND NOT (l.flag = ANY(%(masking)s)) AND l.ts <= %(now)s + interval '1 hour' AND {_NOT_PLACEHOLDER}
-   AND (a.alert_id IS NOT NULL OR (l.ts > %(now)s - %(max_age)s AND (l.value < {_LO} OR l.value > {_HI})))
+   AND NOT (l.flag = ANY(%(masking)s)) AND l.ts <= %(now)s + interval '1 hour'
+   AND (a.alert_id IS NOT NULL OR (l.ts > %(now)s - %(max_age)s AND {_NOT_PLACEHOLDER} AND (l.value < {_LO} OR l.value > {_HI})))
 """
 )
 _SILENT = "l.ts <= %(now)s - greatest(%(least)s, %(k)s * coalesce(s.period, interval '0'))"
@@ -738,7 +738,10 @@ def _range(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool
         subject = f"series:{r['series_id']}"
         seen.add(subject)
         ts = pd.Timestamp(r["ts"]).tz_convert("UTC")
-        s = evaluate.out_of_range(ts, r["value"], r["lo"], r["hi"], rule)
+        # a placeholder is no value (D-111): it opens nothing, and ends an open alert at once, as a value
+        # in range does, not only after days without values
+        lo, hi = (None, None) if r["placeholder"] else (r["lo"], r["hi"])
+        s = evaluate.out_of_range(ts, r["value"], lo, hi, rule)
         row = open_.get((rule.rule_id or 0, subject))
         if alerts.worth_a_look(row, s, now):
             title = f"{r['place'] or r['key']}: {r['quantity_name']}: {rule.label_en}"
