@@ -10,6 +10,14 @@ Times are local (CET) unless marked UTC.
 - Air quality is at most about an hour behind ARSO, not up to six: the stale alerts on NOx, NO₂ and CO at working stations end. MB Vrbanski's NOx stays alerted: ARSO itself has none since 21 December 17:00.
 - To deploy: pull, `jobs restart arso_live` right after one of its polls; the same pull on atena. No migration.
 
+## 2026-12-22: Plan 16, a daily report on request (code)
+
+- `python -m soca_fm.reports daily [--to ADDRESS]`: prints the new public dashboard `daily-situation` with Edge or Chrome without a window, keeps it as `data/reports/daily/<day>.pdf` and mails it to the addresses given, each by itself. Without `--to` nothing is sent.
+- The browser is not logged in, so a report holds public data only. Nothing is made while the site does not answer or the loader is over an hour behind.
+- It is not scheduled, and it does not read `subscription`: who gets it every morning is still to be decided (plan 20).
+- The charts of `public` have titles in both languages.
+- To deploy: pull, `python -m soca_fm.api.dashboards sync`. No migration, no restart. `SOCA_FM_BROWSER` only if the browser is somewhere unusual.
+
 ## 2026-12-22: Plan 11, fuel prices of 0.001 no longer alerted (code)
 
 - A price of 0.001 from goriva.si is a fuel the station does not sell, not a faulty value: the rule `range` no longer opens alerts on it (D-111). About 30 open alerts (SHELL's 95 and premium diesel) end at the next passes. Typos such as 1020 are still alerted.
@@ -23,6 +31,12 @@ Times are local (CET) unless marked UTC.
 - A test holds every indicator on a dashboard file to a definition and to a test of its own.
 - Not built: a calendar of coverage per source, the time until a river reaches a level.
 - To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
+
+## 2026-12-22 01:26: Plan 17, the second factor is optional, with a QR code, deployed on sentinel
+
+- The owner decided it (D-115): an `operator` or `admin` without a second factor gets the full role at login. My account has a section to set one up, with a QR code, and to turn it off. Who has one gives the code as before.
+- PR #199: pulled 6be8209, `npm ci`, `npm run build`, `jobs restart api`. No migration. `SOCA_FM_REQUIRE_SECOND_FACTOR` is not set on sentinel; `1` in `configs/secrets.env` brings the duty back.
+- The account `admin` has a password since today, set by the owner.
 
 ## 2026-12-22 00:59: Deployed, the dashboard for everybody
 

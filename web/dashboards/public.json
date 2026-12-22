@@ -71,15 +71,21 @@
       },
       "litija": {
         "type": "timeseries",
-        "series_key": "arso:hydro:surface:3660:discharge_m3s:live"
+        "series_key": "arso:hydro:surface:3660:discharge_m3s:live",
+        "title_en": "The Sava at Litija: discharge",
+        "title_sl": "Sava v Litiji: pretok"
       },
       "ljubljana": {
         "type": "timeseries",
-        "series_key": "arso:obs:LJUBL-ANA_BEZIGRAD:t"
+        "series_key": "arso:obs:LJUBL-ANA_BEZIGRAD:t",
+        "title_en": "Ljubljana: air temperature",
+        "title_sl": "Ljubljana: temperatura zraka"
       },
       "celje": {
         "type": "timeseries",
-        "series_key": "arso:aq:E412:pm10:1h"
+        "series_key": "arso:aq:E412:pm10:1h",
+        "title_en": "Celje: PM10 particles",
+        "title_sl": "Celje: delci PM10"
       },
       "rivers": {
         "type": "ranking",

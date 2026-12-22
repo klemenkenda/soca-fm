@@ -647,6 +647,7 @@ Credentials are only in `configs/secrets.env` on sentinel, with the small subset
 | Setting | Meaning |
 |---|---|
 | `SOCA_FM_ALERT_TO` | Address for alerts; empty means no mail |
+| `SOCA_FM_BROWSER` | The browser that prints reports (`soca_fm.reports`); empty: Edge or Chrome where they are usually installed |
 | `SOCA_FM_RULES_OUTBOUND` | `1`: hazard alerts may go to subscriptions outside the team (plan 11). Empty: to the team only |
 | `SOCA_FM_SMTP` | Mail server, default `mail.ijs.si` |
 | `SOCA_FM_ROLE` | `sentinel` (default) or `atena` |
