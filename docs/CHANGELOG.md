@@ -10,6 +10,11 @@ Times are local (CET) unless marked UTC.
 - An open `range` alert ends as soon as the newest value is flagged invalid, for every source; before, it stayed for four days.
 - To deploy: pull, web build, `jobs restart sensor_community_live` and `jobs restart rules`. The daily run of the archive then flags the current month again; earlier months stay as they are.
 
+## 2026-12-22: Weather stations in Austria: a poll no longer waits for a server that hangs (code)
+
+- GeoSphere's server was slow and partly down from 16:37 on; polls of `geosphere` took up to 18 minutes. A usual poll now waits 45 s, twice, and leaves the rest to the next one, which asks for what is missing. History as before.
+- To deploy: pull and restart the loop `geosphere`.
+
 ## 2026-12-22: The buoy Vida is read every day (code)
 
 - New daily job `nib_buoy`: it asks NIB only for the days since the newest value (with a week of overlap), six small requests. Until now the year 2026 stood at 18 December.
