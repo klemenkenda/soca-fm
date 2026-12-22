@@ -1874,3 +1874,18 @@ archive brings a day at once, the day after, and the rule `neighbour_pm` judged 
   only after the last one of the series ended.
 
 **Next**: the live values of Sensor.Community (plan 11, C), so that citizen sensors are minutes behind, not a day.
+
+## D-120: Citizen sensors are read live, the archive corrects them the day after (2026-12-22)
+
+Sensor.Community's archive brings a day the day after (D-119), so a citizen sensor could not take part in what
+is happening now.
+
+**Decision.** A second product of `sensor_community`, `live`: a loop (`sensor_community_live`, on sentinel)
+that asks the live API for Slovenia every 5 minutes. One request of about 2 kB brings the readings of the last
+5 minutes, so nothing is downloaded twice (about 0.5 MB a day). Each reading is asked for once.
+- The values go to the same series as the archive's (`sensor_community:<sensor>:<var>`), as 15-minute means.
+  The loop keeps the readings of the last half hour in memory and writes again the means of the quarter hours
+  a poll touched. The archive's file of the day comes later and is newer, so its means replace the live ones.
+- The same flags as the archive's (D-119): PM in humid air and at the top of the sensor's range is `invalid`.
+- Not on atena and not critical: a gap is filled by the archive the day after.
+

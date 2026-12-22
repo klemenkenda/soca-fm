@@ -4,10 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-22 02:30: Deployed, the page of dashboards in groups; the daily report stays on request
+## 2026-12-22: Plan 11, citizen sensors live (code)
 
-- sentinel at `e03ef87` (#213): API restarted, ten dashboards synced, web built. Looked at as an administrator: five groups, room for five cards to a row.
-- Owner's decision: the daily report is sent on request only. Nothing was scheduled; the item left the backlog.
+- Asked by the owner: the citizen sensors were a day behind. `sensor_community live`, a new loop `sensor_community_live` on sentinel, asks Sensor.Community's live API for Slovenia every 5 minutes (about 2 kB, only the last 5 minutes). Same series as the archive, 15-minute means; the archive's day replaces them the day after (D-120).
+- To deploy: pull, then the supervisor starts the new loop (do not start it by hand).
 
 ## 2026-12-22: Plan 11, citizen PM in fog is no measurement, late days are judged (code)
 
@@ -15,6 +15,11 @@ Times are local (CET) unless marked UTC.
 - `sensor_community`: PM is flagged `invalid` where the same place's humidity is 95 % or more, and at the top of the sensor's range. December is read again each day, so its values get the flags on the next run.
 - `neighbour_pm` looks back two days, for the archive's day that comes the day after (D-119).
 - To deploy: pull, `jobs restart rules`. No migration.
+
+## 2026-12-22 02:30: Deployed, the page of dashboards in groups; the daily report stays on request
+
+- sentinel at `e03ef87` (#213): API restarted, ten dashboards synced, web built. Looked at as an administrator: five groups, room for five cards to a row.
+- Owner's decision: the daily report is sent on request only. Nothing was scheduled; the item left the backlog.
 
 ## 2026-12-22: Plan 16, smaller cards in groups on the page of dashboards (code)
 
