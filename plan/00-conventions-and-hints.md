@@ -56,6 +56,7 @@ Access: sentinel is Windows, reached with the Windows OpenSSH client (`ssh kleme
 - **Naming**: one word per concept. *Alert* (classes `system`, `data`, `hazard`; levels `info`, `warning`, `alarm`). *Series key* = the old string id. *Entity* = a thing with identity and place. Do not introduce synonyms.
 - **Time**: every stored instant is UTC with a time zone (`timestamptz`, pandas `datetime64[us, UTC]`). Convert local times only with the helpers of plan 09 (`soca_fm.ingest.timeutil`). Prefer the feed's own time stamp; when only the machine time exists, say so in the metadata (`time_source: "fetch"`).
 - **Units**: stored values are in the unit named by the series. Conversions happen once, in the connector, and are written in the semantic table.
+- **Numbers of rows**: a generated id is at least `integer`, `bigint` where rows come by the million; never `smallint`. `INSERT … ON CONFLICT` takes a new number even when nothing changes: update what is there and insert only what is missing (`registry/rows.py`).
 - **Logging**: module logger, no `print`. `log.error` means "a human should look" (the scheduler counts errors). Expected conditions such as quota waits are `info` or `warning`.
 - **Errors**: no bare `except`, no `except Exception: pass`. Catch what you expect; let the rest fail the run so the scheduler sees it.
 - **Tests**: no network, no credentials, no dependency on `data/`. Database tests use the fixture of plan 04 (a throw-away schema). Keep recorded provider payloads small and under `tests/fixtures/`.

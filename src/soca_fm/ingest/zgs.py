@@ -37,7 +37,7 @@ PROVENANCE = dict(
     "access constraints",
     licence_url="https://prostor.zgs.gov.si/pregledovalnik/viewer/GetHelp",
     licence_short="Public web service, source to be named",
-    attribution="Zavod za gozdove Slovenije, Javni spletni servisi, požarna ogroženost gozdov, <date of the file>",
+    attribution="Zavod za gozdove Slovenije, Javni spletni servisi, požarna ogroženost gozdov[, <date>]",
     notes="Grid D96/TM (EPSG:3794), kept as published. The dataset is 'Požarno ogroženi gozdovi' on OPSI.",
     watch=[],
     checked="2026-12-21",

@@ -21,6 +21,7 @@ import fnmatch
 import hashlib
 import json
 import logging
+from pathlib import Path
 
 from .chunks import Chunk, run_chunks
 from .common import PROVENANCE_DIR, get_session, record_retrieval, source_dir, utcnow_iso, write_series_meta
@@ -43,7 +44,7 @@ PROVENANCE = dict(
     licence="stated per dataset in its repository record; CC BY 4.0 for all core datasets",
     licence_short="CC BY 4.0 (per dataset)",
     licence_url="https://zenodo.org/",
-    attribution="Cite every dataset used; the citations are listed with the datasets",
+    attribution="Published datasets, each with its authors and DOI on the page Data and licences",
     checked="2026-12-19",
 )
 
@@ -274,6 +275,16 @@ def repository_record(sess, ds: dict) -> tuple[dict, list[dict]]:
         {"record_url": ds["urls"][0]},
         [{"name": u.rsplit("/", 1)[-1], "size": None, "md5": None, "url": u} for u in ds["urls"]],
     )
+
+
+def citations(raw: Path) -> list[str]:
+    """How to cite each dataset whose files are in ``raw``, from the records of the repositories beside it."""
+    out = []
+    for f in sorted((raw.parent / "provenance" / NAME / "records").glob("*.json")):
+        text = json.loads(f.read_text(encoding="utf-8")).get("citation_text")
+        if text and any((raw / NAME / "files" / f.stem).glob("*")):
+            out.append(text)
+    return sorted(out)
 
 
 def citation(meta: dict, ds: dict) -> str:

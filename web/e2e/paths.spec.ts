@@ -378,6 +378,41 @@ for (const motion of ['no-preference', 'reduce'] as const)
   });
 
 for (const motion of ['no-preference', 'reduce'] as const)
+  test(`the snow stands at the pole as deep as the day says, also in play, motion: ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await serveApi(page, fromFile(board(answers(ANALYST)), 'kredarica'));
+    await page.goto('/dashboards/kredarica');
+    const snow = page.locator('section[data-type="snow"]').first();
+    const slider = snow.getByRole('slider');
+    await expect(slider).toHaveAttribute('aria-valuetext', /^16 December 2026/);
+    // the words and the drawing, taken in one frame: metres on the pole are 21.3 units apart
+    const both = () =>
+      snow.evaluate((el) => {
+        const said = Number(/(\d+) cm of snow/.exec(el.querySelector('[role=slider]')!.getAttribute('aria-valuetext')!)?.[1] ?? 0);
+        const up = Number(/translate\(0 (-?[\d.]+)\)/.exec(el.querySelector('[data-stands]')!.getAttribute('transform')!)![1]);
+        return [said, Math.round((-up / 21.3) * 100)] as const;
+      });
+    await snow.getByRole('button', { name: /^Deepest snow/ }).click();
+    await expect.poll(both).toEqual([300, 300]);
+    await snow.getByRole('button', { name: /^Last value/ }).click();
+    // the first weeks of a winter are bare: at this pace they are soon over
+    await snow.getByRole('button', { name: '4 months/s' }).click();
+    await snow.getByRole('button', { name: 'Play', exact: true }).click();
+    // so fast, some days are drawn together: close to the day, and exact as soon as it stops
+    await page.waitForTimeout(600);
+    const seen = new Set<number>();
+    for (let k = 0; k < 25; k++) {
+      const [said, drawn] = await both();
+      expect(Math.abs(said - drawn)).toBeLessThanOrEqual(60);
+      seen.add(drawn);
+      await page.waitForTimeout(60);
+    }
+    expect(seen.size).toBeGreaterThan(5);
+    await snow.getByRole('button', { name: 'Pause' }).click();
+    await expect.poll(async () => { const [said, drawn] = await both(); return Math.abs(said - drawn); }).toBeLessThanOrEqual(1);
+  });
+
+for (const motion of ['no-preference', 'reduce'] as const)
   test(`the coming days of the lake play one a second, with both shores, motion: ${motion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: motion });
     const table = fromFile(board(answers(ANALYST)), 'lake-cerknica');
@@ -445,10 +480,12 @@ test('without a forecast there is no play of the coming days', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Play the coming days' })).toHaveCount(0);
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica'])
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
+    // the name of the document, never its address
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^\p{Lu}/u);
     const widgets = page.locator('section[data-type]');
     await expect(widgets.first()).toBeVisible();
     for (const widget of await widgets.all()) {

@@ -34,7 +34,7 @@ PROVENANCE = dict(
     licence="NASA open data, no use restrictions; cite the products",
     licence_short="NASA open data",
     licence_url="https://www.earthdata.nasa.gov/engage/open-data-services-software-policies/data-use-guidance",
-    attribution="ORNL DAAC TESViS Global Subsets Tool; cite the MODIS product DOIs (see gee.PROVENANCE)",
+    attribution="ORNL DAAC TESViS Global Subsets Tool; cite the MODIS product DOIs",
     citations=[
         "ORNL DAAC (2018). Terrestrial Ecology Subsetting & Visualization Services (TESViS) Global Subsets "
         "Tool. ORNL DAAC, Oak Ridge, Tennessee, USA. https://doi.org/10.3334/ORNLDAAC/1379"

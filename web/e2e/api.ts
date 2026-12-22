@@ -880,6 +880,21 @@ function lake(table: Record<string, Answer>) {
   };
 }
 
+/** Kredarica, invented: snow that grows to 300 cm in April and is gone in July, up to 16 December 2026. */
+function snow(table: Record<string, Answer>) {
+  const first = Date.UTC(1955, 0, 1);
+  const n = Math.round((Date.UTC(2026, 11, 16) - first) / 86_400_000) + 1;
+  const every = (f: (i: number) => number) => Array.from({ length: n }, (_, i) => Math.round(f(i)));
+  table['GET /api/v1/series/by-key'] = { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } };
+  const parts = { sneg_skupni: every((i) => Math.max(0, 100 + 200 * Math.cos(((i - 100) / 365.25) * 2 * Math.PI))), sneg_novi: every((i) => (i % 9 ? 0 : 20)), t2m_klima: every((i) => (i % 21) - 12) };
+  table['GET /api/v1/series/days'] = {
+    body: {
+      first: '1955-01-01', attribution: [CREDIT],
+      series: Object.entries(parts).map(([part, values], i) => ({ key: `arso:meteo:daily:1890:${part}`, series_id: 800 + i, entity_id: 1, unit: 'cm', values })),
+    },
+  };
+}
+
 /** The buoy Vida: its 56 series, and for each a value every half hour, or a day's. */
 function buoy(table: Record<string, Answer>) {
   const parts = [
@@ -911,11 +926,13 @@ function buoy(table: Record<string, Answer>) {
 
 export function fromFile(table: Record<string, Answer>, slug: string): Record<string, Answer> {
   const file = JSON.parse(readFileSync(new URL(`../dashboards/${slug}.json`, import.meta.url), 'utf8')) as {
+    title_en: string;
     spec: { widgets: Record<string, { series_key?: string; series?: number; code?: string }> };
   };
   const numbers = new Map<string, number>();
   if (slug === 'buoy-vida') buoy(table);
   if (slug === 'lake-cerknica') lake(table);
+  if (slug === 'kredarica') snow(table);
   for (const widget of Object.values(file.spec.widgets)) {
     if (widget.code) table[`GET /api/v1/indicators/${widget.code}`] = { body: indicator(widget.code) };
     const key = widget.series_key;
@@ -929,7 +946,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
     };
   }
   table[`GET /api/v1/dashboards/${slug}`] = {
-    body: { ...file, slug, title: slug, version: 1, updated_at: new Date().toISOString(), may_edit: false },
+    body: { ...file, slug, title: file.title_en, version: 1, updated_at: new Date().toISOString(), may_edit: false },
   };
   return table;
 }

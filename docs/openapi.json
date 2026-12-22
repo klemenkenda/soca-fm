@@ -1265,6 +1265,36 @@
         "title": "CatalogueVariable",
         "type": "object"
       },
+      "Citation": {
+        "additionalProperties": false,
+        "properties": {
+          "doi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its DOI; null when its record names none.",
+            "examples": [
+              "10.24381/ee82e357"
+            ],
+            "title": "Doi"
+          },
+          "text": {
+            "description": "Who made the product and what it is called.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Citation",
+        "type": "object"
+      },
       "Credit": {
         "additionalProperties": false,
         "description": "A source to name wherever the data of an answer is shown.",
@@ -1721,6 +1751,7 @@
                     "map": "#/components/schemas/MapWidget",
                     "official_warnings": "#/components/schemas/OfficialWarningsWidget",
                     "ranking": "#/components/schemas/RankingWidget",
+                    "snow": "#/components/schemas/SnowWidget",
                     "stat": "#/components/schemas/StatWidget",
                     "table": "#/components/schemas/TableWidget",
                     "text": "#/components/schemas/TextWidget",
@@ -1776,6 +1807,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/LakeWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SnowWidget"
                   },
                   {
                     "$ref": "#/components/schemas/TextWidget"
@@ -2034,6 +2068,64 @@
           "series_id"
         ],
         "title": "DataSeries",
+        "type": "object"
+      },
+      "DaysSeries": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it is measured, at `/entities/{entity_id}`.",
+            "title": "Entity Id"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "values": {
+            "description": "One per day from `first` on; None where there is no value.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "series_id",
+          "values"
+        ],
+        "title": "DaysSeries",
         "type": "object"
       },
       "DensityCell": {
@@ -11304,6 +11396,39 @@
         "title": "SeriesData",
         "type": "object"
       },
+      "SeriesDays": {
+        "additionalProperties": false,
+        "description": "Whole series by the day, short enough to be read at once: for pictures that go through all years.",
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "first": {
+            "description": "The day of the first value of every series here.",
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/DaysSeries"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "first",
+          "series"
+        ],
+        "title": "SeriesDays",
+        "type": "object"
+      },
       "SeriesDetail": {
         "additionalProperties": false,
         "properties": {
@@ -12050,6 +12175,59 @@
         "title": "ShapePolygon",
         "type": "object"
       },
+      "SnowWidget": {
+        "additionalProperties": false,
+        "description": "The snow at Kredarica: growing and melting at the hut since 1955, or one of the pictures that go with it.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "snow",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "scene",
+            "enum": [
+              "scene",
+              "winter",
+              "winters",
+              "sameday",
+              "years"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "SnowWidget",
+        "type": "object"
+      },
       "Source": {
         "additionalProperties": false,
         "properties": {
@@ -12072,6 +12250,15 @@
               }
             ],
             "title": "Attribution"
+          },
+          "citations": {
+            "default": [],
+            "description": "The products of the source that we hold, as their publishers ask to be cited.",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
           },
           "domain": {
             "examples": [
@@ -12218,6 +12405,15 @@
               }
             ],
             "title": "Attribution"
+          },
+          "citations": {
+            "default": [],
+            "description": "The products of the source that we hold, as their publishers ask to be cited.",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
           },
           "domain": {
             "examples": [
@@ -22684,6 +22880,86 @@
           }
         },
         "summary": "One series by its key",
+        "tags": [
+          "series"
+        ]
+      }
+    },
+    "/api/v1/series/days": {
+      "get": {
+        "description": "Every day from the first value to the last, None where there is none: the value of a daily series, or the mean of the\nreadings of a day (UTC). Series that do not exist, or that the caller may not see, are left out; 404 if none is left.",
+        "operationId": "series_days_api_v1_series_days_get",
+        "parameters": [
+          {
+            "description": "The text identifiers of 1 to 4 series.",
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The text identifiers of 1 to 4 series.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4,
+              "minItems": 1,
+              "title": "Key",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesDays"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Whole series by the day",
         "tags": [
           "series"
         ]

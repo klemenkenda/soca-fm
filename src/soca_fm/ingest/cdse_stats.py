@@ -43,7 +43,7 @@ PROVENANCE = dict(
     licence="Copernicus Sentinel data terms (free, full and open); CDSE terms and conditions",
     licence_short="Copernicus Sentinel terms",
     licence_url="https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
-    attribution="Contains modified Copernicus Sentinel data [year], processed with the CDSE Sentinel Hub "
+    attribution="Contains modified Copernicus Sentinel data[ <years>], processed with the CDSE Sentinel Hub "
     "Statistical API",
     notes="CDSE terms: https://dataspace.copernicus.eu/terms-and-conditions",
     checked="2026-12-19",

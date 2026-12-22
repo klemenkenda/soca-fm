@@ -42,7 +42,7 @@ PROVENANCE = dict(
     licence_short="per layer (GISCO, Copernicus DEM, HydroSHEDS, E-OBS)",
     licence_url="https://ec.europa.eu/eurostat/web/gisco/geodata/administrative-units",
     attribution="© EuroGeographics for the administrative boundaries; Copernicus DEM GLO-30 "
-    "(https://doi.org/10.5270/ESA-c5d3d65); HydroSHEDS (Lehner & Grill 2013); E-OBS (see eobs)",
+    "(https://doi.org/10.5270/ESA-c5d3d65); HydroSHEDS (Lehner & Grill 2013); E-OBS",
     products={
         "dem": "Copernicus DEM (2022). ESA. https://doi.org/10.5270/ESA-c5d3d65; licence: "
         "https://spacedata.copernicus.eu/en/web/guest/collections/copernicus-digital-elevation-model/#Licencing",

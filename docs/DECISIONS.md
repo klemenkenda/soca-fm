@@ -2262,3 +2262,56 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **Three kinds of days look different.** The past; today, with the newest reading; and the days ahead, violet and dashed, the water striped where only a higher level would reach. Without a forecast the slider ends today and says so.
 - **What is not known stays empty.** Days without a level are hatched on the slider and grey in the drawing, and play runs through them. Above the highest level seen from space there is no area. Below 250 cm there is no outline: specks show how much water there is, not where.
 - **Scenery is named as scenery**: hills, trees, reeds, birds and the colours of the floor.
+
+## D-149: The snow on Kredarica has a dashboard, counted by winters (2026-12-22)
+
+**Context.** ARSO's daily depth and new snow at Kredarica (2513 m) go back to 1955, with 50 days missing, all in autumn 1955. The owner asked for a dashboard like those of the buoy Vida and Lake Cerknica: the snow growing and melting, this winter against all others.
+
+- **A winter runs from August to July** and is named by both years. The deepest snow mostly comes in March to May, and some lies into July. A winter that is not over, or lacks more than 60 days, is drawn but not ranked.
+- **The drawing has one scale for what is measured**: the pole, the snow at the pole, a person of 175 cm and the usual range.
+- **The hut is a photograph, and the snow is calculated into it** (the owner's wish, same day). Bojan Marušič took it on 11 July 2015 and gave it away under CC0 (Wikimedia Commons, `Kredarica 2.jpg`); the page names the photographer and links to it, though CC0 does not ask for that. People and a company's sign are taken out. `scripts/build_kredarica_scene.py` makes the pictures in the repository from the original, which is not kept here. No height of the hut is published: the scale rests on about 12.5 m from the terrace to the ridge, and the page calls it an estimate.
+- **The weather in the picture is measured, not invented:** flakes by the day's new snow, sun by the hours of sunshine (by cloud where they are missing, dull where both are), drops only when the snow got less on a day above zero. The snow on the mountain and the roof follows the depth at the hut, and the page says that it is not measured. At the faster speeds of Play some days are drawn together; paused, the picture shows the day itself.
+- **"Usual" is the middle and the range of 8 in 10 years**, not the mean and the standard deviation: the depths are lopsided. Both are in the notes. The words from "much less" to "much more than usual" go by the place among the other years.
+- **Zero is called "no snow cover"**, not "0 cm": it means no continuous cover at the station.
+- **No trend is claimed.** The page gives the means of the winters beginning in 1961-1990 and 1991-2020, and says that single winters differ far more and that we do not know whether the place of measuring ever moved. Depths are rounded to 5 cm since about 1985.
+- **No forecast.** It would need the snowfall of a weather model for this height and a model of settling and melting, tested on this record.
+- **Whole series by the day are a route of their own** (`/series/days`), general and not made for this page, so that the next dashboard with a slider through time needs no new one.
+
+**Consequences.** The page is as fresh as the daily archive we hold, and says the date of the last value.
+
+## D-152: Free spaces at Ljubljana's car parks from the page of LPT, with a login only (2026-12-22)
+
+**Context.** The twin had no car park in Ljubljana. The city's company LPT shows the state of its car parks on a public page. It names no licence and no terms of use, its robots.txt allows everything, and there is no open feed.
+
+**Decision.**
+
+- **`restricted`** until LPT says otherwise, as for ELES and Borzen: the owner agreed on 2026-12-22. The car parks as objects are restricted too, with name and place only. An object has no source of its own, so an account that is cleared for restricted data sees that they exist without a grant for LPT, but no number.
+- **Only car parks that give a number** (24 of 51), and only the spaces for visitors. A word such as "free" or "open" is not made into a number.
+- **The page's clock is the time of a value.** It has no date, so a page that stands still stores nothing, and a clock over an hour old is an error.
+- **Places** come from LPT's pages, for four car parks from OpenStreetMap (marked in `coord_source`). PH Kolezija, PH Rog and Pokopališče Polje are given by neither and have no position.
+- **2014 is a step of its own.** The crawl of 16 car parks was never loaded (`atena`, `bundle2014`). Its car parks have other numbers; which is which today is to be checked before the two are joined.
+
+**Consequences.** No history between 2014 and the first run. A change of the page's layout stops the source with an error instead of giving wrong counts.
+
+## D-151: The daily values of 13 main weather stations are asked for every day (2026-12-22)
+
+**Context.** The archive of ARSO's weather stations is a download: an open year is read once and completed after its end (D-135). So the daily values of the main stations ended on 16 or 17 December, the day before they were read. The live feed has no snow depth for Kredarica, and its dashboard needs one. How often open parts are refreshed was left to the owner, who approved this for these stations only.
+
+**Decision.**
+
+- **A job of its own, `arso_meteo_main`, for a fixed list of 13 stations.** It is a list and not "every station with a daily file", since the archive will bring files of more than a thousand others.
+- **One request per station and day.** The day is noted before the station is asked, so neither a failure nor a restart asks twice. The next day brings what was lost.
+- **From the first day that is not whole, not from the newest value.** ARSO has precipitation and snow of a day before its temperature: on 18 December 7 of the 13 stations had 17 December only in part. A variable silent for a week has ended and holds nothing back.
+- **Between 10:00 and 20:00 UTC**, away from the wells and their forecast (06:30 to 08:20). It waits only for its turn between two units of the archive, not for the end of the archive, and keeps the 1,500 requests a day.
+- **The archive's own completion in February stays.** It catches corrections of the last week of the year; earlier corrections are not looked for.
+- **A silent ARSO shows.** After two days without a new value from any station the job reports failure, and Operations warns two days later.
+
+**Not known yet:** at what hour ARSO adds a day. The newest value is expected to be one or two days old.
+
+## D-153: The wind feed of NAP is stored as it comes, in m/s (2026-12-22)
+
+**Context.** DATEX II defines `windSpeed` in km/h, and the road weather stations of NAP follow it. The separate feed `b2b.wind`, eight stations in the Vipava valley, does not. ARSO's station at Podnanos, 143 m from that of the feed, reads 3.74 times as much over 82 common hours (correlation 0.97). All 6,864 values are whole tenths of km/h divided by 3.6.
+
+**Decision.** The label is corrected to m/s and the values stay as they came. Turning them into km/h would have meant rewriting stored values, their hourly and daily means and the files, for the same information. `semantics.csv` can now name one dataset of a source (`wind:windSpeed`), which wins over the plain variable.
+
+**If the feed is ever corrected**, its values become 3.6 times larger from one day to the next, and the label has to change from that day on. The valid range of m/s (75 and 90) catches only the strongest of them.

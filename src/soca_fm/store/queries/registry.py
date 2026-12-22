@@ -46,7 +46,7 @@ def sources(conn: Conn, access: Access, *, name: str | None = None) -> list[Row]
     from them its road sections with single readings. The values and the time span are of both."""
     query = f"""
         SELECT so.source_id, so.name, so.title, so.domain, so.publisher, so.landing_url, so.licence,
-               so.licence_url, so.attribution, so.access_class,
+               so.licence_url, so.attribution, so.access_class, coalesce(so.meta->'citations', '[]') AS citations,
                coalesce(n.n_series, 0) AS n_series, coalesce(n.n_road_sections, 0) AS n_road_sections, coalesce(n.n_obs, 0) AS n_obs, n.first_ts, n.last_ts
         FROM source so
         LEFT JOIN (SELECT s.source_id, count(*) FILTER (WHERE {_IS_SERIES}) AS n_series,
@@ -616,6 +616,28 @@ def newest(conn: Conn, access: Access, key: str) -> Row | None:
         [key],
     )
     return found[0] if found else None
+
+
+def by_day(conn: Conn, access: Access, keys: Sequence[str]) -> list[Row]:
+    """The series of these keys that the caller sees, in this order, each with ``days``: {day (UTC): mean of its readings}.
+    What a flag hides is left out. The numbers are looked up first (see ``level_by_day``)."""
+    found = _rows(
+        conn,
+        f"""SELECT s.key, s.series_id, s.source_id, s.entity_id, s.unit FROM series s
+             WHERE s.key = ANY(%s) AND {access.clause("s.access_class", "s.source_id")}""",
+        [list(keys)],
+    )
+    days: dict[int, dict[Any, float]] = {r["series_id"]: {} for r in found}
+    for r in _rows(
+        conn,
+        """SELECT o.series_id, (o.ts AT TIME ZONE 'UTC')::date AS day, avg(o.value) AS value
+             FROM obs o LEFT JOIN flag f ON f.flag_id = o.flag
+            WHERE o.series_id = ANY(%s::int[]) AND o.ts >= '1800-01-01' AND o.value IS NOT NULL AND NOT coalesce(f.masks, false)
+            GROUP BY 1, 2""",
+        [list(days)],
+    ):
+        days[r["series_id"]][r["day"]] = float(r["value"])
+    return [{**r, "days": days[r["series_id"]]} for r in sorted(found, key=lambda r: list(keys).index(r["key"]))]
 
 
 def by_code(conn: Conn, access: Access, scheme: str, code: str) -> int | None:
