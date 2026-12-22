@@ -72,6 +72,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 | `GET /entities/types` | Every type of entity, with how many the caller sees and how many have a place; the credits of their registers. |
 | `GET /entities/{id}` | One entity: geometry, providers' identifiers, relations, its series with their latest values. |
 | `GET /entities/{id}/related` | The entities reached along relations: `type`, `depth` (1 to 5), `direction`. |
+| `GET /entities/{id}/water` | The area now of a lake that comes and goes (Lake Cerknica; `attrs.water_today`): level, area and range in m2, or `why_not`. Calculated by us, not measured. |
 | `GET /series` | Series by `source`, `quantity`, `entity`, `kind`, `official`, `q` (key). |
 | `GET /series/{id}`, `GET /series/by-key` | One series with its latest value. |
 | `GET /series/latest` | Several series (`id`, repeated, up to 100) with their latest values; what the caller may not see is left out. |

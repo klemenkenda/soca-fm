@@ -124,10 +124,11 @@ def expand(rows: pd.DataFrame, series: pd.DataFrame, cov: Covariates, step: pd.T
                 continue
             if f.how == "rate":
                 total = wide[f.variables[0]]
-                steps = np.asarray(np.diff(total.index) / step, dtype="float64")
                 # a sum cannot fall; where the files say so by a hair, nothing fell
-                amount = total.diff().iloc[1:].div(steps, axis=0).clip(lower=0)
-                value = amount.reindex(grid[grid > total.index[0]], method="bfill")
+                total = total.diff().clip(lower=0).fillna(0).cumsum()
+                ends = grid[grid - step >= total.index[0]]  # a step that began before the run is not known whole
+                at = total.reindex(total.index.union(ends).union(ends - step)).interpolate(method="time")
+                value = at.reindex(ends) - at.reindex(ends - step).to_numpy()
             else:
                 if f.how == "speed":
                     u, v = wide[f.variables[0]], wide[f.variables[1]]

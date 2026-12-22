@@ -10,7 +10,7 @@ basins and other works are left out; reservoirs are entities of their own (``res
   one name within ``SAME`` metres are one lake; without a name, within ``JOIN`` metres.
 - **Kind** (``attrs.register.kind``): ``lake``, ``oxbow``, ``intermittent``, ``pit``. The register calls Velenjsko
   jezero natural, which lies where a mine sank, so what it says about the origin is not taken over.
-- **Lake Cerknica is missing**: the register has no area for it.
+- **Lake Cerknica is missing**: the register has no area for it; it is made by ``cerknica``.
 
 A gauge (``monitoring_station`` of kind ``hydro``) whose water has the name of a lake in reach gets the relation
 ``measures`` to it, ``source = 'derived:lakes'``: within ``GAUGE`` metres, or ``SETTLEMENT`` when only its

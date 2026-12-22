@@ -8,6 +8,7 @@
     python -m soca_fm.infra route LON LAT LON LAT                the shortest way on the public roads, in km
     python -m soca_fm.infra health [--again]                     RIZDDZ -> hospitals, health centres, pharmacies, care homes
     python -m soca_fm.infra stations [--again]                   OpenStreetMap -> fire and police stations
+    python -m soca_fm.infra plants [--again]                     owners' lists, OpenStreetMap -> plants, airfields
     python -m soca_fm.infra floods [--layers L,..] [--again]     DRSV flood hazard map -> hazard_zone
     python -m soca_fm.infra exposed MUNICIPALITY [--scenario Q100]  critical entities in the flood zones
     python -m soca_fm.infra population [--again]                 Census 2021 grid of 1 km -> pop_grid
@@ -17,6 +18,7 @@
     python -m soca_fm.infra catchments                 the hydrographic areas of DRSV
     python -m soca_fm.infra reservoirs                 reservoirs and earth dams
     python -m soca_fm.infra lakes                      lakes, and the gauges on them
+    python -m soca_fm.infra cerknica [--again]         Lake Cerknica and its area by the level (job, every 30 minutes)
     python -m soca_fm.infra wildfire                   fire risk of the forest near buildings and critical entities
     python -m soca_fm.infra eic                        plants and lines behind ENTSO-E's EIC codes
     python -m soca_fm.infra exposure                   count again what lies in the hazard zones
@@ -42,6 +44,7 @@ from soca_fm.store import db
 from . import (
     buildings,
     catchments,
+    cerknica,
     eic,
     exposure,
     graph,
@@ -50,6 +53,7 @@ from . import (
     lakes,
     landslides,
     maptiles,
+    plants,
     population,
     reservoirs,
     rivers,
@@ -100,9 +104,13 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("catchments", help="the hydrographic areas of DRSV, four levels")
     sub.add_parser("reservoirs", help="reservoirs and earth dams of the state water cadastre")
     sub.add_parser("lakes", help="lakes of the state water cadastre, and the gauges on them")
+    p = sub.add_parser("cerknica", help="Lake Cerknica and its area, calculated from the level")
+    p.add_argument("--again", action="store_true", help="the whole history (a new curve, or ARSO's archive has grown)")
     sub.add_parser("wildfire", help="the fire risk of the forest near every building and critical entity")
     sub.add_parser("eic", help="the plants and lines behind the EIC codes of ENTSO-E's outages")
     sub.add_parser("exposure", help="count again what lies in the hazard zones, per municipality")
+    p = sub.add_parser("plants", help="power plants and airfields of their owners and of OpenStreetMap")
+    p.add_argument("--again", action="store_true", help="import the file even if the database holds it already")
     p = sub.add_parser("utilities", help="power, gas, wastewater and airports of the GURS cadastre")
     p.add_argument("--layers", help=f"comma-separated, of {', '.join(utilities.LAYERS)} (default all on disk)")
     p.add_argument("--again", action="store_true", help="import the files even if the database holds them already")
@@ -157,6 +165,11 @@ def main(argv: list[str] | None = None) -> int:
             done = stations.run(conn, get_settings().data_dir, a.again)
             log.info("[stations] %s", done)
             print(json.dumps(done, ensure_ascii=False))
+        elif a.cmd == "plants":
+            entities.sync_types(conn)
+            done = plants.run(conn, get_settings().data_dir, a.again)
+            log.info("[plants] %s", done)
+            print(json.dumps(done, ensure_ascii=False))
         elif a.cmd == "floods":
             layers = [x.strip() for x in a.layers.split(",")] if a.layers else None
             unknown = [x for x in layers or [] if x not in hazards.LAYERS]
@@ -191,6 +204,10 @@ def main(argv: list[str] | None = None) -> int:
             entities.sync_types(conn)
             done = lakes.run(conn, get_settings().data_dir)
             log.info("[lakes] %s", done)
+            print(json.dumps(done))
+        elif a.cmd == "cerknica":
+            done = cerknica.run(conn, a.again)
+            log.info("[cerknica] %s", done)
             print(json.dumps(done))
         elif a.cmd == "wildfire":
             done = wildfire.run(conn, get_settings().data_dir)

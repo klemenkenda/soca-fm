@@ -1,6 +1,6 @@
 """Rights of the two roles that are not the owner. Idempotent: it looks at the tables that exist now.
 
-    application role   SELECT, INSERT, UPDATE, DELETE on every table, no DDL
+    application role   SELECT, INSERT, UPDATE, DELETE on every table, SELECT on the counters of ids, no DDL
     read-only role     SELECT on every table that is not in PRIVATE (Grafana, analysts)
 
 The roles are those of the settings (``admin.ROLES``); where a role does not exist (a developer's
@@ -49,6 +49,12 @@ BEGIN
     IF ro AND t = ANY ({private}) THEN EXECUTE format('REVOKE ALL ON %I.%I FROM {ro}', s, t);
     ELSIF ro THEN EXECUTE format('GRANT SELECT ON %I.%I TO {ro}', s, t);
     END IF;
+  END LOOP;
+  FOR t IN  -- to read how far a counter is, not to move it
+    SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = s AND c.relkind = 'S' AND pg_get_userbyid(c.relowner) = current_user
+  LOOP
+    IF app THEN EXECUTE format('GRANT SELECT ON SEQUENCE %I.%I TO {app}', s, t); END IF;
   END LOOP;
 END
 $do$;

@@ -79,6 +79,7 @@ SERIES_LAG = dt.timedelta(hours=1)  # series.last_ts may be this far behind (ser
 SETTLE_S = 900  # reconcile: a file younger than this may still have its notice under way
 MIN_FREE_GB = 100.0  # backfill and reconcile stop when the data disk has less free
 MISSING_OK = 10  # reconcile: more files than this without a ledger line means the notices are lost
+UNKNOWN = "not a table of the raw layout"  # nor a file of events: perhaps of a source newer than this process
 _OK = ("loaded", "superseded", "skipped")  # ledger states that mean "dealt with"
 _TS = pa.timestamp("us", tz="UTC")
 
@@ -524,7 +525,7 @@ def load_file(
 
         if event_files.kind_of(rel) is not None:  # a raw file of events (plan 10): its own reader
             return cast(LoadResult, event_files.load_file(rel, source, conn=conn, known_sha=known_sha))
-        res.reason = "not a table of the raw layout"
+        res.reason = UNKNOWN
         return res
     if is_lake(source):
         res.reason = "a source of the lake"
@@ -729,9 +730,21 @@ def process(batch: list[Notice]) -> list[LoadResult]:
         record_failure(n.path, n.source, f"{type(e).__name__}: {e}")
         _move(n.file, outbox() / "failed")
         return []
-    for n in batch:
-        _done(n)
+    for n, r in zip(batch, results, strict=True):
+        if r.reason == UNKNOWN:
+            log.warning("[%s] %s is of no kind known here: its notice waits for the next start", n.source, n.path)
+            _move(n.file, outbox() / "unknown")
+        else:
+            _done(n)
     return results
+
+
+def _again() -> int:
+    """Put the notices that the last loader did not know back into the outbox: after an update this one may."""
+    files = sorted((outbox() / "unknown").glob("*.json"))
+    for file in files:
+        _move(file, outbox())
+    return len(files)
 
 
 def drain() -> tuple[int, int]:
@@ -784,7 +797,7 @@ def _prune_done() -> None:
 
 def run(once: bool = False, poll_s: float = POLL_S) -> int:
     """The service. Never gives up on the database: without it the notices wait."""
-    log.info("loader started; outbox %s", outbox())
+    log.info("loader started; outbox %s; %d notices tried again", outbox(), _again())
     down_since: float | None = None
     pinged = pruned = 0.0
     while True:

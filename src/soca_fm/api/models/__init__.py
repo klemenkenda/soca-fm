@@ -64,7 +64,7 @@ from .dashboards import (
     DashboardVersions,
     Slug,
 )
-from .data import DataQuery, DataSeries, LatestItem, LatestPage, QueryData, SeriesData
+from .data import DataQuery, DataSeries, DaysSeries, LatestItem, LatestPage, QueryData, SeriesData, SeriesDays
 from .events import (
     DensityCell,
     Event,
@@ -97,6 +97,7 @@ from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
 from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .registry import (
     Catalogue,
+    Citation,
     Entity,
     EntityDetail,
     EntityPage,
@@ -124,6 +125,11 @@ from .registry import (
     SourcePage,
     TrafficCounter,
     TrafficJam,
+    WaterAhead,
+    WaterCourse,
+    WaterForecast,
+    WaterHistory,
+    WaterNow,
 )
 from .scenarios import (
     Scenario,
@@ -158,6 +164,7 @@ __all__ = [
     "AuditEvent",
     "AuditPage",
     "Catalogue",
+    "Citation",
     "Credit",
     "Dashboard",
     "DashboardChange",
@@ -168,6 +175,7 @@ __all__ = [
     "DashboardVersions",
     "DataQuery",
     "DataSeries",
+    "DaysSeries",
     "DensityCell",
     "Done",
     "Entity",
@@ -276,6 +284,7 @@ __all__ = [
     "Series",
     "SeriesChart",
     "SeriesData",
+    "SeriesDays",
     "SeriesDetail",
     "SeriesForecast",
     "SeriesLatest",
@@ -300,5 +309,10 @@ __all__ = [
     "UserChange",
     "UserCreated",
     "UserList",
+    "WaterAhead",
+    "WaterCourse",
+    "WaterForecast",
+    "WaterHistory",
+    "WaterNow",
     "inlined",
 ]

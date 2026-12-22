@@ -1265,6 +1265,36 @@
         "title": "CatalogueVariable",
         "type": "object"
       },
+      "Citation": {
+        "additionalProperties": false,
+        "properties": {
+          "doi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its DOI; null when its record names none.",
+            "examples": [
+              "10.24381/ee82e357"
+            ],
+            "title": "Doi"
+          },
+          "text": {
+            "description": "Who made the product and what it is called.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Citation",
+        "type": "object"
+      },
       "Credit": {
         "additionalProperties": false,
         "description": "A source to name wherever the data of an answer is shown.",
@@ -1717,9 +1747,11 @@
                     "exposure_summary": "#/components/schemas/ExposureSummaryWidget",
                     "heat_calendar": "#/components/schemas/HeatCalendarWidget",
                     "indicator": "#/components/schemas/IndicatorWidget",
+                    "lake": "#/components/schemas/LakeWidget",
                     "map": "#/components/schemas/MapWidget",
                     "official_warnings": "#/components/schemas/OfficialWarningsWidget",
                     "ranking": "#/components/schemas/RankingWidget",
+                    "snow": "#/components/schemas/SnowWidget",
                     "stat": "#/components/schemas/StatWidget",
                     "table": "#/components/schemas/TableWidget",
                     "text": "#/components/schemas/TextWidget",
@@ -1772,6 +1804,12 @@
                   },
                   {
                     "$ref": "#/components/schemas/BuoyWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LakeWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SnowWidget"
                   },
                   {
                     "$ref": "#/components/schemas/TextWidget"
@@ -2030,6 +2068,64 @@
           "series_id"
         ],
         "title": "DataSeries",
+        "type": "object"
+      },
+      "DaysSeries": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it is measured, at `/entities/{entity_id}`.",
+            "title": "Entity Id"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "values": {
+            "description": "One per day from `first` on; None where there is no value.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "series_id",
+          "values"
+        ],
+        "title": "DaysSeries",
         "type": "object"
       },
       "DensityCell": {
@@ -6784,6 +6880,59 @@
         "title": "JobProcess",
         "type": "object"
       },
+      "LakeWidget": {
+        "additionalProperties": false,
+        "description": "Lake Cerknica: its floor filling and emptying along the years, or one of the pictures that go with it.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "lake",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "scene",
+            "enum": [
+              "scene",
+              "weeks",
+              "sameday",
+              "year",
+              "years"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "LakeWidget",
+        "type": "object"
+      },
       "Latest": {
         "additionalProperties": false,
         "properties": {
@@ -11247,6 +11396,39 @@
         "title": "SeriesData",
         "type": "object"
       },
+      "SeriesDays": {
+        "additionalProperties": false,
+        "description": "Whole series by the day, short enough to be read at once: for pictures that go through all years.",
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "first": {
+            "description": "The day of the first value of every series here.",
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/DaysSeries"
+            },
+            "title": "Series",
+            "type": "array"
+          }
+        },
+        "required": [
+          "first",
+          "series"
+        ],
+        "title": "SeriesDays",
+        "type": "object"
+      },
       "SeriesDetail": {
         "additionalProperties": false,
         "properties": {
@@ -11993,6 +12175,59 @@
         "title": "ShapePolygon",
         "type": "object"
       },
+      "SnowWidget": {
+        "additionalProperties": false,
+        "description": "The snow at Kredarica: growing and melting at the hut since 1955, or one of the pictures that go with it.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "snow",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "scene",
+            "enum": [
+              "scene",
+              "winter",
+              "winters",
+              "sameday",
+              "years"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "SnowWidget",
+        "type": "object"
+      },
       "Source": {
         "additionalProperties": false,
         "properties": {
@@ -12015,6 +12250,15 @@
               }
             ],
             "title": "Attribution"
+          },
+          "citations": {
+            "default": [],
+            "description": "The products of the source that we hold, as their publishers ask to be cited.",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
           },
           "domain": {
             "examples": [
@@ -12161,6 +12405,15 @@
               }
             ],
             "title": "Attribution"
+          },
+          "citations": {
+            "default": [],
+            "description": "The products of the source that we hold, as their publishers ask to be cited.",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "title": "Citations",
+            "type": "array"
           },
           "domain": {
             "examples": [
@@ -13606,6 +13859,462 @@
           "items"
         ],
         "title": "UserList",
+        "type": "object"
+      },
+      "WaterAhead": {
+        "additionalProperties": false,
+        "description": "What is expected of the lake on a day to come: low, middle and high (5, 50 and 95 %).",
+        "properties": {
+          "area_m2": {
+            "description": "With the error of the curve in it; None above `top_cm`.",
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            "title": "Area M2",
+            "type": "array"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "level_cm": {
+            "maxItems": 3,
+            "minItems": 3,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Level Cm",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day",
+          "level_cm",
+          "area_m2"
+        ],
+        "title": "WaterAhead",
+        "type": "object"
+      },
+      "WaterCourse": {
+        "additionalProperties": false,
+        "description": "What the lake did in an earlier year from a similar level at this time of the year: not a forecast.",
+        "properties": {
+          "level_cm": {
+            "description": "One per day, from the day after `issued_at` on, or after today without one.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Level Cm",
+            "type": "array"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "level_cm"
+        ],
+        "title": "WaterCourse",
+        "type": "object"
+      },
+      "WaterForecast": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "From the day after `issued_at` on: nine, or fewer when the rain was late.",
+            "items": {
+              "$ref": "#/components/schemas/WaterAhead"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "issued_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: there is no forecast of the last 36 hours.",
+            "title": "Issued At"
+          },
+          "past": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WaterCourse"
+            },
+            "title": "Past",
+            "type": "array"
+          },
+          "rain_days": {
+            "default": 7,
+            "description": "After so many days ahead rain is hardly foreseen: the later days are much less certain.",
+            "title": "Rain Days",
+            "type": "integer"
+          },
+          "rain_from": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The run of the weather model whose rain was used.",
+            "title": "Rain From"
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "title": "WaterForecast",
+        "type": "object"
+      },
+      "WaterHistory": {
+        "additionalProperties": false,
+        "description": "The level of the lake's gauge day by day, and the curve that makes areas of it.",
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "curve": {
+            "description": "Rows of level in cm, area, lower and upper end of its range in ha; straight lines between them.",
+            "items": {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Curve",
+            "type": "array"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lake itself, at `/entities/{entity_id}`.",
+            "title": "Entity Id"
+          },
+          "first": {
+            "description": "The day of the first item of `levels`; the others follow day by day.",
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "forecast": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WaterForecast"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None while nobody makes one, or when it is old."
+          },
+          "images": {
+            "$ref": "#/components/schemas/WaterImages"
+          },
+          "largest_m2": {
+            "title": "Largest M2",
+            "type": "number"
+          },
+          "level_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest reading.",
+            "title": "Level Cm"
+          },
+          "levels": {
+            "description": "Mean level of the day in cm; None where there is none.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "outline_from_cm": {
+            "description": "Below this level the lake is scattered water.",
+            "title": "Outline From Cm",
+            "type": "number"
+          },
+          "top_cm": {
+            "description": "The highest level at which the lake was seen from space; no area above it.",
+            "title": "Top Cm",
+            "type": "number"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The time of the newest reading.",
+            "title": "Ts"
+          }
+        },
+        "required": [
+          "first",
+          "levels",
+          "curve",
+          "outline_from_cm",
+          "top_cm",
+          "largest_m2",
+          "images"
+        ],
+        "title": "WaterHistory",
+        "type": "object"
+      },
+      "WaterImages": {
+        "additionalProperties": false,
+        "properties": {
+          "first": {
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "format": "date",
+            "title": "Last",
+            "type": "string"
+          },
+          "n": {
+            "description": "How many satellite images the calculation was fitted on.",
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "first",
+          "last"
+        ],
+        "title": "WaterImages",
+        "type": "object"
+      },
+      "WaterNow": {
+        "additionalProperties": false,
+        "description": "The area of a lake that comes and goes: calculated from the level of its gauge, not measured.",
+        "properties": {
+          "area_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The area at that level.",
+            "title": "Area M2"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "high_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its upper end.",
+            "title": "High M2"
+          },
+          "images": {
+            "$ref": "#/components/schemas/WaterImages"
+          },
+          "largest_m2": {
+            "description": "The largest extent seen.",
+            "title": "Largest M2",
+            "type": "number"
+          },
+          "level_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest level of the gauge.",
+            "title": "Level Cm"
+          },
+          "low_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lower end of the range that held 9 of 10 errors.",
+            "title": "Low M2"
+          },
+          "outline": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GeoJSON of the water at that level, calculated too; none below `outline_from_cm`.",
+            "title": "Outline"
+          },
+          "outline_from_cm": {
+            "description": "Below this level the lake is scattered water and gets no outline.",
+            "title": "Outline From Cm",
+            "type": "number"
+          },
+          "top_cm": {
+            "description": "The highest level at which the lake was seen from space.",
+            "title": "Top Cm",
+            "type": "number"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its time.",
+            "title": "Ts"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_level",
+                  "old",
+                  "too_high"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is no area: no level, one older than 6 hours, or one above `top_cm`.",
+            "title": "Why Not"
+          }
+        },
+        "required": [
+          "outline_from_cm",
+          "top_cm",
+          "largest_m2",
+          "images"
+        ],
+        "title": "WaterNow",
         "type": "object"
       },
       "Xref": {
@@ -18081,6 +18790,79 @@
         ]
       }
     },
+    "/api/v1/entities/{entity_id}/water": {
+      "get": {
+        "description": "Only for an entity with `water_today` among its attributes (Lake Cerknica); others answer 404. The area is\ncalculated by us from the level of a gauge, by a curve fitted on satellite images: show it with its range.",
+        "operationId": "water_api_v1_entities__entity_id__water_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "title": "Entity Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaterNow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The area of a lake that comes and goes, as it is now",
+        "tags": [
+          "entities"
+        ]
+      }
+    },
     "/api/v1/events": {
       "get": {
         "description": "Events in the order of their start, the newest first. An event without a place (a 112\nintervention known by municipality only, a grid outage) has no `lon` and `lat` and, as GeoJSON,\nno geometry. What a caller may not see is left out without a word.",
@@ -19752,6 +20534,68 @@
         "summary": "One indicator with its values",
         "tags": [
           "indicators"
+        ]
+      }
+    },
+    "/api/v1/lakes/cerknica/history": {
+      "get": {
+        "description": "The mean level of every day at Dolenje Jezero and the curve that turns a level into an area with its range.\nThe area is calculated by us, not measured. `forecast` holds the coming days with their range, and what the lake did\nin earlier years from a similar level. ARSO has not published the levels of 2025 to 16 November 2026.",
+        "operationId": "cerknica_history_api_v1_lakes_cerknica_history_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaterHistory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Lake Cerknica day by day since 1954",
+        "tags": [
+          "entities"
         ]
       }
     },
@@ -22036,6 +22880,86 @@
           }
         },
         "summary": "One series by its key",
+        "tags": [
+          "series"
+        ]
+      }
+    },
+    "/api/v1/series/days": {
+      "get": {
+        "description": "Every day from the first value to the last, None where there is none: the value of a daily series, or the mean of the\nreadings of a day (UTC). Series that do not exist, or that the caller may not see, are left out; 404 if none is left.",
+        "operationId": "series_days_api_v1_series_days_get",
+        "parameters": [
+          {
+            "description": "The text identifiers of 1 to 4 series.",
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "The text identifiers of 1 to 4 series.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 4,
+              "minItems": 1,
+              "title": "Key",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesDays"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Whole series by the day",
         "tags": [
           "series"
         ]

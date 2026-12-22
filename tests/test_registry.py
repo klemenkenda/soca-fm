@@ -618,6 +618,14 @@ def test_sync_twice_changes_no_row(db, synced):
     assert snapshot(db) == before
 
 
+def test_a_source_that_has_only_events_can_be_synced_by_name(db, synced):
+    done = registry.sync(RAW, only=["power_cuts"], conn=db)
+    assert done["series"] == {} and done["read"] == {}
+    assert db.execute("SELECT access_class FROM source WHERE name = 'power_cuts'").fetchone() == ("restricted",)
+    with pytest.raises(ValueError, match=r"no series\.jsonl"):
+        registry.sync(RAW, only=["no_such_source"], conn=db)
+
+
 def test_regions_and_the_country_exist_with_outlines(db, synced):
     got = rows(
         db,
@@ -846,3 +854,20 @@ def test_two_processes_may_create_the_same_source_at_once(db_schema):
     finally:
         first.close()
         second.close()
+
+
+def test_the_wind_feed_of_nap_is_in_metres_per_second():
+    """D-153: one variable, two units: b2b.wind gives m/s, the road weather stations km/h."""
+    for var in ("windSpeed", "maximumWindSpeed"):
+        for dataset, unit in (("wind", "m/s"), ("weather_dars", "km/h")):
+            n = normalise.normalise(
+                "nap",
+                {
+                    "series_id": f"nap:{dataset}:3:{var}",
+                    "dataset": dataset,
+                    "station": "3",
+                    "param": var,
+                    "unit": "km/h",
+                },
+            )
+            assert (n.unit, n.quantity_code) == (unit, "wind_speed")

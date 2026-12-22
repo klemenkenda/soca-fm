@@ -8,6 +8,7 @@ import { useEntity } from '../../api/queries';
 import { formatArea, formatNumber, plainCode } from '../../format';
 import { Attribution } from '../Attribution';
 import { Answer } from '../states';
+import { WaterOnMap } from '../WaterToday';
 import { placeName } from '../../placeName';
 import own from './entityMap.module.css';
 import css from './map.module.css';
@@ -32,11 +33,13 @@ function Facts({ data }: { data: Detail }) {
   if (register.dry === true) add('kind', t('entityMap.kind.dry'));
   add('address', register.address);
   add('operator', register.operators ?? attrs.operator ?? attrs.franchise);
+  add('power', register.power_mw, ' MW', 3);
   add('voltage', register.voltage_kv, ' kV', 0);
   add('length', register.length_km ?? attrs.length_km, ' km');
   add('area', register.area_km2, ' km²');
   if (typeof register.area_m2 === 'number' && register.area_m2 > 0) add('area', formatArea(register.area_m2, lang));
   add('section', register.section);
+  add('publisher', register.publisher);
   if (data.lat != null && data.geom_quality !== 'exact') add('position', t(`geomQuality.${data.geom_quality}`));
   return (
     <dl className={own.facts}>
@@ -98,6 +101,7 @@ export function EntityDrawer({ id, onClose, nameOf, onPick }: Choice & { id: num
             </p>
             {data.lat == null && <p className={css.hint}>{t('entityMap.noPlace')}</p>}
             <Facts data={data} />
+            <WaterOnMap data={data} />
             <Ties ties={data.relations ?? []} nameOf={nameOf} onPick={onPick} />
             <Attribution credits={data.attribution} />
           </>

@@ -31,7 +31,7 @@ PROVENANCE = dict(
     "commercially or not, when the source is named with the type of data and the date of the database",
     licence_short="CC BY 4.0",
     licence_url="https://www.e-prostor.gov.si/en/access-to-geodetic-data/",
-    attribution="Surveying and Mapping Authority of the Republic of Slovenia, Register of addresses, <date of the file>",
+    attribution="Surveying and Mapping Authority of the Republic of Slovenia, Register of addresses[, <date>]",
     notes="Grid D96/TM (EPSG:3794), kept as published. A row per address; a house number with flats has a row per flat.",
     watch=[],
     checked="2026-12-21",

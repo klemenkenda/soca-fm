@@ -91,7 +91,7 @@ def database_facts(conn: psycopg.Connection[Any] | None = None) -> dict[str, Any
 def source_credits(conn: psycopg.Connection[Any] | None = None) -> dict[int, dict[str, Any]]:
     """{source_id: who to credit}, for the attribution that goes with every answer. Not a listing of
     sources: an answer credits only the sources of rows its caller was already allowed to read."""
-    query = "SELECT source_id, name, title, attribution, licence, licence_url FROM source"
+    query = "SELECT source_id, name, title, attribution, meta->'provenance'->>'credit' AS credit, licence, licence_url FROM source"
     with db.use(conn) as c, c.cursor(row_factory=dict_row) as cur:
         return {int(r.pop("source_id")): r for r in cur.execute(query).fetchall()}
 
