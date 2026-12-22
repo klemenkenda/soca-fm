@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: A new source may be met by two processes at once (code)
+
+- When `geosphere` was deployed, the loader and the registry were restarted together, both made its row in `source`, and the first live file failed (UniqueViolation on `source_name_key`); its notice was put back by hand. `registry.sources.ensure` now lets the second one wait and read the row of the first.
+- To deploy: pull, `jobs restart loader` and `jobs restart registry`.
+
 ## 2026-12-22: The pages of Operations put in order (code)
 
 - Machines: the day curves stand on one line, in a card and between the cards; free disk space is drawn against the size of the disk. The database says what it is, PostgreSQL with TimescaleDB and PostGIS (`extensions` in `/ops/machines`). atena is asked every 5 minutes, so a record of that age is no longer orange.
@@ -30,7 +35,7 @@ Times are local (CET) unless marked UTC.
 - `/latest` says the country of a place abroad. Rankings on the dashboards leave such places out; on the maps of a quantity they carry their country, and a station beyond the edge of the map no longer counts or stretches the scale. Where a station gives the mean wind and the gust at the same time, the map shows the mean.
 - To deploy: pull, `jobs restart api`, web build. Before the stations in Austria (`geosphere`) go live.
 
-## 2026-12-22: Weather stations in southern Austria, live and since 2021 (code)
+## 2026-12-22: Weather stations in southern Austria, live and since 2021 (deployed on sentinel at 15:50)
 
 - New source `geosphere`: 51 stations of GeoSphere Austria, every 10 minutes, with the provider's checked archive in the same series (D-131). The smallest plausible air pressure is now 600 hPa (Sonnblick, 3109 m, has about 690).
 - To deploy: pull, then `jobs restart registry`, `loader` and `api`, and a web build for the name of the source; the supervisor starts the loop `geosphere` and the download queue `noauth:geosphere` (do not start them by hand). After the first load `jobs restart registry` once more. The queue brings about 113 million values (71 months, about 230 MB of Parquet) in an hour or more.

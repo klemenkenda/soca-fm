@@ -817,3 +817,32 @@ def test_the_review_report_lists_what_needs_a_person(db, synced):
     assert "position 1e-15, -1e-15 is outside Slovenia" in text and "goriva:2320:KOEL" in text
     assert "nib_buoy:vida" in text and "overrides.csv" in text  # the merges, with their reasons
     assert "Units outside the vocabulary" in text
+
+
+def test_two_processes_may_create_the_same_source_at_once(db_schema):
+    """The loader and the registry, restarted together, both met a source that had no row yet (2026-12-22)."""
+    import threading
+
+    first, second = db_schema.connect(), db_schema.connect()
+    got = {}
+
+    def other():
+        try:
+            with second.transaction():
+                got["id"] = sources.ensure(second, "a_new_source")
+        except Exception as e:
+            got["error"] = e
+
+    try:
+        with first.transaction():
+            mine = sources.ensure(first, "a_new_source")
+            t = threading.Thread(target=other)
+            t.start()
+            t.join(1.0)
+            assert t.is_alive()  # it does not see our row yet and waits for our transaction
+        t.join(20)
+        assert got == {"id": mine}
+        assert first.execute("SELECT count(*) FROM source WHERE name = 'a_new_source'").fetchone()[0] == 1
+    finally:
+        first.close()
+        second.close()
