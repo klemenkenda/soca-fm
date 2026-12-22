@@ -9,6 +9,18 @@ Times are local (CET) unless marked UTC.
 - The lake is an object like the others; its page says the area now as a range, calculated from the level at Dolenje Jezero. New job `cerknica`, every 30 minutes; new quantity `water_area`; new in the API: `GET /entities/{id}/water`. Without an area the page says why.
 - To deploy: pull, `registry sync`, `infra cerknica` once (the lake and its history since 1954, about 77,000 values), `python -m soca_fm.store.maintenance aggregates --from-day 2026-11-17` (five weeks, of all series, since the views know no single series; else the averages of the weeks before are missing from the charts of the new live series), `jobs restart api`, web build. The supervisor starts the new job by itself.
 
+## 2026-12-22: The registry no longer runs out of numbers
+
+- The numbers of quantities, sources and forecast models (`smallint`, at most 32,767) were used up without need: each sync wrote every row with `INSERT … ON CONFLICT`, which takes a new number also when nothing changes. The highest number of a quantity was 14,090 for 133 quantities, rising by 133 at each of some 48 syncs a day: at that pace the registry would have stopped around 25 December, the sources a week later.
+- Rows that are there are now updated and only missing ones inserted (`registry/rows.py`; the same for models in `forecast/run.py` and `store/loader.py`). Numbers already given stay. Tests: a second sync leaves the counters where they were, and two at once make one row.
+- Still open: `series` has the same pattern with `integer` numbers (highest 27.2 million for 270,530 series on 22 December; at most some 9 million a day when all road counters are written at each sync, so 2.1 billion lasts for more than half a year). A check that warns in time for every counter follows.
+
+## 2026-12-22: ARSO rivers: only the hourly pages that are needed, D-141 (code)
+
+- `arso_hydro --mode recent` is no longer in the download queue: it asked 1,229 stations anew each day, 900 of them without such a page. New daily job `arso_rivers`: first the 194 gauges that have a page, once, then once a week those of which `arso_live` lacks a day (18 today).
+- The supervisor ends the process of a download that was taken out of the code. Before, it went on, also one that only waited in a queue.
+- To deploy: a pull; the supervisor reloads itself, ends the process that has waited for ARSO's gate since 21 December and starts the job. The first run takes about a day, since a page waits for each station and year of the weather archive.
+
 ## 2026-12-22: Lakes are easier to find (code)
 
 - The type `water_body` is called "Lake or pond" / "Jezero ali ribnik"; it was "Water body" / "Vodno telo", which nobody took for lakes.

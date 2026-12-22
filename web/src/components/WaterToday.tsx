@@ -38,6 +38,7 @@ export function WaterToday({ data }: { data: Schemas['EntityDetail'] }) {
                     last: formatDay(water.images.last, lang),
                   })}
                 </span>
+                <span className={css.sub}>{t('waterToday.other')}</span>
                 {month >= 5 && month <= 9 && <span className={css.sub}>{t('waterToday.summer')}</span>}
               </>
             ) : (

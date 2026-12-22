@@ -68,3 +68,24 @@ comes on top. Rain is that of E-OBS (non-commercial licence); its day may reach 
   a falling lake lay below the curve, not above). The cause is not known. All four scenes are of one emptying.
 - **An honest range:** between 230 and 400 cm, 9 of 10 errors on unseen years lie between -237 and +181 ha. Three of the
   four December scenes are inside it, that of 10 December (+249 by the first fit) is not.
+
+## Addition: an independent map, and our curve is probably too low
+
+M. Blatnik (ZRC SAZU, Karst Research Institute, January 2026, report T.7.4.i of LIFE TRŠCA, on the pages of Notranjski
+regijski park) drew the lake by hand for every 20 cm of the gauge, from a terrain model photographed in 2025 when the lake
+was dry, 13 gauges, and Planet images of 258 days. Area in ha, against our curve and its range:
+
+| Level, cm | 140 | 200 | 260 | 300 | 340 | 380 | 420 | 480 |
+|---|---|---|---|---|---|---|---|---|
+| ZRC SAZU | 193 | 335 | 689 | 1,177 | 1,558 | 1,790 | 1,910 | 2,135 |
+| Ours | 39 | 123 | 477 | 954 | 1,374 | 1,640 | 1,673 | 1,703 |
+| Our range, high end | 103 | 198 | 638 | 1,130 | 1,514 | 1,717 | 1,717 | 1,717 |
+
+- Theirs is higher at every level, and from 120 cm on above our range everywhere but at 280 and 320 cm. It may be water under plants, which our images do not show; not proven.
+- The four scenes of December 2026, all above our curve, lie nearer to theirs (1,646, 1,514, 1,178 and 1,038 ha seen at 371, 342,
+  305 and 296 cm). So those scenes may not have been the odd ones.
+- In the PDF's text the columns of the table are out of step. The rows were matched by its share of time above each level,
+  which agrees with ARSO's daily levels only in this order.
+- **ARSO's laser scan is of no use for the lake bed**: the report says it was flown in winter and early spring with the lake
+  partly full. The dates of the flight were not found.
+- The water is not level below some 320 cm: the gauges differ by 10 cm and more, so one level cannot give the whole outline.
