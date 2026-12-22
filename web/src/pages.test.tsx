@@ -345,7 +345,9 @@ function machine(name: string, role: string, now: number, more: object = {}) {
     name, role, here: role === 'sentinel', answered: now - 60, error: null, age_s: 12, started: now - 86_400, clock_offset_s: 0.3,
     facts: { host: name, system: 'Windows-11', processor: 'Xeon Gold', cores: 16, cores_physical: 8, memory_bytes: 128e9, boot: now - 3 * 86_400, python: '3.12' },
     sample: {
-      at: now, cpu_pct: 37, load: null, memory_used: 64e9, memory_pct: 50, swap_pct: 1,
+      at: now, cpu_pct: 37, load: null, cpu_temp_c: null, memory_vm: 32e9,
+      gpus: [{ name: 'RTX 2080 Ti', gpu_pct: 7, memory_used: 2 * 2 ** 30, memory_total: 11 * 2 ** 30, temp_c: 86, power_w: 38, power_limit_w: 260 }],
+      memory_used: 64e9, memory_pct: 50, swap_pct: 1,
       disks: [
         { mount: 'D:\\', total: 4e12, used: 3.9e12, free: 0.04e12, data: true },
         { mount: 'C:\\', total: 1e12, used: 0.3e12, free: 0.7e12, data: false },
@@ -400,6 +402,10 @@ test('an operator sees both machines with every disk, the database and the open 
   expect(within(atena).getByText(/ssh exit 255: timed out/)).toBeInTheDocument();
   expect(within(atena).getByText(/last record/)).toBeInTheDocument();
   expect(within(screen.getByRole('article', { name: 'Database' })).getByText('150 GB')).toBeInTheDocument();
+  expect(within(sentinel).getByText('RTX 2080 Ti, 11 GB')).toBeInTheDocument();
+  expect(within(sentinel).getByText(/29.8 GB in WSL/)).toBeInTheDocument();
+  expect(within(sentinel).getByRole('meter', { name: 'GPU temperature' })).toHaveAttribute('aria-valuenow', '86');
+  expect(within(sentinel).queryByText('Processor temperature')).not.toBeInTheDocument(); // Windows does not tell it
   expect(screen.getByText('PostgreSQL with TimescaleDB and PostGIS')).toBeInTheDocument();
   expect(within(screen.getByRole('navigation', { name: 'Operations' })).getByRole('link', { name: 'Live services' })).toBeInTheDocument();
 });
@@ -436,7 +442,7 @@ test('the processes of each machine, also those started by hand', async () => {
   stubApi({ ...BASE, 'GET /api/v1/auth/me': { body: person('operator') }, 'GET /api/v1/ops/machines': { body: operations(now) } });
   await renderApp('/ops/processes');
   const jobs = await screen.findByRole('table', { name: 'Processes of the jobs on sentinel' });
-  expect(within(jobs).getByText('4711').closest('tr')).toHaveTextContent('250 MB');
+  expect(within(jobs).getByText('4711').closest('tr')).toHaveTextContent('238 MB');
   expect(screen.getByText('soca_fm.store.loader backfill --source eea_aq')).toBeInTheDocument();
   expect(screen.getByText('vmmemWSL')).toBeInTheDocument();
   expect(screen.getByText(/has not written one/)).toBeInTheDocument(); // atena without a record

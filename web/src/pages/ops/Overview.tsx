@@ -1,5 +1,6 @@
 // For operators, the first page: each machine with its hardware and how it is used, the database,
 // and every open problem of both machines.
+import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -7,7 +8,7 @@ import { EVERY, type OpsMachine, type OpsMachines, useOpsMachines } from '../../
 import { Curve, levelOf, Meter, OpsTabs, type Level } from '../../components/ops/parts';
 import css from '../../components/ops/ops.module.css';
 import { Answer } from '../../components/states';
-import { formatAge, formatBytes, formatNumber, formatTime } from '../../format';
+import { formatAge, formatBytes, formatMemory, formatNumber, formatTime } from '../../format';
 import page from '../page.module.css';
 
 /** The supervisor writes its record every 15 s; three minutes without it is a problem itself. */
@@ -42,7 +43,7 @@ export function OpsOverview() {
             <section className={page.section} aria-label={t('ops.machines')}>
               <div className={css.machines}>
                 {data.machines.map((machine) => (
-                  <MachineCard key={machine.name ?? String(machine.here)} machine={machine} now={data.now} />
+                  <MachineCard key={machine.name ?? String(machine.here)} machine={machine} now={data.now} rows={data.machines.some(hasGpu) ? 2 : 1} />
                 ))}
                 {data.database ? <DatabaseCard data={data} /> : (
                   <div className={css.machine}>
@@ -90,7 +91,10 @@ function Problems({ data }: { data: OpsMachines }) {
   );
 }
 
-function MachineCard({ machine, now }: { machine: OpsMachine; now: number }) {
+/** Whether a graphics card was measured in the last day. */
+const hasGpu = (machine: OpsMachine) => machine.history.some((h) => h[5] != null || h[7] != null);
+
+function MachineCard({ machine, now, rows }: { machine: OpsMachine; now: number; rows: number }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const facts = machine.facts;
@@ -100,6 +104,7 @@ function MachineCard({ machine, now }: { machine: OpsMachine; now: number }) {
   const count = (health: string) => jobs.filter((job) => job.health === health).length;
   const running = jobs.filter((job) => job.state === 'running').length;
   const history = machine.history;
+  const gpus = sample?.gpus ?? []; // a record from before they were measured has none
   const dataDisk = sample?.disks.find((disk) => disk.data);
   const pct = (value: number) => `${formatNumber(value, lang, 0)} %`;
   const offset = machine.clock_offset_s;
@@ -142,7 +147,13 @@ function MachineCard({ machine, now }: { machine: OpsMachine; now: number }) {
           {facts.memory_bytes != null && (
             <>
               <dt>{t('ops.spec.memory')}</dt>
-              <dd>{formatBytes(facts.memory_bytes, lang)}</dd>
+              <dd>{formatMemory(facts.memory_bytes, lang)}</dd>
+            </>
+          )}
+          {gpus.length > 0 && (
+            <>
+              <dt>{t('ops.spec.gpu')}</dt>
+              <dd>{gpus.map((g) => (g.memory_total ? `${g.name}, ${formatMemory(g.memory_total, lang)}` : g.name)).join('; ')}</dd>
             </>
           )}
           <dt>{t('ops.spec.system')}</dt>
@@ -182,15 +193,50 @@ function MachineCard({ machine, now }: { machine: OpsMachine; now: number }) {
               level={levelOf(sample.cpu_pct / 100, 0.9, 0.98)}
             />
           )}
+          {sample.cpu_temp_c != null && <Temperature label={t('ops.cpuTemp')} value={sample.cpu_temp_c} />}
           {sample.memory_pct != null && facts?.memory_bytes != null && (
             <Meter
               label={t('ops.memory')}
               value={pct(sample.memory_pct)}
-              detail={t('ops.ofTotal', { used: formatBytes(sample.memory_used ?? 0, lang), total: formatBytes(facts.memory_bytes, lang) })}
+              detail={t('ops.ofTotal', { used: formatMemory(sample.memory_used ?? 0, lang), total: formatMemory(facts.memory_bytes, lang) })}
               share={sample.memory_pct / 100}
               level={levelOf(sample.memory_pct / 100, 0.88, 0.96)}
+              part={
+                sample.memory_vm
+                  ? { share: sample.memory_vm / facts.memory_bytes, text: t('ops.memoryVm', { size: formatMemory(sample.memory_vm, lang) }) }
+                  : undefined
+              }
             />
           )}
+          {gpus.map((gpu, i) => {
+            const n = gpus.length > 1 ? ` ${i + 1}` : '';
+            return (
+              <Fragment key={i}>
+                {/* a card at full load does its work: only its heat and its memory can be too high */}
+                {gpu.gpu_pct != null && <Meter label={t('ops.gpu') + n} value={pct(gpu.gpu_pct)} share={gpu.gpu_pct / 100} level="ok" />}
+                {gpu.memory_used != null && !!gpu.memory_total && (
+                  <Meter
+                    label={t('ops.gpuMemory') + n}
+                    value={pct((100 * gpu.memory_used) / gpu.memory_total)}
+                    detail={t('ops.ofTotal', { used: formatMemory(gpu.memory_used, lang), total: formatMemory(gpu.memory_total, lang) })}
+                    share={gpu.memory_used / gpu.memory_total}
+                    level={levelOf(gpu.memory_used / gpu.memory_total, 0.95, 0.99)}
+                  />
+                )}
+                {gpu.temp_c != null && (
+                  <Temperature
+                    label={t('ops.gpuTemp') + n}
+                    value={gpu.temp_c}
+                    detail={
+                      gpu.power_w == null || gpu.power_limit_w == null
+                        ? undefined
+                        : t('ops.power', { now: formatNumber(gpu.power_w, lang, 0), limit: formatNumber(gpu.power_limit_w, lang, 0) })
+                    }
+                  />
+                )}
+              </Fragment>
+            );
+          })}
           {sample.disks.map((disk) => {
             const share = disk.total ? disk.used / disk.total : null;
             const level: Level =
@@ -211,7 +257,7 @@ function MachineCard({ machine, now }: { machine: OpsMachine; now: number }) {
       )}
 
       {history.length > 1 && (
-        <div className={css.curves}>
+        <div className={css.curves} data-rows={rows}>
           <Curve label={t('ops.curves.cpu')} points={history.map((h) => [h[0]!, h[1] ?? null])} format={pct} max={100} />
           <Curve label={t('ops.curves.memory')} points={history.map((h) => [h[0]!, h[2] ?? null])} format={pct} max={100} />
           <Curve
@@ -220,6 +266,13 @@ function MachineCard({ machine, now }: { machine: OpsMachine; now: number }) {
             format={(v) => `${formatNumber(v, lang, 0)}\u00a0GB`}
             max={dataDisk && dataDisk.total / 1e9}
           />
+          {hasGpu(machine) && (
+            <>
+              <Curve label={t('ops.curves.gpu')} points={history.map((h) => [h[0]!, h[5] ?? null])} format={pct} max={100} />
+              <Curve label={t('ops.curves.gpuMemory')} points={history.map((h) => [h[0]!, h[6] ?? null])} format={pct} max={100} />
+              <Curve label={t('ops.curves.gpuTemp')} points={history.map((h) => [h[0]!, h[7] ?? null])} format={(v) => `${formatNumber(v, lang, 0)}\u00a0°C`} max={100} />
+            </>
+          )}
         </div>
       )}
 
@@ -237,6 +290,20 @@ function MachineCard({ machine, now }: { machine: OpsMachine; now: number }) {
         </ul>
       )}
     </article>
+  );
+}
+
+/** Degrees on a bar of 0 to 100 °C; processors and graphics cards slow down by themselves from about 85 to 95. */
+function Temperature({ label, value, detail }: { label: string; value: number; detail?: string }) {
+  const { i18n } = useTranslation();
+  return (
+    <Meter
+      label={label}
+      value={`${formatNumber(value, i18n.language, 0)}\u00a0°C`}
+      detail={detail}
+      share={value / 100}
+      level={levelOf(value / 100, 0.84, 0.92)}
+    />
   );
 }
 

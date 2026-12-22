@@ -68,7 +68,7 @@ function Change({ well }: { well: ForecastSeriesItem }) {
   const n = Math.round(cm);
   if (n === 0) return <>{t('wells.same')}</>;
   return (
-    <span className={css.change}>
+    <span className={css.change} data-way={n > 0 ? 'up' : 'down'}>
       <span aria-hidden="true">{n > 0 ? '▲' : '▼'}</span>
       {t(n > 0 ? 'wells.higher' : 'wells.lower', {
         value: `${formatNumber(Math.abs(n), i18n.language, 0)} ${formatUnit(well.unit)}`,

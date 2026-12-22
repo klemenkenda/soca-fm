@@ -5089,6 +5089,88 @@
         "title": "ForecastStep",
         "type": "object"
       },
+      "Gpu": {
+        "additionalProperties": false,
+        "properties": {
+          "gpu_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gpu Pct"
+          },
+          "memory_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bytes.",
+            "title": "Memory Total"
+          },
+          "memory_used": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bytes.",
+            "title": "Memory Used"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "power_limit_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power Limit W"
+          },
+          "power_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power W"
+          },
+          "temp_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temp C"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Gpu",
+        "type": "object"
+      },
       "Grant": {
         "additionalProperties": false,
         "properties": {
@@ -6630,11 +6712,32 @@
             ],
             "title": "Cpu Pct"
           },
+          "cpu_temp_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The hottest sensor of the processor; null on Windows.",
+            "title": "Cpu Temp C"
+          },
           "disks": {
             "items": {
               "$ref": "#/components/schemas/Disk"
             },
             "title": "Disks",
+            "type": "array"
+          },
+          "gpus": {
+            "default": [],
+            "description": "NVIDIA graphics cards; empty without any or while they do not answer.",
+            "items": {
+              "$ref": "#/components/schemas/Gpu"
+            },
+            "title": "Gpus",
             "type": "array"
           },
           "load": {
@@ -6672,7 +6775,20 @@
                 "type": "null"
               }
             ],
+            "description": "RAM in use, without what the system would give back.",
             "title": "Memory Used"
+          },
+          "memory_vm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of it, held by the virtual machine of Docker (Windows).",
+            "title": "Memory Vm"
           },
           "others": {
             "description": "Python processes of this project the supervisor did not start.",
@@ -8490,7 +8606,7 @@
             "type": "boolean"
           },
           "history": {
-            "description": "A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load.",
+            "description": "A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load, GPU %, GPU memory %, GPU °C (older points are shorter)",
             "items": {
               "items": {
                 "anyOf": [

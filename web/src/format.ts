@@ -162,6 +162,13 @@ export function formatBytes(bytes: number, lang: string): string {
   return `${formatNumber(bytes / 1e6, lang, 0)} MB`;
 }
 
+/** RAM, in the units it is sold in: 256 GB are 256 × 2³⁰ bytes, not 275 GB. */
+export function formatMemory(bytes: number, lang: string): string {
+  const gb = bytes / 2 ** 30;
+  if (gb >= 1) return `${formatNumber(gb, lang, gb >= 100 ? 0 : 1)} GB`;
+  return `${formatNumber(bytes / 2 ** 20, lang, 0)} MB`;
+}
+
 /** A count in few characters: 1.12B, 902.86M, 34.2K (1,12 mrd., 902,86 mio., 34,2 tis. in Slovenian). The
  * suffixes are fixed here rather than left to the browser, which writes "bn" or "mrd" as it likes. */
 const COMPACT: Record<string, [number, string][]> = {

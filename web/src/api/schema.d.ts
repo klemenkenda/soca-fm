@@ -4010,6 +4010,29 @@ export interface components {
              */
             ts: string;
         };
+        /** Gpu */
+        Gpu: {
+            /** Gpu Pct */
+            gpu_pct?: number | null;
+            /**
+             * Memory Total
+             * @description Bytes.
+             */
+            memory_total?: number | null;
+            /**
+             * Memory Used
+             * @description Bytes.
+             */
+            memory_used?: number | null;
+            /** Name */
+            name: string;
+            /** Power Limit W */
+            power_limit_w?: number | null;
+            /** Power W */
+            power_w?: number | null;
+            /** Temp C */
+            temp_c?: number | null;
+        };
         /** Grant */
         Grant: {
             /**
@@ -4592,8 +4615,19 @@ export interface components {
             at: number;
             /** Cpu Pct */
             cpu_pct?: number | null;
+            /**
+             * Cpu Temp C
+             * @description The hottest sensor of the processor; null on Windows.
+             */
+            cpu_temp_c?: number | null;
             /** Disks */
             disks: components["schemas"]["Disk"][];
+            /**
+             * Gpus
+             * @description NVIDIA graphics cards; empty without any or while they do not answer.
+             * @default []
+             */
+            gpus: components["schemas"]["Gpu"][];
             /**
              * Load
              * @description Load over 1, 5 and 15 minutes; null on Windows.
@@ -4601,8 +4635,16 @@ export interface components {
             load?: number[] | null;
             /** Memory Pct */
             memory_pct?: number | null;
-            /** Memory Used */
+            /**
+             * Memory Used
+             * @description RAM in use, without what the system would give back.
+             */
             memory_used?: number | null;
+            /**
+             * Memory Vm
+             * @description Of it, held by the virtual machine of Docker (Windows).
+             */
+            memory_vm?: number | null;
             /**
              * Others
              * @description Python processes of this project the supervisor did not start.
@@ -5372,7 +5414,7 @@ export interface components {
             here: boolean;
             /**
              * History
-             * @description A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load.
+             * @description A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load, GPU %, GPU memory %, GPU °C (older points are shorter)
              */
             history: (number | null)[][];
             /** Jobs */

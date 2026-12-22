@@ -598,14 +598,15 @@
       "cores_other": "{{count}} cores",
       "physical_one": "{{count}} physical",
       "physical_other": "{{count}} physical",
-      "memory": "Memory",
+      "memory": "Memory (RAM)",
       "system": "System",
       "boot": "Running",
       "since": "since {{time}} ({{age}})",
       "supervisor": "Scheduler",
       "clock": "Clock",
       "clockOk": "on time",
-      "clockOff": "{{seconds}} s ahead"
+      "clockOff": "{{seconds}} s ahead",
+      "gpu": "Graphics card"
     },
     "cpu": "Processor",
     "load": "load {{load}}",
@@ -618,7 +619,10 @@
     "curves": {
       "cpu": "Processor, 24 h",
       "memory": "Memory, 24 h",
-      "dataFree": "Free disk, 24 h"
+      "dataFree": "Free disk, 24 h",
+      "gpu": "GPU, 24 h",
+      "gpuMemory": "GPU memory, 24 h",
+      "gpuTemp": "GPU temp., 24 h"
     },
     "count": {
       "jobs": "jobs",
@@ -759,7 +763,13 @@
     "noDownloads": "No download is under way.",
     "noFiles": "No new file in 24 hours: {{list}}.",
     "complete_one": "{{count}} finished",
-    "complete_other": "{{count}} finished"
+    "complete_other": "{{count}} finished",
+    "cpuTemp": "Processor temperature",
+    "gpu": "GPU",
+    "gpuMemory": "GPU memory",
+    "gpuTemp": "GPU temperature",
+    "power": "{{now}} W of {{limit}} W",
+    "memoryVm": "of it {{size}} in WSL: Docker with the database"
   },
   "field": {
     "water": "Water",

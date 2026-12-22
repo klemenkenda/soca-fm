@@ -126,7 +126,7 @@ function Way({ from, to }: { from: number; to: number }) {
   const by = to - from;
   const way = Math.abs(by) <= 0.02 * Math.abs(from) ? 'steady' : by > 0 ? 'rising' : 'falling';
   return (
-    <span className={css.way} role="img" aria-label={t(`forecasts.way.${way}`)} title={t(`forecasts.way.${way}`)}>
+    <span className={css.way} data-way={{ steady: undefined, rising: 'up', falling: 'down' }[way]} role="img" aria-label={t(`forecasts.way.${way}`)} title={t(`forecasts.way.${way}`)}>
       {{ steady: '–', rising: '▲', falling: '▼' }[way]}
     </span>
   );
