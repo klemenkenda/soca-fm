@@ -309,6 +309,7 @@ test('a place shows what is measured there by quantity, with the latest value, a
   const hourly = { ...SERIES, series_id: 7, period_s: 3600, time_label: 'period_end', last_ts: '2026-12-20T10:00:00Z', latest: { ts: '2026-12-20T10:00:00Z', value: 12.5 } };
   const calls = stubApi({
     ...BASE,
+    'GET /api/v1/events/types': { body: { items: [{ code: 'earthquake', parent: null, name: 'Potres' }] } },
     'GET /api/v1/entities/1049': {
       body: {
         entity_id: 1049, type: 'monitoring_station', name: 'Bača pri Modreju', lon: 13.77555, lat: 46.15559, geom_quality: 'approximate',
@@ -335,7 +336,7 @@ test('a place shows what is measured there by quantity, with the latest value, a
   expect(await screen.findByTestId('chart')).toHaveTextContent('Bača pri Modreju: Discharge'); // its chart is open
   expect(calls.some((c) => c.url.includes('/series/7/data'))).toBe(true);
   expect(calls.some((c) => c.url.includes('/series/2/data'))).toBe(false);
-  expect(await screen.findByText('earthquake')).toBeInTheDocument();
+  expect(await screen.findByText('Potres')).toBeInTheDocument(); // the kind of event as the API says it in the reader's language
   // (the menu asks for the incidents of the day, without a box)
   expect(calls.map((c) => new URL(c.url)).filter((u) => u.pathname.endsWith('/events')).map((u) => u.searchParams.get('bbox'))).toContain('13.6756,46.0856,13.8756,46.2256');
 });

@@ -113,6 +113,10 @@ def quantity_id(conn: Conn, code: str) -> int | None:
 
 
 # ------------------------------------------------------------------ entities
+# kinds of things that carry the name of what they measure or belong to
+_NAMED_AFTER = ("monitoring_station", "traffic_counter", "grid_point", "catchment", "land_patch")
+
+
 def entities(
     conn: Conn,
     access: Access,
@@ -129,7 +133,8 @@ def entities(
 ) -> list[Row]:
     """Entities by type, place, name and what is measured at them. ``within``: those that touch the
     geometry of that entity. ``geometry``: also the geometry as GeoJSON text. ``best``: those that are called
-    just as ``q`` first, and what has a place before what has none; else in the order of their id."""
+    just as ``q`` first, what has a place before what has none, and a lake or a town before what is only named
+    after it (``_NAMED_AFTER``); else in the order of their id."""
     where = [access.clause("e.access_class"), "e.entity_id > %(after)s"]
     params: dict[str, Any] = {"after": after, "limit": limit}
     if type is not None:
@@ -156,8 +161,8 @@ def entities(
         params["has_quantity"] = has_quantity
     order = "e.entity_id"
     if best and q:
-        order = "lower(e.name) <> lower(%(word)s), e.geom IS NULL, e.entity_id"
-        params["word"] = q.strip()
+        order = "lower(e.name) <> lower(%(word)s), e.geom IS NULL, e.type = ANY(%(after_it)s), e.entity_id"
+        params |= {"word": q.strip(), "after_it": list(_NAMED_AFTER)}
     query = f"""
         SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, e.geom_quality,
                e.elevation_m, e.parent_id{", ST_AsGeoJSON(e.geom, 6) AS geometry" if geometry else ""}

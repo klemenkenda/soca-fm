@@ -9,6 +9,7 @@ import { useEntity, useEventsNear, useMe, useQuantities } from '../api/queries';
 import { hasRole } from '../auth';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { Attribution } from '../components/Attribution';
+import { useEventNames } from '../components/overview/eventNames';
 import { impossible, insteadOf } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
@@ -42,6 +43,7 @@ function Nearby({ lon, lat }: { lon: number; lat: number }) {
   // about 8 km each way at this latitude
   const bbox = [lon - 0.1, lat - 0.07, lon + 0.1, lat + 0.07].map((x) => x.toFixed(4)).join(',');
   const events = useEventsNear(bbox);
+  const { nameOf } = useEventNames(lang);
   return (
     <section className={css.section}>
       <h2>{t('entity.nearby')}</h2>
@@ -60,7 +62,7 @@ function Nearby({ lon, lat }: { lon: number; lat: number }) {
                 <tbody>
                   {page.items.map((event) => (
                     <tr key={event.event_id}>
-                      <td>{t(`eventType.${event.type}`, { defaultValue: plainCode(event.type) })}</td>
+                      <td>{nameOf(event.type)}</td>
                       <td>{formatTime(event.t_start, lang)}</td>
                       <td className={css.num}>{event.magnitude == null ? '' : formatNumber(event.magnitude, lang)}</td>
                     </tr>

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Object pages: events and patches of land in Slovenian, the lake first in the search (code)
+
+- Events near an object have the names the API gives in the page's language ("Opozorilo za poplave", not "warning flood"). The 442 patches of land seen from space are described in it too.
+- Search on the map of objects: a lake or a town comes before the stations, counters, catchments, model points and patches of the same name.
+- Tests of the web wait up to 8 s for what they look for, not 1 s: on a busy machine a sound test failed. Deploy: restart the API, build the web.
+
 ## 2026-12-22: The water of Lake Cerknica on the map of objects (code)
 
 - The lake chosen on the map of objects: the water at today's level is filled, the largest extent is a dashed edge. Below 250 cm no outline, and the page says why. Tiles of entities have a new property `changes`.
