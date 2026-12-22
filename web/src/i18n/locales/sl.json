@@ -296,7 +296,8 @@
       "chronos2": "Chronos-2",
       "chronos2_nwp": "Chronos-2 z vremensko napovedjo",
       "chronos2_runoff": "Chronos-2 z dežjem, snegom in postajami gorvodno",
-      "river_mix": "Chronos-2 in mreža, naučena za poplave"
+      "river_mix": "Chronos-2 in mreža, naučena za poplave",
+      "groundwater_mix": "povprečje treh naših modelov"
     },
     "rmse": "RMSE ({{unit}})",
     "r2": "R²",
@@ -307,6 +308,7 @@
       "chronos2_nwp": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu bere tudi vremensko napoved.",
       "chronos2_runoff": "Nevronska mreža, ki se je učila na množici časovnih vrst; tu bere tudi pretok, pričakovan iz dežja in snega, in postaje gorvodno. To ni napoved poplav: visoke vode močno podceni.",
       "river_mix": "Mešanica dveh napovedi: modela Chronos-2 z dežjem, snegom in postajami gorvodno ter majhne mreže, ki smo jo naučili na tridesetih letih slovenskih rek, s poudarkom na poplavah. Visoke vode so še vedno podcenjene, kadar je podcenjen napovedani dež.",
+      "groundwater_mix": "Povprečje treh modelov, ki smo jih naučili na dvajsetih letih slovenskih vrtin: dveh nevronskih mrež in odločitvenih dreves za vsako vrtino. Berejo gladino, dež na postajah in napoved ECMWF. Od petega dne naprej računajo z običajnim dežjem za ta letni čas.",
       "persistence": "Zadnja izmerjena vrednost ostane, kakršna je.",
       "seasonal_naive": "Vrednost ob istem času en cikel prej."
     }
@@ -1656,6 +1658,7 @@
       "chronos2_nwp": "Ista mreža kot Chronos-2, ki dobi še vremensko napoved ECMWF, zato lahko vidi prihajajočo spremembo vremena.",
       "chronos2_runoff": "Povprečje treh napovedi modela Chronos-2: samo iz postaje, s pretokom, ki ga pričakuje model snega in odtoka v porečju, in še s postajami gorvodno. Vidi prihajajoči dež in taljenje snega, izjemno poplavo pa močno podceni: 3. avgusta 2023 je dal približno osmino konice. Za poplave spremljajte opozorila ARSO.",
       "river_mix": "Urni potek da Chronos-2 z dežjem, snegom in postajami gorvodno. Njegovo dnevno povprečje premaknemo proti napovedi majhne mreže, ki smo jo naučili na tridesetih letih dni na 151 postajah in pri kateri štejejo poplave največ: prvi dan za četrtino poti, drugi in tretji za polovico. Mreža lahko preseže najvišji kdaj izmerjeni pretok. Dežja, ki ga v vremenski napovedi ni, ne more videti: pred poplavo 4. avgusta 2023 je ECMWF napovedal približno četrtino dežja, ki je padel, in večina postaj ni dobila opozorila. Za poplave spremljajte opozorila ARSO.",
+      "groundwater_mix": "Trije modeli povedo, za koliko se bo v naslednjih sedmih dneh premaknilo dnevno povprečje gladine; prikazano je njihovo povprečje. To so mreža, ki bere zadnjih 150 dni po vrsti, majhna mreža nad številkami, izračunanimi iz preteklosti, in odločitvena drevesa za vsako vrtino. Berejo gladino zadnjih 30 dni, dež na postajah ARSO in to, koliko dežja in staljenega snega je prešlo skozi tla. Dež za naprej je za štiri dni iz napovedi ECMWF, od petega dne pa običajen za ta letni čas, zato močnega dežja, napovedanega za konec tedna, v napovedi še ni.",
       "persistence": "Predpostavi, da zadnja izmerjena vrednost ostane, kakršna je. Za naslednje ure mirne reke jo je težko preseči, slaba pa je za vse, kar ima dnevni ritem.",
       "seasonal_naive": "Vrednost ob istem času en cikel prej: včeraj ali, pri elektriki, pred enim tednom. Vsi drugi modeli se merijo z njim: model, ki ni boljši, ni uporaben."
     },
@@ -1664,6 +1667,7 @@
       "chronos2_nwp": "Množica časovnih vrst, ki so jih zbrali avtorji. Na slovenskih podatkih ga nismo učili.",
       "chronos2_runoff": "Mreže Chronos-2 nismo učili. Model snega in odtoka je prilagojen dnevnim pretokom ARSO iz let 1995 do 2018 na 151 postajah.",
       "river_mix": "Mreža: dnevni pretoki ARSO iz let 1995 do 2024 na 151 postajah, z dežjem, temperaturo in snegom iz ERA5-Land. Mreže Chronos-2 nismo učili.",
+      "groundwater_mix": "Dnevne gladine podzemne vode ARSO iz let 2005 do 2025 na 127 vrtinah, z dežjem in temperaturo s postaj ARSO in iz ERA5-Land",
       "persistence": "Ničemer",
       "seasonal_naive": "Ničemer"
     },
@@ -1672,6 +1676,7 @@
       "chronos2_nwp": "Pretekle vrednosti niza in vremensko napoved ECMWF v najbližji točki mreže",
       "chronos2_runoff": "Pretekle vrednosti postaje in najbližjih gorvodno; dež in temperatura nad porečjem, dve leti nazaj in v napovedi ECMWF naprej",
       "river_mix": "Pretekli pretok postaje in vseh postaj gorvodno; dež, temperaturo in sneg nad porečjem, za nazaj in v napovedi ECMWF naprej",
+      "groundwater_mix": "Gladino vrtine in drugih vrtin istega vodonosnika; dež in temperaturo za nazaj in v napovedi ECMWF naprej",
       "persistence": "Zadnjo vrednost; pas izhaja iz tega, koliko se je niz spreminjal prej",
       "seasonal_naive": "Vrednost en cikel prej; pas izhaja iz tega, koliko so se take vrednosti razlikovale prej"
     },
@@ -1680,6 +1685,7 @@
       "chronos2_nwp": "Amazon, objavljen z odprtimi utežmi,",
       "chronos2_runoff": "Model odtoka je naš; Chronos-2 je izdelal Amazon, objavljen je z odprtimi utežmi,",
       "river_mix": "Mreža in model odtoka sta naša; Chronos-2 je izdelal Amazon, objavljen je z odprtimi utežmi,",
+      "groundwater_mix": "Naši modeli, zasnovani na objavljenem delu Kende, Peternelj in drugih (2020) ter Klančiča in Kende (2024)",
       "persistence": "Učbeniška metoda, naša koda",
       "seasonal_naive": "Učbeniška metoda, naša koda"
     },

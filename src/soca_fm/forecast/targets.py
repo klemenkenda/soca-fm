@@ -17,7 +17,7 @@ from soca_fm.models.base import SeriesInfo
 log = logging.getLogger(__name__)
 
 FILE = Path(__file__).with_name("targets.yaml")
-_SELECTOR_KEYS = {"source", "keys", "quantity", "statistic", "period", "kind"}
+_SELECTOR_KEYS = {"source", "keys", "quantity", "statistic", "period", "kind", "variable"}
 
 
 LEAD_BUCKETS = (1, 7, 25, 49, 73, 169, 721)  # the first hour of each bucket of lead times (score.py)
@@ -73,6 +73,8 @@ class Group:
     calibration: dict[str, dict[int, float]] = dataclasses.field(default_factory=dict)
     covariates: Covariates | None = None  # weather forecasts as inputs, as issued (weather.py)
     runoff: bool = False  # river gauges: simulated flow and the gauges upstream as inputs (runoff.py)
+    wells: bool = False  # groundwater: the weather at the wells as input (wells.py)
+    means: bool = False  # a step is the mean of the readings in it, also where a reading is an instant
 
     def slot(self, now: pd.Timestamp) -> pd.Timestamp:
         """The newest scheduled issue time at or before ``now``."""
@@ -161,9 +163,13 @@ def parse(doc: dict[str, Any]) -> Targets:
             },
             covariates=_covariates(name, g.get("covariates")),
             runoff=bool(g.get("runoff", False)),
+            wells=bool(g.get("wells", False)),
+            means=bool(g.get("means", False)),
         )
         if group.runoff and RUNOFF_SOURCE not in lags:
             raise ValueError(f"group {name}: publication_lag must name {RUNOFF_SOURCE!r}, which drives the runoff")
+        if group.wells and RUNOFF_SOURCE not in lags:
+            raise ValueError(f"group {name}: publication_lag must name {RUNOFF_SOURCE!r}, whose weather the wells read")
         if group.covariates and group.covariates.source not in lags:
             # a provider's run is published hours after the time it is named by: never left to a default
             raise ValueError(f"group {name}: publication_lag must name {group.covariates.source!r}")
@@ -214,6 +220,7 @@ _SELECT = (
    AND (%(keys)s::text[] IS NULL OR r.key = ANY(%(keys)s))
    AND (%(quantity)s::text[] IS NULL OR q.code = ANY(%(quantity)s))
    AND (%(statistic)s::text[] IS NULL OR r.statistic = ANY(%(statistic)s))
+   AND (%(variable)s::text[] IS NULL OR r.variable = ANY(%(variable)s))
    AND (%(period)s::interval IS NULL OR r.period = %(period)s::interval)
  ORDER BY r.series_id
 """
@@ -258,6 +265,7 @@ def resolve(group: Group, conn: psycopg.Connection[Any]) -> list[SeriesInfo]:
                 "keys": _list(sel.get("keys")) or None,
                 "quantity": _list(sel.get("quantity")) or None,
                 "statistic": _list(sel.get("statistic")) or None,
+                "variable": _list(sel.get("variable")) or None,
                 "period": pd.Timedelta(sel["period"]).to_pytimedelta() if sel.get("period") else None,
                 "kind": _list(sel.get("kind")) or ["measured"],
             }
@@ -292,6 +300,9 @@ def resolve(group: Group, conn: psycopg.Connection[Any]) -> list[SeriesInfo]:
                 remarks.setdefault(f"several history series in {source}, none is used", []).append(info.key)
             elif candidates:
                 older.append(candidates[0])
+        if group.means:
+            info = dataclasses.replace(info, statistic="mean")
+            older = [dataclasses.replace(h, statistic="mean") for h in older]
         out.append(dataclasses.replace(info, history=tuple(older)))
     for remark, keys in remarks.items():
         log.warning("group %s: %d series %s (%s%s)", group.name, len(keys), remark, ", ".join(keys[:3]),

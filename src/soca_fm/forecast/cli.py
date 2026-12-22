@@ -33,7 +33,7 @@ import pandas as pd
 from soca_fm.config import get_settings
 from soca_fm.store import db
 
-from . import backtest, dataset, retain, run, runoff, score, targets, weather, worker
+from . import backtest, dataset, retain, run, runoff, score, targets, weather, wells, worker
 
 log = logging.getLogger("soca_fm.forecast")
 
@@ -83,8 +83,9 @@ def _dry(g: targets.Group, t: targets.Targets, issue: str | None) -> dict[str, o
         lags = t if now - at > g.every else None
         w = weather.from_store(g.covariates, g.step, conn) if g.covariates and run.reads_weather(g.models) else None
         r = runoff.from_store(g.step * g.horizon, conn, at) if g.runoff and run.reads_runoff(g.models) else None
+        n = wells.from_store(conn, at) if g.wells and run.reads_wells(g.models) else None
         predictions = run.predict(g, series, at, reader=dataset.store_reader(conn), lags=lags, targets=t, weather=w,
-                                  runoff=r)  # fmt: skip
+                                  runoff=r, wells=n)  # fmt: skip
     out: dict[str, object] = {"group": g.name, "issue_time": at.isoformat(), "series": len(series), "stored": False}
     for p in predictions:
         v = p.forecast.values
