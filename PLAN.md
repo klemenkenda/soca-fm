@@ -212,7 +212,7 @@ flowchart LR
   p21["⚪ <b>21</b> Anomaly detection<br/><i>phase 3, after 11</i>"]:::todo
   p14["🟠 <b>14</b> Scenarios<br/><i>phase 4</i>"]:::doing
   p15["🟠 <b>15</b> Web application<br/><i>phase 5</i>"]:::doing
-  p16["⚪ <b>16</b> Dashboards<br/><i>phase 5</i>"]:::todo
+  p16["🟢 <b>16</b> Dashboards<br/><i>phase 5</i>"]:::done
   p17a["🟢 <b>17</b> part 1: login, sessions,<br/>tokens, access classes<br/><i>before 08</i>"]:::done
   p17["🟢 <b>17</b> part 2: security<br/>and governance<br/><i>what concerns production: 18 G</i>"]:::done
   p18["⚪ <b>18</b> Deployment target<br/><i>host decided in phase 0, move in phase 5</i>"]:::todo
@@ -272,7 +272,7 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 13 Forecasting | 🟠 | Opus; Sonnet for baselines, endpoints, panels | **Fable: evaluation design and leakage review** | Silent errors invalidate every number after |
 | 14 Scenarios | 🟠 | Opus; Sonnet for endpoints and exports | **Fable: specification of each type and its validation** | A plausible but wrong design does real harm |
 | 15 Web application | 🟠 | Sonnet | Opus for the skeleton, map architecture and dashboard engine | Bulk of components is routine |
-| 16 Dashboards | ⚪ | Sonnet | Opus for indicator definitions | Definitions and SQL |
+| 16 Dashboards | 🟢 | Sonnet | Opus for indicator definitions | Definitions and SQL |
 | 17 Security and governance | 🟢 | Opus; Sonnet for registers and plumbing | **Fable: threat model and access-control review; an external human review before the phase 5 gate** | |
 | 18 Deployment target | ⚪ | Opus; Sonnet for compose and runbook text | owner present for the cut-over | Live migration |
 | 19 Foundation-model track | ⚪ | Opus (code); Sonnet (cards, exports, plots) | **Fable: experiment design and reading results** | Research judgement |
@@ -290,6 +290,10 @@ Things put off on purpose. An item leaves the list when it is done or dropped by
 | **An official list of fire and police stations** in place of OpenStreetMap's | A list from the services themselves | Plan 12; D-101 |
 | **Retries of `arso_meteo` through the shared helper** | The end of its archive download | Plan 09 |
 | **How long the pollers keep the raw answers** (gzipped copy of every poll, `raw_every`): none, the last 30 days, or all. All are kept for now; about 0.3 GB on 2026-12-22, growing by 1 to 2 GB a year, mostly NAP. Downloaded archives (E-OBS, published datasets, CDS, registers) are the data itself and not part of this | The owner's choice; then `raw_every` or a pruning step in `poller.py`. Existing copies are deleted only on the owner's word (`data/raw/`) | Owner 2026-12-22 |
+| **Four more dashboards**: `mobility`, `safety-interventions`, `municipality`, `forecast-skill` | Indicators for the first two; the accuracy of forecasts is on the Forecasts page already | Plan 16, part C |
+| **The daily report every morning, a weekly report on data quality, a monthly one on interventions and costs** | The owner's word on who receives them; the daily one is made and mailed on request | Plan 16, part D |
+| **Calendar of data coverage per source** on `data-quality` | An indicator of coverage per day | Plan 16, part C |
+| **Time until a river reaches a high-water level**, as a ranking on `rivers` | An indicator worked out from the forecast band | Plan 16, part C |
 
 ## 8. Decisions that are yours
 
