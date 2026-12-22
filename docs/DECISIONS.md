@@ -2141,3 +2141,17 @@ The end of a download is given as a span between its speed over the last day and
 - When the sensor is repaired its values are shown again by themselves.
 
 **Not covered:** a humidity stuck at 100 % beside a plausible temperature and pressure (Ljubljana, Sostro, all of December) still hides the PM there.
+
+## D-141: Hourly river pages only where the live feed has none (2026-12-22)
+
+**Context.** ARSO's pages with the last 30 days by the hour were a download of the queue, with one part per station and day. The plan so named 1,229 new parts each midnight and could never end; only 321 of the stations have such a page. At one request in 20 seconds or more it would have taken most of the 1,500 requests a day from the weather archive. What is really missing is small: 18 of 194 gauges are not in `arso_live`, and all lack some hours of 18 December.
+
+**Decision.**
+
+- **A job of its own, `arso_rivers`**, like that of the wells: it waits only for its turn between two units of the archives. One request to ARSO at a time and the pace stay.
+- **First every known page once**, for the hours of 18 December. Then **a gauge is due when it was not asked for a week and `arso_live` lacks a whole day of it**, two to eight days back. This is read from the files each day, not from a list: a gauge that drops out of the feed is taken up by itself, and all are when the feed itself was down for a day.
+- **The wells come first**: between 06:30 and 08:20 UTC the job asks nothing, since the forecast of groundwater needs the wells by then.
+- **A failed page is due again the next day.** The page holds 30 days and only rows newer than the stored ones are kept, so three lost weeks are made up.
+- **A download taken out of the code ends**, its process too.
+
+**Not covered:** gaps in `arso_live` shorter than a day, and gauges that get an hourly page later; `--mode recent --kinds surface` by hand finds those.

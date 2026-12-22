@@ -1,7 +1,6 @@
 {
   "commands": [
     "arso_hydro --mode archive",
-    "arso_hydro --mode recent",
     "arso_hydro --mode stations --wait-wfs 12"
   ],
   "legacy": [

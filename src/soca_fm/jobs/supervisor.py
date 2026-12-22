@@ -493,8 +493,10 @@ class Supervisor:
                     d.update(last_start=now, state="running", pid=None)
                     self.start(d["job"], "soca_fm.ingest " + c)
                     busy = True
-        for c in set(self.down) - known:
-            self.down.pop(c)
+        for c in set(self.down) - known:  # taken out of the code: its process ends too, also one that waits
+            d = self.down.pop(c)
+            if d.get("last_start") and self.follow(slug(c), d, now):
+                self.stop(slug(c), d)
 
     @staticmethod
     def judge(d: dict) -> None:

@@ -15,7 +15,7 @@ sub-daily data for the recent period (and going forward):
   meteo  observationAms_si_latest.xml      ~92 automatic stations, latest obs
                                            → every 30 min (arso_meteo archive lags ~1 day)
   hydro  hidro_podatki_zadnji.xml          ~193 river/sea gauges, latest value
-                                           → every 30 min (or arso_hydro --mode recent weekly)
+                                           → every 30 min (what it misses: arso_hydro --mode rivers)
   wells  podzem_vode_amp/podt_30.html      ~70 wells, latest depth to the water and temperature, from the
                                            texts of ARSO's map → every 30 min. The hourly record of every
                                            well comes once a day with arso_hydro --mode wells
