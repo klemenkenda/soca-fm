@@ -2188,7 +2188,7 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **The area** of each day comes from the curve of D-143. Its range holds the error of the level and that of the curve, taken as independent. Above 480 cm there is no area.
 - **A series of its own**, `soca:cerknica:level:daily`: ARSO's archive since 1954, then the mean of each whole local day of the live gauge. On the gauge's own series the scores of this forecast and of the river forecasts would overwrite each other.
 - **When the rain is late**, the newest earlier run is read: yesterday's reaches one day less far, so the last day is missing. Without any run there is no forecast, only the two reference models. A forecast older than 36 hours is not shown as one.
-- **Beyond the forecast: courses, not a forecast.** What the lake did in earlier years in the 60 days after a similar level (15 cm) at this time of the year (15 days).
+- **Beyond the forecast: courses, not a forecast.** What the lake did in earlier years in the 60 days after a similar level (15 cm) at this time of the year (15 days). Similar to the newest reading, on its day: at first it was the mean of the day before, and on 22 December, with the lake rising by 30 cm in a day, all courses lay too low.
 
 **Consequences.** `weather.py` gives the rain of a step as the growth of the sum over the whole step. Before, a step longer than the run's own got only its last interval; no group used that. The forecasts are scored each day like the others, against "as on the last day".
 

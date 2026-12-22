@@ -10,6 +10,11 @@ Times are local (CET) unless marked UTC.
 - The lines of the earlier years begin with their own level and are no longer joined to today's.
 - To deploy: pull, web build.
 
+## 2026-12-22: Lake Cerknica, the courses of earlier years begin at the level of now (code)
+
+- They were matched to the mean of the day before and drawn from the newest reading, so on a day when the lake rose by 30 cm they lay too low, and a day late. Now they are matched to the newest reading. The forecast itself was not affected.
+- To deploy: pull, `jobs restart api`.
+
 ## 2026-12-22: Lake Cerknica: the coming days on its dashboard (code)
 
 - The slider goes on into the days of the forecast (D-146), each with its range; from the eighth day on the page says that rain is hardly foreseen. A new picture, the coming weeks: the forecast, and what the lake did in earlier years from a similar level, named as past years and not as a forecast.

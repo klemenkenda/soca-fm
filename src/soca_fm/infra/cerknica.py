@@ -275,9 +275,10 @@ def _m2(low: float, middle: float, high: float) -> list[float | None]:
     ]
 
 
-def courses(days: dict[dt.date, float], today: dt.date, level: float) -> list[dict[str, Any]]:
-    """What the lake did in earlier years from a similar level at this time of the year: one course a year, from the
-    day most like today in level. Not a forecast."""
+def courses(days: dict[dt.date, float], today: dt.date, level: float, first: dt.date) -> list[dict[str, Any]]:
+    """What the lake did in earlier years from a similar level at this time of the year: one course a year. The day most
+    like ``today`` in level stands for today; the course is given from ``first`` on. Not a forecast."""
+    ahead = (first - today).days
     out = []
     for year in range(min(days, default=today).year, today.year):
         middle = dt.date(year, today.month, min(today.day, 28))
@@ -290,7 +291,7 @@ def courses(days: dict[dt.date, float], today: dt.date, level: float) -> list[di
         if not like:
             continue
         start = min(like)[2]
-        course = [days.get(start + dt.timedelta(days=i)) for i in range(1, COURSE + 1)]
+        course = [days.get(start + dt.timedelta(days=i)) for i in range(ahead, ahead + COURSE)]
         if sum(v is not None for v in course) >= COURSE // 2:
             out.append({"year": year, "level_cm": course})
     return out
@@ -299,17 +300,17 @@ def courses(days: dict[dt.date, float], today: dt.date, level: float) -> list[di
 def outlook(conn: Conn, at: dt.datetime) -> dict[str, Any]:
     """The coming days: ``days`` from tomorrow on, each ``level_cm`` and ``area_m2`` as [low, middle, high] (5, 50 and 95 %;
     the area with the error of the curve in it, None above ``top_cm``), and ``past``, the courses of earlier years from the
-    same day on. ``issued_at`` is None and ``days`` empty when there is no forecast of the last 36 hours."""
+    same day on, from a level like the newest reading (a mean of the last day lies far off when the lake rises). ``issued_at`` is None and ``days`` empty when there is no forecast of the last 36 hours."""
     out: dict[str, Any] = {"issued_at": None, "rain_from": None, "rain_days": RAIN_DAYS, "days": [], "past": []}
     series = _ids(conn, DAILY).get(DAILY)
     if series is None:
         return out
     rows = conn.execute("SELECT ts, value FROM obs WHERE series_id = %s AND ts >= %s ORDER BY ts", [series, BEGIN])
     level = {ts.astimezone(dt.UTC).date(): float(v) for ts, v in rows if v is not None}
-    today = at.astimezone(LOCAL).date()
+    made = at.astimezone(LOCAL).date()
     run = conn.execute(_FORECAST, {"group": GROUP, "model": MODEL, "since": at - CURRENT, "at": at}).fetchone()
     if run:
-        today = run[1].astimezone(LOCAL).date()
+        made = run[1].astimezone(LOCAL).date()
         found: dict[dt.date, dict[int, float]] = {}
         for ts, q, v in conn.execute(
             """SELECT valid_ts, q, value FROM forecast_value
@@ -321,13 +322,17 @@ def outlook(conn: Conn, at: dt.datetime) -> dict[str, Any]:
         out["days"] = [
             {"day": d, "level_cm": [round(q[k], 1) for k in (50, 500, 950)], "area_m2": _m2(q[50], q[500], q[950])}
             for d, q in found.items()
-            if d > today and len(q) == 3
+            if d > made and len(q) == 3
         ]
         if out["days"]:
             out["issued_at"], out["rain_from"] = run[1], max(run[2] or [None])
-    newest = max(level, default=None)
-    if newest and (today - newest).days <= 2:
-        out["past"] = courses(level, today, level[newest])
+    now = conn.execute(
+        """SELECT l.ts, l.value FROM series_latest l JOIN series s USING (series_id) LEFT JOIN flag f ON f.flag_id = l.flag
+            WHERE s.key = %s AND l.value IS NOT NULL AND NOT coalesce(f.masks, false)""",
+        [LEVEL + "live"],
+    ).fetchone()
+    if now and at - now[0] <= CURRENT:
+        out["past"] = courses(level, now[0].astimezone(LOCAL).date(), float(now[1]), made + dt.timedelta(days=1))
     return out
 
 
