@@ -38,7 +38,7 @@ const PAGE_OF: Record<string, string> = {
   database: '/ops/machines',
   averages: '/ops/machines',
   compression: '/ops/machines',
-  downloads: '/ops/jobs',
+  downloads: '/ops/history',
   lake: '/ops/jobs',
   rules: '/alerts',
   messages: '/ops/jobs',

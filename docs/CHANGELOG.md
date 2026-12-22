@@ -10,6 +10,62 @@ Times are local (CET) unless marked UTC.
 - An open `range` alert ends as soon as the newest value is flagged invalid, for every source; before, it stayed for four days.
 - To deploy: pull, web build, `jobs restart sensor_community_live` and `jobs restart rules`. The daily run of the archive then flags the current month again; earlier months stay as they are.
 
+## 2026-12-22: The buoy Vida is read every day (code)
+
+- New daily job `nib_buoy`: it asks NIB only for the days since the newest value (with a week of overlap), six small requests. Until now the year 2026 stood at 18 December.
+- The air sensor of the buoy broke on 12 November 2026. Temperature and humidity are `invalid`, and so hidden, wherever its humidity is above 105 %: 63 pairs of values, 14 of the temperatures without any flag before. Nothing is deleted.
+- NIB has no newer waves, currents or bottom temperature than 27 September, nor air values than 20 November.
+- To deploy: a pull; the first run of the job sets the flags in the file of 2026.
+
+## 2026-12-22: A dashboard of the buoy Vida, D-137 (code)
+
+- New dashboard The sea off Piran: the buoy Vida (`buoy-vida`, restricted as its source): a drawing of the sea at the buoy with each value where it is measured and its age, the current by depth and hour, the year of the sea beside the years since 2008, surface against bottom with the oxygen, the roses of wind and waves, the highest waves. A new kind of widget, `buoy`, with these six views.
+- Left out, and said so on the page: currents at 20 to 22 m, high waves without wind, air values that cannot be.
+- To deploy: pull, `jobs restart api` (the new kind of widget), web build, `python -m soca_fm.api.dashboards sync`. The long views need the daily values since 2008 (`python -m soca_fm.store.maintenance aggregates`).
+
+## 2026-12-22: The end of a year no longer freezes half a file, D-135 (code)
+
+- A part of an archive that was fetched before its last day is asked for once more after it. Without this the last two weeks of 2026 would have been missing for good in six sources. No old file is asked for again (dry run on sentinel, reading only).
+- The page Download of history counts such a part as missing.
+- To deploy: a pull; the supervisor reloads itself; a web build for the legend of that page. The queue then asks once more for 36 parts (28 MB) by 15 January, 137 of ARSO in February (142 MB of files,
+  of which only the last weeks are fetched) and 6 (9 MB) by May. Sources with a daily job complete their parts themselves.
+
+## 2026-12-22: Operations: how the download of history goes, and what is missing (code)
+
+- New tab History (`/ops/history`, `GET /api/v1/ops/history`): the unfinished sources on top, a bar per product and a strip of years with what is here, missing, not closed yet and what the provider does not have; below them the ones whose progress nobody can count, and the finished ones. The table of downloads has moved there from Jobs and logs.
+- A download that only waits is told from one that works: why, behind which one, until when. From the notes that the downloads write already (`report_waiting`); `child.py` is as it was.
+- `jobs/plan.py` writes the parts by year into `plan.json` under `detail`; what the supervisor decides by (`commands`) is unchanged.
+- Seen on the way: a download is started again only while closed parts are missing, so the current year of the finished ones stays as of the day it was fetched (18 to 22 December). The page says so; it is not changed.
+- To deploy: pull (the supervisor reloads itself, the parts by year come with its next count, within 30 minutes), `jobs restart api`, web build.
+
+## 2026-12-22: The Austrian gauges in the web application (code)
+
+- The dashboard Rivers and sea across the border has the Drava at Lavamünd and the Mura at Mureck too, before they reach Slovenia. The credit of `ehyd` says that its readings are not validated, and its page what cannot be compared. The note on `geosphere` says which maps have its stations.
+- To deploy: pull, web build, then `python -m soca_fm.api.dashboards sync`.
+
+## 2026-12-22: Map of objects: symbols with shapes of their own
+
+- The white line drawings in a coloured circle could not be read at the size of the map. Each type is now a solid shape in its group's colour with a pale edge: a flame, a shield, a cross, a lightning bolt, a dam, a fuel pump, a train. The list beside the map has the same ones.
+- Most shapes are from Maki and Temaki, map symbols in the public domain (CC0 1.0); their paths are in `glyphs.ts`, with the name of the original beside each. No new package.
+- Where places crowd, the rare types are drawn over the common ones, so that a power plant is not hidden by fire stations. The chosen object has a dark edge around the pale one.
+
+## 2026-12-22: Rivers in southern Austria, live (code)
+
+- New source `ehyd`: the discharge of the Drava, the Mura and their tributaries above the border, and the level of seven lakes in Carinthia (D-133).
+- To deploy: pull, `jobs restart loader`, wait for the first load of `ehyd`, then `jobs restart registry` once and `jobs restart api`; a web build for the name of the source. The supervisor starts the loop `ehyd` (do not start it by hand).
+
+## 2026-12-22: Graphics card and temperatures of the machines, the map within 10 km of the border, coloured arrows (code)
+
+- Machines: load, memory, temperature and power of an NVIDIA card (`nvidia-smi`, at most 10 s; after a failure asked again in 10 minutes), with their curves of the day; the temperature of the processor where the system tells it (Linux; Windows does not). RAM is in the units it is sold in, 256 GB and not 275, with the part that WSL (Docker with the database) holds.
+- Slovenia now and the maps of a quantity: only stations in the country and up to 10 km outside it; the others are not in the count, the scale or the table.
+- An arrow up is green and an arrow down red, everywhere: records of the last day, forecasts, wells.
+- To deploy: pull (the supervisor reloads itself), `jobs restart api`, web build; pull on atena too for the temperature of its processor.
+
+## 2026-12-22: A new source may be met by two processes at once (code)
+
+- When `geosphere` was deployed, the loader and the registry were restarted together, both made its row in `source`, and the first live file failed (UniqueViolation on `source_name_key`); its notice was put back by hand. `registry.sources.ensure` now lets the second one wait and read the row of the first.
+- To deploy: pull, `jobs restart loader` and `jobs restart registry`.
+
 ## 2026-12-22: The pages of Operations put in order (code)
 
 - Machines: the day curves stand on one line, in a card and between the cards; free disk space is drawn against the size of the disk. The database says what it is, PostgreSQL with TimescaleDB and PostGIS (`extensions` in `/ops/machines`). atena is asked every 5 minutes, so a record of that age is no longer orange.
@@ -36,7 +92,7 @@ Times are local (CET) unless marked UTC.
 - `/latest` says the country of a place abroad. Rankings on the dashboards leave such places out; on the maps of a quantity they carry their country, and a station beyond the edge of the map no longer counts or stretches the scale. Where a station gives the mean wind and the gust at the same time, the map shows the mean.
 - To deploy: pull, `jobs restart api`, web build. Before the stations in Austria (`geosphere`) go live.
 
-## 2026-12-22: Weather stations in southern Austria, live and since 2021 (code)
+## 2026-12-22: Weather stations in southern Austria, live and since 2021 (deployed on sentinel at 15:50)
 
 - New source `geosphere`: 51 stations of GeoSphere Austria, every 10 minutes, with the provider's checked archive in the same series (D-131). The smallest plausible air pressure is now 600 hPa (Sonnblick, 3109 m, has about 690).
 - To deploy: pull, then `jobs restart registry`, `loader` and `api`, and a web build for the name of the source; the supervisor starts the loop `geosphere` and the download queue `noauth:geosphere` (do not start them by hand). After the first load `jobs restart registry` once more. The queue brings about 113 million values (71 months, about 230 MB of Parquet) in an hour or more.

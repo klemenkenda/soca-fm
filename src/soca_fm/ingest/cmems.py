@@ -78,6 +78,8 @@ PRODUCTS = {  # dataset id, variables, first year, depth range (m) or None, freq
     "wav_my": ("cmems_mod_med_wav_my_4.2km_PT1H-i", ["VHM0", "VMDR", "VTM10"], 1993, None, "1h"),
     "ssh_anfc": ("cmems_mod_med_phy-ssh_anfc_4.2km_PT15M-i", ["zos"], 2023, None, "15min"),
 }
+# how late a dataset has a day: the reanalyses come a month at a time, weeks after it
+SETTLE = {p: dt.timedelta(days=5 if p in ("sst_nrt", "ssh_anfc") else 60) for p in PRODUCTS}
 DEFAULT = ("sst_rep", "sst_nrt", "ssh_my", "temp_my", "wav_my")  # ssh_anfc only when asked for
 log = logging.getLogger(__name__)
 
@@ -106,7 +108,16 @@ def plan(product: str, opts: Options) -> list[Chunk]:
             raise SystemExit(f"cmems: unknown product {prod!r} (known: {', '.join(PRODUCTS)})")
         first = PRODUCTS[prod][2]
         for y in range(max(opts.start.year if opts.start else first, first), end.year + 1):
-            out.append(Chunk(f"{prod}_{y}", dt.date(y, 1, 1), min(dt.date(y, 12, 31), end), y == end.year, prod))
+            out.append(
+                Chunk(
+                    f"{prod}_{y}",
+                    dt.date(y, 1, 1),
+                    min(dt.date(y, 12, 31), end),
+                    y == end.year,
+                    prod,
+                    settle=SETTLE[prod],
+                )
+            )
     return out
 
 

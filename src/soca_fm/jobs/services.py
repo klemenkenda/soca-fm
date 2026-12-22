@@ -11,6 +11,11 @@ from dataclasses import dataclass, field
 from typing import Dict, Optional
 
 
+def slug(cmd: str) -> str:
+    """The job name of a download command."""
+    return "dl_" + "".join(c if c.isalnum() else "_" for c in cmd.replace("--", ""))[:80].strip("_")
+
+
 @dataclass(frozen=True)
 class Service:
     name: str  # job id, also the log file name

@@ -12,7 +12,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Query
 from starlette.responses import Response
 
-from soca_fm.jobs import report
+from soca_fm.jobs import downloads, report
 from soca_fm.store.queries import flow as flow_queries
 from soca_fm.store.queries import ingest as ingest_queries
 from soca_fm.store.queries import system
@@ -64,6 +64,16 @@ def job_log(
     if name not in report.job_names():
         raise not_found("job")
     return _private(report.log_tail(name, lines))
+
+
+@router.get(
+    "/history", response_model=models.OpsHistory, summary="How the downloads of history go, and what is missing"
+)
+def history(access: Operator) -> Response:
+    """Every one-off download with its parts, by year: here, missing, still open at the provider, or nothing
+    there; what it does now, why it waits and when it would end. The parts are counted every 30 minutes
+    (`planned_at`). Gaps inside the files that are here are not looked for."""
+    return _private(downloads.history())
 
 
 @router.get("/ingest", response_model=models.OpsIngest, summary="What the loader did lately")

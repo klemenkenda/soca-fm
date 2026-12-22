@@ -41,7 +41,15 @@ import pandas as pd
 from . import chunks
 from ._arso_net import arso_session, backfill, long_sleep, turn
 from .chunks import Chunk
-from .common import mark_empty, pending_requests, restore_requests, save_frame, source_dir, write_series_meta
+from .common import (
+    mark_empty,
+    out_path,
+    pending_requests,
+    restore_requests,
+    save_frame,
+    source_dir,
+    write_series_meta,
+)
 from .contract import Alias, Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta
 from .textutil import to_number
@@ -267,6 +275,8 @@ SPEC = Connector(
     ],
 )
 RECHECK = dt.timedelta(days=RECHECK_DAYS)
+OVERLAP = dt.timedelta(days=7)  # asked again before the newest value we have: what came late, or was corrected
+SETTLE = dt.timedelta(days=31)  # a year is open as long (``_blocks``)
 PERIOD = {"halfhourly": None, "daily": "1 day", "monthly": "1 month"}  # halfhourly: 30 min, 10 min from 2021
 TIME_LABEL = {"halfhourly": None, "daily": "local_day", "monthly": "period_start"}
 FREQ = {"halfhourly": "10min (2021→) / 30min", "daily": "1D", "monthly": "1M"}
@@ -298,6 +308,7 @@ def _blocks(product: str, ids: list[str], start: dt.date, end: dt.date, today: d
                         min(end, dt.date(y, 12, 31)),
                         min(end, dt.date(y, 12, 31)) >= cutoff,
                         (sid, y),
+                        settle=SETTLE,
                     )
                     for y in range(y0, y1 + 1)
                 ]
@@ -315,7 +326,19 @@ def plan(product: str, opts: Options) -> list[Chunk]:
 
 
 def _todo(cs: list[Chunk], opts: Options) -> list[Chunk]:
-    return chunks.todo(NAME, cs, force=opts.force, refresh_open_after=chunks.NEVER, recheck_empty_after=RECHECK)
+    return chunks.todo(
+        NAME, cs, force=opts.force, refresh_open_after=chunks.NEVER, recheck_empty_after=RECHECK, today=opts.today
+    )
+
+
+def _begun(todo: list[Chunk], opts: Options) -> pd.DataFrame:
+    """What is on disk of the one year to fetch; empty when there is none, or it is fetched anew (--force)."""
+    p = out_path(NAME, todo[0].name)
+    if len(todo) > 1 or opts.force or not p.exists():
+        return pd.DataFrame()
+    df = pd.read_parquet(p) if p.suffix == ".parquet" else pd.read_csv(p)
+    df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
+    return df
 
 
 def run(product: str, opts: Options) -> list[str] | None:
@@ -368,6 +391,9 @@ def _run(product: str, opts: Options) -> list[str] | None:
         years = [c.item[1] for c in todo]
         with turn(NAME, yield_after=True):
             cur, last = max(start, dt.date(years[0], 1, 1)), min(end, dt.date(years[-1], 12, 31))
+            have = _begun(todo, opts)
+            if not have.empty:  # a year that went on after it was fetched: only the days since
+                cur = max(cur, (have["timestamp"].max() - OVERLAP).date())
             parts, failed = [], 0
             while cur <= last:
                 nxt = min(cur + dt.timedelta(days=chunk - 1), last)
@@ -392,6 +418,8 @@ def _run(product: str, opts: Options) -> list[str] | None:
                 failed_blocks[0] += 1
                 return
             df = pd.concat(parts) if parts else pd.DataFrame()
+            if not have.empty and not df.empty:
+                df = pd.concat([have, df]).drop_duplicates(["series_id", "timestamp"], keep="last")
             reqs = pending_requests()  # the same requests belong to every year of the block
             for c in todo:
                 y = c.item[1]
@@ -400,9 +428,11 @@ def _run(product: str, opts: Options) -> list[str] | None:
                 restore_requests(reqs)
                 if not part.empty:
                     save_frame(part, NAME, c.name)
+                    chunks.note_fetched(NAME, c, opts.today)
                     written.append(c.name)
                 elif not c.open:
                     mark_empty(NAME, c.name)  # don't re-query closed years without data
+                    chunks.note_fetched(NAME, c, opts.today)
                 else:
                     chunks.mark_open_empty(NAME, c.name)
             restore_requests([])

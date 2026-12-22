@@ -1378,6 +1378,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ops/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How the downloads of history go, and what is missing
+         * @description Every one-off download with its parts, by year: here, missing, still open at the provider, or nothing
+         *     there; what it does now, why it waits and when it would end. The parts are counted every 30 minutes
+         *     (`planned_at`). Gaps inside the files that are here are not looked for.
+         */
+        get: operations["history_api_v1_ops_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ops/ingest": {
         parameters: {
             query?: never;
@@ -2316,6 +2338,30 @@ export interface components {
             /** Metres */
             metres: number;
         };
+        /**
+         * BuoyWidget
+         * @description The oceanographic buoy Vida: the drawing of the sea at the buoy, or one of the pictures that go with it.
+         */
+        BuoyWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "buoy";
+            /**
+             * View
+             * @default scene
+             * @enum {string}
+             */
+            view: "scene" | "currents" | "year" | "layers" | "rose" | "storms";
+        };
         /** Catalogue */
         Catalogue: {
             /**
@@ -2564,7 +2610,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -4010,6 +4056,29 @@ export interface components {
              */
             ts: string;
         };
+        /** Gpu */
+        Gpu: {
+            /** Gpu Pct */
+            gpu_pct?: number | null;
+            /**
+             * Memory Total
+             * @description Bytes.
+             */
+            memory_total?: number | null;
+            /**
+             * Memory Used
+             * @description Bytes.
+             */
+            memory_used?: number | null;
+            /** Name */
+            name: string;
+            /** Power Limit W */
+            power_limit_w?: number | null;
+            /** Power W */
+            power_w?: number | null;
+            /** Temp C */
+            temp_c?: number | null;
+        };
         /** Grant */
         Grant: {
             /**
@@ -4175,6 +4244,172 @@ export interface components {
              * @enum {string}
              */
             type: "heat_calendar";
+        };
+        /**
+         * HistoryDownload
+         * @description One command of the download queues. Times are seconds since 1970 (UTC).
+         */
+        HistoryDownload: {
+            /**
+             * Activity
+             * @description What an unfinished one does now. `turn`: waits for another job of the same provider; `provider`: the provider does not answer; `silent`: runs, but has written nothing for two hours; `retry`: tries again at `until`.
+             */
+            activity?: ("working" | "turn" | "provider" | "silent" | "queued" | "retry" | "by_hand" | "paused" | "idle") | null;
+            /**
+             * Behind
+             * @description The job it waits for.
+             */
+            behind?: string | null;
+            /** Command */
+            command: string;
+            /**
+             * Ends From
+             * @description When it would end at the quicker of the two speeds.
+             */
+            ends_from?: number | null;
+            /**
+             * Ends To
+             * @description And at the slower one. Both only of a download that works now.
+             */
+            ends_to?: number | null;
+            /**
+             * Failed
+             * @description Its last run ended with an error.
+             */
+            failed: boolean;
+            /**
+             * Group
+             * @description `finished`: nothing is missing. `unknown`: the scheduler holds it for finished, but what it consists of is known to the provider alone.
+             * @enum {string}
+             */
+            group: "unfinished" | "finished" | "unknown";
+            /**
+             * Job
+             * @description The name of its job, for its log.
+             */
+            job: string;
+            /**
+             * Lane
+             * @description Its queue: one command of a queue runs at a time.
+             */
+            lane: string;
+            /** Last Error */
+            last_error?: string | null;
+            /**
+             * Last Part
+             * @description When a part came last.
+             */
+            last_part?: number | null;
+            /**
+             * Last Run
+             * @description When its last run ended.
+             */
+            last_run?: number | null;
+            /** @description null: not known how many there are. */
+            parts?: components["schemas"]["HistoryParts"] | null;
+            /**
+             * Per Hour Day
+             * @description Parts per hour over the last 24 hours of this run, hours without an answer included.
+             */
+            per_hour_day?: number | null;
+            /**
+             * Per Hour Lately
+             * @description The same over the last 3 hours.
+             */
+            per_hour_lately?: number | null;
+            /**
+             * Plan Error
+             * @description Why its parts could not be counted.
+             */
+            plan_error?: string | null;
+            /**
+             * Since
+             * @description Since when it waits.
+             */
+            since?: number | null;
+            /** Source */
+            source: string;
+            /**
+             * Stuck
+             * @description It got no further in its last three attempts, or is silent.
+             */
+            stuck: boolean;
+            /**
+             * Until
+             * @description When it tries again.
+             */
+            until?: number | null;
+            /**
+             * Why
+             * @description Why it waits, in the words of the download.
+             */
+            why?: string | null;
+            /**
+             * Years
+             * @description From the first planned year to the last; empty: no part has a date.
+             */
+            years: components["schemas"]["HistoryYear"][];
+        };
+        /**
+         * HistoryParts
+         * @description Parts of a download (a station and a year, a month of a grid). total = here + missing + open + empty.
+         */
+        HistoryParts: {
+            /**
+             * As Of
+             * @description When the oldest file of `open_here` was written: what the provider added since is not in it.
+             */
+            as_of?: number | null;
+            /**
+             * Empty
+             * @description Asked for; the provider had nothing.
+             */
+            empty: number;
+            /**
+             * Here
+             * @description Their files are here.
+             */
+            here: number;
+            /**
+             * Missing
+             * @description Still to download.
+             */
+            missing: number;
+            /**
+             * Open
+             * @description Not here, and not closed at the provider yet (the current year): not missing.
+             */
+            open: number;
+            /**
+             * Open Here
+             * @description Of those here, the ones the provider may still add to (the current year).
+             */
+            open_here: number;
+            /** Total */
+            total: number;
+            /**
+             * Undated
+             * @description Of all, those that belong to no year: they are not in `years`.
+             */
+            undated: number;
+        };
+        /**
+         * HistoryYear
+         * @description The parts that reach into a year; one of several years is counted in each of them.
+         */
+        HistoryYear: {
+            /** Empty */
+            empty: number;
+            /** Here */
+            here: number;
+            /** Missing */
+            missing: number;
+            /** Open */
+            open: number;
+            /** Total */
+            total: number;
+            /** Year */
+            year: number;
         };
         /** Indicator */
         Indicator: {
@@ -4592,8 +4827,19 @@ export interface components {
             at: number;
             /** Cpu Pct */
             cpu_pct?: number | null;
+            /**
+             * Cpu Temp C
+             * @description The hottest sensor of the processor; null on Windows.
+             */
+            cpu_temp_c?: number | null;
             /** Disks */
             disks: components["schemas"]["Disk"][];
+            /**
+             * Gpus
+             * @description NVIDIA graphics cards; empty without any or while they do not answer.
+             * @default []
+             */
+            gpus: components["schemas"]["Gpu"][];
             /**
              * Load
              * @description Load over 1, 5 and 15 minutes; null on Windows.
@@ -4601,8 +4847,16 @@ export interface components {
             load?: number[] | null;
             /** Memory Pct */
             memory_pct?: number | null;
-            /** Memory Used */
+            /**
+             * Memory Used
+             * @description RAM in use, without what the system would give back.
+             */
             memory_used?: number | null;
+            /**
+             * Memory Vm
+             * @description Of it, held by the virtual machine of Docker (Windows).
+             */
+            memory_vm?: number | null;
             /**
              * Others
              * @description Python processes of this project the supervisor did not start.
@@ -5242,6 +5496,30 @@ export interface components {
             /** Sources */
             sources: components["schemas"]["FlowSource"][];
         };
+        /**
+         * OpsHistory
+         * @description The downloads of history. What is missing here are parts that were not downloaded, not gaps inside
+         *     the files that are here.
+         */
+        OpsHistory: {
+            /**
+             * Age S
+             * @description Seconds since the supervisor last wrote; null: never.
+             */
+            age_s?: number | null;
+            /**
+             * Downloads
+             * @description In the order of the queues.
+             */
+            downloads: components["schemas"]["HistoryDownload"][];
+            /** Now */
+            now: number;
+            /**
+             * Planned At
+             * @description When the parts were last counted (every 30 minutes).
+             */
+            planned_at?: number | null;
+        };
         /** OpsIngest */
         OpsIngest: {
             /**
@@ -5372,7 +5650,7 @@ export interface components {
             here: boolean;
             /**
              * History
-             * @description A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load.
+             * @description A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load, GPU %, GPU memory %, GPU °C (older points are shorter)
              */
             history: (number | null)[][];
             /** Jobs */
@@ -11409,6 +11687,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OpsFlow"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    history_api_v1_ops_history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsHistory"];
                 };
             };
             /** @description Not logged in. */

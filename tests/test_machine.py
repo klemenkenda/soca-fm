@@ -129,3 +129,34 @@ def test_the_page_gets_this_machine_and_the_other(jobs_dir):
     assert here["here"] and here["clock_offset_s"] == 0.4 and here["history"] and 4 < here["age_s"] < 60
     assert not there["here"] and there["name"] == "atena" and there["facts"] is None and there["history"] == []
     assert 105 < there["age_s"] < 160  # its record was 10 s old when it answered, 100 s ago
+
+
+def test_the_graphics_cards_as_nvidia_smi_tells_them():
+    text = "34, 7, 2023, 11264, 37.81, 260.00, NVIDIA GeForce RTX 2080 Ti\n[N/A], 0, 1, 2, [N/A], [N/A], Odd, Card\n\n"
+    first, second = M.parse_gpus(text)
+    assert first["name"] == "NVIDIA GeForce RTX 2080 Ti" and first["temp_c"] == 34 and first["gpu_pct"] == 7
+    assert first["memory_total"] == 11 * 2**30 and first["power_w"] == 37.81
+    assert second["name"] == "Odd, Card" and second["temp_c"] is None and second["power_limit_w"] is None
+
+
+def test_a_graphics_card_that_does_not_answer_is_left_alone_for_a_while(jobs_dir, monkeypatch):
+    asked = []
+    monkeypatch.setattr(M, "gpus", lambda: asked.append(1))  # None: failed or hung
+    m = M.Machine()
+    for now in (1000.0, 1000.0 + M.SAMPLE_S, 1000.0 + M.GPU_RETRY_S):
+        assert m.update(now, {})["sample"]["gpus"] == []
+    assert len(asked) == 2
+    card = {"name": "x", "gpu_pct": 5.0, "memory_used": 1.0, "memory_total": 4.0, "temp_c": 40.0}
+    monkeypatch.setattr(M, "gpus", lambda: [card, {**card, "temp_c": 60.0, "gpu_pct": None}])
+    assert m.update(1000.0 + 3 * M.GPU_RETRY_S, {})["history"][-1][5:] == [5.0, 25.0, 60.0]  # the highest of the two
+
+
+def test_a_driver_that_hangs_does_not_hold_the_record(monkeypatch):
+    real = subprocess.Popen
+    monkeypatch.setattr(M.shutil, "which", lambda name: "nvidia-smi")
+    monkeypatch.setattr(M, "GPU_TIMEOUT_S", 0.5)
+    monkeypatch.setattr(
+        M.subprocess, "Popen", lambda q, **k: real([sys.executable, "-c", "import time; time.sleep(30)"], **k)
+    )
+    t = time.time()
+    assert M.gpus() is None and time.time() - t < 10

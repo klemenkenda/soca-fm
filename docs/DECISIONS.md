@@ -2064,6 +2064,57 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 - **Subscriptions** name the class `values` for themselves. There were none when this was changed.
 - *Suspect* of plan 21 (a value outside its band, neighbours inside) will be of this class.
 
+## D-133: The Drava and the Mura above the border come from eHYD's open service (2026-12-22)
+
+**Context.** ARSO's gauges begin at the border, and most of the water of the Drava and the Mura comes from Austria. The Austrian ministry publishes the newest reading of about 300 gauges as an open data set (data.gv.at, CC BY 4.0): new connector `ehyd`.
+
+- **What.** The gauges of the two basins, chosen by the first three digits of the gauge's number and by a box. The Raab and its tributaries, which flow to Hungary, are left out. Rivers give discharge, lakes their level above the gauge's own zero.
+- **The published service, not the web site.** `robots.txt` of the server shuts out all crawlers, but data.gv.at names this address as the service of the data set. It is asked for one box every 15 minutes, about 5 kB (0.5 MB a day).
+- **No history in this source.** eHYD's site has daily means from 1951 on (first year by gauge), but names no licence for those files, only that reprinting them is allowed for non-commercial use when the source is named. They need a source of their own that is not public.
+- **Not official** in the sense of the registry: no Slovenian threshold holds for these gauges, so no hazard alert comes from them.
+
+## D-134: What is missing of the history is told by parts and years (2026-12-22)
+
+The operators asked for a picture of the downloads that are not finished yet, with the data that are missing.
+
+**Decision.** The page counts the parts that the connectors plan (`chunks.detail`), by the years they reach into:
+
+- *here*: the file is on the disk. An open part counts also when only the file under its older name is there, and only through what the connector itself declares (`Chunk.supersedes`); the page then says of which day it is;
+- *missing*: closed at the provider and not here, or here without its last days (D-135). Finished means that nothing is missing, whatever the last run ended with;
+- *not closed yet* and *nothing at the provider* are neither here nor missing.
+
+The end of a download is given as a span between its speed over the last day and over the last three hours: when a provider is down for a day the two differ tenfold, and either one alone would mislead. Of those that only wait no end is given.
+
+**Not done.** Gaps inside the files that did arrive are not looked for, and the page says so.
+
+## D-135: A closed part is complete only if it was fetched after its end (2026-12-22)
+
+**Context.** An archive is fetched in parts (a year, a month, eight days), and a closed part on disk counted as done, whenever it was written. A part that keeps its name when it closes then stays as it was at its last fetch. On 1 January 2027 that would have frozen the year 2026 of `cmems`, `nib_buoy`, `cdse_stats`, `police_accidents` and `open_meteo` at 18 December, and in February that of `arso_meteo`. It had already happened to `open_meteo prevruns` (18 to 20 December missing) and to the newest files of `cams_eu_forecast`.
+
+**Decision.**
+
+- **Done means fetched after the last day plus `settle`**, the time the provider takes to deliver that day: none by default; NIB 2 days, Open-Meteo 7, Copernicus grids 8, Sentinel statistics 10, ARSO's archive 31, reanalyses of the sea 60, GloFAS and the police 120.
+- **Asked once more means once.** When the time has come the part is asked for again, and the answer counts whatever it holds, also nothing: accidents that end in June are not asked for at every run. Only a failure is tried again.
+- **The day of the fetch is kept beside the files** (`raw/<source>/_written/<part>`). The time of the file counts where there is no record, or where it is older (an older copy was put back). A file copied without its time looks newer, and then the record holds. The files of before have no record: on sentinel the times of 76 of them, the 2026 parts of six sources, agree with the retrieval records.
+- **Old parts are not looked at**: what had ended, with its `settle`, before 17 December 2026 was fetched after its end, because the first download was on the 18th.
+- **`arso_meteo` asks only for the days since**, from a week before its newest value, and adds them to the file: about 125 requests in place of 1,500 for the half-hourly stations.
+- A file of a Copernicus grid is replaced only when the new one has arrived.
+
+**Left for later** (the owner's to decide): how often open parts are refreshed during the year.
+
+## D-137: The buoy Vida has a dashboard drawn for it, and three things in its data are left out (2026-12-22)
+
+**Context.** The place Vida has 65 series: 56 of NIB, 2 of ARSO and 7 old copies of ARSO's in `atena`. 42 of NIB's are one thing, the current east and north at 21 depths. A list of them tells nobody what the sea is like, and the owner asked for a dashboard with drawings.
+
+- **One kind of widget, `buoy`, with six views**, in a chunk that only this dashboard loads. The drawing is the way in: each value stands where it is measured, with its own date, since the parts of the buoy report separately.
+- **Two moments, never mixed.** NIB has sent no waves, currents and bottom temperature since 27 September 2026. The drawing begins with the last moment that all parts have, dated; *Newest* shows what is measured now, with the ended parts empty. When all parts report again, only the newest is left. The page says that NIB has sent nothing, not that an instrument is broken: that is not known.
+- **Speed and direction, never east and north.** Means are made of the components, not of the directions.
+- **NIB's value is shown, for the sea at 3 m ARSO's when it is fresher**; the page says which.
+- **Currents at 20 to 22 m are left out.** Their median speed is 45 to 62 cm/s at 21 and 22 m in every year since 2008, against 7 to 15 at 13 m, probably an echo of the sea bed.
+- **A high wave needs wind.** The six highest readings (up to 8.6 m) came at 2 to 4 m/s. A day counts as a storm when its strongest wind is at least 3 m/s for each metre of the wave; in the eight highest true storms it was over 4. The days left out are counted on the page.
+- **Values that a sensor cannot measure** (air at 62 °C) are said to be faults.
+- **Access** is that of the source: the dashboard is restricted, a test keeps the widget off public ones, and it offers no download.
+
 ## D-138: A citizen sensor that has failed is information, not an alert (2026-12-22)
 
 **Context.** Two BME280 chips of Sensor.Community had four `range` alerts open: Deskle (-149.14 °C, 648 hPa, 0 %; so since June at the latest) and Ljubljana, Štepanjsko naselje (-147.21 °C, 632 hPa, 100 %; since 21 December). The provider's files hold the same numbers, so it is no matter of units. Frozen values like these fit a chip that answers with an empty reading. The sensors are not ours and only their owners can repair them (the owner: "this can only be informative, not a constant alert"). The humidity stuck at 100 % also hid the PM values of the same place.

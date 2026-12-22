@@ -3,11 +3,13 @@
 The supervisor calls ``Machine.update`` every tick; at most every SAMPLE_S it writes:
 
   facts      what hardly changes: host, system, processor, cores, memory, boot time, Python
-  sample     now: processor and memory in use, every fixed disk, the processes of the jobs
+  sample     now: processor and memory in use (and how much of it the virtual machine of Docker
+             holds), the graphics cards, every fixed disk, the processes of the jobs
              (with what they started), Python processes of this project the supervisor did not
              start, and the processes that hold the most memory (names only)
   history    one point every HISTORY_S for the last day: [time, cpu %, memory %, free GB of the
-             data disk, load] (load: null on Windows)
+             data disk, load, GPU %, GPU memory %, GPU temperature] (load: null on Windows; of
+             several graphics cards the highest; a point from before they were measured is shorter)
 
 With ``psutil`` (a dependency) all of it; without, only the disks, the cores and the boot time,
 so that a machine on which it is not installed yet keeps working. Command lines are cleaned like
@@ -21,6 +23,7 @@ import os
 import platform
 import shutil
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -35,6 +38,17 @@ SAMPLE_S = 30
 HISTORY_S = 300
 HISTORY_N = 288  # a day of points
 TOP_N = 8
+GPU_TIMEOUT_S = 10
+GPU_RETRY_S = 600  # after nvidia-smi failed or hung
+GPU_FIELDS = {  # nvidia-smi's name: ours, and what makes our unit of it
+    "temperature.gpu": ("temp_c", 1),
+    "utilization.gpu": ("gpu_pct", 1),
+    "memory.used": ("memory_used", 2**20),
+    "memory.total": ("memory_total", 2**20),
+    "power.draw": ("power_w", 1),
+    "power.limit": ("power_limit_w", 1),
+}
+CPU_SENSORS = ("coretemp", "k10temp", "zenpower", "cpu_thermal")  # Linux; Windows tells no temperature
 # started by the supervisor, or the supervisor itself (on Windows a venv's python.exe starts the real
 # one as its child, so a job can show up twice), or this module asked over ssh
 MANAGED = ("soca_fm.jobs.child", "soca_fm.jobs run", "soca_fm.jobs.machine")
@@ -119,6 +133,56 @@ def disks() -> list[dict[str, Any]]:
     return sorted(found, key=lambda d: (not d["data"], d["mount"]))
 
 
+def parse_gpus(text: str) -> list[dict[str, Any]]:
+    """The lines of nvidia-smi: the name last, as it may hold a comma; "[N/A]" where a card does not tell."""
+    out = []
+    for line in text.splitlines():
+        parts = [x.strip() for x in line.split(",", len(GPU_FIELDS))]
+        if len(parts) <= len(GPU_FIELDS):
+            continue
+        gpu: dict[str, Any] = {"name": parts[-1]}
+        for (key, factor), value in zip(GPU_FIELDS.values(), parts, strict=False):
+            try:
+                gpu[key] = float(value) * factor
+            except ValueError:
+                gpu[key] = None
+        out.append(gpu)
+    return out
+
+
+def gpus() -> list[dict[str, Any]] | None:
+    """The NVIDIA cards now; an empty list without any, None when the driver failed or did not answer."""
+    exe = shutil.which("nvidia-smi")
+    if exe is None:
+        return []
+    query = [exe, f"--query-gpu={','.join(GPU_FIELDS)},name", "--format=csv,noheader,nounits"]
+    try:
+        p = subprocess.Popen(
+            query,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except OSError:
+        return None
+    try:
+        out, _ = p.communicate(timeout=GPU_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        p.kill()  # not waited for: with a hung driver it may never end
+        return None
+    return parse_gpus(out.decode("utf-8", "replace")) if p.returncode == 0 else None
+
+
+def cpu_temperature() -> float | None:
+    """The hottest sensor of the processor; None where the system does not tell (Windows)."""
+    try:
+        found = psutil.sensors_temperatures()
+    except (AttributeError, OSError):
+        return None
+    return max((t.current for name in CPU_SENSORS for t in found.get(name, []) if t.current), default=None)
+
+
 def _proc(p: Any, with_children: bool = True) -> dict[str, Any] | None:
     """Memory and processor of a process, and of what it started."""
     try:
@@ -161,6 +225,7 @@ class Machine:
         self.at = float("-inf")
         self.top_at = float("-inf")
         self.procs: dict[int, Any] = {}
+        self.gpu_from = float("-inf")  # not asked before this
         self.thread: threading.Thread | None = None
         if psutil:
             psutil.cpu_percent(None)  # the first call only starts the count
@@ -197,9 +262,12 @@ class Machine:
             "at": now,
             "disks": disks(),
             "cpu_pct": None,
+            "cpu_temp_c": None,
             "load": None,
             "memory_used": None,
             "memory_pct": None,
+            "memory_vm": None,
+            "gpus": self._gpus(now),
             "swap_pct": None,
             "processes": [],
             "others": [],
@@ -212,6 +280,13 @@ class Machine:
         if psutil:
             self._measure(sample, jobs, now)
         data = next(d for d in sample["disks"] if d["data"])
+        cards = sample["gpus"]
+        filled = [
+            {**g, "memory_pct": round(100 * g["memory_used"] / g["memory_total"], 1)}
+            if g["memory_total"] and g["memory_used"] is not None
+            else {**g, "memory_pct": None}
+            for g in cards
+        ]
         if not self.history or now - self.history[-1][0] >= HISTORY_S:
             self.history.append(
                 [
@@ -220,6 +295,10 @@ class Machine:
                     sample["memory_pct"],
                     round(data["free"] / 1e9, 1),
                     sample["load"][0] if sample["load"] else None,
+                    *(
+                        max((g[key] for g in filled if g[key] is not None), default=None)
+                        for key in ("gpu_pct", "memory_pct", "temp_c")
+                    ),
                 ]
             )
             self.history = self.history[-HISTORY_N:]
@@ -227,8 +306,18 @@ class Machine:
         C.write_json(C.JOBS / FILE, out)
         return out
 
+    def _gpus(self, now: float) -> list[dict[str, Any]]:
+        if now < self.gpu_from:
+            return []
+        found = gpus()
+        if found is None:
+            self.gpu_from = now + GPU_RETRY_S
+            log.warning("nvidia-smi did not answer; asked again in %d min", GPU_RETRY_S // 60)
+        return found or []
+
     def _measure(self, sample: dict[str, Any], jobs: dict[str, dict], now: float) -> None:
         sample["cpu_pct"] = psutil.cpu_percent(None)
+        sample["cpu_temp_c"] = cpu_temperature()
         vm = psutil.virtual_memory()
         sample["memory_used"], sample["memory_pct"] = vm.total - vm.available, vm.percent
         sample["swap_pct"] = psutil.swap_memory().percent
@@ -253,6 +342,11 @@ class Machine:
         for p in psutil.process_iter(["pid", "name", "cmdline"]):  # both are quick to ask
             info = p.info
             alive.add(info["pid"])
+            if (info.get("name") or "").lower().startswith("vmmem"):  # WSL's machine: Docker, so the database
+                try:
+                    sample["memory_vm"] = (sample["memory_vm"] or 0) + p.memory_info().rss
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
             line = " ".join(info.get("cmdline") or [])
             if (
                 info["pid"] in ours

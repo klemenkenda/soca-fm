@@ -164,6 +164,17 @@ def test_a_file_names_its_series_by_key(twin, tmp_path):  # noqa: F811
         assert made["spec"]["widgets"]["w2"] == {"type": "stat", "series": number}
 
 
+def test_the_buoy_is_only_on_dashboards_that_are_not_public():
+    """NIB states no licence for the buoy Vida: its values are for people who were given the source."""
+    from soca_fm.api import dashboards as files
+    from soca_fm.registry.sources import ACCESS
+
+    assert ACCESS["nib_buoy"][0] == "restricted"
+    documents = [files.read(p) for p in files.FOLDER.glob("*.json")]
+    shown = [d for d in documents if any(w.type == "buoy" for w in d.spec.widgets.values())]
+    assert shown and all(d.access_class != "public" for d in shown)
+
+
 def _asks(widget, quantity):
     """The addresses a widget takes its data from. A new type has to be added here before it is on a public dashboard."""
     code = quantity if widget.get("quantity") == "$quantity" else widget.get("quantity")

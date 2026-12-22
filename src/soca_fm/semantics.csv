@@ -414,4 +414,6 @@ geosphere,wind_speed_ms,Mean wind speed (10 min),wind speed,wind_speed,m/s,air,y
 geosphere,wind_gust_ms,Wind gust,wind speed,wind_speed,m/s,air,yes,measured,0,90,
 geosphere,global_radiation_wm2,Global solar radiation,irradiance,solar_irradiance,W/m2,air,yes,measured,-20,1600,"live values uncalibrated, up to some W/m2 off the archive"
 geosphere,snow_depth_cm,Snow depth,snow depth,snow_depth,cm,snow,yes,measured,-5,1000,live values can show a few cm of false snow
+ehyd,discharge_m3s,River discharge,discharge,discharge,m3/s,surface water,yes,measured,0,6000,Drava and Mura basins in Austria; raw data; regulated by power plants
+ehyd,water_level_cm,Water level above gauge zero,water level,water_level,cm,surface water,yes,measured,-1000,3000,lakes in Carinthia; each gauge has its own zero; raw data
 *,*,{variable},,,,,,,,,no semantic row yet

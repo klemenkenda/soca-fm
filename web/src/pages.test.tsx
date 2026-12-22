@@ -345,7 +345,9 @@ function machine(name: string, role: string, now: number, more: object = {}) {
     name, role, here: role === 'sentinel', answered: now - 60, error: null, age_s: 12, started: now - 86_400, clock_offset_s: 0.3,
     facts: { host: name, system: 'Windows-11', processor: 'Xeon Gold', cores: 16, cores_physical: 8, memory_bytes: 128e9, boot: now - 3 * 86_400, python: '3.12' },
     sample: {
-      at: now, cpu_pct: 37, load: null, memory_used: 64e9, memory_pct: 50, swap_pct: 1,
+      at: now, cpu_pct: 37, load: null, cpu_temp_c: null, memory_vm: 32e9,
+      gpus: [{ name: 'RTX 2080 Ti', gpu_pct: 7, memory_used: 2 * 2 ** 30, memory_total: 11 * 2 ** 30, temp_c: 86, power_w: 38, power_limit_w: 260 }],
+      memory_used: 64e9, memory_pct: 50, swap_pct: 1,
       disks: [
         { mount: 'D:\\', total: 4e12, used: 3.9e12, free: 0.04e12, data: true },
         { mount: 'C:\\', total: 1e12, used: 0.3e12, free: 0.7e12, data: false },
@@ -400,6 +402,10 @@ test('an operator sees both machines with every disk, the database and the open 
   expect(within(atena).getByText(/ssh exit 255: timed out/)).toBeInTheDocument();
   expect(within(atena).getByText(/last record/)).toBeInTheDocument();
   expect(within(screen.getByRole('article', { name: 'Database' })).getByText('150 GB')).toBeInTheDocument();
+  expect(within(sentinel).getByText('RTX 2080 Ti, 11 GB')).toBeInTheDocument();
+  expect(within(sentinel).getByText(/29.8 GB in WSL/)).toBeInTheDocument();
+  expect(within(sentinel).getByRole('meter', { name: 'GPU temperature' })).toHaveAttribute('aria-valuenow', '86');
+  expect(within(sentinel).queryByText('Processor temperature')).not.toBeInTheDocument(); // Windows does not tell it
   expect(screen.getByText('PostgreSQL with TimescaleDB and PostGIS')).toBeInTheDocument();
   expect(within(screen.getByRole('navigation', { name: 'Operations' })).getByRole('link', { name: 'Live services' })).toBeInTheDocument();
 });
@@ -436,7 +442,7 @@ test('the processes of each machine, also those started by hand', async () => {
   stubApi({ ...BASE, 'GET /api/v1/auth/me': { body: person('operator') }, 'GET /api/v1/ops/machines': { body: operations(now) } });
   await renderApp('/ops/processes');
   const jobs = await screen.findByRole('table', { name: 'Processes of the jobs on sentinel' });
-  expect(within(jobs).getByText('4711').closest('tr')).toHaveTextContent('250 MB');
+  expect(within(jobs).getByText('4711').closest('tr')).toHaveTextContent('238 MB');
   expect(screen.getByText('soca_fm.store.loader backfill --source eea_aq')).toBeInTheDocument();
   expect(screen.getByText('vmmemWSL')).toBeInTheDocument();
   expect(screen.getByText(/has not written one/)).toBeInTheDocument(); // atena without a record
@@ -472,13 +478,68 @@ test('an operator sees the jobs and a log, and the loader; the navigation offers
   const row = screen.getByText('NAP traffic').closest('tr')!;
   expect(row).toHaveTextContent('running');
   expect(row).toHaveTextContent('2 hours ago');
-  expect(screen.getByText('eobs --all').closest('tr')).toHaveTextContent('25 %');
+  expect(screen.queryByText('eobs --all')).not.toBeInTheDocument(); // the downloads have a page of their own
   await userEvent.click(within(row).getByRole('button', { name: 'Log' }));
   expect(await screen.findByText(/12:15:01 WARNING slow/)).toBeInTheDocument();
   expect(within(screen.getByRole('navigation', { name: 'Main menu' })).getByRole('link', { name: 'Operations' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('link', { name: 'Loader' }));
   expect(await screen.findByText('not a table')).toBeInTheDocument();
   expect(screen.getByText('123,456')).toBeInTheDocument();
+});
+
+test('the downloads of history: what is missing by year, why one waits, and what is finished', async () => {
+  const now = Date.now() / 1000;
+  const parts = { total: 0, here: 0, missing: 0, open: 0, empty: 0, undated: 0, open_here: 0, as_of: null };
+  const one = {
+    lane: 'a', group: 'unfinished', activity: 'queued', stuck: false, why: null, since: null, until: null, behind: null, last_error: null,
+    failed: false, plan_error: null, last_part: null, last_run: null, parts: null, years: [], per_hour_day: null, per_hour_lately: null, ends_from: null, ends_to: null,
+  };
+  stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/ops/history': {
+      body: {
+        now, age_s: 5, planned_at: now - 600,
+        downloads: [
+          {
+            ...one, source: 'arso_meteo', job: 'dl_arso_meteo_dataset_monthly', command: 'arso_meteo --dataset monthly', activity: 'working', last_part: now - 300,
+            parts: { ...parts, total: 1000, here: 300, missing: 640, open: 40, empty: 20 },
+            years: [
+              { year: 2013, total: 380, here: 380, missing: 0, open: 0, empty: 0 },
+              { year: 2014, total: 380, here: 212, missing: 168, open: 0, empty: 0 },
+              { year: 2015, total: 40, here: 0, missing: 0, open: 40, empty: 0 },
+            ],
+            per_hour_day: 1, per_hour_lately: 6, ends_from: now + 5 * 86400, ends_to: now + 27 * 86400,
+          },
+          { ...one, source: 'arso_hydro', job: 'dl_arso_hydro_mode_recent', command: 'arso_hydro --mode recent', activity: 'turn', behind: 'dl_arso_meteo_dataset_monthly', since: now - 90000, parts: { ...parts, total: 10, here: 4, missing: 6, undated: 10 } },
+          { ...one, source: 'gee', job: 'dl_new', command: 'gee --products new', activity: 'retry', stuck: true, until: now + 3600, last_error: 'quota used up' },
+          { ...one, source: 'eobs', job: 'dl_eobs', command: 'eobs', group: 'finished', activity: null, failed: true, last_error: '2 chunk(s) failed', parts: { ...parts, total: 9, here: 8, empty: 1 }, years: [{ year: 1950, total: 9, here: 8, missing: 0, open: 0, empty: 1 }] },
+          { ...one, source: 'eea_aq', job: 'dl_eea_aq_datasets_1_2_3', command: 'eea_aq --datasets 1,2,3', group: 'unknown', activity: null },
+        ],
+      },
+    },
+  });
+  await renderApp('/ops/history');
+  const meteo = await screen.findByRole('article', { name: 'ARSO, weather archive' });
+  expect(meteo).toHaveTextContent('640 of 1,000 parts missing (33.3 % done)'); // 320 of the 960 that are closed
+  expect(meteo).toHaveTextContent('missing: 2014');
+  expect(meteo).toHaveTextContent('Parts per hour: 6 in the last 3 hours, 1 over the last day. At these speeds it ends between');
+  const strip = within(meteo).getByRole('slider', { name: 'Monthly values: parts by year' });
+  await userEvent.tab();
+  strip.focus();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(strip).toHaveAttribute('aria-valuetext', '2014: 212 of 380 parts here, 168 missing');
+  await userEvent.keyboard('{End}');
+  expect(strip).toHaveAttribute('aria-valuetext', '2015: 0 of 40 parts here, 40 not closed yet');
+  const hydro = screen.getByRole('article', { name: 'ARSO, rivers and groundwater' });
+  expect(hydro).toHaveTextContent('waiting for its turn, behind ARSO, weather archive: Monthly values, since');
+  expect(within(hydro).queryByRole('slider')).not.toBeInTheDocument(); // stations have no year
+  const gee = screen.getByRole('article', { name: 'Satellites (Earth Engine)' });
+  expect(gee).toHaveTextContent('Stuck: waiting before the next attempt, next attempt');
+  expect(gee).toHaveTextContent('Last error: quota used up');
+  expect(screen.getByText('Daily gridded weather').closest('tr')).toHaveTextContent('Its last run ended with an error: 2 chunk(s) failed');
+  expect(screen.getByRole('heading', { name: 'Progress not known' })).toBeInTheDocument();
+  expect(screen.getByText('Measurements of all stations').closest('tr')).toHaveTextContent('not recorded');
 });
 
 test('nobody is not offered the operations page', async () => {

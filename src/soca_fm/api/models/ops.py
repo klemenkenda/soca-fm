@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field
 
@@ -40,6 +40,81 @@ class OpsJobs(Model):
 class OpsLog(Model):
     job: str
     lines: list[str] = Field(description="The end of the job's log, credentials blanked.")
+
+
+class HistoryParts(Model):
+    """Parts of a download (a station and a year, a month of a grid). total = here + missing + open + empty."""
+
+    total: int
+    here: int = Field(description="Their files are here.")
+    missing: int = Field(description="Still to download.")
+    open: int = Field(description="Not here, and not closed at the provider yet (the current year): not missing.")
+    empty: int = Field(description="Asked for; the provider had nothing.")
+    undated: int = Field(description="Of all, those that belong to no year: they are not in `years`.")
+    open_here: int = Field(description="Of those here, the ones the provider may still add to (the current year).")
+    as_of: float | None = Field(
+        None, description="When the oldest file of `open_here` was written: what the provider added since is not in it."
+    )
+
+
+class HistoryYear(Model):
+    """The parts that reach into a year; one of several years is counted in each of them."""
+
+    year: int
+    total: int
+    here: int
+    missing: int
+    open: int
+    empty: int
+
+
+class HistoryDownload(Model):
+    """One command of the download queues. Times are seconds since 1970 (UTC)."""
+
+    command: str
+    source: str
+    job: str = Field(description="The name of its job, for its log.")
+    lane: str = Field(description="Its queue: one command of a queue runs at a time.")
+    group: Literal["unfinished", "finished", "unknown"] = Field(
+        description="`finished`: nothing is missing. `unknown`: the scheduler holds it for finished, but what it "
+        "consists of is known to the provider alone."
+    )
+    activity: (
+        Literal["working", "turn", "provider", "silent", "queued", "retry", "by_hand", "paused", "idle"] | None
+    ) = Field(
+        None,
+        description="What an unfinished one does now. `turn`: waits for another job of the same provider; `provider`: "
+        "the provider does not answer; `silent`: runs, but has written nothing for two hours; `retry`: tries again "
+        "at `until`.",
+    )
+    stuck: bool = Field(description="It got no further in its last three attempts, or is silent.")
+    why: str | None = Field(None, description="Why it waits, in the words of the download.")
+    since: float | None = Field(None, description="Since when it waits.")
+    until: float | None = Field(None, description="When it tries again.")
+    behind: str | None = Field(None, description="The job it waits for.")
+    last_error: str | None = None
+    failed: bool = Field(description="Its last run ended with an error.")
+    plan_error: str | None = Field(None, description="Why its parts could not be counted.")
+    last_part: float | None = Field(None, description="When a part came last.")
+    last_run: float | None = Field(None, description="When its last run ended.")
+    parts: HistoryParts | None = Field(None, description="null: not known how many there are.")
+    years: list[HistoryYear] = Field(description="From the first planned year to the last; empty: no part has a date.")
+    per_hour_day: float | None = Field(
+        None, description="Parts per hour over the last 24 hours of this run, hours without an answer included."
+    )
+    per_hour_lately: float | None = Field(None, description="The same over the last 3 hours.")
+    ends_from: float | None = Field(None, description="When it would end at the quicker of the two speeds.")
+    ends_to: float | None = Field(None, description="And at the slower one. Both only of a download that works now.")
+
+
+class OpsHistory(Model):
+    """The downloads of history. What is missing here are parts that were not downloaded, not gaps inside
+    the files that are here."""
+
+    now: float
+    age_s: float | None = Field(None, description="Seconds since the supervisor last wrote; null: never.")
+    planned_at: float | None = Field(None, description="When the parts were last counted (every 30 minutes).")
+    downloads: list[HistoryDownload] = Field(description="In the order of the queues.")
 
 
 class IngestSource(Model):
@@ -178,12 +253,25 @@ class MachineFacts(Model):
     python: str
 
 
+class Gpu(Model):
+    name: str
+    gpu_pct: float | None = None
+    memory_used: float | None = Field(None, description="Bytes.")
+    memory_total: float | None = Field(None, description="Bytes.")
+    temp_c: float | None = None
+    power_w: float | None = None
+    power_limit_w: float | None = None
+
+
 class MachineSample(Model):
     at: float
     disks: list[Disk]
     cpu_pct: float | None = None
+    cpu_temp_c: float | None = Field(None, description="The hottest sensor of the processor; null on Windows.")
+    gpus: list[Gpu] = Field([], description="NVIDIA graphics cards; empty without any or while they do not answer.")
     load: list[float] | None = Field(None, description="Load over 1, 5 and 15 minutes; null on Windows.")
-    memory_used: int | None = None
+    memory_used: int | None = Field(None, description="RAM in use, without what the system would give back.")
+    memory_vm: int | None = Field(None, description="Of it, held by the virtual machine of Docker (Windows).")
     memory_pct: float | None = None
     swap_pct: float | None = None
     processes: list[JobProcess] = Field(description="The supervisor and the processes of its jobs.")
@@ -203,7 +291,8 @@ class OpsMachine(Model):
     facts: MachineFacts | None = None
     sample: MachineSample | None = None
     history: list[list[float | None]] = Field(
-        description="A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load."
+        description="A point every 5 minutes for a day: time, cpu %, memory %, free GB of the data disk, load, "
+        "GPU %, GPU memory %, GPU °C (older points are shorter)"
     )
     services: dict[str, Any] | None = None
     jobs: dict[str, Any] | None = None

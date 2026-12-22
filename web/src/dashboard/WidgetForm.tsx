@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuantities, useSeries, useSeriesList, type DashboardWidget } from '../api/queries';
 import { plainCode, seriesLabel } from '../format';
 import css from './dashboard.module.css';
-import { INDICATORS, PERIODS, type Of, type Period } from './spec';
+import { BUOY_VIEWS, INDICATORS, PERIODS, type Of, type Period } from './spec';
 
 interface Props<W extends DashboardWidget> {
   widget: W;
@@ -266,6 +266,15 @@ function Fields({ widget: w, onChange, hasFilter }: Props<DashboardWidget> & { h
           />
           {top(w.top, (n) => onChange({ ...w, top: n }))}
         </>
+      );
+    case 'buoy':
+      return (
+        <Select
+          label={t('dashboardEditor.view')}
+          value={w.view ?? 'scene'}
+          options={BUOY_VIEWS.map((v) => [v, t(`buoy.view.${v}`)])}
+          onChange={(view) => onChange({ ...w, view })}
+        />
       );
     case 'official_warnings':
     case 'exposure_map':

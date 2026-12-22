@@ -26,7 +26,12 @@ against ARSO's CET copy of the same buoy (lag 0 in December, r = 0.998) and agai
 the PAR daylight centre (13.45 h in June vs 12.28 h in December). The repeated hour
 at the autumn clock change is ambiguous and dropped.
 Quality: values are kept as published; physically impossible ones (e.g. the 655.35
-"no data" sentinel in wave direction) get quality_flag="suspect".
+"no data" sentinel in wave direction) get quality_flag="suspect". Air temperature and
+humidity come from one sensor: where it says more than ``BROKEN_RH`` % humidity it has
+failed, and both get "invalid", which hides them. It never said more than 97.5 % in
+2008-2025; since it broke on 2026-11-12 it says 105 to 409 %, with -15 to 69 °C.
+Refresh: a daily job asks for the current year from ``OVERLAP`` before the newest value
+of the group and adds the answer to the file; a closed year is asked for whole.
 TLS: www.nib.si does not send its intermediate certificate. When verification fails
 the intermediate is fetched from the certificate's AIA URL and added to a copy of the
 certifi bundle in data/_cache (verification stays on).
@@ -45,8 +50,8 @@ import pandas as pd
 
 from . import timeutil
 from .chunks import Chunk, plan_years, run_chunks
-from .common import CACHE_DIR, RateLimiter, get_session, save_raw, write_series_meta
-from .contract import Alias, Connector, Download, Opt, Options, Product
+from .common import CACHE_DIR, RateLimiter, get_session, out_path, save_raw, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
 from .meta import SeriesMeta, period
 
 NAME = "nib_buoy"
@@ -117,18 +122,27 @@ SPEC = Connector(
     title=DESCRIPTION,
     auth=AUTH,
     provenance=PROVENANCE,
-    products=[Product("archive", mode="backfill")],  # one file per group and year; the current year is asked again
+    products=[  # one file per group and year
+        Product(
+            "archive",
+            mode="periodic",
+            every=dt.timedelta(days=1),
+            job="nib_buoy",
+            title="NIB buoy Vida off Piran",
+            timeout=dt.timedelta(hours=2),
+            late=dt.timedelta(days=3),
+        ),
+    ],
     options=[Opt("--depths", default="all", help="current depths in m for the vector group, e.g. 2,5,10")],
     aliases=[
         Alias("--groups", to="only"),  # comma list of groups, default: all
         Alias("--start-year", to="start", year=True),
         Alias("--end-year", to="end", year=True),
     ],
-    # the commands of the scheduler's download queue
-    downloads=[
-        Download("", queue="noauth:nib_buoy"),
-    ],
 )
+OVERLAP = dt.timedelta(days=7)  # asked again before the newest value we have: what came late, or was corrected
+BROKEN_RH = 105.0  # %
+SETTLE = dt.timedelta(days=2)
 REFRESH_OPEN = dt.timedelta(hours=1)  # the current year is asked again at every run (a run is at most daily)
 
 
@@ -174,8 +188,8 @@ def _session():
     return sess
 
 
-def _span(year: int, now: dt.datetime) -> tuple[str, str] | None:
-    a = dt.datetime(year, 1, 1)
+def _span(year: int, now: dt.datetime, since: dt.datetime | None = None) -> tuple[str, str] | None:
+    a = max(dt.datetime(year, 1, 1), since or dt.datetime.min)
     b = min(dt.datetime(year, 12, 31, 23, 59, 59), now)  # the end is inclusive
     if b <= a:
         return None
@@ -251,7 +265,33 @@ def parse(content: bytes, group: str) -> tuple[pd.DataFrame, list[SeriesMeta]]:
     if not frames:
         return pd.DataFrame(columns=["series_id", "timestamp", "value", "quality_flag"]), []
     out = pd.concat(frames, ignore_index=True)[["series_id", "timestamp", "value", "quality_flag"]]
-    return out, meta
+    return mask_broken_air(out), meta
+
+
+def mask_broken_air(df: pd.DataFrame) -> pd.DataFrame:
+    """Both values of the air sensor are ``invalid`` at the times at which its humidity cannot be."""
+    rh = df["series_id"].str.endswith(":rh_pct:30min")
+    broken = df.loc[rh & (df["value"] > BROKEN_RH), "timestamp"]
+    air = rh | df["series_id"].str.endswith(":air_temp_c:30min")
+    df.loc[air & df["timestamp"].isin(broken), "quality_flag"] = "invalid"
+    return df
+
+
+def _have(c: Chunk, opts: Options) -> pd.DataFrame | None:
+    """The file of the year as it is; None when there is none, or it is fetched anew (--force)."""
+    p = out_path(NAME, c.name)
+    if opts.force or not p.exists():
+        return None
+    df = pd.read_parquet(p) if p.suffix == ".parquet" else pd.read_csv(p)
+    df["timestamp"] = pd.to_datetime(df["timestamp"], utc=True)
+    df["quality_flag"] = df["quality_flag"].astype(object).where(df["quality_flag"].notna(), None)
+    return df if len(df) else None
+
+
+def _merge(have: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
+    """What we had and what came; the newer answer counts, and nothing we had is dropped."""
+    df = pd.concat([have, new], ignore_index=True).drop_duplicates(["series_id", "timestamp"], keep="last")
+    return mask_broken_air(df.sort_values(["series_id", "timestamp"], ignore_index=True))
 
 
 # --------------------------------------------------------------------------- #
@@ -271,7 +311,9 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     return [
         c
         for g in groups
-        for c in plan_years(start, end, today=opts.today, item=g, name=lambda a, b, is_open, g=g: f"{g}_{a.year}")
+        for c in plan_years(
+            start, end, today=opts.today, item=g, name=lambda a, b, is_open, g=g: f"{g}_{a.year}", settle=SETTLE
+        )
     ]
 
 
@@ -285,7 +327,11 @@ def run(product: str, opts: Options) -> list[str]:
     found: dict[str, list[SeriesMeta]] = {}
 
     def fetch_one(c: Chunk):
-        span = _span(c.start.year, now)
+        have, since = _have(c, opts), None
+        if have is not None and c.open:  # only the days since, in NIB's local time
+            newest = have["timestamp"].max().tz_convert(timeutil.LOCAL).tz_localize(None).to_pydatetime()
+            since = dt.datetime.combine((newest - OVERLAP).date(), dt.time())
+        span = _span(c.start.year, now, since)
         if span is None:
             return None
         with lim:
@@ -294,9 +340,10 @@ def run(product: str, opts: Options) -> list[str]:
         if df.empty:
             log.info("NIB %s %d: no data", c.item, c.start.year)
             return None
-        save_raw(content, NAME, f"{c.name}.xlsx")
+        # the days since lie beside the whole year as it was delivered, and replace those of the day before
+        save_raw(content, NAME, f"{c.name}{'_since' if since else ''}.xlsx")
         found[c.name] = meta
-        return df
+        return df if have is None else _merge(have, df)
 
     def after(c: Chunk, df):
         write_series_meta(NAME, found.pop(c.name))
@@ -307,7 +354,7 @@ def run(product: str, opts: Options) -> list[str]:
             c.start.year,
             f"{len(df):,}",
             df["series_id"].nunique(),
-            f", {n_bad} flagged suspect" if n_bad else "",
+            f", {n_bad} flagged" if n_bad else "",
         )
 
     return run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)

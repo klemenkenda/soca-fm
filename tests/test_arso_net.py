@@ -308,3 +308,45 @@ def test_a_key_of_its_own_keeps_ssh_away_from_the_agent(monkeypatch):
     monkeypatch.setattr(net, "KEY", "C:/keys/atena")
     o = net.ssh_options()
     assert o[o.index("-i") + 1] == "C:/keys/atena" and "IdentityAgent=none" in o and "IdentitiesOnly=yes" in o
+
+
+def test_meteo_year_that_went_on_after_it_was_fetched_gets_only_the_missing_days(tmp_path, monkeypatch):
+    """D-135: a 2026 file of 18 December is completed in February 2027, once, and not fetched again whole."""
+    import datetime as dt
+    import os
+    import pandas as pd
+    from soca_fm.ingest import arso_meteo as am
+    from soca_fm.ingest import chunks
+    from soca_fm.ingest.contract import default_options
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "_cache")
+    monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "provenance")
+    monkeypatch.setattr(net, "YIELD_S", 0)
+    monkeypatch.setattr(am, "stations", lambda *a, **k: pd.DataFrame([{"id": "1"}]))
+    monkeypatch.setattr(am, "station_ids_cached", lambda *a, **k: ["1"])
+    asked = []
+
+    def fake(sess, lim, dataset, vars_, sid, a, b):
+        asked.append((a, b))
+        days = pd.date_range(a, b, freq="D", tz="UTC")
+        return {}, pd.DataFrame({"series_id": "arso:meteo:daily:1:t", "timestamp": days, "value": float(len(asked))})
+    monkeypatch.setattr(am, "fetch", fake)
+
+    def run(day):
+        asked.clear()
+        opts = default_options(am.SPEC, today=day, start=dt.date(2026, 1, 1), extra={"pause": 0})
+        am.run("daily", opts)
+        for y in {b.year for _, b in asked}:
+            t = dt.datetime.combine(day, dt.time(12)).timestamp()
+            os.utime(common.out_path("arso_meteo", f"daily_1_{y}"), (t, t))
+        d, t, o = chunks.progress("arso_meteo", am.plan("daily", opts), today=day)
+        assert t - d - o == 0
+        return list(asked)
+
+    assert run(dt.date(2026, 12, 18)) == [(dt.date(2026, 1, 1), dt.date(2026, 12, 17))]
+    assert dt.date(2026, 12, 31) not in [b for _, b in run(dt.date(2027, 1, 15))]          # still open
+    assert run(dt.date(2027, 2, 15)) == [(dt.date(2026, 12, 10), dt.date(2026, 12, 31))]
+    df = pd.read_parquet(common.out_path("arso_meteo", "daily_1_2026"))
+    assert len(df) == 365 and not df["timestamp"].duplicated().any()
+    assert set(df.loc[df["timestamp"] < "2026-12-10", "value"]) == {1.0}                   # what we had is kept
+    assert run(dt.date(2027, 2, 16)) == []
