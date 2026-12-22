@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Lakes as objects (code)
+
+- `python -m soca_fm.infra lakes`: the lakes of the state water cadastre as water bodies, and the gauges on them (D-136).
+- To deploy: pull; `python -m soca_fm.infra lakes` (reads the file `areas` that the reservoirs came from; without it first `python -m soca_fm.ingest drsv_hidro --layers areas`); `jobs restart api`.
+
 ## 2026-12-22: A citizen sensor that has failed opens no alert, D-138 (code)
 
 - Two weather chips of Sensor.Community (Deskle; Ljubljana, Štepanjsko naselje) send about -148 °C and 640 hPa. What a chip says in such a quarter hour is now flagged `invalid`, its humidity too, which no longer hides the PM measured beside it. The page of the place and of the series say that the value is not usable.
@@ -54,7 +59,7 @@ Times are local (CET) unless marked UTC.
 - Most shapes are from Maki and Temaki, map symbols in the public domain (CC0 1.0); their paths are in `glyphs.ts`, with the name of the original beside each. No new package.
 - Where places crowd, the rare types are drawn over the common ones, so that a power plant is not hidden by fire stations. The chosen object has a dark edge around the pale one.
 
-## 2026-12-22: Rivers in southern Austria, live (code)
+## 2026-12-22: Rivers in southern Austria, live (deployed on sentinel at 17:55)
 
 - New source `ehyd`: the discharge of the Drava, the Mura and their tributaries above the border, and the level of seven lakes in Carinthia (D-133).
 - To deploy: pull, `jobs restart loader`, wait for the first load of `ehyd`, then `jobs restart registry` once and `jobs restart api`; a web build for the name of the source. The supervisor starts the loop `ehyd` (do not start it by hand).

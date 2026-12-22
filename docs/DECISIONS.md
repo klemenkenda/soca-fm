@@ -2102,6 +2102,19 @@ The end of a download is given as a span between its speed over the last day and
 
 **Left for later** (the owner's to decide): how often open parts are refreshed during the year.
 
+## D-136: Lakes from the state water cadastre (2026-12-22)
+
+**Context.** The owner missed lakes among the objects. The type `water_body` was there and empty; the register of water areas that gives the reservoirs (D-085) holds the lakes too, under CC BY 4.0.
+
+**Decision.**
+
+- **Lakes** are its areas of standing water called lake or pond, oxbow, intermittent lake or flooded pit, from 1 ha on, and those with a name of their own from 0.1 ha on, for the lakes in the mountains. "Ribnik" and the like are words, not names.
+- **One lake, one entity.** Along the shores the register has slivers with the lake's name; pieces of one name within 300 m are one lake.
+- **A gauge measures its lake** when the water it gives has the lake's name and lies within 300 m, or 2 km when only the gauge's settlement is known.
+- **Not taken over:** whether a lake is natural. The register says so of Velenjsko jezero, which lies where a mine sank.
+
+**Consequences.** 266 water bodies with 19.9 km2 in the register's file of 14 December 2026: 180 lakes and ponds, 45 oxbows, 41 flooded pits; 64 have a name of their own. **Lake Cerknica is not among them**: the register has no area for it. OpenStreetMap has it, in a layer of the extract that the connector `osm` does not fetch (`gis_osm_water_a_free_1`, 3.5 MB); taking it from there, under the ODbL and kept apart, is a later step. The lakes in Carinthia that `ehyd` measures are outside this register.
+
 ## D-137: The buoy Vida has a dashboard drawn for it, and three things in its data are left out (2026-12-22)
 
 **Context.** The place Vida has 65 series: 56 of NIB, 2 of ARSO and 7 old copies of ARSO's in `atena`. 42 of NIB's are one thing, the current east and north at 21 depths. A list of them tells nobody what the sea is like, and the owner asked for a dashboard with drawings.
