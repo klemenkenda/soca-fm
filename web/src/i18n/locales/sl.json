@@ -1193,6 +1193,30 @@
     "hazards": "Nevarnost",
     "faults": "Težava z merilnikom"
   },
+  "indicator": {
+    "none": "Ni česa našteti.",
+    "of": "{{n}} od {{of}}",
+    "quiet": "brez opozorila",
+    "headline": {
+      "river_state": "Postaje nad visokovodno vrednostjo",
+      "aq_exceedance_days": "Postaje z več kot 35 dnevi",
+      "silent_series": "Najdaljši molk"
+    },
+    "title": {
+      "open_alarms": "Odprti alarmi",
+      "open_warnings": "Odprta opozorila",
+      "stations_above_threshold": "Postaje nad pragom",
+      "river_state": "Stanje rek",
+      "aq_exceedance_days": "Dnevi nad mejo PM10 letos",
+      "feed_health": "Serije, ki prihajajo",
+      "data_alerts": "Podatki, ki so videti napačni",
+      "silent_series": "Najdlje brez vrednosti",
+      "system_alerts": "Odprte težave sistema",
+      "loader_lag": "Od zadnje naložene datoteke",
+      "rows_loaded": "Naložene vrstice v 24 urah",
+      "disk_free": "Prosti prostor na disku"
+    }
+  },
   "dashboard": {
     "title": "Nadzorne plošče",
     "lead": "Strani, sestavljene iz zemljevidov, grafov in seznamov: za kraj, reko ali dežurstvo.",
@@ -1215,6 +1239,7 @@
       "timeseries": "Graf niza",
       "stat": "Ena številka",
       "alert_list": "Odprta opozorila",
+      "indicator": "Kazalnik",
       "official_warnings": "Uradna opozorila",
       "ranking": "Najvišji ali najnižji kraji",
       "table": "Najnovejši dogodki",
@@ -1230,6 +1255,8 @@
       "open_alarms": "Odprti alarmi",
       "open_warnings": "Odprta opozorila"
     },
+    "what": "Kaj to pomeni",
+    "basis": "Na čem temelji",
     "asOf": "Podatki: {{time}}",
     "rankingTitle": {
       "highest": "{{quantity}}: najvišje",
@@ -1246,6 +1273,8 @@
     "situationAbout": "Podatki za tablo: vsako opozorilo, dogodek in nevarnost s krivuljo, okolico in virom."
   },
   "dashboardEditor": {
+    "view": "Prikaz",
+    "views": {"both": "številka in seznam", "number": "številka", "rows": "seznam", "map": "zemljevid"},
     "titleEn": "Naslov v angleščini",
     "titleSl": "Naslov v slovenščini",
     "slug": "Ime v naslovu strani",

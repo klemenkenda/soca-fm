@@ -313,7 +313,7 @@ Once per installation:
 | **Incident: cut all access now** | `python -m soca_fm.auth logout-all` (ends every session, revokes every API token). The whole procedure: `docs/INCIDENT.md` |
 
 - A role says what one may do; a grant says what one may see. A new account sees what the public sees.
-- **`operator` and `admin` can set up a second factor** (D-110): an authenticator app on the phone (any that does TOTP), from the page My account, with a QR code. Every login of that person then asks for the six-digit code at `/login/code`. `SOCA_FM_REQUIRE_SECOND_FACTOR=1` makes it a must for both roles, at once and also for sessions that are open. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
+- **`operator` and `admin` can set up a second factor** (D-115): an authenticator app on the phone (any that does TOTP), from the page My account, with a QR code. Every login of that person then asks for the six-digit code at `/login/code`. `SOCA_FM_REQUIRE_SECOND_FACTOR=1` makes it a must for both roles, at once and also for sessions that are open. Until the code is given the session is that of an `analyst`. The machine's clock must be right to within half a minute, or codes are refused.
 - Switching an account off ends its sessions and stops its tokens at once. The last admin cannot be switched off.
 - If the admin's provider account is lost: switch the account off in the database as the owner role (`UPDATE app_user SET enabled = false WHERE role = 'admin'`), then run `bootstrap-admin` again.
 - Everything above is written to `audit_log`. The read-only role cannot read accounts, identities, sessions, invitations, tokens or grants.

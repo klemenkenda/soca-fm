@@ -4,6 +4,19 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 16, indicators with a written definition, and dashboards for the team (code)
+
+- `src/soca_fm/indicators/indicators.csv`: every number on a dashboard that is more than a measurement, with its definition in both languages, formula, unit and owner. `GET /indicators` lists them, `GET /indicators/{code}` has the values of the twelve that are worked out when asked for (D-110). `python -m soca_fm.indicators [code]` does the same at the command line.
+- Widgets that show one have an "i" with the definition. New widget `indicator`: number, list or map.
+- New dashboards `ops-collection` and `data-quality`, both drafts; their numbers need the scope `ops`. `rivers` shows the gauges by ARSO's high-water levels, and rain; `air` the days above the PM10 limit this year.
+- A test holds every indicator on a dashboard file to a definition and to a test of its own.
+- Not built: a calendar of coverage per source, the time until a river reaches a level.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.api.dashboards sync`, build `web/`. No migration.
+
+## 2026-12-22 00:59: Deployed, the dashboard for everybody
+
+sentinel at `92e9574`: API restarted, `public` made, web built. `/dashboards/public` answers without a login.
+
 ## 2026-12-22: Plan 16, a dashboard for everybody (code)
 
 - `public`, "Slovenia today": ARSO's official warnings, a map with a choice of quantity, the Sava at Litija, temperature in Ljubljana, PM10 in Celje, the highest rivers, and what the site is. Marked as a draft. Our own warnings are not on it (O-5).

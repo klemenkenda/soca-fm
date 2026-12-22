@@ -8,6 +8,7 @@ export const slot = (i: number): string => SLOTS[i % SLOTS.length]!;
 function subjectOf(w: DashboardWidget, id: string): string {
   if ('series' in w && w.series) return `series ${w.series}`;
   if ('quantity' in w && w.quantity) return `quantity ${w.quantity}`;
+  if (w.type === 'indicator') return `indicator ${w.code}`;
   return id;
 }
 

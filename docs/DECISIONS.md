@@ -1781,6 +1781,15 @@ The owner: "road segments do not show in my objects chart, it says that 155,357 
 
 The owner decided so when the sections of D-107 were on the map. The table with their lines came under the terms of NAP's B2B registration, and no public licence was found. The class of these entities is `restricted`: a person sees them, their names and their lines after logging in, when the account's `data_class` allows it. The positions of NAP's stations, car parks and charging sites stay public, as before. To open them again: one line in `registry/normalise.py`, once NAP's terms are known to allow it.
 
+## D-115: The second factor is optional, and is set up with a QR code (2026-12-22)
+
+The owner: "currently, we do not need 2FA, there is no emergency, so this should be optional". Changes D-039 and the last word of D-097 on it.
+
+- **Who has set one up is asked for the code at every login**, as before. Who has not gets the full role at once. It is set up and turned off on the page My account, by an `operator` or `admin`.
+- **What is given up:** a stolen password or GitHub account of an admin without one opens everything. The limits on tries, the rules for passwords and the audit log stay.
+- **One setting brings the duty back**, for the time before outside users get such a role: `SOCA_FM_REQUIRE_SECOND_FACTOR=1`. It holds for open sessions too.
+- **The QR code is drawn in the browser** (`qrcode.react`), so that the key is in no picture that a server makes or keeps. The key as text stays under it, for those who cannot scan.
+
 ## D-109: atena takes over single feeds that sentinel cannot get (2026-12-22)
 
 On 21 December the ssh key of sentinel stopped working at 22:29. The weather of ARSO comes over atena since ARSO's server does not answer sentinel, so it stopped, until 00:07. atena stood by, as D-023 has it, for a sentinel that is silent as a whole; this one was collecting everything else. The owner had expected atena to step in.
@@ -1794,11 +1803,8 @@ On 21 December the ssh key of sentinel stopped working at 22:29. The weather of 
 
 **What it does not do.** The first 45 minutes of a failure stay a hole of up to an hour or so for weather and rivers: the feeds show only the present.
 
-## D-110: The second factor is optional, and is set up with a QR code (2026-12-22)
+## D-110: Indicators are worked out when asked for, not written to `obs` (2026-12-22)
 
-The owner: "currently, we do not need 2FA, there is no emergency, so this should be optional". Changes D-039 and the last word of D-097 on it.
+Plan 16 had a job that computes indicators and writes them as series. Those that count events are such series already (`events/counts.py`). The others are queries behind `GET /indicators/{code}`: they say how things are now, they depend on what the caller may see (a stored number would show a visitor the count of alerts they may not know of), and the slowest takes 0.9 s on sentinel and is cached for 5 minutes. What is lost is their history. One whose past is needed becomes a series then.
 
-- **Who has set one up is asked for the code at every login**, as before. Who has not gets the full role at once. It is set up and turned off on the page My account, by an `operator` or `admin`.
-- **What is given up:** a stolen password or GitHub account of an admin without one opens everything. The limits on tries, the rules for passwords and the audit log stay.
-- **One setting brings the duty back**, for the time before outside users get such a role: `SOCA_FM_REQUIRE_SECOND_FACTOR=1`. It holds for open sessions too.
-- **The QR code is drawn in the browser** (`qrcode.react`), so that the key is in no picture that a server makes or keeps. The key as text stays under it, for those who cannot scan.
+The days above the PM10 limit use the hours of ARSO's feed and of the EEA's archive together, unchecked values included, so the number is not the official one; the definition says so.

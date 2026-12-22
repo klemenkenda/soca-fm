@@ -93,6 +93,7 @@ from .forecasts import (
     ForecastStep,
     SeriesForecast,
 )
+from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
 from .ops import OpsFlow, OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .registry import (
     Catalogue,
@@ -212,6 +213,10 @@ __all__ = [
     "GroupName",
     "GroupSource",
     "Health",
+    "Indicator",
+    "IndicatorAbout",
+    "IndicatorItem",
+    "IndicatorList",
     "Invitation",
     "LatestItem",
     "LatestPage",
