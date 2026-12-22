@@ -9,7 +9,9 @@ import { createBrowserRouter } from 'react-router';
 import { createApp } from './app';
 import { initTheme } from './hooks';
 import { PAGES } from './pages';
+import { reloadAfterUpdate } from './reload';
 
+reloadAfterUpdate();
 initTheme();
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 const { element } = createApp(PAGES, (routes) => createBrowserRouter(routes, { basename }));

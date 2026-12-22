@@ -45,6 +45,18 @@ test('the situation: a station opens its chart, with the thresholds', async ({ p
   expect(api.unexpected).toEqual([]);
 });
 
+test('a page open during an update of the site loads itself again', async ({ page }) => {
+  await serveApi(page, answers());
+  let asked = 0;
+  await page.route(/\/assets\/TimeChart-[^/]+\.js$/, (route) =>
+    asked++ === 0 ? route.fulfill({ status: 404, body: '' }) : route.continue(),
+  );
+  await page.goto('/series/2');
+  await expect(page.locator('canvas').first()).toBeVisible();
+  expect(asked).toBeGreaterThan(1);
+  await expect(page.getByText('Unexpected Application Error!')).toHaveCount(0);
+});
+
 test('the catalogue: a search finds a series, and its values come as CSV after the licence', async ({ page }) => {
   const api = await serveApi(page, answers(READER));
   await page.goto('/catalogue');

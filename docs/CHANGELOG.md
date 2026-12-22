@@ -4,10 +4,21 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-22: Plan 15, a page open during an update loads itself again (code)
+
+- After a web build an open page could show "Unexpected Application Error!": it asked for a part whose name belonged to the old build. It now loads itself again, at most once in half a minute (`web/src/reload.ts`). Pages opened before this is deployed still need a reload by hand.
+- To deploy: pull, `npm run build` in `web`. No migration, no restart.
+
 ## 2026-12-22: Plan 11, citizen sensors live (code)
 
 - Asked by the owner: the citizen sensors were a day behind. `sensor_community live`, a new loop `sensor_community_live` on sentinel, asks Sensor.Community's live API for Slovenia every 5 minutes (about 2 kB, only the last 5 minutes). Same series as the archive, 15-minute means; the archive's day replaces them the day after (D-120).
 - To deploy: pull, then the supervisor starts the new loop (do not start it by hand).
+
+## 2026-12-22: Plan 14, scenarios count facilities in seconds again (code)
+
+- With the fire and police stations (approximate positions) the count of facilities in a flood zone took minutes: the first run on sentinel, Celje at 100 years, took 7 min 41 s. The query starts from the facilities now, and with municipalities chosen only from those that touch them. Measured on sentinel, the same answers: 39 for Celje, 108 for Ljubljana. The whole country takes about 27 s.
+- To deploy: pull, `jobs restart scenarios`. No migration.
+- PR #169 (`L-OSM`) was deployed on 21 December at 19:46.
 
 ## 2026-12-22: Plan 11, citizen PM in fog is no measurement, late days are judged (code)
 
@@ -629,6 +640,7 @@ sentinel at `92e9574`: API restarted, `public` made, web built. `/dashboards/pub
 - `store/queries/tiles.py` and `GET /api/v1/tiles/{layer}/{z}/{x}/{y}.mvt`: roads, rivers, entities, flood zones and events as Mapbox Vector Tiles, by zoom, the entities and events as the caller may see them (D-071). `docs/openapi.json` and the web client's types regenerated.
 - `infra/maptiles.py`: the largest tile of zoom 7 over Slovenia is 317 kB on the laptop's copy (check 7 allows 500 kB).
 - To deploy: DEPLOYMENT.md §3.14, "Vector tiles".
+
 ## 2026-12-21: wall mode, print, the map's places as a list (code, D-070)
 
 - Deployed on sentinel earlier: #98 (the alerts page; build only).
@@ -644,6 +656,7 @@ sentinel at `92e9574`: API restarted, `public` made, web built. `/dashboards/pub
 
 - The check for broken sensors (eight median deviations from the median) was applied to every layer. Snow and rain are zero at most stations, so the median and its deviation were zero and every station with snow or rain was left out: 8 of 67 snow stations, up to 164 cm on Kanin. The check now holds for temperatures only; amounts keep the valid range alone. Test with that day's snow.
 - Deployed on sentinel earlier today: #94 (first look, open warnings, licence dialog; build only).
+
 ## 2026-12-21: Plan 13, the forecast of a series and its evaluation in the API and on the page (code; migration 0016)
 
 - The owner asked that the forecast of one model be shown with its evaluation over history. `GET /api/v1/series/{id}/forecast` gives the newest run of the model shown for the series (`shown` in `targets.yaml`: persistence for rivers, seasonal naive for power, air and sea) and its scores by lead time; the series page draws it under the chart, with one table for history and one for the issued forecasts.
@@ -691,6 +704,7 @@ With the owner's go, in the live checkout:
 - `python -m soca_fm.ingest zzzs_rizddz`: `rizddz_20261220.zip`, 0.5 MB. `python -m soca_fm.ingest gurs_rn`: `addresses_20261219.zip`, 109 MB.
 - `python -m soca_fm.infra health`: 728 entities created (31 hospitals, 60 health centres, 385 pharmacies, 252 care homes), all with their municipality, 724 placed at their house number, all `restricted`. A second run skipped the files. No migration, nothing restarted.
 - `infra check`: 27 public hospitals, as NIJZ counts (check 4).
+
 ## 2026-12-21: ARSO's river and groundwater pages of summer 2020 in the live corpus (01:03 to 01:07)
 
 With the owner's go:
@@ -789,6 +803,7 @@ On sentinel only reading (the river gauges, their positions and how well these a
 - `infra/rivers.py`, `python -m soca_fm.infra rivers`: 406,871 segments (40,834 km), 4,875 named watercourses as entities of the new type `watercourse`, and the relations gauge `measures` watercourse, gauge `upstream_of` the next gauge, watercourse `upstream_of` the one it ends in (D-055). `infra/shapefile.py` reads the shapefiles without GDAL.
 - Trial on the register of 2026-12-14: 66 s for the import, 8 s to place the gauges; 398 of 478 gauges with a position placed. From Radovljica the Sava's gauges come out as Podnart, Okroglo, Kranj, Medno, Šentjakob, Litija, Hrastnik, Radeče, Čatež, 164 km.
 - To deploy: DEPLOYMENT.md §3.14, "River network".
+
 ## 2026-12-20, late evening: operations pages for both machines (code, D-054)
 
 - `jobs/machine.py`, `jobs/peer_status.py` (a new job on sentinel, every 5 minutes), `GET /api/v1/ops/machines`, and the operations pages Machines, Live services, Processes, Jobs and logs, Loader.
@@ -851,6 +866,7 @@ On sentinel only reading (which codes the registry and the 112 events carry). Th
 - `registry/entity_types.csv`: the types of plan 12, part A. The registry's sync keeps `attrs.register`.
 - Events: an importer may name the entity by one of its codes (`entity_key`); 112 interventions name their municipality.
 - To deploy: DEPLOYMENT.md §3.14.
+
 ## 2026-12-20, evening: the old site's files deleted on sentinel; totals on the first page
 
 - About 21:50: `main` pulled to `7922536`, `web/` built, `jobs restart api`. `/api/v1/sources` now carries `total` (43 sources, about 182,800 series) and the first page shows the visitor's part of it.
@@ -1055,6 +1071,7 @@ Nothing was deployed and nothing on sentinel or atena was touched.
 - `pyproject.toml`: the extra `api` (`fastapi`, `uvicorn`, `orjson`, `python-multipart`, `httpx` for the tests). CI installs it and runs the API tests in the `database` job.
 - Who asks is `soca_fm.auth.Access` (plan 17 part 1, merged before this): `read_series` is called with it.
 - Decisions: `docs/DECISIONS.md` D-034.
+
 ## 2026-12-20: Plan 17 part 1, login and access (code only; nothing is deployed)
 
 Nothing was done on sentinel or atena. Tested against a throw-away database container on the development machine.
@@ -1143,6 +1160,7 @@ Nothing of this plan was deployed by this work and nothing on the machines chang
 - Defects of CURRENT_ARCHITECTURE §8 fixed, each with a test (29 February in `entsog`, hourly groundwater key, leftover `_partial` files, shared tables in `sos112`, the `goriva` snapshot key, `modis_ornl` out of the scheduled set).
 - The scheduler builds its services and download queues from the connectors; `ingest/bulk.py` is deleted.
 - Decisions: D-029.
+
 ## 2026-12-20: OpenStreetMap basemap shows tiles again (in effect after the next deployment)
 
 - Since plan 03 step 6 the pages send `Referrer-Policy: same-origin`, so tile requests to
