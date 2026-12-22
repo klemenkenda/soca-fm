@@ -9,6 +9,12 @@ Times are local (CET) unless marked UTC.
 - In play, and while the slider was dragged quickly, the water stood still while the day, level and area went on. It was seen on the live page and not in the tests, which ran with less motion. Now every day of play is drawn as it is, and a browser test compares the drawn water with the level named, with and without motion.
 - To deploy: pull, web build.
 
+## 2026-12-22: Power cuts of three distributors, D-145 (code)
+
+- New source `power_cuts`: planned and unplanned cuts of Elektro Maribor, Gorenjska and Primorska, every 15 minutes, as events (`power_cut_planned`, `power_cut_unplanned`). For users with access to restricted data only. House numbers are dropped before anything is stored.
+- On the map the layer "Power cuts" shows the cuts that last and those announced, and says that the areas of Elektro Ljubljana and Elektro Celje are missing. Without access it says so, and shows no number.
+- To deploy: pull; `python -m soca_fm.registry sync --source power_cuts`; restart the scheduler, the loader and the API; web build. No migration.
+
 ## 2026-12-22: Lake Cerknica through time, D-148 (code)
 
 - New dashboard Lake Cerknica (`lake-cerknica`, public): the floor of the lake between its hills, filling and emptying with one slider from 1954 over today into the days ahead, with a play button and jumps to the highest water and the longest dry time; the same date in other years; the usual year; every day since 1954 at a glance. A new kind of widget, `lake`.

@@ -45,6 +45,7 @@ PRECIOUS = (
     "raw/arso_hydro",
     "raw/arso_potresi",
     "raw/meteoalarm",
+    "raw/power_cuts",
     "raw/sos112",
     "raw/radioaktivnost",
     "raw/goriva",

@@ -398,3 +398,89 @@ def twin_connection(application, hidden_fixture):
     from soca_fm.store import db as store_db
 
     return store_db.connect()
+
+
+# ------------------------------------------------------------------ power cuts (D-145)
+# Who reads the table of events. Alerts, messages, webhooks, reports and downloads do not, so nothing of a power cut
+# reaches them. A new reader fails the test below: first see to it that it asks for ``access``, or that what it makes
+# of the events is only for those who may see them; then add it here.
+EVENT_READERS = {
+    "store/queries/events.py": "the API's events: takes access",
+    "store/queries/tiles.py": "the tiles: takes access",
+    "store/queries/flow.py": "counts per source: takes access",
+    "store/queries/registry.py": "the number of all events, for the front page",
+    "registry/inventory.py": "a table for the repository: numbers per source",
+    "infra/eic.py": "links ENTSO-E's outages to plants",
+    "rules/alerts.py": "writes the events of its own alerts",
+    "rules/replay.py": "rules tried on the past: a temporary table of its own",
+}
+
+
+def test_every_reader_of_events_is_known():
+    reads = re.compile(r"\b(?:FROM|JOIN|INTO|UPDATE)\s+event\b(?!\s*=)")
+    found = {p.relative_to(SRC).as_posix() for p in SRC.rglob("*.py") if reads.search(p.read_text(encoding="utf-8"))}
+    found = {p for p in found if not p.startswith("events/")}  # the importers
+    assert found - set(EVENT_READERS) == set(), "new readers of events: see the comment above"
+    from soca_fm.events.counts import COUNTS
+
+    assert not [
+        c for c in COUNTS if c.source == "power_cuts" or c.code.startswith("power_cut")
+    ]  # no public series of them
+
+
+def test_a_power_cut_appears_nowhere_without_a_grant(app, hidden, monkeypatch):  # noqa: F811
+    """Today's cut, in every GET endpoint: list, one event, counts, density, tiles, board, search, dashboards,
+    downloads. Not its words for anybody without a grant, and no difference in what is counted or drawn."""
+    from soca_fm.events import store as event_store
+    from soca_fm.registry import sources
+
+    values, _, nobody, root = hidden
+    app.state.anonymous_per_minute = app.state.authenticated_per_minute = 100_000
+    monkeypatch.setattr(auth, "login_limiter", auth.Limiter(limit=100_000))
+    monkeypatch.setattr(
+        deps,
+        "resolve",
+        lambda conn, session_cookie=None, bearer=None, ip=None: auth.for_user(conn, int(bearer), via="session"),
+    )
+    clients = {
+        who: TestClient(app, headers={"Authorization": f"Bearer {uid}"} if uid else {}, follow_redirects=False)
+        for who, uid in (("anonymous", None), ("no grants", nobody), ("admin", root))
+    }
+    counted = [
+        ("/events", {"type": "power_cut"}),
+        ("/events", {"type": "power_cut", "format": "geojson"}),
+        ("/events/summary", {"days": 2}),
+        ("/events/density", {"type": "power_cut", "period": "month"}),
+        ("/tiles/events/7/69/45.mvt", {"days": 7}),
+    ]
+
+    def look(who):
+        app.state.cache.clear()
+        answers = [clients[who].get(PREFIX + path, params=params) for path, params in counted]
+        assert [r.status_code for r in answers if r.status_code not in (200, 204)] == [], who
+        return [re.sub(rb"\d{4}-\d\d-\d\dT[\d:.]+(?:Z|\+00:00)", b"T", r.content) for r in answers]
+
+    with twin_connection(app, hidden) as conn:
+        event_store.sync_types(conn)
+        source_id = sources.ensure(conn, "power_cuts")
+    before = {who: look(who) for who in clients}
+    with twin_connection(app, hidden) as conn:
+        (event_id,) = conn.execute(
+            "INSERT INTO event (type, source_id, ext_id, t_start, t_end, geom, entity_id, access_class, attrs) "
+            "SELECT 'power_cut_unplanned', source_id, 'maribor:SECRET-cut', now() - interval '1 hour', now() + interval '2 hours', "
+            "ST_SetSRID(ST_MakePoint(14.5, 46.05), 4326), 1, access_class, %s FROM source WHERE source_id = %s RETURNING event_id",
+            [json.dumps({"station": "SECRET-station", "distributor": "Elektro Maribor"}), source_id],
+        ).fetchone()
+    after = {who: look(who) for who in clients}
+    assert after["anonymous"] == before["anonymous"] and after["no grants"] == before["no grants"]
+    assert all(a != b for a, b in zip(after["admin"], before["admin"], strict=True))  # each of them can show it
+
+    words = ["SECRET-cut", "SECRET-station", "power_cuts"]
+    with_cut = {**values, "hidden_event": [event_id]}
+    for who in ("admin", "anonymous", "no grants"):  # the admin first: a cached answer must not come back to the others
+        seen = set()
+        for url, params, _, _, text in _walk(app, clients[who], with_cut):
+            here = {w for w in words if w in text}
+            seen |= here
+            assert who == "admin" or not here, f"{who}: GET {url} {params} shows {here}"
+        assert seen == (set(words) if who == "admin" else set()), who
