@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import fnmatch
 import logging
 import os
 import time
@@ -221,6 +222,18 @@ class Archive:
             self.folders[folder] = self._listed(self.root / folder) if folder else self.files
         return self.folders[folder].get(name)
 
+    def older(self, chunk: Chunk) -> float | None:
+        """Modification time of the newest file that ``chunk`` will replace."""
+        found = []
+        for old in chunk.supersedes:
+            head = old.split("*")[0].split("?")[0].split("[")[0]
+            found += [
+                t
+                for name, t in self.files.items()
+                if name.startswith(head) and fnmatch.fnmatchcase(name, old + self.suffix)
+            ]
+        return max(found, default=None)
+
     def is_done(self, chunk: Chunk, refresh_open_after: dt.timedelta, recheck_empty_after: dt.timedelta) -> bool:
         if chunk.path is not None:
             t = self._own(chunk.path)
@@ -306,6 +319,67 @@ def progress(
         elif c.open or not c.settled(arch.today):
             still_open += 1
     return done, len(chunks), still_open
+
+
+def detail(source: str, chunks: Iterable[Chunk], today: dt.date | None = None) -> dict[str, Any]:
+    """What is here and what is missing, for the operators' page: the counts of ``progress`` told apart,
+    and the same by year.
+
+    A part is ``here`` (its file is on disk; of an open part also the file under the older name that it
+    will replace), ``empty`` (closed, the provider had nothing), ``open`` (not here, and the provider may
+    still add to it) or missing, which is the rest; so is a closed part whose file was fetched before its
+    end and lacks its last days (``Archive.fetched_whole``): it is asked for once more. ``years``: ``[year, parts, here, empty, open]``; a part
+    of several years counts in each of them, one without dates in ``undated`` alone. ``last``: when a part
+    came last; ``hours``: the closed parts that came in each of the last 24 hours, the newest first.
+    ``open_here``: the open parts that are here, ``as_of``: when the oldest of their files was written; what
+    the provider added since is not in it."""
+    arch, by_year = Archive(source, today), {}
+    n = {"total": 0, "here": 0, "empty": 0, "open": 0, "undated": 0}
+    last, hours = 0.0, [0] * 24
+    open_here: list[float] = []
+    for c in chunks:
+        t = arch.files.get(safe(c.name) + arch.suffix) if c.path is None else arch._own(c.path)
+        if t is None and c.open and c.supersedes:
+            t = arch.older(c)
+        if t is not None and not c.open and not arch.fetched_whole(c, t):
+            what = "missing"
+        elif t is not None:
+            what = "here"
+            if c.open:
+                open_here.append(t)
+        elif c.open:
+            what = "open"
+        elif c.name in arch.empty:
+            what, t = "empty", arch.empty[c.name]
+        elif not c.settled(arch.today):  # as ``progress``: what is not there yet may still come
+            what = "open"
+        else:
+            what = "missing"
+        n["total"] += 1
+        if what != "missing":
+            n[what] += 1
+        if t is not None:
+            last = max(last, t)
+            ago = int(max(0.0, arch.now - t) // 3600)
+            if ago < 24 and not c.open and what != "missing":
+                hours[ago] += 1
+        if c.start is None:
+            n["undated"] += 1
+            continue
+        for y in range(c.start.year, (c.end or c.start).year + 1):
+            row = by_year.setdefault(y, [y, 0, 0, 0, 0])
+            row[1] += 1
+            if what != "missing":
+                row[("here", "empty", "open").index(what) + 2] += 1
+    n["missing"] = n["total"] - n["here"] - n["empty"] - n["open"]
+    return {
+        **n,
+        "open_here": len(open_here),
+        "as_of": min(open_here, default=None),
+        "last": last or None,
+        "hours": hours,
+        "years": [by_year[y] for y in sorted(by_year)],
+    }
 
 
 def _remove_superseded(source: str, chunk: Chunk) -> None:

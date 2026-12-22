@@ -2073,6 +2073,20 @@ ARSO's gauges end at the border, and the Soča goes on. The civil protection of 
 - **No history in this source.** eHYD's site has daily means from 1951 on (first year by gauge), but names no licence for those files, only that reprinting them is allowed for non-commercial use when the source is named. They need a source of their own that is not public.
 - **Not official** in the sense of the registry: no Slovenian threshold holds for these gauges, so no hazard alert comes from them.
 
+## D-134: What is missing of the history is told by parts and years (2026-12-22)
+
+The operators asked for a picture of the downloads that are not finished yet, with the data that are missing.
+
+**Decision.** The page counts the parts that the connectors plan (`chunks.detail`), by the years they reach into:
+
+- *here*: the file is on the disk. An open part counts also when only the file under its older name is there, and only through what the connector itself declares (`Chunk.supersedes`); the page then says of which day it is;
+- *missing*: closed at the provider and not here, or here without its last days (D-135). Finished means that nothing is missing, whatever the last run ended with;
+- *not closed yet* and *nothing at the provider* are neither here nor missing.
+
+The end of a download is given as a span between its speed over the last day and over the last three hours: when a provider is down for a day the two differ tenfold, and either one alone would mislead. Of those that only wait no end is given.
+
+**Not done.** Gaps inside the files that did arrive are not looked for, and the page says so.
+
 ## D-135: A closed part is complete only if it was fetched after its end (2026-12-22)
 
 **Context.** An archive is fetched in parts (a year, a month, eight days), and a closed part on disk counted as done, whenever it was written. A part that keeps its name when it closes then stays as it was at its last fetch. On 1 January 2027 that would have frozen the year 2026 of `cmems`, `nib_buoy`, `cdse_stats`, `police_accidents` and `open_meteo` at 18 December, and in February that of `arso_meteo`. It had already happened to `open_meteo prevruns` (18 to 20 December missing) and to the newest files of `cams_eu_forecast`.

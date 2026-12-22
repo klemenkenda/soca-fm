@@ -925,7 +925,7 @@ def operator(app, insider):
 
 def test_only_operators_reach_the_operators_endpoints(app, client, insider, scheduler):
     reader = TestClient(app, headers={"Authorization": "Bearer reader"})
-    for url in ("/ops/jobs", "/ops/jobs/nap/log", "/ops/ingest", "/ops/machines", "/ops/flow"):
+    for url in ("/ops/jobs", "/ops/jobs/nap/log", "/ops/ingest", "/ops/machines", "/ops/flow", "/ops/history"):
         r = client.get(V1 + url)
         assert r.status_code == 401 and r.headers["content-type"] == "application/problem+json", url
         assert insider.get(V1 + url).status_code == 403, url  # may see the meters, may not operate
@@ -945,6 +945,24 @@ def test_the_scheduler_as_the_supervisor_wrote_it(operator, scheduler):
     gone = ok(operator.get(f"{V1}/ops/jobs"), models.OpsJobs)
     assert gone["age_s"] is None and gone["jobs"] is None
     assert gone["alerts"]["open"][0]["key"] == "supervisor"
+
+
+def test_how_the_downloads_go(operator, scheduler, monkeypatch, tmp_path):
+    from soca_fm.jobs import downloads
+
+    monkeypatch.setattr(downloads.ingest, "CACHE_DIR", tmp_path / "cache")
+    year = [2020, 5, 3, 1, 0]
+    counts = {"total": 5, "here": 3, "empty": 1, "open": 0, "missing": 1, "undated": 0, "open_here": 0, "as_of": None}
+    detail = {"eobs": {**counts, "last": time.time(), "hours": [0] * 24, "years": [year]}}
+    plan = {"at": time.time(), "commands": {"eobs": {"done": 4, "total": 5, "open": 0}}, "detail": detail}
+    monkeypatch.setattr(scheduler, "JOBS", scheduler.STATE.parent)
+    (scheduler.JOBS / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
+    r = operator.get(f"{V1}/ops/history")
+    body = ok(r, models.OpsHistory)
+    assert r.headers["cache-control"] == "no-store" and len(body["downloads"]) > 20
+    eobs = next(d for d in body["downloads"] if d["command"] == "eobs")
+    assert eobs["group"] == "unfinished" and eobs["parts"] == counts
+    assert eobs["years"] == [{"year": 2020, "total": 5, "here": 3, "missing": 1, "open": 0, "empty": 1}]
 
 
 def test_the_machines_and_the_database(operator, scheduler, twin):

@@ -112,10 +112,6 @@
 .host { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 28px; }
 .hostName { display: flex; align-items: baseline; gap: 10px; font-size: 20px; font-weight: 650; }
 .under { margin-top: 12px; }
-.rest { margin-top: 16px; }
-.rest summary { cursor: pointer; font-size: 14px; color: var(--muted); }
-.rest summary:hover { color: var(--fg); }
-.rest[open] summary { margin-bottom: 12px; }
 
 /* the flow diagram: a band has the colour of its source's field (--field-*), named in the legend */
 .flow { margin: 0; }
