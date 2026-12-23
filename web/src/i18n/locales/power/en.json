@@ -1,7 +1,7 @@
 {
   "lead": "Where the electricity comes from on one day, how much Slovenia uses, and what crosses its borders. Play the day or move the time.",
   "closed": "This page is for people who have been given access to the data of ELES and ENTSO-E.",
-  "mw": "{{v}} MW",
+  "mw": "{{v}} MW",
   "country": { "AT": "Austria", "HU": "Hungary", "HR": "Croatia", "IT": "Italy" },
   "out": "out of Slovenia",
   "in": "into Slovenia",
@@ -12,13 +12,13 @@
   "before": "The day before",
   "after": "The next day",
   "time": "Time of the day",
-  "imports": "Slovenia imports {{v}} MW",
-  "exports": "Slovenia exports {{v}} MW",
+  "imports": "Slovenia imports {{v}} MW",
+  "exports": "Slovenia exports {{v}} MW",
   "even": "Imports and exports are even",
   "unknown": "No value for this time",
   "how": {
     "measured": "measured on all four borders",
-    "calculated": "calculated: production less use and pumping"
+    "calculated": "calculated: production minus use and pumping"
   },
   "made": "Production",
   "use": "Use",
@@ -39,7 +39,7 @@
   "measured": "Measured:",
   "sources": "production and use every quarter of an hour by ELES, the borders and the units of Šoštanj and Brestanica by ENTSO-E. Use is an estimate of ELES.",
   "more": "More about this",
-  "balance": "Until the borders are known, the exchange is calculated: production less use and pumping. Over 60 days in autumn 2026 it differed from the measured flow by less than 1 MW half of the time and by up to 4 MW in 95 of 100 cases.",
+  "balance": "Until the borders are known, the exchange is calculated: production minus use and pumping. Over 60 days in autumn 2026 it differed from the measured flow by less than 1 MW half of the time and by up to 4 MW in 95 of 100 cases.",
   "grid": "The lines are from the public register of infrastructure. Many are there only in pieces, so nothing on the map moves along them.",
   "plants": "Values of its own has only Krško, Šoštanj (units 5 and 6), Brestanica (gas units 4 and 5) and Avče. While Avče pumps, its disc is empty and the number is below zero. All other plants are only in the sums by kind.",
   "archive": {

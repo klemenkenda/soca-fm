@@ -883,7 +883,7 @@ function lake(table: Record<string, Answer>) {
   };
 }
 
-/** One day of electricity, invented: production until 22:00, borders until 12:00; and one old day of flows on lines. */
+/** One day of electricity, invented: production until 22:00, borders until 18:00; and one old day of flows on lines. */
 export function power(table: Record<string, Answer>, allowed = true) {
   const quarter = (f: (h: number) => number, until = 24) => Array.from({ length: 96 }, (_, i) => (i / 4 < until ? Math.round(f(i / 4)) : null));
   const sun = (h: number) => Math.max(0, Math.sin(((h - 7.5) / 8.5) * Math.PI)) * (h > 7.5 && h < 16 ? 1 : 0);
@@ -894,7 +894,7 @@ export function power(table: Record<string, Answer>, allowed = true) {
   };
   const use = quarter((h) => 1350 + 480 * Math.sin((h - 5.5) / 3.9) + 170 * Math.exp(-((h - 18) ** 2) / 5), 22);
   const pumping = quarter((h) => (h > 1 && h < 5 ? 178 : 0), 22);
-  const out = use.map((u, i) => (u === null || i >= 48 ? null : Object.values(kinds).reduce((a, k) => a + (k[i] ?? 0), 0) - u - pumping[i]!));
+  const out = use.map((u, i) => (u === null || i >= 72 ? null : Object.values(kinds).reduce((a, k) => a + (k[i] ?? 0), 0) - u - pumping[i]!));
   const share = (f: (i: number) => number) => out.map((v, i) => (v === null ? null : Math.round(f(i))));
   const [at, hr, hu] = [share((i) => -620 - 160 * Math.sin(i / 11)), share((i) => 190 * Math.sin(i / 9)), share((i) => -90 + 60 * Math.cos(i / 7))];
   const day = {
@@ -904,7 +904,7 @@ export function power(table: Record<string, Answer>, allowed = true) {
       { entity_id: 109361, kind: 'nuclear', mw: kinds.nuclear, until: null }, { entity_id: 140223, kind: 'coal', mw: kinds.coal, until: null },
       { entity_id: 140226, kind: 'pumped_storage', mw: kinds.pumped_storage.map((v, i) => (v === null ? null : v - pumping[i]!)), until: null },
     ],
-    until: { production: '2026-12-21T20:45:00Z', borders: '2026-12-21T10:45:00Z' },
+    until: { production: '2026-12-21T20:45:00Z', borders: '2026-12-21T16:45:00Z' },
   };
   const hour = (f: (h: number) => number) => Array.from({ length: 24 }, (_, h) => Math.round(f(h)));
   const [north, south] = [hour((h) => -420 - 160 * Math.sin(h / 4)), hour((h) => -330 + 420 * Math.sin(h / 5))];

@@ -1,7 +1,7 @@
 {
   "lead": "Od kod v enem dnevu pride elektrika, koliko je Slovenija porabi in koliko je teče čez meje. Predvajajte dan ali premaknite čas.",
   "closed": "Ta stran je za tiste, ki so dobili dostop do podatkov ELES in ENTSO-E.",
-  "mw": "{{v}} MW",
+  "mw": "{{v}} MW",
   "country": { "AT": "Avstrija", "HU": "Madžarska", "HR": "Hrvaška", "IT": "Italija" },
   "out": "iz Slovenije",
   "in": "v Slovenijo",
@@ -12,8 +12,8 @@
   "before": "Dan prej",
   "after": "Naslednji dan",
   "time": "Čas v dnevu",
-  "imports": "Slovenija uvaža {{v}} MW",
-  "exports": "Slovenija izvaža {{v}} MW",
+  "imports": "Slovenija uvaža {{v}} MW",
+  "exports": "Slovenija izvaža {{v}} MW",
   "even": "Uvoz in izvoz sta izravnana",
   "unknown": "Za ta čas ni podatka",
   "how": {

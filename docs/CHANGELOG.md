@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A dashboard of the electricity: plants, grid and borders, D-176 (code)
+
+- `/dashboards/power-grid`, for people with access to ELES and ENTSO-E, marked as a draft: a dark map with the grid, the plants that have values of their own, and light over the borders in the true direction; one day to play, with production by kind and use below.
+- A second part shows the flows that ELES measured on lines in 2015 and 2016. A direction stands only on the lines to Austria and Croatia, where it could be proved.
+- The API: `/api/v1/power-grid/day` and `/api/v1/power-grid/lines`.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`. No migration.
+
 ## 2026-12-23: A dashboard of the burja at Podnanos, D-150 (code)
 
 - `/dashboards/burja`, public, marked as a draft: the valley under Nanos moved by the wind measured every ten minutes since 2015; a storm to play, with a gauge and its course; this storm among all others; how hard the wind pushes a person, an umbrella and the side of a lorry (calculated); storms by month.

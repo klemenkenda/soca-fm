@@ -2352,6 +2352,33 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 
 **Not shown.** Whether a road was closed, and any forecast.
 
+## D-176: The electricity of a day on a map; direction on old line flows only where it is proved (2026-12-23)
+
+**Context.** The owner wants an animated dashboard of the grid with the power of the plants, and the flow of power if we have it. We hold production and use by the quarter of an hour (ELES), the flow over each border and the output of some units (ENTSO-E), the lines and plants (D-172), and hourly flows on 27 series of lines from ELES, but only from 1 January 2015 to 16 January 2017.
+
+**Decision.**
+
+- **`restricted`, both the page and the values.** Neither ELES nor ENTSO-E allows us to show the values to everybody. The two answers under `/api/v1/power-grid` give each caller only the parts of the sources they have a grant for; who has none gets `allowed: false` and no number.
+- **Light moves only over the borders, and stands for the whole border.** No light runs along a line: the register has many lines only in pieces, and the present flow on them is not known to us. A line without a measurement glows evenly, and the key says so.
+- **A plant has a disc only if it has values of its own:** Krško, Šoštanj (units 5 and 6), Brestanica (gas units 4 and 5) and Avče. The others are dashed rings; their power is only in the sums by kind.
+- **The exchange is measured where all four borders have a value, else calculated** as production minus use and pumping, and the page says which. Over 60 days up to 21 December 2026 (5,654 quarters of an hour) the two differed by less than 1 MW in the middle case and by 4 MW at the 95th percentile. Without pumping in the sum the 95th percentile is 169 MW.
+- **Every part says until when it is known.** The day that opens is yesterday, the newest whole one.
+- **The old flows are a part of their own**, with their date beside the picture. Values above 3,000 MW are left out as errors of the source (the store has some near -5,000,000).
+
+**The direction of the old flows.** ELES does not document the sign. We set the lines that cross a border against ENTSO-E's flow over that border in the same hours, by least squares:
+
+| Border | Hours | Lines | Factor of each line | Median error of the fit |
+|---|---|---|---|---|
+| Austria | 17,907 | 3 | 0.97 to 0.99 | 7.8 MW |
+| Croatia | 17,848 | 8 | 0.95 to 1.04 | 1.0 MW |
+| Italy | 9,372 | 2 | 0.66 and 1.96 | 246 MW |
+
+- For Austria and Croatia plus is out of Slovenia. In each half of the period the factors lie between 0.91 and 1.08. The plain sum of the three lines to Austria differs from the border flow by 7.5 MW on average, at a mean size of 489 MW (correlation 0.995); shifted by an hour it falls to 0.954.
+- The order of the names is no guide: Obersielach-Podlog and Tumbri-Krško are plus towards the first name, Maribor-Kainachtal towards the second.
+- For Italy it is not proved: ENTSO-E has values for about half of the hours only, and they do not fit. For the lines within Slovenia it is not proved either: the balance at Divača, Beričevo, Maribor, Podlog and Krško gives no clean factors. On these the page shows thickness only, and the API gives no sign.
+
+**Not shown.** The present flow on any line, and any flow that we calculated for a line.
+
 ## D-155: Natural radiation on a dashboard one can play with, for people with access only (2026-12-23)
 
 **Context.** The owner wants the effects of D-154 to be seen and tried out: rain, snow, still nights and height, with a what-if. The network behind `radioaktivnost` states no licence, so its values may not be shown to everybody.
