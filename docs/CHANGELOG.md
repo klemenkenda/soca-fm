@@ -9,6 +9,7 @@ Times are local (CET) unless marked UTC.
 - New source `gurs_etn`: monthly from 2008, from GURS's register of property sales. Only counts and medians from at least 5 sales; no single deals. A month appears about four months after its end.
 - New: `GET /api/v1/property`, for each municipality the median prices and the number of sales of every whole calendar year.
 - To deploy: pull, `registry sync`, restart the jobs. The new job `gurs_etn` fetches the files of 2007 to 2026 at its first run, about 60 MB, then two files a month. `jobs restart api`, web build. No migration.
+
 ## 2026-12-23: A dashboard of Kostanjevica na Krki, D-157 (code)
 
 - "Kostanjevica na Krki, the town on an island": the island drawn from our own data, and beside it a staff with the level of the Krka at Podbočje: now, on any day since 1947, or as the visitor asks. Below: the ten highest floods since 1959, the months of high water, and the forecast.
