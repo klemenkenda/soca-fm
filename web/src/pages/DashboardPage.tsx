@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { TabName } from '../components/TabName';
 import { useDashboard, useQuantities, type DashboardChange } from '../api/queries';
 import { Answer } from '../components/states';
 import css from '../dashboard/dashboard.module.css';
@@ -89,6 +90,7 @@ function One({ slug }: { slug: string }) {
         const usesPeriod = Object.values(d.spec.widgets).some((w) => w.type === 'timeseries' && !w.period);
         return (
           <>
+            <TabName name={d.title} />
             <p className={page.crumbs}>
               <Link to="/dashboards">{t('dashboard.title')}</Link>
             </p>

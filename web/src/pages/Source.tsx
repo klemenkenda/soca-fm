@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
+import { TabName } from '../components/TabName';
 import { downloadUrl, useCatalogue, useMe, useQuantities, useSeriesList, useSource } from '../api/queries';
 import { Coverage } from '../components/catalogue/Coverage';
 import { colourOf, familyOf } from '../components/catalogue/fields';
@@ -34,6 +35,7 @@ export function Source() {
       <Answer query={source}>
         {(data) => (
           <>
+            <TabName name={data.title} />
             <h1>{data.title}</h1>
             <dl className={css.facts}>
               <dt>{t('source.publisher')}</dt>

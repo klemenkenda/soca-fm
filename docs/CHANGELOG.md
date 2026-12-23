@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The tab of the browser carries the name of the page (code)
+
+- It said "SOCA-DT" on every page. Now for instance "Burja v Podnanosu · SOCA-DT", also for places, series, sources, models and scenarios, in the language of the reader.
+- To deploy: pull, `python scripts/web_deploy.py`. No restart.
+
 ## 2026-12-23: Drinking water and building permits on the pages (code)
 
 - Names of water supply areas that the register writes in capitals only are written as Slovenian writes the names of settlements ("Brezje pri Trebelnem"): 808 of 972. `registry/names.py`.

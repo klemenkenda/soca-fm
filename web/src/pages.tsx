@@ -50,6 +50,8 @@ export interface Page {
   path: string;
   /** Key of the name in the locale files. A page without one is reached from another, not from the navigation. */
   label?: string;
+  /** Key of the name on the browser's tab, where there is no label. A page without either names itself (`TabName`). */
+  tab?: string;
   /** The least role that may open it; without one it is public. */
   least?: Role;
   /** The icon beside the name in the navigation (`shell/icons.tsx`). */
@@ -98,6 +100,7 @@ export const PAGES: Page[] = [
   },
   {
     path: 'scenarios/new',
+    tab: 'scenario.new',
     least: 'viewer',
     element: (
       <Suspense fallback={<Loading />}>
@@ -107,6 +110,7 @@ export const PAGES: Page[] = [
   },
   {
     path: 'scenarios/compare',
+    tab: 'scenario.compareTitle',
     least: 'viewer',
     element: (
       <Suspense fallback={<Loading />}>
@@ -134,15 +138,16 @@ export const PAGES: Page[] = [
   },
   { path: 'board', label: 'nav.board', icon: 'board', bare: true, element: <Board /> },
   { path: 'situation', label: 'nav.live', icon: 'live', element: <SituationPage /> },
-  { path: 'licences', element: <Licences /> },
+  { path: 'licences', tab: 'licences.title', element: <Licences /> },
   { path: 'catalogue', label: 'nav.catalogue', least: 'viewer', icon: 'catalogue', element: <Catalogue /> },
   { path: 'catalogue/sources/:name', least: 'viewer', element: <Source /> },
   { path: 'series/:id', element: <SeriesPage /> },
   { path: 'entities/:id', element: <EntityPage /> },
   // these two are reached from the person's menu (`shell/Shell.tsx`)
-  { path: 'account', least: 'viewer', element: <AccountPage /> },
+  { path: 'account', tab: 'account.title', least: 'viewer', element: <AccountPage /> },
   {
     path: 'people',
+    tab: 'people.title',
     least: 'admin',
     element: (
       <Suspense fallback={<Loading />}>
@@ -151,11 +156,11 @@ export const PAGES: Page[] = [
     ),
   },
   { path: 'ops', label: 'nav.ops', least: 'operator', icon: 'ops', element: <StatusPage /> },
-  { path: 'ops/machines', least: 'operator', element: <OpsOverview /> },
-  { path: 'ops/live', least: 'operator', element: <OpsLive /> },
-  { path: 'ops/history', least: 'operator', element: <OpsHistory /> },
-  { path: 'ops/processes', least: 'operator', element: <OpsProcesses /> },
-  { path: 'ops/jobs', least: 'operator', element: <OpsJobs /> },
-  { path: 'ops/loader', least: 'operator', element: <OpsLoader /> },
-  { path: 'ops/data', least: 'operator', element: <OpsFlow /> },
+  { path: 'ops/machines', tab: 'nav.ops', least: 'operator', element: <OpsOverview /> },
+  { path: 'ops/live', tab: 'nav.ops', least: 'operator', element: <OpsLive /> },
+  { path: 'ops/history', tab: 'nav.ops', least: 'operator', element: <OpsHistory /> },
+  { path: 'ops/processes', tab: 'nav.ops', least: 'operator', element: <OpsProcesses /> },
+  { path: 'ops/jobs', tab: 'nav.ops', least: 'operator', element: <OpsJobs /> },
+  { path: 'ops/loader', tab: 'nav.ops', least: 'operator', element: <OpsLoader /> },
+  { path: 'ops/data', tab: 'nav.ops', least: 'operator', element: <OpsFlow /> },
 ];

@@ -34,6 +34,22 @@ test('the situation: a station opens its chart, with the thresholds', async ({ p
   expect(api.unexpected).toEqual([]);
 });
 
+test('the tab of the browser carries the name of the page', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers(ANALYST)), 'burja'));
+  await page.goto('/map');
+  await expect(page).toHaveTitle('Map · SOCA-DT');
+  await page.goto('/dashboards');
+  await expect(page).toHaveTitle('Dashboards · SOCA-DT');
+  await page.goto('/dashboards/burja');
+  await expect(page).toHaveTitle(/^.+ · SOCA-DT$/);
+  const own = await page.title();
+  expect(own).not.toBe('Dashboards · SOCA-DT');
+  await expect(page.locator('h1')).toContainText(own.replace(' · SOCA-DT', ''));
+  // back in the application, without a new page: the name goes along
+  await page.getByRole('main').getByRole('link', { name: 'Dashboards' }).click();
+  await expect(page).toHaveTitle('Dashboards · SOCA-DT');
+});
+
 test('a page open during an update of the site loads itself again', async ({ page }) => {
   await serveApi(page, answers());
   let asked = 0;
