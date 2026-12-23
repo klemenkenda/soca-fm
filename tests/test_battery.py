@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 pytest.importorskip("fastapi")
+pytest.importorskip("highspy")
 from fastapi.testclient import TestClient
 from test_api import V1, ok, twin  # noqa: F401  (fixtures)
 
