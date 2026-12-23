@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { apart } from './remarks';
+import { apart, sampled, samplesOnly } from './remarks';
 
 test('a limit is taken out of the curve and kept beside it', () => {
   const { measured, limits } = apart({ value: [1, 2, null, 100, 4], remarks: { below_detection: [1, 2], above_range: [3] } });
@@ -14,4 +14,14 @@ test('without remarks the curve is the very same', () => {
   const value = [1, null, 3];
   expect(apart({ value }).measured).toBe(value);
   expect(apart({ value }).limits).toBeUndefined();
+});
+
+test('samples taken now and then are told as such, yearly counts and live values are not', () => {
+  expect(sampled({ source: 'river_quality', statistic: 'instant' })).toBe(true);
+  expect(sampled({ source: 'drinking_water', statistic: 'max' })).toBe(true);
+  expect(sampled({ source: 'drinking_water', statistic: 'sum' })).toBe(false);
+  expect(sampled({ source: 'arso_hydro', statistic: 'instant' })).toBe(false);
+  expect(samplesOnly([{ source: 'river_quality' }])).toBe(true);
+  expect(samplesOnly([{ source: 'river_quality' }, { source: 'arso_hydro' }])).toBe(false);
+  expect(samplesOnly([])).toBe(false);
 });

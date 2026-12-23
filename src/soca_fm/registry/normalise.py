@@ -680,6 +680,8 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
             name = m.get("region_name") or r
             return Place("municipality", "obcina", r.split(":", 1)[1], name, nameless=True), problem
         return country("SI"), problem
+    if source == "river_quality" and m.get("site"):
+        return at("monitoring_station", "eea_water", m["site"], kind="water_quality", water_body=m.get("river"))
     if source == "drinking_water":
         r = str(m.get("region") or "")
         if r.startswith("supply_area:"):  # not public: how the water of a few houses is, by the name of the place
