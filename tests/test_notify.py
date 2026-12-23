@@ -217,3 +217,148 @@ def test_render_without_a_place_or_a_value():
     assert subject == "[SOCA-DT] ALARM: arso_live: no new data in 1 of 3 feeds"
     assert "Začetek: 19. 12. 2026 10:40" in body and body.rstrip().endswith("https://example.org/alerts/9")
     assert "Poskusno" not in body  # only hazards carry the word of test operation
+
+
+# ------------------------------------------------------------------ the assistant's assessment (D-203)
+ANSWER = {
+    "what": {"en": "Sensors are silent.", "sl": "Senzorji molčijo."}, "cause": None, "sure": "unknown", "urgency": "watch",
+    "passes": "yes", "next": {"en": "Wait an hour.", "sl": "Počakajte eno uro."}, "command": None,
+}  # fmt: skip
+
+
+@pytest.fixture
+def assisted(store, monkeypatch):
+    """The assistant is on, and nobody works: the tests answer themselves. A silent sensor, and who hears of it."""
+    from soca_fm.jobs import report
+
+    for k, v in {"ON": "1", "MODEL": "some/model"}.items():
+        monkeypatch.setenv(f"SOCA_FM_ASSIST_{k}", v)
+    monkeypatch.setenv("SOCA_FM_OPENROUTER_KEY", "sk-invented")
+    monkeypatch.setattr(report, "machines", lambda: [])
+    c = store.conn
+    notify.subscribe(c, "team@example.org", classes=("data", "hazard"), team=True)
+    notify.subscribe(c, "english@example.org", classes=("data",), team=True, lang="en")
+    notify.subscribe(c, "outside@example.org", classes=("data",))
+    notify.subscribe(c, "https://hook.example", "webhook", classes=("data",), team=True)
+    out = Outbox()
+    monkeypatch.setattr(notify, "deliver", out)
+    monkeypatch.setattr(notify.handle, "__defaults__", (out, "", None))
+    return store, out
+
+
+def silent(store, key, rule="stale", tell=True):
+    store.series(key, "arso_live", "air_temperature")
+    alert = store.conn.execute(
+        "INSERT INTO alert (rule_id, class, level, series_id, entity_id, subject, opened_at, title) "
+        "SELECT r.rule_id, r.class, 'warning', s.series_id, s.entity_id, 'series:' || s.series_id, now(), 'Silent ' || s.key "
+        "FROM rule r, series s WHERE r.code = %s AND s.key = %s RETURNING alert_id",
+        [rule, key],
+    ).fetchone()[0]
+    if tell:
+        jobs.enqueue(notify.QUEUE, "alert_opened", {"alert_id": alert, "what": "opened"}, conn=store.conn)
+    return alert
+
+
+def answer(store, **changes):
+    row = {"state": "done", "answer": json.dumps(ANSWER), "error": None, **changes}
+    store.conn.execute(
+        "UPDATE assessment SET state = %s, answer = %s, error = %s, made_at = now()",
+        [row["state"], row["answer"], row["error"]],
+    )
+
+
+def asked(store):
+    return store.conn.execute("SELECT count(*), bool_and(for_mail) FROM assessment").fetchone()
+
+
+def test_the_mail_to_the_team_carries_the_assessment(assisted):
+    store, out = assisted
+    silent(store, "t:1")
+    waiting: list = []
+    assert notify._queue(store.conn, "w", waiting) == 1 and len(waiting) == 1 and not out.sent
+    assert notify._queue(store.conn, "w", waiting) == 0 and not out.sent  # still no answer
+    answer(store)
+    notify._queue(store.conn, "w", waiting)
+    body = {to: text for to, _, text, _ in out.sent}
+    assert len(out.sent) == 4 and not waiting and asked(store) == (1, True)
+    assert "Senzorji molčijo." in body["team@example.org"] and "Počakajte eno uro." in body["team@example.org"]
+    assert "Wait an hour." in body["english@example.org"] and "stale: arso_live (1)" in body["english@example.org"]
+    for other in ("outside@example.org", "https://hook.example"):  # the assessment is for the team, in mails
+        assert "pomočnik" not in body[other] and "assistant" not in body[other]
+    assert store.conn.execute("SELECT status FROM job").fetchall() == [("done",)]
+
+
+def test_a_storm_is_one_question_and_holds_nobody_up(assisted):
+    store, out = assisted
+    for n in range(4):
+        silent(store, f"t:{n}")
+    raise_one(store, "rad:1", minute=0)  # a hazard comes after them
+    waiting: list = []
+    notify._queue(store.conn, "w", waiting)
+    assert asked(store)[0] == 1 and len(waiting) == 4
+    assert [s for _, s, *_ in out.sent if "Station rad:1" in s]  # it did not wait for the others
+    silent(store, "t:late")
+    answer(store)
+    notify._queue(store.conn, "w", waiting)
+    assert not waiting and asked(store)[0] == 1
+    team = [body for to, _, body, _ in out.sent if to == "team@example.org" and "Senzorji molčijo." in body]
+    assert len(team) == 5 and all("arso_live (4)" in body for body in team)
+
+
+def test_a_message_goes_without_an_assessment_when_none_comes(assisted, monkeypatch):
+    store, out = assisted
+    monkeypatch.setattr(notify, "ASSESS_S", 0.0)
+    silent(store, "t:1")
+    notify._queue(store.conn, "w", waiting := [])
+    assert (
+        not waiting and "odgovora ni bilo pravočasno" in dict((to, b) for to, _, b, _ in out.sent)["team@example.org"]
+    )
+    # a limit that is reached is said, and not asked again for the next alert of the storm
+    answer(store, state="failed", answer=None, error="limit_day")
+    silent(store, "t:2")
+    notify._queue(store.conn, "w", waiting)
+    assert "dosežena je meja stroškov" in [b for to, _, b, _ in out.sent if to == "team@example.org"][-1]
+    assert asked(store)[0] == 1
+
+
+@pytest.mark.parametrize("broken", ["begin", "ready", "text"])
+def test_whatever_breaks_in_the_assistant_the_message_goes(assisted, monkeypatch, broken):
+    store, out = assisted
+
+    def fail(*_):
+        raise ValueError("odd")
+
+    monkeypatch.setattr(notify.message, broken, fail)
+    monkeypatch.setattr(notify, "ASSESS_S", 0.0)
+    silent(store, "t:1")
+    notify._queue(store.conn, "w", waiting := [])
+    assert len(out.sent) == 4 and not waiting and all("omočnik" not in b for _, _, b, _ in out.sent)
+
+
+def test_nobody_is_asked_for_nothing(assisted, monkeypatch):
+    store, out = assisted
+    raise_one(store, "rad:1")  # a hazard
+    notify._queue(store.conn, "w", waiting := [])
+    alert = silent(store, "t:1", tell=False)
+    jobs.enqueue(notify.QUEUE, "alert_closed", {"alert_id": alert, "what": "closed"}, conn=store.conn)
+    notify._queue(store.conn, "w", waiting)
+    assert asked(store)[0] == 0 and not waiting and out.sent
+    monkeypatch.setenv("SOCA_FM_ASSIST_ON", "")  # off: no question, no word of it
+    silent(store, "t:2")
+    notify._queue(store.conn, "w", waiting)
+    assert asked(store)[0] == 0 and not waiting and all("omočnik" not in b for _, _, b, _ in out.sent)
+
+
+def test_an_alert_of_the_scheduler_uses_the_answer_its_mail_had(assisted, monkeypatch):
+    from soca_fm.assist import ask, message
+    from soca_fm.config import get_settings
+    from soca_fm.jobs import report
+
+    store, _ = assisted
+    role = get_settings().role
+    p = {"key": "stale:arso_live", "job": "arso_live", "level": "critical", "title": "t", "text": "x", "since": 1.0}
+    monkeypatch.setattr(report, "machines", lambda: [{"role": role, "here": True, "alerts": [p], "jobs": {}}])
+    first = ask.request(store.conn, "problem", role, "stale:arso_live", None, for_mail=True)
+    alert = {"alert_id": 1, "class": "system", "subject": "scheduler:stale:arso_live"}
+    assert message.begin(store.conn, alert) == first and asked(store)[0] == 1
+    assert message.begin(store.conn, {**alert, "subject": "scheduler:stale:gone"}) is None
