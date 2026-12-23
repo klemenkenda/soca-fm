@@ -87,6 +87,12 @@
     "asOf": "{{time}} ({{age}})",
     "of": "od {{total}}"
   },
+  "power": {
+    "view": {
+      "day": "En dan elektrike",
+      "archive": "2015–2016: izmerjeni pretoki na daljnovodih"
+    }
+  },
   "burja": {
     "view": {
       "scene": "Vihar pod Nanosom",
@@ -2075,6 +2081,7 @@
       "snow": "Sneg na Kredarici",
       "river_bed": "Mura, ki se poglablja",
       "buoy": "Boja Vida",
+      "power_grid": "Elektrika v omrežju",
       "burja": "Burja v Podnanosu",
       "radiation": "Naravno sevanje"
     },

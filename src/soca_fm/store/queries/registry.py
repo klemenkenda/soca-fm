@@ -671,6 +671,28 @@ def series_of_keys(conn: Conn, access: Access, keys: Sequence[str]) -> dict[str,
     return {r["key"]: r for r in found}
 
 
+def entities_of_codes(conn: Conn, access: Access, scheme: str, codes: Sequence[str]) -> dict[str, int]:
+    """The entities the caller sees that have one of these codes: {code: entity_id}."""
+    found = _rows(
+        conn,
+        f"""SELECT x.code, x.entity_id FROM entity_xref x JOIN entity e USING (entity_id)
+             WHERE x.scheme = %s AND x.code = ANY(%s) AND {access.clause("e.access_class")}""",
+        [scheme, list(codes)],
+    )
+    return {r["code"]: r["entity_id"] for r in found}
+
+
+def line_entities(conn: Conn, access: Access, ids: Sequence[int]) -> set[int]:
+    """Of these entities, the power lines the caller sees."""
+    found = _rows(
+        conn,
+        f"""SELECT e.entity_id FROM entity e WHERE e.entity_id = ANY(%s) AND e.type = 'power_line'
+               AND {access.clause("e.access_class")}""",
+        [list(ids)],
+    )
+    return {r["entity_id"] for r in found}
+
+
 def network_stations(
     conn: Conn,
     access: Access,

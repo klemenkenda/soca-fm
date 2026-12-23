@@ -21,6 +21,7 @@ export function tonesOf(spec: DashboardSpec): Map<string, string> {
     const w = spec.widgets[p.id];
     if (!w) continue;
     if (w.type === 'text') tones.set(p.id, 'var(--accent)');
+    else if (w.type === 'power_grid') tones.set(p.id, 'var(--field-energy)');
     else if (w.type === 'burja') tones.set(p.id, 'var(--field-weather)');
     else if (w.type === 'radiation') tones.set(p.id, 'var(--field-radiation)');
     else if (w.type === 'buoy' || w.type === 'lake' || w.type === 'snow' || w.type === 'river_bed') tones.set(p.id, 'var(--field-water)');

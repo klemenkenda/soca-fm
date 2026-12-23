@@ -883,6 +883,45 @@ function lake(table: Record<string, Answer>) {
   };
 }
 
+/** One day of electricity, invented: production until 22:00, borders until 12:00; and one old day of flows on lines. */
+export function power(table: Record<string, Answer>, allowed = true) {
+  const quarter = (f: (h: number) => number, until = 24) => Array.from({ length: 96 }, (_, i) => (i / 4 < until ? Math.round(f(i / 4)) : null));
+  const sun = (h: number) => Math.max(0, Math.sin(((h - 7.5) / 8.5) * Math.PI)) * (h > 7.5 && h < 16 ? 1 : 0);
+  const kinds = {
+    nuclear: quarter(() => 700, 22), coal: quarter((h) => 380 + 90 * Math.sin((h - 6) / 3.5), 22), gas: quarter((h) => 150 + 40 * Math.cos(h / 4), 22),
+    hydro: quarter((h) => 420 + 170 * Math.sin((h - 5) / 3), 22), pumped_storage: quarter((h) => (h > 16.5 && h < 20.5 ? 165 : 0), 22), solar: quarter((h) => 460 * sun(h), 22),
+    oil: quarter(() => 0, 22), wind: quarter(() => 3, 22), biomass: quarter(() => 14, 22), waste: quarter(() => 1, 22), other_renewable: quarter(() => 3, 22), other_nonrenewable: quarter(() => 0, 22),
+  };
+  const use = quarter((h) => 1350 + 480 * Math.sin((h - 5.5) / 3.9) + 170 * Math.exp(-((h - 18) ** 2) / 5), 22);
+  const pumping = quarter((h) => (h > 1 && h < 5 ? 178 : 0), 22);
+  const out = use.map((u, i) => (u === null || i >= 48 ? null : Object.values(kinds).reduce((a, k) => a + (k[i] ?? 0), 0) - u - pumping[i]!));
+  const share = (f: (i: number) => number) => out.map((v, i) => (v === null ? null : Math.round(f(i))));
+  const [at, hr, hu] = [share((i) => -620 - 160 * Math.sin(i / 11)), share((i) => 190 * Math.sin(i / 9)), share((i) => -90 + 60 * Math.cos(i / 7))];
+  const day = {
+    allowed, attribution: [CREDIT], date: '2026-12-21', today: '2026-12-23', first: '2026-12-20T23:00:00Z', step_s: 900, kinds, use, pumping,
+    borders: { AT: at, HU: hu, HR: hr, IT: out.map((v, i) => (v === null ? null : v - at[i]! - hr[i]! - hu[i]!)) },
+    plants: [
+      { entity_id: 109361, kind: 'nuclear', mw: kinds.nuclear, until: null }, { entity_id: 140223, kind: 'coal', mw: kinds.coal, until: null },
+      { entity_id: 140226, kind: 'pumped_storage', mw: kinds.pumped_storage.map((v, i) => (v === null ? null : v - pumping[i]!)), until: null },
+    ],
+    until: { production: '2026-12-21T20:45:00Z', borders: '2026-12-21T10:45:00Z' },
+  };
+  const hour = (f: (h: number) => number) => Array.from({ length: 24 }, (_, h) => Math.round(f(h)));
+  const [north, south] = [hour((h) => -420 - 160 * Math.sin(h / 4)), hour((h) => -330 + 420 * Math.sin(h / 5))];
+  const none = { allowed: false, attribution: [] };
+  table['GET /api/v1/power-grid/day'] = { body: allowed ? day : { ...day, ...none, date: null, today: null, first: null, kinds: {}, use: [], pumping: [], borders: {}, plants: [], until: {} } };
+  table['GET /api/v1/power-grid/lines'] = {
+    body: {
+      allowed, attribution: [CREDIT], first_day: '2015-01-01', last_day: '2017-01-15', first: '2016-01-19T23:00:00Z', step_s: 3600,
+      lines: [
+        { entity_id: 134832, out: 'AT', mw: north }, { entity_id: 134812, out: 'AT', mw: hour((h) => -120 - 40 * Math.cos(h / 3)) }, { entity_id: 134889, out: 'HR', mw: south }, { entity_id: 134837, out: 'HR', mw: hour((h) => 260 + 90 * Math.cos(h / 6)) },
+        { entity_id: 134805, out: null, mw: hour((h) => 480 + 120 * Math.sin(h / 4)) }, { entity_id: 134819, out: null, mw: hour((h) => 610 + 150 * Math.sin(h / 5)) }, { entity_id: 134848, out: null, mw: hour((h) => 720 + 200 * Math.sin(h / 6)) }, { entity_id: 134917, out: null, mw: hour(() => 350) },
+      ],
+      borders: { AT: north, HR: south }, ...(allowed ? {} : { ...none, first: null, lines: [], borders: {} }),
+    },
+  };
+}
+
 /** The burja, invented: three storms, and the course of whichever is asked for. */
 export function burja(table: Record<string, Answer>) {
   const storm = (start: string, hours: number, gust: number) => ({ start, end: new Date(Date.parse(start) + hours * 3_600_000).toISOString(), hours, readings: 12, gust, gust_at: new Date(Date.parse(start) + 3_600_000).toISOString() });
@@ -981,6 +1020,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'buoy-vida') buoy(table);
   if (slug === 'lake-cerknica') lake(table);
   if (slug === 'burja') burja(table);
+  if (slug === 'power-grid') power(table);
   if (slug === 'kredarica') snow(table);
   if (slug === 'mura') mura(table);
   if (slug === 'radioactivity') radiation(table);

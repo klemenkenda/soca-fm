@@ -97,6 +97,7 @@ from .forecasts import (
 )
 from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
 from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
+from .power_grid import PowerDay, PowerLines
 from .radiation import RadiationNights, RadiationRain, RadiationRules, RadiationSnow, RadiationStations
 from .registry import (
     Catalogue,
@@ -262,6 +263,8 @@ __all__ = [
     "OpsMachines",
     "PasswordChange",
     "PasswordLogin",
+    "PowerDay",
+    "PowerLines",
     "Problem",
     "Providers",
     "Quantity",
