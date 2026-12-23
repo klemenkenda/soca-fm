@@ -1,0 +1,53 @@
+{
+  "lead": "Od kod v enem dnevu pride elektrika, koliko je Slovenija porabi in koliko je teče čez meje. Predvajajte dan ali premaknite čas.",
+  "closed": "Ta stran je za tiste, ki so dobili dostop do podatkov ELES in ENTSO-E.",
+  "mw": "{{v}} MW",
+  "country": { "AT": "Avstrija", "HU": "Madžarska", "HR": "Hrvaška", "IT": "Italija" },
+  "out": "iz Slovenije",
+  "in": "v Slovenijo",
+  "none": "brez pretoka",
+  "noValue": "še ni podatka",
+  "krsko": "Krško",
+  "date": "Dan",
+  "before": "Dan prej",
+  "after": "Naslednji dan",
+  "time": "Čas v dnevu",
+  "imports": "Slovenija uvaža {{v}} MW",
+  "exports": "Slovenija izvaža {{v}} MW",
+  "even": "Uvoz in izvoz sta izravnana",
+  "unknown": "Za ta čas ni podatka",
+  "how": {
+    "measured": "izmerjeno na vseh štirih mejah",
+    "calculated": "izračunano: proizvodnja minus poraba in črpanje"
+  },
+  "made": "Proizvodnja",
+  "use": "Poraba",
+  "pumping": "Črpanje v Avčah",
+  "mapLabel": "Zemljevid električnega omrežja ob {{time}}. {{text}}.",
+  "bandTitle": "Proizvodnja po vrstah in poraba, MW",
+  "bordersUntil": "Pretok čez meje je znan do {{time}}, {{day}}. Ti podatki pridejo pozneje kot podatki o proizvodnji.",
+  "noBorders": "Za ta dan še ni podatkov o pretoku čez meje. Pridejo pozneje kot podatki o proizvodnji.",
+  "kind": { "nuclear": "Jedrska", "coal": "Premog", "gas": "Plin", "hydro": "Voda", "pumped": "Črpalna", "solar": "Sonce", "other": "Drugo" },
+  "legend": {
+    "grid": "daljnovod; sveti enakomerno, ker zanj nimamo izmerjenega pretoka",
+    "border": "pretok čez celotno mejo in ne po enem daljnovodu: več MW, hitreje in širše",
+    "plant": "elektrarna: krog je trenutna moč, obroč največja možna",
+    "silent": "elektrarna brez lastnih podatkov",
+    "line": "daljnovod z izmerjenim pretokom: več MW, debelejša črta",
+    "arrow": "smer, samo kjer jo je bilo mogoče dokazati"
+  },
+  "measured": "Izmerjeno:",
+  "sources": "proizvodnja in poraba vsake četrt ure (ELES), meje ter bloki v Šoštanju in Brestanici (ENTSO-E). Poraba je ocena ELES.",
+  "more": "Več o tem",
+  "balance": "Dokler pretok čez meje ni znan, je izmenjava izračunana: proizvodnja minus poraba in črpanje. V 60 dneh jeseni 2026 se je od izmerjenega pretoka polovico časa razlikovala za manj kot 1 MW, v 95 od 100 primerov pa za največ 4 MW.",
+  "grid": "Daljnovodi so iz javnega katastra gospodarske javne infrastrukture. Mnogi so tam le po kosih, zato se po njih na zemljevidu nič ne premika.",
+  "plants": "Lastne podatke imajo samo Krško, Šoštanj (bloka 5 in 6), Brestanica (plinska bloka 4 in 5) in Avče. Ko Avče črpajo, je njihov krog prazen, število pa pod ničlo. Vse druge elektrarne so samo v vsotah po vrstah.",
+  "archive": {
+    "lead": "ELES je dve leti objavljal urni pretok na nekaterih svojih daljnovodih. Izberite dan in poglejte, kateri so prenašali največ.",
+    "map": "Zemljevid izmerjenih pretokov na daljnovodih, {{day}} ob {{time}}",
+    "old": "Izmerjeni pretoki na daljnovodih. Podatki so od leta 2015 do januarja 2017; novejših ni.",
+    "proof": "Kako smo ugotovili smer:",
+    "how": "ELES ne pove, kaj pomeni predznak. Daljnovode proti Avstriji in Hrvaški smo primerjali s pretokom čez mejo v istih 17.900 urah. Vsak daljnovod se ujema z {{n}} do {{m}} % svoje vrednosti, vedno z istim predznakom, daljnovodi proti Avstriji pa se skupaj od pretoka čez mejo v povprečju razlikujejo za 7,5 MW.",
+    "rest": "Za daljnovode proti Italiji in znotraj Slovenije tega ni bilo mogoče pokazati, zato tam govori samo debelina. Vrednosti, ki jih daljnovod ne more prenesti, so izpuščene. Dva sistema istega daljnovoda sta sešteta."
+  }
+}

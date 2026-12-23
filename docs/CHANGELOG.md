@@ -10,7 +10,78 @@ Times are local (CET) unless marked UTC.
 - What newspapers reported of the town stands apart from ARSO's levels, with paper, date and link. There is no map of water in the streets, and the page says why.
 - New sources of data: GURS's register of addresses shows how many addresses it holds; the registry sync counts them once per file.
 - A new kind of widget, `river_town`. No new endpoint. Its code, words and picture load only with it.
-- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`, `jobs restart registry`. No migration.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`; `jobs restart registry` (its first run takes about 15 s longer, as it counts the addresses). No migration.
+
+## 2026-12-23: The rain that DWD's ICON-EU forecasts is kept from now on, D-178 (code)
+
+- New source `icon_eu`, public, no key: the run of 00 UTC, 6 to 102 hours in steps of 6, for 1,741 cells of the model's own grid around Slovenia. About 10 MB a day come, 0.1 MB is kept.
+- Files only (`raw/icon_eu/files/`), nothing in the database, no page and no forecast changes.
+- DWD keeps a run for about a day. The job looks every hour from 03 UTC on and fails from 06 UTC on while the run is not whole, so that somebody can still mend it.
+- To deploy: pull (the supervisor starts the new job `icon_eu` by itself), `jobs status` after a few minutes: `raw/icon_eu/files/` holds `cells.parquet` and `run_<today>00.parquet`. If it says that CCSDS packing is not supported, eccodes has to be renewed. Then `jobs restart registry`, `jobs restart api`. No migration, no web build.
+
+## 2026-12-23: All three in one deployment: hot spots, respiratory viruses, the repair of ENTSO-E (code)
+
+- The supervisor starts itself again after the pull and would start three new jobs at once: `firms`, `firms_history` and `erviss`. So they are paused before it.
+- 1. `jobs pause firms firms_history erviss` (`entsoe_hourly` is paused already). 2. pull. 3. `jobs restart loader`.
+- 4. `python -m soca_fm.ingest firms history` (22 small files), and when it is loaded, `jobs resume firms firms_history`.
+- 5. `jobs resume erviss`; after its first load `jobs restart registry`.
+- 6. `python -m soca_fm.ingest entsoe hourly` (about four minutes), a look at the newest quarter that the first run had stored, then `jobs resume entsoe_hourly`.
+- 7. `jobs restart api`, then `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync` (for the page of D-176; these three bring no dashboard). No migration.
+
+## 2026-12-23: Hot spots that satellites see, live and since 2012, D-169 (code)
+
+- New source `firms` (NASA), public, no key: "Toplotna točka s satelita". Two satellites, a few passes a day, two to three hours late; history of 14 years. It is no report of a fire, and says so.
+- The cement works at Anhovo, the steelworks at Jesenice and nine places where the sun probably shines off a roof have a type of their own, "Znan vir toplote s satelita". They are 78 % of all points and are not drawn on the map.
+- A layer on the map, off until chosen.
+- To deploy: see "All three in one deployment" above.
+
+## 2026-12-23: Flu and respiratory viruses week by week, from ECDC, D-171 (code)
+
+- New source `erviss`, public: flu-like illness and acute respiratory infection by age, and influenza, RSV and SARS-CoV-2 in tested samples, for Slovenia since June 2022. 29 series, about 6,400 values.
+- Once a day two headers are asked for; the files (0.7 MB) come only when a new week is out.
+- To deploy: see "All three in one deployment" above.
+
+## 2026-12-23: The newest quarter of ENTSO-E is not taken for whole, D-177 (code)
+
+- The first run kept an unfinished newest quarter, a load of 0, and never asked for it again. The job was paused.
+- Of load and generation the newest quarter is now kept only when a later one has come, and a quarter of generation only when all kinds have it. A kind more than three hours behind is not waited for.
+- The last 24 hours are asked for again at every run, and a later answer wins. ENTSO-E also sends single quarters of a border flow as a false 0, and had not corrected them hours later: a short 0 in both directions between large flows is therefore marked `suspect`. The first run starts 24 hours before the last stored value, so it puts that quarter right however long the job was paused; if the daily run has that day by then, its value counts.
+- A run takes about four minutes (244 s measured), not one: ENTSO-E answers most requests in 11 to 23 s, the outages of the lines in 58 s. The job counts as stuck after 45 minutes.
+- To deploy: see "All three in one deployment" above.
+
+## 2026-12-23: The electricity page builds on Windows (code)
+
+- `Map.tsx` and `map.ts` in the same folder are one module on Windows, so the build on sentinel stopped; the first is now `PowerMap.tsx`. A test now refuses two files whose names differ only in upper and lower case.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration.
+
+## 2026-12-23: A dashboard of the electricity: plants, grid and borders, D-176 (code)
+
+- `/dashboards/power-grid`, for people with access to ELES and ENTSO-E, marked as a draft: a dark map with the grid, the plants that have values of their own, and light over the borders in the true direction; one day to play, with production by kind and use below.
+- A second part shows the flows that ELES measured on lines in 2015 and 2016. A direction stands only on the lines to Austria and Croatia, where it could be proved.
+- The API: `/api/v1/power-grid/day` and `/api/v1/power-grid/lines`.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`. No migration.
+
+## 2026-12-23: ENTSO-E every hour, D-177 (code)
+
+- A new job `entsoe_hourly` brings today: load, generation by kind, the flows over the four borders and what is out of service. It asks for what is newer than what we hold. The daily job `entsoe` stays as it is and brings the corrections.
+- An outage that is still going on ends when ENTSO-E announces it, no longer with yesterday.
+- Not tried against ENTSO-E before the deployment (the token is only on the server): look at the first run.
+- To deploy: pull, `jobs restart loader` (it reads the new outage tables), `python -m soca_fm.ingest entsoe hourly` once and a look at it, then `jobs reload` (a new job). No migration, no web build.
+
+## 2026-12-23: The list of new sources is in the reader's language (code)
+
+- `GET /arrivals` kept one answer for both languages, so for up to five minutes everybody with the same rights read it in the language of whoever asked first.
+- To deploy: pull, `jobs restart api`. No migration, no web build.
+
+## 2026-12-23: The series of a power plant are on its page, D-175 (code)
+
+- Production and outages of single units from ENTSO-E are now at Šoštanj, Avče, Brestanica, TE-TOL and Krško instead of at Slovenia, with the unit's name (23 of 24 series). One unit without a name (28W-G-000000061Q) stays at Slovenia.
+- ENTSO-E's megawatts are no longer "electricity market value": generation, load and installed capacity have their own quantities, and the prices of balancing energy are prices. The keys stay.
+- The page and the drawer of a plant say when there are no measurements of its production, and lead to the production of its kind in all Slovenia (sun, wind, run-of-river hydro). "Power" is now "Installed power". The flow at the plants on the Drava is called river flow.
+- The update of the registry no longer takes away the power that OpenStreetMap gave to the plants on the Drava (D-166): ten of the 26 had lost it within hours. Their power comes back with `infra plants --again`.
+- The production of units reaches as far as ENTSO-E has published it: on 22 December it had nothing yet for the 19th to the 21st. The daily run asks again.
+- Eight impossible hours in ELES's archive of line flows (2015 to 2017) are flagged `invalid` and so hidden: seven near -5,000,000 MW on Beričevo-Podlog, Maribor-Krško and Maribor-Podlog (400 kV), one of 166,720 MW on Beričevo-Kleče (220 kV). The other 23 of the 27 series have none. The values stay.
+- To deploy: pull; `jobs restart loader`; `jobs restart forecast`; `python -m soca_fm.infra plants --again` (says `power_passed_on`: 10), then `python -m soca_fm.registry sync --source entsoe --source eles --source plants_live`, and 26 of the 32 large plants must still have a power; `python -c "from soca_fm.ingest import eles; print(eles.flag_lines())"` (says 8; the loader takes the two files by itself); when they are loaded, `python -m soca_fm.store.maintenance aggregates --from-day 2016-05-28 --to-day 2016-05-30` and the same with `--from-day 2016-12-25 --to-day 2017-01-15`; `jobs restart api`; `python scripts/web_deploy.py`. No migration.
 
 ## 2026-12-23: A dashboard of the sources in the order they came, D-174 (code)
 
@@ -54,6 +125,11 @@ Times are local (CET) unless marked UTC.
 - A new kind of widget, `river_bed`. No new endpoint: it reads `/series/days`. Its code, words and picture load only with it.
 - The dashboard "Rain, snow and natural radiation" is confirmed: it is no longer marked as a draft. It stays for those who may see its source.
 - To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync` (it brings the Mura and the confirmed radioactivity; nobody had edited that one, so no `--force`). No migration.
+
+## 2026-12-23: Wells read once a day are no longer counted as late, D-168 (code)
+
+- "Series that deliver" and "Silent the longest" wait 36 hours for the wells that report once a day, as the alerts do. Late series of `arso_live` on 23 December: 17 instead of 65.
+- To deploy: pull, `jobs restart api`. No migration, no web build.
 
 ## 2026-12-23: The power of the large power plants, D-166 (code)
 

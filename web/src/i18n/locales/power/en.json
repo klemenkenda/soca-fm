@@ -1,0 +1,53 @@
+{
+  "lead": "Where the electricity comes from on one day, how much Slovenia uses, and what crosses its borders. Play the day or move the time.",
+  "closed": "This page is for people who have been given access to the data of ELES and ENTSO-E.",
+  "mw": "{{v}} MW",
+  "country": { "AT": "Austria", "HU": "Hungary", "HR": "Croatia", "IT": "Italy" },
+  "out": "out of Slovenia",
+  "in": "into Slovenia",
+  "none": "no flow",
+  "noValue": "no value yet",
+  "krsko": "Krško",
+  "date": "Day",
+  "before": "The day before",
+  "after": "The next day",
+  "time": "Time of the day",
+  "imports": "Slovenia imports {{v}} MW",
+  "exports": "Slovenia exports {{v}} MW",
+  "even": "Imports and exports are even",
+  "unknown": "No value for this time",
+  "how": {
+    "measured": "measured on all four borders",
+    "calculated": "calculated: production minus use and pumping"
+  },
+  "made": "Production",
+  "use": "Use",
+  "pumping": "Pumping at Avče",
+  "mapLabel": "Map of the electricity grid at {{time}}. {{text}}.",
+  "bandTitle": "Production by kind and use, MW",
+  "bordersUntil": "The flow over the borders is known until {{time}} on {{day}}. The values come later than those of production.",
+  "noBorders": "There is no flow over the borders for this day yet. The values come later than those of production.",
+  "kind": { "nuclear": "Nuclear", "coal": "Coal", "gas": "Gas", "hydro": "Hydro", "pumped": "Pumped storage", "solar": "Solar", "other": "Other" },
+  "legend": {
+    "grid": "a line of the grid; it glows evenly, as its flow is not measured for us",
+    "border": "flow over the whole border, not over one line: faster and wider with more MW",
+    "plant": "a plant: the disc is its power now, the ring the most it can give",
+    "silent": "a plant without values of its own",
+    "line": "a line with measured flow: thicker with more MW",
+    "arrow": "direction, only where it could be proved"
+  },
+  "measured": "Measured:",
+  "sources": "production and use every quarter of an hour by ELES, the borders and the units of Šoštanj and Brestanica by ENTSO-E. Use is an estimate of ELES.",
+  "more": "More about this",
+  "balance": "Until the borders are known, the exchange is calculated: production minus use and pumping. Over 60 days in autumn 2026 it differed from the measured flow by less than 1 MW half of the time and by up to 4 MW in 95 of 100 cases.",
+  "grid": "The lines are from the public register of infrastructure. Many are there only in pieces, so nothing on the map moves along them.",
+  "plants": "Values of its own has only Krško, Šoštanj (units 5 and 6), Brestanica (gas units 4 and 5) and Avče. While Avče pumps, its disc is empty and the number is below zero. All other plants are only in the sums by kind.",
+  "archive": {
+    "lead": "For two years ELES published the hourly flow on some of its lines. Choose a day and see which lines carried the most.",
+    "map": "Map of measured flows on lines on {{day}} at {{time}}",
+    "old": "Measured flows on lines. These data are from 2015 to January 2017; there are no newer ones.",
+    "proof": "How the direction was found:",
+    "how": "ELES does not say what the sign of its values means. We compared the lines to Austria and Croatia with the flow over the border in the same 17,900 hours. Each line enters with {{n}} to {{m}} % of its value, always with the same sign, and the lines to Austria together miss the border flow by 7.5 MW on average.",
+    "rest": "For the lines to Italy and within Slovenia this could not be shown, so only the thickness speaks there. Values that a line cannot carry were left out. Two circuits of the same line are added."
+  }
+}

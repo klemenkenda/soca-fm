@@ -296,7 +296,7 @@ eles_slovenija,consumption_net,{label},power,electric_load,MW,power grid,,measur
 eles_slovenija,consumption_gross_est,{label},power,electric_load,MW,power grid,,measured,0,3000,ELES estimate
 eles_slovenija,pumping_avce,{label},power,electric_load,MW,power grid,,measured,0,250,
 eles_slovenija,*,{label},power,electric_power,MW,power grid,,measured,-100,1500,transmission grid measured; distribution grid estimated by ELES
-eles,line_flow,{label},power,electric_exchange,MW,power grid,,measured,-2500,2500,sign not documented by ELES
+eles,line_flow,{label},power,electric_exchange,MW,power grid,,measured,-2000,2000,sign not documented by ELES; the connector flags by voltage
 eles,production_nuclear_nek,{label},power,electric_generation,MW,power grid,,measured,0,800,whole plant; ~700 MW net
 eles,*_forecast,{label},power,electric_power,MW,power grid,,forecast,0,5000,
 eles,*,{label},power,electric_power,MW,power grid,,measured,0,5000,
@@ -328,16 +328,25 @@ plants_live,operating,NEK connected to the grid,status,operating_status,0/1,powe
 plants_live,energy_year_to_date,NEK electricity produced since 1 January,energy,electric_energy,MWh,power grid,,measured,0,7000000,cumulative counter
 entsoe,price_day_ahead,Day-ahead electricity price ({region}),price,electricity_price,EUR/MWh,market,,measured,-500,4000,EU harmonised bidding limits
 entsoe,sched_*,Scheduled commercial exchange ({variable}),power,electric_exchange,MW,power grid,,measured,0,,
-entsoe,outage_generation:*,Unavailable capacity of a generation unit ({variable}),power,unavailable_capacity,MW,power grid,,measured,0,800,hourly from outage events; latest revision of each event; 0 = none reported
+entsoe,outage_generation:*,Unavailable capacity of {unit_name} ({variable}),power,unavailable_capacity,MW,power grid,,measured,0,800,hourly from outage events; latest revision of each event; 0 = none reported
 entsoe,outage_line:*,Transmission line out of service ({variable}),status,operating_status,0/1,power grid,,measured,0,1,hourly from outage events; latest revision of each event
 entsoe,net_position_da,Day-ahead net position (export positive),power,electric_exchange,MW,market,,measured,-6000,6000,
 entsoe,ntc_*,Day-ahead transfer capacity ({variable}),power,transfer_capacity,MW,power grid,,forecast,0,5000,
 entsoe,generation_forecast_da,Day-ahead total generation forecast,power,electric_generation,MW,power grid,,forecast,0,5000,
-entsoe,afrr_price*,aFRR balancing energy price ({variable}),price,electricity_price,EUR/MWh,market,,measured,-15000,15000,1-minute mean of 4-second prices
-entsoe,mfrr_price*,mFRR balancing energy price ({variable}),price,electricity_price,EUR/MWh,market,,measured,-15000,15000,
+entsoe,afrr_price:*,aFRR balancing energy price ({variable}),price,electricity_price,EUR/MWh,market,,measured,-15000,15000,1-minute mean of 4-second prices
+entsoe,mfrr_price:*,mFRR balancing energy price ({variable}),price,electricity_price,EUR/MWh,market,,measured,-15000,15000,
 entsoe,reserve_*:volume,Contracted balancing reserve ({dataset}),power,electric_power,MW,power grid,,measured,0,1000,
 entsoe,reserve_*:price,Price of contracted balancing reserve ({dataset}),price,reserve_price,EUR/MW,market,,measured,-1000,50000,
-entsoe,*,{dataset}: {variable},electricity market data,electricity_market_value,,power grid,,measured,,,imbalance; installed capacity; generation per unit
+entsoe,gen_units:*,"Generation, {unit_name}",power,electric_generation,MW,power grid,,measured,-50,800,one unit; below 0 the unit draws power for itself
+entsoe,generation:*_consumption,Consumption of power plants by type ({variable}),power,electric_load,MW,power grid,,measured,0,3000,published for a single day in 2020 and 2021
+entsoe,generation:*,Generation per type ({variable}),power,electric_generation,MW,power grid,,measured,0,5000,the whole country
+entsoe,installed_capacity:*,Installed capacity per type ({variable}),power,installed_capacity,MW,power grid,,measured,0,3000,once a year
+entsoe,load_actual,Total load,power,electric_load,MW,power grid,,measured,0,5000,
+entsoe,load_forecast_da,Day-ahead total load forecast,power,electric_load,MW,power grid,,forecast,0,5000,
+entsoe,wind_solar_forecast_da:*,Day-ahead generation forecast ({variable}),power,electric_generation,MW,power grid,,forecast,0,5000,
+entsoe,wind_solar_forecast_id:*,Intraday generation forecast ({variable}),power,electric_generation,MW,power grid,,forecast,0,5000,
+entsoe,wind_solar_forecast_current:*,Latest generation forecast ({variable}),power,electric_generation,MW,power grid,,forecast,0,5000,
+entsoe,*,{dataset}: {variable},electricity market data,electricity_market_value,,power grid,,measured,,,imbalance; hydro reservoirs
 traffic,veh_per_h,Traffic flow (motorway counter),traffic volume,traffic_flow,vehicles/h,traffic,yes,measured,0,10000,
 traffic,speed_kmh,Mean vehicle speed (motorway counter),speed,vehicle_speed,km/h,traffic,yes,measured,0,250,
 traffic,gap_s,Mean gap between vehicles (motorway counter),time gap,vehicle_gap,s,traffic,yes,measured,0,,
@@ -421,4 +430,9 @@ bike_share,docks_free,Free docks at a bike-sharing station,count,docks_free,coun
 lpt_parking,free_spaces,Free car-park spaces for visitors (LPT Ljubljana),count,vacant_spaces,count,traffic,yes,measured,0,10000,spaces let by the month are not counted
 ehyd,discharge_m3s,River discharge,discharge,discharge,m3/s,surface water,yes,measured,0,6000,Drava and Mura basins in Austria; raw data; regulated by power plants
 ehyd,water_level_cm,Water level above gauge zero,water level,water_level,cm,surface water,yes,measured,-1000,3000,lakes in Carinthia; each gauge has its own zero; raw data
+erviss,ili_rate,Flu-like illness: consultations ({label}),illness rate,ili_rate,consultations per 100000 people per week,public health,,statistic,0,100000,Slovenia; sentinel practices; ECDC ERVISS
+erviss,ari_rate,Acute respiratory infection: consultations ({label}),illness rate,ari_rate,consultations per 100000 people per week,public health,,statistic,0,100000,Slovenia; sentinel practices; ECDC ERVISS
+erviss,virus_tests,Samples tested for {label},count,virus_tests,samples/week,public health,,statistic,0,100000,sentinel practices: a small sample and not all tests in the country
+erviss,virus_detections,Samples with {label},count,virus_detections,samples/week,public health,,statistic,0,100000,sentinel practices: a small sample and not all cases in the country
+erviss,test_positivity,Share of samples with {label},share,test_positivity,%,public health,,statistic,0,100,few samples in summer: single weeks jump
 *,*,{variable},,,,,,,,,no semantic row yet

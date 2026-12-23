@@ -198,6 +198,15 @@ def test_silent_series(conn):
     assert row["series_id"] == late and 7.9 < row["value"] < 8.1
 
 
+def test_a_series_read_once_a_day_is_late_by_its_own_pace(conn):
+    """A well that reports once a day says how long to wait for it; the rule ``stale`` waits as long."""
+    late = _watch(conn)[3]
+    conn.execute("UPDATE series SET meta = meta || '{\"silent_after_h\": 36}' WHERE series_id = %s", [late])
+    assert queries.silent_series(conn, ALL)["items"] == [] and queries.feed_health(conn, NOBODY)["value"] == 100
+    conn.execute("UPDATE series_latest SET ts = now() - interval '37 hours' WHERE series_id = %s", [late])
+    assert [i["series_id"] for i in queries.silent_series(conn, ALL)["items"]] == [late]
+
+
 def test_data_alerts(conn):
     one = _series(conn, "discharge", entity=1)
     _alert(conn, "range", "values", "warning", one, 1, "a")
