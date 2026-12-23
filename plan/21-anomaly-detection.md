@@ -6,7 +6,7 @@
 
 *Draft of 2026-12-20, written at the owner's request (D-049); the choices marked "to decide" are not confirmed.*
 
-**State, 2026-12-22:** begun with the owner's first case, the ELES report that fell to zero at 12:45 UTC on 22 December (D-130). Written: the rule kind `jump` (`evaluate.jump`, `jumps_together`), with a warning per consumption series and one alarm for the source. It needs no band and is measured on four years of history. Next: part A, the band `week` for national load, which finds what `jump` cannot (small and slow changes); then attribution against an independent source, and masking of values under an open alert. The first set, the budgets and the level of *unusual* are still the owner's to decide.
+**State, 2026-12-22:** begun with the owner's first case, the ELES report that fell to zero (D-130). Written: the rule kind `jump` (`evaluate.jump`, `jumps_together`), with a warning per consumption series and one alarm for the source. It needs no band and is measured on four years of history. Next: part A, the band `week` for national load, which finds what `jump` cannot (small and slow changes); then attribution against an independent source, and masking of values under an open alert. The first set, the budgets and the level of *unusual* are still the owner's to decide.
 
 ## Goal
 

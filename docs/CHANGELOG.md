@@ -917,7 +917,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-22: Plan 21 begun: a level that changes at once is an alert, D-130 (code)
 
-- At 13:45 ELES's report put most of its series at or near zero and left them there (Slovenia's consumption from 1,849 to 347 MW). No rule saw it. New rule kind `jump`: a warning for each consumption series of ELES, and one alarm for the source when four or more series jump within an hour.
+- ELES's report put most of its series at or near zero and left them there; Slovenia's consumption fell to about a fifth. No rule saw it. New rule kind `jump`: a warning for each consumption series of ELES, and one alarm for the source when four or more series jump within an hour.
 - Deployed on sentinel at 15:29 (1b79b43): pull, web build, `rules sync`, `jobs restart rules`.
 
 ## 2026-12-22: The Italian gauges in the web application (code)
