@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Eurostat's datasets are asked for once a week (code)
+
+- New job `eurostat_refresh`, D-162: every seven days one request for the table of contents, then only the datasets updated since our copy, each whole. On 23 December five of our 15 were: electricity and gas supply, construction, retail trade, unemployment.
+- The rules it shares with `sistat_refresh` moved into `ingest/updates.py`.
+- To deploy: pull; the supervisor starts the job by itself.
+
 ## 2026-12-23: The situation board plays the floods of 4 August 2023 as a demonstration, D-165 (code)
 
 - A small button "Demo" at the top right of the board, for those who may see interventions. The day runs in two minutes: interventions by municipality, the rain at the stations, and at the end the rivers above a high-water level, worked out from daily means.

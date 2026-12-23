@@ -195,7 +195,6 @@ ALLOWED_WRITES = {
     ("radioaktivnost", "poll_latest", "to_parquet"),
     ("radioaktivnost", "stage_days", "to_parquet"),
     ("sensor_community", "sensors", "write_text"),
-    ("sistat", "_save_state", "write_text"),   # the time of the last update of each table we hold
     ("sos112", "run_live", "to_parquet"),
     ("static_layers", "_download", "open:wb"),
     ("sunseed", "run", "to_csv"),

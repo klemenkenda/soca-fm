@@ -2416,7 +2416,7 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 
 **Consequences.** Another day is one line in `store/queries/demo.py`, but its rain and its texts have to be checked first: the texts say what is missing on this day.
 
-## D-162: The tables of the statistical office are asked for once a week, only those updated (2026-12-23)
+## D-162: The tables of the statistical office and of Eurostat are asked for once a week, only those updated (2026-12-23)
 
 **Context.** `sistat` was a download: a table on disk is not asked for again, so prices, tourism, employment and the rest would have stayed at 18 December 2026. The office's public list gives the time of the last update of every table in one answer.
 
@@ -2426,5 +2426,7 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **The whole table is replaced**, because the office also corrects older months. The old file stays until the new one is whole. A table that comes back empty or with a tenth fewer values does not replace ours: the run fails, and `--force` takes it over after somebody has looked.
 - **A table that is gone from the list fails the run**, since the office may have given it a new number. The other tables are fetched all the same. After a failure of a table the office is not asked again until the next day.
 - The download stays as it is: it brings tables we do not have yet.
+- **Eurostat the same way, `eurostat_refresh`**, with its table of contents (2 MB) as the list. That gives a day and no hour, and a dataset may be updated twice in a day: a copy made on the day of the update is fetched once more the next time.
+- **The rules stand in one place, `ingest/updates.py`**; a connector only reads the list and fetches a table.
 
 **Consequences.** New values are read at once, on top of the lake. The dates in the catalogue follow with the next build of the lake, at most about a week later.
