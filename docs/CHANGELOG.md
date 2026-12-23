@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The list of new sources is in the reader's language (code)
+
+- `GET /arrivals` kept one answer for both languages, so for up to five minutes everybody with the same rights read it in the language of whoever asked first.
+- To deploy: pull, `jobs restart api`. No migration, no web build.
+
 ## 2026-12-23: The series of a power plant are on its page, D-175 (code)
 
 - Production and outages of single units from ENTSO-E are now at Šoštanj, Avče, Brestanica, TE-TOL and Krško instead of at Slovenia, with the unit's name (23 of 24 series). One unit without a name (28W-G-000000061Q) stays at Slovenia.
