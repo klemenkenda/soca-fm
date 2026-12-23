@@ -10921,6 +10921,17 @@
       "NewsItem": {
         "additionalProperties": false,
         "properties": {
+          "kind": {
+            "description": "What the message is about.",
+            "enum": [
+              "dashboard",
+              "source",
+              "fix",
+              "feature"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "link": {
             "description": "An address within the site.",
             "examples": [
@@ -10957,6 +10968,7 @@
           "title",
           "text",
           "link",
+          "kind",
           "sent_at",
           "unread"
         ],

@@ -1392,6 +1392,8 @@ test('news at the icon of the person: opening them is reading them, with the men
   await me.click();
   const box = page.getByRole('region', { name: 'News' });
   await expect(box.getByRole('listitem')).toHaveCount(3);
+  await expect(box.getByRole('img')).toHaveCount(3); // what each is about, also in words
+  await expect(box.getByRole('listitem').nth(2).getByRole('img', { name: 'Fix' })).toHaveAttribute('title', 'Fix');
   await expect(box.locator('li[data-new]')).toHaveCount(2); // the dots stay while it is open
   await expect(me).not.toHaveAccessibleName(/new/);
   expect(sent).toEqual([{ news_id: 5 }]);

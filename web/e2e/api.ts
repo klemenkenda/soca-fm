@@ -323,8 +323,8 @@ type Answer = { status?: number; body: unknown; type?: string };
 
 /** Five messages, the first two unread. */
 export function news(unread = 2) {
-  const item = (news_id: number, title: string, link: string, days: number) => ({ news_id, title, text: `${title}, in a sentence or two.`, link, sent_at: new Date(Date.now() - days * 86_400_000).toISOString(), unread: news_id > 5 - unread });
-  return { unread, items: [item(5, 'The network charge', '/dashboards/rivers', 0), item(4, 'Pictures on the cards', '/dashboards', 1), item(3, 'The burja', '/map', 2), item(2, 'Drinking water', '/map', 3), item(1, 'The sun and the price', '/map', 4)] };
+  const item = (news_id: number, kind: string, title: string, link: string, days: number) => ({ news_id, kind, title, text: `${title}, in a sentence or two.`, link, sent_at: new Date(Date.now() - days * 86_400_000).toISOString(), unread: news_id > 5 - unread });
+  return { unread, items: [item(5, 'dashboard', 'The network charge', '/dashboards/rivers', 0), item(4, 'feature', 'Pictures on the cards', '/dashboards', 1), item(3, 'fix', 'The burja', '/map', 2), item(2, 'source', 'Drinking water', '/map', 3), item(1, 'dashboard', 'The sun and the price', '/map', 4)] };
 }
 
 export function answers(me: object = ANONYMOUS): Record<string, Answer> {

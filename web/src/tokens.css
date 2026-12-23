@@ -63,6 +63,8 @@
   --radius: 10px;
   --radius-s: 6px;
   --side: 248px;
+  /* kinds of news: also told apart by the colour-blind (OKLab, all pairs), none in the red or orange of an alert */
+  --news-dashboard: #005591; --news-source: #064b1b; --news-fix: #776a15; --news-feature: #7c0f5e; --news-wash: 18%;
   color-scheme: light;
 }
 :root[data-theme='dark'] {
@@ -112,6 +114,7 @@
   --plant-nuclear: #d79bf2; --plant-biomass: #93d060; --plant-biogas: #ff9d57; --plant-waste: #b4bfc7; --plant-other: #e8b34d;
   --wind-1: #2c2750; --wind-2: #41377a; --wind-3: #5a4da8; --wind-4: #7a6bd4; --wind-5: #a093ec; --wind-6: #cdc5fa;
   --map-land: #16222c; --map-line: #24333f; --map-edge: #4e606e; --map-river: #2a5a8c;
+  --news-dashboard: #3ba4fc; --news-source: #0cf1ae; --news-fix: #b39f18; --news-feature: #ee61bf; --news-wash: 24%;
   color-scheme: dark;
 }
 
