@@ -24,6 +24,7 @@ import numpy as np
 import psycopg
 
 from soca_fm.store import db
+from soca_fm.store.existing import existing
 
 from .geotiff import Raster
 
@@ -43,7 +44,7 @@ SELECT building_id, 0, ST_X(p), ST_Y(p) FROM (SELECT building_id, ST_Transform(g
 """
 _ENTITIES = f"""
 SELECT e.entity_id, m.entity_id, ST_X(d.geom), ST_Y(d.geom)
-  FROM entity e JOIN entity_type t ON t.code = e.type AND t.critical
+  FROM entity e JOIN entity_type t ON t.code = e.type AND t.critical AND {existing("e")}
   JOIN entity m ON m.type = 'municipality' AND ST_Intersects(m.geom, e.geom),
        LATERAL ST_DumpPoints(ST_Segmentize(ST_Transform(
            CASE WHEN GeometryType(e.geom) = 'POINT' THEN e.geom ELSE ST_Intersection(e.geom, m.geom) END, {SRID}), {STEP})) d

@@ -41,8 +41,8 @@ UPDATE _c SET geom = ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_Transform(
 """
 _CREATE = f"""
 WITH made AS (
-  INSERT INTO entity (type, name, geom, geom_quality, attrs)
-  SELECT 'catchment', name, geom, 'exact', jsonb_build_object('origin', '{SOURCE}:' || code, 'register', register)
+  INSERT INTO entity (type, name, geom, geom_quality, access_class, attrs)
+  SELECT 'catchment', name, geom, 'exact', 'public', jsonb_build_object('origin', '{SOURCE}:' || code, 'register', register)
     FROM _c WHERE entity_id IS NULL ORDER BY level, code
   RETURNING entity_id, attrs->>'origin' AS origin
 )

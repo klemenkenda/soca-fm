@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 from starlette.responses import Response
 
 from soca_fm import auth
-from soca_fm.scenarios import INDICATORS, TYPES, BadSpec, worker
+from soca_fm.scenarios import INDICATORS, TYPES, BadSpec, closure, worker
 from soca_fm.store.queries import scenarios as queries
 
 from .. import cache, models
@@ -95,6 +95,60 @@ def types(access: Reader, lang: Lang) -> Response:
         for t in TYPES.values()
     ]
     return _send({"items": items})
+
+
+@router.get("/scenario-roads", response_model=models.ScenarioRoads, summary="Roads, bridges and tunnels by name")
+def roads(
+    request: Request,
+    db: Database,
+    access: Reader,
+    q: Annotated[str, Query(min_length=2, max_length=80, description="Part of the name, or the number of a section.")],
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> Response:
+    """What can be closed in a scenario of the type `road_closure`, the important roads first."""
+    items = closure.find(db.conn, q, limit)
+    for x in items:
+        x.pop("class")
+    return _send(
+        {"items": items, "attribution": credits(request, db, queries.source_ids(db.conn, access, ["gurs_kgi"]))}
+    )
+
+
+@router.get(
+    "/scenario-breaks", response_model=models.RoadBreaks, summary="State roads on which one break does the most"
+)
+def road_breaks(
+    request: Request,
+    db: Database,
+    access: Reader,
+    reading: Annotated[
+        Literal["summer", "winter"], Query(description="`winter`: with the winter closures.")
+    ] = "summer",
+    facility: Literal["hospital", "fire_station"] = "hospital",
+) -> Response:
+    """A result of our model, not a warning: it does not say how likely a break is. Computed when the roads,
+    the places or the winter closures change. For people with internal data."""
+    found = queries.road_breaks(db.conn, reading, facility) if access.may_see(queries.ACCESS_CLASS) else None
+    # the winter closures come from road events that not everybody may see
+    if found is None or not queries.sees_all(db.conn, access, found[0]["inputs"]["sources"]):
+        raise not_found("list of roads")
+    run, rows = found
+    about = run["inputs"]
+    items: dict[str, list[dict[str, Any]]] = {"none": [], "longer": []}
+    for r in rows:
+        which, attrs = r.pop("list"), r.pop("attrs")
+        items[which].append({**r, **attrs})
+    return _send(
+        {
+            "computed_at": run["computed_at"],
+            "reading": reading,
+            "facility": facility,
+            **items,
+            **{k: about[k] for k in models.RoadBreaks.ABOUT},
+            "no_way_before": about["no_way_before"].get(reading, {}).get(facility),
+            "attribution": credits(request, db, queries.source_ids(db.conn, access, about["sources"])),
+        }
+    )
 
 
 @router.get("/scenarios", response_model=models.ScenarioPage, summary="Saved scenarios, the newest first")

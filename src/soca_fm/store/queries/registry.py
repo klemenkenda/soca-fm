@@ -15,6 +15,8 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from soca_fm.store.existing import existing
+
 from . import plants
 from .access import Access
 
@@ -75,7 +77,7 @@ def totals(conn: Conn) -> Row:
         f"count(*) FILTER (WHERE NOT {_IS_SERIES}) AS road_sections, "
         "coalesce(sum(s.n_obs), 0)::bigint AS observations, "
         "(SELECT count(*) FROM event) AS events, "
-        "(SELECT count(*) FROM entity WHERE type <> 'road_segment') AS places, "
+        f"(SELECT count(*) FROM entity e WHERE e.type <> 'road_segment' AND {existing('e')}) AS places, "
         "(SELECT coalesce(sum(rows), 0)::bigint FROM register_import WHERE register = 'gurs_kn:buildings') AS buildings "
         "FROM series s",
     )[0]
@@ -138,7 +140,7 @@ def entities(
     geometry of that entity. ``geometry``: also the geometry as GeoJSON text. ``best``: those that are called
     just as ``q`` first, what has a place before what has none, and a lake or a town before what is only named
     after it (``_NAMED_AFTER``), and ``q`` as a whole word before a part of a word; else in the order of their id."""
-    where = [access.clause("e.access_class"), "e.entity_id > %(after)s"]
+    where = [access.clause("e.access_class"), existing("e"), "e.entity_id > %(after)s"]
     params: dict[str, Any] = {"after": after, "limit": limit}
     if type is not None:
         where.append("e.type = %(type)s")
@@ -192,11 +194,11 @@ def entity_types(conn: Conn, access: Access) -> list[Row]:
                           array_remove(array_agg(DISTINCT split_part(e.attrs->>'origin', ':', 1))
                                        || array_agg(DISTINCT e.attrs->'register'->>'source')
                                        || array_agg(DISTINCT e.attrs->'power'->>'source'), NULL) AS origins
-                   FROM entity e WHERE {access.clause("e.access_class")} GROUP BY e.type) n ON n.type = t.code
+                   FROM entity e WHERE {existing("e")} AND {access.clause("e.access_class")} GROUP BY e.type) n ON n.type = t.code
         LEFT JOIN (SELECT type, jsonb_agg(jsonb_build_object('code', kind, 'n', n, 'n_placed', n_placed)
                                           ORDER BY n DESC, kind) AS kinds
                    FROM (SELECT e.type, {plants.kind()} AS kind, count(*) AS n, count(e.geom) AS n_placed
-                         FROM entity e WHERE e.type = ANY(%(plants)s) AND {access.clause("e.access_class")}
+                         FROM entity e WHERE e.type = ANY(%(plants)s) AND {existing("e")} AND {access.clause("e.access_class")}
                          GROUP BY 1, 2) x GROUP BY type) k ON k.type = t.code
         ORDER BY t.code
         """,
@@ -241,7 +243,7 @@ def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
     out["xrefs"] = _rows(
         conn, "SELECT scheme, code FROM entity_xref WHERE entity_id = %(id)s ORDER BY scheme, code", {"id": entity_id}
     )
-    seen = f"{access.clause('r.access_class')} AND {access.clause('o.access_class')}"
+    seen = f"{existing('o')} AND {access.clause('r.access_class')} AND {access.clause('o.access_class')}"
     out["relations"] = _rows(
         conn,
         f"""
@@ -274,7 +276,7 @@ def related(
           UNION
             SELECT r.{there}, w.depth + 1
             FROM walk w JOIN relation r ON r.{here} = w.entity_id JOIN entity o ON o.entity_id = r.{there}
-            WHERE w.depth < %(depth)s {typed}
+            WHERE w.depth < %(depth)s AND {existing("o")} {typed}
               AND {access.clause("r.access_class")} AND {access.clause("o.access_class")}
         )
         SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, n.depth
@@ -315,7 +317,7 @@ _PLACE = """,
            (SELECT e.name FROM entity e WHERE e.entity_id = s.entity_id AND {seen}) AS place"""
 # the latest value of a series; a value whose flag masks is left out, its time stays
 _LATEST_COLUMNS = """,
-           l.ts AS latest_ts, CASE WHEN f.masks THEN NULL ELSE l.value END AS latest_value,
+           l.ts AS latest_ts, CASE WHEN f.masks THEN NULL ELSE l.value END AS latest_value, l.flag AS latest_flag,
            l.prev_ts, l.prev_value"""
 _LATEST_JOINS = """
     LEFT JOIN series_latest l ON l.series_id = s.series_id LEFT JOIN flag f ON f.flag_id = l.flag"""
@@ -508,7 +510,7 @@ def map_grid(conn: Conn, access: Access, *, tolerance: float = 0.0005) -> dict[s
         SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
                {plants.kind()} AS plant_kind, {plants.power()} AS power_mw, {plants.power_source()} AS power_source, {source}
         FROM entity e CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
-        WHERE e.type IN ('substation', 'power_plant') AND e.geom IS NOT NULL AND {seen}
+        WHERE e.type IN ('substation', 'power_plant') AND {existing("e")} AND e.geom IS NOT NULL AND {seen}
         ORDER BY e.entity_id
         """,
         {},
@@ -530,7 +532,7 @@ def map_sites(conn: Conn, access: Access) -> dict[str, list[Row]]:
     its series counted by kind and source, with the newest end of any of them. Places without a
     position come apart, up to ``UNPLACED_MAX``. Road stretches are left out of both: they are lines of
     the map of objects."""
-    seen = f"{access.clause('e.access_class')} AND {access.clause('s.access_class', 's.source_id')}"
+    seen = f"{existing('e')} AND {access.clause('e.access_class')} AND {access.clause('s.access_class', 's.source_id')}"
     grouped = f"""
         SELECT e.entity_id, s.kind, so.name AS source, count(*) AS n,
                max({_LAST}) FILTER (WHERE {_LAST} < now() + interval '3 hours') AS last_ts
@@ -631,20 +633,45 @@ def series_one(conn: Conn, access: Access, *, series_id: int | None = None, key:
     return found[0] if found else None
 
 
+# of a series that reaches into the future, such as tomorrow's price: the last two values of the past week, the newer one
+# holds now. A time stamp may be the end of its period, so up to an hour ahead is still now
+_OF_NOW = """
+    SELECT l.series_id, o.ts, CASE WHEN f.masks THEN NULL ELSE o.value END AS value, o.flag FROM series_latest l
+     CROSS JOIN LATERAL (SELECT ts, value, flag FROM obs WHERE series_id = l.series_id AND value IS NOT NULL
+                            AND ts <= now() AND ts > now() - interval '7 days' ORDER BY ts DESC LIMIT 2) o
+      LEFT JOIN flag f ON f.flag_id = o.flag
+     WHERE l.series_id = ANY(%s) AND l.ts > now() + interval '1 hour' ORDER BY 1, 2 DESC"""
+
+
 def series_with_latest(conn: Conn, access: Access, series_ids: Sequence[int]) -> list[Row]:
-    """Of these ids, the series the caller may see, each with its latest value."""
+    """Of these ids, the series the caller may see, each with its latest value; of one that reaches into the future the
+    value that holds now, where the past week has one."""
     query = _SERIES.format(
         place=_PLACE.format(seen=access.clause("e.access_class")),
         last=_LAST,
         more=_LATEST_COLUMNS,
         joins=_LATEST_JOINS,
     )
-    return _rows(
+    rows = _rows(
         conn,
         f"{query} WHERE s.series_id = ANY(%(ids)s) AND {access.clause('s.access_class', 's.source_id')} "
         "ORDER BY s.series_id",
         {"ids": list(series_ids)},
     )
+    past: dict[int, list[Row]] = {}
+    for r in _rows(conn, _OF_NOW, [[r["series_id"] for r in rows]]):
+        past.setdefault(r["series_id"], []).append(r)
+    for row in rows:
+        if of := past.get(row["series_id"]):
+            before = of[1] if len(of) > 1 else {"ts": None, "value": None}
+            row |= {
+                "latest_ts": of[0]["ts"],
+                "latest_value": of[0]["value"],
+                "latest_flag": of[0]["flag"],
+                "prev_ts": before["ts"],
+                "prev_value": before["value"],
+            }
+    return rows
 
 
 def visible_series(conn: Conn, access: Access, series_ids: Sequence[int]) -> list[Row]:

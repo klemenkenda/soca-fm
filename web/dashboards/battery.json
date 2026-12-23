@@ -1,0 +1,24 @@
+{
+  "title_en": "A battery at the grid: what does it earn?",
+  "title_sl": "Baterija ob omrežju: koliko zasluži?",
+  "access_class": "public",
+  "spec": {
+    "category": "infrastructure",
+    "about_en": "A battery that buys electricity when it is cheap and sells it when it is dear: what is left, and whether it pays itself back.",
+    "about_sl": "Baterija, ki elektriko kupi poceni in proda drago: koliko ostane in ali se povrne.",
+    "draft": true,
+    "layout": [
+      { "id": "money", "x": 0, "y": 0, "w": 12, "h": 14 },
+      { "id": "day", "x": 0, "y": 14, "w": 7, "h": 11 },
+      { "id": "months", "x": 7, "y": 14, "w": 5, "h": 11 },
+      { "id": "basis", "x": 0, "y": 25, "w": 12, "h": 6 }
+    ],
+    "widgets": {
+      "money": { "type": "battery", "view": "money" },
+      "day": { "type": "battery", "view": "day" },
+      "months": { "type": "battery", "view": "months" },
+      "basis": { "type": "battery", "view": "basis" }
+    },
+    "filters": { "period": "7d" }
+  }
+}

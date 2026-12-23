@@ -38,12 +38,14 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import re
 import time
 
 import pandas as pd
 
-from .chunks import Chunk, StopRun, run_chunks
-from .common import chunk_dates, get_secret, note_request, parse_date, write_series_meta
+from . import recent
+from .chunks import NEVER, Chunk, StopRun, run_chunks
+from .common import chunk_dates, get_secret, note_request, parse_date, source_dir, write_series_meta
 from .contract import Alias, Connector, Download, Opt, Options, Product
 from .geo import SI_BBOX, TOWNS, nuts3_regions, region_geojson
 from .meta import SeriesMeta
@@ -333,7 +335,22 @@ SPEC = Connector(
     title=DESCRIPTION,
     auth=AUTH,
     provenance=PROVENANCE,
-    products=[Product("zonal", mode="backfill")],
+    products=[
+        Product("zonal", mode="backfill"),
+        Product(
+            "recent",
+            mode="periodic",
+            every=dt.timedelta(days=7),
+            job="gee_recent",
+            args="recent",
+            title="Earth Engine: new days of MODIS, Sentinel-1 and Sentinel-5P",
+            at="Fri 03:10",
+            timeout=dt.timedelta(hours=6),
+            late=dt.timedelta(days=9),
+            chunked=False,
+        ),
+    ],
+    default=("zonal",),
     options=[Opt("--chunk-days", type=int, default=31, help="days per Earth Engine request")],
     aliases=[Alias("--products", to="only")],  # the Earth Engine products: mod13q1, s1, s5p_no2, ...,
     # the commands of the scheduler's download queue
@@ -342,13 +359,38 @@ SPEC = Connector(
         Download("--products s5p_no2,s5p_co,s1,s5p_o3,s5p_aer,s5p_so2,s5p_hcho", queue="credentials:gee_sentinel"),
     ],
 )
-REFRESH_OPEN = dt.timedelta(hours=20)  # an open chunk is asked again once a day at most
+REFRESH_OPEN = dt.timedelta(hours=20)  # an open chunk is asked again once a day at most, and only by ``recent``
+# Days without a newer value before the job reports it. MOD16A2GF comes once a year, after its end.
+QUIET = {k: 21 for k in PRODUCTS} | {"mcd15a3h": 28, "mod17a2h": 28, "s1": 28, "mod13q1": 45, "mod16a2": 430}
 OPEN_DAYS = 10  # the last days of the plan may still change (composites not out yet)
 ATTEMPTS = 5
 
 
 class GaveUp(StopRun):
-    """Earth Engine still refused after the last try: the run ends here (the quota may be used up)."""
+    """Earth Engine still refused after the last try: the run ends here."""
+
+
+class QuotaUsedUp(StopRun):
+    """The compute of the month is used up: nothing is asked before the next month (D-188)."""
+
+
+# "Too many concurrent aggregations" and requests per second or minute pass by themselves; the month does not
+_QUOTA = re.compile(r"quota|EECU|compute (time|units?)", re.I)
+_PASSING = re.compile(r"concurren|too many requests|\brate\b|per[- ](second|minute)|/min", re.I)
+
+
+def is_quota(e: BaseException) -> bool:
+    return bool(_QUOTA.search(str(e))) and not _PASSING.search(str(e))
+
+
+def quota_wait(today: dt.date | None = None) -> str | None:
+    """Why Earth Engine is not asked now, for ``gee`` and ``eo_sites`` alike; None if it may be."""
+    return recent.quota_wait(NAME, "Earth Engine", today)
+
+
+def quota_used_up(why: str, today: dt.date | None = None) -> None:
+    """The quota is renewed on the 1st at midnight Pacific time: from the 2nd on it is there for us."""
+    recent.used_up(NAME, why, today)
 
 
 def init_ee_lazily(state: dict):
@@ -364,10 +406,21 @@ def with_retries(name: str, call):
         try:
             return call()
         except Exception as e:  # EE raises many kinds of errors for throttling
+            if is_quota(e):
+                quota_used_up(str(e)[:200])
+                log.warning("[%s] %s: %s", NAME, name, quota_wait())
+                raise QuotaUsedUp(f"{name}: {str(e)[:200]}") from e
             log.warning("[%s] %s attempt %d: %s", NAME, name, attempt, str(e)[:200])
             if attempt == ATTEMPTS:
                 raise GaveUp(f"{name}: {type(e).__name__}: {str(e)[:200]}") from e
             time.sleep(30 * attempt)
+
+
+def merged(c: Chunk, have: pd.DataFrame | None, new: pd.DataFrame, first: dt.date):
+    """What came, with what we had before it. The whole answer of a closed part is final."""
+    if new.empty and (have is None or not c.open):
+        return new
+    return recent.joined(have, new if len(new) else None, first, careful=c.open)
 
 
 def finish(written: list[str], gave_up: list[str]) -> list[str]:
@@ -375,6 +428,11 @@ def finish(written: list[str], gave_up: list[str]) -> list[str]:
     if gave_up:
         raise RuntimeError(f"[{NAME}] stopped: {gave_up[0]} ({len(written)} chunk(s) written before)")
     return written
+
+
+def released(key: str, last: dt.date) -> dt.timedelta:
+    """How long after its end a window can be had. MOD16A2GF comes for a whole year at once, early in the next."""
+    return dt.date(last.year + 1, 5, 1) - last if key == "mod16a2" else dt.timedelta(0)
 
 
 def plan(product: str, opts: Options) -> list[Chunk]:
@@ -404,6 +462,7 @@ def plan(product: str, opts: Options) -> list[Chunk]:
                         b,
                         b >= end - dt.timedelta(days=OPEN_DAYS),
                         key,
+                        settle=released(key, b),
                         supersedes=(f"{key}_{a:%Y%m%d}",) + ran(days - 1),
                     )
                 )
@@ -411,8 +470,32 @@ def plan(product: str, opts: Options) -> list[Chunk]:
 
 
 def run(product: str, opts: Options) -> list[str]:
-    chunks = plan(product, opts)
+    if product != "recent":
+        return _run(plan(product, opts), opts, NEVER)
+    chunks = [c for c in plan(product, opts) if c.open]
+    items = opts.items(PRODUCTS)
+    return recent.watched(
+        NAME,
+        "gee_recent",
+        opts,
+        lambda: _run(chunks, opts, REFRESH_OPEN),
+        latest=lambda: {k: newest_of(NAME, k) for k in items},
+        quiet={k: QUIET[k] for k in items},
+        again=7,
+    )
+
+
+def newest_of(source: str, key: str) -> pd.Timestamp | None:
+    """The newest value of a product: in the last files by name, which begins with their first day."""
+    files = sorted(p.name.split(".")[0] for p in source_dir(source).glob(f"{key}_[12]*") if p.is_file())
+    return recent.newest(source, files[-3:])
+
+
+def _run(chunks: list[Chunk], opts: Options, refresh: dt.timedelta) -> list[str]:
     if not opts.dry_run:
+        if not opts.force and (why := quota_wait(opts.today)):
+            log.warning("[%s] %s", NAME, why)
+            return []
         for key in opts.items(PRODUCTS):
             write_series_meta(NAME, series_meta(key))
     state: dict = {}
@@ -422,6 +505,8 @@ def run(product: str, opts: Options) -> list[str]:
     def fetch_one(c: Chunk):
         ee = init_ee_lazily(state)
         coll_id, bands, native_m, kind, _, _ = PRODUCTS[c.item]
+        have = recent.held(NAME, c, opts)
+        first = recent.since(c, have, OPEN_DAYS)
         if c.item not in zone_fc:
             zone_fc[c.item] = zones(ee, kind, native_m)
         note_request(
@@ -430,18 +515,21 @@ def run(product: str, opts: Options) -> list[str]:
                 "url": "https://earthengine-highvolume.googleapis.com",
                 "collection": coll_id,
                 "bands": list(bands),
-                "start": str(c.start),
+                "start": str(first),
                 "end": str(c.end),
                 "zones": kind,
                 "scale_m": native_m,
             }
         )
         try:
-            return with_retries(c.name, lambda: chunk_frame(ee, c.item, c.start, c.end, zone_fc[c.item]))
+            new = with_retries(c.name, lambda: chunk_frame(ee, c.item, first, c.end, zone_fc[c.item]))
         except GaveUp as e:
             gave_up.append(str(e))
             log.error("[%s] %s", NAME, e)
             raise
+        return merged(c, have, new, first)
 
-    written = run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=REFRESH_OPEN)
+    written = run_chunks(
+        NAME, chunks, fetch_one, opts, refresh_open_after=refresh, recheck_empty_after=REFRESH_OPEN
+    )
     return finish(written, gave_up)

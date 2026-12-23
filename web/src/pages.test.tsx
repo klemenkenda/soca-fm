@@ -392,6 +392,22 @@ test('a place shows what is measured there by quantity, with the latest value, a
   expect(calls.map((c) => new URL(c.url)).filter((u) => u.pathname.endsWith('/events')).map((u) => u.searchParams.get('bbox'))).toContain('13.6756,46.0856,13.8756,46.2256');
 });
 
+test('a place that its register no longer has says since when, and its page stays', async () => {
+  stubApi({
+    ...BASE,
+    'GET /api/v1/entities/77': {
+      body: {
+        entity_id: 77, type: 'pharmacy', name: 'Lekarna Dol', lon: 14.5, lat: 46, geom_quality: 'exact', valid_to: '2027-01-27',
+        access_class: 'public', attrs: {}, xrefs: [], relations: [], series: [], attribution: [],
+      },
+    },
+    'GET /api/v1/events': { body: { items: [], attribution: [] } },
+  });
+  await renderApp('/entities/77');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Lekarna Dol' })).toBeInTheDocument();
+  expect(screen.getByRole('note')).toHaveTextContent(/^No longer in the register since .*27.* Jan.* 2027\.$/);
+});
+
 function machine(name: string, role: string, now: number, more: object = {}) {
   return {
     name, role, here: role === 'sentinel', answered: now - 60, error: null, age_s: 12, started: now - 86_400, clock_offset_s: 0.3,

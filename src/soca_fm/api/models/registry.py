@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import Field
 
 from .common import Credit, Model
+from .data import REMARK, Remark
 
 AccessClass = Literal["public", "restricted", "internal"]
 
@@ -197,6 +198,53 @@ class MapGrid(Model):
     attribution: list[Credit]
 
 
+class WaterValue(Model):
+    day: dt.date
+    value: float
+    unit: str
+    flag: Remark | Literal["not_exact"] | None = Field(
+        None,
+        description=f"{REMARK} not_exact: of bacteria, fewer or more than `value`; which of the two is not known.",
+    )
+
+
+class WaterCount(Model):
+    quantity: str = Field(examples=["water_ecoli"])
+    days: int = Field(description="Days with a sample since `since`.")
+    above: int | None = Field(None, description="Those of them with a value above the limit; None: it has no limit.")
+    last: WaterValue = Field(description="The newest value there is, also from before `since`; the highest of its day.")
+
+
+class WaterArea(Model):
+    entity_id: int
+    code: str = Field(description="The number of the supply area in the national monitoring.")
+    name: str
+    users: int | None = None
+    last_sample: dt.date
+    counts: list[WaterCount] = Field(description="A row for each quantity with a series here.")
+    level: Literal["settlement", "municipality"] | None = Field(None, description="What the point is of.")
+    how: str | None = Field(
+        None,
+        examples=["source", "middle", "municipality", "name"],
+        description="Codes; new ones may come. How the place was found: the main settlement served, shown by a source; the middle of the settlements "
+        "served; only the municipality is known; the settlement of that name, not checked. None: no place is known.",
+    )
+    by_source: bool | None = Field(None, description="False: by the name of the area alone, not checked.")
+    lat: float | None = Field(None, description="Approximate: of `place`, never of a tap or a water source.")
+    lon: float | None = None
+    place: str | None = Field(None, description="The settlement or municipality; none for `middle`.")
+    municipality: str | None = Field(None, description="None also where the area lies in several.")
+    source_url: str | None = None
+    source_day: dt.date | None = Field(None, description="The day on which the source was read.")
+
+
+class MapWaterAreas(Model):
+    since: int = Field(description="The year from which days are counted.")
+    sampled_since: int = Field(description="Areas without a sample since the beginning of this year are left out.")
+    items: list[WaterArea] = Field(description="With and without a place.")
+    attribution: list[Credit]
+
+
 class MapGroup(Model):
     kind: str = Field(
         description="measured, forecast, model, satellite, statistic, derived, metadata or reading (single readings)."
@@ -361,6 +409,7 @@ class Series(Model):
 class Latest(Model):
     ts: dt.datetime
     value: float | None = Field(None, description="Null when the value is flagged as invalid.")
+    remark: Remark | None = Field(None, description=REMARK)
     prev_ts: dt.datetime | None = None
     prev_value: float | None = None
 

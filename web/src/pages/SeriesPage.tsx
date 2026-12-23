@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
+import { TabName } from '../components/TabName';
 import { downloadUrl, useMe, useQuantities, useSeries } from '../api/queries';
 import { hasRole } from '../auth';
 import flow from '../components/catalogue/catalogue.module.css';
@@ -43,6 +44,7 @@ export function SeriesPage() {
           const wrong = impossible(data.latest?.value, data.unit, quantities.data?.get(code));
           return (
             <>
+              <TabName name={[data.place && placeName(data.place, t), name].filter(Boolean).join(', ')} />
               <h1>{name}</h1>
               {lead && <p className={css.lead}>{lead}</p>}
               {data.entity_id != null && <OfficialWarningsAt entity={data.entity_id} />}
@@ -51,6 +53,7 @@ export function SeriesPage() {
                   <Value
                     label={t('series.latest')}
                     value={wrong ? null : data.latest?.value}
+                    remark={data.latest?.remark}
                     unit={formatUnit(data.unit)}
                     time={data.latest?.ts}
                     timeLabel={data.time_label}

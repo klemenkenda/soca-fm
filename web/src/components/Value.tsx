@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ageSeconds, formatAge, formatCompact, formatInstant, formatNumber } from '../format';
 import { useNow } from '../hooks';
+import { told } from './remarks';
 import css from './Value.module.css';
 
 export function Value({
@@ -15,6 +16,7 @@ export function Value({
   compact = false,
   timeLabel,
   of,
+  remark,
 }: {
   label: string;
   value: number | null | undefined;
@@ -31,6 +33,8 @@ export function Value({
   timeLabel?: string;
   /** The whole this count is a part of; shown only when it is more than the value. */
   of?: number | null;
+  /** The value is a limit and no measurement: it is written in words. */
+  remark?: string | null;
 }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
@@ -43,6 +47,8 @@ export function Value({
       <div className={css.label}>{label}</div>
       {value == null ? (
         <div className={css.none}>{t('state.noData')}</div>
+      ) : remark ? (
+        <div className={css.number}>{told(t, `${formatNumber(value, lang, maxDigits)}${unit ? ` ${unit}` : ''}`, remark)}</div>
       ) : (
         <div
           className={css.number}

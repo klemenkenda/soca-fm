@@ -58,6 +58,8 @@ under `tests/fixtures/`. Tests that need the network are marked `network` and ru
 Tests that need the database take the fixture `db` (a connection into a fresh schema with all
 migrations applied, dropped afterwards). They are skipped where `SOCA_FM_TEST_DATABASE_URL` is not
 set and run in CI's `database` job.
+Do not run `test_api.py` beside the loader's tests on one database: the signal that new values were loaded
+reaches every schema, and `test_the_listener_hears_the_loader` then fails.
 
 ## Web application
 

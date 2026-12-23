@@ -41,8 +41,11 @@ import { placeName } from '../placeName';
 /** Drawings that only one dashboard has: loaded by who opens it. */
 const Buoy = lazy(() => import('./buoy/Buoy'));
 const Lake = lazy(() => import('./lake/Lake'));
+const Basin = lazy(() => import('./basin/Basin'));
 const Burja = lazy(() => import('./burja/Burja'));
 const Sun = lazy(() => import('./sun/Sun'));
+const Battery = lazy(() => import('./battery/Battery'));
+const Charge = lazy(() => import('./charge/Charge'));
 const Power = lazy(() => import('./power/Power'));
 const Radiation = lazy(() => import('./radiation/Radiation'));
 const Snow = lazy(() => import('./snow/Snow'));
@@ -116,6 +119,16 @@ export function Widget({ widget: w, filters, numbers }: {
         </Frame>
       );
     }
+    case 'basin': {
+      const view = w.view ?? 'scene';
+      return (
+        <Frame widget={w} title={t(`basin.view.${view}`)}>
+          <Suspense fallback={<Loading />}>
+            <Basin view={view} />
+          </Suspense>
+        </Frame>
+      );
+    }
     case 'burja': {
       const view = w.view ?? 'scene';
       return (
@@ -132,6 +145,26 @@ export function Widget({ widget: w, filters, numbers }: {
         <Frame widget={w} title={t(`sunPrice.view.${view}`)}>
           <Suspense fallback={<Loading />}>
             <Sun view={view} />
+          </Suspense>
+        </Frame>
+      );
+    }
+    case 'battery': {
+      const view = w.view ?? 'money';
+      return (
+        <Frame widget={w} title={t(`gridBattery.view.${view}`)}>
+          <Suspense fallback={<Loading />}>
+            <Battery view={view} />
+          </Suspense>
+        </Frame>
+      );
+    }
+    case 'network_charge': {
+      const view = w.view ?? 'clock';
+      return (
+        <Frame widget={w} title={t(`networkCharge.view.${view}`)}>
+          <Suspense fallback={<Loading />}>
+            <Charge view={view} />
           </Suspense>
         </Frame>
       );
@@ -383,6 +416,7 @@ function Newest({ widget, id, numbers }: { widget: Of<'stat'>; id: number; numbe
               <Value
                 label={t('series.latest')}
                 value={data.latest?.value}
+                remark={data.latest?.remark}
                 unit={formatUnit(data.unit)}
                 time={data.latest?.ts}
                 timeLabel={data.time_label}

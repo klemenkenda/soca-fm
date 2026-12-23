@@ -15,8 +15,9 @@ without a name is called after its settlement, and ``attrs.register.named`` is f
 "Policija" gets the settlement's name added.
 
 Everything has ``attrs.origin`` ``osm:<id>``, so that it can be told apart, and is ``approximate``. An object that was
-drawn anew gets a new id: an old entity within ``SAME`` metres that lost its object takes it. What
-the file no longer has is deleted, but not when it is more than ``LOST`` of all: then the file is suspect.
+drawn anew gets a new id: an old entity within ``SAME`` metres that lost its object takes it. What two files in a
+row no longer have is ended, not deleted (``store.existing``, D-194): much in OpenStreetMap is lost by mistake and put
+back. When a file lacks more than ``LOST`` of all it is suspect and refused.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ import psycopg
 
 from soca_fm.ingest.osm import LAYERS
 from soca_fm.store import db
+from soca_fm.store.existing import day_of, existing, settle
 
 from .shapefile import read_points, read_polygons
 
@@ -139,9 +141,6 @@ _NAME = f"""CASE WHEN s.name = '' THEN concat_ws(' ', s.called, s.settlement)
 _WRITE = f"""
 ALTER TABLE _st ADD COLUMN called text;
 UPDATE _st SET called = CASE type WHEN 'fire_station' THEN '{CALLED["fire_station"]}' ELSE '{CALLED["police_station"]}' END;
-DELETE FROM entity e USING entity_xref x
- WHERE x.scheme = '{SCHEME}' AND x.entity_id = e.entity_id AND e.type IN ('fire_station', 'police_station')
-   AND NOT EXISTS (SELECT 1 FROM _st s WHERE s.entity_id = e.entity_id);
 UPDATE entity e SET name = {_NAME}, geom = s.geom, parent_id = s.parent_id, attrs = e.attrs || {_ATTRS}
   FROM _st s WHERE s.entity_id = e.entity_id AND NOT coalesce((e.attrs->>'locked')::boolean, false)
    AND (e.name <> {_NAME} OR e.parent_id IS DISTINCT FROM s.parent_id OR NOT e.attrs @> {_ATTRS}
@@ -154,6 +153,10 @@ UPDATE _st s SET entity_id = made.entity_id FROM made WHERE made.code = s.code;
 DELETE FROM entity_xref x USING _st s WHERE x.scheme = '{SCHEME}' AND x.entity_id = s.entity_id AND x.code <> s.code;
 INSERT INTO entity_xref (entity_id, scheme, code) SELECT entity_id, '{SCHEME}', code FROM _st
 ON CONFLICT (scheme, code) DO NOTHING
+"""
+_HELD = f"""
+SELECT x.entity_id, {existing("e")}, EXISTS (SELECT 1 FROM _st s WHERE s.entity_id = x.entity_id), x.code = ANY(%s)
+  FROM entity_xref x JOIN entity e USING (entity_id) WHERE x.scheme = '{SCHEME}'
 """
 _NOTE = """
 INSERT INTO register_import (register, file, rows) VALUES (%s, %s, %s)
@@ -175,17 +178,22 @@ def load(conn: Conn, path: Path, again: bool = False) -> dict[str, Any]:
             gone.add(worse)
     conn.execute("DELETE FROM _st WHERE code = ANY(%s)", [sorted(gone)])
     conn.execute(_RESOLVE)
-    row = conn.execute(
-        """SELECT count(*), count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM _st s WHERE s.entity_id = x.entity_id))
-             FROM entity_xref x WHERE x.scheme = %s""",
-        [SCHEME],
-    ).fetchone()
-    assert row is not None
-    before, lost = row
-    if lost > max(5, LOST * before):
-        raise ValueError(f"{path.name} lacks {lost} of the {before} places held: not imported")
+    known = conn.execute(_HELD, [sorted(gone)]).fetchall()
+    before = sum(e for _, e, _, _ in known)
+    now_lost = sum(e and not here for _, e, here, _ in known)
+    if now_lost > max(5, LOST * before):
+        raise ValueError(f"{path.name} lacks {now_lost} of the {before} places held: not imported")
     new = conn.execute("SELECT count(*) FROM _st WHERE entity_id IS NULL").fetchone()
     conn.execute(_WRITE)
+    changes = settle(
+        conn,
+        log,
+        day_of(path.name),
+        {i for i, _, here, _ in known if here},
+        {i for i, _, here, _ in known if not here},
+        doubles={i for i, _, here, double in known if double and not here},
+        twice=True,
+    )
     kinds: Counter[str] = Counter()
     for etype, k, m in conn.execute("SELECT type, kind, count(*) FROM _st GROUP BY 1, 2 ORDER BY 1, 2"):
         kinds[f"{etype}:{k}"] = m
@@ -193,7 +201,7 @@ def load(conn: Conn, path: Path, again: bool = False) -> dict[str, Any]:
     conn.execute(_NOTE, [REGISTER, path.name, total])
     conn.execute("DROP TABLE _st")
     return {"file": path.name, "read": n, "doubles": len(gone), "places": total, "new": new[0] if new else 0,
-            "deleted": lost, **kinds}  # fmt: skip
+            **changes, **kinds}  # fmt: skip
 
 
 def run(conn: Conn, data_dir: Path, again: bool = False) -> dict[str, Any]:

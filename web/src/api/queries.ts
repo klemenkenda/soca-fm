@@ -38,8 +38,9 @@ export function createQueryClient(onUnauthorised: Unauthorised): QueryClient {
   });
 }
 
-export function useMe() {
+export function useMe(more: { refetchInterval?: number } = {}) {
   return useQuery({
+    ...more,
     queryKey: ['me'],
     queryFn: () => unwrap(api.GET('/api/v1/auth/me')),
     staleTime: 60_000,
@@ -380,6 +381,16 @@ export function useMapGrid(on: boolean) {
   });
 }
 
+/** The supply areas of drinking water with their approximate places, asked for only when their layer is on. */
+export function useWaterAreas(on: boolean) {
+  return useQuery({
+    queryKey: ['map-water-areas'],
+    queryFn: () => unwrap(api.GET('/api/v1/map/water-areas')),
+    enabled: on,
+    staleTime: Infinity,
+  });
+}
+
 /** The newest value of a quantity at every place that measures it. */
 export function useLatest(quantity: string | undefined) {
   return useQuery({
@@ -547,8 +558,9 @@ export type AlertFilter = {
 };
 
 /** Alerts by state, class and level, the newest first, a page at a time. */
-export function useAlertList(filter: AlertFilter, lang: string) {
+export function useAlertList(filter: AlertFilter, lang: string, enabled = true) {
   return useInfiniteQuery({
+    enabled,
     queryKey: ['alert-list', filter, lang],
     queryFn: ({ pageParam }) =>
       unwrap(
@@ -586,13 +598,32 @@ export function useAlertAreas(minLevel: AlertFilter['min_level'], lang: string, 
   });
 }
 
-/** An operator's acknowledgement of an open alert, with a note of what was seen or done. */
+export type MissingPlace = Schemas['MissingPlace'];
+export type MissingSource = Schemas['MissingSource'];
+
+/** The open alerts on missing data, one line per station or source; for operators. */
+export function useMissing(lang: string, enabled = true) {
+  return useQuery({
+    queryKey: ['alerts-missing', lang],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/alerts/missing', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
+    enabled,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+  });
+}
+
+/** An operator's acknowledgement of open alerts, one or a group, with a note of what was seen or done. */
 export function useAcknowledge() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, note }: { id: number; note: string }) =>
-      unwrap(api.POST('/api/v1/alerts/{alert_id}/ack', { params: { path: { alert_id: id } }, body: { note } })),
+    mutationFn: async ({ ids, note }: { ids: number[]; note: string }) => {
+      if (ids.length === 1)
+        await unwrap(api.POST('/api/v1/alerts/{alert_id}/ack', { params: { path: { alert_id: ids[0]! } }, body: { note } }));
+      else await unwrap(api.POST('/api/v1/alerts/ack', { body: { alert_ids: ids, note } }));
+    },
     onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['alerts-missing'] });
       void client.invalidateQueries({ queryKey: ['alert-list'] });
       void client.invalidateQueries({ queryKey: ['alert-areas'] });
       void client.invalidateQueries({ queryKey: ['alerts'] });

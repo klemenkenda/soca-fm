@@ -23,6 +23,14 @@ A thing its provider gives no name, only a code, is called after the settlement 
 stays in ``entity_xref`` and ``attrs.origin``. When a thing gets another name, the titles of its alerts
 follow, as they begin with it.
 
+**Who may see a new place** (D-195). What the place itself says goes first (``Place.access_class``). Else it is
+``public`` when a public source has series there or its type is one of ``COMMON``, and has the class of its sources
+when none of them is public; a source the code does not know counts as ``restricted``. A place that exists keeps its
+class, unless a public source comes to it, the place says another, or only internal sources have it. The last is for
+a sync with all sources to say, not for the loader, which sees one at a time; and the database must agree: a source
+whose file is missing or cannot be read is not on the table, but its series are still there. Nor does it hold for a
+place that a register describes.
+
 Entities are never deleted. When a later run merges two that already exist, the series and codes
 move to one of them and the other stays, with ``attrs.merged_into``.
 """
@@ -42,6 +50,7 @@ import psycopg
 
 from soca_fm.store import db
 
+from . import sources
 from .normalise import Place, norm_name
 
 log = logging.getLogger(__name__)
@@ -56,14 +65,17 @@ NEAREST = (
     ("eea_station", "arso_aq", 500.0, True),
 )
 SAME_NAME_M = 500.0
+# names and outlines that everybody knows, whoever reports about them
+COMMON = frozenset({"admin_unit", "bidding_zone", "country", "municipality", "settlement", "statistical_region"})
+_OPEN = ("public", "restricted", "internal")
 SAME_NAME_KINDS = frozenset({"meteo", "hydro", "groundwater", "air_quality", "sea"})
 # Which code names the entity when several are one thing: the archive before the live feed,
 # the national network before the European copy.
 PRIORITY = ("arso_hydro", "arso_meteo", "arso_aq", "nib_buoy", "arso_live_meteo", "eea_station")
 _QUALITY = {"exact": 0, "approximate": 1, "settlement": 2, "unknown": 3}
 # set by hand, by an earlier merge or by an importer of a register (soca_fm.infra; ``power`` is of ``infra.plants``):
-# a sync leaves them
-KEPT_ATTRS = ("locked", "note", "merged_into", "register", "power")
+# a sync leaves them. ``missing_since`` is of ``store.existing``: without it a place would never end
+KEPT_ATTRS = ("locked", "note", "merged_into", "missing_since", "register", "power")
 
 
 def distance_m(a: Place, b: Place) -> float:
@@ -109,6 +121,16 @@ class Cluster:
     head: Place
     members: list[Place]
     merged_from: list[dict[str, Any]] = field(default_factory=list)
+    said: frozenset[str] = frozenset()  # the classes its descriptions state themselves
+    sources: frozenset[str] = frozenset()  # whose series stand here
+
+    def access(self) -> str:
+        """The class of a new entity: the strictest that is stated, else the most open of its sources."""
+        if self.said:
+            return max(self.said, key=_OPEN.index)
+        if self.head.type in COMMON:
+            return "public"
+        return min((sources.access_class(s) for s in self.sources), key=_OPEN.index, default="restricted")
 
     @property
     def origin(self) -> str:
@@ -146,7 +168,13 @@ def _rank(p: Place) -> tuple[Any, ...]:
 def clusters(places: Iterable[Place], rules: Iterable[Override] = ()) -> list[Cluster]:
     """Group the places that are the same thing (rules 1 to 5 above, then the overrides)."""
     by_xref: dict[tuple[str, str], Place] = {}
+    said: dict[tuple[str, str], set[str]] = {}
+    whose: dict[tuple[str, str], set[str]] = {}
     for p in places:
+        if p.access_class:
+            said.setdefault(p.xref, set()).add(p.access_class)
+        if p.source:
+            whose.setdefault(p.xref, set()).add(p.source)
         by_xref[p.xref] = _better(by_xref[p.xref], p) if p.xref in by_xref else p
     rules = list(rules)
     split = {(o.scheme, o.code) for o in rules if o.action == "split"}
@@ -206,7 +234,15 @@ def clusters(places: Iterable[Place], rules: Iterable[Override] = ()) -> list[Cl
             {"scheme": p.scheme, "code": p.code, "name": p.name, **why.get(p.xref, {"rule": "merged"})}
             for p in members[1:]
         ]
-        out.append(Cluster(head, members, merged))
+        out.append(
+            Cluster(
+                head,
+                members,
+                merged,
+                frozenset().union(*(said.get(p.xref, ()) for p in members)),
+                frozenset().union(*(whose.get(p.xref, ()) for p in members)),
+            )
+        )
     out.sort(key=lambda c: c.head.xref)
     return out
 
@@ -243,7 +279,7 @@ def sync_types(conn: psycopg.Connection[Any], path: Path | None = None) -> int:
 _STAGE = """
 CREATE TEMP TABLE _entity (
   origin text PRIMARY KEY, entity_id bigint, type text, name text, lat double precision, lon double precision,
-  geom_quality text, elevation real, access_class text, attrs jsonb, nameless boolean
+  geom_quality text, elevation real, access_class text, said boolean, alone boolean, attrs jsonb, nameless boolean
 ) ON COMMIT DROP;
 CREATE TEMP TABLE _xref (scheme text, code text, origin text, PRIMARY KEY (scheme, code)) ON COMMIT DROP;
 """
@@ -290,7 +326,12 @@ _UPDATE = """
 UPDATE entity e
    SET type = n.type, name = n.name, access_class = n.access_class, geom = n.geom,
        geom_quality = n.geom_quality, elevation_m = n.elevation, attrs = n.attrs
-  FROM (SELECT s.entity_id, s.type, s.name, s.access_class,
+  FROM (SELECT s.entity_id, s.type, s.name,
+               CASE WHEN s.said OR s.access_class = 'public' THEN s.access_class
+                    WHEN s.alone AND NOT o.attrs ? 'register' AND NOT EXISTS (
+                         SELECT 1 FROM series x JOIN source USING (source_id)
+                          WHERE x.entity_id = o.entity_id AND source.access_class <> 'internal') THEN 'internal'
+                    ELSE o.access_class END AS access_class,
                CASE WHEN s.lat IS NULL THEN o.geom ELSE ST_SetSRID(ST_MakePoint(s.lon, s.lat), 4326) END AS geom,
                CASE WHEN s.lat IS NOT NULL THEN s.geom_quality
                     WHEN o.geom IS NULL THEN 'unknown' ELSE o.geom_quality END AS geom_quality,
@@ -306,8 +347,10 @@ UPDATE entity e
 """
 
 
-def apply(conn: psycopg.Connection[Any], groups: list[Cluster]) -> dict[str, int]:
-    """Find or create one entity per cluster and point every member's code at it.
+def apply(conn: psycopg.Connection[Any], groups: list[Cluster], whole: bool = False) -> dict[str, int]:
+    """Find or create one entity per cluster and point every member's code at it. ``whole``: the clusters were made
+    of the places of all sources, so what only internal ones have becomes internal, also when it exists already,
+    unless the database knows a series of another source there.
 
     Idempotent: a second run with the same clusters changes no row. Returns counts."""
     if not groups:
@@ -346,7 +389,9 @@ def apply(conn: psycopg.Connection[Any], groups: list[Cluster]) -> dict[str, int
                 pos.lon if pos else None,
                 pos.geom_quality if pos else "unknown",
                 next((p.elevation for p in c.members if p.elevation is not None), None),
-                "internal" if any(p.access_class == "internal" for p in c.members) else h.access_class,
+                c.access(),
+                bool(c.said),
+                whole and c.access() == "internal",
                 json.dumps(c.attrs(), ensure_ascii=False, sort_keys=True),
                 h.nameless,
             )
@@ -364,6 +409,8 @@ def apply(conn: psycopg.Connection[Any], groups: list[Cluster]) -> dict[str, int
             "geom_quality",
             "elevation",
             "access_class",
+            "said",
+            "alone",
             "attrs",
             "nameless",
         ],

@@ -76,7 +76,7 @@ function Shapes({ years }: { years: Year[] }) {
       <div className={css.years}>
         <button type="button" className={shared.play} onClick={player.toggle}>{t(player.playing ? 'lake.pause' : 'lake.play')}</button>
         <label>
-          {t('sunPrice.year')} <output>{chosen.year}</output>
+          {t('sunPrice.year')} <b>{chosen.year}</b>
           <input type="range" min={0} max={end} step={1} value={Math.round(player.time)} aria-valuetext={String(chosen.year)} onChange={(e) => player.choose(Number(e.target.value))} />
         </label>
       </div>

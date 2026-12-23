@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, model_validator
 
+from soca_fm.scenarios.closure import RoadClosureSpec
 from soca_fm.scenarios.exposure import ExposureSpec
 
 from .common import Credit, Model
 
+Spec = ExposureSpec | RoadClosureSpec  # no field is in both
+SPECS = {"exposure": ExposureSpec, "road_closure": RoadClosureSpec}
 Claim = Literal["count", "computed", "could", "statistical"]
 RunStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 
@@ -41,10 +44,97 @@ class ScenarioKinds(Model):
 
 
 class ScenarioNew(Model):
-    type: Literal["exposure"]
+    type: Literal["exposure", "road_closure"]
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(None, max_length=2000)
-    spec: ExposureSpec
+    spec: Spec = Field(description="The assumptions, after the `spec_schema` of the type.")
+
+    @model_validator(mode="after")
+    def _fits(self) -> ScenarioNew:
+        if not isinstance(self.spec, SPECS[self.type]):
+            raise ValueError(f"these are not the assumptions of the type {self.type}")
+        return self
+
+
+class ScenarioRoad(Model):
+    kind: Literal["section", "bridge", "tunnel"]
+    section: str | None = Field(None, description="For `closed`: `{kind: section, section}`.", examples=["1028"])
+    entity_id: int | None = Field(None, description="For `closed`: `{kind: entity, entity_id}`.")
+    name: str | None = None
+    road: str = Field(description="The class of the road.", examples=["regional road I"])
+    km: float
+    municipality: str | None = Field(None, description="The one it lies in; of a section the one it begins in.")
+
+
+class ScenarioRoads(Model):
+    items: list[ScenarioRoad]
+    attribution: list[Credit] = []
+
+
+class BreakEffect(Model):
+    """Residents to the nearest ten; null: fewer than ten."""
+
+    none: int | None = Field(description="Without a way on public roads in Slovenia.")
+    longer: int | None = Field(description="With a way at least `limit_min` minutes longer.")
+    at: dict[str, int | None] = Field(description="The same for other limits, in minutes.")
+    minutes: int | None = Field(None, description="Half of those with a longer way have at least this much more.")
+
+
+class BreakSettlement(Model):
+    entity_id: int
+    name: str
+    people: int
+
+
+class RoadBreak(Model):
+    rank: int
+    name: str = Field(description="The section of the road.")
+    sections: list[str]
+    class_: int = Field(alias="class")
+    km: float = Field(description="Length of the closed place, from junction to junction.")
+    people: int = Field(description="Residents to the nearest ten; the lists are ordered by it.")
+    here: BreakEffect
+    other: dict[str, BreakEffect] = Field(description="The same break in the other reading.")
+    because: list[str] = Field(
+        description="Sections in `winter_roads` that make the difference: any one of them open would take back at "
+        "least half of what the winter adds."
+    )
+    settlements: list[BreakSettlement] = Field(description="Those with the most residents concerned.")
+    perhaps: list[Literal["abroad", "forest_road"]] = Field(description="Where most of them might have a way.")
+    facilities_apart: list[str] = Field(description="Facilities that the break itself takes off the network.")
+    shaky: bool = Field(description="With all speeds a tenth higher less than half of the residents remain.")
+    geometry: dict[str, Any] | None = Field(None, description="GeoJSON geometry.")
+
+
+class WinterRoad(Model):
+    section: str
+    name: str
+    chains: bool = Field(description="Open with snow chains on some days; counted as closed.")
+
+
+class RoadBreaks(Model):
+    ABOUT: ClassVar[tuple[str, ...]] = (
+        "limit_min", "places", "places_left_out", "readings", "winter_roads", "winter_unmatched", "speeds_kmh",
+        "registers",
+    )  # fmt: skip
+
+    computed_at: dt.datetime
+    reading: Literal["summer", "winter"]
+    facility: Literal["hospital", "fire_station"]
+    none: list[RoadBreak] = Field(
+        description="Breaks that leave residents without a way, the worst place of a section."
+    )
+    longer: list[RoadBreak] = Field(description="Breaks that make the way longer, the worst place of a section.")
+    limit_min: float
+    places: int = Field(description="How many places were closed, one at a time.")
+    places_left_out: int = Field(description="Of roads with two carriageways, where the other one was not found.")
+    readings: list[str] = Field(description="Without winter closures in the road events there is no winter reading.")
+    winter_roads: list[WinterRoad]
+    winter_unmatched: list[str] = Field(description="Winter closures that fit no state road, by the name of the event.")
+    speeds_kmh: dict[str, float]
+    registers: list[dict[str, Any]]
+    no_way_before: int | None = Field(description="Residents without a known way already before any break.")
+    attribution: list[Credit] = []
 
 
 class ScenarioItem(Model):
@@ -80,7 +170,7 @@ class ScenarioRunItem(Model):
 
 
 class Scenario(ScenarioItem):
-    spec: ExposureSpec
+    spec: Spec
     runs: list[ScenarioRunItem] = Field(description="The newest 20, the newest first.")
     may_run: bool
 
@@ -120,7 +210,7 @@ class ScenarioExcluded(Model):
 class ScenarioSummary(Model):
     """What a result may not be shown without."""
 
-    assumptions: ExposureSpec
+    assumptions: Spec
     base_time: dt.datetime
     method: ScenarioMethod
     claim: Claim
@@ -141,13 +231,14 @@ class ScenarioResultRow(Model):
     indicator: str
     unit: str
     claim: Claim
-    entity_id: int | None = Field(None, description="The municipality or the facility the row is about.")
+    entity_id: int | None = Field(None, description="The municipality, settlement or facility the row is about.")
     entity: str | None = Field(None, description="Its name.")
     ts: dt.datetime | None = None
     value: float | None = None
     below: int | None = Field(None, description="Given in place of a value that may not be told.")
     attrs: dict[str, Any] = Field(
-        description="`use` of buildings, `class` of roads, `type` and `inside` of facilities."
+        description="`use` of buildings, `class` of roads, `type` and `inside` of facilities; of a longer way the "
+        "minutes and kilometres before and after."
     )
 
 

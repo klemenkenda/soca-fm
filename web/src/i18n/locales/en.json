@@ -25,6 +25,22 @@
     "toLight": "Light theme",
     "toDark": "Dark theme"
   },
+  "news": {
+    "title": "News",
+    "titleNew_one": "News, {{count}} new",
+    "titleNew_other": "News, {{count}} new",
+    "none": "There is no news yet.",
+    "failed": "The news cannot be loaded now.",
+    "isNew": "new",
+    "older": "Older news",
+    "close": "Close the news",
+    "kind": {
+      "dashboard": "Dashboard",
+      "source": "New source of data",
+      "fix": "Fix",
+      "feature": "New feature or improvement"
+    }
+  },
   "user": {
     "login": "Log in",
     "logout": "Log out",
@@ -88,6 +104,21 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "gridBattery": {
+    "view": {
+      "money": "What it brings",
+      "day": "A day of the battery",
+      "months": "Income by month",
+      "basis": "How it is worked out"
+    }
+  },
+  "networkCharge": {
+    "view": {
+      "clock": "The clock of the network charge",
+      "household": "What a home pays",
+      "claims": "What holds and what does not"
+    }
+  },
   "sunPrice": {
     "view": {
       "day": "One day: sun, rivers and price",
@@ -100,6 +131,13 @@
     "view": {
       "day": "One day of electricity",
       "archive": "2015 to 2016: measured flows on lines"
+    }
+  },
+  "basin": {
+    "view": {
+      "scene": "A winter over the basin",
+      "why": "Why is there more dust?",
+      "days": "Winter by winter"
     }
   },
   "burja": {
@@ -442,6 +480,8 @@
     "ended": "NIB has sent no values since {{day}}."
   },
   "sourceNote": {
+    "drinking_water": "Each value is from a sample taken on that day in the past. It does not tell whether the water is safe today: ask your water supplier. Where a substance was too little to measure, the value is the smallest amount the laboratory could detect, so steps in a curve are often a change of the method and not of the water. Of several samples of one day the highest value is kept.",
+    "pis_permits": "Permits are counted by the day they became final, without changes, extensions and legalisations. The days to a permit are the median from application to finality, from at least 5 permits; permits still waited for are not in it. The latest two months can still change. Municipalities have yearly numbers only, and none for 1 to 4 permits.",
     "firms": "Hot places that satellites see as they pass, a few times a day, two to three hours late. A hot spot is not a report of a fire: factories, burning in the open and the sun on roofs give the same sign, and nothing is seen below clouds. Three of four points since 2012 are at Anhovo and Jesenice; these and places of frequent reflections are among the known sources of heat. Between the end of the last yearly archive and the start of our downloads the data are incomplete.",
     "erviss": "Weekly figures of Slovenia's network of sentinel practices, collected by ECDC. They come from a small sample and are not all the sick or all the tests in the country. In summer few samples are tested, so the share of positive ones jumps. ECDC corrects recent weeks. The date of a value is the Monday of its week.",
     "radioaktivnost": "Until 2 September 2018 the source stamped its readings one hour late: shown for precipitation from 2006 on, very likely for the dose rate too. The values are kept as published. The older instruments also gave a new dose rate only every 60 to 90 minutes, until 2022 to 2024 depending on the station, so its rises after rain show up to about an hour late.",
@@ -520,6 +560,18 @@
     "legend": "Fields by colour"
   },
   "source": {
+    "without": {
+      "events": "This source gives events, not series. They are shown on the maps or among the alerts.",
+      "register": "This source is a register or a map with the state on a certain day, so it has no series. Objects, areas and the basis of calculations come from it.",
+      "files": "The forecasts of this source are kept as files, for comparison with other forecasts. They are not drawn on the pages.",
+      "unknown": "This source has no series that could be shown."
+    },
+    "withoutShort": {
+      "events": "events",
+      "register": "register or map",
+      "files": "files",
+      "unknown": "no series"
+    },
     "title": "Source",
     "domain": "Field",
     "coverage": "From – to",
@@ -585,7 +637,20 @@
     "feed": "given by the source",
     "fetch": "the time we fetched it; the source gives none"
   },
+  "remark": {
+    "below_detection": "below detection ({{value}})",
+    "fewer_than": "fewer than {{value}}",
+    "above_range": "more than {{value}}",
+    "not_exact": "{{value}}, not exact: may be fewer or more"
+  },
   "chart": {
+    "limit": {
+      "below_detection": "Below detection ({{n}}): there was less than the laboratory can detect. The triangle stands at that least amount.",
+      "fewer_than": "Fewer than ({{n}}): some were found, but fewer than the value at which the triangle stands.",
+      "above_range": "More than ({{n}}): there were more than the value at which the triangle stands.",
+      "not_exact": "Not exact ({{n}}): may be fewer or more than the value at which the triangle stands."
+    },
+    "limits": "Values that are not measured exactly",
     "leftOut": {
       "raw_one": "{{n}} value outside the possible range is not drawn; the file has it.",
       "raw_other": "{{n}} values outside the possible range are not drawn; the file has them.",
@@ -601,6 +666,8 @@
       "1y": "1 year",
       "all": "All"
     },
+    "summaryMeasured": "From {{from}} to {{to}}: lowest measured {{min}}, highest measured {{max}}, last {{last}}.",
+    "summaryNone": "From {{from}} to {{to}}: no value is measured exactly, last {{last}}.",
     "summary": "From {{from}} to {{to}}: lowest {{min}}, highest {{max}}, last {{last}}.",
     "resolution": {
       "1h": "Shown as hourly means, with the band from lowest to highest.",
@@ -694,6 +761,7 @@
     "other": "Other"
   },
   "entity": {
+    "gone": "No longer in the register since {{date}}.",
     "folded_one": "{{count}} series.",
     "folded_other": "{{count}} series.",
     "foldedLast": "The newest value is of {{time}}.",
@@ -840,6 +908,60 @@
     "runs": "A line without a name, tied to {{a}} and {{b}}.",
     "pieces": "Where a line breaks off, the state cadastre does not have all of it.",
     "lineOf": "Power line, {{kv}} kV"
+  },
+  "waterAreas": {
+    "title": "Drinking water samples by supply area",
+    "about": "National monitoring of drinking water. A mark is the approximate position of an area: it does not show a tap, a source of water or the edge of the area. Samples above the limit are counted since {{year}}.",
+    "key": "What the marks mean",
+    "approximate": "approximate position",
+    "short": {
+      "middle": "middle of the settlements served, shown by a source",
+      "settlementBySource": "settlement, shown by a source",
+      "settlementByName": "settlement by name, not checked",
+      "municipalityBySource": "only the municipality, shown by a source",
+      "municipalityByName": "only the municipality by name, not checked",
+      "none": "without a position"
+    },
+    "numbered": "several areas at one place",
+    "tested": "How reliable a position by name is: of 30 drawn at random, 19 could be checked and 18 were right. The other 11 could not be decided.",
+    "read": "read {{day}}",
+    "without": "Areas without a position",
+    "placed": "Areas on the map",
+    "search": "Find an area or a municipality",
+    "noneFound": "No area has such a name.",
+    "several_one": "{{place}}: {{count}} supply area",
+    "several_other": "{{place}}: {{count}} supply areas",
+    "choose_one": "There is {{count}} area here. The position is approximate.",
+    "choose_other": "There are {{count}} areas here. The position is approximate, choose one.",
+    "back": "All areas here ({{n}})",
+    "open": "Open the page of the area with all values",
+    "past": "A sample is of the past and does not say whether the water is safe today. Ask your water supplier.",
+    "last": "Last sample",
+    "users": "Users",
+    "usersShort": "users: {{n}}",
+    "position": "Position",
+    "source": "Source",
+    "how": {
+      "middle": "Approximate: the middle of the settlements the area serves, as a source shows.",
+      "name": "Approximate: the settlement {{place}}, only because the name is the same. Not checked.",
+      "settlementBySource": "Approximate: the settlement {{place}}, as a source shows.",
+      "settlementByName": "Approximate: the settlement {{place}}. Not checked.",
+      "municipalityBySource": "Only the municipality is known, {{municipality}}, as a source shows. The mark stands somewhere in it.",
+      "municipalityByName": "Only the municipality, {{municipality}}, because of the names of settlements in it. Not checked. The mark stands somewhere in it.",
+      "none": "Not known."
+    },
+    "of": "{{above}} of {{days}}",
+    "countsNote": "For example, \"0 of 5\" means that samples were taken on 5 days and on none of them was one above the limit.",
+    "failed": "The data on drinking water cannot be loaded just now.",
+    "measured": "Measurements",
+    "what": "Substance",
+    "lastValue": "Last value",
+    "above": "Days above the limit since {{year}}",
+    "noLimit": "no limit",
+    "noDays": "no samples",
+    "detectionNote": "Below detection: there was less of the substance than the laboratory can detect. That smallest amount is in brackets.",
+    "show": "Show on the map",
+    "elsewhere": "Drinking water is on the <1>map of objects</1>."
   },
   "entityMap": {
     "plants": "Power plants",
@@ -1608,6 +1730,8 @@
       "copernicus_cds": "Reanalysis and floods (Copernicus)",
       "ecmwf_opendata": "Weather forecast (ECMWF)",
       "gurs_etn": "Property sales (GURS)",
+      "pis_permits": "Building permits (PIS)",
+      "drinking_water": "Drinking water (monitoring)",
       "lpt_parking": "Car parks of Ljubljana (LPT)",
       "erviss": "Flu and respiratory viruses (ECDC)",
       "power_cuts": "Power cuts (distributors)",
@@ -1702,6 +1826,98 @@
     "invalidHere": "The newest value is marked as not usable: the sensor has failed, or it cannot measure in these conditions. It is not shown here or in the chart; the files keep it as it came from the source.",
     "here": "The newest value is outside the range that is possible for this quantity. It is not shown here or in the chart; the files keep it as it came from the source."
   },
+  "roadBreaks": {
+    "title": "Which roads matter most",
+    "short": "Where a break of a road would affect the most residents",
+    "lead": "What happens when a state road breaks at one single place? For each road the page shows the place where a break would affect the most residents. This is a calculation, not a warning.",
+    "notThere": "This list does not exist, or you may not see it.",
+    "pick": {
+      "reading": "Season",
+      "facility": "Way to",
+      "list": "Effect of the break"
+    },
+    "reading": {
+      "summer": "Summer",
+      "winter": "Winter"
+    },
+    "in": {
+      "summer": "in summer",
+      "winter": "in winter"
+    },
+    "facility": {
+      "hospital": "Way to a hospital",
+      "fire_station": "Way to a fire station"
+    },
+    "list": {
+      "none": "No way",
+      "longer": "Longer way"
+    },
+    "head": {
+      "none": "Residents without a way on public roads in Slovenia",
+      "longer": "Residents with a way at least {{min}} minutes longer"
+    },
+    "to": {
+      "hospital": "To the nearest general hospital, rounded to 10",
+      "fire_station": "To the nearest fire station, rounded to 10"
+    },
+    "empty": "No break has such an effect.",
+    "all": "Show all {{n}}",
+    "shaky": "uncertain",
+    "other": {
+      "same": "{{when}} the same",
+      "none": "{{when}} {{n}} without a way",
+      "longer": "{{when}} {{n}} with a longer way",
+      "few": "{{when}} fewer than 10",
+      "nobody": "{{when}} nobody",
+      "closed": "{{when}} closed already"
+    },
+    "maybe": {
+      "abroad": "perhaps a way abroad",
+      "forest_road": "perhaps forest roads"
+    },
+    "perhaps": {
+      "abroad": "Perhaps through a neighbouring country.",
+      "forest_road": "Perhaps over forest roads."
+    },
+    "oneBreak": "One break, from junction to junction ({{km}} km)",
+    "without": "residents without a way on public roads in Slovenia",
+    "further": "residents with a way at least {{min}} minutes longer.",
+    "half": "For half of them it is {{minutes}} minutes longer or more.",
+    "few": "Fewer than 10 residents are affected.",
+    "nobody": "Nobody is affected by this break then.",
+    "underTen": "fewer than 10",
+    "closedAlready": "This road is closed already at that time.",
+    "why": "Difference in winter",
+    "because": "Because of the winter closure: {{roads}}",
+    "noneAlone": "No single winter closure explains it.",
+    "lessInWinter": "Fewer residents are affected in winter: because of the winter closures, some have a longer way even without this break.",
+    "firm": "How firm the number is",
+    "atLeast": "at least {{min}} min: {{n}}",
+    "shakyWhy": "Speeds only 10 % higher would reduce the number by more than half.",
+    "settlements": "Settlements",
+    "way": "Another way",
+    "apart": "Facilities without a connection",
+    "map": "Map of the most important roads",
+    "mark": "{{rank}}, {{name}}: {{n}} residents",
+    "nearer": "Zoom to place {{rank}}",
+    "whole": "All of Slovenia",
+    "limits": "What the list does not say",
+    "limit": {
+      "likely": "How likely a break is.",
+      "minutes": "The minutes are approximate and rest on assumed speeds.",
+      "register": "Roads that are not in the register are unknown to the calculation.",
+      "winter": "In winter all roads marked with a winter closure count as closed, also those that are open with snow chains at times.",
+      "noWinter": "There are no winter closures in the data now, so there is no reading for winter.",
+      "before": "Even without a break the calculation finds no way for this many residents: {{n}}.",
+      "leftOut": "Places left out on roads with separate carriageways, where the other one was not found: {{n}}."
+    },
+    "winterRoads": "Roads closed in winter",
+    "chains": "Of these, open with snow chains at times",
+    "unmatched": "Winter closures for which we found no road",
+    "computed": "Computed",
+    "computedAt": "{{time}}, for {{n}} places, one at a time",
+    "speeds": "Assumed speeds, km/h"
+  },
   "scenario": {
     "title": "What-if scenarios",
     "lead": "Choose a flood zone or draw an area and see who and what lies inside it: residents, buildings, facilities and roads. A computation on stated assumptions, not a forecast.",
@@ -1746,6 +1962,24 @@
     "notStarted": "The run could not be started.",
     "waitShort": "Usually a few seconds. The result appears here by itself.",
     "waitLong": "The whole country takes about two minutes. The result appears here by itself; you may leave the page.",
+    "waitRoads": "This takes a few seconds, or up to two minutes when the road network has to be read first. The result appears here by itself; you may leave the page.",
+    "closed": "Closed roads",
+    "speeds": "Assumed speeds in km/h: {{list}}.",
+    "road": {
+      "motorway": "motorway",
+      "expressway": "expressway",
+      "main road I": "main road I",
+      "main road II": "main road II",
+      "regional road I": "regional road I",
+      "regional road II": "regional road II",
+      "regional road III": "regional road III",
+      "tourist road": "tourist road",
+      "local road": "local road",
+      "public path": "public path",
+      "main urban road": "main urban road",
+      "urban collector road": "urban collector road",
+      "urban road": "urban road"
+    },
     "failed": "The last run failed. {{reason}}",
     "result": "Result",
     "computed": "Computed {{time}}, for the state of {{base}}.",
@@ -1753,6 +1987,8 @@
     "experimental": "Experimental: this type of scenario has not been checked against a past event yet.",
     "excluded": {
       "asset_without_position": "Left out, without a known position: {{n}} ({{type}}).",
+      "facility_without_road": "Left out, too far from any public road: {{n}} ({{type}}).",
+      "hospital_not_in_register": "General hospitals that are missing in the register: {{n}}.",
       "building_without_municipality": "Left out, buildings without a municipality: {{n}}."
     },
     "map": "Map of the result",
@@ -1853,6 +2089,7 @@
     "download": "Download"
   },
   "explore": {
+    "limits": "Some values only say that there was less or more than a limit. A mean and a distribution would mislead, so they are not shown.",
     "hint": "Choose a series to look at it below the list.",
     "pick": "Look at this series below",
     "page": "Open the series page",
@@ -2020,7 +2257,7 @@
     "title": "Dashboards",
     "lead": "Pages put together from maps, charts and lists, for a place, a river or a duty. The pictures are examples, not today's values.",
     "example": "example",
-    "credits": "Data in the pictures: ARSO; Surveying and Mapping Authority of the Republic of Slovenia, Register of Spatial Units, Real estate cadastre, Cadastre of public infrastructure and Real estate sales register, December 2026; Direkcija Republike Slovenije za vode, Hidrografija; Energy-Charts.info, Fraunhofer ISE; prices of electricity: Bundesnetzagentur | SMARD.de; all CC BY 4.0. Lake Cerknica: contains modified Copernicus Sentinel data 2018–2026. Ridge of Nanos: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+    "credits": "Data in the pictures: ARSO; Surveying and Mapping Authority of the Republic of Slovenia, Register of Spatial Units, Real estate cadastre and Cadastre of public infrastructure, December 2026; Direkcija Republike Slovenije za vode, Hidrografija; Energy-Charts.info, Fraunhofer ISE; all CC BY 4.0. Lake Cerknica: contains modified Copernicus Sentinel data 2018–2026. Ridge of Nanos: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
     "warnings": "Warnings, open and expected",
     "none": "There are no other dashboards you may see. Some are shown only after you log in.",
     "new": "New dashboard",
@@ -2068,7 +2305,10 @@
       "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
       "power_grid": "Electricity on the grid",
+      "battery": "A battery at the grid",
+      "network_charge": "Time blocks of the network charge",
       "sun_price": "Sun, water and price",
+      "basin": "Ljubljana under an inversion",
       "burja": "Burja at Podnanos",
       "radiation": "Natural radiation"
     },
@@ -2224,6 +2464,7 @@
       "registry": "Register of series and stations",
       "events": "Counting events",
       "cerknica": "Lake Cerknica",
+      "battery": "Battery at the grid",
       "scenarios": "What-if scenarios",
       "rules": "Rules",
       "forecast": "Computing forecasts",
@@ -2247,6 +2488,7 @@
       "registry": "Keeps the list of series, stations and sources in line with what is collected.",
       "events": "Counts events per day and municipality, as series.",
       "cerknica": "Calculates the area of the lake from the level of its gauge, every half hour.",
+      "battery": "Works out every evening what a battery at the grid earns with the day-ahead price.",
       "scenarios": "Computes the scenarios somebody asked for: what lies inside a flood zone or a drawn area.",
       "rules": "Compare every new value with thresholds and with what is usual, and open or close alerts.",
       "forecast": "Computes the forecasts and compares older ones with what was then measured.",
@@ -2266,6 +2508,8 @@
     "part": {
       "loader": "Loading new files",
       "loader_reconcile": "Daily check of the files",
+      "stale_means": "Averages of values that came late",
+      "late_values": "No old month waits too long",
       "lag": "Keeps up with new files",
       "obs_1h": "Hourly averages",
       "obs_1d": "Daily averages",
@@ -2276,6 +2520,7 @@
       "registry": "Update of the register",
       "event_counts": "Daily counts",
       "cerknica": "Lake Cerknica",
+      "battery": "Battery at the grid",
       "scenarios": "Computing scenarios",
       "rules": "Checking the thresholds",
       "notify": "Sending messages",
@@ -2790,6 +3035,40 @@
         "how": "An estimate: the 2021 census per square kilometre, spread over the homes there by floor area."
       }
     }
+  },
+  "missing": {
+    "source": "{{source}}: {{silent}} of {{stations}} {{kind}} without data",
+    "series": "{{source}}: {{silent}} of {{live}} measurements without data",
+    "name": {
+      "arso_live": "ARSO",
+      "arso_hydro": "ARSO, waters",
+      "arso_meteo": "ARSO, weather archive",
+      "geosphere": "GeoSphere Austria",
+      "radioaktivnost": "Natural radiation",
+      "plants_live": "Power plants"
+    },
+    "stations": {
+      "meteo": "weather stations",
+      "hydro": "river gauges",
+      "air_quality": "air quality stations",
+      "groundwater": "groundwater stations",
+      "sea": "sea stations",
+      "radiation": "radiation stations",
+      "other": "stations"
+    },
+    "lastAt": "last values {{time}}",
+    "lastBetween": "last values between {{from}} and {{to}}",
+    "whole": "{{place}}: no data",
+    "part_one": "{{place}}: {{count}} measurement without new values",
+    "part_other": "{{place}}: {{count}} measurements without new values",
+    "gap_one": "{{place}}: many values missing in {{count}} measurement",
+    "gap_other": "{{place}}: many values missing in {{count}} measurements",
+    "measurements_one": "{{count}} measurement",
+    "measurements_other": "{{count}} measurements",
+    "back_one": "{{count}} is back",
+    "back_other": "{{count}} are back",
+    "why": "So many at once: the cause is probably at the source or in its collection, not at each station.",
+    "inside": "Measurements that do not come"
   },
   "faults": {
     "count_one": "{{count}} alert on sensors or sources",

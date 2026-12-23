@@ -4,6 +4,7 @@ import { Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
+import { TabName } from '../components/TabName';
 import type { Schemas } from '../api/client';
 import { useEntity, useMe, useQuantities } from '../api/queries';
 import { hasRole } from '../auth';
@@ -13,6 +14,7 @@ import { EventPhases } from '../components/events/EventPhases';
 import { PlantProduction } from '../components/map/PlantProduction';
 import { TypeWord } from '../components/map/PlantSign';
 import { impossible, insteadOf } from '../components/possible';
+import { told } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import { WaterFacts } from '../components/WaterFacts';
@@ -20,6 +22,7 @@ import { WaterToday } from '../components/WaterToday';
 import {
   ageSeconds,
   formatAge,
+  formatDay,
   formatInstant,
   formatNumber,
   formatPeriod,
@@ -120,7 +123,15 @@ export function EntityPage() {
           const board = data.attrs.water_today === true ? 'lake-cerknica' : data.series.map((series) => DASHBOARDS[series.source]).find(Boolean);
           return (
             <>
+              <TabName name={placeName(data.name, t)} />
               <h1>{placeName(data.name, t)}</h1>
+              {data.valid_to && (
+                <p role="note">
+                  <span className={css.chip} data-level="warning">
+                    {t('entity.gone', { date: formatDay(data.valid_to, lang) })}
+                  </span>
+                </p>
+              )}
               <OfficialWarnings at={data} />
               {board && (
                 <p>
@@ -229,7 +240,7 @@ export function EntityPage() {
                                       ? t(latest ? 'possible.invalid' : 'state.noData')
                                       : impossible(latest.value, series.unit, quantities.data?.get(series.quantity ?? ''))
                                         ? t(insteadOf(series.quantity))
-                                        : `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`}
+                                        : told(t, `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`, latest.remark)}
                                     {latest && (
                                       <span className={css.sub}>
                                         {t('value.asOf', {

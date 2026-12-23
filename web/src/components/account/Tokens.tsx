@@ -1,9 +1,11 @@
 // The caller's API tokens: with one, an assistant such as Claude Code or a script reads the data in the person's name.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link, useLocation } from 'react-router';
 
 import { useCreateToken, useRevokeToken, useTokens, type Token, type User } from '../../api/accounts';
 import { ApiError } from '../../api/client';
+import { codePath } from '../../auth';
 import { formatDay, formatTime } from '../../format';
 import page from '../../pages/page.module.css';
 import { Answer } from '../states';
@@ -12,6 +14,7 @@ import { Copied, Note, Sure } from './parts';
 
 const DAYS = [30, 90, 180, 365];
 const DAY_MS = 86_400_000;
+const ANCHOR = 'tokens'; // /account#tokens
 const OPERATORS = ['operator', 'admin'];
 
 /** The line that adds this site to Claude Code. */
@@ -22,7 +25,12 @@ function Failed({ error }: { error: unknown }) {
   const { t } = useTranslation();
   if (!error) return null;
   const status = error instanceof ApiError ? error.status : 0;
-  return <Note level="bad">{t(`tokens.failed.${status === 403 ? '403' : 'other'}`)}</Note>;
+  if (status !== 403) return <Note level="bad">{t('tokens.failed.other')}</Note>;
+  return (
+    <Note level="bad">
+      {t('tokens.failed.403')} <Link to={codePath(`/account#${ANCHOR}`)}>{t('secondFactor.action')}</Link>
+    </Note>
+  );
 }
 
 function Made({ token, onDone }: { token: string; onDone: () => void }) {
@@ -163,9 +171,15 @@ export function Tokens({ me }: { me: User }) {
   const [making, setMaking] = useState(false);
   const [made, setMade] = useState<string | null>(null); // only here, and gone when the page is left
   const [now] = useState(() => Date.now());
+  const { hash } = useLocation();
+  const section = useRef<HTMLElement>(null);
+  // the section comes with the account, after the browser has looked for the anchor
+  useEffect(() => {
+    if (hash === `#${ANCHOR}`) section.current?.scrollIntoView?.({ block: 'start' });
+  }, [hash]);
   const good = (k: Token) => !k.revoked_at && (!k.expires_at || Date.parse(k.expires_at) > now);
   return (
-    <section className={page.section} aria-label={t('tokens.title')}>
+    <section ref={section} id={ANCHOR} className={`${page.section} ${css.anchor}`} aria-label={t('tokens.title')}>
       <div className={css.head}>
         <div>
           <h2>{t('tokens.title')}</h2>

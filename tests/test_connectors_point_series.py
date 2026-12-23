@@ -64,7 +64,8 @@ def test_nasa_power_run_replaces_the_old_file(monkeypatch, tmp_path):
     js = {"properties": {"parameter": {"T2M": {"19810101": 1.5, "19810102": -999}}},
           "parameters": {"T2M": {"units": "C"}}}
     monkeypatch.setattr(nasa_power, "get_session", lambda: Session(Resp(js=js)))
-    assert nasa_power.run("daily", default_options(nasa_power.SPEC)) == ["daily_a_19810101"]
+    assert nasa_power.run("daily", default_options(nasa_power.SPEC)) == []      # the history is here (D-188)
+    assert nasa_power.run("daily", default_options(nasa_power.SPEC, force=True)) == ["daily_a_19810101"]
     assert common.out_path("nasa_power", "daily_a_19810101").exists() and not old.exists()
     rec = (tmp_path / "nasa_power" / "series.jsonl").read_text(encoding="utf-8")
     assert '"point_id": "a"' in rec and '"station_id": "a"' in rec and '"freq": "1D"' in rec and '"unit": "C"' in rec

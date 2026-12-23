@@ -31,7 +31,7 @@ COMPONENTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "files": ("store", ("loader_reconcile",)),
     "registry": ("store", ("registry",)),
     "database": ("store", ()),
-    "averages": ("store", ()),
+    "averages": ("store", ("stale_means",)),
     "compression": ("store", ()),
     "downloads": ("store", ()),
     "lake": ("store", ("lake",)),
@@ -40,7 +40,8 @@ COMPONENTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "forecast": ("compute", ("forecast",)),
     "events": ("compute", ("event_counts",)),
     "cerknica": ("compute", ("cerknica",)),
-    "scenarios": ("compute", ("scenarios",)),
+    "battery": ("compute", ("battery",)),
+    "scenarios": ("compute", ("scenarios", "road_breaks")),
     "site": ("serve", ("dashboard",)),
     "api": ("serve", ("api",)),
     "scheduler": ("serve", ()),
@@ -54,6 +55,7 @@ SURROUNDINGS = {
     "database": ("database", "answers"),
     "counters": ("database", "counters"),
     "loader_lag": ("loader", "lag"),
+    "stale_means": ("averages", "late_values"),
     "web": ("site", "web"),
     "peer": ("peer", "peer"),
     "disk": ("server", "disk"),
@@ -222,7 +224,8 @@ def build(conn_of: Callable[[], psycopg.Connection[Any]], access: Access) -> Row
         reach.update(state="critical", reason="database")
     elif reach["state"] == "unknown":
         reach["state"] = "ok"  # it has just answered, whatever the scheduler knows
-    parts["averages"] = [p for p in upkeep if p["id"] != "compression"] or [_part("averages", "unknown")]
+    own = [p for p in upkeep if p["id"] != "compression"] or [_part("averages", "unknown")]
+    parts["averages"] = own + (parts["averages"] if answers else [])
     parts["compression"] = [p for p in upkeep if p["id"] == "compression"] or [_part("compression", "unknown")]
     if loaded is not None:
         parts["loader"][0]["last"] = loaded

@@ -135,7 +135,7 @@ def test_the_stations_become_entities(db, tmp_path):
         stations.run(db, tmp_path)
     (folder / "pois_20261220.zip").write_bytes(extract(POINTS, AREAS))
     got = stations.run(db, tmp_path)
-    assert (got["places"], got["new"], got["doubles"], got["deleted"]) == (4, 4, 1, 0)
+    assert (got["places"], got["new"], got["doubles"], got["ended"]) == (4, 4, 1, 0)
     query = """SELECT attrs->>'origin', type, name, attrs->'register'->>'kind', (attrs->'register'->>'named')::bool, parent_id, access_class,
                       geom_quality FROM entity WHERE attrs->>'origin' LIKE 'osm:%' ORDER BY 1"""
     rows = db.execute(query).fetchall()
@@ -149,18 +149,29 @@ def test_the_stations_become_entities(db, tmp_path):
     assert stations.run(db, tmp_path) == {"file": "pois_20261220.zip", "skipped": True}
     assert stations.run(db, tmp_path, again=True)["new"] == 0 and db.execute(query).fetchall() == rows
 
-    # drawn anew as an outline 20 m away: the same place; another is gone
+    # drawn anew as an outline 20 m away: the same place; another is missing
     before = db.execute("SELECT entity_id FROM entity WHERE attrs->>'origin' = 'osm:n1'").fetchone()
     moved = [("9", "fire_station", "PGD Dol", house(14.5002, 46.0001)), *AREAS[1:]]
     (folder / "pois_20270101.zip").write_bytes(extract(POINTS[2:], moved))
     got = stations.run(db, tmp_path)
-    assert (got["places"], got["new"], got["deleted"]) == (3, 0, 1)
+    assert (got["places"], got["new"], got["missed"], got["ended"]) == (3, 0, 1, 0)
     assert db.execute("SELECT entity_id FROM entity WHERE attrs->>'origin' = 'osm:a9'").fetchone() == before
     assert db.execute("SELECT code FROM entity_xref WHERE scheme = 'osm' ORDER BY 1").fetchall() == [
         ("a7",),
         ("a8",),
         ("a9",),
+        ("n2",),
     ]
+
+    # ended when a second, later file lacks it too, from the date of the first; the same file read again is no second one
+    police = "SELECT valid_to::text, attrs ? 'missing_since' FROM entity WHERE attrs->>'origin' = 'osm:n2'"
+    assert stations.run(db, tmp_path, again=True)["ended"] == 0 and db.execute(police).fetchone() == (None, True)
+    (folder / "pois_20270201.zip").write_bytes(extract(POINTS[2:], moved))
+    assert stations.run(db, tmp_path)["ended"] == 1 and db.execute(police).fetchone() == ("2027-01-01", False)
+    # and it exists again when it is drawn again
+    (folder / "pois_20270301.zip").write_bytes(extract(POINTS[1:], moved))
+    got = stations.run(db, tmp_path)
+    assert (got["new"], got["back"]) == (0, 1) and db.execute(police).fetchone() == (None, False)
 
 
 def test_a_file_that_lost_many_places_is_refused(db, tmp_path):
@@ -169,8 +180,8 @@ def test_a_file_that_lost_many_places_is_refused(db, tmp_path):
         "INSERT INTO entity (type, name, geom) VALUES ('municipality', 'O', ST_Multi(ST_MakeEnvelope(14, 45.5, 15, 46.5, 4326)))"
     )
     many = [(str(i), "fire_station", f"PGD {i}", [(14.1 + i / 50, 46.0)]) for i in range(20)]
-    for name, rows in (("a.zip", many), ("b.zip", many[:10])):
+    for name, rows in (("a_20270101.zip", many), ("b_20270201.zip", many[:10])):
         (tmp_path / name).write_bytes(extract(rows, []))
-    assert stations.load(db, tmp_path / "a.zip")["places"] == 20
+    assert stations.load(db, tmp_path / "a_20270101.zip")["places"] == 20
     with pytest.raises(ValueError, match="lacks 10 of the 20"):
-        stations.load(db, tmp_path / "b.zip")
+        stations.load(db, tmp_path / "b_20270201.zip")

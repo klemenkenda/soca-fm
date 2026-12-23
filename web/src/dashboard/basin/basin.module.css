@@ -1,0 +1,86 @@
+/* The basin. The landscape keeps its own colours in both themes; gauge, bars and curves follow the theme. */
+.picture { position: relative; overflow: hidden; border-radius: 10px; background: #8fb6da; }
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage { position: relative; --lid: #c2571f; --free: #2f7fb5; }
+.over { position: absolute; inset: 14px 14px auto 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
+.card { width: 252px; padding: 11px 15px; color: var(--fg); background: color-mix(in srgb, var(--panel-solid) 92%, transparent); border-radius: 10px; box-shadow: 0 4px 18px rgb(6 24 40 / 0.22); pointer-events: auto; }
+.card + .card { width: 214px; }
+.card p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.45; }
+.card .tag { margin: 0; font-size: 12px; font-weight: 650; color: var(--muted); }
+.card h3 { margin: 1px 0 3px; font-size: 20px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.stage[data-narrow] .over { position: static; display: grid; margin-top: 10px; }
+.stage[data-narrow] .card { width: auto; box-shadow: none; border: 1px solid var(--line); }
+/* a place in the picture: its name and temperature above a small mark */
+.spot { position: absolute; transform: translate(-50%, calc(-100% - 9px)); padding: 3px 9px; font-size: 13px; line-height: 1.35; white-space: nowrap; color: #13212e; background: rgb(255 255 255 / 0.88); border-radius: 7px; box-shadow: 0 1px 6px rgb(6 24 40 / 0.3); font-variant-numeric: tabular-nums; }
+.spot::after { content: ''; position: absolute; left: 50%; bottom: -12px; width: 7px; height: 7px; margin-left: -4.5px; background: #fff; border: 1.5px solid #13212e; border-radius: 50%; }
+.note { margin: 7px 0 12px; font-size: 12.5px; color: var(--muted); }
+.note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+.gauge { margin: 0 auto; max-width: 200px; text-align: center; }
+.gauge svg { display: block; width: 100%; }
+.scale, .gauge .usual { fill: none; stroke: var(--line-strong); stroke-width: 11; }
+.gauge .usual { stroke: color-mix(in srgb, var(--field-air) 60%, var(--panel)); }
+.tick { stroke: var(--line-strong); fill: none; }
+.gauge text { font: 500 10px var(--sans); fill: var(--muted); }
+.needle path { stroke: var(--fg); stroke-width: 3; stroke-linecap: round; }
+.needle circle { fill: var(--fg); }
+.gauge figcaption { margin-top: -12px; font-size: 14px; }
+.gauge figcaption strong { font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.gauge figcaption small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+
+.strip, .curves, .why, .winters { --lid: #c2571f; --free: #2f7fb5; --cold: #2f7fb5; margin-top: 16px; }
+.strip h4, .curves h4, .why h4 { margin: 0 0 2px; font-size: 16px; }
+.strip svg, .curves svg { display: block; cursor: pointer; border-radius: 6px; touch-action: pan-y; }
+.strip svg:focus-visible, .curves svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.strip text, .curves text { font: 12px var(--sans); fill: var(--muted); font-variant-numeric: tabular-nums; }
+.curves .row { font-weight: 650; fill: var(--fg); }
+.key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.key span { display: inline-flex; align-items: center; gap: 6px; margin-right: 8px; }
+.key i { width: 12px; height: 12px; border-radius: 3px; }
+.key i[data-line] { height: 3px; width: 18px; }
+.key i[data-line='city'] { background: var(--free); }
+.key i[data-line='hill'] { background: var(--muted); }
+.key i[data-line='mountain'], .key i[data-kind='with'] { background: var(--lid); }
+.key i[data-kind='without'] { background: var(--free); }
+.key i[data-kind='unknown'] { background: var(--line-strong); }
+.key i[data-kind='middle'] { width: 18px; height: 0; border-top: 2px dashed var(--muted); border-radius: 0; }
+.key i[data-kind='warm'] { background: color-mix(in srgb, var(--lid) 28%, var(--panel)); }
+.key i[data-kind='ahead'] { background: color-mix(in srgb, var(--field-air) 40%, var(--panel)); outline: 1px dashed var(--field-air); outline-offset: -1px; }
+.rule { stroke: var(--line); fill: none; }
+.rule[data-day] { stroke-dasharray: 2 4; }
+.middle { stroke: var(--fg); stroke-dasharray: 5 4; opacity: 0.55; fill: none; }
+.bar[data-kind='with'] { fill: var(--lid); }
+.bar[data-kind='without'] { fill: var(--free); }
+.bar[data-kind='unknown'] { fill: var(--line-strong); }
+.bar[data-kind='ahead'] { fill: color-mix(in srgb, var(--field-air) 40%, var(--panel)); stroke: var(--field-air); stroke-dasharray: 3 2; }
+.missing { fill: var(--line-strong); }
+.here { fill: color-mix(in srgb, var(--accent) 22%, transparent); stroke: var(--accent); stroke-width: 1.5; }
+.warm { fill: var(--lid); fill-opacity: 0.22; }
+.line { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.line[data-kind='city'] { stroke: var(--free); }
+.line[data-kind='mountain'] { stroke: var(--lid); }
+.line[data-kind='hill'] { stroke: var(--muted); stroke-width: 1.4; }
+.line[data-kind='dust'] { stroke: var(--field-air); stroke-width: 2.4; }
+.line[data-kind='ahead'] { stroke: var(--field-air); stroke-dasharray: 5 4; }
+.line[data-kind='wind'] { stroke: var(--fg); stroke-width: 1.4; }
+.usualBand { fill: var(--field-air); fill-opacity: 0.12; }
+.spread { fill: var(--field-air); fill-opacity: 0.2; }
+.rain { fill: var(--free); }
+.now path { stroke: var(--fg); stroke-width: 1.5; }
+.now circle { fill: var(--fg); stroke: var(--panel); stroke-width: 2; }
+
+.why { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 34px; margin-top: 2px; }
+.why p, .winters p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
+.why .small { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.why .key, .winters .key { font-size: 13px; }
+.bars { display: grid; gap: 9px; margin: 0; }
+.bars > div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 12px; align-items: center; }
+.bars dt { font-size: 13.5px; line-height: 1.3; }
+.bars dd { display: grid; gap: 3px; margin: 0; }
+.value { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.value i { height: 15px; border-radius: 0 4px 4px 0; background: var(--free); }
+.value[data-kind='with'] i { background: var(--lid); }
+.value i[data-few] { opacity: 0.45; }
+.winters { max-width: 820px; margin-top: 2px; }
+:global([data-theme='dark']) :is(.strip, .curves, .why, .winters, .stage) { --lid: #e58a4f; --free: #5aa9dd; }
+@media (max-width: 760px) { .why { grid-template-columns: minmax(0, 1fr); } .bars > div { grid-template-columns: 96px minmax(0, 1fr); } }

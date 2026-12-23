@@ -1,0 +1,51 @@
+{
+  "title_en": "Ljubljana under a lid",
+  "title_sl": "Ljubljana pod pokrovom",
+  "access_class": "public",
+  "spec": {
+    "category": "environment",
+    "about_en": "Temperature inversions in winter: warm air above, cold air and dust in the basin. Go through a winter hour by hour.",
+    "about_sl": "Temperaturni obrat (inverzija) pozimi: zgoraj topel zrak, v kotlini hladen zrak in prah. Sprehodite se skozi zimo uro za uro.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "scene",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 20
+      },
+      {
+        "id": "why",
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 6
+      },
+      {
+        "id": "days",
+        "x": 0,
+        "y": 26,
+        "w": 12,
+        "h": 5
+      }
+    ],
+    "widgets": {
+      "scene": {
+        "type": "basin",
+        "view": "scene"
+      },
+      "why": {
+        "type": "basin",
+        "view": "why"
+      },
+      "days": {
+        "type": "basin",
+        "view": "days"
+      }
+    },
+    "filters": {
+      "period": "7d"
+    }
+  }
+}

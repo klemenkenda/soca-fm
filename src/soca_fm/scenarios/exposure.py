@@ -25,7 +25,9 @@ from typing import Annotated, Any, Literal
 import psycopg
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .base import FEW, BadSpec, Conn, Outcome, Row, common_limits, limit
+from soca_fm.store.existing import existing
+
+from .base import FEW, BadSpec, Conn, Outcome, Row, common_limits, limit, pop_estimate
 
 MAX_KM2 = 2000.0
 MAX_POINTS = 5000
@@ -147,14 +149,14 @@ SELECT h.municipality_id, sum(h.people::float8), sum(h.people::float8 * c.share)
  WHERE h.people > 0 GROUP BY 1 ORDER BY 1
 """
 _NO_MUNICIPALITY = "SELECT count(*) FROM _hit WHERE municipality_id IS NULL"
-_ASSETS = """
+_ASSETS = f"""
 WITH kind AS (SELECT code FROM entity_type
                WHERE CASE WHEN %(types)s::text[] IS NULL THEN critical ELSE code = ANY(%(types)s) END),
 -- first the facilities asked for, then the shape: from the shape's thousands of pieces the database would
 -- compare each with every entity of any type (minutes instead of half a second)
 asked AS MATERIALIZED (
   SELECT e.entity_id, e.geom, e.geom_quality FROM entity e JOIN kind k ON k.code = e.type
-   WHERE e.geom IS NOT NULL  -- with municipalities chosen, only what touches them can be in the answer
+   WHERE {existing("e")} AND e.geom IS NOT NULL  -- with municipalities chosen, only what touches them can be in the answer
      AND (%(area)s::bigint[] IS NULL OR EXISTS (SELECT 1 FROM _muni m WHERE ST_Intersects(m.geom, e.geom)))),
 cut AS MATERIALIZED (SELECT entity_id, ST_Subdivide(geom, 64) AS geom FROM asked),  -- long lines in short pieces
 near AS (
@@ -176,17 +178,17 @@ SELECT e.entity_id, e.type, e.name, e.geom_quality, n.inside, array_agg(m.munici
   FROM placed n JOIN entity e USING (entity_id) JOIN _muni m ON ST_Intersects(m.geom, n.part)
  GROUP BY e.entity_id, n.inside ORDER BY e.type, e.entity_id
 """
-_UNPLACED = """
+_UNPLACED = f"""
 SELECT e.type, count(*) FROM entity e JOIN entity_type t ON t.code = e.type
- WHERE e.geom IS NULL
+ WHERE {existing("e")} AND e.geom IS NULL
    AND CASE WHEN %(types)s::text[] IS NULL THEN t.critical ELSE e.type = ANY(%(types)s) END
    AND (%(area)s::bigint[] IS NULL OR e.parent_id IS NULL OR e.parent_id = ANY(%(area)s))
  GROUP BY 1 ORDER BY 1
 """
 # also where none lies inside: one that OpenStreetMap lacks is missing from the count
-_FROM_OSM = """
+_FROM_OSM = f"""
 SELECT EXISTS (SELECT 1 FROM entity e JOIN entity_type t ON t.code = e.type
-                WHERE e.attrs->>'origin' LIKE 'osm:%%'
+                WHERE {existing("e")} AND e.attrs->>'origin' LIKE 'osm:%%'
                   AND CASE WHEN %(types)s::text[] IS NULL THEN t.critical ELSE e.type = ANY(%(types)s) END)
 """
 _ROADS = """
@@ -371,17 +373,7 @@ class Exposure:
                     "Obris je narisal uporabnik; ni karta nevarnosti.",
                 )
             )
-        out.append(
-            limit(
-                "L-POP-ESTIMATE",
-                f"Residents are an estimate: those of the {year} census, counted per square kilometre, spread over the "
-                "residential area of the buildings there. They are people registered as living there, not those present: "
-                "workplaces, schools, tourists and the time of day are not taken into account.",
-                f"Število prebivalcev je ocena: prebivalci po popisu {year}, šteti na kvadratni kilometer, so "
-                "porazdeljeni po stanovanjski površini tamkajšnjih stavb. Šteti so po prijavljenem prebivališču, ne po "
-                "dejanski prisotnosti: delovna mesta, šole, turisti in ura dneva niso upoštevani.",
-            )
-        )
+        out.append(pop_estimate(year))
         if no_age > 0:
             some = "" if spec.drawn and no_age < FEW else f" ({no_age:.0f})"
             out.append(

@@ -30,6 +30,8 @@ from typing import Any
 
 import psycopg
 
+from soca_fm.store.existing import existing
+
 from .roads import REGISTER
 
 Conn = psycopg.Connection[Any]
@@ -187,15 +189,15 @@ CROSS JOIN LATERAL (
   SELECT CASE WHEN ST_LineLocatePoint(r.geom, {g}) < 0.5 THEN r.src_node ELSE r.dst_node END AS node, r.geom
     FROM road_edge r WHERE r.public_road ORDER BY r.geom <-> {g} LIMIT 1) n
 """
-_HOMES = f"""
-CREATE TEMP TABLE _home ON COMMIT DROP AS
-SELECT s.entity_id, n.node, sum(b.people)::float AS people
+HOMES = f"""
+SELECT s.entity_id, n.node, sum(b.people)::float AS people, count(*) AS homes
   FROM building b JOIN entity s ON s.type = 'settlement' AND ST_Intersects(s.geom, b.geom)
   {_NEAR.format(g="b.geom")} WHERE b.people > 0 GROUP BY 1, 2
 """
+_HOMES = f"CREATE TEMP TABLE _home ON COMMIT DROP AS {HOMES}"
 _PLACED = f"""
 SELECT e.entity_id, n.node FROM entity e {_NEAR.format(g="e.geom")}
- WHERE e.type = ANY(%s) AND GeometryType(e.geom) = 'POINT' AND ST_DWithin(e.geom::geography, n.geom::geography, {REACH})
+ WHERE e.type = ANY(%s) AND {existing("e")} AND GeometryType(e.geom) = 'POINT' AND ST_DWithin(e.geom::geography, n.geom::geography, {REACH})
 """
 _SEGMENTS = """
 CREATE TEMP TABLE _seg ON COMMIT DROP AS

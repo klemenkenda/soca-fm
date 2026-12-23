@@ -6,3 +6,11 @@ building_area_m2,m2,count,true,exposure,Floor area of the buildings in the area,
 assets_in_area,assets,count,true,exposure,Critical facilities in the area,Kritični objekti na območju
 road_km_in_area,km,count,true,exposure,Public roads in the area,Javne ceste na območju
 footprint_km2,km2,count,true,exposure,Area of the drawn outline,Površina narisanega obrisa
+road_km_closed,km,count,true,road_closure,"Closed road, from junction to junction","Zaprta cesta, od križišča do križišča"
+settlements_no_access,settlements,computed,true,road_closure,Settlements without a way to a hospital,Naselja brez poti do bolnišnice
+people_no_way_hospital,persons,computed,true,road_closure,Residents without a way to a hospital (estimate),Prebivalci brez poti do bolnišnice (ocena)
+people_longer_way_hospital,persons,computed,true,road_closure,Residents with a longer way to a hospital (estimate),Prebivalci z daljšo potjo do bolnišnice (ocena)
+people_no_way_fire_station,persons,computed,true,road_closure,Residents without a way to a fire station (estimate),Prebivalci brez poti do gasilskega doma (ocena)
+people_longer_way_fire_station,persons,computed,true,road_closure,Residents with a longer way to a fire station (estimate),Prebivalci z daljšo potjo do gasilskega doma (ocena)
+detour_min,min,computed,false,road_closure,"How much longer the way takes, about","Koliko dlje traja pot, približno"
+people_no_way_before,persons,computed,true,road_closure,Residents without a known way to a hospital already before (estimate),Prebivalci brez znane poti do bolnišnice že pred zaporo (ocena)

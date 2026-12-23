@@ -102,8 +102,12 @@ export function formatSpan(seconds: number, lang: string): string {
   return [hours > 0 && say(hours, 'hour'), (rest > 0 || hours === 0) && say(rest, 'minute')].filter(Boolean).join(' ');
 }
 
+/** Units in braces that are not a plain count: without them a number says nothing. */
+const WRITTEN: Record<string, string> = { '{NTU}': 'NTU', '{CFU}/(100.mL)': 'CFU/100 mL' };
+
 /** Units as the registry writes them (UCUM in plain letters), as people write them. */
 export function formatUnit(unit: string | null | undefined): string {
+  if (unit && Object.hasOwn(WRITTEN, unit)) return WRITTEN[unit]!;
   if (!unit || unit === '1' || /^\{.*\}$/.test(unit)) return ''; // a ratio or a count has no unit to show
   return unit
     .replace(/\{[^}]*\}/g, '')
@@ -117,6 +121,15 @@ export function formatUnit(unit: string | null | undefined): string {
 export function formatInstant(instant: string | number | Date, lang: string, timeLabel?: string): string {
   return timeLabel === 'local_day' ? formatDay(instant, lang) : formatTime(instant, lang);
 }
+
+/** "today, 16:20", "yesterday, 18:40", else the day with the time; days as they are in Slovenia. */
+export function sayWhen(instant: string | number | Date, lang: string, now: number): string {
+  const day = (at: string | number | Date) => new Date(at).toLocaleDateString('en-CA', { timeZone: ZONE });
+  const ago = (Date.parse(day(now)) - Date.parse(day(instant))) / 86_400_000;
+  if (ago !== 0 && ago !== 1) return formatTime(instant, lang);
+  const time = dateFormat(lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: ZONE }).format(new Date(instant));
+  return `${new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-ago, 'day')}, ${time}`;
+} // prettier-ignore
 
 /** A code of the registry ("monitoring_station") as words, where the locale files have no name for it. */
 export function plainCode(code: string): string {

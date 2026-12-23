@@ -29,6 +29,20 @@ def setting(name: str, default: str = "") -> str:
     return _load_secrets_file().get(name) or default
 
 
+def low_priority() -> None:
+    """For this process: long computations must not compete with the pollers and the site."""
+    try:
+        if os.name == "nt":
+            k = ctypes.windll.kernel32
+            k.GetCurrentProcess.restype = ctypes.c_void_p
+            k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+            k.SetPriorityClass(k.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL_PRIORITY_CLASS
+        else:
+            os.nice(10)
+    except (OSError, AttributeError) as e:
+        print(f"could not lower the priority: {e}")
+
+
 def role() -> str:
     return setting("SOCA_FM_ROLE", "sentinel")
 

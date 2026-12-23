@@ -2103,7 +2103,47 @@ The end of a download is given as a span between its speed over the last day and
 - **`arso_meteo` asks only for the days since**, from a week before its newest value, and adds them to the file: about 125 requests in place of 1,500 for the half-hourly stations.
 - A file of a Copernicus grid is replaced only when the new one has arrived.
 
-**Left for later** (the owner's to decide): how often open parts are refreshed during the year.
+**Left for later** (the owner's to decide): how often open parts are refreshed during the year. Decided on 23 December 2026 (D-188):
+
+### How each archive is kept up to date (the table that D-135 left open)
+
+Decided by the owner on 23 December 2026: every archive is refreshed, also those that no page uses. The rule for all: a connector fetches what is new, and whole histories only where there is no other way. Sizes and dates are those of 23 December.
+
+**A. Stood still, a job is or will be made**
+
+| Archive | Newest value | One run asks | How often | State |
+|---|---|---|---|---|
+| `eea_aq` E2a | 18 Dec | 4 lists, 75 files if all changed, about 40 MB | weekly, Thursday 03:10 | this decision |
+| `gee` | 17 Dec | about 15 computations, 1 MB; compute quota by the month | weekly, Friday 03:10 | this decision |
+| `cmems` | 17 Dec | the catalogue 5 times; new days of what was updated, at most 15 MB | weekly, Sunday 03:10 | this decision |
+| `eo_sites` | 17 Dec | 3 computations, 5 MB; same quota as `gee` | monthly, on the 3rd at 13:00 | this decision |
+| `nasa_power` | 16 Dec | 32 requests for about 4 months, under 1 MB | monthly, on the 5th at 13:00 | this decision |
+| `open_meteo` archive, air quality | 17 Dec | 8 requests, about 4 months and 40 days; 10,000 calls a day | monthly, on the 7th at 13:00 | this decision |
+| `cdse_stats` NDVI | 7 Dec | 12 requests for about 2 months; about 10,000 units a month, ran out before | monthly, on the 9th at 13:00 | this decision |
+| `copernicus_cds` points | 11 Dec | 96 requests for about 4 months in place of the 3 GB since 1940 | monthly, on the 11th at 13:00 | this decision |
+
+**B. Registers, fetched by hand; an importer has to follow the file**
+
+| Register | One run | How often |
+|---|---|---|
+| `zzzs_rizddz` | 2 requests, 0.5 MB | monthly |
+| `osm` places; power lines | 3 requests, 5 MB; 0.3 GB | monthly; half-yearly |
+| `gurs_rn`, `gurs_kn` | 3 requests each, 109 and 94 MB | quarterly |
+| `gurs_kgi`, `gurs_rpe` | 15 and 16 requests, 536 and 19 MB | half-yearly |
+| `drsv_hidro` | 12 requests, 525 MB; only files with a new date | half-yearly |
+| `traffic` counts by year, bicycles | about 40 files, 10 MB | yearly |
+| `calendar` | reaches to 2028 | yearly |
+| `zgs` | 90 MB | every few years |
+
+What happens to an entity that is gone from the new file is decided with each register, before its first run.
+
+**C. Goes on by itself:** `open_meteo` past forecasts, `geosphere` history, `cams_eu_forecast`, `efas_forecast`, `efas_historical`, `glofas_historical`; the weekly jobs of `sistat`, `eurostat`, `firms`, `gurs_etn` and `elektro_ljubljana`.
+
+**D. Versions and closed series:** `eobs` (38 GB) only when a new version is wanted; `eea_aq` E1a once a year, when a year is verified; Airbase is closed; `published` is looked through every half year (`provenance --published`). Never: `modis_ornl`, `atena`, `sunseed`, `census_grid`, `static`.
+
+**E. Waits:** `arso_meteo` beyond its 13 main stations and `arso_hydro` (ends in 2024), whose queue of over 200,000 parts needs an order of its own; `police_accidents` for the owner; `ehyd_daily` and `energetika-portal` are not in the repository.
+
+**Order:** A in the order above, then `zzzs_rizddz` and `osm`, GURS and DRSV last.
 
 ## D-136: Lakes from the state water cadastre (2026-12-22)
 
@@ -2992,12 +3032,63 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **No second way to the data.** A tool asks our own `/api/v1` inside the process, through the whole application, with the caller's token and address. `Access`, queries, hidden fields, allowance, audit and log are those of any request. A list names the routes that may be asked; all of them read, and only ids and plain names go into a path.
 - **Login: the API tokens (D-033), nothing new.** Without a token that is good at that moment everything is 401, also the list of tools, before anything of the body is read. A session cookie does not count. A foreign `Origin` is 403. All answers are `no-store`. A call of a tool costs as many requests of the 600 a minute as it asks routes, and one for the door. **Of all assistants together at most 3 questions run at once** in a process, which has 10 connections to the database: the pages keep the others.
 - **All that the owner of the token may see** goes through, restricted and internal data too, within the scopes of the token. The user on 23 December: "data can go through these endpoints as provided by user account". **What a tool answers therefore reaches the provider of the assistant.** Every value carries its class, and the server tells the assistant what the classes mean.
-- **Nine tools, not one per address:** overview, search, sources, place, find_series, values, latest, events, alerts. To come: counts of events, forecasts, dashboards, the state of the system. An answer holds at most 40,000 bytes and about 1,000 values; one that is cut says so and gives the arguments for the rest.
+- **Thirteen tools, not one per address:** overview, search, sources, place, find_series, values, latest, events, event_counts, alerts, forecast, dashboards (with the indicators), system. The state of the system is for everybody with a token; jobs, logs, the loader, archives and machines need the scope `ops`, as in the API. An answer holds at most 40,000 bytes and about 1,000 values; one that is cut says so and gives the arguments for the rest.
 - **Left out:** what writes, accounts and the audit log, drawings and tiles, files in bulk, scenarios (a next step), and the studies behind single dashboards ("no dashboard studies are needed").
 - **Package `mcp`, pinned to 2.3.0** (MIT, 2 October 2026): the newest that is more than two weeks old. Its project has published 12 advisories, some on this very part; all are fixed by 2.2.0. Only its low-level server is used, not its login. When it cannot be loaded, the API starts without `/mcp` and says so in its log.
 - **The web site before the API** passes on only POST, up to 256 KB, and answers 405 to the rest. Under `/.well-known/` it now answers 404 for what it does not know, in place of the application's page: a client that looks for a login there would read that page as an answer. Certificate challenges are served as before.
 
 **Consequences.** Flags of providers (provisional, estimated) are not given, as the API does not give them. A token used from changing addresses, as by an assistant on the web, writes a `token.new_ip` row into the audit log at each change; to be judged when it is seen. OAuth, which some clients want, is not built: Anthropic's documentation lets a fixed request header be entered instead, not tried yet.
+
+## D-194: A place its register no longer has is ended, not deleted
+
+**Date.** 2026-12-23. **Status.** accepted.
+
+**Context.** The archives are to be kept up to date (D-135, D-188), also the registers behind places: health care (RIZDDZ, 728 places) and OpenStreetMap (1,023 fire and police stations, 840 plants and airfields). A new file lacks some of the old places. Until now the health import left them as if they existed, and the two imports of OpenStreetMap deleted them. The database refuses to delete a place that an event, an alert, a series or a scenario result points to, and then the whole import fails. The column `valid_to` was there from the beginning, but nothing set it and only two queries looked at it.
+
+**Decision.**
+
+- **Nothing is deleted.** A place that is gone gets `valid_to`, the date of the first file without it. When a later file has it again, the date is taken away.
+- **OpenStreetMap: only after two files in a row.** Much is lost there by mistake and put back. The first file without a place leaves a note on it (`attrs.missing_since`). The health register counts at once. A place for which another entity now stands (a better source, a neighbour within the same few metres) is ended at once too.
+- **Measurements go before the register.** A place with a measured value of the last 60 days is not ended, or is brought back, and the log names it.
+- **A suspect file is refused** when it lacks more than a tenth of the places held (at least six): now for the health register too.
+- **One condition, in one place:** `store.existing.existing(alias)`, beside `access.clause`. Lists, search, map, tiles, counts, places with series, relations, hazards, new scenario runs (also on closed roads), road breaks, road access, supply areas and failure chains take it, and so do `/mcp` and the search. A test reads every query of the package on `entity` and fails for one without it, unless it is in a list with a reason, or its types never end.
+- **The page of the place stays**, by its number, with "No longer in the register since …". Old events, alerts and scenario results keep pointing to it.
+- **Every run logs by name** what it ended, what is missing for the first time, what exists again and what stays because it measures.
+
+**Consequences.** The numbers in the hazard views (`exposure_static`), the road access and the supply areas are tables of their own: they change when they are next computed. The types that can end are listed in `ENDING`: an importer that begins to end others adds its types there, and the test then finds the queries concerned. Municipalities, rivers and the works of the cadastre are left as they are when a file lacks them, as before.
+
+## D-187: What a closed road does: ways to hospitals and fire stations, with both carriageways closed (2026-12-23)
+
+**Context.** Type 2 of the scenarios (plan 14 part C) was specified before the road graph existed (D-044). The graph has it all but for 0.08 % of the residents. The proposals below are used until the owner decides otherwise; each is one line or one file.
+
+**Decision.**
+
+- **Counted from the homes, not from one point per settlement.** We have the homes; a long valley is not one point. Told only per settlement: residents to the nearest ten, fewer than ten never as a number, the length of a way only for at least 10 residents in at least 5 homes.
+- **Twelve hospitals:** the general ones and the two university centres, in `scenarios/hospitals.csv`. Health centres are left out, since the register has one address per organisation, without its branches.
+- **Minutes rest on one assumed speed per class of road**, are "about", and stand beside the kilometres. The table is part of every result.
+- **No thresholds.** Only how much longer the way gets.
+- **Both carriageways or none.** The cadastre does not say which way a line is driven, so closing one would silently let the other carry both directions. The other is found by the name of its section; if it is not found, the closure is refused.
+- **Roads are named by section, line or entity**, not by our edge numbers, which change with every import. `GET /scenario-roads` finds them by name.
+- **Who had no way before is told** and not counted as cut off.
+- **A hospital or fire station that the closure itself takes off the network is named.** One section past a hospital gave a very large number of residents a longer way, which says nothing about that road.
+
+**Consequences.** Checked on the live registers, read only: 40 stored single accesses, picked at random and closed one by one with this code, cut off as many residents as `road_access` has for them. Each of the 3,180 lines of motorways and expressways, closed alone, closes its other side as well, or is refused (9 lines, all of which can be closed as whole sections), or is a slip road, rest area or the like. The first run after a start of the worker or an import reads the network and places the homes, which took about a minute and a half; the next ones take about two seconds. That is over the 30 seconds of D-122, once. The type has no page yet; the present pages show its totals, limits, closed roads by name and speeds.
+
+## D-196: The state roads on which one break does the most, in a summer and a winter reading (2026-12-23)
+
+**Context.** Once closures can be computed (D-187), the first question is which roads matter most. Ranking whole sections gave a wrong answer: at the top stood long sections whose side streets were cut off with them, and one that closes in a hospital.
+
+**Decision.**
+
+- **Single places are ranked**, from junction to junction, and each section is shown with its worst place. Two lists for hospitals and two for fire stations: residents without a way, and residents with a way at least 10 minutes longer (SCENARIOS.md §7.6).
+- **Two readings.** In winter the roads marked in the road events as closed for the winter are closed already, Vršič included although it can be open with snow chains. They are closed at one place, so that whoever lives along them still gets out.
+- **Each row says how firm it is**, by the residents at 9 and 11 minutes, what the same break does in the other reading, and which winter road makes the difference.
+- **Computed by a job once a day, only when a register or the winter closures changed**, and stored whole (`road_break_run`, `road_break`; migration 0030).
+- **Shown only to people with internal data who may also see the road events**, until the owner decides otherwise. The read-only role of the database does not see the tables.
+
+**Consequences.** Only the homes whose quickest way leads over a place can be affected by it, so only those are looked at again; a test holds this against the full search. On the registers of 2026-12-23: 24,113 places, 94 seconds to read, 57 to compute both readings (on a development PC), below 300 MB. The planned night window and resuming were therefore left out. 16 lines of roads with two carriageways, where the other one was not found, are left out and counted.
+
+The winter reading changes the picture: with the passes closed, a break that is a long detour in summer can leave no way at all. The places themselves are not named here, since this repository is public.
 
 ## D-186: Drinking water is kept by supply area, without the place of the tap (2026-12-23)
 
@@ -3020,6 +3111,236 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 **Checked.** The yearly reports name 3 samples above the limit for lead and 1 for iron in 2023, and highest values of 51 (2022), 21 (2023) and 16 µg/l (2025) for lead: the same as ours. For 2025 the report has one sample above the limit for lead, we have two, both of one day.
 
+## D-189: The Ljubljana basin under an inversion: what counts as one, and what is only drawn (2026-12-23)
+
+**Context.** The owner wants a dashboard on why dust gathers over Ljubljana in winter. ARSO measures the temperature in Bežigrad (299 m), at Topol (692 m) and on Krvavec (1742 m), and PM10 in Bežigrad.
+
+**Decision.**
+
+- **A day has an inversion when its mean temperature on Krvavec is above that in Bežigrad.** The rule is ours and the page says so. It is strict: the stations are 1,440 m apart, so weak inversions and those of a night alone do not count.
+- **Days are those of Slovenia, from November to February**, and need 18 hours with values. The usual range of the dust is that of the daily means in these months, 8 of 10 days.
+- **Like is compared with like**: dry days with hardly any wind (below 1.2 m/s, less than 1 mm) with an inversion and without. Every mean stands with its number of days, and all are counted from the data at each request; no number is written into the text.
+- **The inversion is not called the cause of the dust.** It keeps in what heating and traffic give. The effect of the cold itself is not separated, and the page says that too.
+- **The archive first, the live observations of the same station after it.** Hours without a value stay empty. Dust is known by the day up to 2025 and by the hour from 2026.
+- **Live rain comes from the running total** (`tp_12h_acc`), not from `rr_val`: that is the rain of 10 minutes read every
+  30. On 22 December 2026 from 06 to 18 UTC the total was 2.64 mm and the readings of `rr_val` added up to 0.80.
+- **The height of the haze is drawn, not measured.** It follows the three thermometers; its density follows the dust and is stronger than the eye would see. No fog is shown.
+- **Only the dust is forecast.** Whether the inversion can be forecast has not been studied, so no lid is drawn in the days to come, and there is no "what if there were wind".
+- **The shape of the land is computed** from the Copernicus DEM (GLO-30), as with the burja (D-150). Woods, houses and fields are painted by slope, height and distance from the centre and are no map.
+
+## D-191: The time blocks of the network charge are judged by what the grid brings in, claim by claim (2026-12-23)
+
+**Context.** The owner asked whether the five time blocks of the network charge, in force since 1 October 2024, make economic sense or only earn money. The page "network-charge" gives an answer per claim, not one verdict. The study was made before the page.
+
+**What is measured.** The network charge pays for lines, so an hour is loaded when the grid has to bring in much: load less sun and wind (`ec:si:public_power:load`, `solar`, `wind_onshore`). Load alone tells another story, as at noon in summer people use much and the sun covers a large part. The reader can switch between the two. Load alone may not be compared over 1 September 2025 (D-156); less sun and wind it may.
+
+**Everything is public.** Load and price are from Energy-Charts, CC BY 4.0. Series that are not public were used only to check that the open ones give the same answers; none of their values is on the page or here. Tariffs and hours are facts from published price lists of SODO and acts of the regulator, credited with links; no text is copied, as neither site states an open licence.
+
+**Results** (hours by the clock in Slovenia; days off by our calendar of days free of work, as the act's own list could not be read).
+
+| Claim | Says | Why |
+|---|---|---|
+| Dear in winter when the grid is most loaded | holds | 91 to 97 of the 100 highest hours of each year 2019-2026 are in block 1, a tenth of all hours |
+| The same in summer, until the end of 2026 | does not hold | working days, 10-14 h against 0-5 h, middle values: 137 % in 2019, 118 in 2023, 85 in 2026, yet these hours are in the dearest summer block |
+| The hours from 2027 are better | in part | rank correlation of block and load in 2025: 0.66 against 0.48; but only 75 to 91 of the 100 highest hours |
+| Dear when energy is dear | in part | block 1 is 41 to 56 % above the mean price of the year in 2023-2026; not the aim of a network charge |
+| People moved their use because of it | cannot be told | see below |
+| Some pay less, others more | holds | the calculator, and the regulator's typical customers |
+| The blocks brought in more money | does not hold for 2025 | 329.7 million EUR billed, 391.8 planned; in 2024 401.1 and 391.0 |
+| The sum itself is justified | cannot be told | it includes a regulated return; not checked here |
+
+**Did people move?** For each winter working day (without 24 December to 5 January) the logarithm of load at 17-20 h over load at 20-22 h, corrected for temperature and sunshine in Ljubljana, season and weekday, with a level for each winter. The first winter of the blocks is 3.0 % below the one before; from one earlier winter to the next it changed by 0.7 % (standard deviation). But load moved also between hours of the same block, and the daily peak in block 1, corrected in the same way, did not fall (+1.6 %, usual change 4.0 %). Heat pumps, cars and batteries may explain it, and block 1 was at a reduced price most of the time. The regulator's 47 MW is the difference of two winters and by its own words no proof. A comparison with neighbouring countries follows when their load is in the store.
+
+**The calculator** uses what is billed, not what a list shows: in January and February 2025 households paid the price of block 2 for the power in block 1, by law; block 1 is phased in at 50 % (November 2025 to February 2026), 70 % (November 2026 to February 2027) and 90 % (November and December 2027). Power is paid for the blocks that occur in the month. For the usual house it gives 194 EUR in 2027 against 193 published. The homes, their power and the course of a day are invented and listed on the page. Exceeding the agreed power is left out: the factor was not found. Household prices of power before 2019 jump in the source and are not used.
+
+**What cannot be said.** The load of single transformers and local lines is not in our data. It may be the better reason for blocks, and at noon the sun can load such a line in the other direction.
+
+## D-190: News are for people who are logged in, and are sent only on the machine itself (2026-12-23)
+
+**Context.** The owner wants to be told on the site what is new, with a link, at the icon of the person.
+
+**Decision.**
+
+- **A table of its own.** `news` holds a title and one or two sentences in both languages, a link within the site and when it was sent; `news_seen` up to which message each account has read. This is not `notification`, which records mails and calls about alerts (`rules/notify.py`): news are never a warning, and nothing is mailed.
+- **Sent with a command** (`python -m soca_fm.news`), as the owner of the tables. The application may read `news` and no more, so a fault in it cannot put words before everybody. There is no route for sending and no new secret.
+- **Who sees it is asked at every reading**: the class and source as for data, a least role that follows from the page the link leads to, and for a dashboard whether the caller sees that dashboard now. What one may not open is neither listed nor counted. For a dashboard that shows closed data the sender must name the source.
+- **Read means read up to a message.** It never goes back and never beyond the newest that the caller sees. If a person is given a right later, older messages about it appear in the list and are not counted when a newer one was read.
+- **Not counted** are messages sent quietly, for what was new before there were news, and those from before the account was made.
+- **Each message has a kind** (migration 0028): a dashboard, a source of data, a fix or a feature, shown by an icon with a colour and a word. News of a source lead to its page in the catalogue, take its class and grants by themselves, and go when the source is closed.
+- **Text only**, at most 90 and 300 letters. The list holds the newest 30; nothing is deleted.
+
+## D-193: The load of the neighbouring countries comes with the daily run of ENTSO-E (2026-12-23)
+
+**Context.** The study of the network charge (D-191) has to tell the effect of the time blocks from that of the weather and the economy. Countries without such a change are the comparison, and the store had none.
+
+**Decision.** The query `load_neighbours` asks ENTSO-E for the actual total load of Austria, Croatia, Hungary and Italy North, from 1 January 2022, stored in the time step in which it is published.
+
+- **Inside the daily job, no job of its own**: the same token and the same pace, one request after another. 20 requests once, then 4 a day.
+- **A zone that publishes nothing** does not fail the run. If ENTSO-E had nothing for the year before, this year is asked for again only every 30 days.
+- **Its own row in the semantic table**, with 60,000 MW as the highest plausible value. For Slovenia it stays 5,000.
+- **Restricted**, like the rest of the source.
+
+**Consequences.** Each operator reports its load in its own way (losses, own use, small solar plants). Changes within a country can be compared, levels between countries cannot. No request had been made when this was written: whether all four zones have all the years shows at the first run.
+
+## D-192: The means of values that come late are made at night (2026-12-23)
+
+**Context.** The views `obs_1h` and `obs_1d` refresh themselves for the last 3 and 30 days (migration 0008). A value of an older day that is loaded later is stored, but is in no mean, and nothing said so. All of 2023 of some 240 series of `arso_meteo` was missing from every chart by hour or day, as were `eea_aq` from 1996 to 2007, `sos112` from 2005 to 2007, `calendar` before 2008, four computed series of `arso_hydro` and some weeks of `erviss`. The archives still arrive, so it would have come back.
+
+**Decision.** A job `stale_means` (`store/stale.py`), every night at 01:30:
+
+- **What is stale is read from TimescaleDB's own list** of stretches written to since the last refresh. It names no series, so a refresh makes the means of all series of a month again. Months without raw values stay in that list for ever and are left out.
+- **The days the views refresh by themselves are left to them.**
+- **The newest month first, at most 75 minutes and 25 million means a night.** A month made again in the last 7 nights waits behind the others, save this month and the one before: the archive of ARSO writes to the same hundred months every day, and the oldest would never get their turn. On 23 December 1,745 months of a view were stale, nearly all since 1954. They are done over some nights.
+- **It gives way.** After three answers of the API in a row slower than 1 s the running refresh is cancelled and the night is over; the month stays in the list. It does not work beside the backup and the loader's nightly check.
+- **Thinned values keep their means.** If a source has lost more than a fifth of the values that its means were made of (and over 1,000), the month is left as it is. Nothing thins raw values today.
+- **A warning on Operations means that nothing gets done:** work is left and no month was finished for a week. Work that is left for the next nights is none, nor are months left as they are on purpose.
+- **The list is internal to TimescaleDB** (tried with 2.32.3). When an update moves it, the job ends cleanly, does nothing and warns at once.
+- **A job of the scheduler can have a fixed hour** (`Service.at`: "01:30", "Thu 03:10", "3 13:00"). A new one waits for it, where others start at once.
+
+**What it writes.** A mean takes about 160 bytes with its indexes, so a night writes 4 GB at most into the tables of the views, and about as much into the write-ahead log, which is not archived. Old rows are cleaned up by the database and their space is used again. The backup is a dump of the contents: rewritten means do not make it larger, only those that were missing do.
+
+## D-197: Supply areas of drinking water get an approximate place, and it says how it was found (2026-12-23)
+
+**Context.** The owner asked where the samples of drinking water are on the map, and wants approximate places where there are no outlines. By D-186 the areas have none. No open outlines were found: the ministry has a layer of areas of public waterworks within IJSVO (125 municipalities sent one, 81 in proper form, by the operational programme for 2022 to 2027), without a public download, and those are not the supply areas of the monitoring. Our copy of the cadastre of public infrastructure holds no water supply.
+
+**Decision.** `python -m soca_fm.infra water-places` writes the table `water_place`; `/map/water-areas` answers with it.
+
+- **The point is that of the settlement or municipality served**, never of a tap, an address, a spring, a well field or a plant. It is not put into `entity.geom`, which maps draw as the true position. Three decimals are given.
+- **By hand first** (`infra/water_places.csv`, by the number of the area, with the source and the day): the 100 largest areas, which have 82 % of the users, and 30 drawn at random. Where the source does not show it clearly, the area has no place, also when its name is that of a settlement.
+- **The others by their name**, only where it is the name of a single settlement, or of several that lie together in one municipality only. Not for names of a source, a plant or a system, and not for areas of 2,000 users or more that are not named after the seat of the municipality. These are marked as not checked.
+- **What stays without a place is listed**, not hidden and not guessed.
+- **Counts of days, never a percentage**, and the newest value with its day: the median area has 5 days with a sample for E. coli since 2024. One value a day is kept, the highest, so days are counted and not samples. For bacteria the store does not keep whether a value that is not exact was "<4" or ">100"; the answer says `not_exact`.
+- **Restricted**, for those with the grant for `drinking_water`; everybody else gets 401 or 403, not an empty list.
+- **The page must say** that the place is approximate, and that a sample is of the past and does not tell whether the water is safe today.
+
+**How well the names hold.** Of the 343 areas with the name of a single settlement 30 were drawn at random and looked up without knowing the match. For 19 the settlement could be decided: 18 were right, and for one a neighbouring village has more connections. 11 could not be decided. The municipality was right in all 23 that showed it. With so few the true share of errors may be anything up to about 1 in 4. Names that fit only in part were wrong in 3 of 7 and are not used: "BREST - 1" and "KLEČE/BREST - 1" are Ljubljana's, not of the village Brest.
+
+**Numbers on 23 December 2026**, of 793 areas sampled since 2025: 71 with the main settlement shown by a source, 8 at the middle of the settlements served, 28 with the municipality by a source, 293 at a settlement by name, 54 at a municipality by name, 339 without a place.
+
+**Consequences.** Several areas share a point, all of Ljubljana's among them. New areas get a place only when the command is run again. The monitoring's tables also have columns for the region and the supplier, which we drop; kept from the next new table on, they could settle many of the names that fit in several places.
+
+## D-200: What a battery earns is worked out by a job, by today's rules and for each kWh (2026-12-23)
+
+**Context.** The owner wants a page that tells what a battery at the grid earns by buying and selling at the day-ahead price in Slovenia. A prototype existed, with its own copy of prices, tariffs and calendar.
+
+**Decision.** The package `battery` and a job of the same name, every evening at 20:45, after the prices of Energy-Charts:
+
+- **One series only**, `ec:si:price_day_ahead` (CC BY 4.0, public), so the page can be public. No price of ENTSO-E, and never the one of Croatia.
+- **The rules and prices of the network charge of today, for all 365 days**, also those before: the question is what a battery earns from now on. On 1 January 2027 they change by themselves. The answer says which rules, since when, and which year's prices.
+- **A program finds the best plan** in quarter-hours: 88 % of the energy comes out again, at most two cycles a day. `published` plans each day after its prices are out, with an empty battery at midnight; `max` knows the whole year and is there for comparison. There is no forecast: with published prices the prototype reached 99.8 % of its maximum.
+- **The agreed power is that which was best in the 365 days before**, since nobody knows the prices to come.
+- **The least agreed power is a rule, not an estimate:** 15 % of the connection for block 1 above 43 kW, at least 8.6 kW, and in no block less than in the one before (act on the method for the network charge, article 12, paragraphs 4 and 7). The prototype had 25 %. Since 8.6 kW does not scale, the page begins at 250 kWh.
+- **User groups go by the place of the connection, not by size:** group 0 is a low-voltage line, group 1 a direct connection at the low-voltage busbar of a transformer station, group 2 a medium-voltage line. All three are offered, group 1 first as in the prototype. The price lists have no limit of size; what may be connected where is for the operator of the network to say.
+- **Without network charge for three years** is article 56.c, for new batteries directly on medium or high voltage that give the energy back to the grid.
+- **A day without all its prices is named and left out, not filled.** With more than 5 such days there is no figure for a year. Days after the newest price are still to come, not missing.
+- **Never in and out at once.** With prices below zero a plain program wastes energy on purpose. Days on which it would are solved again with a switch. `max` has no switch, so it is a little too high.
+- **All of it is made again each time** something is new, so a price that comes late or a new rule leaves nothing old behind. It is stored in one transaction. Without anything new the job ends at once.
+- **What is an estimate says so**, with its basis: the price of the battery, connection, upkeep, fixed costs, fees, loss of capacity, lifetime, future income. No seller, no offer. The result is a range over future income, and no financial advice.
+
+**HiGHS through `highspy`**, pinned, an extra of its own: 9 MB and only numpy, where scipy would be 107 MB. Read its advisories before another version.
+
+**Checked.** With the inputs of the prototype the program gives its results: nine cases with published prices to within 11 EUR a year of up to 29,486 for 500 kWh (less, since it never charges and discharges at once), two cases of the maximum to the euro. A year of single days takes 0.7 s, the whole job about five minutes and 300 MB on a laptop.
+
+**Consequences.** The reduced price of block 1 in winter ends with 2027 by the lists we have. Until there is a list for 2028 the prices of 2027 are used, which is slightly too cheap. A figure for a year says what the last 365 days would have brought, not what the next will.
+
+## D-198: Missing data are told by station and by source, not by measurement
+
+**Date.** 2026-12-23. **Status.** accepted.
+
+**Context.** The rules `stale` and `gap` open an alert per series. When ARSO left ten weather stations out of its live file on 23 December, that made 91 alerts, 109 with the others, and the owner asked for them by station.
+
+**Decision.**
+
+- **The alerts stay as they are**, one per series, in the table, in `/alerts`, for `/mcp` and for messages. They are put together when they are read (`store.queries.alerts.missing`, `GET /alerts/missing`). So nothing had to be carried over, and a series keeps its own history.
+- **A line is a station and a cause**: silent (`stale`, `stale_daily`) or many values missing (`gap`). It says "no data" only when nothing of that source has come from the station since; otherwise it names the measurements. It goes when its last alert closes, and says until then how many are back.
+- **Five or more silent stations of one source and kind are one line for the source**, with the stations inside: the fault is probably there. The same holds for all stations of a source when the rules opened an alert on the source as a whole (`source:<name>`).
+- **An acknowledgement is for the group** (`POST /alerts/ack`), one entry in the audit log per alert. A silent station that is acknowledged stays so when one more of its measurements is found missing. A source is open again when another station falls silent, because that is new.
+- **Past alerts** of a station that opened and closed at the same times are one line on the page.
+
+**Consequences.** Messages to subscribers are still sent per series, grouped by the limits of `rules.notify`. Unusual values (class `values`) stay by measurement: there it matters which one.
+A station's measurements of one quantity go by the series' own names (`series_name`, with Slovenian in `registry.series_names`).
+
+## D-201: Local time that a feed marks as UTC, and the values stored by it
+
+**Date.** 2026-12-23. **Status.** accepted; the repair of the stored values waits for the owner.
+
+**Context.** The road weather of DRSI's second network (`nap`, `weather_drsi2`) gives times such as 16:36:07Z at 15:47 UTC, under a right `publicationTime`. It is Slovenian local time with the mark of UTC. All 876 series were stored an hour late since the first poll on 18 December 2026; in summer it would be two.
+
+**Decision.**
+
+- **New times of this feed are read as local time** (`nap.right_times`), not moved by a fixed hour, so both changes of the clock are right.
+- **A time that was in the last poll keeps what it was read as.** A feed that stands still for an hour no longer lies ahead of its poll and looks like UTC; without this rule its readings would be stored a second time.
+- **The provider's repair is seen when the times of most stations step back by more than half an hour without lying ahead of the poll.** A late feed never steps back. The decision is kept in the poller's state. A repair during an interruption longer than the shift is not seen; then the feed is taken out of `LOCAL_AS_UTC` by hand.
+- **The stored values are repaired from a copy of the files** (`store.nap_clock_repair`), series by series in one transaction each, and the files after them. They cannot be moved in place: often the instant an hour earlier is taken by another value.
+
+**Consequences.** Until the repair, charts of these stations have an hour of overlap at the restart. Alerts on unusual values that were opened with the late times stay as they are.
+
+## D-195: A new place has the class of the source that reports about it
+
+**Date.** 2026-12-23. **Status.** accepted.
+
+**Context.** Who may see a series follows its source, and a source that the code does not know is `restricted`. A place was `public` unless a rule said otherwise, in the code (`Place.access_class`) and as the default of the table. When the drinking water was brought to the server, a loader with older code would have made 972 places of a restricted source public. A person noticed in time.
+
+**Decision.** For a place that the loader or the registry makes new:
+
+- What the place itself says goes first (the areas of the drinking water: `restricted`). Of several statements the strictest holds.
+- Else it is `public` when a public source has series there, or when its type is one whose names and outlines everybody knows: country, statistical region, municipality, settlement, bidding zone, administrative unit (`entities.COMMON`).
+- Else it has the most open class of its sources. A source that the code does not know counts as `restricted`.
+- **A place that exists keeps its class**, unless a public source comes to it, it says another itself, or only internal sources have it. A sync of the whole registry decides the last, never the loader, which sees one source at a time. The database must agree: a sync goes on when the file of a source is missing or cannot be read, and the series of that source in the database then keep the place as it was. A place that a register describes does not become internal either.
+- The importers of registers write the class of what they make; a test fails for a statement that makes an entity without one.
+
+**Consequences.** On 23 December 2026, 4,807 places were public although all their series were restricted or internal.
+
+- 1,871 of them are stations, car parks and charging sites of NAP, public by D-108: the code states it, also for new ones.
+- 52 are administrative units, or carry the data of a public register.
+- Six hang on internal sources only (four wells and a counter of `atena`, a grid point of `sunseed`): the first sync after the deploy makes them internal.
+- 2,878 stay as they are until the owner decides, among them 1,697 traffic counters, 602 fuel stations and 442 land patches. Until then a new fuel station is hidden from who is not logged in while the older ones are shown.
+
+A process that still runs older code is not held back by this: after a deploy the loader has to be restarted.
+
+## D-188: Archives are kept up to date by asking for what is new (2026-12-23)
+
+**Context.** A download ends when its closed parts are here, and an open part (the running year or month) was then never asked for again. So the archives of the first download stood still at 17 and 18 December. How often they are refreshed was left to the owner in D-135.
+
+**Decision, for `eea_aq`, `cmems`, `gee` and `eo_sites`, and in a second step for `nasa_power`, `open_meteo`, `cdse_stats` and the points of `copernicus_cds`.**
+
+- **A job of its own for the open parts** (`eea_aq_recent`, `cmems_recent`, `gee_recent`, `eo_sites_recent`). The download queue fetches a part whole, once, after it has closed, and leaves the open ones of `cmems`, `gee` and `eo_sites` to the jobs.
+- **Asked first whether anything changed.** The EEA by the ETag of each file (the first time by the date of ours); Copernicus Marine by the date of the last update in its catalogue. Earth Engine offers nothing of the kind for a computation.
+- **Only new days**, with those before our newest value that may still change: 10 days for `gee` and the daily sea temperature, 31 for the reanalyses of the sea, 10 for `eo_sites` (30 for Landsat). The EEA has whole files only.
+- **A corrected value replaces ours, one that is gone is taken back**, within the days asked for. Corrections further back come when the part closes.
+- **An answer that lacks more than a tenth of our values of its days (and more than 24) is not believed**: ours stay, and the job fails.
+- **Unverified never replaces verified.** Days that E1a has are left out of E2a. When a file of the EEA begins later than before, as may happen in January, the older values stay in a file of their own (`E2a_<file>_to_<year>`).
+- **When the quota of Earth Engine is used up, nothing more is asked until the 2nd of the next month**, by neither connector, and the run counts as good with a note in the log. The quota is known by the words of the refusal, which we have never seen; another refusal ends the run as a failure.
+- **After a failure the provider is asked again the next day**, not every hour.
+- **Silence shows.** A job fails when a product has had no newer value for longer than usual: 13 days for the EEA and the daily sea temperature, 21 to 45 for most of `gee`, 62 for `eo_sites`, 120 for the reanalyses, 430 for the yearly evaporation of MODIS. These are first guesses.
+- **Each has a fixed hour** (`Product.at`, local time; D-192). These four are apart from each other and from the backup, the loader's nightly check and the forecasts.
+
+**The second step, once a month** (`nasa_power_recent`, `open_meteo_recent`, `cdse_stats_recent`, `copernicus_points_recent`):
+
+- **A file with a whole history stays as it is.** Its new days go to a file for each year (`<history>_new<year>`), so that the lake, which holds these sources, reads one small new file on top of what it has, not gigabytes that changed. Where two files give the same hour the lake takes the newer. When a year is over it is fetched whole once more, and the first days of the new one wait for the run in February. For `nasa_power` and the Copernicus points; the others have yearly files.
+- **100 days before our newest value are asked for again** where ERA5 or MERRA-2 is behind it, since their first values are replaced after some months; 10 for air quality, 30 for the vegetation index, whose ten days keep the grid that begins on 1 January. Older corrections of a running year come with the whole year.
+- **What failed is asked for the next day, not before the hour at which the job began**, and only that; so is what was left when a run was stopped at its time limit. Without the hour the scheduler's tries would begin just after midnight and run into the backup and the jobs of the night. This holds for the first four as well. There is no last try: what has come is kept, so each day has less left to fetch, but a source that never answers in time is asked every day until somebody looks. The jobs page shows the failed runs at once, and Operations warns when a monthly job has had no good run for 35 days, a weekly one for 9. No run of these four reaches 19:35, when the evening's forecasts begin. A used-up quota of CDSE waits for the next month, one of Open-Meteo for the next day.
+
+**Their means.** The new days are older than the 3 days for which the hourly means refresh themselves; the nightly job of D-192 makes them.
+
+**Not covered.** The reanalyses of the sea for the end of a year come in March, when the year is fetched whole. MODIS evaporation (`mod16a2`) is published once a year. Ten windows of 2026 were marked as empty for good before it could be there. Such a marker no longer counts as the last word: the windows are asked for once more in May 2027.
+
+## D-199: Values that are not measured exactly have flags of their own (2026-12-23)
+
+**Context.** "<2" is stored as 2 and ">100" as 100, each with a remark. The files keep the remark; the store turned every remark outside its short list into 9, "other". So a chart could not tell a limit of detection from a measured value, nor "<4" bacteria (some were found) from ">100".
+
+**Decision.** Three flags more: 6 `below_detection`, 7 `fewer_than` (counted, some were found), 8 `above_range`. None hides a value, so the means stay as they are. For now only `drinking_water` uses them; its 25,400 values were 9 until now (25,142, 67 and 191).
+
+- **No code groups flags by number.** What hides a value is asked by `flag.masks` or `flags.MASKING`, still 4 alone; checked in the code before the numbers were chosen.
+- **Old values are flagged again from the file, without a download:** `python -m soca_fm.store.loader flags --file raw/drinking_water/samples.parquet`. A loaded file is never loaded twice, so a new flag would not reach them otherwise. It changes flags only, and none where the store holds another value than the file. It can be repeated. Until it has run, the loader leaves such a 9 alone where the value is the same: a newer table holds all years, and would name them all in one transaction (tried: 298 months of means to make again, for 20 new values).
+- **A transaction for every day.** TimescaleDB notes the first and the last instant that a transaction writes, and the means of all series between them are made again at night (D-192). Tried with all values of the source beside 3 million others, all compressed: 9.5 s for 2,073 days, then 23 s to make the means again. One transaction for all took 4 s, but 78 s for the means.
+- **Readers are told in words**, `remarks` in `/series/{id}/data`, `/data/query` and `/series/{id}/chart` (the positions by word, only for values as stored, only where there are any), `remark` beside the latest value and in a CSV, the word itself in `/map/water-areas`, and in the tools `values`, `place` and `latest` of `/mcp`. The endpoint `/latest` has none. Flag 9 gets no word there, as nobody can vouch for one: such a value reads as before, and among bacteria on the water areas as `not_exact`. So the page is right before, during and after the command below.
+- **A limit is not drawn as a measurement**: an open triangle at the limit, pointing to where the value lies, off the curve; the axis begins at 0. The lowest and highest are those of the measured values. In the catalogue no mean, spread or typical year is worked out of a last year with such values.
+- **Means of an hour or a day still have the limits mixed in**, and so has a chart that needs them; samples of drinking water are too few for that.
+- **The Parquet file of the catalogue holds the number alone, without the word.** A column more would change the file for everybody; that is a decision of its own.
+
+**Consequences.** After the command some 290 months of the views are in the list of stale means again; the nights work them off.
+
 ## D-182: The quality of rivers comes from a published collection until the EEA's own service answers (2026-12-23)
 
 **Context.** The user asked for water quality. Slovenia reports it to the European Environment Agency (Waterbase), whose service answered 503 on 23 December. GRQA 1.4 (Zenodo, CC BY 4.0) holds a copy of a part of Waterbase.
@@ -3028,8 +3349,8 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 - **Read in parts.** The zip has 1.8 GB. Only its list of files and seven tables are asked for, 10 seconds apart as Zenodo's robots.txt wants, and only the rows for Slovenia are kept. The checksum of each table is verified.
 - **As Slovenia reported them:** nitrate as NO3 and ammonium as NH4, not as nitrogen, as GRQA converts them. So nitrate has the unit of the limit for drinking water.
-- **Below detection** is the limit of detection with the flag `below_detection`: 2,812 of the values, about a quarter for phosphorus, BOD5, ammonium and suspended solids. The limit changed over the years, so a step in a low curve can be the laboratory.
+- **Below detection** is the limit of detection with the flag 6, `below_detection` (D-199), from the start: 2,812 of the values, about a quarter for phosphorus, BOD5, ammonium and suspended solids. The limit changed over the years, so a step in a low curve can be the laboratory.
 - **Nitrite and COD are left out:** they begin only in 2020.
 - **Stations are places of their own**, kind `water_quality`, not merged with the gauges of ARSO. Names are written with č, š and ž by hand.
 
-**Consequences.** These are single samples of the past, 2 to 26 a year, the newest of December 2021. A page must give the day of the sample and must not show the last value as the state of now. When the EEA answers, its table replaces this one or continues it, after a check on the same samples.
+**Consequences.** `published` is a source of the lake: the page of a station lists the series, but shows no last value for them, as for all series of the lake. These are single samples of the past, 2 to 26 a year, the newest of December 2021. A page must give the day of the sample and must not show the last value as the state of now. When the EEA answers, its table replaces this one or continues it, after a check on the same samples.

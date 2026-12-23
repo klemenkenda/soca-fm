@@ -4,10 +4,11 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
-import { EVERY, type State, type Status, type StatusPart, useAlerts, useExpected, useForecastGroups, useMe, useStatus } from '../api/queries';
+import { EVERY, type State, type Status, type StatusPart, useAlerts, useExpected, useForecastGroups, useMe, useMissing, useStatus } from '../api/queries';
 import { hasRole } from '../auth';
 import { OpsTabs } from '../components/ops/parts';
 import { AlertList } from '../components/alerts/AlertList';
+import { placeAsAlert, sourceAsAlert } from '../components/alerts/missing';
 import { Expected } from '../components/alerts/Expected';
 import { colourOf, FAMILIES, familyOf } from '../components/catalogue/fields';
 import { Failed, Loading } from '../components/states';
@@ -66,7 +67,8 @@ export function StatusPage() {
   const operator = hasRole(me.data, 'operator');
   const expected = useExpected(lang);
   // the situation itself (official warnings, hazards) is on the pages Slovenia now and Alerts
-  const alerts = useAlerts(['values', 'data', 'system'], lang, operator);
+  const alerts = useAlerts(['values', 'system'], lang, operator);
+  const missing = useMissing(lang, operator);
   const [params, setParams] = useSearchParams();
   const open = params.get('open');
   const show = (id: string | null) => {
@@ -160,8 +162,8 @@ export function StatusPage() {
   });
 
   const openAlerts = alerts.data?.items ?? [];
-  const levelOf = (items: typeof openAlerts): State =>
-    !alerts.data
+  const levelOf = (items: typeof openAlerts, known: boolean): State =>
+    !known
       ? 'unknown'
       : items.some((a) => a.level === 'alarm')
         ? 'critical'
@@ -172,11 +174,15 @@ export function StatusPage() {
   const faults: Tile[] = !operator
     ? []
     : (['values', 'data', 'system'] as const).map((kind) => {
-        const items = openAlerts.filter((a) => a.class === kind);
+        // missing data by station, or by source: not a line for every measurement
+        const items =
+          kind === 'data'
+            ? [...(missing.data?.sources ?? []).map((s) => sourceAsAlert(s, t)), ...(missing.data?.places ?? []).map((p) => placeAsAlert(p, t))]
+            : openAlerts.filter((a) => a.class === kind);
         return {
           id: `alerts.${kind}`,
           name: t(`status.alerts.${kind}`),
-          state: levelOf(items),
+          state: levelOf(items, !!(kind === 'data' ? missing : alerts).data),
           note: items.length > 0 ? t('alerts.count', { count: items.length, n: items.length }) : undefined,
           details: (
             <>
