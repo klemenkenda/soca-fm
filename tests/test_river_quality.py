@@ -16,25 +16,64 @@ from soca_fm.registry import normalise
 from soca_fm.store import flags
 
 ROOT = Path(__file__).resolve().parents[1]
-HEAD = "site_id,site_name,site_country,lat_wgs84,lon_wgs84,obs_date,source_obs_value,source_unit,detection_limit_flag\n"
+# the real head of the tables of GRQA 1.4, which are separated by semicolons
+COLUMNS = [
+    "obs_id",
+    "lat_wgs84",
+    "lon_wgs84",
+    "obs_date",
+    "obs_time",
+    "obs_time_zone",
+    "site_id",
+    "site_name",
+    "site_country",
+    "upstream_basin_area",
+    "upstream_basin_area_unit",
+    "drainage_region_name",
+    "param_code",
+    "source_param_code",
+    "param_name",
+    "source_param_name",
+    "obs_value",
+    "source_obs_value",
+    "detection_limit_flag",
+    "param_form",
+    "source_param_form",
+    "unit",
+    "source_unit",
+    "filtration",
+    "source",
+    "WATERBASE_meta_procedureAnalysedMatrix",
+    "WATERBASE_meta_Remarks",
+]
+HEAD = ";".join(COLUMNS) + "\n"
 UNIT = {p: written for p, (_, _, written) in river_quality.TABLES.items()}
+
+
+def row(p, site="SIV8010", name="SOCA TRENTA", country="SI", day="2001-07-02", value="1.5", flag=""):
+    known = {
+        "obs_id": "f0", "lat_wgs84": "46.39", "lon_wgs84": "13.75", "obs_date": day, "obs_time": "00:00:00", "site_id": site,
+        "site_name": name, "site_country": country, "param_code": p, "obs_value": "7", "source_obs_value": value,
+        "detection_limit_flag": flag, "unit": "mg/l", "source_unit": UNIT[p], "source": "WATERBASE",
+    }  # fmt: skip
+    return ";".join(known.get(c, "") for c in COLUMNS) + "\n"
 
 
 def table(p):
     return (
         HEAD
-        + f'AT1,"X, Y",AT,47,14,2001-01-01,9,{UNIT[p]},\n'
-        + f"SIV8010,SOCA TRENTA,SI,46.39,13.75,2001-07-02,1.5,{UNIT[p]},\n"
-        + f"SIV8010,SOCA TRENTA,SI,46.39,13.75,2001-12-03,0.2,{UNIT[p]},<\n"
+        + row(p, "AT1", '"X, Y; Z"', "AT", "2001-01-01", "9")
+        + row(p)
+        + row(p, day="2001-12-03", value="0.2", flag="<")
     )
 
 
-def big_zip(more=""):
+def big_zip(more=None):
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("other/unused.bin", bytes(range(256)) * 4000, zipfile.ZIP_STORED)
         for p in river_quality.TABLES:
-            z.writestr(f"GRQA/WATERBASE/processed/{p}_WATERBASE.csv", table(p) + more.format(unit=UNIT[p]))
+            z.writestr(f"GRQA/WATERBASE/processed/{p}_WATERBASE.csv", table(p) + (row(p, **more) if more else ""))
         z.writestr("GRQA/WATERBASE/processed/pH_WATERBASE.csv", HEAD)
     return out.getvalue()
 
@@ -92,7 +131,9 @@ def site(monkeypatch, tmp_path):
 def test_only_the_tables_are_read_and_only_the_rows_for_slovenia_kept(site):
     assert site.run() == ["samples"] and len(site.asked) == 1 + len(river_quality.TABLES)
     assert sum(b - a for a, b in site.asked) < len(site.data) / 10
-    assert sorted(f.name for f in site.files.glob("*")) == sorted([f"{p}_SI.csv" for p in river_quality.TABLES] + ["tables.json"])
+    assert sorted(f.name for f in site.files.glob("*")) == sorted(
+        [f"{p}_SI.csv" for p in river_quality.TABLES] + ["tables.json"]
+    )
     assert set(pd.read_csv(site.files / "TP_SI.csv")["site_country"]) == {"SI"}
 
 
@@ -104,7 +145,7 @@ def test_a_table_on_disk_is_asked_again_only_when_the_list_or_the_file_differs(s
     (site.files / "TP_SI.csv").write_text(HEAD)  # not what we wrote
     site.run(force=True)
     assert len(site.asked) == 3
-    site.hold(big_zip(more="SIV8010,SOCA TRENTA,SI,46.39,13.75,2002-01-01,3,{unit},\n"))  # all tables are others now
+    site.hold(big_zip(more={"day": "2002-01-01", "value": "3"}))  # all tables are others now
     site.run(force=True)
     assert len(site.asked) == 1 + len(river_quality.TABLES)
     noted = site.files / "tables.json"
@@ -163,7 +204,9 @@ def test_no_rule_watches_a_history():
     with (ROOT / "src" / "soca_fm" / "rules" / "rules.csv").open(encoding="utf-8") as f:
         for r in csv.DictReader(f):
             silent = r["kind"] in ("stale", "gap")
-            assert r["sources"] and "river_quality" not in r["sources"] if silent else r["max_age"] or r["quantity"] != "*", r["code"]
+            assert (
+                r["sources"] and "river_quality" not in r["sources"] if silent else r["max_age"] or r["quantity"] != "*"
+            ), r["code"]
 
 
 def test_another_unit_or_remark_is_refused(site):
@@ -174,3 +217,20 @@ def test_another_unit_or_remark_is_refused(site):
         f.write_text(bad)
         with pytest.raises(ValueError, match=r"unit|remark"):
             river_quality.build()
+
+
+def test_something_else_in_place_of_a_table_is_shown_in_the_error(site):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in river_quality.TABLES:
+            z.writestr(f"GRQA/WATERBASE/processed/{p}_WATERBASE.csv", "<html>No table today</html>\n")
+    site.hold(data.getvalue())
+    with pytest.raises(ValueError, match=r"NO3N: no column site_id, .*begins with '<html>No table today"):
+        site.run()
+    assert not list(site.files.parent.rglob("*.csv"))
+
+
+def test_separator_mark_and_letters_of_the_tables():
+    for text in (HEAD + row("TP"), "\ufeff" + HEAD + row("TP"), (HEAD + row("TP")).replace(";", ",")):
+        head, rows = river_quality._rows(iter(text.splitlines(keepends=True)), "TP")
+        assert head == COLUMNS and [dict(zip(head, r, strict=True))["site_country"] for r in rows] == ["SI"]

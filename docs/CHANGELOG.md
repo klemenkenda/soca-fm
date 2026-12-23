@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The tables of river quality are read with their real separator, D-182 (code)
+
+- The first run on sentinel (23:15) failed at the first table and stored nothing: the tables of GRQA are separated by semicolons, the connector and its test took commas. The separator is now read from the head of each table, and the test has the real head.
+- If something else comes in place of a table, the error shows how it begins.
+- To deploy: pull. No migration, no restart. The queue tries again by itself; expected are 162 series at 24 stations, 17,557 values, 2,812 of them below detection.
+
 ## 2026-12-23: The comparison of models shows and keeps every answer, D-203 (code)
 
 - `python -m soca_fm.assist compare` gives each answer beside what really happened, and says which past cases a model made up. Each answer is added to `data/jobs/assist_compare.jsonl` as it comes, before anything is printed.
