@@ -3127,3 +3127,27 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 **Numbers on 23 December 2026**, of 793 areas sampled since 2025: 71 with the main settlement shown by a source, 8 at the middle of the settlements served, 28 with the municipality by a source, 293 at a settlement by name, 54 at a municipality by name, 339 without a place.
 
 **Consequences.** Several areas share a point, all of Ljubljana's among them. New areas get a place only when the command is run again. The monitoring's tables also have columns for the region and the supplier, which we drop; kept from the next new table on, they could settle many of the names that fit in several places.
+
+## D-200: What a battery earns is worked out by a job, by today's rules and for each kWh (2026-12-23)
+
+**Context.** The owner wants a page that tells what a battery at the grid earns by buying and selling at the day-ahead price in Slovenia. A prototype existed, with its own copy of prices, tariffs and calendar.
+
+**Decision.** The package `battery` and a job of the same name, every evening at 20:45, after the prices of Energy-Charts:
+
+- **One series only**, `ec:si:price_day_ahead` (CC BY 4.0, public), so the page can be public. No price of ENTSO-E, and never the one of Croatia.
+- **The rules and prices of the network charge of today, for all 365 days**, also those before: the question is what a battery earns from now on. On 1 January 2027 they change by themselves. The answer says which rules, since when, and which year's prices.
+- **A program finds the best plan** in quarter-hours: 88 % of the energy comes out again, at most two cycles a day. `published` plans each day after its prices are out, with an empty battery at midnight; `max` knows the whole year and is there for comparison. There is no forecast: with published prices the prototype reached 99.8 % of its maximum.
+- **The agreed power is that which was best in the 365 days before**, since nobody knows the prices to come.
+- **The least agreed power is a rule, not an estimate:** 15 % of the connection for block 1 above 43 kW, at least 8.6 kW, and in no block less than in the one before (act on the method for the network charge, article 12, paragraphs 4 and 7). The prototype had 25 %. Since 8.6 kW does not scale, the page begins at 250 kWh.
+- **User groups go by the place of the connection, not by size:** group 1 is a direct connection at the low-voltage busbar of a transformer station, group 2 a medium-voltage line. On a low-voltage line a battery would be in group 0, which is not offered. The price lists have no limit of size; what may be connected where is for the operator of the network to say.
+- **Without network charge for three years** is article 56.c, for new batteries directly on medium or high voltage that give the energy back to the grid.
+- **A day without all its prices is named and left out, not filled.** With more than 5 such days there is no figure for a year. Days after the newest price are still to come, not missing.
+- **Never in and out at once.** With prices below zero a plain program wastes energy on purpose. Days on which it would are solved again with a switch. `max` has no switch, so it is a little too high.
+- **All of it is made again each time** something is new, so a price that comes late or a new rule leaves nothing old behind. Without anything new the job ends at once.
+- **What is an estimate says so**, with its basis: the price of the battery, connection, upkeep, fixed costs, fees, loss of capacity, lifetime, future income. No seller, no offer. The result is a range over future income, and no financial advice.
+
+**HiGHS through `highspy`**, pinned, an extra of its own: 9 MB and only numpy, where scipy would be 107 MB. Read its advisories before another version.
+
+**Checked.** With the inputs of the prototype the program gives its results: nine cases with published prices to within 11 EUR a year of up to 29,486 for 500 kWh (less, since it never charges and discharges at once), two cases of the maximum to the euro. A year of single days takes 0.7 s, the whole job about five minutes and 300 MB on a laptop.
+
+**Consequences.** The reduced price of block 1 in winter ends with 2027 by the lists we have. Until there is a list for 2028 the prices of 2027 are used, which is slightly too cheap. A figure for a year says what the last 365 days would have brought, not what the next will.
