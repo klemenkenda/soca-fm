@@ -4,6 +4,21 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The list of new sources is in the reader's language (code)
+
+- `GET /arrivals` kept one answer for both languages, so for up to five minutes everybody with the same rights read it in the language of whoever asked first.
+- To deploy: pull, `jobs restart api`. No migration, no web build.
+
+## 2026-12-23: The series of a power plant are on its page, D-175 (code)
+
+- Production and outages of single units from ENTSO-E are now at Šoštanj, Avče, Brestanica, TE-TOL and Krško instead of at Slovenia, with the unit's name (23 of 24 series). One unit without a name (28W-G-000000061Q) stays at Slovenia.
+- ENTSO-E's megawatts are no longer "electricity market value": generation, load and installed capacity have their own quantities, and the prices of balancing energy are prices. The keys stay.
+- The page and the drawer of a plant say when there are no measurements of its production, and lead to the production of its kind in all Slovenia (sun, wind, run-of-river hydro). "Power" is now "Installed power". The flow at the plants on the Drava is called river flow.
+- The update of the registry no longer takes away the power that OpenStreetMap gave to the plants on the Drava (D-166): ten of the 26 had lost it within hours. Their power comes back with `infra plants --again`.
+- The production of units reaches as far as ENTSO-E has published it: on 22 December it had nothing yet for the 19th to the 21st. The daily run asks again.
+- Eight impossible hours in ELES's archive of line flows (2015 to 2017) are flagged `invalid` and so hidden: seven near -5,000,000 MW on Beričevo-Podlog, Maribor-Krško and Maribor-Podlog (400 kV), one of 166,720 MW on Beričevo-Kleče (220 kV). The other 23 of the 27 series have none. The values stay.
+- To deploy: pull; `jobs restart loader`; `jobs restart forecast`; `python -m soca_fm.infra plants --again` (says `power_passed_on`: 10), then `python -m soca_fm.registry sync --source entsoe --source eles --source plants_live`, and 26 of the 32 large plants must still have a power; `python -c "from soca_fm.ingest import eles; print(eles.flag_lines())"` (says 8; the loader takes the two files by itself); when they are loaded, `python -m soca_fm.store.maintenance aggregates --from-day 2016-05-28 --to-day 2016-05-30` and the same with `--from-day 2016-12-25 --to-day 2017-01-15`; `jobs restart api`; `python scripts/web_deploy.py`. No migration.
+
 ## 2026-12-23: A dashboard of the sources in the order they came, D-174 (code)
 
 - "New sources of data": a line of time with one mark per source, at the moment its first data were in the system, and below it the same sources as a table. Each names the forecasts and the dashboards made with it. To filter, zoom, drag and play; the line and the table are one choice.
@@ -46,6 +61,11 @@ Times are local (CET) unless marked UTC.
 - A new kind of widget, `river_bed`. No new endpoint: it reads `/series/days`. Its code, words and picture load only with it.
 - The dashboard "Rain, snow and natural radiation" is confirmed: it is no longer marked as a draft. It stays for those who may see its source.
 - To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync` (it brings the Mura and the confirmed radioactivity; nobody had edited that one, so no `--force`). No migration.
+
+## 2026-12-23: Wells read once a day are no longer counted as late, D-168 (code)
+
+- "Series that deliver" and "Silent the longest" wait 36 hours for the wells that report once a day, as the alerts do. Late series of `arso_live` on 23 December: 17 instead of 65.
+- To deploy: pull, `jobs restart api`. No migration, no web build.
 
 ## 2026-12-23: The power of the large power plants, D-166 (code)
 

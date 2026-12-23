@@ -745,6 +745,16 @@
     "relations": "Povezano z",
     "series": "Meritve na tem mestu",
     "noSeries": "S tem mestom ni povezana nobena časovna vrsta, ki jo smete videti.",
+    "plant": {
+      "none": "Za to elektrarno nimamo meritev proizvodnje.",
+      "noneSeen": "Med podatki, ki jih smete videti, ni meritev proizvodnje te elektrarne. Kjer jih imamo, jih vidijo samo prijavljeni z dostopom.",
+      "river": "Pretok reke pri elektrarni",
+      "country": {
+        "solar": "Proizvodnja iz sonca v vsej Sloveniji",
+        "wind": "Proizvodnja iz vetra v vsej Sloveniji",
+        "hydro": "Proizvodnja pretočnih hidroelektrarn v vsej Sloveniji"
+      }
+    },
     "chart": "Graf",
     "nearby": "Zadnji dogodki v bližini"
   },
@@ -871,7 +881,7 @@
       "kind": "Vrsta",
       "address": "Naslov",
       "operator": "Upravljavec",
-      "power": "Moč",
+      "power": "Največja moč",
       "certainty": "Zanesljivost",
       "publisher": "Podatek objavlja",
       "voltage": "Napetost",

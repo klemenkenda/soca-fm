@@ -109,9 +109,10 @@ def aggregates(
     url: str | None = None,
     conn: psycopg.Connection[Any] | None = None,
     first_day: dt.date | None = None,
+    last_day: dt.date | None = None,
 ) -> dict[str, int]:
     """Fill the continuous aggregates from the first year of obs to now, a year at a time. ``first_day``: only from
-    that day on (values that came later than the views look back by themselves)."""
+    that day on (values that came later than the views look back by themselves), ``last_day``: up to and with it."""
     own = conn or _connect(url)
     try:
         row = own.execute("SELECT min(ts) FROM obs").fetchone()
@@ -119,7 +120,10 @@ def aggregates(
             return {}
         now = dt.datetime.now(dt.UTC)
         since = dt.datetime.combine(first_day, dt.time(), dt.UTC) if first_day else None
-        years = range(max(since.year if since else first_year or row[0].year, row[0].year), now.year + 1)
+        until = now - dt.timedelta(days=1)
+        if last_day:
+            until = min(until, dt.datetime.combine(last_day + dt.timedelta(days=1), dt.time(), dt.UTC))
+        years = range(max(since.year if since else first_year or row[0].year, row[0].year), until.year + 1)
         out = {}
         for view in AGGREGATES:
             name = _regclass(own, view)
@@ -127,7 +131,7 @@ def aggregates(
                 t0 = time.monotonic()
                 start = dt.datetime(year, 1, 1, tzinfo=dt.UTC)
                 start = max(start, since) if since else start
-                end = min(dt.datetime(year + 1, 1, 1, tzinfo=dt.UTC), now - dt.timedelta(days=1))
+                end = min(dt.datetime(year + 1, 1, 1, tzinfo=dt.UTC), until)
                 if end <= start:
                     continue
                 own.execute("CALL refresh_continuous_aggregate(%s::regclass, %s, %s)", [name, start, end])
@@ -151,6 +155,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("aggregates", help="fill obs_1h and obs_1d")
     p.add_argument("--from-year", type=int)
     p.add_argument("--from-day", type=dt.date.fromisoformat, help="only from this day on, as 2026-11-17")
+    p.add_argument("--to-day", type=dt.date.fromisoformat, help="only up to and with this day")
     p.add_argument("--pause", type=float, default=2.0)
     a = ap.parse_args(argv)
     if a.cmd == "size":
@@ -160,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
         log.info("obs before: %s", res["before"])
         log.info("obs after:  %s (%d chunks compressed now)", res["after"], res["compressed_now"])
     else:
-        log.info("refreshed: %s", aggregates(a.from_year, a.pause, first_day=a.from_day))
+        log.info("refreshed: %s", aggregates(a.from_year, a.pause, first_day=a.from_day, last_day=a.to_day))
     return 0
 
 

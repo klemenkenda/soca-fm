@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from soca_fm import semantics
+from soca_fm.events import outages
 from soca_fm.ingest import meta as ingest_meta
 
 # ------------------------------------------------------------------ names of the same concept
@@ -734,6 +735,15 @@ def backend(source: str, m: dict[str, Any]) -> str:
     return "lake" if source in LAKE else "db"
 
 
+def _with_unit_name(source: str, m: dict[str, Any]) -> dict[str, Any]:
+    """The record with a readable name of the unit of a power plant. That of ``events/eic.csv`` goes first: ENTSO-E
+    calls the whole of Krško "NE Krško SLO" (D-166). A unit without a name keeps its code."""
+    if source != "entsoe" or not m.get("unit_eic"):
+        return m
+    eic = str(m["unit_eic"])
+    return {**m, "unit_name": outages.codes().get(eic, {}).get("name") or m.get("unit_name") or eic}
+
+
 def normalise(source: str, record: dict[str, Any], table: Any = None) -> NormalRecord:
     """Fixed fields of one ``series.jsonl`` record of ``source``.
 
@@ -747,7 +757,7 @@ def normalise(source: str, record: dict[str, Any], table: Any = None) -> NormalR
         # hourly files written before the connector was corrected hold the level relative to the
         # surface in cm under the name of the level above the sea (CURRENT_ARCHITECTURE 8.6)
         lookup_meta = {**m, "variable": "gw_level_rel_surface_cm", "unit": "cm"}
-    sem = semantics.lookup(source, lookup_meta, table)
+    sem = semantics.lookup(source, _with_unit_name(source, lookup_meta), table)
     variable = semantics.variable_of(m)
     place, problem = place_of(source, m)
     if problem:

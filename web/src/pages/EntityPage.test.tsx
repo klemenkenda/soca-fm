@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 
-import { person, renderApp, stubApi } from '../test/app';
+import { ANONYMOUS, person, renderApp, stubApi } from '../test/app';
 
 const series = (id: number, source: string, quantity: string, variable: string, ts: string) => ({
   series_id: id, key: variable, source, quantity, variable, name: variable, unit: 'cm/s', statistic: 'mean', period_s: 1800, time_label: 'instant',
@@ -43,4 +43,37 @@ test('an ordinary place has neither headings nor folds nor a dashboard', async (
   expect(screen.queryByRole('heading', { name: 'In the sea' })).not.toBeInTheDocument();
   expect(document.querySelector('details')).toBeNull();
   expect(screen.queryByRole('link', { name: /See it as a picture/ })).not.toBeInTheDocument();
+});
+
+const whole = { series_id: 77, key: 'ec:si:public_power:solar', source: 'energy_charts', quantity: 'electric_generation', name: 'Generation: solar', unit: 'MW' };
+const plant = (kind: string, items: object[], me: object) => {
+  const api = place(items) as Record<string, { body: object }>;
+  api['GET /api/v1/entities/5'] = { body: { ...api['GET /api/v1/entities/5']!.body, name: 'Bate 1', type: 'small_power_plant', plant_kind: kind, power_mw: 0.015 } };
+  return { ...api, 'GET /api/v1/auth/me': { body: me }, 'GET /api/v1/series': { body: { items: [{ ...whole, series_id: 78, key: `${whole.key}_x` }, whole], next: null, attribution: [] } } };
+};
+const NONE = /We have no measurements of the production/;
+const UNSEEN = /Among the data you may see there are no measurements/;
+
+test('a plant without production says so, and leads to that of its kind in the country', async () => {
+  stubApi(plant('solar', [], person('admin', { sees_everything: true })));
+  await renderApp('/entities/5');
+  expect(await screen.findByText(NONE)).toBeInTheDocument();
+  expect(await screen.findByRole('link', { name: 'Solar production in all Slovenia' })).toHaveAttribute('href', '/series/77');
+  expect(screen.getByText('Installed power')).toBeInTheDocument();
+  expect(screen.queryByText(/No series you may see/)).not.toBeInTheDocument();
+});
+
+test('who does not see everything reads the same at every plant, with the flow of the river or without', async () => {
+  stubApi(plant('hydro', [series(1, 'plants_live', 'discharge', 'River flow at HE Fala', NOW)], ANONYMOUS));
+  await renderApp('/entities/5');
+  expect(await screen.findByText(UNSEEN)).toBeInTheDocument();
+  expect(screen.queryByText(NONE)).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'River flow at the plant' })).toBeInTheDocument();
+});
+
+test('a plant whose production is shown has no such line', async () => {
+  stubApi(plant('thermal', [series(1, 'entsoe', 'electric_generation', 'Generation, TE Šoštanj 5', NOW)], person('analyst')));
+  await renderApp('/entities/5');
+  expect(await screen.findByRole('button', { name: 'Chart' })).toBeInTheDocument();
+  expect(screen.queryByText(UNSEEN)).not.toBeInTheDocument();
 });
