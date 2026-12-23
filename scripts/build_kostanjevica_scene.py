@@ -21,9 +21,9 @@ from PIL import Image, ImageDraw, ImageFilter
 
 W, H = 1800, 900
 K = 2  # drawn larger, then made smaller: smooth edges
-EYE = np.array([532628.0, 77905.0, 285.0])
+EYE = np.array([532628.0, 77846.0, 290.0])
 TURN = np.radians(-1.5)  # to the right of north
-PITCH = np.radians(16.8)  # downwards
+PITCH = np.radians(17.3)  # downwards
 F = H / 2 / np.tan(np.radians(17.2))  # points
 rng = np.random.default_rng(1252)  # the town is first named in this year
 HAZE = np.array([205, 217, 222.0])
@@ -248,9 +248,9 @@ def house(b, ways):
     wall = (4.5 if works else 2.9) * max(1, floors or 1) ** (0.9 if works else 1)
     rise = min(1.2, wide * 0.1) if works else wide * 0.42
     return {
-        "base": base, "u": u, "v": v, "long": long, "wall": wall, "rise": rise, "tall": wall + rise * 0.7, "p": p,
+        "base": base, "u": u, "v": v, "long": long, "wide": wide, "wall": wall, "rise": rise, "tall": wall + rise * 0.7, "p": p,
         "roof": np.array((150, 156, 160) if works else ROOFS[rng.choice(7, p=[0.22, 0.2, 0.18, 0.14, 0.12, 0.09, 0.05])]) * rng.uniform(0.92, 1.08),
-        "walls": np.array(WALLS[rng.integers(6)]), "small": use in ("agriculture", "garage"), "church": use == "culture" and area > 180, "floors": floors or 1,
+        "walls": np.array(WALLS[rng.integers(6)]), "small": use in ("agriculture", "garage"), "works": works, "church": use == "culture" and area > 180, "floors": floors or 1,
     }  # fmt: skip
 
 
@@ -313,6 +313,15 @@ def build(d, b):
                 b["roof"],
                 normal,
             )
+    if b["works"]:  # rows of roof lights
+        for q in np.arange(-0.36, 0.4, 0.18):
+            for eaves, _, n in slopes:
+                c = mid + b["u"] * b["long"] * q + n * b["wide"] / 4
+                a, e = b["u"] * 1.3, n * b["wide"] * 0.13
+                h = wall + b["rise"] / 2 + 0.3
+                face(
+                    d, [z(c - a - e, h), z(c + a - e, h), z(c + a + e, h), z(c - a + e, h)], (206, 218, 222), (0, 0, 1)
+                )
     if b["church"]:
         tower(d, ridge[int(np.dot(ridge[0] - mid, toward) < 0)], top)
 

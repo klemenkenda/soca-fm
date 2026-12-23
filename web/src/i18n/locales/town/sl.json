@@ -64,5 +64,6 @@
     "exposed": "najbolj izpostavljene hiše",
     "half": "polovica hiš"
   },
-  "official": "{{what}} ARSO: {{v}}"
+  "official": "{{what}} ARSO: {{v}}",
+  "drawnDry": "Narisano; slika ne kaže poplave"
 }

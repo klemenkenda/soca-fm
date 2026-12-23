@@ -17,7 +17,7 @@ import { useWords } from './words';
 const DAYS = ['2010-09-20', '2014-09-14', '2024-10-05'];
 /** The part of the picture that is always shown, in its own points: the island. The bridges stand where the script put them. */
 const [LEFT, WIDE, HIGH] = [430, 1300, 900];
-const BRIDGES = [[718, 466], [1366, 830]] as const;
+const BRIDGES = [[731, 435], [1323, 749]] as const;
 
 export function Scene({ river }: { river: River }) {
   const { t, lang, cm, num, day, paper, range } = useWords();
@@ -61,7 +61,7 @@ export function Scene({ river }: { river: River }) {
                       </g>
                     ))}
                 </svg>
-                <p className={own.drawn}>{t('town.drawn')}</p>
+                <p className={own.drawn}>{t(reached.length ? 'town.drawnDry' : 'town.drawn')}</p>
               </div>
               <div className={css.cards} aria-live="polite">
                 <section className={css.card} data-kind={today && what === null ? 'today' : undefined}>

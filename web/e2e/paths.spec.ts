@@ -664,6 +664,7 @@ test('the Krka at Podbočje: a day of the past, a question, and never a map of w
   await expect(card).toContainText('450 cm');
   await expect(card).toContainText('third high-water level');
   await expect(scene.getByText('Reports of the press, not official thresholds.')).toBeVisible();
+  await expect(scene.getByText('Drawn; the picture does not show the flood')).toBeVisible();
 
   // a level of one's own; choosing a day ends the question
   await scene.getByRole('slider', { name: 'What if this high?' }).fill('355');

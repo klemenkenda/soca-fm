@@ -58,5 +58,6 @@
     "exposed": "most exposed houses",
     "half": "half of the houses"
   },
-  "official": "{{what}} of ARSO: {{v}}"
+  "official": "{{what}} of ARSO: {{v}}",
+  "drawnDry": "Drawn; the picture does not show the flood"
 }
