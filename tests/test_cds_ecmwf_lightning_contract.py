@@ -75,14 +75,15 @@ def test_efas_is_asked_in_parts_the_provider_accepts_and_has_released():
     assert [c.name for c in C.plan("efas_forecast", opts)] == ["efas_forecast_202610"]
 
 
-def test_cds_old_file_is_adopted_then_replaced(raw, monkeypatch):
+def test_cds_old_file_stays_the_history_until_forced(raw, monkeypatch):
     raw.mkdir(parents=True)
     old = raw / "era5_ts_ljubljana_19400101_20261210.parquet"
     old.touch()
     _, opts = _opts(["--product", "era5_ts", "--points", "ljubljana", "--dry-run"])
-    assert C.run("era5_ts", opts) == []                                  # fresh: not fetched again
     os.utime(old, (time.time() - 40 * 86400,) * 2)
-    assert C.run("era5_ts", opts) == ["era5_ts_ljubljana_19400101"]      # a month old: due
+    assert C.run("era5_ts", opts) == []                                  # its new days are another product (D-188)
+    opts.force = True
+    assert C.run("era5_ts", opts) == ["era5_ts_ljubljana_19400101"]
     pt = Point("ljubljana", "Ljubljana", 46.05, 14.5)
     asked = []
 
@@ -101,7 +102,8 @@ def test_cds_old_file_is_adopted_then_replaced(raw, monkeypatch):
     assert (raw / "era5_ts_ljubljana_19400101.parquet").exists() and not old.exists()
     meta = (raw / "series.jsonl").read_text(encoding="utf-8")
     assert '"point_id": "ljubljana"' in meta and '"freq": "1h"' in meta and '"station_id": "ljubljana"' in meta
-    assert C.run("era5_ts", opts) == []                                  # and now it is fresh
+    opts.force = False
+    assert C.run("era5_ts", opts) == []
 
 
 def test_cds_old_spellings():

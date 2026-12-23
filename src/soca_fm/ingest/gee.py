@@ -385,17 +385,12 @@ def is_quota(e: BaseException) -> bool:
 
 def quota_wait(today: dt.date | None = None) -> str | None:
     """Why Earth Engine is not asked now, for ``gee`` and ``eo_sites`` alike; None if it may be."""
-    state = recent.read_state(NAME, "quota")
-    if (today or dt.date.today()).isoformat() < state.get("until", ""):
-        return f"the quota of Earth Engine is used up, nothing is asked before {state['until']} ({state.get('why')})"
-    return None
+    return recent.quota_wait(NAME, "Earth Engine", today)
 
 
 def quota_used_up(why: str, today: dt.date | None = None) -> None:
     """The quota is renewed on the 1st at midnight Pacific time: from the 2nd on it is there for us."""
-    d = today or dt.date.today()
-    first = dt.date(d.year + d.month // 12, d.month % 12 + 1, 2)
-    recent.save_state(NAME, "quota", {"until": first.isoformat(), "why": why, "day": d.isoformat()})
+    recent.used_up(NAME, why, today)
 
 
 def init_ee_lazily(state: dict):
@@ -435,6 +430,11 @@ def finish(written: list[str], gave_up: list[str]) -> list[str]:
     return written
 
 
+def released(key: str, last: dt.date) -> dt.timedelta:
+    """How long after its end a window can be had. MOD16A2GF comes for a whole year at once, early in the next."""
+    return dt.date(last.year + 1, 5, 1) - last if key == "mod16a2" else dt.timedelta(0)
+
+
 def plan(product: str, opts: Options) -> list[Chunk]:
     """Windows of ``--chunk-days`` days per product. A window that is still running (it ends where the
     plan ends) is named by its start alone, ``<key>_<first>``, and gets ``<key>_<first>_<last>`` when
@@ -462,6 +462,7 @@ def plan(product: str, opts: Options) -> list[Chunk]:
                         b,
                         b >= end - dt.timedelta(days=OPEN_DAYS),
                         key,
+                        settle=released(key, b),
                         supersedes=(f"{key}_{a:%Y%m%d}",) + ran(days - 1),
                     )
                 )
