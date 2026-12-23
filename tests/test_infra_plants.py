@@ -4,6 +4,7 @@ the importer ``soca_fm.infra.plants``. The files here are hand-made and tiny; no
 from __future__ import annotations
 
 import csv
+import dataclasses
 import datetime as dt
 import hashlib
 import json
@@ -13,7 +14,7 @@ import pytest
 from soca_fm.infra import plants, utilities
 from soca_fm.ingest import common, osm
 from soca_fm.ingest.contract import Options
-from soca_fm.registry import entities
+from soca_fm.registry import entities, normalise
 
 OSM = """<?xml version='1.0' encoding='UTF-8'?>
 <osm version="0.6" generator="test">
@@ -339,3 +340,17 @@ def test_a_file_that_lost_many_places_is_refused(land, tmp_path):
 
 def test_airports_have_the_names_people_know():
     assert utilities.AIRPORTS["Letališče Orehova vas"].endswith("Maribor") and len(utilities.AIRPORTS) == 3
+
+
+@pytest.mark.parametrize("key", [k for k in entities.KEPT_ATTRS if k != "locked"])  # a locked entity is left whole
+def test_what_others_wrote_survives_the_update_of_the_registry(db, key):
+    """D-166: OpenStreetMap's power of a plant that a feed brought was gone after the next sync of that feed."""
+    assert {"register", "power"} <= set(entities.KEPT_ATTRS)  # what the importers of ``infra`` write
+    entities.sync_types(db)
+    place = normalise.Place("power_plant", "plants_live", "he_fala", "HE Fala", None, 46.548, 15.449, "exact")
+    entities.apply(db, entities.clusters([place]))
+    said = {"mw": 58, "source": "osm"}
+    db.execute("UPDATE entity SET attrs = attrs || jsonb_build_object(%s::text, %s::jsonb)", [key, json.dumps(said)])
+    entities.apply(db, entities.clusters([dataclasses.replace(place, name="HE Fala 2")]))  # something else changed
+    got = db.execute("SELECT name, attrs->%s, attrs->>'origin' FROM entity WHERE type = 'power_plant'", [key]).fetchall()
+    assert got == [("HE Fala 2", said, "plants_live:he_fala")]
