@@ -123,6 +123,9 @@ def test_it_opens_on_today_once_there_is_an_hour_of_it(market, twin):  # noqa: F
     with twin.connect() as conn:
         today, _ = power_grid.day(conn, access, None, at)
         assert (today["date"], today["today"]) == (DAY, DAY)
+        # the values end at 19:30 by the clock: when they get old, the page falls back to the day before
+        stopped, _ = power_grid.day(conn, access, None, at + dt.timedelta(hours=2, minutes=40))
+        assert (stopped["date"], stopped["today"]) == (DAY - dt.timedelta(days=1), DAY)
         # of the next day there is one quarter only, and that one is not finished
         early, _ = power_grid.day(conn, access, None, at + dt.timedelta(hours=4))
         assert (early["date"], early["today"]) == (DAY, DAY + dt.timedelta(days=1))

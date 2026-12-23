@@ -6,7 +6,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-23: The electricity page opens on today, and shows no unfinished or mistaken values (code)
 
-- It opens on today at the newest value, or on yesterday while today has less than an hour. The newest quarter of an hour of each series is left out, because the sources give it before it is complete.
+- It opens on today at the newest value, or on yesterday while today has less than an hour or its newest value is more than four hours old. The newest quarter of an hour of each series is left out, because the sources give it before it is complete.
 - ENTSO-E sometimes gives 0 both ways for one quarter of an hour. Where production, use and pumping contradict it by more than 50 MW, the border now has no value and the exchange is calculated; true zeros stay (D-176).
 - To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration.
 

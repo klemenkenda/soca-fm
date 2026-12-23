@@ -26,7 +26,9 @@ def day(
     access: Caller,
     date: Annotated[
         dt.date | None,
-        Query(description="By the clock in Slovenia; without it today, or yesterday in the first hour or two."),
+        Query(
+            description="By the clock in Slovenia; without it today, or yesterday while today has less than an hour or its values are old."
+        ),
     ] = None,
 ) -> Response:
     """Every quarter of an hour. The parts end at different times: `until` says when each does.

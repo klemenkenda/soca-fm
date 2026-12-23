@@ -43,6 +43,9 @@ PLANTS: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {
 # Of 151 such quarters in 60 days, 146 were true (within 10 MW) and 5 a gap of the source (more than 100 MW).
 MISFIT = 50
 
+# today opens only while its newest value is not older than this: it comes every hour, so a run or two may fail
+FRESH = dt.timedelta(hours=4)
+
 LINE = "eles:line_flow:"
 FROM, TO = dt.date(2015, 1, 1), dt.date(2017, 1, 15)  # the whole days that ELES gave
 MOST = 3000  # MW: a line cannot carry more, so such a value is an error of the source
@@ -143,7 +146,7 @@ def _borders(frame: pd.DataFrame) -> dict[str, pd.Series]:
 
 
 def day(conn: Any, access: Any, on: dt.date | None, now: dt.datetime) -> Answer:
-    """One day; without ``on`` today, or yesterday while today has less than an hour."""
+    """One day; without ``on`` today, or yesterday while today has less than an hour or its values have stopped."""
     today = now.astimezone(ZONE).date()
     kinds = {k: PRODUCTION + k for k in KINDS}
     found = registry.series_of_keys(conn, access, keys("day"))
@@ -156,7 +159,8 @@ def day(conn: Any, access: Any, on: dt.date | None, now: dt.datetime) -> Answer:
     frame = _finished(conn, access, found, on or today)
     if on is None:
         on = today
-        if USE not in frame or frame[USE].count() < HOUR / QUARTER:
+        newest = _last(frame[USE]) if USE in frame else None
+        if newest is None or frame[USE].count() < HOUR / QUARTER or now - newest > FRESH:
             on = today - dt.timedelta(days=1)
             frame = _finished(conn, access, found, on)
     body |= {"date": on, "today": today, "first": bounds(on)[0]}

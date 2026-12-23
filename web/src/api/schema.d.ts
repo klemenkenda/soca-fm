@@ -14194,7 +14194,7 @@ export interface operations {
     day_api_v1_power_grid_day_get: {
         parameters: {
             query?: {
-                /** @description By the clock in Slovenia; without it today, or yesterday in the first hour or two. */
+                /** @description By the clock in Slovenia; without it today, or yesterday while today has less than an hour or its values are old. */
                 date?: string | null;
             };
             header?: never;

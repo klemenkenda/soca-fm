@@ -2376,7 +2376,7 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **A plant has a disc only if it has values of its own:** Krško, Šoštanj (units 5 and 6), Brestanica (gas units 4 and 5) and Avče. The others are dashed rings; their power is only in the sums by kind.
 - **The exchange is measured where all four borders have a value, else calculated** as production minus use and pumping, and the page says which. Over 60 days up to 21 December 2026 (some 5,650 quarters of an hour) the two differed by less than 1 MW in the middle case and by 4 MW at the 95th percentile. Without pumping in the sum the 95th percentile is 169 MW.
 - **A zero that the balance contradicts is a gap.** ENTSO-E sometimes gives 0 in both directions for a single quarter of an hour between hundreds of MW. Of 151 quarters with such a double zero in 60 days, 146 agree with the balance within 10 MW and 5 miss it by more than 100 MW; none lies between. Above 50 MW the border has no value there, and the exchange is calculated.
-- **Every part says until when it is known.** The page opens on today at the newest value, or on yesterday while today has less than an hour.
+- **Every part says until when it is known.** The page opens on today at the newest value, or on yesterday while today has less than an hour or its newest value is more than four hours old.
 - **The newest quarter of an hour of each series is left out.** ELES and ENTSO-E both give it before it is complete: on 23 December the last quarter of hydro, gas and use was visibly too low.
 - **The old flows are a part of their own**, with their date beside the picture. Values above 3,000 MW are left out as errors of the source (the store has some near -5,000,000; D-175 marks them invalid).
 
