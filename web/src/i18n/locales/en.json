@@ -1878,6 +1878,7 @@
     "why": "Difference in winter",
     "because": "Because of the winter closure: {{roads}}",
     "noneAlone": "No single winter closure explains it.",
+    "lessInWinter": "Fewer residents are affected in winter: because of the winter closures, some have a longer way even without this break.",
     "firm": "How firm the number is",
     "atLeast": "at least {{min}} min: {{n}}",
     "shakyWhy": "Speeds only 10 % higher would reduce the number by more than half.",

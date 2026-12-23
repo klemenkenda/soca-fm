@@ -1759,6 +1759,7 @@ for (const colorScheme of ['light', 'dark'] as const)
     await expect(map.getByRole('button', { name: /residents$/ })).toHaveCount(4);
     await list.getByRole('button', { name: /^2 Zgornji/ }).click();
     await expect(page.getByRole('region', { name: /^2 · / })).toContainText('Speeds only 10 % higher');
+    await expect(page.getByRole('region', { name: /^2 · / })).toContainText('Fewer residents are affected in winter');
     await page.getByRole('button', { name: 'Way to a fire station', exact: true }).click();
     await expect.poll(() => api.made.some((r) => r.url().includes('facility=fire_station'))).toBe(true);
     await expect(page.getByText('How likely a break is.')).toBeVisible();

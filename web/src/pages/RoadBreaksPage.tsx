@@ -8,7 +8,7 @@ import { ApiError } from '../api/client';
 import { useMapBase } from '../api/queries';
 import { useRoadBreaks, type RoadBreak, type RoadBreaks } from '../api/scenarios';
 import { Attribution } from '../components/Attribution';
-import { FACILITIES, LISTS, READINGS, same, viewOf, worstOf, type Effect, type Reading, type View } from '../components/scenarios/breaks';
+import { FACILITIES, lessInWinter, LISTS, READINGS, same, viewOf, worstOf, type Effect, type Reading, type View } from '../components/scenarios/breaks';
 import own from '../components/scenarios/breaks.module.css';
 import shared from '../components/scenarios/scenarios.module.css';
 import { Answer, Loading } from '../components/states';
@@ -121,6 +121,7 @@ function Chosen({ data, view, place }: { data: RoadBreaks; view: View; place: Ro
   const n = (value: number | null | undefined) => (value == null ? t('roadBreaks.underTen') : formatNumber(value, lang, 0));
   const there = place.other[view.reading === 'winter' ? 'summer' : 'winter'];
   const differs = there !== undefined && !same(there, place.here);
+  const less = differs && (view.reading === 'winter' ? lessInWinter(place.here, there) : lessInWinter(there, place.here));
   const roads = new Map(data.winter_roads.map((r) => [r.section, r.name]));
   const at = Object.entries<number | null | undefined>({ ...place.here.at, [data.limit_min]: place.here.longer }).sort(([a], [b]) => Number(a) - Number(b));
   return (
@@ -142,7 +143,7 @@ function Chosen({ data, view, place }: { data: RoadBreaks; view: View; place: Ro
         {(place.because.length > 0 || differs) && (
           <>
             <dt>{t('roadBreaks.why')}</dt>
-            <dd>{place.because.length > 0 ? t('roadBreaks.because', { roads: place.because.map((s) => roads.get(s) ?? s).join(', ') }) : t('roadBreaks.noneAlone')}</dd>
+            <dd>{place.because.length > 0 ? t('roadBreaks.because', { roads: place.because.map((s) => roads.get(s) ?? s).join(', ') }) : t(less ? 'roadBreaks.lessInWinter' : 'roadBreaks.noneAlone')}</dd>
           </>
         )}
         {view.list === 'longer' && (

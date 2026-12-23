@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { middleOf, radiusOf, seasonOf, spread, viewOf, worstOf } from './breaks';
+import { lessInWinter, middleOf, radiusOf, seasonOf, spread, viewOf, worstOf } from './breaks';
 
 const DECEMBER = new Date('2026-12-23T12:00:00Z');
 
@@ -17,6 +17,13 @@ test('nobody is not fewer than ten, and neither hides those who are affected', (
   expect(worstOf({ none: null, longer: 610 })).toBe('longer');
   expect(worstOf({ none: null, longer: 0 })).toBe('few');
   expect(worstOf({ none: 0, longer: 0 })).toBe('nobody');
+});
+
+test('fewer in winter is told from more', () => {
+  const effect = (none: number | null, longer: number | null) => ({ none, longer, at: {}, minutes: null });
+  expect(lessInWinter(effect(0, 700), effect(0, 800))).toBe(true);
+  expect(lessInWinter(effect(410, 0), effect(0, 800))).toBe(false); // without a way is worse, not less
+  expect(lessInWinter(effect(0, 800), effect(0, 700))).toBe(false);
 });
 
 test('an address says the view, and a wrong one is not followed', () => {

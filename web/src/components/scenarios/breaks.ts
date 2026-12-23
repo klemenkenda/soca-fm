@@ -46,6 +46,10 @@ export function worstOf({ none, longer }: Pick<Effect, 'none' | 'longer'>): 'non
   return none === null || longer === null ? 'few' : 'nobody';
 }
 
+/** Whether fewer are affected in winter. Then their way is longer without the break already: a closed pass never makes one shorter. */
+export const lessInWinter = (winter: Effect, summer: Effect) =>
+  (winter.none ?? 0) <= (summer.none ?? 0) && (winter.longer ?? 0) < (summer.longer ?? 0);
+
 /** The middle of a closed place, where its mark stands: of its longest line. */
 export function middleOf(geometry: RoadBreak['geometry']): [lat: number, lon: number] | null {
   const g = geometry as { type?: string; coordinates?: unknown } | null | undefined;

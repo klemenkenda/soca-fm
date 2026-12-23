@@ -1303,7 +1303,7 @@ export function roadBreaks(table: Record<string, Answer>): Record<string, Answer
     const here = longer ? effect(0, people, 24) : effect(people, 0);
     return {
       rank, name: `Zgornji Izmislek ${rank}–Spodnji Izmislek ${rank}`, sections: [`99${rank}`], class: 4, km: 0.15 + rank / 10, people, here,
-      other: rank === 1 ? { summer: effect(0, 610, 86) } : rank === 3 ? {} : rank === 4 ? { summer: effect(0, 0) } : rank === 5 ? { summer: effect(null, 0) } : { summer: here }, because: rank === 1 ? ['9001'] : [],
+      other: rank === 1 ? { summer: effect(0, 610, 86) } : rank === 3 ? {} : rank === 4 ? { summer: effect(0, 0) } : rank === 5 ? { summer: effect(null, 0) } : longer && rank === 2 ? { summer: effect(0, people + 80, 24) } : { summer: here }, because: rank === 1 ? ['9001'] : [],
       settlements: [{ entity_id: 5, name: 'Izmislek', people: people - 100 }, { entity_id: 6, name: 'Mali Izmislek', people: 100 }],
       perhaps: longer ? [] : rank % 2 ? ['abroad'] : ['abroad', 'forest_road'], facilities_apart: rank === 1 ? ['PGD Izmislek'] : [], shaky: longer && rank === 2,
       geometry: { type: 'MultiLineString', coordinates: [[[lon!, lat!], [lon! + 0.01, lat! + 0.004], [lon! + 0.02, lat!]]] },

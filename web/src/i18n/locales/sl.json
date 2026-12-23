@@ -1956,6 +1956,7 @@
     "why": "Razlika pozimi",
     "because": "Zaradi zimske zapore: {{roads}}",
     "noneAlone": "Nobena zimska zapora je ne pojasni sama.",
+    "lessInWinter": "Pozimi je prizadetih manj prebivalcev, ker je pot nekaterih zaradi zimskih zapor daljša že brez te prekinitve.",
     "firm": "Kako trdno je število",
     "atLeast": "vsaj {{min}} min: {{n}}",
     "shakyWhy": "Že 10 % višje hitrosti bi število zmanjšale za več kot polovico.",
