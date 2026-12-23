@@ -88,6 +88,13 @@
     "asOf": "{{time}} ({{age}})",
     "of": "od {{total}}"
   },
+  "networkCharge": {
+    "view": {
+      "clock": "Ura omrežnine",
+      "household": "Koliko plača gospodinjstvo",
+      "claims": "Kaj drži in kaj ne"
+    }
+  },
   "sunPrice": {
     "view": {
       "day": "En dan: sonce, reke in cena",
@@ -2154,6 +2161,7 @@
       "source_arrivals": "Novi viri podatkov",
       "buoy": "Boja Vida",
       "power_grid": "Elektrika v omrežju",
+      "network_charge": "Časovni bloki omrežnine",
       "sun_price": "Sonce, voda in cena",
       "burja": "Burja v Podnanosu",
       "radiation": "Naravno sevanje"

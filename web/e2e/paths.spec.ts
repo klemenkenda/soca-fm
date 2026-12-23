@@ -760,6 +760,31 @@ test('sun, water and price: the day plays, and what is not known yet is not on t
   await expect(parts.nth(3)).toContainText('Italy North');
 });
 
+test('the network charge: the clock follows its switches, and a home may also pay more', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers(ANALYST)), 'network-charge'));
+  await page.goto('/dashboards/network-charge');
+  const parts = page.locator('section[data-type="network_charge"]');
+  const clock = parts.first();
+  await expect(clock).toContainText('Summer working day 2026: from 10 to 14 h 15 % less than at night');
+  await expect(clock).toContainText('Block at noon: 2, in the evening: 3.');
+  await clock.getByRole('button', { name: 'What people use' }).click();
+  await expect(clock).toContainText('from 10 to 14 h 40 % more than at night');
+  await clock.getByRole('button', { name: 'From 2027' }).click();
+  await expect(clock).toContainText('71 are in block 1');
+  await clock.getByRole('slider', { name: 'Year' }).press('Home');
+  await expect(clock).toContainText('Summer working day 2019');
+  await clock.getByRole('slider', { name: 'Hour' }).press('Home');
+  await expect(clock).toContainText('00:00–01:00 block 5');
+  const home = parts.nth(1);
+  await expect(home).toContainText('In 2027 this home would pay 27 EUR less');
+  await home.getByRole('button', { name: 'Heat pump and car' }).click();
+  await expect(home).toContainText('In 2027 this home would pay 71 EUR more');
+  await home.getByRole('checkbox', { name: 'Electric car' }).uncheck();
+  await expect(home).toContainText('In 2027 this home would pay 76 EUR less');
+  await parts.nth(2).scrollIntoViewIfNeeded();
+  await expect(parts.nth(2).getByRole('listitem')).toHaveCount(8);
+});
+
 test('the electricity of today opens at its newest value', async ({ page }) => {
   const table = fromFile(board(answers(ANALYST)), 'power-grid');
   const day = table['GET /api/v1/power-grid/day']!.body as { date: string; today: string };
@@ -896,7 +921,7 @@ test('what homes were sold for: a municipality, an amount, a year, and never a p
   await expect(map).toContainText('differ from those GURS published');
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'power-grid', 'kostanjevica', 'property', 'sun-price'])
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'power-grid', 'kostanjevica', 'property', 'sun-price', 'network-charge'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
