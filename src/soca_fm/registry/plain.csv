@@ -23,7 +23,9 @@ entsoe,"ENTSO-E, European electricity","ENTSO-E, evropska elektrika","load, prod
 entsog,"ENTSOG, gas across the borders","ENTSOG, plin čez meje","how much gas flows each day over the borders with Austria, Croatia and Italy","koliko plina vsak dan steče čez meje z Avstrijo, Hrvaško in Italijo"
 eo_sites,Fields and forests from space,Polja in gozdovi iz vesolja,"chosen pieces of land, each of one kind, watched by satellites for years","izbrane zaplate zemlje, vsaka ene vrste, ki jih sateliti opazujejo že leta"
 eobs,"E-OBS, weather on a grid","E-OBS, vreme na mreži","daily temperature, rain, wind and sun of Europe since 1950","dnevna temperatura, dež, veter in sonce v Evropi od leta 1950"
+erviss,"ECDC, respiratory viruses","ECDC, dihalni virusi","flu, RSV and COVID-19 in Slovenia week by week, since 2022","gripa, RSV in covid-19 v Sloveniji po tednih, od leta 2022"
 eurostat,"Eurostat, Slovenia","Eurostat, Slovenija","deaths, energy, prices and work, for the country and its regions","umrli, energija, cene in delo, za državo in regije"
+firms,"NASA, hot spots seen by satellites","NASA, toplotne točke s satelita","places in Slovenia that satellites see as hot, since 2012; no reports of fires","kraji v Sloveniji, ki jih sateliti vidijo kot vroče, od leta 2012; to niso poročila o požarih"
 gee,NASA and Copernicus satellites by region,Sateliti NASA in Copernicus po regijah,"green, snow, warmth of the ground and air over the regions, since 2000","zelenje, sneg, toplota tal in zrak nad regijami, od leta 2000"
 geosphere,Weather in southern Austria,Vreme na jugu Avstrije,"rain, snow, temperature and wind across the border, every ten minutes","dež, sneg, temperatura in veter čez mejo, vsakih deset minut"
 gie,Gas storage in Europe,Zaloge plina v Evropi,how full the storages of our neighbours and the terminals for liquid gas are,kako polna so skladišča pri sosedah in terminali za utekočinjeni plin
@@ -33,6 +35,7 @@ gurs_kgi,"GURS, roads and pipes","GURS, ceste in vodi","roads, power lines, gas,
 gurs_kn,"GURS, buildings","GURS, stavbe","every building with its use, size and age, without owners","vsaka stavba z rabo, velikostjo in starostjo, brez lastnikov"
 gurs_rn,"GURS, addresses","GURS, naslovi",every address in Slovenia with its place on the map,vsak naslov v Sloveniji z mestom na karti
 gurs_rpe,"GURS, municipalities and settlements","GURS, občine in naselja","the borders of municipalities, settlements, regions and administrative units","meje občin, naselij, regij in upravnih enot"
+icon_eu,"DWD, forecast rain","DWD, napoved padavin","the rain of the next four days as the German weather service forecasts it, for the river forecast","dež za naslednje štiri dni po napovedi nemške vremenske službe, za napoved rek"
 jao,"JAO, trade in electricity","JAO, trgovanje z elektriko",how much electricity the borders can carry and how much is exchanged,koliko elektrike prenesejo meje in koliko se je izmenja
 lightning,Lightning from space,Strele iz vesolja,"flashes over Slovenia, seen by a European weather satellite","bliski nad Slovenijo, kot jih vidi evropski vremenski satelit"
 lpt_parking,Car parks of Ljubljana,Parkirišča v Ljubljani,"free spaces in the city's car parks and garages, live","prosta mesta na mestnih parkiriščih in v garažah, sproti"

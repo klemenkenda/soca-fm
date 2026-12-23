@@ -1,24 +1,23 @@
-// The dashboards the reader may see as cards in groups, each with a picture of itself (`Miniature`), the situation board and the
-// dashboard behind it among them, and the way to a new one for those who may make it.
-import { lazy, Suspense, type ReactNode } from 'react';
+// The dashboards the reader may see as cards in groups, each with a picture (`Picture`), the situation board and the
+// dashboard behind it among them, and the way to a new one for those who may make it. One request brings them all.
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { useDashboard, useDashboards, type DashboardSpec } from '../api/queries';
+import { useDashboards } from '../api/queries';
 import { Answer } from '../components/states';
 import css from '../dashboard/gallery.module.css';
-import { Miniature, SCREEN } from '../dashboard/Miniature';
-import { LiveBoard } from './Board';
+import { Picture } from '../dashboard/Picture';
 import page from './page.module.css';
-import { SituationPage } from './SituationPage';
-
-const Grid = lazy(() => import('../dashboard/Grid').then((m) => ({ default: m.Grid })));
 
 /** The groups in their order; the last holds those whose document names none. */
 const GROUPS = ['situation', 'environment', 'safety', 'infrastructure', 'system', 'other'] as const;
 
-/** Rows of the grid (64 px and a gap of 16) that a picture has room for: what lies below is not fetched. */
-const ROWS = Math.ceil(SCREEN.h / 80);
+/** The page behind the board: a list beside a map. No photograph: its map has tiles whose credit nobody could read on a card. */
+const SITUATION = [
+  { type: 'alert_list', x: 0, y: 0, w: 4, h: 10 },
+  { type: 'map', x: 4, y: 0, w: 8, h: 10 },
+];
 
 export function DashboardsPage() {
   const { t, i18n } = useTranslation();
@@ -45,17 +44,17 @@ export function DashboardsPage() {
                     {group === 'situation' && (
                       <>
                         <Card to="/board" title={t('nav.board')} about={t('dashboard.boardAbout')}>
-                          <LiveBoard />
+                          <Picture slug="_board" />
                         </Card>
                         <Card to="/situation" title={t('live.title')} about={t('dashboard.situationAbout')}>
-                          <div className={css.page}>
-                            <SituationPage />
-                          </div>
+                          <Picture slug="_situation" tiles={SITUATION} />
                         </Card>
                       </>
                     )}
                     {items.map((d) => (
-                      <Stored key={d.slug} slug={d.slug} title={d.title} />
+                      <Card key={d.slug} to={`/dashboards/${d.slug}`} title={d.title} about={d.about} draft={d.draft}>
+                        <Picture slug={d.slug} tiles={d.tiles} />
+                      </Card>
                     ))}
                   </ul>
                 </section>
@@ -79,7 +78,7 @@ function Card({ to, title, about, draft, children }: {
   const { t } = useTranslation();
   return (
     <li className={css.card}>
-      <Miniature>{children}</Miniature>
+      {children}
       <div className={css.text}>
         <h3>
           <Link to={to}>{title}</Link>
@@ -90,26 +89,3 @@ function Card({ to, title, about, draft, children }: {
     </li>
   );
 }
-
-/** One that is stored as a document. */
-function Stored({ slug, title }: { slug: string; title: string }) {
-  const { i18n } = useTranslation();
-  const lang = i18n.language;
-  const spec = useDashboard(slug, lang).data?.spec;
-  const about = lang === 'sl' ? spec?.about_sl || spec?.about_en : spec?.about_en || spec?.about_sl;
-  return (
-    <Card to={`/dashboards/${slug}`} title={title} about={about} draft={!!spec?.draft}>
-      {spec && (
-        <div className={css.page}>
-          <Suspense fallback={null}>
-            <Grid
-              picture
-              spec={top(spec)} filters={{ period: spec.filters.period ?? '7d', quantity: spec.filters.quantity ?? null, hazard: spec.filters.hazard ?? null }} />
-          </Suspense>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-const top = (spec: DashboardSpec): DashboardSpec => ({ ...spec, layout: spec.layout.filter((p) => p.y < ROWS) });

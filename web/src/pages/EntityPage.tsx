@@ -10,6 +10,7 @@ import { hasRole } from '../auth';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { Attribution } from '../components/Attribution';
 import { EventPhases } from '../components/events/EventPhases';
+import { PlantProduction } from '../components/map/PlantProduction';
 import { TypeWord } from '../components/map/PlantSign';
 import { impossible, insteadOf } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
@@ -100,7 +101,9 @@ export function EntityPage() {
           // what we calculate for the lake has names in both languages
           const ours = (variable?: string | null) =>
             data.attrs.water_today === true ? t(`waterToday.series.${variable}`, { defaultValue: '' }) : '';
-          const name = (code: string) => quantities.data?.get(code)?.name ?? plainCode(code);
+          // the flow at a power plant is the river's: not to be taken for its production
+          const name = (code: string) =>
+            data.plant_kind && code === 'discharge' ? t('entity.plant.river') : quantities.data?.get(code)?.name ?? plainCode(code);
           // by where it is measured, the air first, then by name
           const setting = (code: string) => quantities.data?.get(code)?.setting ?? '';
           const ordered = [...groups].sort(
@@ -191,7 +194,8 @@ export function EntityPage() {
 
               <section className={css.section}>
                 <h2>{t('entity.series')}</h2>
-                {ordered.length === 0 && <p className={css.hint}>{t('entity.noSeries')}</p>}
+                <PlantProduction data={data} />
+                {ordered.length === 0 && !data.plant_kind && <p className={css.hint}>{t('entity.noSeries')}</p>}
                 {ordered.map(([code, list], i) => (
                   <Fragment key={code}>
                     {settings.size > 1 && setting(code) !== (i > 0 ? setting(ordered[i - 1]![0]) : null) && (

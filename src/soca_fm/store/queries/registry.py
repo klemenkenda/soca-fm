@@ -7,6 +7,7 @@ A row that the caller may not see and a row that does not exist give the same an
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -669,6 +670,42 @@ def series_of_keys(conn: Conn, access: Access, keys: Sequence[str]) -> dict[str,
         [list(keys)],
     )
     return {r["key"]: r for r in found}
+
+
+def entities_of_codes(conn: Conn, access: Access, scheme: str, codes: Sequence[str]) -> dict[str, int]:
+    """The entities the caller sees that have one of these codes: {code: entity_id}."""
+    found = _rows(
+        conn,
+        f"""SELECT x.code, x.entity_id FROM entity_xref x JOIN entity e USING (entity_id)
+             WHERE x.scheme = %s AND x.code = ANY(%s) AND {access.clause("e.access_class")}""",
+        [scheme, list(codes)],
+    )
+    return {r["code"]: r["entity_id"] for r in found}
+
+
+def line_entities(conn: Conn, access: Access, ids: Sequence[int]) -> set[int]:
+    """Of these entities, the power lines the caller sees."""
+    found = _rows(
+        conn,
+        f"""SELECT e.entity_id FROM entity e WHERE e.entity_id = ANY(%s) AND e.type = 'power_line'
+               AND {access.clause("e.access_class")}""",
+        [list(ids)],
+    )
+    return {r["entity_id"] for r in found}
+
+
+def marked(
+    conn: Conn, access: Access, keys: Sequence[str], flag: str, start: dt.datetime, end: dt.datetime
+) -> list[tuple[str, dt.datetime]]:
+    """The values of these series that carry this flag, ``start <= ts < end``: (key, time)."""
+    found = _rows(
+        conn,
+        f"""SELECT s.key, o.ts FROM series s JOIN obs o USING (series_id) JOIN flag f ON f.flag_id = o.flag
+             WHERE s.key = ANY(%s) AND f.code = %s AND o.ts >= %s AND o.ts < %s
+               AND {access.clause("s.access_class", "s.source_id")}""",
+        [list(keys), flag, start, end],
+    )
+    return [(r["key"], r["ts"]) for r in found]
 
 
 def network_stations(

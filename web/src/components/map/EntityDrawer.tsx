@@ -13,6 +13,7 @@ import { placeName } from '../../placeName';
 import own from './entityMap.module.css';
 import { betweenOf } from './grid';
 import css from './map.module.css';
+import { PlantProduction } from './PlantProduction';
 import { TypeWord } from './PlantSign';
 
 type Detail = Schemas['EntityDetail'];
@@ -111,6 +112,7 @@ export function EntityDrawer({ id, onClose, nameOf, onPick }: Choice & { id: num
             {betweenOf(data).length === 2 && <p className={css.hint}>{t('grid.runs', { a: betweenOf(data)[0], b: betweenOf(data)[1] })}</p>}
             {data.lat == null && <p className={css.hint}>{t('entityMap.noPlace')}</p>}
             <Facts data={data} />
+            <PlantProduction data={data} />
             <WaterOnMap data={data} />
             <Ties ties={data.relations ?? []} nameOf={nameOf} onPick={onPick} />
             <Attribution credits={data.attribution} />

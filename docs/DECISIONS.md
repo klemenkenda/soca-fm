@@ -2365,6 +2365,35 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 
 **Not shown.** Whether a road was closed, and any forecast.
 
+## D-176: The electricity of a day on a map; direction on old line flows only where it is proved (2026-12-23)
+
+**Context.** The owner wants an animated dashboard of the grid with the power of the plants, and the flow of power if we have it. We hold production and use by the quarter of an hour (ELES), the flow over each border and the output of some units (ENTSO-E), the lines and plants (D-172), and hourly flows on 27 series of lines from ELES, but only from 1 January 2015 to 16 January 2017.
+
+**Decision.**
+
+- **`restricted`, both the page and the values.** Neither ELES nor ENTSO-E allows us to show the values to everybody. The two answers under `/api/v1/power-grid` give each caller only the parts of the sources they have a grant for; who has none gets `allowed: false` and no number.
+- **Light moves only over the borders, and stands for the whole border.** No light runs along a line: the register has many lines only in pieces, and the present flow on them is not known to us. A line without a measurement glows evenly, and the key says so.
+- **A plant has a disc only if it has values of its own:** Krško, Šoštanj (units 5 and 6), Brestanica (gas units 4 and 5) and Avče. The others are dashed rings; their power is only in the sums by kind.
+- **The exchange is measured where all four borders have a value, else calculated** as production minus use and pumping, and the page says which. Over 60 days up to 21 December 2026 (some 5,650 quarters of an hour) the two differed by less than 1 MW in the middle case and by 4 MW at the 95th percentile. Without pumping in the sum the 95th percentile is 169 MW.
+- **A zero that the balance contradicts is a gap.** ENTSO-E sometimes gives 0 in both directions for a single quarter of an hour between hundreds of MW. Of 151 quarters with such a double zero in 60 days, 146 agree with the balance within 10 MW and 5 miss it by more than 100 MW; none lies between. Above 50 MW the border has no value there, and the exchange is calculated. Where the balance itself is not known, the mark `suspect` that the store gives to a short double zero (D-177) decides.
+- **Every part says until when it is known.** The page opens on today at the newest value, or on yesterday while today has less than an hour or its newest value is more than four hours old.
+- **The newest quarter of an hour of each series is left out.** ELES and ENTSO-E both give it before it is complete: on 23 December the last quarter of hydro, gas and use was visibly too low.
+- **The old flows are a part of their own**, with their date beside the picture. Values above 3,000 MW are left out as errors of the source (the store has some near -5,000,000; D-175 marks them invalid).
+
+**The direction of the old flows.** ELES does not document the sign. We set the lines that cross a border against ENTSO-E's flow over that border in the same hours, by least squares:
+
+| Border | Hours | Lines | Factor of each line | Median error of the fit |
+|---|---|---|---|---|
+| Austria | 17,907 | 3 | 0.97 to 0.99 | 7.8 MW |
+| Croatia | 17,848 | 8 | 0.95 to 1.04 | 1.0 MW |
+| Italy | 9,372 | 2 | 0.66 and 1.96 | 246 MW |
+
+- For Austria and Croatia plus is out of Slovenia. In each half of the period the factors lie between 0.91 and 1.08. The plain sum of the three lines to Austria differs from the border flow by 7.5 MW on average, at a mean size of 489 MW (correlation 0.995); shifted by an hour it falls to 0.954.
+- The order of the names is no guide: Obersielach-Podlog and Tumbri-Krško are plus towards the first name, Maribor-Kainachtal towards the second.
+- For Italy it is not proved: ENTSO-E has values for about half of the hours only, and they do not fit. For the lines within Slovenia it is not proved either. We tried the balance at five stations, without the values above 3,000 MW. At Maribor, Podlog and Krško the factors are 0.3 to 0.8 and the median error is 54 to 84 MW; at Divača they change between the halves of the period. Beričevo comes closest (median error 16 MW): the lines to Krško and Podlog have factors of 0.93 to 0.99, but the two to Okroglo have 1.34 and 1.38, and their values never fall below 0, so they may have lost their sign at the source. On these the page shows thickness only, and the API gives no sign.
+
+**Not shown.** The present flow on any line, and any flow that we calculated for a line.
+
 ## D-155: Natural radiation on a dashboard one can play with, for people with access only (2026-12-23)
 
 **Context.** The owner wants the effects of D-154 to be seen and tried out: rain, snow, still nights and height, with a what-if. The network behind `radioaktivnost` states no licence, so its values may not be shown to everybody.
@@ -2547,6 +2576,47 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 
 **Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.
 
+## D-177: ENTSO-E is asked every hour for today, and once a day for the corrections (2026-12-23)
+
+**Context.** ENTSO-E came once a day and ended with yesterday, so border flows and outages were 19 to 43 hours old and no outage that goes on now could be shown.
+
+**Decision.**
+
+- **An hourly job for four things**: load, generation by kind, border flows, outages. At most 15 requests, one a second at most, so that with the daily run it stays under ENTSO-E's 400 a minute. Generation by unit stays with the daily run: ENTSO-E publishes it days late.
+- **Only what is newer is asked for**: from the last value of the series that is furthest behind. A series two days behind the others has ended and is not waited for. The job looks back ten days at most.
+- **The last 24 hours are asked for again** in the same request, and a later answer wins. ENTSO-E itself sends single quarters of a border flow as 0 that the balance of the country contradicts, and had not corrected them hours later; whether it does within a day is not known yet.
+- **A 0 in both directions of a border, for less than an hour and with at least 100 MW before and after, is stored as doubtful** (`suspect`). The mark does not hide the value. It goes when a corrected value comes; what the daily run brings later counts as it is. An hour or more of 0 is not marked, as the line can be out of service.
+- **The newest quarter of load and generation is not kept until a later one has come.** ENTSO-E gives it before it is complete: the first run got a load of 0. A quarter of generation also waits for all kinds, but not for one more than three hours behind. So both are one quarter older than what ENTSO-E shows.
+- **The daily run has the last word.** The hourly values stand in tables of their own (`<query>_recent`) and leave out what the yearly file has, so that no older value is loaded over a corrected one.
+- **Outages are asked whole for yesterday and today**, since they are revised. Their hours go up to the one that is running, not into the future. The announced end is kept beside them and becomes the end of the event. A withdrawn outage is set to zero.
+
+**Consequences.** An outage that is announced but has not begun is still not shown. At the first run ENTSO-E was about half an hour late, a quarter more for Italy.
+
+## D-175: What is measured at a unit belongs to its plant, and a plant without measurements says so (2026-12-23)
+
+**Context.** The user opened a wind turbine of 15 kW and found no series, though its power was shown. It has none, but ENTSO-E's series of single units (8 of production, 16 of outages) did hang on Slovenia instead of their plants, as "electricity market value".
+
+**Decision.**
+
+- **The unit's EIC code decides** (`events/eic.csv`, already used for outages as events). A code without a plant leaves the series with the country: 28W-G-000000061Q has no name at ENTSO-E either.
+- **The name is that of our table**, because ENTSO-E calls the whole plant Krško "NE Krško SLO" (D-166).
+- **Every dataset of ENTSO-E in megawatts has its row in the semantic table.** The row that catches the rest keeps imbalance and the content of reservoirs. Forecasts of load and of sun are of the kind `forecast`.
+- **Generation may go down to -50 MW**: a unit that stands still draws power for itself (Šoštanj 6 down to -35). A forecast is cut at the series' own lowest valid value where that is higher, so for ELES's series of Krško still at 0.
+- **A plant without production says so.** Only who sees everything reads that we have none. Everybody else reads one sentence, the same at every plant, so it does not tell where something is hidden.
+- **The link to the whole country uses Energy-Charts**, which is public, so every reader can open it.
+
+- **An impossible flow on a line is flagged `invalid` by the connector** (above 250, 500 and 2,000 MW at 110, 220 and 400 kV: limits set by us, not by ELES; the highest real flows are 98, 330 and 1,272). Values are masked by flag only (D-032), and the rule `range` judges only the newest value of a series.
+
+**Consequences.** Nothing sums the series of Slovenia by quantity, so no figure changes. The page of Slovenia loses the units and shows ENTSO-E's production beside that of Energy-Charts and ELES.
+
+## D-168: A series is late by its own pace, on the overview as in the alerts (2026-12-23)
+
+**Context.** A third of the wells report once a day. The rule `stale` waits 36 hours for them (`meta.silent_after_h`), but the overview's "Series that deliver" and "Silent the longest" waited only 6. On 23 December they counted 65 series of `arso_live` as late; 48 of them were wells on time.
+
+**Decision.** Both indicators wait as long as the rule does: three periods of the series, the least time of the rule, or the series' own `silent_after_h`, whichever is longest. Official daily values were already given three days by their period.
+
+**Consequences.** 17 series of `arso_live` stay late, and those really are: nine of Kredarica, which ARSO's answer has not had since 18 December, and eight single ones. Alerts do not change.
+
 ## D-172: The electricity grid is a view of its own on the map of objects, without flows (2026-12-23)
 
 **Context.** The owner asked to visualise the grid for the power of the plants. We hold 206 lines, the large substations and 32 large plants. The flows on single lines that we hold (ELES) are a closed archive, January 2015 to 16 January 2017, and ELES does not document their sign.
@@ -2562,6 +2632,36 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 
 **Consequences.** The map says that it is from open data and does not know what is switched on. Flows at the borders and outages of now need ENTSO-E's data more often than once a day; until then they are not shown.
 
+## D-169: Hot spots from satellites are shown as what they are, not as fires (2026-12-23)
+
+**Context.** NASA's FIRMS gives every pixel of 375 m that a satellite finds much hotter than what is around it. The files are open, without a key. From 2012 to 2025 there are 5,590 such pixels in Slovenia.
+
+**Decision.**
+
+- **The word is "toplotna točka s satelita"**, never fire, and each line says that it is no report of a fire.
+- **Known sources of heat are a type of their own.** The cement works at Anhovo and the steelworks at Jesenice make three of four points. Nine more places came back on at least ten days in at least seven years and almost only by day. Shopping centres, factories and greenhouses stand there, so it is probably the sun on a roof; the page says "probably". The list is `events/heat_places.csv`.
+- **The military ground of Poček is not in that list**: it comes back too, but what is seen there may burn.
+- **Every pixel of every pass is an event**, about 90 a year besides the known sources. They are not joined into fires, as that would claim more than is seen.
+- **Live from NOAA-20 and NOAA-21**, each file fetched only when it changed. Suomi NPP ended on 2 November 2026.
+- **The yearly file has the last word** over the live rows of its satellite, once NASA puts it out.
+- **Public**: NASA's data are open. It asks for a credit and a link to its disclaimer.
+
+**Consequences.** From January 2026 to a week before the first run there is nothing until the yearly file of 2026 is out, and of NOAA-21 nothing at all, since NASA has no yearly files of it. Clouds hide everything: no hot spot does not mean no fire.
+
+## D-171: Respiratory infections come from ECDC's weekly files, Slovenia only (2026-12-23)
+
+**Context.** The twin had nothing on illness. NIJZ publishes the week's flu report as a document; the same figures stand in ECDC's ERVISS as files, since week 25 of 2022.
+
+**Decision.**
+
+- **Two files of ECDC, public**: CC BY 4.0, the source named in ECDC's words. Only Slovenia's rows are kept.
+- **Asked once a day by their headers**, fetched only when the ETag changed. The files have no smaller part to ask for.
+- **A value given twice and differently is left out.** The release of 18 December 2026 holds the one before too, in no order that tells which copy is newer. Eight values of week 49 differ; they stay out until a release settles them.
+- **What it is, is said**: a sample of chosen practices, neither all the sick nor all the tests.
+- **Not taken**: hospital admissions (none from Slovenia), and COVID-19 hospital figures, which end in early 2025.
+
+**Consequences.** A new week comes about four days after its end. A virus type that ECDC adds is logged as an error and left out until it has a name here.
+
 ## D-174: A source is added when its first file was in the system (2026-12-23)
 
 **Context.** The user asked for a dashboard of the recently added sources, with the time each was added. Nothing recorded it: the ledger's load times are mostly those of the move to the present store on 20 December.
@@ -2575,6 +2675,61 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **Nothing is fixed to the first five days.** The units of the axis, the steps of the zoom, what counts as new (24 hours, later 7 or 30 days) and the busiest day, week or month follow the length of the story. Marks that find no place are joined into one with their number.
 
 **Consequences.** The plain name and the half sentence of a source stand in `registry/plain.csv`; a source without a line there shows its title from the registry.
+
+## D-173: The river net learns from the rain of ARSO's stations, and is on trial beside the one in use (2026-12-23)
+
+The user would like a finer forecast of rain, so that the river warnings catch more floods such as that of August 2023. D-105 had found that better rain ahead did not help, and named the likely reason: the net had learnt on ERA5-Land, which has about half of the stations' rain on the days that make floods. This is the study that followed, on past data only.
+
+**The rain.** Over 151 catchments, on days with 20, 40, 60 and 100 mm at the stations, ERA5-Land has 69, 61, 56 and 48 % of it.
+
+**The test.** The net of D-104 alone (daily mean flow, not `river_mix`), fitted to the end of 2022 from 1995, five nets averaged; 685 issue days of 2023 and 2024; the first high-water level was passed within three days 502 times. ARSO's archive has the stations from 2015, about 50 a year to 2022 and over 100 since 2024; before 2015 stands ERA5-Land, brought to their total. "As now" was given ERA5-Land's own rain for the past days, which the live system does not have in time: it is flattered, if anything.
+
+With ECMWF's rain ahead, less error than persistence on day 1, 2 and 3, and warnings within three days:
+
+| Net | all days | highest 5 % of flows | at 50 %: right / missed / for nothing |
+|---|---|---|---|
+| as now (ERA5-Land) | 42 / 47 / 46 % | 41 / 42 / 38 % | 148 / 354 / 188 |
+| rain of the stations, past and ahead | 45 / 48 / 46 % | 44 / 43 / 37 % | 154 / 348 / 207 |
+| **the same, and the runoff model driven by it** | 51 / 50 / 48 % | 52 / 44 / 39 % | 147 / 355 / 145 |
+| **the same, only stations that report live** | 51 / 50 / 48 % | 51 / 44 / 39 % | 149 / 353 / 145 |
+
+By lead time, all stations:
+
+| Net | day 1 | day 2 | day 3 |
+|---|---|---|---|
+| as now | 62 / 108 / 64 | 67 / 172 / 79 | 49 / 227 / 113 |
+| with the runoff model | 75 / 95 / 57 | 66 / 173 / 65 | 45 / 231 / 88 |
+
+- **The error** is 7.4 % smaller with the stations that report live (90 % range, drawn by weeks, 6.0 to 8.8), in 2023 as in 2024. Asked for beforehand were 4 %, with the range above 2 %.
+- **The warnings** are as many right ones; the fewer for nothing are within chance and all of 2023. Not proven.
+- Station rain only for the past days, or without the runoff model, gains next to nothing.
+
+**August 2023.** 56 gauges passed the first level. Warned at least a day before at 50 %: 6 as now, 10 with the live stations; never: 40 and 36. **Had the rain been known, the net would have warned 47 of the 56 a day before (48 with the live stations) and missed 8 (7).** The net in use would have missed 28 even then. So the net can now make use of better rain, and what limits such a flood is the forecast of the rain.
+
+**Finer rain**, February to December 2024 only, 120 crossings, all stations:
+
+| Rain ahead | at 50 %: right / missed / for nothing | error against as now with ECMWF |
+|---|---|---|
+| as now, ECMWF | 29 / 91 / 26 | – |
+| ECMWF | 32 / 88 / 36 | 7.6 % less |
+| mean of ECMWF and ICON-EU | 52 / 68 / 51 | 7.2 % less |
+| ICON-D2 on day 1, then the mean | 50 / 70 / 59 | 6.1 % less |
+| ICON-EU | 55 / 65 / 103 | 5.4 % more |
+
+With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net in use 37. That is one year with two wet spells, and the best of many combinations looks better than it is. ICON-EU's rain is collected from now on (D-178); ICON-D2 is not.
+
+**Decision.** Not shown yet. `river_mix_stations` runs beside `river_mix`: the same Chronos-2 forecast, moved towards the new net (`river_net_stations.npz`, fitted to the end of 2024) with the inputs of `station_rain.py`. The rain behind the issue time is that of the 99 stations with a live running total; what they do not have, as 18 to 21 December 2026, stays ECMWF's. Every run reads the last two years from the store anew, so half hours of the archive that come later are used from the next run on, without a change here. The daily job `arso_meteo_main` does not bring them: it asks for daily values of 13 stations. The archive's files of 2026 are asked for again once the year is settled, from February 2027.
+
+- **On trial means that nobody is told**: such a model is named under `trial` and not among the `models` of a group, from which every page and list is made; asked for by its name the API answers as for a model there is not.
+- **It cannot be in the way**: a job of its own that waits for the stored scheduled run.
+
+**What will count**, written down before it was built. The same hours and gauges, discharge:
+
+- Not judged before six weeks, nor before ten days on which five gauges or more at least double their flow within three days. Reported after twelve weeks in any case.
+- **Better, and then shown instead**: the error over all quantiles and 72 hours at least 2 % smaller, the 90 % range above 0; no worse on the highest 5 % of flows; at 50 % not fewer right warnings and at most 20 % more for nothing. 2 % and not 7 %, since only 25 to 50 % of the net goes into the mixture.
+- **Worse, and then switched off**: a larger error, the whole range on that side.
+
+**Not known.** The gain in the mixture could not be tested: the hourly flow begins on 17 November 2026. The shipped net was fitted on a PC from copies of the same data with the functions of `river_net_fit.py`; its command does not yet read the stations, to be added if the trial succeeds.
 
 ## D-157: Kostanjevica na Krki shows the level at Podbočje and what was reported, never water in the streets (2026-12-23)
 
@@ -2590,6 +2745,21 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **The forecast is called not tested in a flood**, since the Krka has not been high since it is made.
 
 **Consequences.** If the municipality or the civil protection publishes what happens at which level, their figures replace those of the press.
+
+## D-178: The rain of ICON-EU is kept as issued, on the model's own grid (2026-12-23)
+
+**Context.** The river forecast reads the rain of ECMWF at 0.25°. ICON-EU of the German weather service has cells of about 6.5 km, but its runs stay on the server for a day only, and we know of no archive of its own at DWD. A comparison needs runs that somebody kept.
+
+**Decision.**
+
+- **One run a day, 00 UTC, hours 6 to 102 in steps of 6**: the river forecast reads 72 hours, up to 26 hours after the start of the run.
+- **On the model's own triangles**, 1,741 cells in 45.0 to 47.25° N, 13 to 17° E, not averaged and not moved. DWD no longer gives the regular grid.
+- **The identifier of the grid is checked in every file.** On another grid the same cell numbers are other places, so the job stops until somebody has looked.
+- **Only whole runs lie where a forecast looks**; the steps of an unfinished one are in `files/partial/`.
+- **Files, no series**: a series for each cell would be 11 million forecast values a year, and nothing reads single cells. The means of the catchments come later, with the forecast that uses them.
+- **Public**, CC BY 4.0, with DWD's words "Quelle: Deutscher Wetterdienst"; what is computed from it must say so.
+
+**Consequences.** No forecast changes. Totals are rounded in the file, so the rain of six hours can come out as -0.002 mm.
 
 ## D-161: The page of property prices shows medians beside the number of sales, and never works out more (2026-12-23)
 

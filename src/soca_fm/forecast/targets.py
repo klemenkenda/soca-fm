@@ -68,6 +68,7 @@ class Group:
     models: tuple[str, ...]
     select: tuple[dict[str, Any], ...]
     history: tuple[str, ...]
+    trial: tuple[str, ...] = ()  # models that run beside the others and that no page names (trial.py)
     shown: str = ""  # the model whose forecast the API and the pages show for the group's series
     # model -> lead bucket -> the factor its band is widened by (calibrate.py); none: as the model gives it
     calibration: dict[str, dict[int, float]] = dataclasses.field(default_factory=dict)
@@ -157,6 +158,7 @@ def parse(doc: dict[str, Any]) -> Targets:
             models=tuple(g["models"]),
             select=select,
             history=tuple(_list(g.get("history"))),
+            trial=tuple(_list(g.get("trial"))),
             shown=str(g.get("shown") or doc["reference"]),
             calibration={
                 str(m): {int(b): float(k) for b, k in by.items()} for m, by in (g.get("calibration") or {}).items()
@@ -175,6 +177,8 @@ def parse(doc: dict[str, Any]) -> Targets:
             raise ValueError(f"group {name}: publication_lag must name {group.covariates.source!r}")
         if group.shown not in group.models:
             raise ValueError(f"group {name}: the model shown, {group.shown!r}, must be among its models")
+        if set(group.trial) & set(group.models):
+            raise ValueError(f"group {name}: a model on trial is not among its models, which the pages list")
         for m, by in group.calibration.items():
             if set(by) - set(LEAD_BUCKETS) or not all(0.2 <= k <= 5 for k in by.values()):
                 raise ValueError(f"group {name}: calibration of {m!r} needs lead buckets and factors from 0.2 to 5")
@@ -205,10 +209,12 @@ def load(path: Path = FILE) -> Targets:
     return parse(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
+# The lowest value a forecast may say is the series' own where that is higher: a unit that stands still draws power
+# (generation down to -50 MW), but what ELES publishes for Krško is never below 0 (D-175).
 _COLUMNS = """
   r.series_id, r.key, s.name AS source, q.code AS quantity, r.unit, r.statistic, r.period, r.time_label,
   r.entity_id, e.type AS entity_type, ST_Y(ST_Centroid(e.geom)) AS lat, ST_X(ST_Centroid(e.geom)) AS lon,
-  e.elevation_m, q.valid_min, q.valid_max
+  e.elevation_m, greatest(q.valid_min, (r.meta->>'valid_min')::float8) AS valid_min, q.valid_max
   FROM series r JOIN source s USING (source_id)
   LEFT JOIN quantity q USING (quantity_id) LEFT JOIN entity e USING (entity_id)
 """

@@ -59,14 +59,18 @@ _FIELDS = (
 # The same for the production of one plant that a national source publishes: it belongs to the plant
 # (known by the code ``plants_live`` gave it), or the page of "Slovenia" shows it as the country's.
 PLANT_OF = {"eles:si:production_nuclear_nek": "nek", "eles_slovenija:production_nuclear": "nek"}
+# ENTSO-E's series of one unit belong to its plant, found by the unit's EIC code (``infra.eic``, D-175). A code
+# without a plant leaves the series with the country.
 _SELECT = """
-SELECT s.key, %(source_id)s, coalesce(line.entity_id, plant.entity_id, x.entity_id), q.quantity_id, s.variable, s.unit, s.statistic, s.period, s.time_label,
+SELECT s.key, %(source_id)s, coalesce(line.entity_id, plant.entity_id, unit.entity_id, x.entity_id), q.quantity_id, s.variable, s.unit, s.statistic, s.period, s.time_label,
        s.time_source, s.kind, s.official, %(access)s, s.backend, s.needs_review, s.meta
   FROM _series s
   LEFT JOIN entity_xref x ON x.scheme = s.scheme AND x.code = s.code
   LEFT JOIN entity_xref line ON line.scheme = 'eles_line'
        AND line.code = CASE WHEN starts_with(s.key, 'eles:line_flow:') THEN substr(s.key, 16) END
   LEFT JOIN entity_xref plant ON plant.scheme = 'plants_live' AND plant.code = (%(plants)s::jsonb ->> s.key)
+  LEFT JOIN entity_xref unit ON unit.scheme = 'eic'
+       AND unit.code = substring(s.key FROM '^entsoe:si:(?:gen_units|outage_generation):([^:]+)')
   LEFT JOIN quantity q ON q.code = s.quantity
 """
 _UPSERT = (

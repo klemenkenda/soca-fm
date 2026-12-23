@@ -63,6 +63,7 @@ class RiverMix:
     version = "1"
     kind = "tsfm"
     runoff = True
+    suffix = ""  # of the inputs it reads
 
     def __init__(self, weights: tuple[float, ...] = WEIGHTS, net: Any = None, **params: Any):
         self.weights = weights
@@ -75,6 +76,11 @@ class RiverMix:
         out, used = self.mix(ctx, first.values, quantiles)
         self.stats = {**self.base.stats, **used}
         return dataclasses.replace(first, values=out)
+
+    def fitted(self) -> Any:
+        from soca_fm.forecast import river_net
+
+        return self._net or river_net.net()
 
     @staticmethod
     def habit(said: Array, y: Array, quantiles: list[float]) -> Array:
@@ -97,12 +103,14 @@ class RiverMix:
         """``base``, [series, hour, quantile], moved towards the net; and what was moved."""
         from soca_fm.forecast import river_net, runoff
 
-        net = self._net or river_net.net()
+        net, own = self.fitted(), self.suffix
+        if f"runoff{own}" not in ctx.future_covariates:
+            raise ValueError(f"{self.name} reads runoff{own} and the context of {ctx.group} has none")
         horizon = base.shape[1]
         if ctx.step != pd.Timedelta("1h") or horizon != river_net.AHEAD * DAY:
             raise ValueError(f"{self.name} forecasts {river_net.AHEAD} days by the hour")
         code = [m[1] if (m := _CODE.match(s.key)) else "" for s in ctx.series]
-        ready = np.isfinite(ctx.future_covariates["runoff"]).all(axis=1) & np.isfinite(base).all(axis=(1, 2))
+        ready = np.isfinite(ctx.future_covariates[f"runoff{own}"]).all(axis=1) & np.isfinite(base).all(axis=(1, 2))
         rows = [i for i, s in enumerate(ctx.series) if s.quantity == "discharge" and code[i] in net.row and ready[i]]
         used: dict[str, Any] = {"net": net.version, "net_flow": len(rows), "net_level": 0, "net_weights": list(self.weights)}  # fmt: skip
         out = base.copy()
@@ -112,13 +120,13 @@ class RiverMix:
         which = np.array([net.row[c] for c in codes])
         mean = net.mean[which]
         rain, temp, snow = CATCHMENT
-        past = {k: days(ctx.past_covariates[k][rows]) for k in ("runoff", *CATCHMENT)}
-        coming = {k: days(ctx.future_covariates[k][rows]) for k in ("runoff", *CATCHMENT)}
+        past = {k: days(ctx.past_covariates[k + own][rows]) for k in ("runoff", *CATCHMENT)}
+        coming = {k: days(ctx.future_covariates[k + own][rows]) for k in ("runoff", *CATCHMENT)}
         sim = past["runoff"] / mean[:, None]
         y = river_net.filled(days(ctx.y[rows], MIN_HOURS) / mean[:, None], sim)
         above, basin = river_net.upstream(y, mean, codes, runoff.gauges().above)
         # snow: what lies at the end of a day
-        lying = ctx.past_covariates[snow][rows][:, ::-1][:, ::DAY][:, ::-1][:, -sim.shape[1] :]
+        lying = ctx.past_covariates[snow + own][rows][:, ::-1][:, ::DAY][:, ::-1][:, -sim.shape[1] :]
         state = river_net.State(y, sim, above, basin, past[rain] * DAY, past[temp], lying)
         x = river_net.features(state)
         weather = (coming["runoff"] / mean[:, None], coming[rain] * DAY, coming[temp])

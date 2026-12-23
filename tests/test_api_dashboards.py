@@ -34,6 +34,15 @@ def body(version=0, access_class="internal", **more):
             "spec": spec(**more)}  # fmt: skip
 
 
+def test_a_card_speaks_the_language_asked_for(app, people):  # noqa: F811
+    told = body(about_en="Which rivers are high.", draft=True)
+    assert people["analyst"].put(V1 + "/dashboards/rivers", json=told).status_code == 200
+    for lang, about in (("en", "Which rivers are high."), ("sl", "Which rivers are high.")):  # there is no other
+        (card,) = people["viewer"].get(f"{V1}/dashboards?lang={lang}").json()["items"]
+        assert (card["about"], card["draft"], "spec" in card) == (about, True, False)
+        assert card["tiles"][0].keys() == {"type", "x", "y", "w", "h"}
+
+
 def test_a_document_that_cannot_be_drawn_is_refused():
     models.DashboardSpec.model_validate(spec())
     place = {"id": "w1", "x": 0, "y": 0, "w": 8, "h": 4}
@@ -85,6 +94,9 @@ def test_an_analyst_makes_a_dashboard_and_only_those_who_may_see_it_do(app, peop
     assert seen["spec"]["widgets"]["w1"] == {"type": "map", "quantity": "$quantity"} and not seen["may_edit"]
     listed = models.DashboardList.model_validate(people["viewer"].get(V1 + "/dashboards").json())
     assert [d.slug for d in listed.items] == ["rivers"] and not listed.may_create
+    # a card needs no second request: what it answers, whether it is a draft, and where its widgets stand
+    (card,) = listed.items
+    assert card.tiles[0].type == "map" and len(card.tiles) == len(seen["spec"]["layout"]) and not card.draft
     for hidden in ("nobody", "outsider"):
         assert people[hidden].get(url).status_code == 404
         assert people[hidden].get(V1 + "/dashboards").json()["items"] == []
@@ -187,7 +199,9 @@ def test_a_file_names_its_series_by_key(twin, tmp_path):  # noqa: F811
         assert made["spec"]["widgets"]["w2"] == {"type": "stat", "series": number}
 
 
-@pytest.mark.parametrize(("kind", "source"), [("buoy", "nib_buoy"), ("radiation", "radioaktivnost")])
+@pytest.mark.parametrize(
+    ("kind", "source"), [("buoy", "nib_buoy"), ("radiation", "radioaktivnost"), ("power_grid", "eles_slovenija")]
+)
 def test_what_is_closed_is_only_on_dashboards_that_are_not_public(kind, source):
     """No licence is stated for the buoy Vida and for the network of radiation: both are for people who were given the source."""
     from soca_fm.api import dashboards as files

@@ -39,7 +39,15 @@ Market extras (not in the default list; the daily loop on sentinel asks for "all
 
 Chunks are saved once and skipped on later runs, except the last (still open) chunk,
 which is re-downloaded every run so recent data keeps flowing (also the previous one for
-10 days after it closes).
+10 days after it closes). That is the daily run, and it ends with yesterday.
+
+The product ``hourly`` (D-177) brings today: load, generation per type, border flows and outages, in
+``<query>_recent`` beside the yearly files. It asks for what is newer than what the files hold and again for
+the day before (``AGAIN``), where a later answer wins; corrections of older hours come with the daily run.
+ENTSO-E gives the newest quarter before it is complete (a load of 0), so of load and generation it
+is kept only when a later one has come (``_settled``). A short 0 in both directions of a border between large
+flows is marked ``suspect`` (``_doubtful``). A run takes about four minutes, as ENTSO-E answers slowly. Outages can be revised, so they are asked whole for the last days,
+up to the hour that is running; ``until`` in their last hour is the announced end of an outage still going on.
 A03 curves omit points that repeat the previous value; they are expanded here.
 """
 
@@ -57,7 +65,7 @@ import pandas as pd
 from . import limits
 from .xmlsafe import fromstring as xml_fromstring
 
-from . import http
+from . import common, http
 from .chunks import Chunk, StopRun, run_chunks
 from .common import RateLimiter, chunk_years, get_secret, get_session, write_series_meta
 from .contract import Alias, Connector, Options, Product
@@ -319,11 +327,12 @@ def parse_outage(text: str, units: dict | None = None) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["series_id", "start", "end", "value"])
 
 
-def outages_hourly(ev: pd.DataFrame, a: dt.date, b: dt.date) -> pd.DataFrame:
-    """Events -> hourly series over days a..b: worst value touching each hour, 0 when none is reported."""
-    hours = pd.date_range(
-        pd.Timestamp(a, tz="UTC"), pd.Timestamp(b + dt.timedelta(days=1), tz="UTC"), freq="h", inclusive="left"
-    )
+def outages_hourly(ev: pd.DataFrame, a: dt.date, b: dt.date, stop: pd.Timestamp | None = None) -> pd.DataFrame:
+    """Events -> hourly series over days a..b (or up to ``stop``): worst value touching each hour, 0 when none
+    is reported."""
+    if stop is None:
+        stop = pd.Timestamp(b + dt.timedelta(days=1), tz="UTC")
+    hours = pd.date_range(pd.Timestamp(a, tz="UTC"), stop, freq="h", inclusive="left")
     out = []
     for sid, g in ev.groupby("series_id"):
         v = pd.Series(0.0, index=hours)
@@ -532,14 +541,34 @@ SPEC = Connector(
             args="--queries all",
             timeout=dt.timedelta(minutes=2880),
             late=dt.timedelta(minutes=4500),
-        )
+        ),
+        Product(
+            "hourly",
+            mode="periodic",
+            every=dt.timedelta(minutes=60),
+            job="entsoe_hourly",
+            title="ENTSO-E today: load, generation, border flows, outages",
+            args="hourly",
+            timeout=dt.timedelta(minutes=45),
+            late=dt.timedelta(minutes=360),
+            chunked=False,
+        ),
     ],
+    default=("queries",),
     # the queries are the items of the run: --only a,b (default: DEFAULT_QUERIES; "all": every query)
     aliases=[Alias("--queries", to="only", map={"all": ",".join(ALL_QUERIES)})],
 )
 START_DEFAULT = dt.date(2015, 1, 1)
 REFRESH_OPEN = dt.timedelta(hours=1)  # an open chunk is asked again on every run (the service runs daily)
 OPEN_DAYS = 10  # a chunk stays open until its last day is this old
+HOURLY = ("load_actual", "generation", "flows", "outages")
+HOURLY_BACK = dt.timedelta(days=10)  # the hourly run looks back no further; older gaps are the daily run's
+AGAIN = dt.timedelta(hours=24)  # asked again every hour: single quarters came as a false 0 even 15 hours later
+LAGS = dt.timedelta(hours=3)  # a kind of generation further behind the newest than this is not waited for
+UNFINISHED = ("load_actual", "generation")  # their newest value can be a part of the whole
+ZERO_FOR = dt.timedelta(hours=1)  # a border with no flow at all for longer than this can be out of service
+ZERO_BESIDE = 100.0  # MW: a flow that passes through 0 is smaller than this just before or after
+SILENT = dt.timedelta(days=2)  # a series this far behind the newest of its query has ended: it is not waited for
 
 
 def _queries(opts: Options) -> list[str]:
@@ -557,6 +586,8 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     """One file per query (and neighbour) and year, or per month for the queries of single days
     (``gen_units``, ``afrr_price``). The last chunk and those that closed in the last ten days are open.
     ``Chunk.item`` is (query, parameters, unit, covariate type, zone, request windows)."""
+    if product == "hourly":
+        return []  # its few files are written over: nothing to work through
     start, end = opts.start or START_DEFAULT, opts.end_or_yesterday()
     out = []
     for q, params, unit, cov, zone, per_day in jobs_for(_queries(opts)):
@@ -592,7 +623,265 @@ def _series_meta(sid: str, q: str, unit: str, cov: str, zone: str, found: dict) 
     )
 
 
+class RequestFailed(Exception):
+    """One request did not succeed; it is logged already."""
+
+
+def _request(sess, lim, token: str, prm: dict, q: str, start: str, end: str):
+    """One request for ``start`` to ``end`` (YYYYMMDDhhmm, UTC); None when ENTSO-E has nothing there."""
+    p = {**prm, "securityToken": token, "periodStart": start, "periodEnd": end}
+    day = f"{start[:4]}-{start[4:6]}-{start[6:8]}"
+    try:  # transient 5xx/599 from ENTSO-E: four tries; no message here has the request URL (token)
+        r = http.fetch(
+            sess,
+            API,
+            params=p,
+            timeout=300,
+            attempts=4,
+            backoff=lambda n: 20 * (n + 1),
+            retry_on=range(500, 600),
+            limiter=lim,
+        )
+    except http.FetchError as e:
+        log.error("%s %s: %s", q, day, e)
+        raise RequestFailed from None
+    if r.status_code == 401:
+        raise StopRun("ENTSO-E authentication failed")
+    if r.status_code == 400 and "No matching data" in r.text:
+        return None
+    if r.status_code != 200:
+        log.error("%s %s: HTTP %s (will retry on the next run)", q, day, r.status_code)
+        raise RequestFailed
+    return r
+
+
+# ------------------------------------------------------------------ today, every hour (D-177)
+def _utcnow() -> pd.Timestamp:
+    return pd.Timestamp.now(tz="UTC")
+
+
+def _stored(name: str, since: pd.Timestamp) -> pd.DataFrame:
+    """The rows of a stored table from ``since`` on; an empty frame when there is no such table."""
+    path = common.out_path(NAME, name)
+    if not path.exists():
+        return pd.DataFrame(columns=["series_id", "timestamp", "value"])
+    d = pd.read_parquet(path)
+    return d[d["timestamp"] >= since].reset_index(drop=True)
+
+
+def _by_year(q: str, since: pd.Timestamp, now: pd.Timestamp) -> pd.DataFrame:
+    """What the daily run has stored of ``q`` since then."""
+    return pd.concat([_stored(f"{q}_{y}", since) for y in range(since.year, now.year + 1)], ignore_index=True)
+
+
+def _missing_from(held: pd.DataFrame, since: pd.Timestamp) -> pd.Timestamp:
+    """From when on to ask: after the last value of the series that is furthest behind."""
+    if held.empty:
+        return since
+    ends = []
+    for _, ts in held.groupby("series_id")["timestamp"]:
+        ts = ts.drop_duplicates().sort_values()
+        ends.append(ts.iloc[-1] + (ts.diff().min() if len(ts) > 1 else pd.Timedelta(0)))
+    return min(e for e in ends if e >= max(ends) - SILENT)
+
+
+def _settled(new: pd.DataFrame, recent: pd.DataFrame, q: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Both without the values that may be unfinished: the newest of each series in the answer. A quarter of
+    generation also waits until every kind is past it, or the sum of the kinds would be too small; a kind more
+    than ``LAGS`` behind the newest is not waited for."""
+    last = new.groupby("series_id")["timestamp"].max()
+    until = last
+    if q == "generation":
+        ends = pd.concat([recent, new]).groupby("series_id")["timestamp"].max()
+        until = last.clip(upper=ends[ends >= ends.max() - LAGS].min())
+    # a newest value stored before is taken back too; an older one was settled then
+    unsure = recent["timestamp"] >= recent["series_id"].map(last)
+    return new[new["timestamp"] < new["series_id"].map(until)], recent[~unsure]
+
+
+def _doubtful(out: pd.DataFrame, back: pd.DataFrame) -> pd.DatetimeIndex:
+    """The times when both directions of a border are exactly 0 for less than an hour, with a large flow before
+    and after: ENTSO-E sends such quarters and the balance of the country contradicts them (D-177). At the end of the
+    table the flow before decides, until a later one has come."""
+    both = pd.concat(
+        [d.drop_duplicates("timestamp", keep="last").set_index("timestamp")["value"] for d in (out, back)], axis=1
+    )
+    flow = both.dropna().sort_index().max(axis=1)
+    marked = []
+    for _, run in flow.groupby((flow == 0).ne((flow == 0).shift()).cumsum()):
+        i, j = flow.index.get_loc(run.index[0]), flow.index.get_loc(run.index[-1])
+        if run.iloc[0] != 0 or i == 0 or run.index[-1] - run.index[0] >= ZERO_FOR:
+            continue
+        beside = [flow.iloc[i - 1], *flow.iloc[j + 1 : j + 2]]
+        if min(beside) >= ZERO_BESIDE:
+            marked += list(run.index)
+    return pd.DatetimeIndex(marked, tz="UTC")
+
+
+def _mark_flows(tables: dict[str, pd.DataFrame], since: pd.Timestamp, now: pd.Timestamp) -> dict[str, pd.DataFrame]:
+    """The new tables of the flows with their doubtful zeros marked, and the other direction's where its marks
+    change. The daily run's hours count as neighbours; they are never marked."""
+    done = {}
+    for cc in NEIGHBOURS:
+        pair = (f"flow_si_to_{cc}", f"flow_{cc}_to_si")
+        if not any(q in tables for q in pair):
+            continue
+        held = {q: _stored(f"{q}_recent", since) for q in pair}
+        new = {q: tables.get(q, held[q]) for q in pair}
+        when = _doubtful(*(pd.concat([_by_year(q, since, now), new[q]], ignore_index=True) for q in pair))
+        for q, d in new.items():
+            marks = d["timestamp"].isin(when)
+            old = (
+                held[q]["quality_flag"].eq("suspect")
+                if "quality_flag" in held[q]
+                else pd.Series(False, index=held[q].index)
+            )
+            if q in tables or list(marks) != list(old):
+                done[q] = d.assign(quality_flag=marks.map({True: "suspect", False: None}).astype(object))
+    return done
+
+
+def _hourly_values(ask, q: str, since: pd.Timestamp, now: pd.Timestamp) -> pd.DataFrame | None:
+    """The table ``<q>_recent`` with what is new, or None when nothing is."""
+    daily, recent = _by_year(q, since, now), _stored(f"{q}_recent", since)[["series_id", "timestamp", "value"]]
+    # what the daily run brought meanwhile is the later word: it is not repeated from here, or the older
+    # value would be loaded over the corrected one
+    last = daily.groupby("series_id")["timestamp"].max()
+
+    def newer(d: pd.DataFrame) -> pd.DataFrame:
+        if daily.empty:
+            return d
+        end = d["series_id"].map(last)
+        return d[end.isna() | (d["timestamp"] > end)]
+
+    recent = newer(recent)
+    missing = _missing_from(pd.concat([daily, recent], ignore_index=True), since)
+    start, stop = max(since, missing - AGAIN), now.floor("15min")
+    got = [parse_xml(doc, q) for doc in ask(start, stop)]
+    got = [f for f in got if not f.empty]
+    if not got:
+        return None
+    new = newer(pd.concat(got, ignore_index=True))
+    new = new[(new["timestamp"] >= since) & (new["timestamp"] < now)]
+    if new.empty:
+        return None
+    before = recent
+    if q in UNFINISHED:
+        new, recent = _settled(new, recent, q)
+    parts = [d for d in (recent, new) if not d.empty]
+    if not parts:
+        return None
+    out = pd.concat(parts, ignore_index=True).drop_duplicates(["series_id", "timestamp"], keep="last")
+    if len(out) == len(before) and len(out.merge(before, on=["series_id", "timestamp", "value"])) == len(out):
+        return None
+    return out
+
+
+def _still_out_until(ev: pd.DataFrame, now: pd.Timestamp) -> pd.Timestamp:
+    """The announced end of what is out of service at ``now``, over the stretches that follow each other."""
+    end = now
+    for e in ev[ev["value"] > 0].sort_values("start").itertuples():
+        if e.start <= end:
+            end = max(end, e.end)
+    return end.ceil("h")
+
+
+def _hourly_outages(ask, q: str, since: pd.Timestamp, now: pd.Timestamp, units: dict) -> pd.DataFrame | None:
+    """The table ``<q>_recent`` whole, from the first day the daily run does not have (at least yesterday) to
+    the hour that is running, or None when it is as before."""
+    daily, recent = _by_year(q, since, now), _stored(f"{q}_recent", since)
+    start = now.normalize() - pd.Timedelta(days=1)
+    if daily.empty:
+        start = since
+    else:
+        start = max(since, min(start, daily["timestamp"].max().normalize() + pd.Timedelta(days=1)))
+    stop = now.floor("h") + pd.Timedelta(hours=1)
+    ev = [parse_outage(doc, units) for doc in ask(start, stop) if "Acknowledgement" not in doc[:200]]
+    ev = [e for e in ev if not e.empty]
+    out = pd.DataFrame()
+    if ev:
+        events = pd.concat(ev, ignore_index=True)
+        out = outages_hourly(events, start.date(), now.date(), stop)
+        if not out.empty:
+            ends = {sid: _still_out_until(g, now) for sid, g in events.groupby("series_id")}
+            running = (out["timestamp"] == stop - pd.Timedelta(hours=1)) & (out["value"] > 0)
+            out["until"] = out["series_id"].map(ends).where(running).astype("datetime64[us, UTC]")
+    # an outage that was here an hour ago and is withdrawn: say so with zeros, or its hours would stay
+    gone = set(recent.loc[recent["value"] > 0, "series_id"]) - set(out["series_id"] if len(out) else ())
+    if gone:
+        hours = pd.date_range(start, stop, freq="h", inclusive="left")
+        zeros = [pd.DataFrame({"series_id": sid, "timestamp": hours, "value": 0.0}) for sid in sorted(gone)]
+        out = pd.concat([d for d in (out, *zeros) if len(d)], ignore_index=True)
+    if out.empty:
+        return None
+    if "until" not in out:
+        out["until"] = pd.Series(pd.NaT, index=out.index, dtype="datetime64[us, UTC]")
+    return out
+
+
+def run_hourly(opts: Options) -> list[str]:
+    queries = opts.items(list(HOURLY))
+    bad = [q for q in queries if q not in HOURLY]
+    if bad:
+        raise SystemExit(f"entsoe hourly: unknown query {bad[0]!r} (known: {', '.join(HOURLY)})")
+    jobs = jobs_for(queries)
+    if opts.dry_run:
+        return [f"{q}_recent" for q, *_ in jobs]
+    token = get_secret("ENTSOE_TOKEN")
+    # slower than the daily run, which may be under way: together they stay within 400 requests a minute
+    sess, lim = get_session(), RateLimiter(1.0)
+    now = _utcnow()
+    since = (now - HOURLY_BACK).normalize()
+    written, failed, flows = [], 0, {}
+
+    def save(df: pd.DataFrame, q: str, unit: str, cov: str, zone: str, units: dict) -> None:
+        common.save_frame(df, NAME, f"{q}_recent")
+        sids = df["series_id"].unique()
+        write_series_meta(NAME, [_series_meta(sid, q, unit, cov, zone, units.get(sid, {})) for sid in sids])
+        written.append(f"{q}_recent")
+
+    for q, params, unit, cov, zone, _ in jobs:
+        units: dict[str, dict] = {}
+
+        def ask(start: pd.Timestamp, stop: pd.Timestamp, q=q, params=params) -> list[str]:
+            docs = []
+            for prm in params if isinstance(params, list) else [params]:
+                r = _request(sess, lim, token, prm, q, f"{start:%Y%m%d%H%M}", f"{stop:%Y%m%d%H%M}")
+                docs += payloads(r.content) if r is not None else []
+            return docs
+
+        try:
+            if q.startswith("outage"):
+                df = _hourly_outages(ask, q, since, now, units)
+            else:
+                df = _hourly_values(ask, q, since, now)
+        except StopRun:
+            raise RuntimeError("ENTSO-E authentication failed: check ENTSOE_TOKEN") from None
+        except RequestFailed:  # what is stored stays as it is; the next hour asks again
+            failed += 1
+            continue
+        except Exception as e:  # one query must not end the others; the response is not quoted
+            log.error("%s: unusable response (%s)", q, type(e).__name__)
+            failed += 1
+            continue
+        if df is None:
+            log.info("[%s] %s: nothing new", NAME, q)
+            continue
+        if q.startswith("flow_"):  # judged together with the other direction
+            flows[q] = df
+        else:
+            save(df, q, unit, cov, zone, units)
+    about = {q: (unit, cov, zone) for q, _, unit, cov, zone, _ in jobs}
+    for q, df in _mark_flows(flows, since, now).items():
+        save(df, q, *about[q], {})
+    if failed == len(jobs):
+        raise RuntimeError(f"[{NAME}] all {failed} queries of the hour failed")
+    return written
+
+
 def run(product: str, opts: Options) -> list[str]:
+    if product == "hourly":
+        return run_hourly(opts)
     plan_ = plan(product, opts)
     if opts.dry_run:
         return run_chunks(NAME, plan_, None, opts, refresh_open_after=REFRESH_OPEN)
@@ -605,35 +894,15 @@ def run(product: str, opts: Options) -> list[str]:
         q, params, unit, cov, zone, windows = c.item
         frames, failed = [], False
         for (a, b), prm in itertools.product(windows, params if isinstance(params, list) else [params]):
-            p = {
-                **prm,
-                "securityToken": token,
-                "periodStart": f"{a:%Y%m%d}0000",
-                "periodEnd": f"{b + dt.timedelta(days=1):%Y%m%d}0000",
-            }
-            try:  # transient 5xx/599 from ENTSO-E: four tries; no message here has the request URL (token)
-                r = http.fetch(
-                    sess,
-                    API,
-                    params=p,
-                    timeout=300,
-                    attempts=4,
-                    backoff=lambda n: 20 * (n + 1),
-                    retry_on=range(500, 600),
-                    limiter=lim,
-                )
-            except http.FetchError as e:
-                log.error("%s %s: %s", q, a, e)
-                failed = True
-                continue
-            if r.status_code == 401:
+            try:
+                r = _request(sess, lim, token, prm, q, f"{a:%Y%m%d}0000", f"{b + dt.timedelta(days=1):%Y%m%d}0000")
+            except StopRun:
                 auth_failed.append(True)
-                raise StopRun("ENTSO-E authentication failed")
-            if r.status_code == 400 and "No matching data" in r.text:
-                continue
-            if r.status_code != 200:
-                log.error("%s %s: HTTP %s (will retry on the next run)", q, a, r.status_code)
+                raise
+            except RequestFailed:
                 failed = True
+                continue
+            if r is None:
                 continue
             try:
                 for doc in payloads(r.content):

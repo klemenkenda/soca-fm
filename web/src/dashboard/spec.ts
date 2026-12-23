@@ -41,6 +41,7 @@ export const NEW: { [K in Kind]: { widget: Of<K>; w: number; h: number } } = {
   river_town: { widget: { type: 'river_town', view: 'scene' }, w: 12, h: 12 },
   source_arrivals: { widget: { type: 'source_arrivals', view: 'timeline' }, w: 12, h: 9 },
   radiation: { widget: { type: 'radiation', view: 'rain' }, w: 12, h: 12 },
+  power_grid: { widget: { type: 'power_grid', view: 'day' }, w: 12, h: 15 },
   burja: { widget: { type: 'burja', view: 'scene' }, w: 12, h: 15 },
 };
 /** What the buoy's widget can show. */
@@ -49,6 +50,8 @@ export const BUOY_VIEWS = ['scene', 'currents', 'year', 'layers', 'rose', 'storm
 export const LAKE_VIEWS = ['scene', 'weeks', 'sameday', 'year', 'years'] as const;
 /** What the widget of the natural radiation can show. */
 export const RADIATION_VIEWS = ['rain', 'whatif', 'snow', 'night', 'front', 'height'] as const;
+/** What the widget of the electricity can show. */
+export const POWER_VIEWS = ['day', 'archive'] as const;
 /** What the widget of the burja can show. */
 export const BURJA_VIEWS = ['scene', 'force', 'year'] as const;
 /** What the widget of the snow at Kredarica can show. */

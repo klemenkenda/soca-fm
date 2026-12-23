@@ -39,7 +39,7 @@ import pandas as pd
 
 from . import timeutil
 from .chunks import Chunk, plan_years, run_chunks
-from .common import get_session, save_raw, write_series_meta
+from .common import get_session, save_frame, save_raw, source_dir, write_series_meta
 from .contract import Alias, Connector, Download, Options, Product
 from .meta import SeriesMeta
 
@@ -86,6 +86,8 @@ COLUMNS = {  # csv column -> (variable, covariate_type, label)
 }
 LINES_FIRST = dt.date(2015, 1, 1)
 LINES_YEARS = range(2014, 2018)  # the closed archive: 2015-01-01 local (2014-12-31 UTC) to 2017-01-16
+# MW by voltage (kV), well above what one line carries: the highest flows of the archive are 98, 330 and 1272
+LINE_LIMIT = {110: 250, 220: 500, 400: 2000}
 STATION = "ELES transmission grid (Slovenia)"
 REFRESH_OPEN = dt.timedelta(hours=5)  # the service runs every 6 hours and downloads the whole history each time
 log = logging.getLogger(__name__)
@@ -195,7 +197,28 @@ def parse_lines(text: str) -> pd.DataFrame:
             "name": df["NazivDV"],
         }
     )
-    return out.dropna(subset=["timestamp", "value"]).drop_duplicates(["series_id", "timestamp"], keep="last")
+    out = out.dropna(subset=["timestamp", "value"]).drop_duplicates(["series_id", "timestamp"], keep="last")
+    return out.assign(quality_flag=line_flags(out))
+
+
+def line_flags(df: pd.DataFrame) -> pd.Series:
+    """``invalid`` where one line would carry more than any line can (hours of -5,000,000 MW in the archive)."""
+    kv = pd.to_numeric(df["series_id"].str.extract(r"^eles:line_flow:(\d+)_kv_", expand=False))
+    bad = df["value"].abs() > kv.map(LINE_LIMIT)
+    return pd.Series(None, index=df.index, dtype=object).mask(bad, "invalid")
+
+
+def flag_lines() -> int:
+    """Give the files of the closed archive on disk their flags; the values stay. Files that have them are left
+    alone. Returns how many values are flagged ``invalid`` in the files written."""
+    n = 0
+    for path in sorted(source_dir(NAME).glob("lines_hourly_*.parquet")):
+        df = pd.read_parquet(path)
+        flags = line_flags(df)
+        if flags.notna().any() and "quality_flag" not in df:
+            save_frame(df.assign(quality_flag=flags), NAME, path.stem)
+            n += int(flags.notna().sum())
+    return n
 
 
 def grid_meta() -> list[SeriesMeta]:

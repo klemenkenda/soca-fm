@@ -159,12 +159,13 @@ def test_every_type_has_its_parent_and_every_reader_writes_known_types():
 
 
 SAMPLES = ["raw/arso_potresi/files/events.csv", "raw/seismic/files/events_2026.csv", "raw/lightning/files/flashes_2026-12.csv",
+           "raw/firms/files/hotspots.csv",
            "raw/police_accidents/files/pn2025.zip", "raw/nap/files/20261220/events_20261220T141103.gz",
            "raw/nap/files/20261220/events_tisa_20261220T141243.gz", "raw/nap/files/20261220/roadworks_20261220T141125.gz",
            "raw/sos112/files/interventions_2026.json.gz", "raw/sos112/files/live_events.parquet",
            "raw/meteoalarm/files/20261221/warnings_20261221T140000.json.gz",
            "raw/power_cuts/files/20261222/maribor_20261222T191500.json.gz"]
-OTHERS = ["raw/arso_potresi/files/coverage.json", "raw/arso_potresi/files/feed/20261220/public_20261220T130032.json.gz",
+OTHERS = ["raw/firms/files/live.csv", "raw/firms/files/viirs-snpp_2025_Slovenia.csv", "raw/arso_potresi/files/coverage.json", "raw/arso_potresi/files/feed/20261220/public_20261220T130032.json.gz",
           "raw/nap/files/20261220/fcd_20261220T141103.gz", "raw/sos112/live_202612.parquet", "raw/nap/weather_20261220.parquet"]
 
 
@@ -175,8 +176,9 @@ def test_the_connectors_and_the_readers_name_the_same_files():
         assert not common.EVENT_FILES.match(path) and event_files.kind_of(path) is None, path
     kind = event_files.kind_of("raw/entsoe/outage_line_2026.parquet")          # a tidy table: the loader's notice brings it
     assert kind.name == "outages" and event_files.is_table(kind) and not common.EVENT_FILES.match("raw/entsoe/outage_line_2026.parquet")
+    assert event_files.kind_of("raw/entsoe/outage_line_recent.parquet") is kind
     assert event_files.kind_of("raw/entsoe/load_2026.parquet") is None
-    assert event_files.NAMES == ["accidents", "earthquakes", "interventions", "lightning", "outages", "power_cuts", "road", "warnings"]
+    assert event_files.NAMES == ["accidents", "earthquakes", "hotspots", "interventions", "lightning", "outages", "power_cuts", "road", "warnings"]
 
 
 def test_a_saved_file_of_events_leaves_a_notice_and_other_raw_files_do_not(data):
@@ -523,6 +525,22 @@ def test_outages_follow_the_tables_through_the_loader(store, data):
     loader.load_file(b, "entsoe")
     assert [e[0] for e in events(store, "entsoe")] == [f"{GEN}|2025-12-31T22:00Z"]
     assert event_files.backfill("outages")["loaded"] == 1 and len(events(store, "entsoe")) == 1
+
+
+def test_an_outage_going_on_comes_through_the_loader_with_its_announced_end(store, data):
+    from soca_fm.store import loader
+
+    a = outage_table(data / "raw/entsoe/outage_line_2026.parquet", [(LINE, "2026-12-21T22:00Z", 1.0), (LINE, "2026-12-21T23:00Z", 1.0)])
+    loader.load_file(a, "entsoe")
+    b = data / "raw/entsoe/outage_line_recent.parquet"
+    d = pd.DataFrame({"series_id": LINE, "timestamp": pd.to_datetime(["2026-12-22T00:00Z", "2026-12-22T01:00Z"]), "value": 1.0,
+                      "until": pd.to_datetime([None, "2026-12-24T15:00Z"], utc=True)})
+    d.to_parquet(b, index=False)
+    os.utime(b, (a.stat().st_mtime + 60, a.stat().st_mtime + 60))
+    r = loader.load_file(b, "entsoe")
+    assert r.status == "loaded" and r.rows_loaded == 2                                    # the extra column is no hindrance
+    (e,) = events(store, "entsoe")
+    assert (e[0], e[3]) == (f"{LINE}|2026-12-21T22:00Z", pd.Timestamp("2026-12-24 15:00", tz="UTC"))
 
 
 def test_notices_bring_the_files_and_the_backfill_finds_the_rest(store, data):

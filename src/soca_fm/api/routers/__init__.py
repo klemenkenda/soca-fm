@@ -19,6 +19,7 @@ from . import (
     maps,
     market,
     ops,
+    power_grid,
     quantities,
     radiation,
     scenarios,
@@ -50,6 +51,7 @@ ALL = [
     radiation.router,
     burja.router,
     market.router,
+    power_grid.router,
     auth.router,
     ops.router,
 ]

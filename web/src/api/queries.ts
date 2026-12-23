@@ -600,6 +600,7 @@ export function useAcknowledge() {
 
 // ---------------------------------------------------------------- dashboards (plan 15 part D)
 export type DashboardSpec = Schemas['DashboardSpec'];
+export type DashboardCard = Schemas['DashboardCard'];
 export type DashboardWidget = DashboardSpec['widgets'][string];
 export type DashboardChange = Schemas['DashboardChange'];
 
