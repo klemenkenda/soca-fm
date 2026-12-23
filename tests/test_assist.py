@@ -278,6 +278,19 @@ def test_what_goes_wrong_has_a_name_and_a_cost(transport, code, cost):
     assert KEY not in repr(e.value) and e.value.__cause__ is None
 
 
+def test_a_bad_answer_says_why_for_the_log():
+    def why(m):
+        with pytest.raises(model.Failed) as e:
+            call(m)
+        return e.value.reason
+
+    cut = Model()
+    cut.body["choices"][0]["finish_reason"] = "length"
+    assert why(cut) == "cut off at the most tokens"
+    assert why(Model(urgency="panic")) == "urgency: literal_error"
+    assert why(Model(secret_word="field")) == "answer: extra_forbidden"  # no word of the model
+
+
 def test_the_state_of_the_key_shows_no_part_of_it():
     m = Model(body={"data": {"label": "sk-or-inv...000", "limit": 50, "usage": 0.5, "limit_remaining": 49.5}})
     got = model.key_state(KEY, m)
