@@ -97,6 +97,11 @@ export function Source() {
               )}
             </dl>
             <SourceNote source={data.name} />
+            {data.name === 'drinking_water' && (
+              <p>
+                <Link to="/objects?layer=water">{t('waterAreas.show')}</Link>
+              </p>
+            )}
             <section className={css.section}>
               <h2>{t('source.variables')}</h2>
               <Answer query={catalogue} isEmpty={(c) => !c.variables?.length}>

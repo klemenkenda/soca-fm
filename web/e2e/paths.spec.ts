@@ -1724,8 +1724,13 @@ test('samples of drinking water: a layer for who may see it, off at first; a mar
   // names, places and numbers are made up
   const area = (entity_id: number, name: string, how: string | null, by_source: boolean, at: [number, number] | null, more: object = {}) => ({
     entity_id, code: String(entity_id), name, users: 100 * entity_id, last_sample: '2026-04-21', how, by_source, lat: at?.[0] ?? null, lon: at?.[1] ?? null,
-    place: at ? `Kraj ${at[0]}` : null, municipality: at ? 'Občina Izmišljena' : null, source_url: by_source ? 'https://example.org/voda.pdf' : null, source_day: null,
-    counts: [{ quantity: 'water_ecoli', days: 5, above: 0 }, { quantity: 'water_nitrate', days: 3, above: 1 }], ...more,
+    place: at ? `Kraj ${at[0]}` : null, municipality: at ? 'Občina Izmišljena' : null, source_url: by_source ? 'https://example.org/voda.pdf' : null, source_day: null, level: !at ? null : how === 'municipality' ? 'municipality' : 'settlement',
+    counts: [
+      { quantity: 'water_ecoli', days: 5, above: 0, last: { day: '2026-04-21', value: 0, unit: '{CFU}/(100.mL)', flag: null } },
+      { quantity: 'water_lead', days: 3, above: 1, last: { day: '2025-03-02', value: 0.5, unit: 'ug/L', flag: 'below_detection' } },
+      { quantity: 'water_enterococci', days: 5, above: 1, last: { day: '2026-04-21', value: 10, unit: '{CFU}/(100.mL)', flag: 'not_exact' } },
+      { quantity: 'turbidity', days: 5, above: null, last: { day: '2026-04-21', value: 0.2, unit: '{NTU}', flag: null } },
+    ], ...more,
   }); // prettier-ignore
   const items = [
     area(11, 'Prvi vodovod', 'source', true, [46.2, 14.2]), area(12, 'Drugi vodovod', 'name', false, [46.3, 15.1]),
@@ -1753,7 +1758,8 @@ test('samples of drinking water: a layer for who may see it, off at first; a mar
   const layer = page.getByRole('checkbox', { name: 'Drinking water samples by supply area' });
   await expect(layer).not.toBeChecked();
   expect(asked).toBe(0);
-  await layer.check();
+  await layer.click();
+  await expect(layer).toBeChecked();
   const marks = page.locator('[data-water-place]');
   await expect(marks).toHaveCount(4);
   await expect(page.locator('[data-water-place="46.05,14.5"]')).toHaveText('3');
@@ -1766,7 +1772,10 @@ test('samples of drinking water: a layer for who may see it, off at first; a mar
   await expect(box.getByRole('heading', { name: 'Drugi vodovod' })).toBeVisible();
   await expect(box.getByRole('note')).toContainText('does not say whether the water is safe today');
   await expect(box).toContainText('only because the name is the same. Not checked.');
-  await expect(box.getByRole('row', { name: /ecoli/i })).toContainText('0 of 5');
+  await expect(box.getByRole('row', { name: /ecoli/i })).toHaveText(/0 CFU\/100 mL21 Apr 20260 of 5/);
+  await expect(box.getByRole('row', { name: /lead/i })).toHaveText(/below detection \(0.5 µg\/L\)2 Mar 20251 of 3/);
+  await expect(box.getByRole('row', { name: /enterococci/i })).toContainText('10 CFU/100 mL, not exact: may be fewer or more');
+  await expect(box.getByRole('row', { name: /turbidity/i })).toHaveText(/0.2 NTU21 Apr 2026no limit/);
   await expect(box).not.toContainText('%');
   await expect(box.getByRole('link', { name: 'Open the page of the area' })).toHaveAttribute('href', '/entities/12');
 
@@ -1788,9 +1797,18 @@ test('samples of drinking water: a layer for who may see it, off at first; a mar
   await expect(box.getByRole('heading', { name: 'Žaga brez kraja' })).toBeVisible();
   await expect(box).toContainText('Not known.');
   expect(asked).toBe(1);
-  await layer.uncheck();
+  await expect(page).toHaveURL(/\/objects\?layer=water$/);
+  await layer.click();
+  await expect(layer).not.toBeChecked();
   await expect(marks).toHaveCount(0);
   await expect(box).toHaveCount(0);
+
+  // the map of measurements leads to it, with the layer on
+  await page.goto('/map');
+  await page.getByText('Drinking water is on the').getByRole('link', { name: 'map of objects' }).click();
+  await expect(layer).toBeChecked();
+  await expect(layer).toBeInViewport();
+  await expect(marks).toHaveCount(4);
 });
 
 test('the electricity grid is a view of its own: asked for only when chosen, nothing else on the map, a click says what it is', async ({ page }) => {

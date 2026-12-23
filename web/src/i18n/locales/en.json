@@ -873,10 +873,10 @@
     "key": "What the marks mean",
     "approximate": "approximate position",
     "short": {
-      "source": "settlement, shown by a source",
       "middle": "middle of the settlements served, shown by a source",
-      "name": "settlement by name, not checked",
-      "municipality": "only the municipality, shown by a source",
+      "settlementBySource": "settlement, shown by a source",
+      "settlementByName": "settlement by name, not checked",
+      "municipalityBySource": "only the municipality, shown by a source",
       "municipalityByName": "only the municipality by name, not checked",
       "none": "without a position"
     },
@@ -899,18 +899,30 @@
     "position": "Position",
     "source": "Source",
     "how": {
-      "source": "Approximate: the settlement {{place}}, as a source shows.",
       "middle": "Approximate: the middle of the settlements the area serves, as a source shows.",
       "name": "Approximate: the settlement {{place}}, only because the name is the same. Not checked.",
-      "municipality": "Only the municipality is known, {{municipality}}, as a source shows. The mark stands somewhere in it.",
+      "settlementBySource": "Approximate: the settlement {{place}}, as a source shows.",
+      "settlementByName": "Approximate: the settlement {{place}}. Not checked.",
+      "municipalityBySource": "Only the municipality is known, {{municipality}}, as a source shows. The mark stands somewhere in it.",
       "municipalityByName": "Only the municipality, {{municipality}}, because of the names of settlements in it. Not checked. The mark stands somewhere in it.",
       "none": "Not known."
     },
-    "counts": "Days with a sample above the limit, since {{year}}",
     "of": "{{above}} of {{days}}",
     "countsNote": "For example, \"0 of 5\" means that samples were taken on 5 days and on none of them was one above the limit.",
-    "noCounts": "Since {{year}} there are no samples of substances with a limit.",
-    "failed": "The data on drinking water cannot be loaded just now."
+    "failed": "The data on drinking water cannot be loaded just now.",
+    "measured": "Measurements",
+    "what": "Substance",
+    "lastValue": "Last value",
+    "above": "Days above the limit since {{year}}",
+    "noLimit": "no limit",
+    "noDays": "no samples",
+    "flag": {
+      "below_detection": "below detection ({{value}})",
+      "not_exact": "{{value}}, not exact: may be fewer or more"
+    },
+    "detectionNote": "Below detection: there was less of the substance than the laboratory can detect. That smallest amount is in brackets.",
+    "show": "Show on the map",
+    "elsewhere": "Drinking water is on the <1>map of objects</1>."
   },
   "entityMap": {
     "plants": "Power plants",

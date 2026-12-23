@@ -2,7 +2,7 @@
 // drawn from vector tiles, with the networks and the flood zones. The panel counts each type, says
 // where places are missing and which types there is nothing of yet; a click opens what is known.
 import L from 'leaflet';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -143,6 +143,19 @@ export function EntityMapPage() {
   // the electricity grid by itself, a view of its own with an address of its own
   const grid = params.get('view') === 'grid';
   const gridData = useMapGrid(grid);
+  /** Where the page goes: the view and the layer stay as they are unless told otherwise, the chosen object does not. */
+  const go = useCallback(
+    (to: { entity?: number; grid?: boolean; water?: boolean }) =>
+      setParams(
+        (now) => ({
+          ...((to.grid ?? now.get('view') === 'grid') && { view: 'grid' }),
+          ...((to.water ?? now.get('layer') === 'water') && { layer: 'water' }),
+          ...(to.entity != null && { entity: String(to.entity) }),
+        }),
+        { replace: true },
+      ),
+    [setParams],
+  );
   const types = useEntityTypes(lang);
   const base = useMapBase();
 
@@ -153,9 +166,16 @@ export function EntityMapPage() {
   const [flood, setFlood] = useState<Flood | null>(null);
   const sources = useSources(lang);
   const mayWater = sources.data?.items.some((s) => s.name === 'drinking_water') ?? false;
-  const [waterOn, setWaterOn] = useState(false);
+  // the samples of drinking water: in the address, so that other pages can lead to them
+  const waterOn = params.get('layer') === 'water';
   /** the supply areas of the chosen mark, or the one from a list, and which of them is open */
   const [water, setWater] = useState<{ ids: number[]; open: number | null } | null>(null);
+  // who comes by an address with the layer on sees its switch and its key, not the top of a long list
+  const cameFor = useRef(waterOn);
+  const toLayer = useCallback((el: HTMLElement | null) => {
+    if (el && cameFor.current) el.scrollIntoView({ block: 'start' });
+    if (el) cameFor.current = false;
+  }, []);
   const waterAreas = useWaterAreas(mayWater && waterOn);
   const [folded, setFolded] = useState<Set<string>>(new Set(['measuring']));
   const [search, setSearch] = useState('');
@@ -276,13 +296,13 @@ export function EntityMapPage() {
   const pick = useCallback(
     (id: number) => {
       setWater(null);
-      setParams({ ...(grid && { view: 'grid' }), entity: String(id) }, { replace: true });
+      go({ entity: id });
     },
-    [setParams, grid],
+    [go],
   );
   const close = () => {
     setWater(null);
-    setParams(grid ? { view: 'grid' } : {}, { replace: true });
+    go({});
   };
   const waterPlaces = useMemo(
     () => (!grid && waterOn && waterAreas.data ? placesOf(waterAreas.data.items) : NO_PLACES),
@@ -290,10 +310,10 @@ export function EntityMapPage() {
   );
   const pickWater = useCallback(
     (ids: number[]) => {
-      setParams({}, { replace: true });
+      go({ water: true });
       setWater({ ids, open: ids.length === 1 ? ids[0]! : null });
     },
-    [setParams],
+    [go],
   );
   const pickPlace = useCallback((p: WaterPlace) => pickWater(p.areas.map((a) => a.entity_id)), [pickWater]);
   const waterChoice = useMemo<WaterChoice | null>(() => {
@@ -349,13 +369,13 @@ export function EntityMapPage() {
   useEffect(() => {
     if (grid) {
       // what is not part of the grid is shown among all objects
-      if (selected != null && type && !GRID_TYPES.includes(type)) setParams({ entity: String(selected) }, { replace: true });
+      if (selected != null && type && !GRID_TYPES.includes(type)) go({ entity: selected, grid: false });
       return;
     }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the type is known only once the answer is here
     if (selected != null && type) setOn((o) => (o.has(type) ? o : changed(o, PLANT_TYPES.includes(type) ? PLANT_TYPES : [type], true)));
     if (selected != null && kind) setPlantsOff((o) => (o.has(kind) ? changed(o, [kind], false) : o));
-  }, [type, kind, selected, grid, setParams]);
+  }, [type, kind, selected, grid, go]);
   useEffect(() => {
     if (!map || lat == null || lon == null) return;
     // the water of such a lake is to be seen, not only where the lake is
@@ -393,7 +413,6 @@ export function EntityMapPage() {
   const found = useEntitySearch(word, lang);
   const pickFound = (e: { entity_id: number; type: string }) => {
     if (grid || e.type !== WATER_AREA || !mayWater) return pick(e.entity_id);
-    setWaterOn(true);
     pickWater([e.entity_id]);
   };
   // an area that has no recent sample is not in the layer: its general box
@@ -412,12 +431,12 @@ export function EntityMapPage() {
         <h1 className={css.title}>{t('entityMap.title')}</h1>
         <p className={css.hint}>{t('entityMap.about')}</p>
         <div className={own.views} role="group" aria-label={t('grid.views')}>
-          <button type="button" aria-pressed={!grid} onClick={() => setParams({}, { replace: true })}>
+          <button type="button" aria-pressed={!grid} onClick={() => go({ grid: false })}>
             {t('grid.allObjects')}
           </button>
           <button type="button" aria-pressed={grid} onClick={() => {
               setWater(null);
-              setParams({ view: 'grid' }, { replace: true });
+              go({ grid: true });
             }}>
             {t('grid.title')}
           </button>
@@ -612,13 +631,13 @@ export function EntityMapPage() {
               </section>
 
               {mayWater && (
-                <section className={css.block} aria-label={t('waterAreas.title')}>
+                <section className={css.block} aria-label={t('waterAreas.title')} ref={toLayer}>
                   <label className={css.check}>
                     <input
                       type="checkbox"
                       checked={waterOn}
                       onChange={(e) => {
-                        setWaterOn(e.target.checked);
+                        go({ water: e.target.checked, entity: selected ?? undefined });
                         setWater(null);
                       }}
                     />

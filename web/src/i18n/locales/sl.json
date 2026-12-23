@@ -901,10 +901,10 @@
     "key": "Kaj pomenijo oznake",
     "approximate": "približna lega",
     "short": {
-      "source": "naselje, lego kaže vir",
       "middle": "sredina oskrbovanih naselij, kaže jih vir",
-      "name": "naselje po imenu, ni preverjeno",
-      "municipality": "samo občina, kaže jo vir",
+      "settlementBySource": "naselje, lego kaže vir",
+      "settlementByName": "naselje po imenu, ni preverjeno",
+      "municipalityBySource": "samo občina, kaže jo vir",
       "municipalityByName": "samo občina po imenu, ni preverjeno",
       "none": "brez lege"
     },
@@ -931,18 +931,30 @@
     "position": "Lega",
     "source": "Vir",
     "how": {
-      "source": "Približna: naselje {{place}}, kot kaže vir.",
       "middle": "Približna: sredina naselij, ki jih območje oskrbuje, kot kaže vir.",
       "name": "Približna: naselje {{place}}, samo zaradi enakega imena. Ni preverjeno.",
-      "municipality": "Znana je samo občina, {{municipality}}, kot kaže vir. Oznaka stoji nekje v njej.",
+      "settlementBySource": "Približna: naselje {{place}}, kot kaže vir.",
+      "settlementByName": "Približna: naselje {{place}}. Ni preverjeno.",
+      "municipalityBySource": "Znana je samo občina, {{municipality}}, kot kaže vir. Oznaka stoji nekje v njej.",
       "municipalityByName": "Samo občina, {{municipality}}, zaradi imen naselij v njej. Ni preverjeno. Oznaka stoji nekje v njej.",
       "none": "Ni znana."
     },
-    "counts": "Dnevi z vzorcem nad mejno vrednostjo, od leta {{year}}",
     "of": "{{above}} od {{days}}",
-    "countsNote": "Primer: »0 od 5« pomeni, da so vzorce vzeli v 5 dneh in ni bil v nobenem nad mejo.",
-    "noCounts": "Od leta {{year}} ni vzorcev snovi z mejno vrednostjo.",
-    "failed": "Podatkov o pitni vodi trenutno ni mogoče naložiti."
+    "countsNote": "Primer: »0 od 5« pomeni, da so vzorce vzeli v 5 dneh in ni bil v nobenem nad mejno vrednostjo.",
+    "failed": "Podatkov o pitni vodi trenutno ni mogoče naložiti.",
+    "measured": "Meritve",
+    "what": "Snov",
+    "lastValue": "Zadnja vrednost",
+    "above": "Dnevi nad mejo od {{year}}",
+    "noLimit": "ni meje",
+    "noDays": "ni vzorcev",
+    "flag": {
+      "below_detection": "pod mejo zaznave ({{value}})",
+      "not_exact": "{{value}}, ni natančno: lahko manj ali več"
+    },
+    "detectionNote": "Pod mejo zaznave: snovi je bilo manj, kot jo laboratorij lahko zazna. V oklepaju je ta najmanjša količina.",
+    "show": "Pokaži na zemljevidu",
+    "elsewhere": "Pitna voda je na <1>zemljevidu objektov</1>."
   },
   "entityMap": {
     "plants": "Elektrarne",

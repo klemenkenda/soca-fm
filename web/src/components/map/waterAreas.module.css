@@ -14,10 +14,14 @@
 .key li { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
 .key li > span:first-child { display: grid; flex: 0 0 24px; place-items: center; }
 .past { margin: 0 0 14px; padding: 10px 12px; font-size: 13.5px; background: var(--panel-2); border-left: 3px solid var(--cat-1); border-radius: 0 var(--radius-s) var(--radius-s) 0; }
-.counts { width: 100%; margin: 0 0 6px; font-size: 13.5px; border-collapse: collapse; }
-.counts caption { padding: 0 0 6px; font-weight: 650; text-align: left; }
+.counts { width: 100%; margin: 0 0 8px; font-size: 13.5px; border-collapse: collapse; }
+.counts caption { padding: 0 0 4px; font-weight: 650; text-align: left; }
 .counts th { font-weight: 400; text-align: left; }
-.counts th, .counts td { padding: 6px 0; border-top: 1px solid var(--line); }
-.counts td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.counts tr[data-above] td { font-weight: 700; }
+.counts th, .counts td { padding: 6px 0 6px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+.counts thead th { color: var(--muted); font-size: 12px; border-top: 0; vertical-align: bottom; }
+.counts th:first-child { padding-left: 0; }
+.counts td { font-variant-numeric: tabular-nums; }
+.counts small { display: block; color: var(--muted); font-size: 12px; }
+.counts th:last-child, .counts td:last-child { width: 74px; text-align: right; }
+.counts td[data-above] { font-weight: 700; }
 .back { padding: 0; margin: 0 0 10px; font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; cursor: pointer; }

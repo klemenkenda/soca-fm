@@ -5,20 +5,15 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { useQuantities } from '../../api/queries';
-import { formatDay, formatNumber, plainCode } from '../../format';
+import { formatDay, formatNumber, formatUnit, plainCode } from '../../format';
 import { placeName } from '../../placeName';
 import { Attribution, type Credits } from '../Attribution';
 import facts from './entityMap.module.css';
 import css from './map.module.css';
-import { howOf, linkOf, sought, type Mark, type WaterArea } from './waterAreas';
+import { howOf, isPlaced, kindsOf, linkOf, sought, type Mark, type WaterArea, type WaterCount } from './waterAreas';
 import own from './waterAreas.module.css';
 
-const KEY: [string, Mark][] = [
-  ['source', { square: false, full: true }],
-  ['name', { square: false, full: false }],
-  ['municipality', { square: true, full: true }],
-  ['municipalityByName', { square: true, full: false }],
-];
+const wordOf = (m: Mark) => `${m.square ? 'municipality' : 'settlement'}${m.full ? 'BySource' : 'ByName'}`;
 
 function Sign({ mark, n }: { mark: Mark; n?: number }) {
   return (
@@ -63,18 +58,18 @@ function List({ title, areas, onPick }: { title: string; areas: WaterArea[]; onP
 
 export function WaterAreasPanel({ areas, since, onPick }: { areas: WaterArea[]; since: number; onPick: (a: WaterArea) => void }) {
   const { t } = useTranslation();
-  const placed = areas.filter((a) => howOf(a) !== 'none');
-  const without = areas.filter((a) => howOf(a) === 'none');
+  const placed = areas.filter(isPlaced);
+  const without = areas.filter((a) => !isPlaced(a));
   return (
     <>
       <p className={css.hint}>{t('waterAreas.about', { year: since })}</p>
       <ul className={own.key} aria-label={t('waterAreas.key')}>
-        {KEY.map(([how, mark]) => (
-          <li key={how}>
+        {kindsOf(areas).map((mark) => (
+          <li key={wordOf(mark)}>
             <span>
               <Sign mark={mark} />
             </span>
-            {t(`waterAreas.short.${how}`)}
+            {t(`waterAreas.short.${wordOf(mark)}`)}
           </li>
         ))}
         <li>
@@ -84,7 +79,8 @@ export function WaterAreasPanel({ areas, since, onPick }: { areas: WaterArea[]; 
           {t('waterAreas.numbered')}
         </li>
       </ul>
-      <p className={css.hint}>{t('waterAreas.tested')}</p>
+      {/* the test was of the places found by the name of a settlement, and speaks of no others */}
+      {areas.some((a) => a.how === 'name') && <p className={css.hint}>{t('waterAreas.tested')}</p>}
       <List title={t('waterAreas.without')} areas={without} onPick={onPick} />
       <List title={t('waterAreas.placed')} areas={placed} onPick={onPick} />
     </>
@@ -103,8 +99,11 @@ function Area({ area, since }: { area: WaterArea; since: number }) {
   const lang = i18n.language;
   const quantities = useQuantities(lang);
   const nameOf = (code: string) => quantities.data?.get(code)?.name ?? plainCode(code);
+  const valueOf = (last: NonNullable<WaterCount['last']>) => {
+    const value = `${formatNumber(last.value, lang, 3)} ${formatUnit(last.unit)}`.trim();
+    return last.flag === 'below_detection' || last.flag === 'not_exact' ? t(`waterAreas.flag.${last.flag}`, { value }) : value;
+  };
   const url = linkOf(area.source_url);
-  const how = howOf(area);
   return (
     <>
       <h2 className={css.drawerTitle}>{placeName(area.name, t)}</h2>
@@ -128,7 +127,7 @@ function Area({ area, since }: { area: WaterArea; since: number }) {
         <div>
           <dt>{t('waterAreas.position')}</dt>
           <dd>
-            {t(`waterAreas.how.${how}`, { place: area.place ?? '', municipality: area.municipality ?? area.place ?? '' })}
+            {t(howOf(area).map((k) => `waterAreas.how.${k}`), { place: area.place ?? '', municipality: area.municipality ?? area.place ?? '' })}
             {url && (
               <>
                 {' '}
@@ -141,23 +140,43 @@ function Area({ area, since }: { area: WaterArea; since: number }) {
           </dd>
         </div>
       </dl>
-      {area.counts.length > 0 ? (
+      {area.counts.length > 0 && (
         <>
           <table className={own.counts}>
-            <caption>{t('waterAreas.counts', { year: since })}</caption>
+            <caption>{t('waterAreas.measured')}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t('waterAreas.what')}</th>
+                <th scope="col">{t('waterAreas.lastValue')}</th>
+                <th scope="col">{t('waterAreas.above', { year: since })}</th>
+              </tr>
+            </thead>
             <tbody>
               {area.counts.map((c) => (
-                <tr key={c.quantity} data-above={c.above > 0 || undefined}>
+                <tr key={c.quantity}>
                   <th scope="row">{nameOf(c.quantity)}</th>
-                  <td>{t('waterAreas.of', { above: formatNumber(c.above, lang, 0), days: formatNumber(c.days, lang, 0) })}</td>
+                  <td>
+                    {c.last && (
+                      <>
+                        {valueOf(c.last)}
+                        <small>{formatDay(c.last.day, lang)}</small>
+                      </>
+                    )}
+                  </td>
+                  <td data-above={(c.above ?? 0) > 0 || undefined}>
+                    {c.above == null
+                      ? t('waterAreas.noLimit')
+                      : c.days === 0
+                        ? t('waterAreas.noDays')
+                        : t('waterAreas.of', { above: formatNumber(c.above, lang, 0), days: formatNumber(c.days, lang, 0) })}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
           <p className={css.hint}>{t('waterAreas.countsNote')}</p>
+          {area.counts.some((c) => c.last?.flag === 'below_detection') && <p className={css.hint}>{t('waterAreas.detectionNote')}</p>}
         </>
-      ) : (
-        <p className={css.hint}>{t('waterAreas.noCounts', { year: since })}</p>
       )}
     </>
   );
@@ -194,7 +213,7 @@ export function WaterAreaDrawer({
                 <button type="button" onClick={() => onOpen(a)}>
                   <span>{placeName(a.name, t)}</span>
                   <span className={css.n}>{a.users != null ? t('waterAreas.usersShort', { n: formatNumber(a.users, i18n.language, 0) }) : ''}</span>
-                  <span className={css.n}>{t(`waterAreas.short.${howOf(a)}`)}</span>
+                  <span className={css.n}>{t(howOf(a).map((k) => `waterAreas.short.${k}`))}</span>
                 </button>
               </li>
             ))}

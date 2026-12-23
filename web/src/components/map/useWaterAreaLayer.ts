@@ -39,7 +39,7 @@ export function useWaterAreaLayer(
       const words =
         p.areas.length > 1
           ? [t('waterAreas.several', { count: p.areas.length, place: one.place ?? '' }), t('waterAreas.approximate')]
-          : [placeName(one.name, t), t(`waterAreas.short.${howOf(one)}`)];
+          : [placeName(one.name, t), t(howOf(one).map((k) => `waterAreas.short.${k}`))];
       const marker = L.marker([p.lat, p.lon], {
         icon: L.divIcon({ className: own.touch, html: sign, iconSize: [TOUCH, TOUCH] }),
         zIndexOffset: p.areas.length * 10,
