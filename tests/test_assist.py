@@ -520,6 +520,37 @@ def test_a_source_that_becomes_one_for_admins_takes_its_cases_along(conn, world,
     assert conn.execute("SELECT count(*) FROM problem_case WHERE origin = 'scheduler'").fetchone()[0] == 2
 
 
+def test_what_only_names_a_source_for_admins_stays_too(monkeypatch):
+    p = {
+        "key": "loader_lag",
+        "level": "warning",
+        "title": "The loader is behind",
+        "text": "raw/Hush_grid/x waits",
+        "since": 1.0,
+    }
+    assert bundle.facts(p, {"role": "sentinel"}, 100.0) is not None
+    monkeypatch.setattr(bundle.sources, "ADMINS_ONLY", {"hush_grid"}, raising=False)
+    assert bundle.facts(p, {"role": "sentinel"}, 100.0) is None
+    late = {"key": "late:lake", "job": "lake", "level": "warning", "title": "lake", "text": "x", "since": 1.0}
+    assert bundle.facts(late, {"jobs": {"lake": {"last_error": "KeyError: hush_grid"}}}, 100.0) is None
+    assert bundle.names_private("hush_grid: 5") and bundle.note("it was Hush_grid", "arso_live") == "(left out)"
+    with pytest.raises(bundle.NotToBeSent):
+        bundle.check("the job dl_hush_grid_all")
+
+
+def test_old_assessments_of_such_a_source_lose_their_words_and_keep_their_cost(conn, world, on, monkeypatch):
+    first = problem(conn)
+    worker.answer_next(conn, Model())
+    whole = ask.request(conn, "state", None, None, None)
+    worker.answer_next(conn, Model())
+    monkeypatch.setattr(bundle.sources, "ADMINS_ONLY", {"arso_live"}, raising=False)
+    cases.refresh(conn)
+    left = conn.execute("SELECT to_jsonb(a) - 'assessment_id' FROM assessment a").fetchall()
+    assert len(left) == 2 and "arso_live" not in json.dumps(left) and ask.spent(conn)["day"] == 0.02
+    for i in (first, whole):
+        assert ask.one(conn, i)["state"] == "failed" and ask.sent(conn, i)["text"] is None
+
+
 def test_lessons_do_not_crowd_out_what_happened(conn, world):
     import datetime as dt
 
@@ -645,6 +676,17 @@ def test_the_endpoints(app, insider, twin, world, on):  # noqa: F811
         assert op.post(url, json={**want, "key": "stale:none"}, headers=csrf).status_code == 404
         assert op.post(url, json={"about": "state", "key": "x"}, headers=csrf).status_code == 422
         assert op.get(url + "/999999").status_code == 404
+
+
+def test_an_operator_is_not_told_that_such_a_problem_exists(app, insider, twin, world, on, monkeypatch):  # noqa: F811
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setattr(bundle.sources, "ADMINS_ONLY", {"arso_live"}, raising=False)
+    op, csrf = TestClient(app, headers={"Authorization": "Bearer ops"}), {"x-requested-with": "soca"}
+    want = {"about": "problem", "machine": "sentinel"}
+    real = op.post(V1 + "/ops/assessments", json={**want, "key": "stale:arso_live"}, headers=csrf)
+    none = op.post(V1 + "/ops/assessments", json={**want, "key": "stale:nothing"}, headers=csrf)
+    assert real.status_code == none.status_code == 404 and real.json()["detail"] == none.json()["detail"]
 
 
 def test_the_page_says_when_it_is_not_set_up(app, insider, twin, world):  # noqa: F811

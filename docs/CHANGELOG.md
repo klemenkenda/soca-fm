@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The assistant and sources for admins only, D-203 (code)
+
+- A problem that only names such a source, in its title, text or last error, is left out as well. Assessments made before a source became one lose their words and keep their cost. An operator who is no admin gets the same answer for such a problem as for one that does not exist.
+- To deploy: pull, `jobs restart assist`, `jobs restart api`. No migration.
+
 ## 2026-12-23: The comparison of models shows and keeps every answer, D-203 (code)
 
 - `python -m soca_fm.assist compare` gives each answer beside what really happened, and says which past cases a model made up. Each answer is added to `data/jobs/assist_compare.jsonl` as it comes, before anything is printed.
