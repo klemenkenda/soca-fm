@@ -49,9 +49,10 @@ The product ``hourly`` (D-177) brings today: load, generation per type, border f
 the day before (``AGAIN``), where a later answer wins; corrections of older hours come with the daily run.
 ENTSO-E gives the newest quarter before it is complete (a load of 0), so of load and generation it
 is kept only when a later one has come (``_settled``). A short 0 in both directions of a border between large
-flows is marked ``suspect`` (``_doubtful``). A run takes about four minutes, as ENTSO-E answers slowly. Outages can be revised, so they are asked whole for the last days,
+flows is marked ``suspect`` (``_doubtful``), in the daily run too (``_mark_year``). A run takes about four minutes, as ENTSO-E answers slowly. Outages can be revised, so they are asked whole for the last days,
 up to the hour that is running; ``until`` in their last hour is the announced end of an outage still going on.
-A03 curves omit points that repeat the previous value; they are expanded here.
+A03 curves omit points that repeat the previous value; they are expanded here, whatever the curve type says. The
+daily run logs the curve type and how many places were filled (``_tell_curves``), to know where that is wrong.
 """
 
 from __future__ import annotations
@@ -193,8 +194,35 @@ def payloads(content: bytes) -> list[str]:
     return [content.decode("utf-8")]
 
 
-def parse_xml(text: str, query: str, zone: str = "si", units: dict | None = None) -> pd.DataFrame:
-    """One XML document -> (series_id, timestamp, value). ``units`` collects A73 unit metadata."""
+def _note_curve(seen: dict | None, tsr, ns: dict, pts: dict[int, float], n: int) -> None:
+    """Adds one period to ``seen``: curve type -> periods, places, and those we fill, also with 0. Changes nothing."""
+    if seen is None:
+        return
+    count = seen.setdefault(tsr.findtext("n:curveType", namespaces=ns) or "not given", [0, 0, 0, 0])
+    last, filled, zeros = None, 0, 0
+    for pos in range(1, n + 1):
+        if pos in pts:
+            last = pts[pos]
+        elif last is not None:
+            filled += 1
+            zeros += last == 0
+    for i, more in enumerate((1, n, filled, zeros)):
+        count[i] += more
+
+
+def _tell_curves(name: str, seen: dict) -> None:
+    for curve, (periods, places, filled, zeros) in sorted(seen.items()):
+        log.info(
+            "[%s] %s: curve type %s, %d periods, %d places, %d filled, %d of them with 0",
+            NAME, name, curve, periods, places, filled, zeros,
+        )  # fmt: skip
+
+
+def parse_xml(
+    text: str, query: str, zone: str = "si", units: dict | None = None, seen: dict | None = None
+) -> pd.DataFrame:
+    """One XML document -> (series_id, timestamp, value). ``units`` collects A73 unit metadata, ``seen`` the
+    curve types and how much was filled (``_note_curve``)."""
     root = xml_fromstring(text)
     ns = {"n": root.tag.split("}")[0].strip("{")}
     if root.tag.endswith("Acknowledgement_MarketDocument"):
@@ -229,7 +257,7 @@ def parse_xml(text: str, query: str, zone: str = "si", units: dict | None = None
             )
         sign = -1 if query == "net_position_da" and tsr.findtext("n:in_Domain.mRID", namespaces=ns) == SI else 1
         if query.startswith("reserve"):  # every point has an amount and a price: two series
-            rows += _reserve_rows(tsr, ns, sid, units)
+            rows += _reserve_rows(tsr, ns, sid, units, seen)
             continue
         for per in tsr.findall("n:Period", ns):
             t0 = pd.Timestamp(per.findtext("n:timeInterval/n:start", namespaces=ns))
@@ -251,6 +279,7 @@ def parse_xml(text: str, query: str, zone: str = "si", units: dict | None = None
                 continue
             # A03 curves omit repeated points: carry the last value to the end of the period
             n = max(pts) if isinstance(step, pd.DateOffset) else max(max(pts), int((t1 - t0) / step))
+            _note_curve(seen, tsr, ns, {k: v for k, (v, _) in pts.items()}, n)
             last = None
             for pos in range(1, n + 1):
                 last = pts.get(pos, last)
@@ -262,7 +291,7 @@ def parse_xml(text: str, query: str, zone: str = "si", units: dict | None = None
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
 
 
-def _reserve_rows(tsr, ns, sid, units):
+def _reserve_rows(tsr, ns, sid, units, seen=None):
     rows = []
     for per in tsr.findall("n:Period", ns):
         t0, t1 = (pd.Timestamp(per.findtext(f"n:timeInterval/n:{k}", namespaces=ns)) for k in ("start", "end"))
@@ -277,6 +306,7 @@ def _reserve_rows(tsr, ns, sid, units):
                 continue
             if units is not None:
                 units[f"{sid}:{what}"] = {"unit": unit}
+            _note_curve(seen, tsr, ns, pts, int((t1 - t0) / step))
             last = None
             for pos in range(1, int((t1 - t0) / step) + 1):  # A03: repeated points are left out
                 last = pts.get(pos, last)
@@ -581,6 +611,7 @@ AGAIN = dt.timedelta(hours=24)  # asked again every hour: single quarters came a
 LAGS = dt.timedelta(hours=3)  # a kind of generation further behind the newest than this is not waited for
 UNFINISHED = ("load_actual", "generation")  # their newest value can be a part of the whole
 ZERO_FOR = dt.timedelta(hours=1)  # a border with no flow at all for longer than this can be out of service
+EVER = pd.Timestamp(0, tz="UTC")  # before all that is stored
 ZERO_BESIDE = 100.0  # MW: a flow that passes through 0 is smaller than this just before or after
 SILENT = dt.timedelta(days=2)  # a series this far behind the newest of its query has ended: it is not waited for
 
@@ -749,6 +780,20 @@ def _doubtful(out: pd.DataFrame, back: pd.DataFrame) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(marked, tz="UTC")
 
 
+def _marked(pair: dict[str, pd.DataFrame], beside: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """The tables of both directions of a border with their doubtful zeros marked: the one place for both jobs.
+    What stands ``beside`` them counts as a neighbour only and is not marked."""
+    when = _doubtful(*(pd.concat([d for d in (beside[q], pair[q]) if len(d)] or [pair[q]]) for q in pair))
+    return {
+        q: d.assign(quality_flag=d["timestamp"].isin(when).map({True: "suspect", False: None}).astype(object))
+        for q, d in pair.items()
+    }
+
+
+def _is_marked(d: pd.DataFrame) -> pd.Series:
+    return d["quality_flag"].eq("suspect") if "quality_flag" in d else pd.Series(False, index=d.index)
+
+
 def _mark_flows(tables: dict[str, pd.DataFrame], since: pd.Timestamp, now: pd.Timestamp) -> dict[str, pd.DataFrame]:
     """The new tables of the flows with their doubtful zeros marked, and the other direction's where its marks
     change. The daily run's hours count as neighbours; they are never marked."""
@@ -759,17 +804,23 @@ def _mark_flows(tables: dict[str, pd.DataFrame], since: pd.Timestamp, now: pd.Ti
             continue
         held = {q: _stored(f"{q}_recent", since) for q in pair}
         new = {q: tables.get(q, held[q]) for q in pair}
-        when = _doubtful(*(pd.concat([_by_year(q, since, now), new[q]], ignore_index=True) for q in pair))
-        for q, d in new.items():
-            marks = d["timestamp"].isin(when)
-            old = (
-                held[q]["quality_flag"].eq("suspect")
-                if "quality_flag" in held[q]
-                else pd.Series(False, index=held[q].index)
-            )
-            if q in tables or list(marks) != list(old):
-                done[q] = d.assign(quality_flag=marks.map({True: "suspect", False: None}).astype(object))
+        for q, d in _marked(new, {q: _by_year(q, since, now) for q in pair}).items():
+            if q in tables or list(_is_marked(d)) != list(_is_marked(held[q])):
+                done[q] = d
     return done
+
+
+def _mark_year(q: str, year: str, df: pd.DataFrame | None = None) -> dict[str, pd.DataFrame]:
+    """The daily run's tables of a border and year with their doubtful zeros marked, by the name of their query:
+    ``q``, of which ``df`` is a new table not stored yet, and the other direction. The hours that only the hourly
+    job has count as neighbours. Empty when the other direction is not there."""
+    out, into = q.removeprefix("flow_").split("_to_")
+    pair = {x: _stored(f"{x}_{year}", EVER) for x in (q, f"flow_{into}_to_{out}")}
+    if df is not None:
+        pair[q] = df
+    if any(d.empty for d in pair.values()):
+        return {}
+    return _marked(pair, {x: _stored(f"{x}_recent", EVER) for x in pair})
 
 
 def _hourly_values(ask, q: str, since: pd.Timestamp, now: pd.Timestamp) -> pd.DataFrame | None:
@@ -923,7 +974,7 @@ def run(product: str, opts: Options) -> list[str]:
 
     def fetch_one(c: Chunk):
         q, params, unit, cov, zone, windows = c.item
-        frames, failed = [], False
+        frames, failed, seen = [], False, {}
         for (a, b), prm in itertools.product(windows, params if isinstance(params, list) else [params]):
             try:
                 r = _request(sess, lim, token, prm, q, f"{a:%Y%m%d}0000", f"{b + dt.timedelta(days=1):%Y%m%d}0000")
@@ -940,7 +991,7 @@ def run(product: str, opts: Options) -> list[str]:
                     if q.startswith("outage") and "Acknowledgement" not in doc[:200]:
                         frames.append(parse_outage(doc, units))
                         continue
-                    f = parse_xml(doc, q, zone, units)
+                    f = parse_xml(doc, q, zone, units, seen)
                     if q == "afrr_price" and not f.empty:  # 4 s -> 1 min
                         f = (
                             f.assign(timestamp=f["timestamp"].dt.floor("min"))
@@ -951,6 +1002,7 @@ def run(product: str, opts: Options) -> list[str]:
             except Exception as e:
                 log.error("%s %s: unparsable response (%s)", q, a, type(e).__name__)
                 failed = True
+        _tell_curves(c.name, seen)
         frames = [f for f in frames if not f.empty]
         df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
         if q.startswith("outage") and not df.empty:
@@ -961,7 +1013,10 @@ def run(product: str, opts: Options) -> list[str]:
             raise RuntimeError(f"{c.name}: incomplete, not saved (retry on the next run)")
         if df.empty:
             return None
-        return df.drop_duplicates(["series_id", "timestamp"], keep="last")
+        df = df.drop_duplicates(["series_id", "timestamp"], keep="last")
+        if q.startswith("flow_"):  # by the other direction as it is stored; what is new in both is marked below
+            df = _mark_year(q, c.name.rsplit("_", 1)[1], df).get(q, df)
+        return df
 
     def after(c: Chunk, df):
         q, _, unit, cov, zone, _ = c.item
@@ -973,6 +1028,12 @@ def run(product: str, opts: Options) -> list[str]:
         )
 
     written = run_chunks(NAME, plan_, fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    for name in written:
+        if name.startswith("flow_"):  # both directions are new now
+            q, year = name.rsplit("_", 1)
+            for x, d in _mark_year(q, year).items():
+                if list(_is_marked(d)) != list(_is_marked(_stored(f"{x}_{year}", EVER))):
+                    common.save_frame(d, NAME, f"{x}_{year}")
     if auth_failed:
         raise RuntimeError("ENTSO-E authentication failed: check ENTSOE_TOKEN")
     return written

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The daily run of ENTSO-E marks doubtful zeros too, D-177 (code)
+
+- A 0 in both directions of a border between large flows is `suspect` in the yearly files as in the hourly ones, by one function. No value changes. With the next daily run about 46 quarters of 2026 get the mark, 44 of them at the border with Italy.
+- The daily run logs the curve type of each table and how many places it filled with the value before.
+- To deploy: pull; the next runs use it. No request more, no migration.
+
 ## 2026-12-23: The registers of hospitals, stations and plants are read again by themselves, D-194 (code)
 
 - New jobs at 04:30: `register_health` (13th of each month), `register_stations` (15th), `register_plants` (17th, every three months). Each fetches its file, imports it when it is new, and computes the supply areas, single roads, hazards and exposure again. `python -m soca_fm.infra again health` does the same by hand.
