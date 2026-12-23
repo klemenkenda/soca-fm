@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A visitor loads the texts of one language, not of both (code)
+
+- The first load falls from 293 to 256 of 300 kB. The page is drawn when its texts are there; the other language comes when it is chosen, without loading the page again.
+- If the file of a language does not come, the page stays as it is; at the start the other language is shown and the choice is kept.
+- The budget of the first load now counts the larger of the two languages and fails if both are loaded at once. There is no silent English for a missing Slovenian text any more: a test compares the two files.
+- To deploy: pull, web build. No restart, no migration.
+
 ## 2026-12-23: Patches of land in Slovenian, the lake first in the search, credits on a phone (code)
 
 - The 442 patches of land seen from space are described in the page's language ("Mešani gozd, Kras").

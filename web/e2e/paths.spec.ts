@@ -219,6 +219,44 @@ test('the language switches every label, number and date', async ({ page }) => {
   await expect(page.getByText(/21\. dec\. 2026/).first()).toBeVisible(); // dates in Slovenian
 });
 
+for (const [lang, other, home] of [['sl', 'en', 'Zemljevid'], ['en', 'sl', 'Map']] as const)
+  test(`only the texts of the language in use are loaded, before the first picture: ${lang}`, async ({ page }) => {
+    const files: string[] = [];
+    page.on('request', (r) => {
+      const name = /\/assets\/(sl|en)-[\w-]+\.js$/.exec(r.url())?.[1];
+      if (name) files.push(name);
+    });
+    // the file comes late, and every text the page ever shows is looked at
+    await page.route(/\/assets\/(sl|en)-[\w-]+\.js$/, async (route) => {
+      await new Promise((done) => setTimeout(done, 400));
+      await route.continue();
+    });
+    await page.addInitScript((l) => {
+      if (!localStorage.getItem('soca-dt.lang')) localStorage.setItem('soca-dt.lang', l);
+      const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+      new MutationObserver(() => seen.push(document.querySelector('nav')?.textContent ?? '')).observe(document, { childList: true, subtree: true, characterData: true });
+    }, lang);
+    await serveApi(page, answers());
+    await page.goto('/series/2');
+    const menu = page.getByRole('navigation');
+    await expect(menu.getByRole('link', { name: home, exact: true })).toBeVisible();
+    expect(files).toEqual([lang]);
+    const seen = (await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).filter(Boolean);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const text of seen) {
+      expect(text).toContain(home);
+      expect(text).not.toMatch(/\bnav\.\w/);
+    }
+
+    await page.evaluate(() => ((window as unknown as { same: boolean }).same = true));
+    await page.locator('header, aside').getByRole('button', { name: /Language and theme|Jezik in/ }).first().click();
+    await page.locator(`button[lang="${other}"]`).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', other);
+    await expect(menu.getByRole('link', { name: other === 'sl' ? 'Zemljevid' : 'Map', exact: true })).toBeVisible();
+    expect(files).toEqual([lang, other]);
+    expect(await page.evaluate(() => (window as unknown as { same?: boolean }).same)).toBe(true); // the same page, not loaded again
+  });
+
 test('an analyst builds a dashboard with five widgets in the editor; it is there after a reload', async ({ page }) => {
   const api = await serveApi(page, board(dashboards(answers(ANALYST))));
   await page.goto('/dashboards');
