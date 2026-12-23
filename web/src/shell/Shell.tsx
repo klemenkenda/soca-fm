@@ -68,10 +68,10 @@ function Account({ news }: { news: number }) {
       if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', away);
+    document.addEventListener('mousedown', away, true);
     document.addEventListener('keydown', escape);
     return () => {
-      document.removeEventListener('mousedown', away);
+      document.removeEventListener('mousedown', away, true);
       document.removeEventListener('keydown', escape);
     };
   }, [open]);

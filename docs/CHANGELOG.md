@@ -8,7 +8,7 @@ Times are local (CET) unless marked UTC.
 
 - A layer for people with access to them, off at first; `/objects?layer=water` opens the map with it. Marks are approximate and show whether a source gives the place or only the name of the area; a box has the last value of each substance and on how many days since 2024 it was above the limit.
 - The map of measurements and the page of the source lead to it.
-- To deploy: after the API's part (below), `python scripts/web_deploy.py`.
+- To deploy, for this and the next three entries together: pull, `alembic upgrade head` (0027), `jobs restart registry`, `python -m soca_fm.infra water-places`, `jobs restart api`, `python scripts/web_deploy.py`.
 
 ## 2026-12-23: The tab of the browser carries the name of the page (code)
 
@@ -26,6 +26,11 @@ Times are local (CET) unless marked UTC.
 
 - New table `water_place` and the answer `/map/water-areas`, for those with the grant for `drinking_water`. The layer on the map is a change of its own.
 - To deploy: pull, `alembic upgrade head` (revision 0027), then once `python -m soca_fm.infra water-places` (about a second, asks nobody anything), then `jobs restart api`. The samples of drinking water and the settlements must be in the database first. Expected on the data of 23 December: source 71, middle 8, municipality 90, name 376, none 427, over all 972 areas.
+
+## 2026-12-23: The open list of news lies above the maps (code, D-190)
+
+- The menu of the person with the news was partly under the maps and boxes of a page. While it is open, the navigation now lies above them. A test asks for the topmost thing all over the list on twelve pages, wide, with the menu folded and on a phone.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
 
 ## 2026-12-23: Means of values that came late are made at night, D-192 (code)
 

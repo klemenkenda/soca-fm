@@ -92,10 +92,10 @@ export function BarNews({ who, unread }: { who: string; unread: number }) {
       setOpen(false);
       button.current?.focus();
     };
-    document.addEventListener('mousedown', away);
+    document.addEventListener('mousedown', away, true);
     document.addEventListener('keydown', escape);
     return () => {
-      document.removeEventListener('mousedown', away);
+      document.removeEventListener('mousedown', away, true);
       document.removeEventListener('keydown', escape);
     };
   }, [open]);
