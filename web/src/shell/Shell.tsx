@@ -14,6 +14,7 @@ import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES, switchLanguage } from '../i18n';
 import type { Page } from '../pages';
 import { Icon } from './icons';
+import { BarNews, NewsCount, NewsList, useNews } from './News';
 import css from './Shell.module.css';
 import { isWall, Wall } from './Wall';
 
@@ -52,6 +53,9 @@ function Account() {
   const { t, i18n } = useTranslation();
   const me = useMe();
   const logout = useLogout();
+  const news = useNews();
+  const narrow = useNarrow(); // there the bar has the news
+  const unread = narrow ? 0 : (news?.unread ?? 0);
   const [theme, setTheme] = useTheme();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -76,7 +80,15 @@ function Account() {
   return (
     <div className={css.account} ref={box}>
       {open && (
-        <div className={css.pop} id="account-menu">
+        <div className={css.pop} id="account-menu" data-news={(!narrow && !!news?.items.length) || undefined}>
+          {!narrow && news && news.items.length > 0 && (
+            <section aria-labelledby="menu-news">
+              <h2 id="menu-news" className={css.popTitle}>
+                {t('news.title')}
+              </h2>
+              <NewsList news={news} onLeave={() => setOpen(false)} />
+            </section>
+          )}
           {person && (
             <div className={css.popHead}>
               <strong>{person.login}</strong>
@@ -143,11 +155,12 @@ function Account() {
           className={css.me}
           aria-expanded={open}
           aria-controls="account-menu"
-          aria-label={t('user.menu', { login: person.login })}
+          aria-label={[t('user.menu', { login: person.login }), unread > 0 && t('news.titleNew', { count: unread })].filter(Boolean).join(', ')}
           onClick={() => setOpen((was) => !was)}
         >
           <span className={css.avatar} aria-hidden="true">
             {initials(person.login ?? '?')}
+            <NewsCount n={unread} />
           </span>
           <span className={css.meText}>
             <strong>{person.login}</strong>
@@ -187,7 +200,8 @@ export function Shell({ pages }: { pages: Page[] }) {
   const [small, setMini] = useState(() => localStorage.getItem(NAV_KEY) === 'mini');
   useEffect(() => localStorage.setItem(NAV_KEY, small ? 'mini' : 'full'), [small]);
   // on a narrow screen the menu opens over the page, with its words
-  const mini = useNarrow() ? false : small;
+  const narrow = useNarrow();
+  const mini = narrow ? false : small;
   const location = useLocation();
   const here = location.pathname + location.search;
   const person = me.data && !me.data.anonymous ? me.data : undefined;
@@ -264,6 +278,7 @@ export function Shell({ pages }: { pages: Page[] }) {
             <Mark />
             <span className={css.name}>{t('app.name')}</span>
           </Link>
+          {narrow && person && <BarNews who={initials(person.login ?? '?')} />}
         </header>
         {person?.pending_role && (
           <p className={css.notice} role="status">

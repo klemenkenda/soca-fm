@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, scenarios, serveApi, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, scenarios, serveApi, sunPrice } from './api';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -1333,6 +1333,55 @@ test('logging in with a password, and people and groups from the menu of the per
   await expect(page.getByRole('region', { name: 'Civil protection' })).toContainText('Eva Bralka');
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/groups.png', fullPage: true });
   expect(api.unexpected).toEqual([]);
+});
+
+test('news at the icon of the person: opening them is reading them, with the menu folded and on a phone too', async ({ page }) => {
+  const table = board(answers(ANALYST));
+  table['GET /api/v1/news'] = { body: news() };
+  table['POST /api/v1/news/seen'] = { body: { status: 'ok' } };
+  const api = await serveApi(page, table);
+  const sent: unknown[] = [];
+  page.on('request', (r) => r.url().endsWith('/news/seen') && sent.push(r.postDataJSON()));
+  await page.goto('/licences');
+  const me = page.getByRole('button', { name: /Menu of/ });
+  await expect(me).toHaveAccessibleName(/2 new/);
+  await page.getByRole('button', { name: 'Minimize the menu' }).click();
+  await expect(me.getByText('2', { exact: true })).toBeVisible(); // the number stays with the menu folded
+  await me.click();
+  const box = page.getByRole('region', { name: 'News' });
+  await expect(box.getByRole('listitem')).toHaveCount(3);
+  await expect(box.locator('li[data-new]')).toHaveCount(2); // the dots stay while it is open
+  await expect(me).not.toHaveAccessibleName(/new/);
+  expect(sent).toEqual([{ news_id: 5 }]);
+  await box.getByRole('button', { name: 'Older news' }).click();
+  await expect(box.getByRole('listitem')).toHaveCount(5);
+  await page.keyboard.press('Escape');
+  await me.click();
+  await expect(box.getByRole('listitem')).toHaveCount(3);
+  await expect(box.locator('li[data-new]')).toHaveCount(0);
+  await box.getByRole('link', { name: 'Pictures on the cards' }).click();
+  await expect(page).toHaveURL(/\/dashboards$/);
+  await expect(box).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/licences');
+  const bell = page.getByRole('button', { name: 'News, 2 new' });
+  await bell.click();
+  await expect(box.getByRole('listitem')).toHaveCount(5);
+  await expect(page.getByRole('button', { name: 'News', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'News', exact: true })).toBeFocused();
+  expect(api.unexpected).toEqual([]);
+});
+
+test('a visitor is not asked about news', async ({ page }) => {
+  const table = board(answers());
+  delete table['GET /api/v1/news'];
+  const api = await serveApi(page, table);
+  await page.goto('/licences');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(api.made.filter((r) => r.url().includes('/news'))).toEqual([]);
 });
 
 test('a long name among the last events breaks and leaves the column as wide as it was', async ({ page }) => {

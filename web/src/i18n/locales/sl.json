@@ -25,6 +25,16 @@
     "toLight": "Svetla tema",
     "toDark": "Temna tema"
   },
+  "news": {
+    "title": "Novosti",
+    "titleNew_one": "Novosti, {{count}} nova",
+    "titleNew_two": "Novosti, {{count}} novi",
+    "titleNew_few": "Novosti, {{count}} nove",
+    "titleNew_other": "Novosti, {{count}} novih",
+    "isNew": "novo",
+    "older": "Starejše novosti",
+    "close": "Zapri novosti"
+  },
   "user": {
     "login": "Prijava",
     "logout": "Odjava",
