@@ -8,8 +8,8 @@ import css from './gallery.module.css';
 
 const taken = import.meta.glob<string>('./cards/*.webp', { eager: true, query: '?url', import: 'default' });
 
-/** Photographed with invented values, as the real ones are not for everybody or the page was not in use yet: the picture says so. */
-const INVENTED = new Set(['power-grid', 'buoy-vida', 'kostanjevica']);
+/** Photographed with invented values, as the real ones are not for everybody: the picture says so. */
+const INVENTED = new Set(['power-grid', 'buoy-vida']);
 
 type Tile = DashboardCard['tiles'][number];
 
