@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The rain that DWD's ICON-EU forecasts is kept from now on, D-178 (code)
+
+- New source `icon_eu`, public, no key: the run of 00 UTC, 6 to 102 hours in steps of 6, for 1,741 cells of the model's own grid around Slovenia. About 10 MB a day come, 0.1 MB is kept.
+- Files only (`raw/icon_eu/files/`), nothing in the database, no page and no forecast changes.
+- DWD keeps a run for about a day. The job looks every hour from 03 UTC on and fails from 06 UTC on while the run is not whole, so that somebody can still mend it.
+- To deploy: pull (the supervisor starts the new job `icon_eu` by itself), `jobs status` after a few minutes: `raw/icon_eu/files/` holds `cells.parquet` and `run_<today>00.parquet`. If it says that CCSDS packing is not supported, eccodes has to be renewed. Then `jobs restart registry`, `jobs restart api`. No migration, no web build.
+
 ## 2026-12-23: All three in one deployment: hot spots, respiratory viruses, the repair of ENTSO-E (code)
 
 - The supervisor starts itself again after the pull and would start three new jobs at once: `firms`, `firms_history` and `erviss`. So they are paused before it.

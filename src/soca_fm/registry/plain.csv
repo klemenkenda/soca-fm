@@ -34,6 +34,7 @@ gurs_kgi,"GURS, roads and pipes","GURS, ceste in vodi","roads, power lines, gas,
 gurs_kn,"GURS, buildings","GURS, stavbe","every building with its use, size and age, without owners","vsaka stavba z rabo, velikostjo in starostjo, brez lastnikov"
 gurs_rn,"GURS, addresses","GURS, naslovi",every address in Slovenia with its place on the map,vsak naslov v Sloveniji z mestom na karti
 gurs_rpe,"GURS, municipalities and settlements","GURS, občine in naselja","the borders of municipalities, settlements, regions and administrative units","meje občin, naselij, regij in upravnih enot"
+icon_eu,"DWD, forecast rain","DWD, napoved padavin","the rain of the next four days as the German weather service forecasts it, for the river forecast","dež za naslednje štiri dni po napovedi nemške vremenske službe, za napoved rek"
 jao,"JAO, trade in electricity","JAO, trgovanje z elektriko",how much electricity the borders can carry and how much is exchanged,koliko elektrike prenesejo meje in koliko se je izmenja
 lightning,Lightning from space,Strele iz vesolja,"flashes over Slovenia, seen by a European weather satellite","bliski nad Slovenijo, kot jih vidi evropski vremenski satelit"
 lpt_parking,Car parks of Ljubljana,Parkirišča v Ljubljani,"free spaces in the city's car parks and garages, live","prosta mesta na mestnih parkiriščih in v garažah, sproti"
