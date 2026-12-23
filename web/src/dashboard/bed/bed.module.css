@@ -17,5 +17,11 @@
 .scroll { overflow-x: auto; }
 .periods { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
 .periods th, .periods td { padding: 7px 10px 7px 0; text-align: left; font-weight: 400; border-top: 1px solid var(--line); }
+.periods td:not(:last-child) { white-space: nowrap; }
 .periods thead th { font-size: 12.5px; color: var(--muted); border-top: 0; }
 .periods tr[data-first] > * { border-top-color: var(--line-strong); }
+@media (max-width: 760px) {
+  .periods { font-size: 13px; }
+  .periods th, .periods td { padding-right: 7px; }
+  .periods thead th { font-size: 12px; }
+}

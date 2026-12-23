@@ -14,8 +14,8 @@
   "person": "175 cm",
   "sceneLabel": "Prerez Mure pri Petanjcih pri pretoku {{flow}} m³/s.",
   "sameFlow": "Petanjci, pri pretoku {{flow}} m³/s",
-  "lower": "{{v}} cm nižje",
-  "higher": "{{v}} cm višje",
+  "lower": "{{v}} cm nižje",
+  "higher": "{{v}} cm višje",
   "same": "enako visoko",
   "base": "vodostaj na postaji, s katerim primerjamo druga leta",
   "than": "kot v letih {{when}}",
@@ -49,9 +49,9 @@
   "steps": "V Gornji Radgoni se je voda zniževala stopnjema. Med letoma 1996 in 1999 je hitro upadla in se deloma vrnila; zakaj, ne vemo.",
   "gauge": "Postaja",
   "flowHead": "Pretok",
-  "changeHead": "Sprememba",
+  "changeHead": "Razlika",
   "periodsNote": "Vodostaje štejemo od ničle vsake postaje, zato vsako postajo primerjajte le s samo seboj.",
-  "study": "Samo strugo so izmerili više ob reki.",
-  "studySays": "Avstrijsko-slovenska študija je primerjala izmerjene prečne prereze mejne Mure: od leta {{from}} do {{to}} se je dno znižalo povprečno za približno {{mean}} cm, največ za {{most}} cm. Kot vzroka navaja prod, ki ga više ob reki zadržujejo med drugim elektrarne, ter izravnano in zoženo strugo. Za Petanjce te meritve nimamo, zato tam sklepamo le iz vode.",
+  "study": "Dno struge so izmerili višje ob reki, na mejnem odseku.",
+  "studySays": "Avstrijsko-slovenska študija je primerjala izmerjene prečne prereze mejne Mure: od leta {{from}} do {{to}} se je dno znižalo povprečno za približno {{mean}} cm, največ za {{most}} cm. Kot vzroka navaja prod, ki ga višje ob reki zadržujejo med drugim elektrarne, ter izravnano in zoženo strugo. Za Petanjce te meritve nimamo, zato tam sklepamo le iz vode.",
   "studyLink": "Študija (v nemščini in slovenščini)"
 }

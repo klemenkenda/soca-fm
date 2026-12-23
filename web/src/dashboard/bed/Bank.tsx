@@ -96,30 +96,30 @@ export function Bank({ then, level, still, width, height, narrow, words }: {
       <path d={face(y)} fill="url(#mura-face)" />
       <path d={`M-60 ${y}H${x}`} stroke="#e4f3f1" strokeWidth="2.400" />
       <g className={css.staff} style={{ fontSize: 12.5 }}>
-        <rect x={STAFF - 17} y="112" width="34" height="316" rx="2" fill="#fbfaf4" />
+        <rect x={STAFF - 25} y="112" width="46" height="316" rx="2" fill="#fbfaf4" />
         {marks.map((v) => (
           <g key={v}>
-            <rect x={STAFF - 17} y={heightOf(v, then) - 0.8} width={v % 50 === 0 ? 34 : 10} height="1.600" fill="#17303f" />
+            <rect x={STAFF - 25} y={heightOf(v, then) - 0.8} width={v % 50 === 0 ? 46 : 9} height="1.600" fill="#17303f" />
             {v % 50 === 0 && (
-              <text x={STAFF + 15} y={heightOf(v, then) - 4} textAnchor="end">
+              <text x={STAFF + 17} y={heightOf(v, then) - 4} textAnchor="end">
                 {v}
               </text>
             )}
           </g>
         ))}
-        {y < 428 && <rect x={STAFF - 17} y={y} width="34" height={428 - y} fill="#2f6467" opacity="0.5" />}
+        {y < 428 && <rect x={STAFF - 25} y={y} width="46" height={428 - y} fill="#2f6467" opacity="0.5" />}
       </g>
-      <path d={`M${STAFF + 17} ${THEN}H${shore(THEN) + 4}`} className={css.once} />
+      <path d={`M${STAFF + 21} ${THEN}H${shore(THEN) + 4}`} className={css.once} />
       <Person />
       <g className={css.sign} style={{ fontSize: size }}>
-        <text x={narrow ? STAFF + 26 : at + 6} y={THEN - 8 * px}>{words.then}</text>
+        <text x={narrow ? STAFF + 30 : at + 6} y={THEN - 8 * px}>{words.then}</text>
         {words.change && Math.abs(apart) > 30 && (
           <>
             <path d={`M${at - 24} ${THEN + 3}V${y - 4}m-5 ${apart > 0 ? -8 : 8}l5 ${apart > 0 ? 8 : -8}l5 ${apart > 0 ? -8 : 8}`} className={css.arrow} />
             <text x={at - 14} y={(THEN + y) / 2 + size * 0.35} fontSize={size * 1.35} className={css.change}>{words.change}</text>
           </>
         )}
-        {words.now && <text x={STAFF + 24} y={y + size * 1.35}>{words.now}</text>}
+        {words.now && <text x={STAFF + 28} y={y + size * 1.35}>{words.now}</text>}
       </g>
       <text x={narrow ? left + wide - 10 * px : 1180} y={H - 16 * px} textAnchor="end" className={css.drawn} style={{ fontSize: size * 1.08 }}>
         {words.drawn}
