@@ -86,7 +86,7 @@ export function MissingStrip({ starts, cells, unit, label, single, absent, onNea
   const reason = (start: string): string => {
     const cell = by.get(start);
     const level = levelOf(cell);
-    return cell?.why && level !== 'ok' && level !== 'wait' ? t(`opsMissing.why.${cell.why.code}`, { n: cell.why.n, of: cell.why.of }) : '';
+    return cell?.why && level !== 'ok' && (level !== 'wait' || cell.why.code === 'not_asked') ? t(`opsMissing.why.${cell.why.code}`, { n: cell.why.n, of: cell.why.of }) : '';
   };
   const clamp = (i: number) => Math.max(0, Math.min(starts.length - 1, i));
   const move = (event: PointerEvent) => {

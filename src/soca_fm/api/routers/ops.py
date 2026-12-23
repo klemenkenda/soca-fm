@@ -235,12 +235,17 @@ OperatorChanging = Annotated[Access, Depends(_operator_changing)]
 AssessmentId = Annotated[int, Path(ge=1, le=2**62)]
 
 
-def _assessment(db: Database, assessment_id: int) -> Response:
-    found = ask.one(db.conn, assessment_id)
+def _seen(db: Database, access: Access, assessment_id: int) -> dict[str, Any]:
+    """An assessment about alerts is for those who may see these alerts."""
+    found = ask.one(db.conn, assessment_id, access)
     if found is None:
         raise not_found("assessment")
     db.conn.commit()
-    return _private(found)
+    return found
+
+
+def _assessment(db: Database, access: Access, assessment_id: int) -> Response:
+    return _private(_seen(db, access, assessment_id))
 
 
 @router.get(
@@ -265,21 +270,31 @@ def assist(db: Database, access: Operator) -> Response:
 def assess(db: Database, access: OperatorChanging, body: models.AssessmentRequest) -> Response:
     """Facts about the problem (names of jobs and sources, times, counts, cleaned error texts) go to a language model
     at OpenRouter. If nothing has changed since the last answer, that one is given and nothing is asked. Ask again for
-    the answer with its `id` while `state` is queued or thinking."""
-    if {body.machine is not None, body.key is not None} != {body.about == "problem"}:
-        raise errors.Problem(422, "A problem is named by its machine and key; the state by neither.")
+    the answer with its `id` while `state` is queued or thinking. About alerts of the classes system, data and values only
+    the rule, the source, times and counts go, no place and no value; hazards are not assessed."""
+    if {body.machine is not None, body.key is not None} != {body.about == "problem"} or (
+        (body.alert_ids is not None) != (body.about == "alert")
+    ):
+        raise errors.Problem(
+            422, "A problem is named by its machine and key, alerts by alert_ids, the state by nothing."
+        )
     now = soca_fm.assist.setup()
     if now.why_not:
         raise errors.Problem(409, "The assistant is not set up.")
     try:
-        made = ask.request(db.conn, body.about, body.machine, body.key, access.user_id)
+        if body.alert_ids is not None:
+            made = ask.request_alerts(db.conn, access, body.alert_ids, access.user_id)
+        else:
+            made = ask.request(db.conn, body.about, body.machine, body.key, access.user_id)
     except ask.Unknown:
-        raise not_found("open problem") from None
+        raise not_found("open alert" if body.alert_ids else "open problem") from None
     except ask.LeftOut:
+        if body.alert_ids:  # the caller sees them, so there is nothing to hide: hazards
+            raise errors.Problem(409, "Nothing about these alerts may leave the server.") from None
         if not access.everything:  # that there is such a problem is for admins only
             raise not_found("open problem") from None
         raise errors.Problem(409, "Nothing about this problem may leave the server.") from None
-    return _assessment(db, made)
+    return _assessment(db, access, made)
 
 
 @router.get("/assessments", response_model=models.Assessments, summary="What the assistant said, the newest first")
@@ -287,11 +302,14 @@ def assessments(
     db: Database,
     access: Operator,
     open: Annotated[
-        bool, Query(description="Only of what is open now: one of each problem and one of the state.")
+        bool,
+        Query(
+            description="Only of what is open now: one of each problem, one of the state, and the newest about open alerts."
+        ),
     ] = False,
 ) -> Response:
     """At most the last 100. An answer is kept for a year, also when its problem is over."""
-    items = ask.newest(db.conn, open)
+    items = ask.newest(db.conn, open, access=access)
     db.conn.commit()
     return _private({"items": items})
 
@@ -301,7 +319,7 @@ def assessments(
 )
 def assessment(assessment_id: AssessmentId, db: Database, access: Operator) -> Response:
     """It stays readable after the problem is over, and when a limit is reached."""
-    return _assessment(db, assessment_id)
+    return _assessment(db, access, assessment_id)
 
 
 @router.put(
@@ -314,13 +332,14 @@ def verdict(
     assessment_id: AssessmentId, db: Database, access: OperatorChanging, body: models.VerdictRequest
 ) -> Response:
     """Counts from the next assessment on: similar cases carry it. `really` is cleaned and sent with them."""
+    _seen(db, access, assessment_id)
     try:
         if not ask.judge(db.conn, assessment_id, body.verdict, body.really.strip(), access.user_id):
             raise not_found("answer")
     except psycopg.errors.UniqueViolation:
         raise errors.Problem(409, "It was asked again after it was called wrong; judge the newer answer.") from None
     auth.audit.write(db.conn, access, "assessment.verdict", f"assessment:{assessment_id}", {"verdict": body.verdict})
-    return _assessment(db, assessment_id)
+    return _assessment(db, access, assessment_id)
 
 
 @router.get(
@@ -332,6 +351,7 @@ def verdict(
 def assessment_sent(assessment_id: AssessmentId, db: Database, access: Operator) -> Response:
     """The text of the request as OpenRouter and the provider of the model got it, its tokens and its cost; also for a
     call that failed."""
+    _seen(db, access, assessment_id)
     found = ask.sent(db.conn, assessment_id)
     if found is None:
         raise not_found("assessment")

@@ -43,13 +43,14 @@ test('an operator sees what is missing, cell by cell, and opens a source to its 
         span: 'month', unit: 'day', starts, counted_at: '2026-12-23T10:00:00Z',
         rows: [
           row('test_gaps', 'test gaps', [cell(starts[0]!, 100, 100), cell(starts[1]!, 0, 100, { why: { code: 'not_run', n: 3, of: 24 } }), cell(starts[2]!, 80, 100, { silent: 1, doubtful: 3 }), cell(starts[3]!, 10, 0)]),
-          row('test_old', 'test old', [cell(starts[0]!, 50, 100)], { live: false }),
+          row('test_old', 'test old', [cell(starts[0]!, 50, 100)], { live: false, delay_h: null, delay_from: 'once' }),
           row('test_whole', 'test whole', [cell(starts[0]!, 100, 100)], { missing: 0, complete: true }),
           row('test_new', 'test new', [], { due: 0, missing: 0, complete: true }),
         ],
         irregular: [{ source: 'test_quakes', feed: '', title: 'test quakes', first: '2020-01-01T00:00:00Z', last: '2026-12-22T00:00:00Z' }],
       },
     },
+    'GET /api/v1/ops/missing/test_old': { body: { source: 'test_old', feed: '', title: 'test old', unit: 'day', starts, n_places: 0, cells: [], places: [] } },
     'GET /api/v1/ops/missing/test_gaps': {
       body: {
         source: 'test_gaps', feed: '', title: 'test gaps', unit: 'day', starts, n_places: 1,
@@ -84,6 +85,8 @@ test('an operator sees what is missing, cell by cell, and opens a source to its 
   expect(place).toHaveAttribute('aria-valuetext', expect.stringContaining('they were not in what the provider gave'));
   await userEvent.keyboard('{End}');
   expect(place).toHaveAttribute('aria-valuetext', expect.stringContaining('not due yet')); // no claim where the source itself waits
+  await userEvent.click(screen.getByRole('button', { name: 'test old' }));
+  expect(await screen.findByText(/This archive is fetched once/)).toBeInTheDocument();
 });
 
 test('a year opens to its months, and is forgotten when another span is chosen', async () => {
@@ -146,7 +149,7 @@ test('every source has a name in both languages', () => {
 });
 
 test('every reason the API can give has its words', () => {
-  const codes = ['failed', 'not_given', 'not_in_files', 'not_loaded', 'not_run', 'unknown'] satisfies NonNullable<OpsMissingCell['why']>['code'][];
+  const codes = ['failed', 'not_asked', 'not_given', 'not_in_files', 'not_loaded', 'not_run', 'unknown'] satisfies NonNullable<OpsMissingCell['why']>['code'][];
   expect(Object.keys(en.why).sort()).toEqual(codes);
   expect(Object.keys(sl.why).sort()).toEqual(codes);
 });

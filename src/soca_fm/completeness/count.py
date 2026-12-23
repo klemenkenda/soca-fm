@@ -270,7 +270,7 @@ def delays(conn: Conn, source: str, own: list[Series], every_s: float, now: dt.d
 # ------------------------------------------------------------------ days
 def _live(s: Series, day: int) -> bool:
     """Counted by day: it had a value within a year. One that is silent for longer is history."""
-    return s.last.toordinal() >= day - YEAR and rule_of(s.source, s.feed).how == "time"
+    return s.last.toordinal() >= day - YEAR and rule_of(s.source, s.feed).by_values
 
 
 def count_days(
@@ -314,7 +314,7 @@ def count_days(
         told = by_day(
             mine, days, first=s.first.toordinal(), end=s.end.toordinal() if s.end else None, period_s=s.period_s, now=now,
             delay_s=late[s.feed], usual=None if learn else s.usual, last=(s.last_day or s.last).toordinal(), season=season,
-            step=None if learn else s.step or 1,
+            step=None if learn else s.step or 1, asked=s.last.toordinal() if rule_of(source, s.feed).how == "once" else None,
         )  # fmt: skip
         best = s.best or 0
         if learn:
@@ -412,11 +412,7 @@ def _key(s: Series) -> Place:
 def part_of(own: list[Series], after: Place | None, this: dt.date) -> list[Series]:
     """The next series to count, the ones of a place together: about ``PART`` values, at least one place."""
     left = sorted(
-        (
-            s
-            for s in own
-            if s.first < this and rule_of(s.source, s.feed).how == "time" and (not after or _key(s) > after)
-        ),
+        (s for s in own if s.first < this and rule_of(s.source, s.feed).by_values and (not after or _key(s) > after)),
         key=_key,
     )
     out: list[Series] = []
@@ -471,7 +467,9 @@ def count_part(conn: Conn, some: list[Series], this: dt.date) -> None:
         if not (mine := counts.get(s.id)) or last < s.first:
             continue
         top = 0
-        for m, u in by_month(mine, first=s.first, last=last, period_s=s.period_s):
+        for m, u in by_month(
+            mine, first=s.first, last=last, period_s=s.period_s, once=rule_of(s.source, s.feed).how == "once"
+        ):
             row, start = rows[s.feed, s.access, month_start(m)], month_start(m)
             _add(row, s, u, *marks.get((s.id, m), (0, 0)))
             top = max(top, u.usual)

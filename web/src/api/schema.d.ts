@@ -1748,7 +1748,8 @@ export interface paths {
          * Ask the assistant about an open problem, or about all of them
          * @description Facts about the problem (names of jobs and sources, times, counts, cleaned error texts) go to a language model
          *     at OpenRouter. If nothing has changed since the last answer, that one is given and nothing is asked. Ask again for
-         *     the answer with its `id` while `state` is queued or thinking.
+         *     the answer with its `id` while `state` is queued or thinking. About alerts of the classes system, data and values only
+         *     the rule, the source, times and counts go, no place and no value; hazards are not assessed.
          */
         post: operations["assess_api_v1_ops_assessments_post"];
         delete?: never;
@@ -3266,7 +3267,12 @@ export interface components {
              * About
              * @enum {string}
              */
-            about: "problem" | "state";
+            about: "problem" | "state" | "alert";
+            /**
+             * Alert Ids
+             * @description The alerts it is about; null: about something else.
+             */
+            alert_ids?: number[] | null;
             answer?: components["schemas"]["AssistAnswer"] | null;
             /**
              * Asked At
@@ -3313,7 +3319,12 @@ export interface components {
              * About
              * @enum {string}
              */
-            about: "problem" | "state";
+            about: "problem" | "state" | "alert";
+            /**
+             * Alert Ids
+             * @description One alert, or all of a group: that is one question.
+             */
+            alert_ids?: number[] | null;
             /** Key */
             key?: string | null;
             /** Machine */
@@ -3495,10 +3506,10 @@ export interface components {
             n: number;
             /**
              * Of
-             * @description What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs.
+             * @description What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs. For alerts: of the same rule and source, or of other sources; `job` is then the source.
              * @enum {string}
              */
-            of: "same_kind_and_job" | "same_kind_other_jobs";
+            of: "same_kind_and_job" | "same_kind_other_jobs" | "same_kind_and_source" | "same_kind_other_sources";
             /**
              * Over Within 6H
              * @description Over, by itself or by somebody's work: the record does not say which.
@@ -4471,8 +4482,11 @@ export interface components {
         Covered: {
             /** Key */
             key: string;
-            /** Machine */
-            machine: string;
+            /**
+             * Machine
+             * @description Null: alerts of a rule; `key` is then its code.
+             */
+            machine?: string | null;
             /** Title */
             title: string;
         };
@@ -8796,8 +8810,11 @@ export interface components {
              * @description Under 2 % missing.
              */
             complete: boolean;
-            /** Delay From */
-            delay_from?: ("published" | "learned" | "guess") | null;
+            /**
+             * Delay From
+             * @description `once`: an archive that is not asked again for newer values; judged to its last value.
+             */
+            delay_from?: ("published" | "learned" | "guess" | "once") | null;
             /**
              * Delay H
              * @description Hours after the end of a day until its values are usually here.
@@ -8856,10 +8873,10 @@ export interface components {
         OpsMissingWhy: {
             /**
              * Code
-             * @description `not_loaded`: they are in our files but not in the database. `not_run`: our download ran `n` of `of` times. `failed`: `n` of its `of` runs failed. `not_given`: it ran as planned and they were not in what it got. `not_in_files`: they are not in our files, and how the download ran is not recorded.
+             * @description `not_loaded`: they are in our files but not in the database. `not_run`: our download ran `n` of `of` times. `failed`: `n` of its `of` runs failed. `not_given`: it ran as planned and they were not in what it got. `not_in_files`: they are not in our files, and how the download ran is not recorded. `not_asked`: nothing is missing, as this archive has not been asked for the time of the cell yet.
              * @enum {string}
              */
-            code: "not_loaded" | "not_run" | "failed" | "not_given" | "not_in_files" | "unknown";
+            code: "not_loaded" | "not_run" | "failed" | "not_given" | "not_in_files" | "not_asked" | "unknown";
             /** N */
             n?: number | null;
             /** Of */
@@ -17183,7 +17200,7 @@ export interface operations {
     assessments_api_v1_ops_assessments_get: {
         parameters: {
             query?: {
-                /** @description Only of what is open now: one of each problem and one of the state. */
+                /** @description Only of what is open now: one of each problem, one of the state, and the newest about open alerts. */
                 open?: boolean;
             };
             header?: never;

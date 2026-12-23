@@ -40,6 +40,22 @@ def test_nothing_is_due_before_the_start_after_the_end_or_before_the_provider_is
     assert states(daily, period_s=86400, delay_s=36 * 3600, season=True)[-4:] == ["ok", "off", "off", "off"]
 
 
+def test_an_archive_read_once_is_judged_up_to_what_was_asked_for():
+    ends = {T - i: 48 for i in range(6, 60) if i != 9} | {T - 5: 12}  # fetched in the morning of that day
+    assert states(ends, delay_s=0)[-10:-4] == ["none", "ok", "ok", "ok", "short", "none"]
+    assert states(ends, delay_s=0, asked=T - 5)[-10:] == ["none", "ok", "ok", "ok"] + ["wait"] * 6  # the hole stays one
+
+    def m(y, n):
+        return month_number(dt.date(y, n, 1))
+
+    # files of a year each, the newest first: 1971 and 1972 are not here yet, June 1974 is a hole
+    some = {m(y, n): 28 for y in (1970, 1973, 1974, 1975) for n in range(1, 13) if (y, n) != (1974, 6)}
+    span = {"first": dt.date(1970, 1, 1), "last": dt.date(1975, 12, 31), "period_s": 86400}
+    states_ = {k: u.state for k, u in by_month(some, **span, once=True)}
+    assert {states_[m(y, n)] for y in (1971, 1972) for n in range(1, 13)} == {"wait"}
+    assert states_[m(1974, 6)] == "none" and dict(by_month(some, **span))[m(1971, 6)].state == "none"
+
+
 def test_a_silent_series_is_missing_for_three_months_and_then_gone():
     silent = {"usual": 24, "step": 1}
     assert states({}, [T - 1], last=T - 40, **silent) == ["none"]
@@ -685,3 +701,20 @@ def test_the_last_hours_are_judged_by_the_same_hours_of_the_week_before(db, stor
     assert missing.last_day(db, everyone, NOW)["rows"] != []
     assert missing.last_day(db, Access.anonymous(), NOW)["rows"] == []
     assert missing.last_day_of(db, Access.anonymous(), "vzorec", "", NOW) is None
+
+
+def test_the_end_of_an_archive_read_once_is_white_and_said_so(db, store):
+    from soca_fm.api import missing, models
+    from soca_fm.auth import Access
+
+    for name, end in (("a", 6), ("b", 5), ("c", 4)):  # the stations were asked one after another
+        store(
+            "arso_meteo", f"arso:meteo:halfhourly:{name}:x", days=[d for d in range(end, 60) if (name, d) != ("a", 9)]
+        )
+    assert count.run(db, "night", NOW)["failed"] == []
+    body = missing.overview(db, Access.system(), "month", NOW)
+    models.OpsMissing.model_validate(body)
+    (row,) = body["rows"]
+    assert (row["delay_from"], row["delay_h"]) == ("once", None)
+    assert [c["start"] for c in row["cells"] if c["missing"]] == [ago(9)]  # the real hole, and nothing after the ends
+    assert [c["why"]["code"] for c in row["cells"] if c["start"] > ago(4)] == ["not_asked"] * 4

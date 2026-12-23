@@ -70,8 +70,10 @@ def _hidden(access: Access) -> frozenset[str]:
     return frozenset() if access.everything and access.via != "token" else admins_only.NAMES
 
 
-def _cell(row: dict[str, Any], fewer: bool, why: dict[str, Any] | None = None) -> dict[str, Any]:
+def _cell(row: dict[str, Any], fewer: bool, why: dict[str, Any] | None = None, once: bool = False) -> dict[str, Any]:
     keep = ("came", "due", "missing", "series", "short", "silent", "untold", "whole", "doubtful", "hidden")
+    if once and row["due"] == 0:  # not a gap: nobody asked
+        why = {"code": "not_asked", "n": None, "of": None}
     return {"start": row["start"], **{k: row[k] for k in keep}, "fewer": fewer, "why": why}
 
 
@@ -102,7 +104,7 @@ def overview(conn: Conn, access: Access, span: str, now: dt.datetime) -> dict[st
             continue
         mine = by.get((source, feed), [])
         due, missing = sum(r["due"] for r in mine), sum(r["missing"] for r in mine)
-        delay = late.get((source, feed))
+        delay, once = late.get((source, feed)), completeness.rule_of(source, feed).how == "once"
         rows.append(
             {
                 **name,
@@ -110,14 +112,15 @@ def overview(conn: Conn, access: Access, span: str, now: dt.datetime) -> dict[st
                 "due": due,
                 "missing": missing,
                 "complete": missing <= completeness.COMPLETE * due,
-                "delay_h": round(delay["delay_s"] / 3600, 1) if delay else None,
-                "delay_from": delay["delay_from"] if delay else None,
+                "delay_h": round(delay["delay_s"] / 3600, 1) if delay and not once else None,
+                "delay_from": "once" if once else delay["delay_from"] if delay else None,
                 # fewer than once: what is usual now is under 85 % of what the same series brought at their best
                 "cells": [
                     _cell(
                         r,
                         r["usual"] < 0.85 * r["once"],
                         _why(looked[source, feed, r["start"]], ran.get((source, r["start"]))),
+                        once,
                     )
                     for r in mine
                 ],
@@ -139,7 +142,7 @@ def detail(
         return None
     starts = axis(since, until, unit)
     whole = queries.cells(conn, access, unit, starts[0], until, source)
-    split = source in completeness.split_sources()
+    split, once = source in completeness.split_sources(), completeness.rule_of(source, feed).how == "once"
     gaps = queries.places(conn, access, source, unit, starts[0], until, feed=feed if split else None)
     by_day: dict[Any, list[dict[str, Any]]] = defaultdict(list)
     ran: dict[Any, tuple[int, int, int]] = {}
@@ -174,7 +177,7 @@ def detail(
     return {
         "source": source, "feed": feed, "title": known[0]["title"], "unit": unit, "starts": starts,
         "cells": [
-            _cell(r, r["usual"] < 0.85 * r["once"], _why(by_day.get(r["start"], []), ran.get((source, r["start"]))))
+            _cell(r, r["usual"] < 0.85 * r["once"], _why(by_day.get(r["start"], []), ran.get((source, r["start"]))), once)
             for r in whole
             if r["feed"] == feed
         ],
@@ -194,7 +197,7 @@ def at_place(conn: Conn, access: Access, entity: int, now: dt.datetime) -> dict[
     if (known := queries.judged_at(conn, access, entity)) is None:
         return None
     judged = {s["key"]: (s["source"], completeness.feed_of(s["source"], s["key"])) for s in known}
-    judged = {k: f for k, f in judged.items() if f[0] not in _hidden(access) and completeness.rule_of(*f).how == "time"}
+    judged = {k: f for k, f in judged.items() if f[0] not in _hidden(access) and completeness.rule_of(*f).by_values}
     names = sorted({f[0] for f in judged.values()})
     due = {
         (r["source"], r["feed"], r["start"])
