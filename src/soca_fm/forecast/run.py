@@ -133,13 +133,17 @@ def predict(
                     raise
                 log.exception("group %s, model %s: no forecast for %s", group.name, name, ctx.issue_time)
                 continue
-            fc = tidy(calibrate.widen(fc, group.calibration.get(name, {}), group.step), kept)
+            fc = calibrate.widen(fc, group.calibration.get(name, {}), group.step)
+            part = {int(i) for i in inputs.get("part_of_step", {})}
+            fc = tidy(calibrate.widen(fc, group.calibration_part.get(name, {}), group.step, only=part), kept)
         else:
             fc = QuantileForecast([], ctx.future_index, quantiles, np.empty((0, group.horizon, len(quantiles))))
         cost = getattr(model, "stats", None)  # what the model says the forecast cost (time, GPU memory)
         own = {"model": cost} if cost else {}
         if group.calibration.get(name):
             own["calibration"] = {str(b): k for b, k in group.calibration[name].items()}
+        if group.calibration_part.get(name) and inputs.get("part_of_step"):
+            own["calibration_part"] = {str(b): k for b, k in group.calibration_part[name].items()}
         out.append(Prediction(model, fc, {**inputs, **own}, time.perf_counter() - t))
     return out
 

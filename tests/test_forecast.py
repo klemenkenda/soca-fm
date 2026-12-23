@@ -533,6 +533,8 @@ def test_a_band_is_widened_by_the_factor_a_backtest_gives_and_then_holds_what_it
     wide = calibrate.widen(fc, {1: 2.0}, H)
     np.testing.assert_allclose(wide.values[0, 0], [-1.28, 0.0, 1.28])
     np.testing.assert_allclose(wide.values[0, 7], [-0.64, 0.0, 0.64])  # beyond six hours no factor was given
+    assert np.array_equal(calibrate.widen(fc, {1: 2.0}, H, only={2}).values, fc.values)  # of another series
+    assert np.array_equal(calibrate.widen(fc, {1: 2.0}, H, only={1}).values, wide.values)
     with pytest.raises(ValueError, match="calibration"):
         targets.parse({"quantiles": [0.1, 0.5, 0.9], "reference": "seasonal_naive", "groups": {"g": {
             "step": "1h", "horizon": 6, "context": 96, "min_context": 48, "max_stale": 3, "season": 24, "every": "6h",

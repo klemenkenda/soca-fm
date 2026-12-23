@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The band of the groundwater forecasts that start from a part of a day is widened, D-180 (code)
+
+- At the wells whose forecast starts from the first hours of yesterday the 80 % band held 68 % of the measured values. With two factors (`calibration_part`: 1.52 for today, 1.33 after) it held 80 % in December, each week tried with the factors of the other two. Wells with a whole day keep their band, and no median moves.
+- To deploy: pull; `jobs restart forecast`; `jobs restart api`. No migration, no web build.
+
 ## 2026-12-23: A dashboard of sun, water and the price of electricity, D-156 (code)
 
 - "Sun, water and the price of electricity": one day to play by the hour, with five days worth a look (1 May 2026 first) and any other since 2015; the price over the hours of a summer day since 2018; how steeply the other sources rise in the evening; and how much less is imported when there is more sun.

@@ -10,7 +10,7 @@ import pytest
 from test_forecast import group
 
 from soca_fm import models
-from soca_fm.forecast import dataset, targets, wells
+from soca_fm.forecast import dataset, run, targets, wells
 from soca_fm.models.base import Context, SeriesInfo
 
 N = 4
@@ -199,7 +199,9 @@ def hourly(until, start="2026-11-20"):
 def context_of(first_readings, *untils, start="2026-11-20", **kw):
     g = group(step=pd.Timedelta("1D"), horizon=7, context=42, min_context=25, max_stale=1, season=1, means=True,
               first_readings=first_readings, **kw)  # fmt: skip
-    series = [SeriesInfo(i, f"w{i}", "arso_hydro", "groundwater", statistic="mean", period="1h") for i in range(len(untils))]
+    series = [
+        SeriesInfo(i, f"w{i}", "arso_hydro", "groundwater", statistic="mean", period="1h") for i in range(len(untils))
+    ]
     rows = pd.concat([pd.DataFrame({"series_id": i, "ts": ts, "value": v}) for i, u in enumerate(untils)
                       for ts, v in [hourly(u, start)]], ignore_index=True)  # fmt: skip
     ctx = dataset.build_context(g, series, "2026-12-23 08:20", reader=dataset.frame_reader(rows), lags=None)
@@ -225,3 +227,26 @@ def test_such_a_day_does_not_count_as_a_whole_one():
 def test_the_wells_are_the_group_that_starts_so():
     t = targets.load()
     assert [g.name for g in t.groups.values() if g.first_readings] == ["groundwater"]
+
+
+def test_only_the_band_of_a_well_that_starts_from_a_part_of_a_day_is_widened():
+    ends = ("2026-12-22 23:00", "2026-12-22 05:00")
+    series = [SeriesInfo(i, f"w{i}", "arso_hydro", "groundwater", statistic="mean", period="1h") for i in range(2)]
+    ts = [hourly(u, "2026-08-20") for u in ends]  # long enough for persistence to have a band on every day
+    rows = pd.concat([pd.DataFrame({"series_id": i, "ts": t, "value": v + 0.01 * np.arange(len(t)) ** 0.5})
+                      for i, (t, v) in enumerate(ts)], ignore_index=True)  # fmt: skip
+    t = targets.load()
+
+    def said(**kw):
+        g = group(step=pd.Timedelta("1D"), horizon=7, context=120, min_context=25, max_stale=1, season=1, means=True,
+                  first_readings=5, models=("persistence", "seasonal_naive"), **kw)  # fmt: skip
+        reader = dataset.frame_reader(rows)
+        return run.predict(g, series, "2026-12-23 08:20", reader=reader, lags=None, targets=t, only=["persistence"])[0]
+
+    plain, wide = said(), said(calibration_part={"persistence": {7: 1.5, 73: 1.2}})
+    a, b, mid = plain.forecast.values, wide.forecast.values, list(t.quantiles).index(0.5)
+    np.testing.assert_allclose(a[0], b[0])  # the well with a whole day keeps its band
+    np.testing.assert_allclose(b[1, :, mid], a[1, :, mid])  # and no median moves
+    by = (b[1, :, -1] - b[1, :, mid]) / (a[1, :, -1] - a[1, :, mid])
+    assert by == pytest.approx([1.5, 1, 1, 1.2, 1.2, 1.2, 1.2])
+    assert wide.inputs["calibration_part"] == {"7": 1.5, "73": 1.2} and "calibration_part" not in plain.inputs
