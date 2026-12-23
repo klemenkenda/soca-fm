@@ -76,6 +76,18 @@ TABLES = {
     "TOC": ("organic_carbon", "mg/L", "mg{C}/L"),
     "TSS": ("suspended_solids", "g/m3", "mg/L"),
 }
+# what is read of a table; it has more columns, which are kept in our part of it
+COLUMNS = (
+    "site_id",
+    "site_name",
+    "site_country",
+    "lat_wgs84",
+    "lon_wgs84",
+    "obs_date",
+    "source_obs_value",
+    "source_unit",
+    "detection_limit_flag",
+)
 # The names in the source are in capitals and without č, š and ž.
 STATIONS = {
     "SIV1010": ("Mura", "Ceršak"),
@@ -137,11 +149,11 @@ def _unpacked(chunks: Iterable[bytes], info: zipfile.ZipInfo) -> Iterator[str]:
             break
     else:
         raise OSError(f"{info.filename}: cut short")
-    unzip, text, crc = zlib.decompressobj(-15), codecs.getincrementaldecoder("utf-8")(), 0
+    unzip, text, crc = zlib.decompressobj(-15), codecs.getincrementaldecoder("utf-8")("replace"), 0
     for chunk in itertools.chain([buf[skip:]], chunks):
         data = unzip.decompress(chunk)
         crc = zlib.crc32(data, crc)
-        yield text.decode(data)
+        yield text.decode(data)  # a name of another country that is not UTF-8 does not stop the table
         if unzip.eof:
             break
     if not unzip.eof or crc != info.CRC:
@@ -155,6 +167,16 @@ def _lines(parts: Iterable[str]) -> Iterator[str]:
         yield from (x + "\n" for x in whole)
     if rest:
         yield rest
+
+
+def _rows(lines: Iterator[str], table: str) -> tuple[list[str], Iterator[list[str]]]:
+    """The names of the columns and the rows. The tables are separated by semicolons; ours on disk by commas."""
+    first = next(lines, "").removeprefix("\ufeff")
+    rows = csv.reader(itertools.chain([first], lines), delimiter=";" if first.count(";") > first.count(",") else ",")
+    head = next(rows, [])
+    if missing := [c for c in COLUMNS if c not in head]:
+        raise ValueError(f"[{NAME}] {table}: no column {', '.join(missing)}; the table begins with {first[:300]!r}")
+    return head, rows
 
 
 def _file(table: str):
@@ -193,8 +215,7 @@ def fetch(sess: requests.Session) -> list[str]:
         out = io.StringIO()
         w = csv.writer(out, lineterminator="\n")
         with _range(sess, lim, start, min(SIZE, start + i.compress_size + 2000)) as r:
-            rows = csv.reader(_lines(_unpacked(r.iter_content(1 << 20), i)))
-            head = next(rows)
+            head, rows = _rows(_lines(_unpacked(r.iter_content(1 << 20), i)), table)
             country = head.index("site_country")
             w.writerow(head)
             n = 0
