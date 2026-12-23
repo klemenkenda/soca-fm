@@ -148,7 +148,9 @@ class OpsMissingRow(OpsMissingFeed):
     missing: int
     complete: bool = Field(description="Under 2 % missing.")
     delay_h: float | None = Field(None, description="Hours after the end of a day until its values are usually here.")
-    delay_from: Literal["published", "learned", "guess"] | None = None
+    delay_from: Literal["published", "learned", "guess", "once"] | None = Field(
+        None, description="`once`: an archive that is not asked again for newer values; judged to its last value."
+    )
     cells: list[OpsMissingCell] = Field(description="Only the cells there is something to say about.")
 
 

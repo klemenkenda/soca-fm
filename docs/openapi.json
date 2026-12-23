@@ -13979,7 +13979,8 @@
                 "enum": [
                   "published",
                   "learned",
-                  "guess"
+                  "guess",
+                  "once"
                 ],
                 "type": "string"
               },
@@ -13987,6 +13988,7 @@
                 "type": "null"
               }
             ],
+            "description": "`once`: an archive that is not asked again for newer values; judged to its last value.",
             "title": "Delay From"
           },
           "delay_h": {

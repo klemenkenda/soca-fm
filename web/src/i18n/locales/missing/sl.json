@@ -60,7 +60,8 @@
   "delay": {
     "published": "Podatki pridejo približno {{time}} po koncu dneva, kot navaja ponudnik.",
     "learned": "Podatki običajno pridejo približno {{time}} po koncu dneva.",
-    "guess": "Kako pozno podatki običajno pridejo, še ni znano; do takrat čakamo {{time}} po koncu dneva."
+    "guess": "Kako pozno podatki običajno pridejo, še ni znano; do takrat čakamo {{time}} po koncu dneva.",
+    "once": "Ta arhiv se prenese enkrat, zato ga presojamo samo do zadnjih prenesenih vrednosti na vsakem mestu. Novejši podatki in leta, ki še niso prenesena, ostanejo bela."
   },
   "hours": "{{n}} h",
   "days": "{{n}} dni",

@@ -86,7 +86,7 @@ def overview(conn: Conn, access: Access, span: str, now: dt.datetime) -> dict[st
             continue
         mine = by.get((source, feed), [])
         due, missing = sum(r["due"] for r in mine), sum(r["missing"] for r in mine)
-        delay = late.get((source, feed))
+        delay, once = late.get((source, feed)), completeness.rule_of(source, feed).how == "once"
         rows.append(
             {
                 **name,
@@ -94,8 +94,8 @@ def overview(conn: Conn, access: Access, span: str, now: dt.datetime) -> dict[st
                 "due": due,
                 "missing": missing,
                 "complete": missing <= completeness.COMPLETE * due,
-                "delay_h": round(delay["delay_s"] / 3600, 1) if delay else None,
-                "delay_from": delay["delay_from"] if delay else None,
+                "delay_h": round(delay["delay_s"] / 3600, 1) if delay and not once else None,
+                "delay_from": "once" if once else delay["delay_from"] if delay else None,
                 # fewer than once: what is usual now is under 85 % of what the same series brought at their best
                 "cells": [_cell(r, r["usual"] < 0.85 * r["once"]) for r in mine],
             }

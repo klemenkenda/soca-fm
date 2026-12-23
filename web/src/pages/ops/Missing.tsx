@@ -202,7 +202,7 @@ function Inside({ row, name, starts, unit, cell, onBack }: {
   const time = (h: number) => (h < 72 ? t('opsMissing.hours', { n: formatNumber(h, lang, 0) }) : t('opsMissing.days', { n: formatNumber(h / 24, lang, 0) }));
   return (
     <div className={css.inside}>
-      {row.delay_h != null && row.delay_from && <p className={css.note}>{t(`opsMissing.delay.${row.delay_from}`, { time: time(row.delay_h) })}</p>}
+      {row.delay_from && <p className={css.note}>{t(`opsMissing.delay.${row.delay_from}`, { time: time(row.delay_h ?? 0) })}</p>}
       {cell && (
         <p className={css.note}>
           <b>{cellName(cell, unit, lang)}.</b> {t(`opsMissing.each.${smaller}`)}{' '}

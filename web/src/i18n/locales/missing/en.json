@@ -22,7 +22,7 @@
     "p3": "30 to 60 %",
     "p4": "over 60 %",
     "none": "nothing came",
-    "wait": "not due yet, or too new to tell"
+    "wait": "not due yet, not fetched yet, or too new to tell"
   },
   "mark": {
     "day": "nothing at all came on at least one day of it",
@@ -45,7 +45,7 @@
   "stripOf": "{{name}}, missing by time",
   "came": "{{came}} of about {{due}} values came",
   "cameAll": "complete: {{came}} values came",
-  "wait": "not due yet, or too new to tell",
+  "wait": "not due yet, not fetched yet, or too new to tell",
   "noCell": "nothing known",
   "silent_one": "{{count}} place brought nothing",
   "silent_other": "{{count}} places brought nothing",
@@ -54,7 +54,8 @@
   "delay": {
     "published": "Its data come about {{time}} after the end of a day, as the provider says.",
     "learned": "Its data usually come about {{time}} after the end of a day.",
-    "guess": "How late its data usually come is not known yet; until then we wait {{time}} after the end of a day."
+    "guess": "How late its data usually come is not known yet; until then we wait {{time}} after the end of a day.",
+    "once": "This archive is fetched once, so it is judged only up to the last values fetched at each place. What is newer, or a year not fetched yet, stays white."
   },
   "hours": "{{n}} h",
   "days": "{{n}} days",
