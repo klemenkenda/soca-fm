@@ -4,6 +4,10 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The household price of electricity split into energy, network and levies (code)
+
+- One more Eurostat table, `nrg_pc_204_c`, by year since 2017. The weekly job `eurostat_refresh` fetches it by itself at its next run (one request); to have it at once: `eurostat --datasets nrg_pc_204_c`.
+
 ## 2026-12-23: Drinking water by supply area, D-186 (code)
 
 - New source `drinking_water`: samples of the national monitoring since 2013, ten parameters by supply area, and yearly shares above the limit for the country. Addresses and positions of the taps are never stored. With a login only. No page yet.
