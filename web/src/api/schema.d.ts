@@ -2851,7 +2851,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -6763,6 +6763,30 @@ export interface components {
             type: string;
             /** Weight */
             weight?: number | null;
+        };
+        /**
+         * RiverBedWidget
+         * @description The sinking bed of the Mura: how high the water stands at the same flow since 1956, or the numbers behind it.
+         */
+        RiverBedWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "river_bed";
+            /**
+             * View
+             * @default scene
+             * @enum {string}
+             */
+            view: "scene" | "years" | "periods";
         };
         /** Scenario */
         Scenario: {

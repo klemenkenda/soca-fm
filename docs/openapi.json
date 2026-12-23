@@ -1752,6 +1752,7 @@
                     "official_warnings": "#/components/schemas/OfficialWarningsWidget",
                     "radiation": "#/components/schemas/RadiationWidget",
                     "ranking": "#/components/schemas/RankingWidget",
+                    "river_bed": "#/components/schemas/RiverBedWidget",
                     "snow": "#/components/schemas/SnowWidget",
                     "stat": "#/components/schemas/StatWidget",
                     "table": "#/components/schemas/TableWidget",
@@ -1811,6 +1812,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/SnowWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RiverBedWidget"
                   },
                   {
                     "$ref": "#/components/schemas/RadiationWidget"
@@ -11230,6 +11234,57 @@
           "entity_type"
         ],
         "title": "RelationTo",
+        "type": "object"
+      },
+      "RiverBedWidget": {
+        "additionalProperties": false,
+        "description": "The sinking bed of the Mura: how high the water stands at the same flow since 1956, or the numbers behind it.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "river_bed",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "scene",
+            "enum": [
+              "scene",
+              "years",
+              "periods"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "RiverBedWidget",
         "type": "object"
       },
       "Scenario": {

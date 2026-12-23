@@ -97,6 +97,13 @@
       "height": "Does height matter?"
     }
   },
+  "bed": {
+    "view": {
+      "scene": "The same flow, ever lower water",
+      "years": "Both gauges, year by year",
+      "periods": "Then and now at every flow"
+    }
+  },
   "snow": {
     "about": "How it is measured and what is drawn",
     "view": {
@@ -1973,6 +1980,7 @@
       "exposure_buildings": "Single buildings",
       "lake": "Lake Cerknica",
       "snow": "Snow on Kredarica",
+      "river_bed": "The Mura's sinking bed",
       "buoy": "Buoy Vida",
       "radiation": "Natural radiation"
     },
