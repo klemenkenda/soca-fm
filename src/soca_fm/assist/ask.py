@@ -18,6 +18,7 @@ from . import MAIL_SHARE, REPLAY_SHARE, Setup, alerts, around, bundle, model
 
 Conn = psycopg.Connection[Any]
 WAIT = dt.timedelta(minutes=10)  # nobody took the request up: it is given up, and not paid for later
+MAIL_WAIT = dt.timedelta(seconds=25)  # the same for a mail: it has gone by then (jobs/assessment.py)
 PROBLEMS_MAX = 20
 ZONE = ZoneInfo("Europe/Ljubljana")
 
@@ -133,14 +134,22 @@ def _put(
                 args,
             ).fetchone()
         )
-    assert row is not None
+        assert row is not None
+        if not for_mail:  # somebody clicked on what a mail had asked: now a person waits for it
+            conn.execute(
+                "UPDATE assessment SET for_mail = false, asked_by = %s, asked_at = now() "
+                "WHERE assessment_id = %s AND state = 'queued' AND for_mail",
+                [by, row[0]],
+            )
     return int(row[0])
 
 
 def give_up(conn: Conn) -> None:
+    """Requests that nobody took up in time. That of a mail does not rest on the program that asked for it."""
     conn.execute(
-        "UPDATE assessment SET state = 'failed', error = 'timeout', made_at = now() WHERE state = 'queued' AND asked_at < now() - %s",
-        [WAIT],
+        "UPDATE assessment SET state = 'failed', error = 'timeout', made_at = now() "
+        "WHERE state = 'queued' AND asked_at < now() - CASE WHEN for_mail THEN %s ELSE %s END",
+        [MAIL_WAIT, WAIT],
     )
 
 

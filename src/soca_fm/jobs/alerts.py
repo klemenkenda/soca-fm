@@ -86,6 +86,7 @@ class Alerts:
         self.mail_error: str | None = saved.get("mail_error")
         self.assessor = Assessor()
         self.said: str | None = None  # by the assistant, for the mail that is due
+        self.asked: set[tuple[str, float]] = set()  # the problems it was asked about: key and since
 
     def dump(self) -> dict:
         return {
@@ -111,6 +112,8 @@ class Alerts:
         for k, p in found.items():
             if k in self.open:
                 self.open[k].update(p)
+                if p["level"] != "critical" and self.open[k].pop("awaited", None):
+                    self._forget()  # should it rise again, it is asked about anew
             else:
                 self.open[k] = {**p, "since": now, "mailed": None}
                 log.warning("problem: %s: %s", p["title"], p["text"])
@@ -129,28 +132,42 @@ class Alerts:
             for k, p in self.open.items()
             if p["level"] == "critical" and (not p["mailed"] or now - p["mailed"] > REMIND_S)
         }
-        if self.said is not None or not due:
-            return self.said or ""
+        if not due:
+            self._forget()
+            return ""
+        no = "No assessment by the assistant: "
         try:
             if not self.assessor.on():
                 return ""
             if "database" in self.open:
-                self.said = "No assessment by the assistant: the database does not answer."
-                return self.said
-            began = min((p["awaited"] for p in due.values() if p.get("awaited")), default=None)
+                return no + "the database does not answer."
+            # with those that ended in the wait: a row of short problems must not put the mail off again and again
+            began = min((p["awaited"] for p in [*due.values(), *self.closed] if p.get("awaited")), default=None)
             if began is None:
                 for p in due.values():
                     p["awaited"] = now
+                self._forget()
                 self.assessor.start(next(iter(due)) if len(due) == 1 else None)
+                self.asked = {(k, p["since"]) for k, p in due.items()}
                 return None
-            self.said = self.assessor.text()
+            if self.asked and not self.asked <= {(k, p["since"]) for k, p in due.items()}:
+                self._forget()
+                return no + "what it was asked about has changed since."
+            if self.said is None:
+                self.said = self.assessor.text()
             if self.said is None and 0 <= now - began < WAIT_S:
                 return None
             self.assessor.stop()
         except Exception:  # whatever it is: the mail goes
             log.exception("the assistant")
-        self.said = self.said or "No assessment by the assistant: no answer came in time."
-        return self.said
+        return self.said or no + "no answer came in time."
+
+    def _forget(self) -> None:
+        self.asked, self.said = set(), None
+        try:
+            self.assessor.stop()
+        except Exception:
+            log.exception("the assistant")
 
     def mail(self, url: str) -> None:
         now = time.time()
@@ -195,4 +212,5 @@ class Alerts:
             p["mailed"] = now
         for p in self.open.values():
             p.pop("awaited", None)
-        self.closed, self.notes, self.said = [], [], None
+        self.closed, self.notes = [], []
+        self._forget()

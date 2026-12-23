@@ -715,7 +715,11 @@ def test_the_assessment_for_a_mail(conn, world, on, monkeypatch):
     m = Model()
     monkeypatch.setattr(mail.time, "sleep", lambda _: worker.answer_next(conn, m))
     text = mail.assess(conn, "stale:arso_live")
-    assert text.startswith(mail.HEAD) and "watch it" in text and "The provider does not answer." in text
+    assert (
+        text.startswith(f"{mail.HEAD}\nAbout: a title\n")
+        and "watch it" in text
+        and "The provider does not answer." in text
+    )
     assert (
         "restart arso_live" in text and "Earlier problems of this kind in this job: 2, over within 6 hours: 2" in text
     )
@@ -731,6 +735,31 @@ def test_a_mail_that_did_not_get_an_answer_pays_for_none_later(conn, world, on):
     assert not worker.answer_next(conn, m) and not m.sent
     assert "was over before" in mail.assess(conn, "stale:gone")
     assert ask.one(conn, 1)["error"] == "timeout"
+
+
+def test_the_worker_itself_refuses_what_came_too_late_for_a_mail(conn, world, on):
+    late = problem(conn, for_mail=True)
+    conn.execute("UPDATE assessment SET asked_at = now() - interval '26 seconds'")
+    m = Model()
+    assert not worker.answer_next(conn, m) and not m.sent and ask.one(conn, late)["error"] == "timeout"
+
+
+def test_a_click_on_what_a_mail_asked_is_a_click(conn, world, on):
+    first = problem(conn, for_mail=True)
+    conn.execute("UPDATE assessment SET asked_at = now() - interval '20 seconds'")
+    assert problem(conn, by=1) == first
+    row = conn.execute("SELECT for_mail, asked_by, asked_at > now() - interval '5 seconds' FROM assessment").fetchone()
+    assert row == (False, 1, True)
+
+
+def test_a_mail_about_several_problems_says_so(conn, world, on, monkeypatch):
+    from soca_fm.assist import mail
+
+    world[1]["alerts"].append(
+        {"key": "disk", "level": "warning", "title": "Disk", "text": "x", "since": time.time() - 60}
+    )
+    monkeypatch.setattr(mail.time, "sleep", lambda _: worker.answer_next(conn, Model()))
+    assert "About: the 2 problems that were open when it was asked" in mail.assess(conn, None)
 
 
 def test_a_mail_says_why_there_is_no_assessment(conn, world, on, monkeypatch):

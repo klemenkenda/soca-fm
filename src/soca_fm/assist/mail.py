@@ -38,9 +38,11 @@ def text_of(row: dict[str, Any]) -> str:
     a = row["answer"]
     if row["state"] != "done" or not a:
         return none(WHY.get(str(row["error"]), "it could not be made"))
-    past = row["past"]
+    past, about = row["past"], row["covers"]
+    many = f"the {len(about)} problems that were open when it was asked"
     lines = [
         HEAD,
+        f"About: {about[0]['title'] if row['about'] == 'problem' else many}",
         f"- What happened: {a['what']['en']}",
         f"- Likely cause ({a['sure']} certainty): {a['cause']['en']}" if a["cause"] else "- Likely cause: not known",
         f"- How urgent: {URGENCY[a['urgency']]}",

@@ -212,7 +212,7 @@ def test_a_mail_goes_without_the_assessment_after_half_a_minute(waiting):
     clock[0] += 15
     a.mail("url")
     assert len(sent) == 1 and "No assessment by the assistant: no answer came in time." in sent[0][1]
-    assert "nap: no new data" in sent[0][1] and a.assessor.stopped == 1
+    assert "nap: no new data" in sent[0][1] and a.assessor.stopped
 
 
 def test_a_restart_does_not_begin_the_wait_again(waiting):
@@ -231,6 +231,69 @@ def test_a_problem_that_ends_in_the_wait_is_still_told(waiting):
     a.update({})
     a.mail("url")
     assert len(sent) == 1 and "solved: nap" in sent[0][0]
+
+
+def test_a_text_does_not_stand_above_another_problem(waiting, monkeypatch):
+    a, sent, clock = waiting
+    a.assessor.answer = "about k"
+    good = alerts.send
+
+    def broken(*_):
+        raise OSError("no route")
+
+    a.mail("url")
+    monkeypatch.setattr(alerts, "send", broken)
+    a.mail("url")
+    assert a.mail_error and a.said == "about k"
+    a.update({"other": {"level": "critical", "title": "the disk is full", "text": "x"}})
+    monkeypatch.setattr(alerts, "send", good)
+    clock[0] += 601
+    a.mail("url")
+    assert len(sent) == 1 and "the disk is full" in sent[0][1] and "about k" not in sent[0][1]
+    assert "what it was asked about has changed" in sent[0][1] and "nap: no new data" in sent[0][1]
+
+
+def test_the_same_key_later_is_another_problem(waiting):
+    a, sent, clock = waiting
+    a.mail("url")
+    a.assessor.answer = "about the first"
+    a.update({})
+    clock[0] += 5
+    a.update({"k": {"level": "critical", "title": "nap: no new data", "text": "x"}})
+    a.mail("url")
+    assert len(sent) == 1 and "about the first" not in sent[0][1]
+
+
+def test_a_problem_that_joins_in_the_wait_does_not_begin_it_again(waiting):
+    a, sent, clock = waiting
+    a.mail("url")
+    clock[0] += 15
+    a.update({k: {"level": "critical", "title": k, "text": "x"} for k in ("k", "l")})
+    a.assessor.answer = "About: k"
+    a.mail("url")
+    assert len(sent) == 1 and sent[0][1].startswith("About: k") and a.assessor.started == ["k"]
+
+
+def test_short_problems_in_a_row_do_not_put_the_mail_off(waiting):
+    a, sent, clock = waiting
+    for n in range(4):
+        a.mail("url")
+        clock[0] += 10
+        a.update({f"n{n}": {"level": "critical", "title": f"n{n}", "text": "x"}})
+    a.mail("url")
+    assert sent and clock[0] - 1e9 <= 40
+
+
+def test_a_problem_that_falls_and_rises_is_asked_about_again(waiting):
+    a, sent, clock = waiting
+    a.mail("url")
+    p = {"title": "nap: no new data", "text": "x"}
+    a.update({"k": {**p, "level": "warning"}})
+    assert "awaited" not in a.open["k"]
+    clock[0] += 3600
+    a.update({"k": {**p, "level": "critical"}})
+    a.mail("url")
+    assert sent == [] and a.assessor.started == ["k", "k"]
 
 
 def test_whatever_fails_in_the_assistant_the_mail_goes(waiting):
