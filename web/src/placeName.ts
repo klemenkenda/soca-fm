@@ -11,6 +11,16 @@ const GIVEN: Record<string, string> = {
   'Unnamed reservoir': 'reservoir',
   'Earth dam': 'dam',
 };
+/** Countries, and the one price zone that is a part of a country, have English names in the registry. */
+const COUNTRIES: Record<string, string> = {
+  Austria: 'at',
+  Croatia: 'hr',
+  'European Union': 'eu',
+  Hungary: 'hu',
+  Italy: 'it',
+  'Italy North': 'itNorth',
+  Slovenia: 'si',
+};
 const DAM_OF = 'Dam of ';
 const ROAD = /^(?:(Local road|Slip road|Motorway)|(Main road|Regional road|Slip road of) ([A-Z][A-Z0-9-]*)|([AH]\d+))(?: near (.+))?$/;
 const ROADS: Record<string, string> = {
@@ -59,6 +69,7 @@ export function placeName(name: string, t: TFunction): string {
   if (comma > 0 && Object.hasOwn(COVERS, name.slice(0, comma)))
     return t('entity.cover.at', { cover: t(`entity.cover.${COVERS[name.slice(0, comma)]!}`), place: name.slice(comma + 2) });
   if (Object.hasOwn(GIVEN, name)) return t(`entity.given.${GIVEN[name]!}`);
+  if (Object.hasOwn(COUNTRIES, name)) return t(`entity.countries.${COUNTRIES[name]!}`);
   if (name.startsWith(DAM_OF)) return t('entity.given.damOf', { name: placeName(name.slice(DAM_OF.length), t) });
   const [, plain, kind, code, sign, place] = ROAD.exec(name) ?? [];
   const word = plain ?? kind;

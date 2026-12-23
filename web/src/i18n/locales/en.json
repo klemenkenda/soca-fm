@@ -818,6 +818,15 @@
       "lakePivka": "Intermittent lake near Pivka",
       "gulf": "Sea, Gulf of Koper"
     },
+    "countries": {
+      "at": "Austria",
+      "hr": "Croatia",
+      "eu": "European Union",
+      "hu": "Hungary",
+      "it": "Italy",
+      "itNorth": "Italy North",
+      "si": "Slovenia"
+    },
     "given": {
       "lake": "Unnamed lake",
       "oxbow": "Unnamed oxbow",

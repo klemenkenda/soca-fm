@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Countries are named in the language of the page (code)
+
+- Austria, Croatia, Hungary, Italy, Italy North, Slovenia and the European Union had English names on the Slovenian page. The load of the neighbours (D-193) stands at them since today.
+- To deploy: pull, web build.
+
 ## 2026-12-23: Network charge: use moved less than the page said (D-191 corrected)
 
 - The page said that winter evenings, 17 to 20 h against 20 to 22 h, were about 3 % lower than the winter before the time blocks. It is 1.6 %: one evening with faulty values in the public load had made most of the difference. The other claims that rest on load were counted again and stand.
