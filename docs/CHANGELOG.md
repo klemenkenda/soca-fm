@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Credits below the list of dashboards (code)
+
+- The cards are too small to read a credit on: one paragraph below them names ARSO, GURS, DRSV and both notices of Copernicus, and leads to the page of licences. Kostanjevica's card has real values; the card of the situation is a drawing, as its photograph had map tiles without their credit.
+- To deploy: pull, `python scripts/web_deploy.py`. No API change, no migration.
+
 ## 2026-12-23: The river forecast with the rain of ARSO's stations, on trial and shown nowhere, D-173 (code)
 
 - A second net for the rivers, fitted on the rain that ARSO's stations measured in place of ERA5-Land's, runs beside the forecast in use as `river_mix_stations`. No page, no alert and no list of the API names it.

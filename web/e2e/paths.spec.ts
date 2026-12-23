@@ -411,7 +411,9 @@ test('the dashboards are cards with a picture, and one request brings them all',
   await expect(of('Rivers').locator('svg g')).toHaveCount(2);
   await expect(of('Vida').getByText('example', { exact: true })).toBeVisible(); // its values are invented
   await expect(of('Mura').getByText('example', { exact: true })).toHaveCount(0);
-  await expect(main.getByRole('link')).toHaveCount(35); // the board, the situation and the 33: none from the pictures
+  await expect(main.getByRole('link')).toHaveCount(36); // the board, the situation, the 33 and the licences: none from the pictures
+  await expect(main.getByText(/contains modified Copernicus Sentinel data/)).toBeVisible();
+  await expect(main.getByRole('link', { name: 'Data and licences' })).toHaveAttribute('href', '/licences');
   // however many there are and however far one scrolls, the page itself asks once
   await of('More 29').scrollIntoViewIfNeeded();
   await page.waitForLoadState('networkidle');
