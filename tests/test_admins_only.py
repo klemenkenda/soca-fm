@@ -152,7 +152,9 @@ def test_every_get_endpoint_keeps_it_from_all_but_a_logged_in_admin(app, hidden,
         if who in ("operator", "token"):
             assert client.get(f"{PREFIX}/ops/jobs/{NAME}/log").status_code == 404
         status[who] = client.get(f"{PREFIX}/status").json()
-    assert status["anonymous"]["feeds_hidden"] == 0  # not even that there is one more feed
+    assert (
+        status["nobody"]["feeds_hidden"] == status["operator"]["feeds_hidden"] == 0
+    )  # not even that there is one more feed
 
 
 def test_the_command_shows_first_and_then_deletes_all_of_it(db, tmp_path, monkeypatch):
