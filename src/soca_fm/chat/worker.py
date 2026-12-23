@@ -47,7 +47,7 @@ SAY = {
     "hazard": {
         "en": "I give no advice on safety and no forecasts. Follow the warnings of ARSO and Civil Protection; in danger "
               "call 112. These pages show the measurements and the open alerts.",
-        "sl": "Ne svetujem o varnosti in ne napovedujem. Upoštevajte opozorila ARSO in Civilne zaščite; v nevarnosti "
+        "sl": "O varnosti ne svetujem in ničesar ne napovedujem. Upoštevajte opozorila ARSO in Civilne zaščite; v nevarnosti "
               "pokličite 112. Na teh straneh so meritve in odprta opozorila.",
     },
     "only_reads": {
