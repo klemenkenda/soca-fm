@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Assistants can ask the API at /mcp, D-185 (code)
+
+- New: `https://<site>/mcp`, for Claude Code and other programs that speak the Model Context Protocol, with an API token. Nine tools that only read; each gives what the owner of the token may see. The page to make a token comes next.
+- The web site passes POST `/mcp` on to the API, and answers 404 under `/.well-known/` for what it does not know. Certificate challenges are served as before.
+- To deploy: pull; `uv pip install --python .venv\Scripts\python.exe -e ".[api,db,lake]"` (new: `mcp` 2.3.0 and what it brings; try it with `--dry-run` first); `jobs restart api`, then `jobs restart dashboard`. No migration, no web build. Without the package the API runs as before and its log says that `/mcp` is off.
+
 ## 2026-12-23: The road feeds of NAP are asked in one round again (code)
 
 - Each of the 15 feeds was due at its own second, so a quarter of an hour was written as about ten rounds. When one is due, those due within a minute are now asked with it (`Poller.slack`); a feed that failed waits its whole period. For `nap` only: every other poller, `arso_live` among them, asks at the same times as before.
