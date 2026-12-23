@@ -962,6 +962,27 @@ export function networkCharge(table: Record<string, Answer>) {
   table['GET /api/v1/network-charge'] = { body: { ...CHARGE, years: [year(2019, 1370), year(2026, 850)], attribution: [CREDIT] } };
 }
 
+/** A battery at the grid: invented sums near the real ones, and three invented days. */
+export function battery(table: Record<string, Answer>) {
+  const row = (code: string, value: number, low: number, high: number, estimate = true) => ({ code, value, unit: '', low, high, estimate, basis_en: `Basis of ${code}.`, basis_sl: `Osnova za ${code}.`, as_of: '2026-12-23' });
+  const one = (hours: number, grid: string, strategy: string) => {
+    const [free, best] = [grid === 'mv_free', strategy === 'max' ? 1.002 : 1];
+    const income = (free ? 59 : 53) * best * (hours === 1 ? 1.12 : hours === 4 ? 0.82 : 1);
+    const months = [5, 3, 9, 9, 10, 12, 9, 10, 13, 9, 5, 6].map((v, i) => ({ month: i + 1, income: (income * v) / 100 }));
+    return { hours, grid, strategy, bought: 47, sold: 47 + income, network_energy: free ? 0 : grid === 'lv_line' ? 8 : 6.5, network_power: free ? 0 : grid === 'lv_line' ? 6.5 : 5, charged_kwh: 490, cycles: 461, months, limits: free ? null : [0.15, 0.15, 0.4, 1, 1] };
+  };
+  const cases = [1, 2, 4].flatMap((h) => ['lv_line', 'lv', 'mv', 'mv_free'].flatMap((g) => ['published', 'max'].map((s) => one(h, g, s))));
+  const defaults = [row('size', 500, 250, 2000, false), row('battery_price', 174, 50, 600), row('connection', 16, 0, 200), row('subsidy', 0, 0, 100, false), row('lifetime', 15, 1, 25), row('maintenance', 2.5, 0, 10), row('fixed_costs', 1200, 0, 10000), row('fees', 11, 0, 50), row('capacity_loss', 2, 0, 10), row('future_income', 90, 70, 100)];
+  table['GET /api/v1/battery'] = {
+    body: { first_day: '2025-12-23', last_day: '2026-12-22', days: 364, missing: ['2026-03-04'], whole_year: true, computed_at: '2026-12-22T19:45:00Z', rules: '2024', rules_since: '2024-10-01', prices_of: 2026, battery: { round_trip: 0.88, cycles_a_day: 2, smallest_power: 0.15, smallest_kw: 8.6, fee: 11 }, cases, defaults, attribution: [CREDIT] },
+  };
+  const day = (date: string, income: number, dip: number) => ({
+    day: date, income, price: Array.from({ length: 24 }, (_, h) => Math.round(95 - dip * Math.exp(-((h - 13) ** 2) / 10) + 80 * Math.exp(-((h - 19.5) ** 2) / 4) + 25 * Math.exp(-((h - 8) ** 2) / 3))),
+    power: Array.from({ length: 24 }, (_, h) => ({ 3: -0.6, 4: -1, 5: -0.53, 7: 0.9, 8: 0.976, 12: -1, 13: -1, 14: -0.13, 19: 1, 20: 0.876 })[h] ?? 0),
+  });
+  table['GET /api/v1/battery/days'] = { body: { computed_at: '2026-12-22T19:45:00Z', days: [day('2026-06-20', 0.31, 110), day('2026-12-21', 0.14, 30), day('2026-12-22', 0.16, 35)], attribution: [CREDIT] } };
+}
+
 /** The burja, invented: three storms, and the course of whichever is asked for. */
 export function burja(table: Record<string, Answer>) {
   const storm = (start: string, hours: number, gust: number) => ({ start, end: new Date(Date.parse(start) + hours * 3_600_000).toISOString(), hours, readings: 12, gust, gust_at: new Date(Date.parse(start) + 3_600_000).toISOString() });
@@ -1140,6 +1161,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'power-grid') power(table);
   if (slug === 'sun-price') sunPrice(table);
   if (slug === 'network-charge') networkCharge(table);
+  if (slug === 'battery') battery(table);
   if (slug === 'kredarica') snow(table);
   if (slug === 'mura') mura(table);
   if (slug === 'new-sources') arrivals(table);

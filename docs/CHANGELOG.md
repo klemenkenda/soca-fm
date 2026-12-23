@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A battery at the grid: what it earns, and whether it pays itself back (code, D-200)
+
+- New dashboard `battery` (draft): the reader sets a battery with sliders and number fields, or types in a written quote. The result is always a range over 70 to 100 % of the income of the last 365 days, every estimate says so, and it is no financial advice. No seller is named.
+- One day of the battery beside a transformer station, by the hour; the income by month; what the calculation stands on and what it does not know. All parts answer for the same battery.
+- The money over the years is worked out in the browser. With the inputs of the prototype it gives the prototype's numbers (test).
+- New widget type `battery`. The browser test of the Mura no longer depends on how fast the computer is.
+- To deploy: the steps of the entry on the calculation (D-200, below), with the package and the restart of the supervisor; after `python scripts/web_deploy.py` sync the dashboard `battery`.
+
 ## 2026-12-23: Four archives are kept up to date, D-188 (code)
 
 - New jobs for the open parts of archives that stood still at 17 and 18 December: `eea_aq_recent` (Thursday 03:10), `gee_recent` (Friday 03:10), `cmems_recent` (Sunday 03:10), `eo_sites_recent` (the 3rd of a month, 13:00). They ask only for what changed or is new. How every archive is refreshed stands in D-135.
@@ -70,6 +78,15 @@ Times are local (CET) unless marked UTC.
 
 - The number of users was read from the wrong place, so the rule for areas of 2,000 users and more never applied and the box showed no number. 11 areas had a place they should not have (Lesce, Fram, Pijava Gorica, Šmarje Sap, Kostanjevica, Smlednik, Krmelj, Kamniška Bistrica - Godič, Kropa - Kamna Gorica, Osek - Vitovlje, Trebija - Todraž). The import now stops when no area has a number of users.
 - To deploy: pull, once `python -m soca_fm.infra water-places`, then `jobs restart api`. Expected of the 793 areas shown: 454 with a place, 339 without. No migration.
+
+## 2026-12-23: What a battery at the grid earns: calculation, job and API, D-200 (code)
+
+- New daily job `battery` (20:45): the plans of a battery for the last 365 days of day-ahead prices, for 1, 2 and 4 hours and four kinds of connection, by the rules of the network charge that hold today. `python -m soca_fm.battery`; `--force` also when nothing is new.
+- API: `GET /battery` (sums for each kWh, defaults with their basis) and `GET /battery/days` (the plan of each day). 404 until the job has run. The page follows.
+- The prices of the network charge for user groups 1 and 2 stand beside those of households.
+- New package `highspy` 1.16.1 (HiGHS, MIT, needs only numpy), in the extra `battery`. Only the job needs it. No advisories were found on 23 December 2026 (PyPI, OSV, GitHub).
+- New table `battery_result`, migration 0029.
+- To deploy: pull, `uv pip install --python .venv highspy==1.16.1`, `alembic upgrade head`, `jobs restart api`, restart the supervisor for the new job, then once `python -m soca_fm.battery` (about five minutes and 300 MB on a laptop; not from 19:35 to 20:15 nor beside `stale_means`), `python scripts/web_deploy.py` for the name of the job on the page of the system. Way back: revert; the table may stay.
 
 ## 2026-12-23: News say what they are about: an icon and a colour (code, D-190)
 

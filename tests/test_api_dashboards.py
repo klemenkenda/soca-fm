@@ -255,6 +255,7 @@ def _asks(widget, quantity):
         "basin": ["/basin/winters", "/basin/winter?year=2023"],
         "property_market": ["/property"],
         "sun_price": ["/sun-price/day?date=2026-05-01", "/sun-price/years", "/sun-price/sun"],
+        "battery": ["/battery", "/battery/days?hours=2&grid=lv"],
         "network_charge": ["/network-charge"],
         "river_bed": [
             "/series/days?"
@@ -271,6 +272,7 @@ def _asks(widget, quantity):
 
 def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, twin, people, monkeypatch):  # noqa: F811
     """Plan 16's check, over what the widgets of every public file ask for, as somebody who is not logged in."""
+    from soca_fm import battery
     from soca_fm.api import dashboards as files
     from soca_fm.infra import cerknica
 
@@ -321,6 +323,22 @@ def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, 
                 "INSERT INTO obs (series_id, ts, value) SELECT series_id, now() - interval '1 day', %s FROM s",
                 [f"arso:hydro:surface:7160:water_level_cm:{part}", opened, place, access, value],
             )
+        conn.execute(  # the battery: its answer is stored, and shown to whom the price it comes from is
+            "INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, 'public')",
+            [battery.PRICE, opened, place],
+        )
+        about = {
+            "first_day": "2026-01-01",
+            "last_day": "2026-12-31",
+            "days": 0,
+            "missing": [],
+            "whole_year": False,
+            "cases": [],
+        }
+        rules = {"rules": "2024", "rules_since": "2024-10-01", "prices_of": 2026}
+        assumed = {"round_trip": 0.88, "cycles_a_day": 2, "smallest_power": 0.15, "smallest_kw": 8.6, "fee": 11}
+        for part, stored in (("about", {**about, **rules, "battery": assumed}), ("days:lv:2", [])):
+            conn.execute("INSERT INTO battery_result (part, body) VALUES (%s, %s)", [part, json.dumps(stored)])
         for document in public.values():
             spec = document["spec"]
             for widget in spec["widgets"].values():

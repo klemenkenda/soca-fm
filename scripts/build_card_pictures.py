@@ -443,6 +443,30 @@ def network_charge():
 
 
 @picture
+def battery():
+    """Battery cabinets at dusk, their windows filled to different heights, under the lines of the grid."""
+    p = energy()
+
+    def cabinets(d):
+        for i, full in enumerate((9, 7, 4)):
+            x = 196 + i * 92
+            d.poly([(x, 112), (x + 82, 112), (x + 82, 306), (x, 306)], (214, 222, 230))
+            d.poly([(x + 70, 112), (x + 82, 112), (x + 82, 306), (x + 70, 306)], (166, 178, 192))
+            for y in (124, 132, 140):
+                d.line([(x + 10, y), (x + 62, y)], (128, 142, 158), 3)
+            d.poly([(x + 12, 154), (x + 60, 154), (x + 60, 294), (x + 12, 294)], (12, 24, 34))
+            for c in range(10):
+                y = 286 - c * 13.4
+                d.poly([(x + 17, y - 9), (x + 55, y - 9), (x + 55, y), (x + 17, y)], (66, 214, 164) if c < full else (28, 52, 60))
+        d.poly([(176, 306), (488, 306), (488, 318), (176, 318)], (92, 100, 112))
+
+    p.draw(lambda d: d.poly([(188, 118), (474, 118), (486, 322), (176, 322)], (0, 0, 0)), 10, 0.45)
+    p.draw(cabinets)
+    p.glow(330, 220, 150, (66, 214, 164), 0.22)
+    return p
+
+
+@picture
 def events():
     p = Paint(15)
     p.sky((52, 66, 100), (226, 150, 104), 220)

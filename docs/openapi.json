@@ -1684,6 +1684,457 @@
         "title": "BasinWinters",
         "type": "object"
       },
+      "Battery": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "battery": {
+            "$ref": "#/components/schemas/BatteryAssumed"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/BatteryCase"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "days": {
+            "description": "Days with all prices.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "defaults": {
+            "items": {
+              "$ref": "#/components/schemas/BatteryDefault"
+            },
+            "title": "Defaults",
+            "type": "array"
+          },
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "missing": {
+            "description": "Days in between without them; nothing is put in their place.",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "prices_of": {
+            "description": "The year whose prices of the network charge are used, for all the days.",
+            "title": "Prices Of",
+            "type": "integer"
+          },
+          "rules": {
+            "description": "Of the network charge, as in `/network-charge`; for all the days.",
+            "enum": [
+              "before",
+              "2024",
+              "2027"
+            ],
+            "title": "Rules",
+            "type": "string"
+          },
+          "rules_since": {
+            "format": "date",
+            "title": "Rules Since",
+            "type": "string"
+          },
+          "whole_year": {
+            "description": "False: too many days are missing, and there are no cases.",
+            "title": "Whole Year",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "first_day",
+          "last_day",
+          "days",
+          "missing",
+          "whole_year",
+          "computed_at",
+          "rules",
+          "rules_since",
+          "prices_of",
+          "battery",
+          "cases",
+          "defaults"
+        ],
+        "title": "Battery",
+        "type": "object"
+      },
+      "BatteryAssumed": {
+        "additionalProperties": false,
+        "properties": {
+          "cycles_a_day": {
+            "description": "At most.",
+            "title": "Cycles A Day",
+            "type": "number"
+          },
+          "fee": {
+            "description": "EUR/MWh bought that the plans reckon with.",
+            "title": "Fee",
+            "type": "number"
+          },
+          "round_trip": {
+            "description": "Share of the energy that comes out again.",
+            "title": "Round Trip",
+            "type": "number"
+          },
+          "smallest_kw": {
+            "description": "And never less than this. Smaller batteries do not scale.",
+            "title": "Smallest Kw",
+            "type": "number"
+          },
+          "smallest_power": {
+            "description": "Least agreed power in block 1, as a share of the connection above 43 kW.",
+            "title": "Smallest Power",
+            "type": "number"
+          }
+        },
+        "required": [
+          "round_trip",
+          "cycles_a_day",
+          "smallest_power",
+          "smallest_kw",
+          "fee"
+        ],
+        "title": "BatteryAssumed",
+        "type": "object"
+      },
+      "BatteryCase": {
+        "additionalProperties": false,
+        "properties": {
+          "bought": {
+            "title": "Bought",
+            "type": "number"
+          },
+          "charged_kwh": {
+            "title": "Charged Kwh",
+            "type": "number"
+          },
+          "cycles": {
+            "title": "Cycles",
+            "type": "number"
+          },
+          "grid": {
+            "description": "`lv_line`: on a low-voltage line (group 0); `lv`: directly at the low-voltage busbar of a transformer station (group 1); `mv`: on a medium-voltage line (group 2); `mv_free`: the same in the first three years without network charge.",
+            "enum": [
+              "lv_line",
+              "lv",
+              "mv",
+              "mv_free"
+            ],
+            "title": "Grid",
+            "type": "string"
+          },
+          "hours": {
+            "description": "In how many hours the battery is empty at full power: 1, 2 or 4.",
+            "title": "Hours",
+            "type": "integer"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Agreed power in blocks 1 to 5, as a share of the battery's power; null without a network charge.",
+            "title": "Limits"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/BatteryMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "network_energy": {
+            "description": "Network charge for the energy bought.",
+            "title": "Network Energy",
+            "type": "number"
+          },
+          "network_power": {
+            "description": "Network charge for the agreed power.",
+            "title": "Network Power",
+            "type": "number"
+          },
+          "sold": {
+            "title": "Sold",
+            "type": "number"
+          },
+          "strategy": {
+            "description": "`published`: a plan for each day after its prices are out, empty at midnight. `max`: all prices of the year known on its first day; nobody can reach it.",
+            "enum": [
+              "published",
+              "max"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hours",
+          "grid",
+          "strategy",
+          "bought",
+          "sold",
+          "network_energy",
+          "network_power",
+          "charged_kwh",
+          "cycles",
+          "months",
+          "limits"
+        ],
+        "title": "BatteryCase",
+        "type": "object"
+      },
+      "BatteryDay": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "income": {
+            "description": "Sold less bought, EUR for a kWh of battery.",
+            "title": "Income",
+            "type": "number"
+          },
+          "power": {
+            "description": "Share of the battery's power: above zero it sells, below it buys.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Power",
+            "type": "array"
+          },
+          "price": {
+            "description": "EUR/MWh in the hours 0 to 23 by the clock in Slovenia.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Price",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day",
+          "income",
+          "price",
+          "power"
+        ],
+        "title": "BatteryDay",
+        "type": "object"
+      },
+      "BatteryDays": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/BatteryDay"
+            },
+            "title": "Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "computed_at",
+          "days"
+        ],
+        "title": "BatteryDays",
+        "type": "object"
+      },
+      "BatteryDefault": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "basis_en": {
+            "title": "Basis En",
+            "type": "string"
+          },
+          "basis_sl": {
+            "title": "Basis Sl",
+            "type": "string"
+          },
+          "code": {
+            "description": "Fixed.",
+            "examples": [
+              "battery_price"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "estimate": {
+            "description": "An estimate, not taken from a rule or a price list.",
+            "title": "Estimate",
+            "type": "boolean"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "value",
+          "unit",
+          "low",
+          "high",
+          "estimate",
+          "basis_en",
+          "basis_sl",
+          "as_of"
+        ],
+        "title": "BatteryDefault",
+        "type": "object"
+      },
+      "BatteryMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "income": {
+            "description": "Sold less bought.",
+            "title": "Income",
+            "type": "number"
+          },
+          "month": {
+            "description": "A month begun in one year and ended in the next is one.",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Month",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "income"
+        ],
+        "title": "BatteryMonth",
+        "type": "object"
+      },
+      "BatteryWidget": {
+        "additionalProperties": false,
+        "description": "What a battery at the grid earns: a calculator, one day of it, the income by month, or what it stands on.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "battery",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "money",
+            "enum": [
+              "money",
+              "day",
+              "months",
+              "basis"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "BatteryWidget",
+        "type": "object"
+      },
       "BufferFootprint": {
         "additionalProperties": false,
         "description": "Everything within a distance of an entity, at most 2000 km2.",
@@ -3064,6 +3515,7 @@
                     "alert_list": "#/components/schemas/AlertListWidget",
                     "bar": "#/components/schemas/BarWidget",
                     "basin": "#/components/schemas/BasinWidget",
+                    "battery": "#/components/schemas/BatteryWidget",
                     "buoy": "#/components/schemas/BuoyWidget",
                     "burja": "#/components/schemas/BurjaWidget",
                     "exposure_buildings": "#/components/schemas/ExposureBuildingsWidget",
@@ -3170,6 +3622,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/NetworkChargeWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BatteryWidget"
                   },
                   {
                     "$ref": "#/components/schemas/SourceArrivalsWidget"
@@ -22535,6 +22990,147 @@
         "summary": "Temperature inversions and dust in Ljubljana",
         "tags": [
           "basin"
+        ]
+      }
+    },
+    "/api/v1/battery": {
+      "get": {
+        "description": "The last 365 days of prices, by the rules of the network charge that hold today. Not financial advice.",
+        "operationId": "earnings_api_v1_battery_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Battery"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What a battery earns in a year, for each kWh of it",
+        "tags": [
+          "battery"
+        ]
+      }
+    },
+    "/api/v1/battery/days": {
+      "get": {
+        "description": "Of the plans made after the prices are out. An hour that the day does not have is null.",
+        "operationId": "days_api_v1_battery_days_get",
+        "parameters": [
+          {
+            "description": "In how many hours the battery is empty.",
+            "in": "query",
+            "name": "hours",
+            "required": false,
+            "schema": {
+              "default": "2",
+              "description": "In how many hours the battery is empty.",
+              "enum": [
+                "1",
+                "2",
+                "4"
+              ],
+              "title": "Hours",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As in `/battery`.",
+            "in": "query",
+            "name": "grid",
+            "required": false,
+            "schema": {
+              "default": "lv",
+              "description": "As in `/battery`.",
+              "enum": [
+                "lv_line",
+                "lv",
+                "mv",
+                "mv_free"
+              ],
+              "title": "Grid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatteryDays"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The plan of every day, by the hour",
+        "tags": [
+          "battery"
         ]
       }
     },

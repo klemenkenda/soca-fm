@@ -104,6 +104,14 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "gridBattery": {
+    "view": {
+      "money": "What it brings",
+      "day": "A day of the battery",
+      "months": "Income by month",
+      "basis": "How it is worked out"
+    }
+  },
   "networkCharge": {
     "view": {
       "clock": "The clock of the network charge",
@@ -2172,6 +2180,7 @@
       "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
       "power_grid": "Electricity on the grid",
+      "battery": "A battery at the grid",
       "network_charge": "Time blocks of the network charge",
       "sun_price": "Sun, water and price",
       "basin": "Ljubljana under an inversion",
@@ -2330,6 +2339,7 @@
       "registry": "Register of series and stations",
       "events": "Counting events",
       "cerknica": "Lake Cerknica",
+      "battery": "Battery at the grid",
       "scenarios": "What-if scenarios",
       "rules": "Rules",
       "forecast": "Computing forecasts",
@@ -2353,6 +2363,7 @@
       "registry": "Keeps the list of series, stations and sources in line with what is collected.",
       "events": "Counts events per day and municipality, as series.",
       "cerknica": "Calculates the area of the lake from the level of its gauge, every half hour.",
+      "battery": "Works out every evening what a battery at the grid earns with the day-ahead price.",
       "scenarios": "Computes the scenarios somebody asked for: what lies inside a flood zone or a drawn area.",
       "rules": "Compare every new value with thresholds and with what is usual, and open or close alerts.",
       "forecast": "Computes the forecasts and compares older ones with what was then measured.",
@@ -2384,6 +2395,7 @@
       "registry": "Update of the register",
       "event_counts": "Daily counts",
       "cerknica": "Lake Cerknica",
+      "battery": "Battery at the grid",
       "scenarios": "Computing scenarios",
       "rules": "Checking the thresholds",
       "notify": "Sending messages",

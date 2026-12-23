@@ -737,6 +737,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/battery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a battery earns in a year, for each kWh of it
+         * @description The last 365 days of prices, by the rules of the network charge that hold today. Not financial advice.
+         */
+        get: operations["earnings_api_v1_battery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/battery/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plan of every day, by the hour
+         * @description Of the plans made after the prices are out. An hour that the day does not have is null.
+         */
+        get: operations["days_api_v1_battery_days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/burja/storm": {
         parameters: {
             query?: never;
@@ -3192,6 +3232,244 @@ export interface components {
              */
             winters: components["schemas"]["BasinDays"][];
         };
+        /** Battery */
+        Battery: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            battery: components["schemas"]["BatteryAssumed"];
+            /** Cases */
+            cases: components["schemas"]["BatteryCase"][];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /**
+             * Days
+             * @description Days with all prices.
+             */
+            days: number;
+            /** Defaults */
+            defaults: components["schemas"]["BatteryDefault"][];
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /**
+             * Missing
+             * @description Days in between without them; nothing is put in their place.
+             */
+            missing: string[];
+            /**
+             * Prices Of
+             * @description The year whose prices of the network charge are used, for all the days.
+             */
+            prices_of: number;
+            /**
+             * Rules
+             * @description Of the network charge, as in `/network-charge`; for all the days.
+             * @enum {string}
+             */
+            rules: "before" | "2024" | "2027";
+            /**
+             * Rules Since
+             * Format: date
+             */
+            rules_since: string;
+            /**
+             * Whole Year
+             * @description False: too many days are missing, and there are no cases.
+             */
+            whole_year: boolean;
+        };
+        /** BatteryAssumed */
+        BatteryAssumed: {
+            /**
+             * Cycles A Day
+             * @description At most.
+             */
+            cycles_a_day: number;
+            /**
+             * Fee
+             * @description EUR/MWh bought that the plans reckon with.
+             */
+            fee: number;
+            /**
+             * Round Trip
+             * @description Share of the energy that comes out again.
+             */
+            round_trip: number;
+            /**
+             * Smallest Kw
+             * @description And never less than this. Smaller batteries do not scale.
+             */
+            smallest_kw: number;
+            /**
+             * Smallest Power
+             * @description Least agreed power in block 1, as a share of the connection above 43 kW.
+             */
+            smallest_power: number;
+        };
+        /** BatteryCase */
+        BatteryCase: {
+            /** Bought */
+            bought: number;
+            /** Charged Kwh */
+            charged_kwh: number;
+            /** Cycles */
+            cycles: number;
+            /**
+             * Grid
+             * @description `lv_line`: on a low-voltage line (group 0); `lv`: directly at the low-voltage busbar of a transformer station (group 1); `mv`: on a medium-voltage line (group 2); `mv_free`: the same in the first three years without network charge.
+             * @enum {string}
+             */
+            grid: "lv_line" | "lv" | "mv" | "mv_free";
+            /**
+             * Hours
+             * @description In how many hours the battery is empty at full power: 1, 2 or 4.
+             */
+            hours: number;
+            /**
+             * Limits
+             * @description Agreed power in blocks 1 to 5, as a share of the battery's power; null without a network charge.
+             */
+            limits: number[] | null;
+            /** Months */
+            months: components["schemas"]["BatteryMonth"][];
+            /**
+             * Network Energy
+             * @description Network charge for the energy bought.
+             */
+            network_energy: number;
+            /**
+             * Network Power
+             * @description Network charge for the agreed power.
+             */
+            network_power: number;
+            /** Sold */
+            sold: number;
+            /**
+             * Strategy
+             * @description `published`: a plan for each day after its prices are out, empty at midnight. `max`: all prices of the year known on its first day; nobody can reach it.
+             * @enum {string}
+             */
+            strategy: "published" | "max";
+        };
+        /** BatteryDay */
+        BatteryDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Income
+             * @description Sold less bought, EUR for a kWh of battery.
+             */
+            income: number;
+            /**
+             * Power
+             * @description Share of the battery's power: above zero it sells, below it buys.
+             */
+            power: (number | null)[];
+            /**
+             * Price
+             * @description EUR/MWh in the hours 0 to 23 by the clock in Slovenia.
+             */
+            price: (number | null)[];
+        };
+        /** BatteryDays */
+        BatteryDays: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /** Days */
+            days: components["schemas"]["BatteryDay"][];
+        };
+        /** BatteryDefault */
+        BatteryDefault: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Basis En */
+            basis_en: string;
+            /** Basis Sl */
+            basis_sl: string;
+            /**
+             * Code
+             * @description Fixed.
+             * @example battery_price
+             */
+            code: string;
+            /**
+             * Estimate
+             * @description An estimate, not taken from a rule or a price list.
+             */
+            estimate: boolean;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
+        };
+        /** BatteryMonth */
+        BatteryMonth: {
+            /**
+             * Income
+             * @description Sold less bought.
+             */
+            income: number;
+            /**
+             * Month
+             * @description A month begun in one year and ended in the next is one.
+             */
+            month: number;
+        };
+        /**
+         * BatteryWidget
+         * @description What a battery at the grid earns: a calculator, one day of it, the income by month, or what it stands on.
+         */
+        BatteryWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "battery";
+            /**
+             * View
+             * @default money
+             * @enum {string}
+             */
+            view: "money" | "day" | "months" | "basis";
+        };
         /**
          * BufferFootprint
          * @description Everything within a distance of an entity, at most 2000 km2.
@@ -3787,7 +4065,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["BasinWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["NetworkChargeWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["BasinWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["NetworkChargeWidget"] | components["schemas"]["BatteryWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -12824,6 +13102,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BasinWinters"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    earnings_api_v1_battery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Battery"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    days_api_v1_battery_days_get: {
+        parameters: {
+            query?: {
+                /** @description In how many hours the battery is empty. */
+                hours?: "1" | "2" | "4";
+                /** @description As in `/battery`. */
+                grid?: "lv_line" | "lv" | "mv" | "mv_free";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatteryDays"];
                 };
             };
             /** @description An argument cannot be used. */

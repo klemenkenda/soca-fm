@@ -56,6 +56,7 @@ from .auth import (
     UserList,
 )
 from .basin import BasinWinter, BasinWinters
+from .battery import Battery, BatteryDays
 from .burja import BurjaCourse, BurjaStorms
 from .chart import SeriesChart
 from .common import (
@@ -202,6 +203,8 @@ __all__ = [
     "AuditPage",
     "BasinWinter",
     "BasinWinters",
+    "Battery",
+    "BatteryDays",
     "BurjaCourse",
     "BurjaStorms",
     "Catalogue",
