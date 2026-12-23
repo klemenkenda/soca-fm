@@ -59,6 +59,8 @@
       },
       "ahead": {
         "type": "timeseries",
+        "title_en": "The Krka at Podbočje: the last days and the forecast",
+        "title_sl": "Krka v Podbočju: zadnji dnevi in napoved",
         "series_key": "arso:hydro:surface:7160:water_level_cm:live"
       },
       "note": {
