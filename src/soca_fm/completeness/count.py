@@ -526,11 +526,12 @@ class Guard:
     busy: Callable[[], str | None] = lambda: None
     pulled: threading.Event = field(default_factory=threading.Event)
     why: str = "all done"
+    given_up: list[str] = field(default_factory=list)  # what the brake itself cancelled: no failure
 
     def stop(self) -> bool:
         if self.pulled.is_set():
             self.why = "the API got slow"
-        elif time.monotonic() > self.until:
+        elif time.monotonic() >= self.until:
             self.why = "time is up"
         elif other := self.busy():
             self.why = f"{other} is running"
@@ -540,7 +541,7 @@ class Guard:
 
 
 @contextlib.contextmanager
-def _source(conn: Conn, name: str, failed: list[str], limit: str) -> Iterator[None]:
+def _source(conn: Conn, name: str, failed: list[str], limit: str, guard: Guard) -> Iterator[None]:
     """One source, or a part of it, in a transaction of its own; a fault in one does not stop the others."""
     t0 = time.monotonic()
     try:
@@ -556,6 +557,8 @@ def _source(conn: Conn, name: str, failed: list[str], limit: str) -> Iterator[No
             raise
         log.error("%s: %s", name, str(e).split("\n")[0])
         failed.append(name)
+        if guard.pulled.is_set() and isinstance(e, psycopg.errors.QueryCanceled):
+            guard.given_up.append(name)
     else:
         log.info("%s: %.1f s", name, time.monotonic() - t0)
 
@@ -580,13 +583,14 @@ def run(
                 continue
             if guard.stop():
                 break
-            with _source(conn, name, failed, LIMIT[what]):
+            with _source(conn, name, failed, LIMIT[what], guard):
                 counted += count_days(conn, name, own, span, now, learn=what == "night", every_s=every.get(name, 0))
     if what == "night":
         for table in ("completeness", "completeness_gap"):
             conn.execute(f"DELETE FROM {table} WHERE unit = 'day' AND start < %s", [dt.date.fromordinal(today - KEEP)])
     if what != "hour" and not guard.stop():
         done = _history(conn, of, now, minutes, failed, guard)
+    failed = [f for f in failed if f not in guard.given_up]
     return {"what": what, "series": counted, "history": done, "failed": failed, "why": guard.why}
 
 
@@ -626,13 +630,13 @@ def _history(
         )
         t0, bad = time.monotonic(), len(failed)
         while (some := part_of(own, after, until)) and time.monotonic() - t0 < SLICE * 60 and not guard.stop():
-            with _source(conn, f"{name}, history, {len(some)} series", failed, LIMIT["history"]):
+            with _source(conn, f"{name}, history, {len(some)} series", failed, LIMIT["history"], guard):
                 count_part(conn, some, until)
             if len(failed) > bad:
                 break
             after = _key(some[-1])
         if not some:
-            with _source(conn, f"{name}, history done", failed, LIMIT["history"]):
+            with _source(conn, f"{name}, history done", failed, LIMIT["history"], guard):
                 finish(conn, sid, until, now)
                 done += 1
     return done
@@ -669,7 +673,7 @@ def main(argv: list[str] | None = None) -> int:
                 conn.execute("SELECT set_config('application_name', 'soca_fm', false)")
                 conn.autocommit = False
     log.info("%s in %.0f s", result, time.monotonic() - t0)
-    return 1 if result["failed"] and result["why"] == "all done" else 0
+    return 1 if result["failed"] else 0
 
 
 __all__ = ["Guard", "Series", "cadence", "count_days", "count_part", "run", "series_of"]

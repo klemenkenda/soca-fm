@@ -377,6 +377,23 @@ def test_it_gives_way(db, store, monkeypatch):
     assert count.main(["hour"]) == 0
 
 
+def test_a_failure_is_told_also_when_time_is_up_but_not_what_the_brake_cancelled(db, store, monkeypatch):
+    store("vzorec", "vzorec:a", days=range(1, 40))
+    monkeypatch.setitem(count.LIMIT, "night", "50ms")
+    monkeypatch.setattr(count, "count_days", lambda conn, *a, **k: conn.execute("SELECT pg_sleep(5)"))
+    out = count.run(db, "night", NOW, minutes=0)
+    assert (out["failed"], out["why"]) == (["vzorec"], "time is up")
+
+    def cancelled(conn, *a, **k):
+        guard.pulled.set()
+        conn.execute("SELECT pg_sleep(5)")
+
+    guard = count.Guard()
+    monkeypatch.setattr(count, "count_days", cancelled)
+    out = count.run(db, "night", NOW, guard=guard)
+    assert (out["failed"], out["why"]) == ([], "the API got slow")
+
+
 def test_rows_that_are_not_made_any_more_go(db, store):
     """A series that became restricted must leave the public rows at the next count."""
     sid = store("vzorec", "vzorec:a", days=range(1, 40))
