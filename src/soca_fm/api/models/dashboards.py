@@ -203,6 +203,13 @@ class PowerGridWidget(Widget):
     view: Literal["day", "archive"] = "day"
 
 
+class SunPriceWidget(Widget):
+    """Sun, water and the price of electricity: a day by the hour, or one of the pictures that go with it."""
+
+    type: Literal["sun_price"]
+    view: Literal["day", "price", "evening", "imports"] = "day"
+
+
 class SourceArrivalsWidget(Widget):
     """The sources of data in the order they came: a line of time to zoom and play, or the table that goes with it."""
 
@@ -242,6 +249,7 @@ AnyWidget = Annotated[
     | RadiationWidget
     | BurjaWidget
     | PowerGridWidget
+    | SunPriceWidget
     | SourceArrivalsWidget
     | TextWidget,
     Field(discriminator="type"),

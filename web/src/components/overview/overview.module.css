@@ -81,7 +81,9 @@
 .severity[data-level='4'] { color: var(--rose); background: color-mix(in srgb, var(--rose) 12%, transparent); }
 .quiet { margin: 0; color: var(--muted); font-size: 13.5px; }
 
-.activity { position: relative; overflow-x: auto; }
+/* the hover stands outside what scrolls, which would cut it off above the first rows */
+.activity { position: relative; }
+.scroll { overflow-x: auto; }
 .activity svg { display: block; }
 .activity rect[data-hot] { stroke: var(--fg); stroke-width: 1.2; }
 .track { fill: var(--panel-2); }

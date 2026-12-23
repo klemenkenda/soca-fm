@@ -166,6 +166,7 @@ from .scenarios import (
     ScenarioSummary,
     ScenarioTotal,
 )
+from .sun_price import SunPriceDay, SunPriceSun, SunPriceYears
 
 __all__ = [
     "Acknowledgement",
@@ -331,6 +332,9 @@ __all__ = [
     "StatusFeed",
     "StatusPart",
     "StatusSource",
+    "SunPriceDay",
+    "SunPriceSun",
+    "SunPriceYears",
     "Token",
     "TokenCreated",
     "TokenList",

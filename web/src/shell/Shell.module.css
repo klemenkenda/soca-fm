@@ -79,6 +79,11 @@
   margin: 0; padding: 10px 40px; font-size: 14px; color: var(--fg);
   background: var(--warn-wash); border-bottom: 1px solid var(--line);
 }
+.waiting {
+  position: fixed; z-index: 30; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px);
+  margin: 0; padding: 10px 16px; font-size: 13.5px; color: var(--fg); background: var(--panel-solid);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-s); box-shadow: var(--shadow-pop);
+}
 .content { flex: 1; width: 100%; max-width: 1480px; padding: 36px 44px 64px; }
 
 /* the menu minimized to its icons */

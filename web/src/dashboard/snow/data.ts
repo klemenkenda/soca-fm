@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { api, unwrap, type Schemas } from '../../api/client';
+import { retryRefused } from '../../api/refused';
 import { choice, DAY, Days, slotOf } from '../through/days';
 
 export type Record3 = Schemas['SeriesDays'];
@@ -28,7 +29,7 @@ export function useSilentSince(now: number): string | null {
     queryKey: ['snow-live'],
     queryFn: () => unwrap(api.GET('/api/v1/series/by-key', { params: { query: { key: LIVE } } })),
     staleTime: 600_000,
-    retry: false,
+    retry: retryRefused,
   });
   const ts = live.data?.latest?.ts;
   return ts && now - Date.parse(ts) > DAY ? ts : null;

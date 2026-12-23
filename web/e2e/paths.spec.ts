@@ -19,6 +19,7 @@ import {
   power,
   scenarios,
   serveApi,
+  sunPrice,
   radiation,
   refusedOn,
 } from './api';
@@ -739,6 +740,45 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await day.getByRole('button', { name: 'Pause' }).click();
   });
 
+test('sun, water and price: the day plays, and what is not known yet is not on the page', async ({ page }) => {
+  const table = fromFile(board(answers(ANALYST)), 'sun-price');
+  const api = await serveApi(page, table);
+  await page.goto('/dashboards/sun-price');
+  const parts = page.locator('section[data-type="sun_price"]');
+  const day = parts.first();
+  const card = day.locator('section[aria-live]');
+  const slider = day.getByRole('slider', { name: 'Time of the day' });
+  await expect(card.getByRole('heading')).toHaveText('13:00'); // it opens about noon
+  await expect(day.locator('figcaption')).toContainText('-120');
+  await expect(day.locator('figcaption')).toContainText('Below zero');
+  await expect(card).toContainText('Export 695 MW');
+  await slider.focus();
+  await slider.press('Home');
+  await expect(card.getByRole('heading')).toHaveText('00:00');
+  await expect(card).toContainText('Import 200 MW');
+  await day.getByRole('button', { name: 'Play' }).click();
+  await expect.poll(() => slider.getAttribute('aria-valuenow')).not.toBe('0');
+  await day.getByRole('button', { name: 'Pause' }).click();
+  const stopped = await slider.getAttribute('aria-valuenow');
+  await page.waitForTimeout(400);
+  await expect(slider).toHaveAttribute('aria-valuenow', stopped!);
+  await day.getByRole('button', { name: '5 June 2026' }).click();
+  await expect.poll(() => api.made.some((r) => r.url().endsWith('/sun-price/day?date=2026-06-05'))).toBe(true);
+  // the years: the newest first, and any other by the slider
+  await parts.nth(1).scrollIntoViewIfNeeded();
+  await expect(parts.nth(1)).toContainText('In the summer of 2026 the price at 13:00 was 30 %');
+  await parts.nth(1).getByRole('slider').press('Home');
+  await expect(parts.nth(1)).toContainText('In the summer of 2018 the price at 13:00 was 90 %');
+  await parts.nth(3).scrollIntoViewIfNeeded();
+  await expect(parts.nth(3).getByRole('img')).toHaveCount(1); // the prices of the neighbours are not in the store
+  await expect(parts.nth(3)).not.toContainText('neighbouring');
+  sunPrice(table, true);
+  await page.reload();
+  await parts.nth(3).scrollIntoViewIfNeeded();
+  await expect(parts.nth(3).getByRole('img')).toHaveCount(2);
+  await expect(parts.nth(3)).toContainText('Italy North');
+});
+
 test('the electricity of today opens at its newest value', async ({ page }) => {
   const table = fromFile(board(answers(ANALYST)), 'power-grid');
   const day = table['GET /api/v1/power-grid/day']!.body as { date: string; today: string };
@@ -853,7 +893,7 @@ test('what homes were sold for: a municipality, an amount, a year, and never a p
   await expect(map).toContainText('differ from those GURS published');
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'power-grid', 'kostanjevica', 'property'])
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'power-grid', 'kostanjevica', 'property', 'sun-price'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
@@ -1682,6 +1722,30 @@ test('power cuts are on the map without being asked for: full now, an outline wh
   await expect(marks).toHaveCount(0);
 });
 
+test('Slovenia now, when the API refuses for a while: says so, asks again as told and is whole in the end', async ({ page }) => {
+  await serveApi(page, answers(OPERATOR));
+  const asked: string[] = [];
+  let refused = 0;
+  await page.route(/\/api\/v1\//, (route) => {
+    const url = new URL(route.request().url());
+    asked.push(url.pathname + url.search);
+    if (!/events\/summary|map\/base|quantities/.test(url.pathname) || refused >= 3) return route.fallback();
+    refused += 1;
+    return route.fulfill({ status: 429, headers: { 'Retry-After': '1' }, json: { type: 'about:blank', title: 'Too Many Requests', status: 429 } });
+  });
+  await page.goto('/');
+  const waiting = page.getByText('Too many requests at once.');
+  await expect(waiting).toBeVisible();
+  const week = page.getByRole('region', { name: 'Important events by hour, last 7 days' });
+  await expect(week.getByText('Loading …')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Map' }).locator('svg[role=img] path').first()).toBeAttached();
+  await expect(waiting).toHaveCount(0);
+  await expect(page.getByText('The data could not be loaded.')).toHaveCount(0);
+  // nothing is asked before the beginning of the week is known, and what has the same limit goes together
+  const graded = asked.filter((u) => /events\?.*type=(congestion|grid_outage|earthquake)&(type=|start=)/.test(u) && !u.includes('intervention'));
+  expect(new Set(graded).size).toBe(2);
+});
+
 test('Slovenia now on a busy evening: the column stays as short as the map beside it and the page as wide as the screen', async ({ page }) => {
   const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
   let id = 100;
@@ -1724,7 +1788,11 @@ test('Slovenia now on a busy evening: the column stays as short as the map besid
     // the week by hour has the weak earthquake too, in the colour of its magnitude
     const week = page.getByRole('region', { name: 'Important events by hour, last 7 days' });
     await expect(week.locator('svg text', { hasText: /^Earthquake$/ })).toHaveCount(1);
-    await expect(week.locator('svg rect[fill="var(--quake-2)"]')).toHaveCount(1);
+    const weak = week.locator('svg rect[fill="var(--quake-2)"]');
+    await expect(weak).toHaveCount(1);
+    await weak.hover();
+    await expect(week.getByRole('status')).toBeInViewport({ ratio: 1 }); // whole, though there is one row above which it stands
+    await page.mouse.move(0, 0);
     const seen = await page.evaluate(() => {
       const day = document.getElementById('day-title')!.closest('section')!;
       const column = day.parentElement!;

@@ -10,12 +10,15 @@ export type Problem = Schemas['Problem'];
 export class ApiError extends Error {
   readonly status: number;
   readonly problem: Problem | undefined;
+  /** Seconds after which the API may be asked again, when it said so. */
+  readonly wait: number | undefined;
 
-  constructor(status: number, problem?: Problem) {
+  constructor(status: number, problem?: Problem, wait?: number) {
     super(problem?.detail ?? problem?.title ?? `HTTP ${status}`);
     this.name = 'ApiError';
     this.status = status;
     this.problem = problem;
+    this.wait = wait;
   }
 }
 
@@ -50,7 +53,7 @@ export async function unwrap<T>(
   const { data, error, response } = await call;
   if (!response.ok || data === undefined) {
     const problem = error && typeof error === 'object' ? (error as Problem) : undefined;
-    throw new ApiError(response.status, problem);
+    throw new ApiError(response.status, problem, Number(response.headers.get('Retry-After')) || undefined);
   }
   return data;
 }
