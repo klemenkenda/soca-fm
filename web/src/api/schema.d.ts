@@ -1994,6 +1994,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ops/missing-at/{entity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is missing at one place in the last 31 days
+         * @description The series of a place with something missing, by day, the worst first.
+         */
+        get: operations["missing_at_api_v1_ops_missing_at__entity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/missing-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is missing in the last 24 hours
+         * @description By source and hour. An hour is judged by the same hour of the seven days before, once the usual delay of the
+         *     feed has passed. Counted each hour.
+         */
+        get: operations["missing_hours_api_v1_ops_missing_hours_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/missing-hours/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is missing of one source in the last 24 hours, by place
+         * @description The places with something missing, the worst first, at most 200, by hour.
+         */
+        get: operations["missing_hours_of_api_v1_ops_missing_hours__source__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ops/missing/{source}": {
         parameters: {
             query?: never;
@@ -8456,6 +8517,26 @@ export interface components {
             unit: "day" | "week" | "month" | "year";
         };
         /**
+         * OpsMissingAt
+         * @description The last 31 days at one place.
+         */
+        OpsMissingAt: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Judged
+             * @description Its series that are counted at all; 0: nothing can be said.
+             */
+            judged: number;
+            /**
+             * Series
+             * @description Those with something missing, the worst first.
+             */
+            series: components["schemas"]["OpsMissingSeries"][];
+            /** Starts */
+            starts: string[];
+        };
+        /**
          * OpsMissingCell
          * @description What came of what was due in a day, week, month or year. Counts, never values.
          */
@@ -8514,6 +8595,8 @@ export interface components {
              * @description Days (months) in the cell in which nothing at all came.
              */
             whole: number;
+            /** @description Of a day with a gap; null also for longer cells. */
+            why?: components["schemas"]["OpsMissingWhy"] | null;
         };
         /** OpsMissingDetail */
         OpsMissingDetail: {
@@ -8562,6 +8645,117 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** OpsMissingHour */
+        OpsMissingHour: {
+            /** Came */
+            came: number;
+            /** Due */
+            due: number;
+            /** Missing */
+            missing: number;
+            /** Series */
+            series: number;
+            /**
+             * Short
+             * @description Series with something missing.
+             */
+            short: number;
+            /**
+             * Silent
+             * @description Series of which nothing came.
+             */
+            silent: number;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
+        /** OpsMissingHourPart */
+        OpsMissingHourPart: {
+            /** Came */
+            came: number;
+            /** Due */
+            due: number;
+            /** Missing */
+            missing: number;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
+        /**
+         * OpsMissingHours
+         * @description The last 24 hours. A feed that usually comes a day later or more is not here: only its days can be judged.
+         */
+        OpsMissingHours: {
+            /** Rows */
+            rows: components["schemas"]["OpsMissingHoursRow"][];
+            /** Starts */
+            starts: string[];
+        };
+        /** OpsMissingHoursOf */
+        OpsMissingHoursOf: {
+            /** Feed */
+            feed: string;
+            /** N Places */
+            n_places: number;
+            /**
+             * Places
+             * @description The worst first, at most 200.
+             */
+            places: components["schemas"]["OpsMissingHoursPlace"][];
+            /** Source */
+            source: string;
+            /** Starts */
+            starts: string[];
+            /**
+             * Waiting
+             * @description Hours that are not due yet.
+             */
+            waiting: string[];
+        };
+        /** OpsMissingHoursPlace */
+        OpsMissingHoursPlace: {
+            /**
+             * Cells
+             * @description Only those with something missing.
+             */
+            cells: components["schemas"]["OpsMissingHourPart"][];
+            /** Missing */
+            missing: number;
+            /** Name */
+            name: string;
+            /**
+             * Place
+             * @description The entity; null: a series without one.
+             */
+            place?: number | null;
+            /**
+             * Series
+             * @description Its series with something missing.
+             */
+            series: number;
+        };
+        /** OpsMissingHoursRow */
+        OpsMissingHoursRow: {
+            /**
+             * Cells
+             * @description `due` 0: the usual delay of the feed has not passed yet.
+             */
+            cells: components["schemas"]["OpsMissingHour"][];
+            /** Complete */
+            complete: boolean;
+            /** Due */
+            due: number;
+            /** Feed */
+            feed: string;
+            /** Missing */
+            missing: number;
+            /** Source */
+            source: string;
+        };
         /** OpsMissingPart */
         OpsMissingPart: {
             /** Came */
@@ -8580,6 +8774,7 @@ export interface components {
              * @description Days (months) in the cell in which a series of it brought nothing.
              */
             whole: number;
+            why?: components["schemas"]["OpsMissingWhy"] | null;
         };
         /** OpsMissingPlace */
         OpsMissingPlace: {
@@ -8653,6 +8848,39 @@ export interface components {
             source: string;
             /** Title */
             title: string;
+        };
+        /** OpsMissingSeries */
+        OpsMissingSeries: {
+            /**
+             * Cells
+             * @description Only the days with something missing.
+             */
+            cells: components["schemas"]["OpsMissingPart"][];
+            /** Key */
+            key: string;
+            /** Series Id */
+            series_id: number;
+            /**
+             * Waiting
+             * @description Days on which nothing of its feed was due yet or could be told.
+             */
+            waiting: string[];
+        };
+        /**
+         * OpsMissingWhy
+         * @description Why most of the missing values of a day are missing, as far as our own records prove it.
+         */
+        OpsMissingWhy: {
+            /**
+             * Code
+             * @description `not_loaded`: they are in our files but not in the database. `not_run`: our download ran `n` of `of` times. `failed`: `n` of its `of` runs failed. `not_given`: it ran as planned and they were not in what it got. `not_in_files`: they are not in our files, and how the download ran is not recorded. `unreadable`: a file we received could not be loaded, and they may be in it. `not_asked`: nothing is missing, as this archive has not been asked for the time of the cell yet.
+             * @enum {string}
+             */
+            code: "not_loaded" | "not_run" | "failed" | "not_given" | "not_in_files" | "not_asked" | "unreadable" | "unknown";
+            /** N */
+            n?: number | null;
+            /** Of */
+            of?: number | null;
         };
         /** OtherProcess */
         OtherProcess: {
@@ -17871,6 +18099,225 @@ export interface operations {
             };
             /** @description Logged in, but not as an operator. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    missing_at_api_v1_ops_missing_at__entity_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entity_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsMissingAt"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    missing_hours_api_v1_ops_missing_hours_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsMissingHours"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    missing_hours_of_api_v1_ops_missing_hours__source__get: {
+        parameters: {
+            query?: {
+                feed?: string;
+            };
+            header?: never;
+            path: {
+                source: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsMissingHoursOf"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

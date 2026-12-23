@@ -3,6 +3,7 @@
   "lead": "How much came against what the series usually bring. Data that their provider publishes later are not counted as missing.",
   "span": {
     "label": "Time shown",
+    "day": "24 hours",
     "month": "31 days",
     "year": "A year",
     "all": "Everything"
@@ -134,5 +135,19 @@
     "sos112": "112 interventions",
     "sunseed": "Elektro Primorska, meters (SUNSEED)",
     "traffic": "Traffic counters (DRSI, DARS)"
-  }
+  },
+  "why": {
+    "not_loaded": "They are in our files, but not in the database.",
+    "not_run": "Our download ran {{n}} of about {{of}} times.",
+    "failed": "{{n}} of {{of}} runs of our download failed.",
+    "not_given": "Our download ran as planned; they were not in what the provider gave.",
+    "not_in_files": "They are not in the files we received.",
+    "unknown": "The reason is not known.",
+    "not_asked": "Not fetched from this archive yet.",
+    "unreadable": "A file we received could not be loaded; they may be in it."
+  },
+  "wellHere": "Nothing is missing in the last 31 days.",
+  "all": "Missing data of all sources",
+  "hoursLead": "Each cell is an hour, judged by the same hour of the seven days before. Sources that come once a day or later are only under 31 days.",
+  "hoursNotYet": "Nothing can be told by the hour yet. The count needs about a day to learn how late each source comes."
 }

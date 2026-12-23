@@ -1,10 +1,11 @@
 // One source: whose it is, under what licence, and its series.
-import type { CSSProperties } from 'react';
+import { type CSSProperties, Suspense, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
 import { TabName } from '../components/TabName';
 import { downloadUrl, useCatalogue, useMe, useQuantities, useSeriesList, useSource } from '../api/queries';
+import { hasRole } from '../auth';
 import { Coverage } from '../components/catalogue/Coverage';
 import { colourOf, familyOf } from '../components/catalogue/fields';
 import flow from '../components/catalogue/catalogue.module.css';
@@ -15,6 +16,9 @@ import { creditOf, SourceNote } from '../components/Attribution';
 import { withoutSeries } from '../components/catalogue/noSeries';
 import { formatCount, formatDay, formatNumber, plainCode } from '../format';
 import css from './page.module.css';
+
+// for operators only: its code and words are fetched when one of them looks
+const MissingHere = lazy(() => import('../components/ops/MissingHere'));
 
 const web = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : undefined);
 
@@ -132,6 +136,11 @@ export function Source() {
                     )}
                   </Answer>
                 </section>
+                {hasRole(me.data, 'operator') && (
+                  <Suspense fallback={null}>
+                    <MissingHere source={data.name} />
+                  </Suspense>
+                )}
                 <div className={flow.actions}>
                   <h2>{t('source.itsSeries')}</h2>
                   {me.data?.may_download && data.n_series > 0 && (
