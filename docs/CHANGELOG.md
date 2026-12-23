@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Missing data are told by station, not by measurement, D-198 (code)
+
+- Alerts page, Operations, the map and the number in the menu: one line per station and cause, with its measurements inside. A source that lost five or more stations of one kind is one line with its stations inside. The 109 alerts of 23 December are 7 lines.
+- One acknowledgement is for the whole group.
+- New: `GET /api/v1/alerts/missing` and `POST /api/v1/alerts/ack`. `/alerts` is as before.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration. No alert is changed, closed or opened, so no message goes out.
+
 ## 2026-12-23: Large supply areas of drinking water are no longer placed by their name alone (correction to D-197)
 
 - The number of users was read from the wrong place, so the rule for areas of 2,000 users and more never applied and the box showed no number. 11 areas had a place they should not have (Lesce, Fram, Pijava Gorica, Šmarje Sap, Kostanjevica, Smlednik, Krmelj, Kamniška Bistrica - Godič, Kropa - Kamna Gorica, Osek - Vitovlje, Trebija - Todraž). The import now stops when no area has a number of users.

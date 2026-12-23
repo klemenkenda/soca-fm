@@ -123,6 +123,8 @@ Long tests must not hold up development. Not needed to call this plan done; they
 - From a value in a bronze file to an open alert, at the 99th percentile **over a week**. The brief check above passed. The week needs the wall-clock time at which an alert opened, which `alert` does not keep: log it (the engine's log line of the pass, or `evidence.seen_at`) before the measurement.
 - **Stopping the database for 10 minutes:** the scheduler's own mail still reports a dead feed. Known without it: the scheduler finds and mails its problems without the database (step 4 keeps that path; the copy into `alert` is only added). To be done in the same stop as plan 06's.
 
+- **Messages about missing data by station.** The pages tell them by station and by source (D-198); mails and webhooks still go per series, within the limits of `rules/notify.py`. To be grouped the same way.
+
 ## Pitfalls
 
 - `opened_at` from data time, not wall time; otherwise replays and late data give wrong durations.

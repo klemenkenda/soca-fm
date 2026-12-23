@@ -3127,3 +3127,20 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 **Numbers on 23 December 2026**, of 793 areas sampled since 2025: 71 with the main settlement shown by a source, 8 at the middle of the settlements served, 28 with the municipality by a source, 293 at a settlement by name, 54 at a municipality by name, 339 without a place.
 
 **Consequences.** Several areas share a point, all of Ljubljana's among them. New areas get a place only when the command is run again. The monitoring's tables also have columns for the region and the supplier, which we drop; kept from the next new table on, they could settle many of the names that fit in several places.
+
+## D-198: Missing data are told by station and by source, not by measurement
+
+**Date.** 2026-12-23. **Status.** accepted.
+
+**Context.** The rules `stale` and `gap` open an alert per series. When ARSO left ten weather stations out of its live file on 23 December, that made 91 alerts, 109 with the others, and the owner asked for them by station.
+
+**Decision.**
+
+- **The alerts stay as they are**, one per series, in the table, in `/alerts`, for `/mcp` and for messages. They are put together when they are read (`store.queries.alerts.missing`, `GET /alerts/missing`). So nothing had to be carried over, and a series keeps its own history.
+- **A line is a station and a cause**: silent (`stale`, `stale_daily`) or many values missing (`gap`). It says "no data" only when nothing of that source has come from the station since; otherwise it names the measurements. It goes when its last alert closes, and says until then how many are back.
+- **Five or more silent stations of one source and kind are one line for the source**, with the stations inside: the fault is probably there. The same holds for all stations of a source when the rules opened an alert on the source as a whole (`source:<name>`).
+- **An acknowledgement is for the group** (`POST /alerts/ack`), one entry in the audit log per alert. A silent station that is acknowledged stays so when one more of its measurements is found missing. A source is open again when another station falls silent, because that is new.
+- **Past alerts** of a station that opened and closed at the same times are one line on the page.
+
+**Consequences.** Messages to subscribers are still sent per series, grouped by the limits of `rules.notify`. Unusual values (class `values`) stay by measurement: there it matters which one.
+A station's measurements of one quantity go by the series' own names (`series_name`, with Slovenian in `registry.series_names`).

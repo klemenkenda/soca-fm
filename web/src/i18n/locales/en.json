@@ -2887,6 +2887,40 @@
       }
     }
   },
+  "missing": {
+    "source": "{{source}}: {{silent}} of {{stations}} {{kind}} without data",
+    "series": "{{source}}: {{silent}} of {{live}} measurements without data",
+    "name": {
+      "arso_live": "ARSO",
+      "arso_hydro": "ARSO, waters",
+      "arso_meteo": "ARSO, weather archive",
+      "geosphere": "GeoSphere Austria",
+      "radioaktivnost": "Natural radiation",
+      "plants_live": "Power plants"
+    },
+    "stations": {
+      "meteo": "weather stations",
+      "hydro": "river gauges",
+      "air_quality": "air quality stations",
+      "groundwater": "groundwater stations",
+      "sea": "sea stations",
+      "radiation": "radiation stations",
+      "other": "stations"
+    },
+    "lastAt": "last values {{time}}",
+    "lastBetween": "last values between {{from}} and {{to}}",
+    "whole": "{{place}}: no data",
+    "part_one": "{{place}}: {{count}} measurement without new values",
+    "part_other": "{{place}}: {{count}} measurements without new values",
+    "gap_one": "{{place}}: many values missing in {{count}} measurement",
+    "gap_other": "{{place}}: many values missing in {{count}} measurements",
+    "measurements_one": "{{count}} measurement",
+    "measurements_other": "{{count}} measurements",
+    "back_one": "{{count}} is back",
+    "back_other": "{{count}} are back",
+    "why": "So many at once: the cause is probably at the source or in its collection, not at each station.",
+    "inside": "Measurements that do not come"
+  },
   "faults": {
     "count_one": "{{count}} alert on sensors or sources",
     "count_other": "{{count}} alerts on sensors and sources"
