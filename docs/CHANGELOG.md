@@ -26,6 +26,11 @@ Times are local (CET) unless marked UTC.
 - The dashboard "Rain, snow and natural radiation" is confirmed: it is no longer marked as a draft. It stays for those who may see its source.
 - To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync` (it brings the Mura and the confirmed radioactivity; nobody had edited that one, so no `--force`). No migration.
 
+## 2026-12-23: Wells read once a day are no longer counted as late, D-168 (code)
+
+- "Series that deliver" and "Silent the longest" wait 36 hours for the wells that report once a day, as the alerts do. Late series of `arso_live` on 23 December: 17 instead of 65.
+- To deploy: pull, `jobs restart api`. No migration, no web build.
+
 ## 2026-12-23: The power of the large power plants, D-166 (code)
 
 - 26 of the 32 large plants show their power instead of 10: 14 from OpenStreetMap, Krško (696 MW) and Šoštanj (844 MW) from ENTSO-E. The page and the popup name the source; API: `power_source`.
