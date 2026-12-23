@@ -104,6 +104,26 @@ SYSTEM = [
         late=2880,
         at="01:30",
     ),
+    # how much came against how much was due (D-204): each hour for two days, at night for two months and the history
+    Service(
+        "completeness",
+        "soca_fm.completeness hour",
+        60,
+        title="Missing data: today and yesterday counted",
+        group="system",
+        timeout=20,
+        late=240,
+    ),
+    Service(
+        "completeness_night",
+        "soca_fm.completeness night",
+        1440,
+        title="Missing data: two months and the history counted",
+        group="system",
+        timeout=120,
+        late=2880,
+        at="03:30",
+    ),
     # events per day and municipality as series (plan 12)
     Service(
         "event_counts",

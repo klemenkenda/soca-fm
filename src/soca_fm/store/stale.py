@@ -151,9 +151,9 @@ def thinned(conn: psycopg.Connection[Any], month: Month, end: dt.date) -> list[s
     return sorted(s for s, n, gone in rows if gone > max(FEW, LOST * float(n)))
 
 
-def others_running() -> str | None:
+def others_running(names: tuple[str, ...] = OTHERS) -> str | None:
     """A big job of the night that is at work now."""
-    for name in OTHERS:
+    for name in names:
         r = jobs.read_json(jobs.RUNS / f"{name}.json") or {}
         if r and not r.get("finished") and jobs.alive(r.get("pid"), r.get("born")):
             return name

@@ -11,6 +11,8 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from soca_fm import admins_only
+
 from . import audit
 from .access import CLASSES, ROLES, Access
 from .errors import Forbidden
@@ -202,6 +204,8 @@ def grant(
     column, value = _holder(user_id, org, group_id)
     if access_class not in ("restricted", "internal"):
         raise ValueError(f"a grant is for restricted or internal data, not {access_class!r}")
+    if source in admins_only.NAMES:
+        raise ValueError(f"{source} is for admins only: no grant opens it")
     sid = _source_id(conn, source)
     if group_id is not None and not conn.execute("SELECT 1 FROM user_group WHERE group_id = %s", [value]).fetchone():
         raise LookupError(f"no group {group_id}")

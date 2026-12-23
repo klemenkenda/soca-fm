@@ -32,6 +32,7 @@ import psycopg
 import pyarrow as pa
 from numpy.typing import NDArray
 
+from soca_fm import admins_only
 from soca_fm.registry import sources
 from soca_fm.store import loader
 
@@ -187,7 +188,7 @@ def run(conn: Conn, today: D | None = None) -> dict[str, dict[str, int]]:
     with conn.transaction():
         _note_gaps(conn)
     for c in COUNTS:
-        if c.source not in ids:
+        if c.source not in ids or c.source in admins_only.NAMES:
             continue
         with conn.transaction():
             done = _count(conn, c, ids[c.source], places, int(country[0]), today)

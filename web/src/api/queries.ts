@@ -77,7 +77,7 @@ export type StatusPart = Schemas['StatusPart'];
 export type State = StatusPart['state'];
 
 /** How often the pages of operations ask again (milliseconds); the pages say it beside their tabs. */
-export const EVERY = { status: 30_000, jobs: 30_000, machines: 30_000, ingest: 30_000, flow: 300_000, history: 60_000 } as const;
+export const EVERY = { status: 30_000, jobs: 30_000, machines: 30_000, ingest: 30_000, flow: 300_000, history: 60_000, missing: 300_000 } as const;
 
 /** Every part of the system, every live feed and every source, each with its state. */
 export function useStatus(enabled = true) {
@@ -325,6 +325,32 @@ export function useOpsHistory() {
     queryKey: ['ops-history'],
     queryFn: () => unwrap(api.GET('/api/v1/ops/history')),
     refetchInterval: EVERY.history,
+  });
+}
+
+export type OpsMissing = Schemas['OpsMissing'];
+export type OpsMissingRow = Schemas['OpsMissingRow'];
+export type OpsMissingCell = Schemas['OpsMissingCell'];
+export type MissingSpan = OpsMissing['span'];
+export type MissingUnit = OpsMissing['unit'];
+
+/** What came of what was due, by source; counted each hour. */
+export function useOpsMissing(span: MissingSpan) {
+  return useQuery({
+    queryKey: ['ops-missing', span],
+    queryFn: () => unwrap(api.GET('/api/v1/ops/missing', { params: { query: { span } } })),
+    refetchInterval: EVERY.missing,
+    placeholderData: (before) => before,
+  });
+}
+
+/** The places of a source with something missing between two days (the second one not included). */
+export function useOpsMissingOf(source: string, feed: string, unit: MissingUnit, since: string, until: string) {
+  return useQuery({
+    queryKey: ['ops-missing-of', source, feed, unit, since, until],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/ops/missing/{source}', { params: { path: { source }, query: { feed, unit, since, until } } })),
+    staleTime: 300_000,
   });
 }
 

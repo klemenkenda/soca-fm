@@ -96,6 +96,7 @@ NO_ACCESS = {
         "how many sources, series, values, events, places, buildings and road sections there are in all, numbers and no row or name: the first page says "
         "which part of the whole the caller sees (owner, 2026-12-20)"
     ),
+    "soca_fm.store.queries.registry.growth": "as totals, by day: numbers alone, and nothing of a source for admins only",
 }
 
 
@@ -150,6 +151,7 @@ PATH_VALUES = {
     "event_id": ["hidden_event", "public_event"],
     "alert_id": ["hidden_alert", "public_alert"],
     "name": ["sunseed", "arso_live", "loader"],  # a source; a job of the scheduler
+    "source": ["sunseed", "arso_live"],  # of which data are missing
     "code": ["open_warnings", "river_state", "feed_health", "data_alerts", "rows_loaded"],  # an indicator
     "provider": ["github"],
     "slug": ["hidden-dashboard", "public-dashboard"],
@@ -182,6 +184,8 @@ REQUIRED = {
     "year": "2023",  # of a winter in the basin
     "date": "2016-01-01",  # of the measured flows on lines
     "q": "SECRET",
+    "since": "2020-01-01",  # of the missing data of a source
+    "until": "2020-02-01",
 }
 # Arguments that point an endpoint at hidden things; each is tried on its own.
 PROBES = {

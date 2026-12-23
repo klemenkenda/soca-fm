@@ -31,6 +31,8 @@ const MapPage = lazy(() => import('./pages/MapPage').then((m) => ({ default: m.M
 
 const EntityMapPage = lazy(() => import('./pages/EntityMapPage').then((m) => ({ default: m.EntityMapPage })));
 
+const OpsMissingPage = lazy(() => import('./pages/ops/Missing').then((m) => ({ default: m.OpsMissingPage })));
+
 // only an admin opens it
 const PeoplePage = lazy(() => import('./pages/PeoplePage').then((m) => ({ default: m.PeoplePage })));
 
@@ -170,6 +172,16 @@ export const PAGES: Page[] = [
   { path: 'ops/machines', tab: 'nav.ops', least: 'operator', element: <OpsOverview /> },
   { path: 'ops/live', tab: 'nav.ops', least: 'operator', element: <OpsLive /> },
   { path: 'ops/history', tab: 'nav.ops', least: 'operator', element: <OpsHistory /> },
+  {
+    path: 'ops/missing',
+    tab: 'nav.ops',
+    least: 'operator',
+    element: (
+      <Suspense fallback={<Loading />}>
+        <OpsMissingPage />
+      </Suspense>
+    ),
+  },
   { path: 'ops/processes', tab: 'nav.ops', least: 'operator', element: <OpsProcesses /> },
   { path: 'ops/jobs', tab: 'nav.ops', least: 'operator', element: <OpsJobs /> },
   { path: 'ops/loader', tab: 'nav.ops', least: 'operator', element: <OpsLoader /> },

@@ -1346,7 +1346,15 @@ def operator(app, insider):
 
 def test_only_operators_reach_the_operators_endpoints(app, client, insider, scheduler):
     reader = TestClient(app, headers={"Authorization": "Bearer reader"})
-    for url in ("/ops/jobs", "/ops/jobs/nap/log", "/ops/ingest", "/ops/machines", "/ops/flow", "/ops/history"):
+    for url in (
+        "/ops/jobs",
+        "/ops/jobs/nap/log",
+        "/ops/ingest",
+        "/ops/machines",
+        "/ops/flow",
+        "/ops/history",
+        "/ops/missing",
+    ):
         r = client.get(V1 + url)
         assert r.status_code == 401 and r.headers["content-type"] == "application/problem+json", url
         assert insider.get(V1 + url).status_code == 403, url  # may see the meters, may not operate

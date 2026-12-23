@@ -36,6 +36,7 @@ import pandas as pd
 import psycopg
 from psycopg.rows import dict_row
 
+from soca_fm import admins_only
 from soca_fm.config import get_settings
 from soca_fm.ingest import common as ingest
 from soca_fm.jobs import common as scheduler
@@ -906,6 +907,8 @@ def _scheduler(
     found: dict[tuple[int, str], tuple[Rule, dict[str, Any]]] = {}
     for key, p in ((state.get("alerts") or {}).get("open") or {}).items():
         rule = by_level.get("alarm" if p.get("level") == "critical" else "warning")
+        if admins_only.named(key) or admins_only.named(p.get("job")):
+            continue  # operators read these alerts too; an admin finds it on the page of the jobs
         if rule is not None:
             found[(rule.rule_id or 0, f"scheduler:{key}")] = (rule, p)
     for (rule_id, subject), (rule, p) in found.items():

@@ -1748,7 +1748,8 @@ export interface paths {
          * Ask the assistant about an open problem, or about all of them
          * @description Facts about the problem (names of jobs and sources, times, counts, cleaned error texts) go to a language model
          *     at OpenRouter. If nothing has changed since the last answer, that one is given and nothing is asked. Ask again for
-         *     the answer with its `id` while `state` is queued or thinking.
+         *     the answer with its `id` while `state` is queued or thinking. About alerts of the classes system, data and values only
+         *     the rule, the source, times and counts go, no place and no value; hazards are not assessed.
          */
         post: operations["assess_api_v1_ops_assessments_post"];
         delete?: never;
@@ -1963,6 +1964,49 @@ export interface paths {
          *     every 5 minutes; `answered` and `error` say how fresh that is.
          */
         get: operations["machines_api_v1_ops_machines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which data are missing, by source and time
+         * @description How much came against how much was due, per source and feed. Due is what a series usually brings, and only
+         *     once the usual delay of its provider has passed. Counted each hour for today and yesterday, each night for the
+         *     last 62 days, and the history by month some hours a night. Series the caller may not see are not in the sums.
+         */
+        get: operations["missing_data_api_v1_ops_missing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/missing/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is missing of one source, by place
+         * @description The places of a source with something missing between two days, the worst first, at most 200; each with only
+         *     the cells in which something is missing. At most 400 cells.
+         */
+        get: operations["missing_of_api_v1_ops_missing__source__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3162,7 +3206,12 @@ export interface components {
              * About
              * @enum {string}
              */
-            about: "problem" | "state";
+            about: "problem" | "state" | "alert";
+            /**
+             * Alert Ids
+             * @description The alerts it is about; null: about something else.
+             */
+            alert_ids?: number[] | null;
             answer?: components["schemas"]["AssistAnswer"] | null;
             /**
              * Asked At
@@ -3209,7 +3258,12 @@ export interface components {
              * About
              * @enum {string}
              */
-            about: "problem" | "state";
+            about: "problem" | "state" | "alert";
+            /**
+             * Alert Ids
+             * @description One alert, or all of a group: that is one question.
+             */
+            alert_ids?: number[] | null;
             /** Key */
             key?: string | null;
             /** Machine */
@@ -3391,10 +3445,10 @@ export interface components {
             n: number;
             /**
              * Of
-             * @description What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs.
+             * @description What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs. For alerts: of the same rule and source, or of other sources; `job` is then the source.
              * @enum {string}
              */
-            of: "same_kind_and_job" | "same_kind_other_jobs";
+            of: "same_kind_and_job" | "same_kind_other_jobs" | "same_kind_and_source" | "same_kind_other_sources";
             /**
              * Over Within 6H
              * @description Over, by itself or by somebody's work: the record does not say which.
@@ -4367,8 +4421,11 @@ export interface components {
         Covered: {
             /** Key */
             key: string;
-            /** Machine */
-            machine: string;
+            /**
+             * Machine
+             * @description Null: alerts of a rule; `key` is then its code.
+             */
+            machine?: string | null;
             /** Title */
             title: string;
         };
@@ -8363,6 +8420,236 @@ export interface components {
             machines: components["schemas"]["OpsMachine"][];
             /** Now */
             now: number;
+        };
+        /** OpsMissing */
+        OpsMissing: {
+            /**
+             * Counted At
+             * @description When days were last counted; null: never yet.
+             */
+            counted_at?: string | null;
+            /**
+             * Irregular
+             * @description Not judged by time: earthquakes, samples of water, permits.
+             */
+            irregular: components["schemas"]["OpsMissingFeed"][];
+            /**
+             * Rows
+             * @description Live sources first, those with the largest share missing on top.
+             */
+            rows: components["schemas"]["OpsMissingRow"][];
+            /**
+             * Span
+             * @enum {string}
+             */
+            span: "month" | "year" | "all";
+            /**
+             * Starts
+             * @description The cells of the axis, the same for all rows.
+             */
+            starts: string[];
+            /**
+             * Unit
+             * @description What a cell is.
+             * @enum {string}
+             */
+            unit: "day" | "week" | "month" | "year";
+        };
+        /**
+         * OpsMissingCell
+         * @description What came of what was due in a day, week, month or year. Counts, never values.
+         */
+        OpsMissingCell: {
+            /** Came */
+            came: number;
+            /**
+             * Doubtful
+             * @description Values marked as suspect.
+             */
+            doubtful: number;
+            /**
+             * Due
+             * @description 0: nothing was due yet, or it cannot be told.
+             */
+            due: number;
+            /**
+             * Fewer
+             * @description The series bring clearly less than they once did, though what is due came.
+             */
+            fewer: boolean;
+            /**
+             * Hidden
+             * @description Values marked as invalid; they are shown nowhere.
+             */
+            hidden: number;
+            /** Missing */
+            missing: number;
+            /**
+             * Series
+             * @description Judged or waited for; the most on one day (month) of the cell.
+             */
+            series: number;
+            /**
+             * Short
+             * @description Of them, those with something missing.
+             */
+            short: number;
+            /**
+             * Silent
+             * @description Places of which nothing came in a whole day (month).
+             */
+            silent: number;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * Untold
+             * @description Series too new to tell.
+             */
+            untold: number;
+            /**
+             * Whole
+             * @description Days (months) in the cell in which nothing at all came.
+             */
+            whole: number;
+        };
+        /** OpsMissingDetail */
+        OpsMissingDetail: {
+            /** Cells */
+            cells: components["schemas"]["OpsMissingCell"][];
+            /** Feed */
+            feed: string;
+            /**
+             * N Places
+             * @description How many places have something missing; `places` holds the worst 200.
+             */
+            n_places: number;
+            /** Places */
+            places: components["schemas"]["OpsMissingPlace"][];
+            /** Source */
+            source: string;
+            /** Starts */
+            starts: string[];
+            /** Title */
+            title: string;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "day" | "week" | "month" | "year";
+        };
+        /** OpsMissingFeed */
+        OpsMissingFeed: {
+            /**
+             * Feed
+             * @description Where a source has several feeds that are published apart; else empty.
+             */
+            feed: string;
+            /**
+             * First
+             * Format: date-time
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date-time
+             */
+            last: string;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
+        };
+        /** OpsMissingPart */
+        OpsMissingPart: {
+            /** Came */
+            came: number;
+            /** Due */
+            due: number;
+            /** Missing */
+            missing: number;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * Whole
+             * @description Days (months) in the cell in which a series of it brought nothing.
+             */
+            whole: number;
+        };
+        /** OpsMissingPlace */
+        OpsMissingPlace: {
+            /**
+             * Cells
+             * @description Only those with something missing.
+             */
+            cells: components["schemas"]["OpsMissingPart"][];
+            /** Missing */
+            missing: number;
+            /** Name */
+            name: string;
+            /**
+             * Place
+             * @description The entity; null: a series without one.
+             */
+            place?: number | null;
+            /**
+             * Series
+             * @description Its series with something missing.
+             */
+            series: number;
+        };
+        /** OpsMissingRow */
+        OpsMissingRow: {
+            /**
+             * Cells
+             * @description Only the cells there is something to say about.
+             */
+            cells: components["schemas"]["OpsMissingCell"][];
+            /**
+             * Complete
+             * @description Under 2 % missing.
+             */
+            complete: boolean;
+            /** Delay From */
+            delay_from?: ("published" | "learned" | "guess") | null;
+            /**
+             * Delay H
+             * @description Hours after the end of a day until its values are usually here.
+             */
+            delay_h?: number | null;
+            /** Due */
+            due: number;
+            /**
+             * Feed
+             * @description Where a source has several feeds that are published apart; else empty.
+             */
+            feed: string;
+            /**
+             * First
+             * Format: date-time
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date-time
+             */
+            last: string;
+            /**
+             * Live
+             * @description Values of the last 90 days; else an archive.
+             */
+            live: boolean;
+            /** Missing */
+            missing: number;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
         };
         /** OtherProcess */
         OtherProcess: {
@@ -16682,7 +16969,7 @@ export interface operations {
     assessments_api_v1_ops_assessments_get: {
         parameters: {
             query?: {
-                /** @description Only of what is open now: one of each problem and one of the state. */
+                /** @description Only of what is open now: one of each problem, one of the state, and the newest about open alerts. */
                 open?: boolean;
             };
             header?: never;
@@ -17513,6 +17800,158 @@ export interface operations {
             };
             /** @description Logged in, but not as an operator. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    missing_data_api_v1_ops_missing_get: {
+        parameters: {
+            query?: {
+                /** @description 31 days by day, 53 weeks by week, or everything by year. */
+                span?: "month" | "year" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsMissing"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    missing_of_api_v1_ops_missing__source__get: {
+        parameters: {
+            query: {
+                /** @description The first day. */
+                since: string;
+                /** @description The day after the last one. */
+                until: string;
+                feed?: string;
+                /** @description What a cell is. */
+                unit?: "day" | "week" | "month" | "year";
+            };
+            header?: never;
+            path: {
+                source: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsMissingDetail"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

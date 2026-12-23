@@ -1,0 +1,490 @@
+"""D-204: what is due follows from what a series usually brings, and the counts say only what is known."""
+
+import calendar
+import datetime as dt
+
+import pytest
+
+from soca_fm.completeness import ZONE, by_day, by_month, count, feed_of, month_number, pace, rule_of, usual_day
+
+NOW = dt.datetime(2026, 12, 23, 22, tzinfo=ZONE)
+T = NOW.date().toordinal()
+DAYS = list(range(T - 30, T + 1))
+OLD = dt.date(2020, 1, 1).toordinal()
+
+
+def states(counts, days=DAYS, **more):
+    args = {"first": OLD, "end": None, "period_s": None, "now": NOW, "delay_s": 0} | more
+    return [u.state for u in by_day(counts, days, **args)]
+
+
+# ------------------------------------------------------------------ the rule
+def test_a_day_is_judged_by_what_the_series_usually_brings():
+    full = {T - i: 96 for i in range(1, 60)}
+    assert states({**full, T: 80}) == ["ok"] * 30 + ["wait"]  # today is not over
+    holes = {**full, T - 20: 40, T - 19: 0, T - 17: 95}
+    del holes[T - 18]
+    assert states(holes)[10:14] == ["short", "none", "none", "ok"]  # one of 96 is under 2 %
+    # the traffic counters say 5 minutes and are fetched every 15; a period also says what is too much
+    assert usual_day(full, T, 300) == 96 and usual_day(full, T, 3600) == 24
+    # an outage of a week does not become the new normal
+    assert usual_day({d: 20 if d > T - 8 else n for d, n in full.items()}, T, None) == 96
+
+
+def test_nothing_is_due_before_the_start_after_the_end_or_before_the_provider_is_done():
+    full = {T - i: 96 for i in range(1, 60)}
+    assert states({T - 2: 96, T - 1: 96}, first=T - 2)[-4:] == ["off", "off", "new", "new"]
+    assert states(full, end=T - 10)[19:22] == ["ok", "off", "off"]
+    daily = {T - i: 1 for i in range(3, 60)}
+    assert states(daily, period_s=86400, delay_s=36 * 3600)[-4:] == ["ok", "none", "wait", "wait"]
+    assert states(daily, period_s=86400, delay_s=36 * 3600, season=True)[-4:] == ["ok", "off", "off", "off"]
+
+
+def test_a_silent_series_is_missing_for_three_months_and_then_gone():
+    silent = {"usual": 24, "step": 1}
+    assert states({}, [T - 1], last=T - 40, **silent) == ["none"]
+    assert states({}, [T - 1], last=T - 100, **silent) == ["off"]
+
+
+def test_a_weekly_series_is_not_missing_on_the_days_between():
+    weekly = {T - 7 * i - 2: 1 for i in range(8)}
+    assert pace(list(weekly)) == 7 and set(states(weekly)) == {"ok", "wait"}
+    stopped = {d: 1 for d in weekly if d < T - 20}
+    late = [T - 30 + i for i, s in enumerate(states(stopped)) if s == "none"]
+    assert late == [T - 23 + 11, T - 23 + 18]  # once a week, not each day, from a week and a half on
+
+
+def test_history_by_month_tells_a_hole_from_a_season():
+    def m(y, n):
+        return month_number(dt.date(y, n, 1))
+
+    full = {m(y, n): calendar.monthrange(y, n)[1] for y in range(1970, 1976) for n in range(1, 13)}
+    span = {"first": dt.date(1970, 1, 10), "last": dt.date(1975, 12, 31), "period_s": 86400}
+    full[m(1970, 1)] = 22
+    assert {u.state for _, u in by_month(full, **span)} == {"ok"}
+    hole = {k: n for k, n in full.items() if k != m(1972, 6)} | {m(1972, 7): 10}
+    got = dict(by_month(hole, **span))
+    assert (got[m(1972, 6)].missing, got[m(1972, 7)].missing, got[m(1972, 8)].missing) == (30, 21, 0)
+    # a well once read every fourth day was complete then
+    assert {u.state for _, u in by_month(dict.fromkeys(full, 8), **span)} <= {"ok", "short"}
+    assert sum(u.missing for _, u in by_month(dict.fromkeys(full, 8), **span)) == 0
+    # a snow gauge is not missing in the summers
+    summer = {k: n for k, n in full.items() if k % 12 not in (5, 6, 7)}
+    assert {got[1].state for got in by_month(summer, **span)} == {"ok", "off"}
+    # yearly values are due once a year
+    yearly = {m(y, 1): 1 for y in (1970, 1971, 1972, 1974, 1975)}
+    assert [k for k, u in by_month(yearly, **span) if u.missing] == [m(1973, 8)]
+
+
+def test_feeds_and_what_is_not_judged():
+    assert feed_of("nap", "nap:fcd:1:travelTime") == "fcd" and feed_of("gie", "gie:agsi:x") == "agsi"
+    assert feed_of("ehyd", "ehyd:213801:q") == ""
+    assert rule_of("nap", "fcd").how == "hours" and rule_of("nap", "ev").how == "time"
+    assert rule_of("seismic", "").how == "irregular"
+    names = set(count.cadence())
+    assert {"nap", "eea_aq", "arso_live"} <= names  # the jobs are found by their commands
+
+
+# ------------------------------------------------------------------ the job
+@pytest.fixture
+def store(db):
+    def series(source, key, *, access="public", place=None, days=None, per_day=24, last=0, period=None):
+        """Hourly values on ``days`` (days ago) of a series; returns its number."""
+        db.execute(
+            "INSERT INTO source (name, title, domain, access_class) VALUES (%s, %s, 'test', 'public') ON CONFLICT DO NOTHING",
+            [source] * 2,
+        )
+        sid = db.execute(
+            """INSERT INTO series (key, source_id, entity_id, period, kind, access_class)
+               SELECT %s, source_id, %s, %s::interval, 'measured', %s FROM source WHERE name = %s RETURNING series_id""",
+            [key, place, period, access, source],
+        ).fetchone()[0]
+        start = dt.datetime.combine(NOW.date(), dt.time(), ZONE).astimezone(dt.UTC)
+        ts = [start - dt.timedelta(days=d) + dt.timedelta(hours=h * 24 / per_day) for d in days for h in range(per_day)]
+        put(sid, ts)
+        return sid
+
+    def put(sid, ts):
+        with db.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, %s, 1, 0)", [(sid, t) for t in ts]
+            )
+        db.execute(
+            """INSERT INTO series_latest (series_id, ts, value, flag, updated_at)
+               SELECT series_id, max(ts), 1, 0, max(ts) + interval '1 hour' FROM obs WHERE series_id = %s GROUP BY 1
+               ON CONFLICT (series_id) DO UPDATE SET ts = excluded.ts, updated_at = excluded.updated_at""",
+            [sid],
+        )
+        db.execute(
+            """UPDATE series s SET first_ts = o.a, last_ts = o.b, n_obs = o.n FROM
+               (SELECT min(ts) a, max(ts) b, count(*) n FROM obs WHERE series_id = %s) o WHERE series_id = %s""",
+            [sid, sid],
+        )
+
+    series.put = put
+    return series
+
+
+def rows(db, unit="day", **where):
+    q = "SELECT c.*, so.name FROM completeness c JOIN source so USING (source_id) WHERE unit = %(unit)s"
+    for k in where:
+        q += f" AND {k} = %({k})s"
+    from psycopg.rows import dict_row
+
+    with db.cursor(row_factory=dict_row) as cur:
+        return {
+            (r["name"], r["feed"], r["access_class"], r["start"]): r
+            for r in cur.execute(q + " ORDER BY start", {"unit": unit} | where)
+        }
+
+
+def ago(n):
+    return NOW.date() - dt.timedelta(days=n)
+
+
+def test_a_night_counts_and_the_hours_follow_it(db, store):
+    db.execute(
+        "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('t', 't', 't', 'point') ON CONFLICT DO NOTHING"
+    )
+    place = db.execute(
+        "INSERT INTO entity (type, name, access_class) VALUES ('t', 'Vzorec', 'public') RETURNING entity_id"
+    ).fetchone()[0]
+    a = store("vzorec", "vzorec:a", days=range(1, 95), place=place)
+    b = store("vzorec", "vzorec:b", days=[d for d in range(1, 95) if d not in (3, 4)], place=place)
+    c = store("vzorec", "vzorec:c", days=[d for d in range(1, 95) if d != 4], access="restricted")
+    out = count.run(db, "night", NOW)
+    assert out["failed"] == [] and out["series"] == 3 and out["history"] == 1
+    got = rows(db)
+    three, four = got["vzorec", "", "public", ago(3)], got["vzorec", "", "public", ago(4)]
+    assert (three["series"], three["due"], three["came"], three["missing"], three["short"], three["silent"]) == (
+        2,
+        48,
+        24,
+        24,
+        1,
+        1,
+    )
+    assert three["places"] == 0  # the other series of the place came
+    # a restricted series of a public source is counted apart, or its state would show in the public sum
+    assert four["missing"] == 24 and got["vzorec", "", "restricted", ago(4)]["places"] == 0
+    assert got["vzorec", "", "restricted", ago(4)]["missing"] == 24
+    assert got["vzorec", "", "public", ago(0)]["due"] == 0 and got["vzorec", "", "public", ago(0)]["usual"] == 48
+    gaps = db.execute(
+        "SELECT series_id, start, due, came FROM completeness_gap WHERE unit = 'day' ORDER BY 1, 2"
+    ).fetchall()
+    assert gaps == [(b, ago(4), 24, 0), (b, ago(3), 24, 0), (c, ago(4), 24, 0)]
+    assert db.execute("SELECT usual, step, best FROM completeness_series WHERE series_id = %s", [a]).fetchone() == (
+        24,
+        1,
+        24,
+    )
+
+    # what came late closes the gap at the next count; the hourly run looks at two days only
+    start = dt.datetime.combine(ago(3), dt.time(), ZONE)
+    store.put(b, [start + dt.timedelta(hours=h) for h in range(24)])
+    later = NOW + dt.timedelta(days=1, hours=1)
+    count.run(db, "hour", later)
+    got = rows(db)
+    assert got["vzorec", "", "public", ago(3)]["missing"] == 24
+    assert got["vzorec", "", "public", ago(0)]["missing"] == 48  # the 23rd is over now, and nothing came
+    assert got["vzorec", "", "public", ago(0)]["places"] == 1
+    count.run(db, "night", later)
+    assert rows(db)["vzorec", "", "public", ago(3)]["missing"] == 0
+    assert (b, ago(3)) not in db.execute("SELECT series_id, start FROM completeness_gap WHERE unit = 'day'").fetchall()
+
+
+def test_a_feed_that_lost_its_stations_does_not_look_whole_again(db, store):
+    store("vzorec", "vzorec:a", days=range(1, 95))
+    gone = store("vzorec", "vzorec:b", days=range(60, 95))
+    count.run(db, "night", NOW)
+    assert rows(db)["vzorec", "", "public", ago(1)]["missing"] == 24
+    much_later = NOW + dt.timedelta(days=60)
+    db.execute("DELETE FROM obs WHERE series_id <> %s", [gone])
+    store.put(
+        db.execute("SELECT series_id FROM series WHERE key = 'vzorec:a'").fetchone()[0],
+        [NOW.replace(hour=0) + dt.timedelta(days=60 - d, hours=h) for d in range(1, 100) for h in range(24)],
+    )
+    count.run(db, "night", much_later)
+    last = rows(db)["vzorec", "", "public", ago(-59)]
+    assert (last["missing"], last["usual"], last["once"]) == (0, 24, 48)
+
+
+def test_the_delay_is_a_long_guess_until_it_is_learned(db, store):
+    store("vzorec", "vzorec:a", days=range(1, 60))
+    count.run(db, "night", NOW)
+    delay = "SELECT delay_s, delay_from FROM completeness_feed"
+    assert db.execute(delay).fetchone() == (2 * 3600, "guess")  # an hour late, and an hour to spare
+    db.execute(
+        """UPDATE completeness SET seen_at = start::timestamptz, done_at = ((start + 1)::timestamp AT TIME ZONE 'Europe/Ljubljana') + interval '30 hours'
+            WHERE unit = 'day'"""
+    )
+    count.run(db, "night", NOW)
+    assert db.execute(delay).fetchone() == (31 * 3600, "learned")
+
+
+def test_a_feed_of_passing_series_is_judged_by_its_hours(db, store):
+    store("nap", "nap:fcd:1:travelTime", days=range(1, 20), access="restricted")
+    store("nap", "nap:fcd:2:travelTime", days=[1, 2, 3], per_day=12, access="restricted")
+    store("nap", "nap:roadworks:1:n", days=range(1, 20), access="restricted")
+    count.run(db, "night", NOW)
+    got = rows(db)
+    assert {k[1] for k in got} == {"fcd"}  # counts of events are not judged by time
+    day = got["nap", "fcd", "restricted", ago(2)]
+    assert (day["series"], day["due"], day["came"]) == (1, 24, 24)
+
+
+def test_history_is_counted_once_and_again_only_when_files_changed(db, store):
+    sid = store("arhiv", "arhiv:a", days=[d for d in range(1, 900) if not 400 <= d < 470], per_day=1, period="1 day")
+    assert count.run(db, "history", NOW)["history"] == 1
+    months = rows(db, "month")
+    assert sum(r["missing"] for r in months.values()) == 70
+    assert all(start.day == 1 for *_, start in months) and max(start for *_, start in months) == dt.date(2026, 11, 1)
+    holes = db.execute(
+        "SELECT count(*), sum(due - came) FROM completeness_gap WHERE series_id = %s AND unit = 'month'", [sid]
+    ).fetchone()
+    assert holes[0] >= 3 and holes[1] == 70
+    assert count.run(db, "history", NOW)["history"] == 0
+    assert count.run(db, "history", NOW + dt.timedelta(days=40))["history"] == 0  # no new file
+
+
+def test_a_fault_in_one_source_does_not_stop_the_others(db, store, monkeypatch):
+    store("a_broken", "a_broken:a", days=range(1, 40))
+    store("b_good", "b_good:a", days=range(1, 40))
+    real = count.count_days
+
+    def one_fails(conn, source, *a, **k):
+        if source == "a_broken":
+            conn.execute("SELECT 1/0")
+        return real(conn, source, *a, **k)
+
+    monkeypatch.setattr(count, "count_days", one_fails)
+    out = count.run(db, "night", NOW)
+    assert out["failed"] == ["a_broken"] and {k[0] for k in rows(db)} == {"b_good"}
+
+
+# ------------------------------------------------------------------ what a night must not do
+def test_a_long_history_goes_on_where_it_stopped_and_blocks_nobody(db, store, monkeypatch):
+    """Counted in parts that stay: each night one part of the long source, and the others get their turn."""
+    for k in "abc":
+        store("dolg", f"dolg:{k}", days=[d for d in range(1, 200) if d != 100], per_day=1, period="1 day")
+    store("kratek", "kratek:a", days=range(1, 200), per_day=1, period="1 day")
+    monkeypatch.setattr(count, "PART", 200)  # a series and no more
+
+    class OnePart(count.Guard):
+        left = 1
+
+        def stop(self):
+            self.left -= 1
+            return self.left < 0
+
+    def night(n, parts):
+        g = OnePart()
+        g.left = parts + 2  # before the source and before the first part it is asked as well
+        return count.run(db, "history", NOW + dt.timedelta(days=n), guard=g)["history"]
+
+    assert night(0, 1) == 0 and rows(db, "month") == {}  # nothing is shown of half a count
+    assert db.execute("SELECT count(*) FROM completeness_part").fetchone()[0] > 0
+    assert night(1, 1) == 1  # the short one was never tried: its turn is before the rest of the long one
+    assert {k[0] for k in rows(db, "month")} == {"kratek"}
+    done = [night(n, 1) for n in range(2, 6)]
+    assert sum(done) == 1
+    long = {k[3]: r for k, r in rows(db, "month").items() if k[0] == "dolg"}
+    assert sum(r["missing"] for r in long.values()) == 3 and max(r["series"] for r in long.values()) == 3
+    assert db.execute("SELECT count(*) FROM completeness_part").fetchone()[0] == 0
+
+
+def test_a_history_that_fails_waits_behind_the_others(db, store, monkeypatch):
+    store("a_broken", "a_broken:a", days=range(1, 200), per_day=1, period="1 day")
+    store("b_good", "b_good:a", days=range(1, 200), per_day=1, period="1 day")
+    order, real = [], count.count_part
+
+    def part(conn, some, this):
+        order.append(some[0].source)
+        if some[0].source == "a_broken":
+            conn.execute("SELECT 1/0")
+        real(conn, some, this)
+
+    monkeypatch.setattr(count, "count_part", part)
+    assert count.run(db, "history", NOW)["failed"] == ["a_broken, history, 1 series"]
+    store("c_new", "c_new:a", days=range(1, 200), per_day=1, period="1 day")
+    count.run(db, "history", NOW + dt.timedelta(days=1))
+    assert order == ["a_broken", "b_good", "c_new", "a_broken"]
+
+
+def test_places_stay_together_in_a_part(monkeypatch):
+    def s(i, place, n):
+        day = dt.date(2020, 1, 1)
+        return count.Series(
+            i,
+            f"x:{i}",
+            1,
+            "x",
+            "public",
+            None,
+            place,
+            n,
+            day,
+            day,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            False,
+            None,
+        )
+
+    monkeypatch.setattr(count, "PART", 10)
+    own = [s(1, 7, 6), s(2, 7, 6), s(3, 8, 6), s(4, None, 6), s(5, None, 6)]
+    parts, after = [], None
+    while some := count.part_of(own, after, dt.date(2026, 1, 1)):
+        parts.append([x.id for x in some])
+        after = count._key(some[-1])
+    assert sorted(sum(parts, [])) == [1, 2, 3, 4, 5] and [1, 2] in parts
+
+
+def test_each_query_has_a_limit_and_a_slow_one_is_given_up(db, store, monkeypatch):
+    store("vzorec", "vzorec:a", days=range(1, 40))
+    seen = []
+    monkeypatch.setattr(
+        count,
+        "count_days",
+        lambda conn, *a, **k: seen.append(conn.execute("SHOW statement_timeout").fetchone()[0]) or 1,
+    )
+    count.run(db, "hour", NOW)
+    count.run(db, "night", NOW)
+    assert seen == ["1min", "10min"]
+    monkeypatch.setitem(count.LIMIT, "hour", "50ms")
+    monkeypatch.setattr(count, "count_days", lambda conn, *a, **k: conn.execute("SELECT pg_sleep(5)"))
+    assert count.run(db, "hour", NOW)["failed"] == ["vzorec"]
+
+
+def test_it_gives_way(db, store, monkeypatch):
+    store("vzorec", "vzorec:a", days=range(1, 40))
+    out = count.run(db, "night", NOW, guard=count.Guard(busy=lambda: "backup"))
+    assert (out["series"], out["history"], out["why"]) == (0, 0, "backup is running")
+    slow = count.Guard()
+    slow.pulled.set()
+    assert count.run(db, "night", NOW, guard=slow)["why"] == "the API got slow"
+    assert "stale_means" in count.OTHERS and "backup" in count.OTHERS
+    # the hourly run does nothing while the night's is at work, not even a connection
+    monkeypatch.setattr(
+        count, "others_running", lambda names=(): "completeness_night" if "completeness_night" in names else None
+    )
+    monkeypatch.setattr(count.db, "connect", lambda: pytest.fail("asked the database"))
+    assert count.main(["hour"]) == 0
+
+
+def test_a_failure_is_told_also_when_time_is_up_but_not_what_the_brake_cancelled(db, store, monkeypatch):
+    store("vzorec", "vzorec:a", days=range(1, 40))
+    monkeypatch.setitem(count.LIMIT, "night", "50ms")
+    monkeypatch.setattr(count, "count_days", lambda conn, *a, **k: conn.execute("SELECT pg_sleep(5)"))
+    out = count.run(db, "night", NOW, minutes=0)
+    assert (out["failed"], out["why"]) == (["vzorec"], "time is up")
+
+    def cancelled(conn, *a, **k):
+        guard.pulled.set()
+        conn.execute("SELECT pg_sleep(5)")
+
+    guard = count.Guard()
+    monkeypatch.setattr(count, "count_days", cancelled)
+    out = count.run(db, "night", NOW, guard=guard)
+    assert (out["failed"], out["why"]) == ([], "the API got slow")
+
+
+def test_rows_that_are_not_made_any_more_go(db, store):
+    """A series that became restricted must leave the public rows at the next count."""
+    sid = store("vzorec", "vzorec:a", days=range(1, 40))
+    count.run(db, "night", NOW)
+    assert {k[2] for k in rows(db)} == {"public"} == {k[2] for k in rows(db, "month")}
+    db.execute("UPDATE series SET access_class = 'restricted' WHERE series_id = %s", [sid])
+    count.run(db, "hour", NOW)
+    assert {k[2] for k in rows(db)} == {"restricted"} and rows(db, "month") == {}  # the old days and months as well
+    count.run(db, "night", NOW)
+    assert {k[2] for k in rows(db)} == {"restricted"} == {k[2] for k in rows(db, "month")}
+
+
+# ------------------------------------------------------------------ the page of missing data
+def test_the_page_counts_only_what_the_caller_may_see(db, store):
+    """One source with a public and a restricted series; only the restricted one has a gap."""
+    from soca_fm.api import missing, models
+    from soca_fm.auth import Access
+
+    everyone, visitor = Access.system(), Access.anonymous()
+
+    store("vzorec", "vzorec:open", days=range(1, 60))
+    store("vzorec", "vzorec:shut", days=[d for d in range(1, 60) if d != 5], access="restricted")
+    count.run(db, "night", NOW)
+    today = NOW.astimezone(ZONE).date()
+    for span, unit in missing.SPANS.items():
+        seen = {}
+        for who, access in (("all", everyone), ("visitor", visitor)):
+            body = missing.overview(db, access, span, NOW)
+            models.OpsMissing.model_validate(body)
+            assert body["unit"] == unit and body["starts"][-1] <= today < missing.next_cell(body["starts"][-1], unit)
+            (row,) = body["rows"]
+            assert {c["start"] for c in row["cells"]} <= set(body["starts"])
+            seen[who] = row
+        if span != "all":  # the month that runs is not in the history yet
+            assert seen["all"]["missing"] == 24 and sum(c["whole"] for c in seen["all"]["cells"]) == 0
+        assert seen["visitor"]["missing"] == 0 and seen["visitor"]["complete"]
+        assert max(c["series"] for c in seen["visitor"]["cells"]) == 1
+
+    span = ("vzorec", "", "day", today - dt.timedelta(days=10), today + dt.timedelta(days=1))
+    near = missing.detail(db, everyone, *span)
+    models.OpsMissingDetail.model_validate(near)
+    assert [(p["name"], p["missing"], [c["start"] for c in p["cells"]]) for p in near["places"]] == [
+        ("vzorec:shut", 24, [ago(5)])
+    ]
+    assert missing.detail(db, visitor, *span)["places"] == []
+    assert missing.detail(db, everyone, "no_such", *span[1:]) is None
+    db.execute("UPDATE series SET access_class = 'restricted'")
+    assert missing.detail(db, visitor, *span) is None  # as if it did not exist
+    assert missing.overview(db, visitor, "month", NOW)["rows"] == []
+
+
+def test_the_axis_has_no_holes():
+    from soca_fm.api.missing import axis
+
+    d = dt.date
+    assert axis(d(2026, 3, 28), d(2026, 3, 31), "day") == [d(2026, 3, 28), d(2026, 3, 29), d(2026, 3, 30)]
+    assert axis(d(2026, 12, 30), d(2027, 1, 5), "week") == [d(2026, 12, 28), d(2027, 1, 4)]
+    assert axis(d(2025, 11, 9), d(2026, 2, 1), "month") == [d(2025, 11, 1), d(2025, 12, 1), d(2026, 1, 1)]
+    assert len(axis(d(1500, 1, 1), d(2026, 1, 1), "year")) == 400
+
+
+def test_a_source_for_admins_only_is_nowhere_for_an_operator(db, store, caplog):
+    """D-202: not in the rows, the sums, the axis, the time of the last count or the log of the job (operators read it)."""
+    from soca_fm import admins_only
+    from soca_fm.api import missing
+    from soca_fm.auth import Access
+
+    (name,) = admins_only.NAMES
+    store("vzorec", "vzorec:a", days=range(1, 60))
+    admin, operator = (
+        Access.system(),
+        Access(user_id=1, role="operator", scopes=frozenset({"read", "ops"}), via="session"),
+    )
+    today = NOW.astimezone(ZONE).date()
+    near = ("", "day", today - dt.timedelta(days=10), today)
+    count.run(db, "night", NOW)
+    before = [missing.overview(db, operator, span, NOW) for span in missing.SPANS]
+
+    store(name, f"{name}:shut", days=[d for d in range(1, 900) if d != 5], access="internal")
+    sid = db.execute("SELECT source_id FROM source WHERE name = %s", [name]).fetchone()[0]
+    db.execute("UPDATE source SET access_class = 'internal' WHERE source_id = %s", [sid])
+    with caplog.at_level("INFO"):
+        count.run(db, "night", NOW)
+    assert "a source for admins only" in caplog.text and name not in caplog.text
+    after = [missing.overview(db, operator, span, NOW) for span in missing.SPANS]
+    for a, b in zip(before, after, strict=True):
+        assert {k: v for k, v in a.items() if k != "counted_at"} == {k: v for k, v in b.items() if k != "counted_at"}
+    assert missing.detail(db, operator, name, *near) is None
+    # nor does the token of an admin show it
+    token = Access(
+        user_id=2, role="admin", via="token", classes=admin.classes, everything=True, left_out=frozenset({sid})
+    )
+    assert name not in str(missing.overview(db, token, "all", NOW)) and missing.detail(db, token, name, *near) is None
+    assert name in str(missing.overview(db, admin, "month", NOW)) and missing.detail(db, admin, name, *near)["places"]

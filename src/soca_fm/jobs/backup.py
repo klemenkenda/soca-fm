@@ -32,10 +32,13 @@ import time
 import urllib.parse
 from pathlib import Path
 
+from soca_fm import admins_only
+
 from . import common as C
 
 # relative to data/: never copied (rebuilt from the rest, or scratch)
-SKIP = ("dashboard/series_store", "dashboard/tiles", "_cache", "lake")
+# and what is for admins only: it must be possible to delete all of it (registry/removal.py)
+SKIP = ("dashboard/series_store", "dashboard/tiles", "_cache", "lake", *(f"raw/{n}" for n in sorted(admins_only.NAMES)))
 # relative to data/: live feeds and short-lived provider archives, plus our own records
 PRECIOUS = (
     "raw/nap",

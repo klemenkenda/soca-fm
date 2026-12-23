@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
@@ -115,6 +115,77 @@ class OpsHistory(Model):
     age_s: float | None = Field(None, description="Seconds since the supervisor last wrote; null: never.")
     planned_at: float | None = Field(None, description="When the parts were last counted (every 30 minutes).")
     downloads: list[HistoryDownload] = Field(description="In the order of the queues.")
+
+
+class OpsMissingCell(Model):
+    """What came of what was due in a day, week, month or year. Counts, never values."""
+
+    start: dt.date
+    came: int
+    due: int = Field(description="0: nothing was due yet, or it cannot be told.")
+    missing: int
+    series: int = Field(description="Judged or waited for; the most on one day (month) of the cell.")
+    short: int = Field(description="Of them, those with something missing.")
+    silent: int = Field(description="Places of which nothing came in a whole day (month).")
+    untold: int = Field(description="Series too new to tell.")
+    whole: int = Field(description="Days (months) in the cell in which nothing at all came.")
+    doubtful: int = Field(description="Values marked as suspect.")
+    hidden: int = Field(description="Values marked as invalid; they are shown nowhere.")
+    fewer: bool = Field(description="The series bring clearly less than they once did, though what is due came.")
+
+
+class OpsMissingFeed(Model):
+    source: str
+    feed: str = Field(description="Where a source has several feeds that are published apart; else empty.")
+    title: str
+    first: dt.datetime
+    last: dt.datetime
+
+
+class OpsMissingRow(OpsMissingFeed):
+    live: bool = Field(description="Values of the last 90 days; else an archive.")
+    due: int
+    missing: int
+    complete: bool = Field(description="Under 2 % missing.")
+    delay_h: float | None = Field(None, description="Hours after the end of a day until its values are usually here.")
+    delay_from: Literal["published", "learned", "guess"] | None = None
+    cells: list[OpsMissingCell] = Field(description="Only the cells there is something to say about.")
+
+
+class OpsMissing(Model):
+    span: Literal["month", "year", "all"]
+    unit: Literal["day", "week", "month", "year"] = Field(description="What a cell is.")
+    starts: list[dt.date] = Field(description="The cells of the axis, the same for all rows.")
+    counted_at: dt.datetime | None = Field(None, description="When days were last counted; null: never yet.")
+    rows: list[OpsMissingRow] = Field(description="Live sources first, those with the largest share missing on top.")
+    irregular: list[OpsMissingFeed] = Field(description="Not judged by time: earthquakes, samples of water, permits.")
+
+
+class OpsMissingPart(Model):
+    start: dt.date
+    due: int
+    came: int
+    missing: int
+    whole: int = Field(description="Days (months) in the cell in which a series of it brought nothing.")
+
+
+class OpsMissingPlace(Model):
+    place: int | None = Field(None, description="The entity; null: a series without one.")
+    name: str
+    series: int = Field(description="Its series with something missing.")
+    missing: int
+    cells: list[OpsMissingPart] = Field(description="Only those with something missing.")
+
+
+class OpsMissingDetail(Model):
+    source: str
+    feed: str
+    title: str
+    unit: Literal["day", "week", "month", "year"]
+    starts: list[dt.date]
+    cells: list[OpsMissingCell]
+    n_places: int = Field(description="How many places have something missing; `places` holds the worst 200.")
+    places: list[OpsMissingPlace]
 
 
 class IngestSource(Model):
@@ -409,8 +480,9 @@ class AssistPast(Model):
 
     kind: str
     job: str | None = None
-    of: Literal["same_kind_and_job", "same_kind_other_jobs"] = Field(
-        description="What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs."
+    of: Literal["same_kind_and_job", "same_kind_other_jobs", "same_kind_and_source", "same_kind_other_sources"] = Field(
+        description="What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs. "
+        "For alerts: of the same rule and source, or of other sources; `job` is then the source."
     )
     n: int
     over_within_6h: int = Field(description="Over, by itself or by somebody's work: the record does not say which.")
@@ -418,7 +490,7 @@ class AssistPast(Model):
 
 
 class Covered(Model):
-    machine: str
+    machine: str | None = Field(None, description="Null: alerts of a rule; `key` is then its code.")
     key: str
     title: str
 
@@ -432,9 +504,10 @@ class Verdict(Model):
 
 class Assessment(Model):
     id: int
-    about: Literal["problem", "state"]
+    about: Literal["problem", "state", "alert"]
     machine: str | None = None
     key: str | None = None
+    alert_ids: list[int] | None = Field(None, description="The alerts it is about; null: about something else.")
     since: dt.datetime | None = None
     state: Literal["queued", "thinking", "done", "failed"]
     asked_at: dt.datetime
@@ -454,9 +527,12 @@ class Assessments(Model):
 
 
 class AssessmentRequest(Model):
-    about: Literal["problem", "state"]
+    about: Literal["problem", "state", "alert"]
     machine: Literal["sentinel", "atena"] | None = None
     key: str | None = Field(None, max_length=300)
+    alert_ids: list[Annotated[int, Field(ge=1, le=2**62)]] | None = Field(
+        None, min_length=1, max_length=1000, description="One alert, or all of a group: that is one question."
+    )
 
 
 class VerdictRequest(Model):

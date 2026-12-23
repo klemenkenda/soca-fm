@@ -22,7 +22,7 @@ from . import bundle, lessons
 
 Conn = psycopg.Connection[Any]
 PASSES_H = 6
-SHOWN, LESSONS = 6, 3  # cases that go along with a question, and lessons among them
+SHOWN, LESSONS, ALERTS = 6, 3, 2  # cases that go along with a question; of them lessons, and alerts, all much alike
 
 _PUT = """
 INSERT INTO problem_case (origin, ref, machine, key, kind, job, source, level, opened_at, closed_at, title, error, error_first,
@@ -41,8 +41,9 @@ INSERT INTO problem_case (origin, ref, kind, source, level, opened_at, closed_at
 SELECT 'alert', a.alert_id::text, r.code, src.name, a.level, a.opened_at, a.closed_at, 'Alert of the rule ' || r.code
 FROM alert a JOIN rule r USING (rule_id) LEFT JOIN series s USING (series_id)
 LEFT JOIN source src ON src.source_id = s.source_id OR (s.series_id IS NULL AND a.subject = 'source:' || src.name)
-WHERE a.closed_at IS NOT NULL AND a.closed_at > now() - interval '2 years' AND NOT coalesce(src.name = ANY (%s), false)
-ON CONFLICT (origin, ref) DO NOTHING
+WHERE a.class <> 'hazard' AND a.opened_at > now() - interval '2 years' AND NOT coalesce(src.name = ANY (%s), false)
+ON CONFLICT (origin, ref) DO UPDATE SET closed_at = excluded.closed_at
+WHERE problem_case.closed_at IS DISTINCT FROM excluded.closed_at
 """
 
 
@@ -134,7 +135,7 @@ def refresh(conn: Conn, names: Iterable[str] = ()) -> int:
             title = n.title + (f" ({n.written_in})" if n.written_in else "")
             rows.append({**_ROW, "origin": "lesson", "ref": n.id, "kind": n.kind, "job": n.job, "source": n.source, "opened": day,
                          "title": title, "error": n.signs or None, "ended": n.ended, "really": n.really})  # fmt: skip
-    secret = [f"%{n}%" for n in getattr(bundle.sources, "ADMINS_ONLY", ())]
+    secret = [f"%{n}%" for n in bundle.secret_names()]
     good = [r for r in rows if r]
     with conn.transaction():
         # an open problem that is neither open nor closed in the record: nobody knows how it went
@@ -145,11 +146,18 @@ def refresh(conn: Conn, names: Iterable[str] = ()) -> int:
             [[n.id for n in lessons.lessons()]],
         )
         conn.cursor().executemany(_PUT, good)
-        conn.execute(_ALERTS, [list(getattr(bundle.sources, "ADMINS_ONLY", ()))])
+        conn.execute(_ALERTS, [list(bundle.secret_names())])
         if secret:  # a source that became one for admins only takes its old cases along
             conn.execute(
                 "DELETE FROM problem_case WHERE concat_ws(' ', key, kind, job, source, title, error, error_first, really) "
                 "ILIKE ANY (%s)",
+                [secret],
+            )
+            # and its assessments their words; what they cost stays, for the limits
+            conn.execute(
+                "UPDATE assessment SET state = 'failed', error = 'withheld', key = NULL, facts = '[]', covers = '[]', "
+                "sent = NULL, answer = NULL, cases = '[]', past = NULL, verdict = NULL, really = NULL, fingerprint = '' "
+                "WHERE concat_ws(' ', key, fingerprint, facts, covers, sent, answer, cases, past, really) ILIKE ANY (%s)",
                 [secret],
             )
     found = conn.execute("SELECT count(*) FROM problem_case").fetchone()
@@ -158,10 +166,10 @@ def refresh(conn: Conn, names: Iterable[str] = ()) -> int:
 
 # ------------------------------------------------------------------ similar ones, as they were known at a time
 # A lesson counts from the day after it was learnt; ``live``: at once, whenever the problem began. The same source tells more
-# than the same kind, and at most three lessons are taken, so that they do not crowd out what really happened.
+# than the same kind; but a lesson or an alert that shares only the source is about something else. At most three lessons are taken, so that they do not crowd out what really happened.
 _SIMILAR = """
-SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY origin = 'lesson' ORDER BY score DESC, opened_at DESC, case_id DESC) AS nth FROM (
-SELECT c.case_id, c.origin, c.kind, c.job, c.source, c.title, c.error, c.ended, c.really, c.opened_at,
+SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY origin ORDER BY score DESC, opened_at DESC, case_id DESC) AS nth FROM (
+SELECT c.case_id, c.origin, c.machine, c.kind, c.job, c.source, c.title, c.error, c.ended, c.really, c.opened_at,
        CASE WHEN c.closed_at < %(at)s THEN extract(epoch FROM c.closed_at - c.opened_at)::float8 END AS lasted_s,
        a.assessment_id, a.verdict, a.really AS note, a.answer #>> '{cause,en}' AS thought,
        (c.kind = %(kind)s)::int * 4 + coalesce(c.job = %(job)s, false)::int * 3 + coalesce(c.source = %(source)s, false)::int * 5
@@ -170,32 +178,38 @@ SELECT c.case_id, c.origin, c.kind, c.job, c.source, c.title, c.error, c.ended, 
 FROM problem_case c
 LEFT JOIN LATERAL (
   SELECT * FROM assessment x
-  WHERE x.about = 'problem' AND x.machine = c.machine AND x.key = c.key AND abs(extract(epoch FROM x.since - c.opened_at)) < 2
+  WHERE CASE WHEN c.origin = 'alert' THEN x.alert_ids @> ARRAY[c.ref::bigint]
+             ELSE x.about = 'problem' AND x.machine = c.machine AND x.key = c.key
+                  AND abs(extract(epoch FROM x.since - c.opened_at)) < 2 END
     AND x.verdict IS NOT NULL AND x.judged_at < %(at)s
-  ORDER BY x.judged_at DESC LIMIT 1) a ON c.origin = 'scheduler'
+  ORDER BY x.judged_at DESC LIMIT 1) a ON c.origin IN ('scheduler', 'alert')
 WHERE CASE WHEN c.origin = 'lesson' THEN %(live)s OR c.opened_at + interval '1 day' <= %(at)s
            ELSE c.opened_at < %(at)s AND c.opened_at < %(since)s - interval '2 seconds' END
-  AND (c.kind = %(kind)s OR c.job = %(job)s OR c.source = %(source)s
+  AND (c.kind = %(kind)s OR (c.origin IN ('scheduler', 'run') AND (c.job = %(job)s OR c.source = %(source)s))
        OR (%(words)s <> '' AND c.words @@ to_tsquery('simple', %(words)s)))
 ) scored) counted
-WHERE origin <> 'lesson' OR nth <= %(lessons)s
+WHERE nth <= CASE origin WHEN 'lesson' THEN %(lessons)s WHEN 'alert' THEN %(alerts)s ELSE %(limit)s END
 ORDER BY score DESC, opened_at DESC, case_id DESC
 LIMIT %(limit)s
 """
 # the same kind of problem of the same job, or of any job when it had none: how often it was over within the hours
 _COUNTS = """
-SELECT (job IS NOT DISTINCT FROM %(job)s) AS same, count(*),
+SELECT (CASE WHEN %(alert)s THEN source ELSE job END IS NOT DISTINCT FROM %(job)s) AS same, count(*),
        count(*) FILTER (WHERE closed_at < %(at)s AND closed_at <= opened_at + %(h)s),
        percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM closed_at - opened_at)) FILTER (WHERE closed_at < %(at)s)
 FROM problem_case
-WHERE origin IN ('scheduler', 'run') AND kind = %(kind)s AND opened_at < %(since)s - interval '2 seconds'
+WHERE CASE WHEN %(alert)s THEN origin = 'alert' ELSE origin IN ('scheduler', 'run') END AND kind = %(kind)s AND opened_at < %(since)s - interval '2 seconds'
   AND (closed_at < %(at)s OR opened_at < %(at)s - %(h)s)
 GROUP BY 1
 """
 
 
+# words that stand in nearly every error and so make nothing alike
+_USUAL = set(["failed", "error", "errors", "runtimeerror", "valueerror", "exception", "nothing", "written", "chunk", "chunks", "first", "other", "with", "from", "that", "this", "none", "after", "while", "when", "could", "cannot", "have", "been", "without", "request", "response", "account", "address", "path", "machine"])  # fmt: skip
+
+
 def _words(text: str) -> str:
-    found = re.findall(r"[a-z]{4,}|\b[45]\d\d\b", text.lower())
+    found = [w for w in re.findall(r"[a-z]{4,}|\b[45]\d\d\b", text.lower()) if w not in _USUAL]
     return " | ".join(list(dict.fromkeys(found))[:20])
 
 
@@ -205,20 +219,23 @@ def similar(
     """The most similar cases that began before ``since``, with what was known of them at the time ``at``."""
     text = f"{facts.get('error_kind', '')} {facts.get('error_text', '')}"
     args = {"kind": facts["kind"], "job": facts.get("job"), "source": facts.get("source"), "words": _words(text),
-            "since": since, "at": at, "limit": limit, "live": live, "lessons": LESSONS}  # fmt: skip
+            "since": since, "at": at, "limit": limit, "live": live, "lessons": LESSONS, "alerts": ALERTS}  # fmt: skip
     with conn.cursor(row_factory=dict_row) as cur:
         return cur.execute(_SIMILAR, args).fetchall()
 
 
-def counts(conn: Conn, kind: str, job: str | None, since: dt.datetime, at: dt.datetime) -> dict[str, Any] | None:
-    """How such problems went before; None: there was none."""
-    args = {"kind": kind, "job": job, "since": since, "at": at, "h": dt.timedelta(hours=PASSES_H)}
+def counts(
+    conn: Conn, kind: str, job: str | None, since: dt.datetime, at: dt.datetime, alert: bool = False
+) -> dict[str, Any] | None:
+    """How such problems went before; None: there was none. ``alert``: alerts of a rule, and ``job`` is their source."""
+    args = {"kind": kind, "job": job, "since": since, "at": at, "h": dt.timedelta(hours=PASSES_H), "alert": alert}
     rows = {bool(r[0]): r[1:] for r in conn.execute(_COUNTS, args).fetchall()}
     if not rows:
         return None
     same = True in rows
+    what = "source" if alert else "job"
     n, passed, median = rows[same]
-    return {"of": "same_kind_and_job" if same else "same_kind_other_jobs", "n": n, "over_within_6h": passed,
+    return {"of": f"same_kind_and_{what}" if same else f"same_kind_other_{what}s", "n": n, "over_within_6h": passed,
             "median_min": None if median is None else round(median / 60)}  # fmt: skip
 
 
@@ -233,6 +250,7 @@ def for_model(c: dict[str, Any], names: Iterable[str] = ()) -> dict[str, Any]:
         "id": c["case_id"],
         "day": f"{c['opened_at']:%Y-%m-%d}",
         "what": c["title"],
+        "machine": bundle.MACHINES.get(c["machine"] or ""),
         "source": c["source"],
         "error": c["error"],
         "lasted_min": None if c["lasted_s"] is None else round(c["lasted_s"] / 60),

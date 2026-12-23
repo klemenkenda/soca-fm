@@ -15,6 +15,7 @@ const TABS = [
   { to: '/ops/machines', key: 'ops.tabs.machines' },
   { to: '/ops/live', key: 'ops.tabs.live' },
   { to: '/ops/history', key: 'ops.tabs.history' },
+  { to: '/ops/missing', key: 'ops.tabs.missing' },
   { to: '/ops/processes', key: 'ops.tabs.processes' },
   { to: '/ops/jobs', key: 'ops.tabs.jobs' },
   { to: '/ops/loader', key: 'ops.tabs.loader' },

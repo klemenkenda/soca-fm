@@ -1346,7 +1346,8 @@
       "jobs": "Opravila in dnevniki",
       "loader": "Nalaganje",
       "flow": "Tok podatkov",
-      "history": "Zgodovina"
+      "history": "Zgodovina",
+      "missing": "Manjkajoči podatki"
     },
     "machines": "Strežniki",
     "levels": {

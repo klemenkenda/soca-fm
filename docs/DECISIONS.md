@@ -3386,6 +3386,47 @@ A process that still runs older code is not held back by this: after a deploy th
 - **Money**: 0.50 USD a day and 5 USD a month, as settings. Mails may use half, the replay a fifth, so that clicks always have a part. The most a call can cost is written down before it leaves; a cost that is not told counts as that. One call at a time.
 - **Learning is a store of cases, not training.** Closed problems, failed runs and closed alerts come in by themselves, with how long they lasted. The most similar ones, of the same kind, job, source or words, go along with a question. Lessons are picked by hand (`assist/lessons.json`, 48 at the start); at most three go along with a question, so that they do not crowd out what really happened. The record does not say why a problem ended, so a case says "unknown" there unless a lesson knows it.
 - **Measured against a simple rule.** Past problems are asked about as if they had just begun, with only what was before them. Compared is whether they were over within 6 hours, against what was most often so before. Under 30 cases the page gives no share. At 30 the replay stops and then takes only newly closed ones, one a day; a setting switches it off.
-- **Mails that atena sends itself go without an assessment**, and so does a mail when the database is down. The supervisor gets no key.
+- **Better facts, not a dearer model** (24 Dec). In the first trial two models named a cause only where the error text held it; the dearer one said "unknown" to all. So the kinds of the errors are now counted, and what else went on at the time goes along. The model is told to follow the counts, so its yes or no about "over within 6 hours" is from now on close to the simple rule: whether it helps is to be judged by the cause and the next step, which an operator marks right or wrong.
+- **A mail never waits for it longer than about 30 seconds.** The supervisor starts a program of its own that asks, goes on with its work, and sends the mail when the text is there or the time is up; the mail then says why there is none. When the wait began is stored with the problem, so a restart does not begin it again. One request for each mail; one that nobody took up in time is refused by the worker itself, so it is not paid for after the mail. The text says which problem it is about, and is dropped when that one is over before the mail goes. The supervisor does not use the key.
+- **Mails that atena sends itself go without an assessment**, and so does a mail when the database is down.
+- **Alerts of the rules** (24 Dec): one, or all of a line of the page as one question, of the classes system, data and values. The consent does not hold names of stations and values, so neither leaves, also of public sources; what remains (rule, source, how many, since when, whether its jobs run and its series have values) says enough of a silent or faulty sensor. Of a hazard it says nothing, so hazards have no button. An assessment about alerts is read only by who may see all of them.
 
 **Consequences.** The past is thin: on 23 December 21 closed problems of the scheduler, 46 failed runs and 962 closed alerts, about a week, and no operator had ever written a note. The first answers rest mostly on the lessons, and every answer says on how many earlier problems it rests. Kept: who asked and judged 90 days, assessments a year, cases two years (DATA-PROTECTION.md §2).
+
+## D-202: The power cuts of Elektro Celje are collected for admins only, before the company has given permission (2026-12-23)
+
+**Context.** Two of the five distributors were missing (D-145). Elektro Celje allows non-commercial use only, and copying or passing on only with its written permission. Elektro Ljubljana forbids spreading, and its robots.txt closes both addresses of its cuts to programs (`Disallow: /DesktopModules/`).
+
+**Decision.**
+
+- **The user's decision of 23 December 2026, knowing the notice:** the cuts of Elektro Celje are collected now, and only admins see them. Both companies were sent a letter that asks for permission. This repository is public, so everybody can read here that there is no permission yet.
+- **Elektro Ljubljana is left out** until it answers. We do not go around its robots.txt.
+- **A list in the code, `soca_fm/admins_only.py`, says which sources are for admins only.** The class `internal` alone was not enough, as a grant opens it. For these sources no grant is given, and one written past that rule opens nothing. An admin has to be logged in: no token shows them, an admin's neither, since what a token reads goes to programs and language models elsewhere.
+- **Nobody else is to learn of a cut from a number or a gap:** the source is in no total and no count per day, has no series and no places, and is not counted among the hidden feeds. Operators do not find its job, log or problems on their pages; a mail of the scheduler says only that a source for admins only has a problem.
+- **Kept of a notice:** its number, unit, office, area, begin, expected end, and the usual reason. The names of the stations are dropped before anything is stored, because many are called after a farm or a family.
+- **One request an hour** for the company's RSS, which holds all four units. It gives no ETag; a file is written only when the list changed. An empty list, which would end every announced cut, counts only when the next answer is empty too.
+- **If the company says no**, the job is paused and `python -m soca_fm.registry remove celje_cuts` shows what there is and, with `--yes`, deletes files, events, grants and the source. The files are never copied to the backup.
+
+**Consequences.** The dumps of the database hold the events up to 14 days on sentinel and four weeks on atena after a removal, since a dump leaves out whole tables only. If the disk of sentinel is lost, the history of this source is lost. Unplanned cuts are not in it: they stand on another page, which was empty on 23 December. Everybody else goes on reading that the two areas are missing.
+
+## D-204: What is due follows from what a series usually brings, and missing data are counted by it (2026-12-23)
+
+**Context.** The owner wants to see at a glance which data are missing. The period of a series cannot say it: the traffic counters state 5 minutes and are fetched every 15, so by it two thirds would be missing for ever. Many series state none.
+
+**Decision.** One definition, in `soca_fm.completeness`, without a database in it.
+
+- **Due** on a day is the upper quarter of the values of the 28 days before that had any, at most what the period allows. An outage of some days so does not become normal. A slower series is due again after one and a half of its usual steps, once per step.
+- **Nothing is due** before the first value, after the end of a place (D-194), in a season in which the series was silent in both years before, or while the feed's usual delay has not passed.
+- **The delay is learned** from days the hourly job saw from their beginning. Until there are seven of them it is a long guess: how late the values are now, the interval of our own job and an hour. A day inside it waits; it is not missing. A delay the provider publishes can be written into `feeds.csv`.
+- **After 90 silent days** a series is no longer due, but what it once brought stays in `once`, so that a feed that lost its stations for good does not look whole.
+- **Under 2 % missing counts as complete.**
+- **Not judged by time**, by the list in `feeds.csv`: earthquakes, permits, samples of water, sales, accidents, counts of road events. The travel times of NAP, whose sections come and go, are judged by the hours in which any came.
+- **History** is counted by month, with what was usual within a year of it. A hole inside a series is missing; whether the provider ever had those values cannot be told from them.
+- **Counts by feed, day and class of access.** A public source can hold restricted series; their state must not show in the public sum. Per series only the days with something missing are kept, days for 400 days, months for good. Larger units are sums.
+- **An operator sees it by source, place and time** on a page in Operations: live sources before archives, the largest share missing first. Its unit follows the span shown. Sources for admins only (D-202) are in no row, sum or log line of it.
+- **Read from raw values**, since older means may be missing (D-192).
+- **The history of a source is counted in parts that stay**, and the source tried longest ago comes first, so that neither a long one nor one that fails stands in the way of the others. Nothing is shown of a source until all its parts are done.
+- **It gives way** as the refresh of old means does (D-192): not beside the backup, the loader's check or that refresh, and no longer once the API gets slow. Every query has a time limit in the database, and the hourly run does nothing while the night's is at work.
+- **A series whose class of access changes takes the counts of its whole source with it.** They are sums, and nothing can be taken out of them; the next runs count the last 62 days and the months again, older days stay empty.
+
+**Consequences.** The alerts keep their own rules for now; bringing them to this definition is a step of its own, with a before and after. A slow decay lowers what is due, and only `once` tells it. In the first weeks most delays are guesses, so real gaps of the last days of slow feeds show late rather than early.

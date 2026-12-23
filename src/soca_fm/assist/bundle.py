@@ -16,7 +16,9 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from typing import Any
 
+from soca_fm import error_kinds
 from soca_fm.config import get_settings
+from soca_fm.error_kinds import error_kind
 from soca_fm.registry import sources
 
 Facts = dict[str, Any]
@@ -95,14 +97,6 @@ def clean(text: str, names: Iterable[str] = (), limit: int = TEXT_MAX) -> tuple[
     return (text if len(text) <= limit else text[: limit - 1] + "…"), +out
 
 
-def error_kind(text: str) -> str:
-    """The kinds of error a text names and the HTTP status, nothing else of it: "HTTPError 502"."""
-    kinds = re.findall(r"\b[A-Z][A-Za-z]{2,40}(?:Error|Exception|Timeout|Refused|Reset)\b", text)
-    status = re.findall(r"(?i)(?:\bHTTP(?:/\d(?:\.\d)?)?|status(?: code)?|error)[ :=]*([45]\d\d)\b", text)
-    status += re.findall(r"\b([45]\d\d) (?:Client|Server) Error", text)
-    return " ".join([*dict.fromkeys(kinds), *dict.fromkeys(status)][:4])
-
-
 # ------------------------------------------------------------------ facts
 def source_of(key: str, job: str | None) -> str | None:
     """The source a problem is about; None: a part of our own system."""
@@ -121,9 +115,14 @@ def source_of(key: str, job: str | None) -> str | None:
     return None if found is not None or not job else job  # a job nobody knows: judged like a source, so closed
 
 
-def hidden(source: str | None) -> bool:
-    """For admins only: it does not leave, not even its name."""
-    return source is not None and any(n in source for n in getattr(sources, "ADMINS_ONLY", ()))
+def secret_names() -> tuple[str, ...]:
+    """Sources for admins only (D-202)."""
+    return tuple(n.lower() for n in getattr(sources, "ADMINS_ONLY", ()))
+
+
+def hidden(*texts: Any) -> bool:
+    """Whether one of them names a source for admins only: what does so does not leave at all."""
+    return any(n in str(t).lower() for t in texts if t for n in secret_names())
 
 
 def closed(source: str | None) -> bool:
@@ -133,7 +132,7 @@ def closed(source: str | None) -> bool:
 
 def private_names() -> set[str]:
     """Sources that are not public."""
-    return {n for n in sources.ACCESS if sources.access_class(n) != "public"}
+    return {n for n in sources.ACCESS if sources.access_class(n) != "public"} | set(secret_names())
 
 
 def names_private(text: str) -> bool:
@@ -152,6 +151,8 @@ def masked(text: str) -> str:
 
 def note(text: str, source: str | None, names: Iterable[str] = ()) -> str:
     """What a person wrote. Without digits if it is about a source that is not public, or names one."""
+    if hidden(text):
+        return "(left out)"
     said = clean(text, names)[0]
     return masked(said) if closed(source) or names_private(text) else said
 
@@ -161,6 +162,9 @@ def error(text: str, source: str | None, names: Iterable[str] = ()) -> tuple[Fac
     error. A part of our own system: the text without its digits, which could be values of any source; and only the
     kind if it names a source that is not public."""
     out: Facts = {"error_kind": error_kind(text)}
+    parts = error_kinds.read(text)
+    if parts:
+        out["failed_parts_by_kind"] = parts
     if closed(source) or (source is None and names_private(text)):
         return out, Counter({"restricted": 1})
     out["error_text"], took = clean(text, names)
@@ -184,8 +188,11 @@ def facts(p: Facts, machine: Facts, now: float, names: Iterable[str] = ()) -> tu
     key, name = str(p["key"]), p.get("job")
     kind = key.split(":", 1)[0]
     source = source_of(key, name)
-    if hidden(source) or kind not in KINDS:
-        return None
+    last = ((machine.get("jobs") or {}).get(name) or {}).get("last_error")
+    if hidden(source, key, name, p.get("title"), p.get("text"), last) or kind not in KINDS:
+        return (
+            None  # also a problem of our own whose text names such a source: its title stands on our pages and in mails
+        )
     shut = closed(source)
     job = (machine.get("jobs") or {}).get(name) or {}
     service = (machine.get("services") or {}).get(name) or {}
@@ -276,9 +283,17 @@ operators. You cannot do anything yourself: you read the facts below and give ad
   know: sure = "unknown" and cause = null. That is a good answer.
 - urgency: "nothing" (it will pass or does no harm), "watch", "today", "now" (data are being lost for good, or people cannot
   use the system). A feed with current_data_only loses what it does not get.
-- passes: do you expect it to be over within 6 hours without anybody doing anything? "yes", "no" or "unknown".
+- A fact with alert_of_rule is a group of alerts that a rule opened about our own data. No places and no values are given: do
+  not guess them. Judge by the source: do its jobs run, how many of its series still have values, what else is open.
+- passes: do you expect it to be over within 6 hours? "yes", "no" or "unknown". If <counts> has n of 3 or more, say what was
+  most often so there, unless a fact speaks against it. "unknown" is for when neither the counts nor the facts tell.
+- Is it the provider or us? The same problem on the other machine, or a refusal in the error text, points to the provider or
+  the account there. Problems of many sources opened together, or code or a scheduler that changed just before, point to us.
+  Say so in cause, with sure = "low" or "medium", when a fact points somewhere; never from a missing fact.
 - next: one step, the first that a person should take. If one of <commands> fits, give its id in command, else null. Never
-  write a command yourself.
+  write a command yourself. The person already looks at the page with the state of all jobs, their last errors and their
+  logs: do not send them there. Name what to check or do about this problem: which account, quota, address or setting of
+  the provider, or that waiting is right and until when.
 - cases: the ids of the past cases you rest on; an empty list if none. That a problem ended does not say why: "ended" tells
   what is known; "really" is what an operator said the cause was. Where operator_said_wrong stands, an earlier assessment
   of yours was wrong: do not repeat it.
@@ -287,7 +302,6 @@ operators. You cannot do anything yourself: you read the facts below and give ad
   markup."""
 
 COMMANDS = {
-    "status": ("python -m soca_fm.jobs status", "shows the state of all jobs; changes nothing"),
     "restart": ("python -m soca_fm.jobs restart {job}", "restarts the job of the problem"),
     "pause": ("python -m soca_fm.jobs pause {job}", "stops the job until it is resumed"),
     "resume": ("python -m soca_fm.jobs resume {job}", "lets a paused job run again"),
@@ -332,10 +346,11 @@ def check(text: str) -> None:
         for m in rule.finditer(text.replace("\\u003c", "<")):
             if not _harmless(m[0]):
                 raise NotToBeSent(kind)
-    for kind, words in (("machine", _own_machines()), ("source", set(getattr(sources, "ADMINS_ONLY", ())))):
-        for word in words:
-            if re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text, re.I):
-                raise NotToBeSent(kind)
+    if hidden(text):
+        raise NotToBeSent("source")
+    for word in _own_machines():
+        if re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text, re.I):
+            raise NotToBeSent("machine")
 
 
 def _harmless(found: str) -> bool:

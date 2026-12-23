@@ -6,22 +6,23 @@ that scope). Nothing is cached, and nothing may be kept by a browser or a proxy.
 
 from __future__ import annotations
 
+import datetime as dt
 import time
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, Path, Query, Request
 from starlette.responses import Response
 
 import soca_fm.assist
-from soca_fm import auth
+from soca_fm import admins_only, auth
 from soca_fm.assist import ask
 from soca_fm.jobs import downloads, report
 from soca_fm.store.queries import flow as flow_queries
 from soca_fm.store.queries import ingest as ingest_queries
 from soca_fm.store.queries import system
 
-from .. import cache, errors, flow, models
+from .. import cache, errors, flow, missing, models
 from ..access import Access
 from ..deps import Database, require_scope
 from ..errors import not_found
@@ -40,6 +41,11 @@ router = APIRouter(
 )
 
 
+def _shown(access: Access, record: Any) -> Any:
+    """A record of the scheduler as this operator may read it: sources for admins only are not in it."""
+    return record if access.everything and access.via == "session" else admins_only.without(record)
+
+
 def _private(body: Any) -> Response:
     return Response(cache.dumps(body), media_type=cache.JSON, headers={"Cache-Control": "no-store"})
 
@@ -49,7 +55,7 @@ def jobs(access: Operator) -> Response:
     """The supervisor's record of this machine: every service and download with its state, the open
     problems, the last runs of each job and the problems that closed lately. `age_s` says how old
     the record is; over three minutes the supervisor itself is counted as a problem."""
-    return _private(report.snapshot())
+    return _private(_shown(access, report.snapshot()))
 
 
 @router.get(
@@ -65,7 +71,7 @@ def job_log(
 ) -> Response:
     """The last lines a job wrote, with tokens and passwords in addresses blanked. Only jobs the
     supervisor knows have a log here."""
-    if name not in report.job_names():
+    if name not in report.job_names() or _shown(access, [name]) == []:
         raise not_found("job")
     return _private(report.log_tail(name, lines))
 
@@ -77,7 +83,46 @@ def history(access: Operator) -> Response:
     """Every one-off download with its parts, by year: here, missing, still open at the provider, or nothing
     there; what it does now, why it waits and when it would end. The parts are counted every 30 minutes
     (`planned_at`). Gaps inside the files that are here are not looked for."""
-    return _private(downloads.history())
+    return _private(_shown(access, downloads.history()))
+
+
+@router.get("/missing", response_model=models.OpsMissing, summary="Which data are missing, by source and time")
+def missing_data(
+    db: Database,
+    access: Operator,
+    span: Annotated[
+        Literal["month", "year", "all"], Query(description="31 days by day, 53 weeks by week, or everything by year.")
+    ] = "month",
+) -> Response:
+    """How much came against how much was due, per source and feed. Due is what a series usually brings, and only
+    once the usual delay of its provider has passed. Counted each hour for today and yesterday, each night for the
+    last 62 days, and the history by month some hours a night. Series the caller may not see are not in the sums."""
+    return _private(missing.overview(db.conn, access, span, dt.datetime.now(dt.UTC)))
+
+
+@router.get(
+    "/missing/{source}",
+    response_model=models.OpsMissingDetail,
+    summary="What is missing of one source, by place",
+    responses=NOT_FOUND,
+)
+def missing_of(
+    source: str,
+    db: Database,
+    access: Operator,
+    since: Annotated[dt.date, Query(description="The first day.")],
+    until: Annotated[dt.date, Query(description="The day after the last one.")],
+    feed: Annotated[str, Query(max_length=60)] = "",
+    unit: Annotated[Literal["day", "week", "month", "year"], Query(description="What a cell is.")] = "day",
+) -> Response:
+    """The places of a source with something missing between two days, the worst first, at most 200; each with only
+    the cells in which something is missing. At most 400 cells."""
+    if until <= since:
+        raise errors.Problem(422, "until must be after since")
+    found = missing.detail(db.conn, access, source, feed, unit, since, until)
+    if found is None:
+        raise not_found("source")
+    return _private(found)
 
 
 @router.get("/ingest", response_model=models.OpsIngest, summary="What the loader did lately")
@@ -113,7 +158,7 @@ def data_flow(db: Database, access: Operator) -> Response:
             flow_queries.series_records(db.conn, access),
             flow_queries.event_records(db.conn, access),
             flow_queries.sources(db.conn, access),
-            (report.snapshot() or {}).get("downloads"),
+            (_shown(access, report.snapshot()) or {}).get("downloads"),
             flow_queries.aggregates(db.conn),
             flow_queries.file_rows(db.conn, access),
             flow_queries.forecast_records(db.conn, access),
@@ -136,7 +181,7 @@ def machines(db: Database, access: Operator) -> Response:
         }
     except Exception:  # the page is most needed when something is down
         database = None
-    return _private({"now": time.time(), "machines": report.machines(), "database": database})
+    return _private({"now": time.time(), "machines": _shown(access, report.machines()), "database": database})
 
 
 # ------------------------------------------------------------------ the assistant (D-203)
@@ -153,12 +198,17 @@ OperatorChanging = Annotated[Access, Depends(_operator_changing)]
 AssessmentId = Annotated[int, Path(ge=1, le=2**62)]
 
 
-def _assessment(db: Database, assessment_id: int) -> Response:
-    found = ask.one(db.conn, assessment_id)
+def _seen(db: Database, access: Access, assessment_id: int) -> dict[str, Any]:
+    """An assessment about alerts is for those who may see these alerts."""
+    found = ask.one(db.conn, assessment_id, access)
     if found is None:
         raise not_found("assessment")
     db.conn.commit()
-    return _private(found)
+    return found
+
+
+def _assessment(db: Database, access: Access, assessment_id: int) -> Response:
+    return _private(_seen(db, access, assessment_id))
 
 
 @router.get(
@@ -183,19 +233,31 @@ def assist(db: Database, access: Operator) -> Response:
 def assess(db: Database, access: OperatorChanging, body: models.AssessmentRequest) -> Response:
     """Facts about the problem (names of jobs and sources, times, counts, cleaned error texts) go to a language model
     at OpenRouter. If nothing has changed since the last answer, that one is given and nothing is asked. Ask again for
-    the answer with its `id` while `state` is queued or thinking."""
-    if {body.machine is not None, body.key is not None} != {body.about == "problem"}:
-        raise errors.Problem(422, "A problem is named by its machine and key; the state by neither.")
+    the answer with its `id` while `state` is queued or thinking. About alerts of the classes system, data and values only
+    the rule, the source, times and counts go, no place and no value; hazards are not assessed."""
+    if {body.machine is not None, body.key is not None} != {body.about == "problem"} or (
+        (body.alert_ids is not None) != (body.about == "alert")
+    ):
+        raise errors.Problem(
+            422, "A problem is named by its machine and key, alerts by alert_ids, the state by nothing."
+        )
     now = soca_fm.assist.setup()
     if now.why_not:
         raise errors.Problem(409, "The assistant is not set up.")
     try:
-        made = ask.request(db.conn, body.about, body.machine, body.key, access.user_id)
+        if body.alert_ids is not None:
+            made = ask.request_alerts(db.conn, access, body.alert_ids, access.user_id)
+        else:
+            made = ask.request(db.conn, body.about, body.machine, body.key, access.user_id)
     except ask.Unknown:
-        raise not_found("open problem") from None
+        raise not_found("open alert" if body.alert_ids else "open problem") from None
     except ask.LeftOut:
+        if body.alert_ids:  # the caller sees them, so there is nothing to hide: hazards
+            raise errors.Problem(409, "Nothing about these alerts may leave the server.") from None
+        if not access.everything:  # that there is such a problem is for admins only
+            raise not_found("open problem") from None
         raise errors.Problem(409, "Nothing about this problem may leave the server.") from None
-    return _assessment(db, made)
+    return _assessment(db, access, made)
 
 
 @router.get("/assessments", response_model=models.Assessments, summary="What the assistant said, the newest first")
@@ -203,11 +265,14 @@ def assessments(
     db: Database,
     access: Operator,
     open: Annotated[
-        bool, Query(description="Only of what is open now: one of each problem and one of the state.")
+        bool,
+        Query(
+            description="Only of what is open now: one of each problem, one of the state, and the newest about open alerts."
+        ),
     ] = False,
 ) -> Response:
     """At most the last 100. An answer is kept for a year, also when its problem is over."""
-    items = ask.newest(db.conn, open)
+    items = ask.newest(db.conn, open, access=access)
     db.conn.commit()
     return _private({"items": items})
 
@@ -217,7 +282,7 @@ def assessments(
 )
 def assessment(assessment_id: AssessmentId, db: Database, access: Operator) -> Response:
     """It stays readable after the problem is over, and when a limit is reached."""
-    return _assessment(db, assessment_id)
+    return _assessment(db, access, assessment_id)
 
 
 @router.put(
@@ -230,13 +295,14 @@ def verdict(
     assessment_id: AssessmentId, db: Database, access: OperatorChanging, body: models.VerdictRequest
 ) -> Response:
     """Counts from the next assessment on: similar cases carry it. `really` is cleaned and sent with them."""
+    _seen(db, access, assessment_id)
     try:
         if not ask.judge(db.conn, assessment_id, body.verdict, body.really.strip(), access.user_id):
             raise not_found("answer")
     except psycopg.errors.UniqueViolation:
         raise errors.Problem(409, "It was asked again after it was called wrong; judge the newer answer.") from None
     auth.audit.write(db.conn, access, "assessment.verdict", f"assessment:{assessment_id}", {"verdict": body.verdict})
-    return _assessment(db, assessment_id)
+    return _assessment(db, access, assessment_id)
 
 
 @router.get(
@@ -248,6 +314,7 @@ def verdict(
 def assessment_sent(assessment_id: AssessmentId, db: Database, access: Operator) -> Response:
     """The text of the request as OpenRouter and the provider of the model got it, its tokens and its cost; also for a
     call that failed."""
+    _seen(db, access, assessment_id)
     found = ask.sent(db.conn, assessment_id)
     if found is None:
         raise not_found("assessment")

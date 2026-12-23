@@ -1139,10 +1139,26 @@
           "about": {
             "enum": [
               "problem",
-              "state"
+              "state",
+              "alert"
             ],
             "title": "About",
             "type": "string"
+          },
+          "alert_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The alerts it is about; null: about something else.",
+            "title": "Alert Ids"
           },
           "answer": {
             "anyOf": [
@@ -1310,10 +1326,30 @@
           "about": {
             "enum": [
               "problem",
-              "state"
+              "state",
+              "alert"
             ],
             "title": "About",
             "type": "string"
+          },
+          "alert_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 4.611686018427388e+18,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One alert, or all of a group: that is one question.",
+            "title": "Alert Ids"
           },
           "key": {
             "anyOf": [
@@ -1796,10 +1832,12 @@
             "type": "integer"
           },
           "of": {
-            "description": "What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs.",
+            "description": "What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs. For alerts: of the same rule and source, or of other sources; `job` is then the source.",
             "enum": [
               "same_kind_and_job",
-              "same_kind_other_jobs"
+              "same_kind_other_jobs",
+              "same_kind_and_source",
+              "same_kind_other_sources"
             ],
             "title": "Of",
             "type": "string"
@@ -3926,8 +3964,16 @@
             "type": "string"
           },
           "machine": {
-            "title": "Machine",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: alerts of a rule; `key` is then its code.",
+            "title": "Machine"
           },
           "title": {
             "title": "Title",
@@ -3935,7 +3981,6 @@
           }
         },
         "required": [
-          "machine",
           "key",
           "title"
         ],
@@ -13618,6 +13663,439 @@
           "machines"
         ],
         "title": "OpsMachines",
+        "type": "object"
+      },
+      "OpsMissing": {
+        "additionalProperties": false,
+        "properties": {
+          "counted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When days were last counted; null: never yet.",
+            "title": "Counted At"
+          },
+          "irregular": {
+            "description": "Not judged by time: earthquakes, samples of water, permits.",
+            "items": {
+              "$ref": "#/components/schemas/OpsMissingFeed"
+            },
+            "title": "Irregular",
+            "type": "array"
+          },
+          "rows": {
+            "description": "Live sources first, those with the largest share missing on top.",
+            "items": {
+              "$ref": "#/components/schemas/OpsMissingRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "span": {
+            "enum": [
+              "month",
+              "year",
+              "all"
+            ],
+            "title": "Span",
+            "type": "string"
+          },
+          "starts": {
+            "description": "The cells of the axis, the same for all rows.",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Starts",
+            "type": "array"
+          },
+          "unit": {
+            "description": "What a cell is.",
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "span",
+          "unit",
+          "starts",
+          "rows",
+          "irregular"
+        ],
+        "title": "OpsMissing",
+        "type": "object"
+      },
+      "OpsMissingCell": {
+        "additionalProperties": false,
+        "description": "What came of what was due in a day, week, month or year. Counts, never values.",
+        "properties": {
+          "came": {
+            "title": "Came",
+            "type": "integer"
+          },
+          "doubtful": {
+            "description": "Values marked as suspect.",
+            "title": "Doubtful",
+            "type": "integer"
+          },
+          "due": {
+            "description": "0: nothing was due yet, or it cannot be told.",
+            "title": "Due",
+            "type": "integer"
+          },
+          "fewer": {
+            "description": "The series bring clearly less than they once did, though what is due came.",
+            "title": "Fewer",
+            "type": "boolean"
+          },
+          "hidden": {
+            "description": "Values marked as invalid; they are shown nowhere.",
+            "title": "Hidden",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "series": {
+            "description": "Judged or waited for; the most on one day (month) of the cell.",
+            "title": "Series",
+            "type": "integer"
+          },
+          "short": {
+            "description": "Of them, those with something missing.",
+            "title": "Short",
+            "type": "integer"
+          },
+          "silent": {
+            "description": "Places of which nothing came in a whole day (month).",
+            "title": "Silent",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "untold": {
+            "description": "Series too new to tell.",
+            "title": "Untold",
+            "type": "integer"
+          },
+          "whole": {
+            "description": "Days (months) in the cell in which nothing at all came.",
+            "title": "Whole",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "came",
+          "due",
+          "missing",
+          "series",
+          "short",
+          "silent",
+          "untold",
+          "whole",
+          "doubtful",
+          "hidden",
+          "fewer"
+        ],
+        "title": "OpsMissingCell",
+        "type": "object"
+      },
+      "OpsMissingDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "cells": {
+            "items": {
+              "$ref": "#/components/schemas/OpsMissingCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "feed": {
+            "title": "Feed",
+            "type": "string"
+          },
+          "n_places": {
+            "description": "How many places have something missing; `places` holds the worst 200.",
+            "title": "N Places",
+            "type": "integer"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/OpsMissingPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "starts": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Starts",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "feed",
+          "title",
+          "unit",
+          "starts",
+          "cells",
+          "n_places",
+          "places"
+        ],
+        "title": "OpsMissingDetail",
+        "type": "object"
+      },
+      "OpsMissingFeed": {
+        "additionalProperties": false,
+        "properties": {
+          "feed": {
+            "description": "Where a source has several feeds that are published apart; else empty.",
+            "title": "Feed",
+            "type": "string"
+          },
+          "first": {
+            "format": "date-time",
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "format": "date-time",
+            "title": "Last",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "feed",
+          "title",
+          "first",
+          "last"
+        ],
+        "title": "OpsMissingFeed",
+        "type": "object"
+      },
+      "OpsMissingPart": {
+        "additionalProperties": false,
+        "properties": {
+          "came": {
+            "title": "Came",
+            "type": "integer"
+          },
+          "due": {
+            "title": "Due",
+            "type": "integer"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "whole": {
+            "description": "Days (months) in the cell in which a series of it brought nothing.",
+            "title": "Whole",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "due",
+          "came",
+          "missing",
+          "whole"
+        ],
+        "title": "OpsMissingPart",
+        "type": "object"
+      },
+      "OpsMissingPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "cells": {
+            "description": "Only those with something missing.",
+            "items": {
+              "$ref": "#/components/schemas/OpsMissingPart"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The entity; null: a series without one.",
+            "title": "Place"
+          },
+          "series": {
+            "description": "Its series with something missing.",
+            "title": "Series",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "series",
+          "missing",
+          "cells"
+        ],
+        "title": "OpsMissingPlace",
+        "type": "object"
+      },
+      "OpsMissingRow": {
+        "additionalProperties": false,
+        "properties": {
+          "cells": {
+            "description": "Only the cells there is something to say about.",
+            "items": {
+              "$ref": "#/components/schemas/OpsMissingCell"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "complete": {
+            "description": "Under 2 % missing.",
+            "title": "Complete",
+            "type": "boolean"
+          },
+          "delay_from": {
+            "anyOf": [
+              {
+                "enum": [
+                  "published",
+                  "learned",
+                  "guess"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delay From"
+          },
+          "delay_h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hours after the end of a day until its values are usually here.",
+            "title": "Delay H"
+          },
+          "due": {
+            "title": "Due",
+            "type": "integer"
+          },
+          "feed": {
+            "description": "Where a source has several feeds that are published apart; else empty.",
+            "title": "Feed",
+            "type": "string"
+          },
+          "first": {
+            "format": "date-time",
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "format": "date-time",
+            "title": "Last",
+            "type": "string"
+          },
+          "live": {
+            "description": "Values of the last 90 days; else an archive.",
+            "title": "Live",
+            "type": "boolean"
+          },
+          "missing": {
+            "title": "Missing",
+            "type": "integer"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "feed",
+          "title",
+          "first",
+          "last",
+          "live",
+          "due",
+          "missing",
+          "complete",
+          "cells"
+        ],
+        "title": "OpsMissingRow",
         "type": "object"
       },
       "OtherProcess": {
@@ -29040,13 +29518,13 @@
         "operationId": "assessments_api_v1_ops_assessments_get",
         "parameters": [
           {
-            "description": "Only of what is open now: one of each problem and one of the state.",
+            "description": "Only of what is open now: one of each problem, one of the state, and the newest about open alerts.",
             "in": "query",
             "name": "open",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Only of what is open now: one of each problem and one of the state.",
+              "description": "Only of what is open now: one of each problem, one of the state, and the newest about open alerts.",
               "title": "Open",
               "type": "boolean"
             }
@@ -29120,7 +29598,7 @@
         ]
       },
       "post": {
-        "description": "Facts about the problem (names of jobs and sources, times, counts, cleaned error texts) go to a language model\nat OpenRouter. If nothing has changed since the last answer, that one is given and nothing is asked. Ask again for\nthe answer with its `id` while `state` is queued or thinking.",
+        "description": "Facts about the problem (names of jobs and sources, times, counts, cleaned error texts) go to a language model\nat OpenRouter. If nothing has changed since the last answer, that one is given and nothing is asked. Ask again for\nthe answer with its `id` while `state` is queued or thinking. About alerts of the classes system, data and values only\nthe rule, the source, times and counts go, no place and no value; hazards are not assessed.",
         "operationId": "assess_api_v1_ops_assessments_post",
         "requestBody": {
           "content": {
@@ -30093,6 +30571,243 @@
           }
         },
         "summary": "The machines and what runs on them",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/ops/missing": {
+      "get": {
+        "description": "How much came against how much was due, per source and feed. Due is what a series usually brings, and only\nonce the usual delay of its provider has passed. Counted each hour for today and yesterday, each night for the\nlast 62 days, and the history by month some hours a night. Series the caller may not see are not in the sums.",
+        "operationId": "missing_data_api_v1_ops_missing_get",
+        "parameters": [
+          {
+            "description": "31 days by day, 53 weeks by week, or everything by year.",
+            "in": "query",
+            "name": "span",
+            "required": false,
+            "schema": {
+              "default": "month",
+              "description": "31 days by day, 53 weeks by week, or everything by year.",
+              "enum": [
+                "month",
+                "year",
+                "all"
+              ],
+              "title": "Span",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsMissing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Which data are missing, by source and time",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/ops/missing/{source}": {
+      "get": {
+        "description": "The places of a source with something missing between two days, the worst first, at most 200; each with only\nthe cells in which something is missing. At most 400 cells.",
+        "operationId": "missing_of_api_v1_ops_missing__source__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "source",
+            "required": true,
+            "schema": {
+              "title": "Source",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The first day.",
+            "in": "query",
+            "name": "since",
+            "required": true,
+            "schema": {
+              "description": "The first day.",
+              "format": "date",
+              "title": "Since",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The day after the last one.",
+            "in": "query",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "description": "The day after the last one.",
+              "format": "date",
+              "title": "Until",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "feed",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 60,
+              "title": "Feed",
+              "type": "string"
+            }
+          },
+          {
+            "description": "What a cell is.",
+            "in": "query",
+            "name": "unit",
+            "required": false,
+            "schema": {
+              "default": "day",
+              "description": "What a cell is.",
+              "enum": [
+                "day",
+                "week",
+                "month",
+                "year"
+              ],
+              "title": "Unit",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsMissingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What is missing of one source, by place",
         "tags": [
           "ops"
         ]
