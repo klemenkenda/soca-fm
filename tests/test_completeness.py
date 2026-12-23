@@ -95,6 +95,8 @@ def test_history_by_month_tells_a_hole_from_a_season():
 def test_feeds_and_what_is_not_judged():
     assert feed_of("nap", "nap:fcd:1:travelTime") == "fcd" and feed_of("gie", "gie:agsi:x") == "agsi"
     assert feed_of("ehyd", "ehyd:213801:q") == ""
+    assert feed_of("arso_meteo", "arso:meteo:daily:1:t") == "daily" and feed_of("arso_meteo", "arso:meteo") == ""
+    assert rule_of("arso_meteo", "monthly").how == "once"
     assert rule_of("nap", "fcd").how == rule_of("nap", "ev").how == "hours" and rule_of("nap", "wind").how == "time"
     assert rule_of("seismic", "").how == "irregular"
     names = set(count.cadence())
@@ -261,6 +263,29 @@ def test_history_is_counted_once_and_again_only_when_files_changed(db, store):
     assert holes[0] >= 3 and holes[1] == 70
     assert count.run(db, "history", NOW)["history"] == 0
     assert count.run(db, "history", NOW + dt.timedelta(days=40))["history"] == 0  # no new file
+
+
+def test_the_months_of_an_archive_being_fetched_are_counted_each_night(db, store, monkeypatch):
+    from soca_fm.jobs import downloads
+
+    for name in ("arhiv", "drug"):
+        store(name, f"{name}:a", days=range(1, 900), per_day=1, period="1 day")
+    plan = [{"source": "arhiv", "parts": {"missing": 3}}, {"source": "drug", "parts": {"missing": 0}}]
+    plan.append({"source": "drug", "parts": None})
+    monkeypatch.setattr(downloads, "history", lambda: {"downloads": plan})
+    assert count.run(db, "history", NOW)["history"] == 2
+    tomorrow = NOW + dt.timedelta(days=1)
+    assert count.run(db, "history", tomorrow)["history"] == 0  # no new file
+    for name in ("arhiv", "drug"):
+        db.execute(
+            """INSERT INTO ingest_file (path, source_id, loaded_at, status)
+               SELECT %s, source_id, %s, 'loaded' FROM source WHERE name = %s""",
+            [f"{name}.parquet", NOW + dt.timedelta(hours=1), name],
+        )
+    assert count.run(db, "history", NOW + dt.timedelta(hours=2))["history"] == 0  # counted this night
+    assert count.run(db, "history", tomorrow)["history"] == 1  # the other one waits its 30 days
+    monkeypatch.setattr(downloads, "history", lambda: 1 / 0)
+    assert count.being_fetched() == set() and count.run(db, "history", tomorrow)["failed"] == []
 
 
 def test_a_new_rule_counts_the_months_of_a_source_from_the_beginning(db, store, monkeypatch, capsys):
@@ -770,3 +795,58 @@ def test_the_end_of_an_archive_read_once_is_white_and_said_so(db, store):
     assert (row["delay_from"], row["delay_h"]) == ("once", None)
     assert [c["start"] for c in row["cells"] if c["missing"]] == [ago(9)]  # the real hole, and nothing after the ends
     assert [c["why"]["code"] for c in row["cells"] if c["start"] > ago(4)] == ["not_asked"] * 4
+
+
+def test_an_archive_has_a_row_for_each_of_its_steps_and_says_that_it_is_still_being_fetched(db, store):
+    from soca_fm.api import missing, models
+    from soca_fm.auth import Access
+
+    everyone = Access.system()
+    store("arso_meteo", "arso:meteo:halfhourly:a:x", days=[d for d in range(5, 60) if d != 9], per_day=48)
+    store("arso_meteo", "arso:meteo:daily:a:x", days=range(5, 60), per_day=1, period="1 day")
+    store("arhiv", "arhiv:a", days=range(1, 60))
+    assert count.run(db, "night", NOW)["failed"] == []
+
+    def download(command, here, total):
+        return {
+            "command": command,
+            "source": command.split()[0],
+            "parts": here and {"missing": total - here, "total": total},
+        }
+
+    going = [
+        download("arso_meteo --dataset daily --station-types 3", 50, 50),
+        download("arso_meteo --dataset daily --station-types 1,2", 10, 100),
+        download("arso_meteo --dataset monthly", 1, 70),
+        download("arso_meteo --stations", 1, 9),  # of which step cannot be told
+        download("arhiv --stations", None, 0),  # nobody knows how many parts there are
+        download("not_here", 1, 5),  # the caller sees nothing of it
+    ]
+    for span in missing.SPANS:
+        body = missing.overview(db, everyone, span, NOW, going)
+        models.OpsMissing.model_validate(body)
+        of = {(r["source"], r["feed"]): r for r in body["rows"]}
+        assert set(of) == {("arhiv", ""), *(("arso_meteo", f) for f in ("daily", "halfhourly", "monthly"))}
+        assert of["arso_meteo", "daily"]["fetching"] == {"missing": 90, "total": 150}
+        assert of["arso_meteo", "monthly"]["fetching"] == {"missing": 69, "total": 70}
+        assert of["arso_meteo", "monthly"]["first"] is None and of["arso_meteo", "monthly"]["cells"] == []
+        assert of["arso_meteo", "halfhourly"]["fetching"] is None and of["arhiv", ""]["fetching"] is None
+        assert not of["arso_meteo", "daily"]["complete"] and not of["arso_meteo", "monthly"]["complete"]
+    of = {r["feed"]: r for r in missing.overview(db, everyone, "month", NOW)["rows"] if r["source"] == "arso_meteo"}
+    assert (of["daily"]["missing"], of["halfhourly"]["missing"]) == (0, 48) and of["daily"]["complete"]
+    span = ("day", ago(20), ago(0))
+    assert len(missing.detail(db, everyone, "arso_meteo", "halfhourly", *span)["places"]) == 1
+    assert missing.detail(db, everyone, "arso_meteo", "daily", *span)["places"] == []
+    assert missing.detail(db, everyone, "arso_meteo", "monthly", *span) is None
+    assert missing.detail(db, everyone, "arso_meteo", "", *span) is None
+
+
+def test_monthly_values_of_an_archive_are_not_missing_on_the_days_between(db, store):
+    """The first of each month, but one."""
+    sid = store("arso_meteo", "arso:meteo:monthly:a:x", days=[], per_day=1, period="1 mon")
+    months = [dt.datetime(y, m, 1, tzinfo=dt.UTC) for y in (2023, 2024, 2025, 2026) for m in range(1, 13)]
+    store.put(sid, [m for m in months if m < NOW and m != dt.datetime(2025, 5, 1, tzinfo=dt.UTC)])
+    count.run(db, "night", NOW, days=60)
+    assert sum(r["missing"] for r in rows(db).values()) == 0
+    count.run(db, "history", NOW)
+    assert [k[-1] for k, r in rows(db, "month").items() if r["missing"]] == [dt.date(2025, 5, 1)]

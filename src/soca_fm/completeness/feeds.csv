@@ -3,6 +3,10 @@ arso_live,,split,,weather; waters and air come from different files
 entsoe,,split,,a country or zone each
 gie,,split,,storage and LNG are published apart
 nap,,split,,each file of NAP is a feed
+arso_meteo,,split3,,daily; half-hourly and monthly values are downloaded apart
+atena,,split,,collections that ended on different days
+sunseed,,split,,meters and weather come from different files
+traffic,,split,,counters by 5 minutes; bicycles by day and the averages of a year
 arso_meteo,,once,,the archive reads an open year once per station: the files end on different days
 nap,fcd,hours,,travel times: the road sections change all the time
 nap,ev,hours,,charging points by status: a status is written only where it is above 0

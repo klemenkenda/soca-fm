@@ -22,7 +22,7 @@ function OfSource({ source }: { source: string }) {
   const nameOf = useSourceName();
   const [open, setOpen] = useState<string>();
   const data = missing.data;
-  const judged = data?.rows.filter((r) => r.source === source && r.due > 0) ?? [];
+  const judged = data?.rows.filter((r) => r.source === source && (r.due > 0 || r.fetching)) ?? [];
   const rows = judged.filter((r) => !r.complete);
   if (!data || judged.length === 0) return null;
   return (

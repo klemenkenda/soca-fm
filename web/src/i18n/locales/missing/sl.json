@@ -32,6 +32,10 @@
   "fewer": "manj vrednosti, kot so jih isti nizi prinašali nekoč",
   "live": "Živi viri, pri katerih kaj manjka",
   "archives": "Arhivi, v katerih kaj manjka",
+  "coming": "Arhivi, ki se še prenašajo",
+  "fetching": "Se še prenaša",
+  "parts": "prenesti je treba še {{n}} od {{all}} delov",
+  "nothingYet": "prišlo še ni nič",
   "allWell": "Nič ne manjka.",
   "complete_one": "{{count}} popoln vir",
   "complete_two": "{{count}} popolna vira",
@@ -83,10 +87,18 @@
       "obs": "ARSO v živo: vreme"
     },
     "arso_hydro": "ARSO, reke in podzemna voda",
-    "arso_meteo": "ARSO, arhiv vremena",
+    "arso_meteo": {
+      "daily": "ARSO, arhiv vremena: dnevni podatki",
+      "halfhourly": "ARSO, arhiv vremena: polurni podatki",
+      "monthly": "ARSO, arhiv vremena: mesečni podatki"
+    },
     "arso_potresi": "Potresi (ARSO)",
     "seismic": "Potresi (EMSC)",
-    "atena": "Starejše zbirke IJS",
+    "atena": {
+      "arso_amp": "Starejše zbirke IJS: vode ARSO",
+      "counter": "Starejše zbirke IJS: števci prometa",
+      "miren_lamp": "Starejše zbirke IJS: svetilke v Mirnu"
+    },
     "bike_share": "Izposoja koles",
     "borzen": "Borzen, cene odstopanj",
     "calendar": "Koledar",
@@ -141,8 +153,16 @@
     "radioaktivnost": "Mreža za merjenje sevanja (URSJV)",
     "sensor_community": "Sensor.Community",
     "sos112": "Intervencije 112",
-    "sunseed": "Elektro Primorska, števci (SUNSEED)",
-    "traffic": "Števci prometa (DRSI, DARS)"
+    "sunseed": {
+      "meter": "Elektro Primorska, števci (SUNSEED)",
+      "history": "Elektro Primorska, starejši odčitki (SUNSEED)",
+      "weather": "Vreme ob števcih (SUNSEED)"
+    },
+    "traffic": {
+      "counter": "Števci prometa, po 5 minut (DRSI, DARS)",
+      "bikes": "Števci kolesarjev, po dnevih",
+      "pldp": "Povprečni dnevni promet, po letih"
+    }
   },
   "why": {
     "not_loaded": "So v naših datotekah, a ne v bazi.",

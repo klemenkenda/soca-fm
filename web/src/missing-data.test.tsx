@@ -133,6 +133,35 @@ test('a year opens to its months, and is forgotten when another span is chosen',
   expect(asked[1]).toBe('day 2026-12-20 2026-12-24'); // the days of the axis, not the year chosen before
 });
 
+test('an archive still being fetched says so, before its first value too, and is not among the complete', async () => {
+  const coming = { missing: 0, complete: false, fetching: { missing: 1200, total: 3000 } };
+  stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/ops/missing': {
+      body: {
+        span: 'month', unit: 'day', starts, counted_at: '2026-12-23T10:00:00Z', irregular: [],
+        rows: [
+          row('arso_meteo', '', [cell(starts[0]!, 100, 100)], { ...coming, feed: 'daily' }),
+          row('arso_meteo', '', [cell(starts[0]!, 100, 100)], { feed: 'halfhourly', missing: 0, complete: true }),
+          row('arso_meteo', '', [], { ...coming, feed: 'monthly', due: 0, live: false, first: null, last: null }),
+        ],
+      },
+    },
+  });
+  await renderApp('/ops/missing');
+  const part = await screen.findByRole('region', { name: 'Archives still being downloaded' });
+  expect(within(part).getByRole('button', { name: 'ARSO, weather archive: daily values' })).toBeInTheDocument();
+  expect(part).toHaveTextContent('Still being downloaded: 1,200 of 3,000 parts still to come');
+  expect(within(part).getAllByRole('link', { name: 'Still being downloaded' })[0]).toHaveAttribute('href', '/ops/history');
+  // nothing to open where nothing has come
+  expect(within(part).getByText('ARSO, weather archive: monthly values')).toBeInTheDocument();
+  expect(within(part).queryByRole('button', { name: /monthly/ })).not.toBeInTheDocument();
+  expect(within(part).getByText('nothing has come yet')).toBeInTheDocument();
+  expect(screen.getByText('1 source complete').closest('details')).toHaveTextContent('half-hourly');
+  expect(screen.queryByText('Too new to tell')).not.toBeInTheDocument();
+});
+
 test('before the first count the page says so', async () => {
   stubApi({
     ...BASE,

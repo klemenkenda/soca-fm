@@ -13942,14 +13942,29 @@
             "type": "string"
           },
           "first": {
-            "format": "date-time",
-            "title": "First",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: nothing of it has come yet.",
+            "title": "First"
           },
           "last": {
-            "format": "date-time",
-            "title": "Last",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
           },
           "source": {
             "title": "Source",
@@ -13963,11 +13978,30 @@
         "required": [
           "source",
           "feed",
-          "title",
-          "first",
-          "last"
+          "title"
         ],
         "title": "OpsMissingFeed",
+        "type": "object"
+      },
+      "OpsMissingFetching": {
+        "additionalProperties": false,
+        "description": "How far the download of its history is, in parts (a station and a year).",
+        "properties": {
+          "missing": {
+            "description": "Still to download.",
+            "title": "Missing",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "missing",
+          "total"
+        ],
+        "title": "OpsMissingFetching",
         "type": "object"
       },
       "OpsMissingHour": {
@@ -14319,7 +14353,7 @@
             "type": "array"
           },
           "complete": {
-            "description": "Under 2 % missing.",
+            "description": "Under 2 % missing, and nothing of it still being downloaded.",
             "title": "Complete",
             "type": "boolean"
           },
@@ -14362,15 +14396,41 @@
             "title": "Feed",
             "type": "string"
           },
+          "fetching": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpsMissingFetching"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its history is still being downloaded."
+          },
           "first": {
-            "format": "date-time",
-            "title": "First",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: nothing of it has come yet.",
+            "title": "First"
           },
           "last": {
-            "format": "date-time",
-            "title": "Last",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
           },
           "live": {
             "description": "Values of the last 90 days; else an archive.",
@@ -14394,8 +14454,6 @@
           "source",
           "feed",
           "title",
-          "first",
-          "last",
           "live",
           "due",
           "missing",

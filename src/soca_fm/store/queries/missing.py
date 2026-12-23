@@ -6,6 +6,7 @@ A line of ``completeness`` counts the series of one class of access, so a caller
 from __future__ import annotations
 
 import datetime as dt
+import json
 from typing import Any
 
 import psycopg
@@ -19,6 +20,8 @@ PLACES = 200  # of a source, those with the most missing
 
 # what a cell shows, and which counts it is the sum of
 OF = {"day": "day", "week": "day", "month": "month", "year": "month"}
+# the word of a key that names its feed; empty where a source has only one
+_FEED = "coalesce(split_part(s.key, ':', (%(split)s::jsonb ->> so.name)::int), '')"
 _SUMS = "sum(c.came)::bigint AS came, sum(c.due)::bigint AS due, sum(c.missing)::bigint AS missing"
 
 
@@ -84,19 +87,25 @@ def first_month(conn: Conn, access: Access) -> dt.date | None:
     return first
 
 
-def feeds(conn: Conn, access: Access, split: list[str], source: str | None = None) -> list[Row]:
-    """Every source with series the caller sees, those in ``split`` by feed, with the times their values begin and end."""
+def _split() -> str:
+    from soca_fm import completeness
+
+    return json.dumps(completeness.split_sources())
+
+
+def feeds(conn: Conn, access: Access, source: str | None = None) -> list[Row]:
+    """Every source with series the caller sees, by feed where it has several, with the times their values begin and end."""
     query = f"""
         SELECT so.name AS source, so.title, s.feed, s.first_ts, s.last_ts
           FROM source so JOIN LATERAL (
-               SELECT CASE WHEN so.name = ANY(%(split)s) THEN split_part(s.key, ':', 2) ELSE '' END AS feed, min(s.first_ts) AS first_ts, max(s.last_ts) AS last_ts
+               SELECT {_FEED} AS feed, min(s.first_ts) AS first_ts, max(s.last_ts) AS last_ts
                  FROM series s WHERE s.source_id = so.source_id AND s.backend = 'db' AND s.first_ts IS NOT NULL
                   AND {access.clause("s.access_class", "s.source_id")}
                 GROUP BY 1) s ON true
          WHERE %(source)s::text IS NULL OR so.name = %(source)s
          ORDER BY 1, 3
     """
-    return _rows(conn, query, {"split": split, "source": source})
+    return _rows(conn, query, {"split": _split(), "source": source})
 
 
 def delays(conn: Conn, access: Access) -> list[Row]:
@@ -128,7 +137,7 @@ def places(conn: Conn, access: Access, source: str | None, unit: str, since: dt.
          WHERE (%(source)s::text IS NULL OR so.name = %(source)s) AND g.unit = %(of)s AND g.start >= %(since)s AND g.start < %(until)s
            AND {access.clause("s.access_class", "s.source_id")}
            AND (%(entity)s::bigint IS NULL OR s.entity_id = %(entity)s)
-           AND (%(feed)s::text IS NULL OR split_part(s.key, ':', 2) = %(feed)s)
+           AND (%(feed)s::text IS NULL OR {_FEED} = %(feed)s)
          GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY 1, 6
     """
     args = {
@@ -138,6 +147,7 @@ def places(conn: Conn, access: Access, source: str | None, unit: str, since: dt.
         "since": since,
         "until": until,
         "feed": feed,
+        "split": _split(),
         "entity": entity,
     }
     return _rows(conn, query, args)
@@ -162,7 +172,7 @@ def lookups(conn: Conn, access: Access, since: dt.date, until: dt.date, source: 
     could not be read, or not looked up. By key, as a feed is a
     part of it; of a whole source the caller adds them up."""
     query = f"""
-        SELECT so.name AS source, CASE WHEN so.name = ANY(%(split)s) THEN split_part(s.key, ':', 2) ELSE '' END AS feed,
+        SELECT so.name AS source, {_FEED} AS feed,
                CASE WHEN %(source)s::text IS NULL THEN NULL ELSE g.series_id END AS series_id, g.start,
                sum(CASE WHEN c.in_files > g.came THEN least(c.in_files, g.due) - g.came ELSE 0 END)::bigint AS in_files,
                sum(CASE WHEN c.in_files > g.came THEN g.due - least(c.in_files, g.due) ELSE g.due - g.came END)
@@ -175,9 +185,7 @@ def lookups(conn: Conn, access: Access, since: dt.date, until: dt.date, source: 
            AND (%(source)s::text IS NULL OR so.name = %(source)s)
          GROUP BY 1, 2, 3, 4
     """
-    from soca_fm import completeness
-
-    args = {"since": since, "until": until, "source": source, "split": sorted(completeness.split_sources())}
+    args = {"since": since, "until": until, "source": source, "split": _split()}
     return _rows(conn, query, args)
 
 

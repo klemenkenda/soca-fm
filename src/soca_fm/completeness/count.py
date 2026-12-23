@@ -61,6 +61,7 @@ MANY = 500  # and series at most
 LIMIT = {"hour": "60s", "night": "10min", "history": "10min"}  # for one query, also when this program is gone
 OTHERS = (*stale.OTHERS, "stale_means")
 AGAIN = dt.timedelta(days=30)  # the months of a source are counted again at most so often
+SOON = dt.timedelta(hours=20)  # and while its history is being downloaded: each night
 TAUGHT = 7  # days seen from their beginning that teach a delay
 SPARE = 3600  # seconds on top of a learned delay
 YEAR = 365
@@ -619,6 +620,18 @@ def run(
     }
 
 
+def being_fetched() -> set[str]:
+    """The sources of which the plan of the downloads still lacks parts; none where it cannot be read."""
+    from soca_fm.jobs import downloads
+
+    try:
+        plan = downloads.history()["downloads"]
+    except Exception as e:
+        log.warning("the plan of the downloads cannot be read: %s", type(e).__name__)
+        return set()
+    return {d["source"] for d in plan if d["parts"] and d["parts"]["missing"]}
+
+
 def _history(
     conn: Conn, of: dict[str, list[Series]], now: dt.datetime, minutes: float, failed: list[str], guard: Guard,
     again: bool = False,
@@ -645,11 +658,16 @@ def _history(
     }
     files = dict(conn.execute("SELECT source_id, max(loaded_at) FROM ingest_file GROUP BY 1").fetchall())
     turn: list[tuple[dt.datetime, str, Place | None, dt.date]] = []
-    done = 0
+    done, fetched = 0, being_fetched()
     for name, own in of.items():
         sid = own[0].source_id
         tried, entity, series, was, until = kept.get(sid, (never, None, None, None, this))
-        due = again or was is None or series is not None or (now - was >= AGAIN and files.get(sid, never) > was)
+        due = (
+            again
+            or was is None
+            or series is not None
+            or (now - was >= (SOON if name in fetched else AGAIN) and files.get(sid, never) > was)
+        )
         if due and part_of(own, None, this):
             # a count that goes on over a new month keeps to the months it began with
             on = series is not None
