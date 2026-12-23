@@ -672,6 +672,36 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await expect(card.getByRole('heading')).toHaveText('2015–2024');
   });
 
+test('the Krka at Podbočje: a day of the past, a question, and never a map of water in the streets', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers(ANALYST)), 'kostanjevica'));
+  await page.goto('/dashboards/kostanjevica');
+  const scene = page.locator('section[data-type="river_town"]').first();
+  const card = scene.locator('section').first();
+  await expect(card).toContainText('100 cm');
+  await expect(scene.getByText('Drawn, not photographed')).toBeVisible();
+  await expect(scene.getByText('What newspapers reported at such a level')).toHaveCount(0);
+
+  await scene.getByRole('button', { name: '20 September 2010' }).click();
+  await expect(card).toContainText('450 cm');
+  await expect(card).toContainText('third high-water level');
+  await expect(scene.getByText('Reports of the press, not official thresholds.')).toBeVisible();
+  await expect(scene.getByText('Drawn; the picture does not show the flood')).toBeVisible();
+
+  // a level of one's own; choosing a day ends the question
+  await scene.getByRole('slider', { name: 'What if this high?' }).fill('355');
+  await expect(card).toContainText('As you choose');
+  await expect(card).toContainText('355 cm');
+  await expect(scene.getByRole('listitem')).toHaveCount(1);
+  await scene.getByRole('button', { name: 'Now', exact: true }).click();
+  await expect(card).toContainText('100 cm');
+
+  // the list of floods opens the day in the scene
+  const floods = page.locator('section[data-type="river_town"]').nth(1);
+  await floods.scrollIntoViewIfNeeded();
+  await floods.getByRole('button', { name: /20 September 2010/ }).click();
+  await expect(card).toContainText('450 cm');
+});
+
 for (const motion of ['no-preference', 'reduce'] as const)
   test(`the electricity of a day agrees with its borders, and says where it is calculated, motion: ${motion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: motion });
@@ -764,7 +794,7 @@ test('the sources on the line of time and in the table are one choice', async ({
   await expect(count).toHaveText('40');
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'power-grid'])
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'power-grid', 'kostanjevica'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);

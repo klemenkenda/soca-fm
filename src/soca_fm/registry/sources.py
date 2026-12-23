@@ -150,7 +150,7 @@ def sync(conn: psycopg.Connection[Any], mods: dict[str, Any] | None = None, raw:
     for name, module in sorted((mods if mods is not None else modules()).items()):
         row = describe(name, module, raw)
         row["meta"] = json.loads(row["meta"])
-        n += rows.write(conn, "source", "name", row, kept=("registry", "loader", "gaps", "added"))
+        n += rows.write(conn, "source", "name", row, kept=("registry", "loader", "gaps", "added", "in_file"))
     return n
 
 

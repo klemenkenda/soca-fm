@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A dashboard of Kostanjevica na Krki, D-157 (code)
+
+- "Kostanjevica na Krki, the town on an island": the island drawn from our own data, and beside it a staff with the level of the Krka at Podbočje: now, on any day since 1947, or as the visitor asks. Below: the ten highest floods since 1959, the months of high water, and the forecast.
+- What newspapers reported of the town stands apart from ARSO's levels, with paper, date and link. There is no map of water in the streets, and the page says why.
+- New sources of data: GURS's register of addresses shows how many addresses it holds; the registry sync counts them once per file.
+- A new kind of widget, `river_town`. No new endpoint. Its code, words and picture load only with it.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`; `jobs restart registry` (its first run takes about 15 s longer, as it counts the addresses). No migration.
+
 ## 2026-12-23: The rain that DWD's ICON-EU forecasts is kept from now on, D-178 (code)
 
 - New source `icon_eu`, public, no key: the run of 00 UTC, 6 to 102 hours in steps of 6, for 1,741 cells of the model's own grid around Slovenia. About 10 MB a day come, 0.1 MB is kept.
