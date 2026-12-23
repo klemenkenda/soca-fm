@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: API tokens on the page of one's own account (code)
+
+- "My account" lists one's API tokens, makes a new one and revokes it. The token is shown once, with the finished line for Claude Code. It lasts 90 days unless another end is chosen (30, 180 or 365 days). It also reads the data opened to its owner, unless that is unticked; Operations are offered to operators and administrators only, and are off.
+- To deploy, after `/mcp` is on: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
 ## 2026-12-23: Assistants can ask the API at /mcp, D-185 (code)
 
 - New: `https://<site>/mcp`, for Claude Code and other programs that speak the Model Context Protocol, with an API token. Nine tools that only read; each gives what the owner of the token may see. The page to make a token comes next.
