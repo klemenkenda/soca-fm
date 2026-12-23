@@ -88,13 +88,21 @@ def events(
     open: Annotated[
         bool | None, Query(description="Road events only: still listed by the road operators (or no longer).")
     ] = None,
+    phase: Annotated[
+        Literal["now", "coming", "over"] | None,
+        Query(
+            description="`now`: what is going on, the latest to begin first. `coming`: what is announced, the nearest "
+            "first. `over`: what has ended, the latest to begin first. An intervention, whose end nobody states, "
+            "counts as going on for six hours. Left out: all of them, by their start, the newest first."
+        ),
+    ] = None,
     limit: Annotated[
         int, Query(ge=1, le=GEOJSON_MAX, description="Items per page: up to 1000, as GeoJSON up to 5000.")
     ] = 100,
     cursor: Annotated[str | None, Query(description="`next` of the page before; leave out for the first.")] = None,
     format: Annotated[Literal["json", "geojson"], Query(description="`geojson`: a FeatureCollection.")] = "json",
 ) -> Response:
-    """Events in the order of their start, the newest first. An event without a place (a 112
+    """Events in the order of their start, the newest first (see `phase` for what comes, the nearest first). An event without a place (a 112
     intervention known by municipality only, a grid outage) has no `lon` and `lat` and, as GeoJSON,
     no geometry. What a caller may not see is left out without a word."""
     geo = format == "geojson"
@@ -120,6 +128,7 @@ def events(
             entity=entity,
             min_severity=min_severity,
             open=open,
+            phase=phase,
             before=before,
             limit=limit + 1,
             geometry=geo,

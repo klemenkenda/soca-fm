@@ -105,7 +105,7 @@ const OVERVIEW = {
     body: {
       items: [
         { event_id: 1, type: 'lightning', source: 'lightning', t_start: HOUR.toISOString(), severity: null, attrs: {} },
-        { event_id: 2, type: 'intervention_fire', source: 'sos112', t_start: HOUR.toISOString(), severity: 4, attrs: { municipality: 'Celje' } },
+        { event_id: 2, type: 'intervention_fire', source: 'sos112', t_start: HOUR.toISOString(), severity: 4, attrs: { municipality: 'Celje', units: 12 } },
       ],
       attribution: [],
     },
@@ -138,7 +138,7 @@ test('nobody sees the public page, with unit and time beside every number', asyn
 });
 
 test('the overview maps the stations measured lately, counts the last day and lists what happened', async () => {
-  stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
+  const calls = stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
   await renderApp('/now');
   expect(await screen.findByRole('heading', { level: 1, name: 'Slovenia now' })).toBeInTheDocument();
   // two stations are fresh, the old gauge is left out
@@ -152,8 +152,11 @@ test('the overview maps the stations measured lately, counts the last day and li
   // the last day by kind: fires count as interventions; the list leaves lightning out
   const day = screen.getByRole('region', { name: 'Last 24 hours' });
   expect(within(day).getByText('Intervention')).toBeInTheDocument();
-  expect(within(day).getByText('Fire')).toBeInTheDocument();
-  expect(within(day).getByText('severity 4')).toBeInTheDocument();
+  expect((await within(day).findAllByText('Fire'))[0]!.parentElement).toHaveTextContent('Fire: Celje');
+  expect(within(day).getAllByText(/12 units/)[0]).toBeInTheDocument();
+  const asked = calls.map((c) => new URL(c.url).searchParams).filter((q) => q.get('phase'));
+  expect(asked.map((q) => q.get('phase')).sort()).toEqual(['coming', 'now', 'over']);
+  expect(asked.every((q) => q.getAll('type').join() === 'intervention')).toBe(true);
   // the events layer draws the grid
   await userEvent.click(screen.getByRole('button', { name: 'Events' }));
   expect(screen.getByRole('img', { name: 'Map of Slovenia: Events' }).querySelectorAll('rect')).toHaveLength(1);

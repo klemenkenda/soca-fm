@@ -897,7 +897,7 @@ export interface paths {
         };
         /**
          * Events by type, time and place
-         * @description Events in the order of their start, the newest first. An event without a place (a 112
+         * @description Events in the order of their start, the newest first (see `phase` for what comes, the nearest first). An event without a place (a 112
          *     intervention known by municipality only, a grid outage) has no `lon` and `lat` and, as GeoJSON,
          *     no geometry. What a caller may not see is left out without a word.
          */
@@ -10875,6 +10875,8 @@ export interface operations {
                 min_severity?: number | null;
                 /** @description Road events only: still listed by the road operators (or no longer). */
                 open?: boolean | null;
+                /** @description `now`: what is going on, the latest to begin first. `coming`: what is announced, the nearest first. `over`: what has ended, the latest to begin first. An intervention, whose end nobody states, counts as going on for six hours. Left out: all of them, by their start, the newest first. */
+                phase?: ("now" | "coming" | "over") | null;
                 /** @description Items per page: up to 1000, as GeoJSON up to 5000. */
                 limit?: number;
                 /** @description `next` of the page before; leave out for the first. */
