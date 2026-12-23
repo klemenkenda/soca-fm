@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 import en from './i18n/locales/missing/en.json';
 import sl from './i18n/locales/missing/sl.json';
+import type { OpsMissingCell } from './api/queries';
 import { endOf } from './pages/ops/Missing';
 import { levelOf } from './components/ops/MissingStrip';
 import { ANONYMOUS, person, renderApp, stubApi } from './test/app';
@@ -41,7 +42,7 @@ test('an operator sees what is missing, cell by cell, and opens a source to its 
       body: {
         span: 'month', unit: 'day', starts, counted_at: '2026-12-23T10:00:00Z',
         rows: [
-          row('test_gaps', 'test gaps', [cell(starts[0]!, 100, 100), cell(starts[1]!, 0, 100), cell(starts[2]!, 80, 100, { silent: 1, doubtful: 3 }), cell(starts[3]!, 10, 0)]),
+          row('test_gaps', 'test gaps', [cell(starts[0]!, 100, 100), cell(starts[1]!, 0, 100, { why: { code: 'not_run', n: 3, of: 24 } }), cell(starts[2]!, 80, 100, { silent: 1, doubtful: 3 }), cell(starts[3]!, 10, 0)]),
           row('test_old', 'test old', [cell(starts[0]!, 50, 100)], { live: false }),
           row('test_whole', 'test whole', [cell(starts[0]!, 100, 100)], { missing: 0, complete: true }),
           row('test_new', 'test new', [], { due: 0, missing: 0, complete: true }),
@@ -53,7 +54,7 @@ test('an operator sees what is missing, cell by cell, and opens a source to its 
       body: {
         source: 'test_gaps', feed: '', title: 'test gaps', unit: 'day', starts, n_places: 1,
         cells: [cell(starts[0]!, 100, 100), cell(starts[3]!, 10, 0)],
-        places: [{ place: 7, name: 'Test place', series: 2, missing: 100, cells: [{ start: starts[1], due: 100, came: 0, missing: 100, whole: 1 }] }],
+        places: [{ place: 7, name: 'Test place', series: 2, missing: 100, cells: [{ start: starts[1], due: 100, came: 0, missing: 100, whole: 1, why: { code: 'not_given', n: null, of: null } }] }],
       },
     },
   });
@@ -65,7 +66,7 @@ test('an operator sees what is missing, cell by cell, and opens a source to its 
   await userEvent.keyboard('{ArrowLeft}');
   expect(strip.getAttribute('aria-valuetext')).toMatch(/22.*2026: 80 of about 100 values came, 1 place brought nothing, 3 values marked doubtful/);
   await userEvent.keyboard('{ArrowLeft}');
-  expect(strip.getAttribute('aria-valuetext')).toContain('0 of about 100 values came');
+  expect(strip.getAttribute('aria-valuetext')).toContain('0 of about 100 values came, Our download ran 3 of about 24 times.');
   expect(within(live).queryByText('test whole')).not.toBeInTheDocument();
   expect(within(screen.getByRole('region', { name: 'Archives with something missing' })).getByText('test old')).toBeInTheDocument();
   expect(screen.getByText('1 source complete').closest('details')).toHaveTextContent('test whole');
@@ -79,6 +80,8 @@ test('an operator sees what is missing, cell by cell, and opens a source to its 
   act(() => place.focus());
   await userEvent.keyboard('{Home}');
   expect(place).toHaveAttribute('aria-valuetext', expect.stringContaining('nothing missing'));
+  await userEvent.keyboard('{ArrowRight}');
+  expect(place).toHaveAttribute('aria-valuetext', expect.stringContaining('they were not in what the provider gave'));
   await userEvent.keyboard('{End}');
   expect(place).toHaveAttribute('aria-valuetext', expect.stringContaining('not due yet')); // no claim where the source itself waits
 });
@@ -140,4 +143,10 @@ test('before the first count the page says so', async () => {
 test('every source has a name in both languages', () => {
   const names = (words: object): string[] => Object.entries(words).flatMap(([k, v]) => (typeof v === 'string' ? [k] : names(v as object).map((x) => `${k}.${x}`)));
   expect(names(sl.source)).toEqual(names(en.source));
+});
+
+test('every reason the API can give has its words', () => {
+  const codes = ['failed', 'not_given', 'not_in_files', 'not_loaded', 'not_run', 'unknown'] satisfies NonNullable<OpsMissingCell['why']>['code'][];
+  expect(Object.keys(en.why).sort()).toEqual(codes);
+  expect(Object.keys(sl.why).sort()).toEqual(codes);
 });

@@ -9,6 +9,7 @@ from typing import Any
 import psycopg
 
 from soca_fm import admins_only, completeness
+from soca_fm.completeness import reasons
 from soca_fm.store.queries import missing as queries
 
 from .access import Access
@@ -56,14 +57,22 @@ def _share(row: dict[str, Any]) -> float | None:
     return round(row["missing"] / row["due"], 4) if row["due"] else None
 
 
+def _why(looked: list[dict[str, Any]], ran: tuple[int, int, int] | None) -> dict[str, Any] | None:
+    """The reason of a day from what was looked up of its gaps; None: it has none."""
+    if not looked:
+        return None
+    in_files, absent, unknown = (sum(r[k] or 0 for r in looked) for k in ("in_files", "absent", "unknown"))
+    return reasons.why(in_files, absent, unknown, ran)
+
+
 def _hidden(access: Access) -> frozenset[str]:
     """Sources only a logged in admin may know of (D-202). The queries leave them out already; this is the second lock."""
     return frozenset() if access.everything and access.via != "token" else admins_only.NAMES
 
 
-def _cell(row: dict[str, Any], fewer: bool) -> dict[str, Any]:
+def _cell(row: dict[str, Any], fewer: bool, why: dict[str, Any] | None = None) -> dict[str, Any]:
     keep = ("came", "due", "missing", "series", "short", "silent", "untold", "whole", "doubtful", "hidden")
-    return {"start": row["start"], **{k: row[k] for k in keep}, "fewer": fewer}
+    return {"start": row["start"], **{k: row[k] for k in keep}, "fewer": fewer, "why": why}
 
 
 def overview(conn: Conn, access: Access, span: str, now: dt.datetime) -> dict[str, Any]:
@@ -75,6 +84,13 @@ def overview(conn: Conn, access: Access, span: str, now: dt.datetime) -> dict[st
     by: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for r in queries.cells(conn, access, unit, starts[0]):
         by[r["source"], r["feed"]].append(r)
+    looked: dict[Any, list[dict[str, Any]]] = defaultdict(list)
+    ran: dict[Any, tuple[int, int, int]] = {}
+    if unit == "day":
+        until = starts[-1] + dt.timedelta(days=1)
+        ran = queries.runs(conn, access, starts[0], until)
+        for r in queries.lookups(conn, access, starts[0], until):
+            looked[r["source"], r["feed"], r["start"]].append(r)
     rows, irregular = [], []
     for f in queries.feeds(conn, access, split):
         source, feed = f["source"], f["feed"]
@@ -97,7 +113,14 @@ def overview(conn: Conn, access: Access, span: str, now: dt.datetime) -> dict[st
                 "delay_h": round(delay["delay_s"] / 3600, 1) if delay else None,
                 "delay_from": delay["delay_from"] if delay else None,
                 # fewer than once: what is usual now is under 85 % of what the same series brought at their best
-                "cells": [_cell(r, r["usual"] < 0.85 * r["once"]) for r in mine],
+                "cells": [
+                    _cell(
+                        r,
+                        r["usual"] < 0.85 * r["once"],
+                        _why(looked[source, feed, r["start"]], ran.get((source, r["start"]))),
+                    )
+                    for r in mine
+                ],
             }
         )
     rows.sort(key=lambda r: (not r["live"], -(r["missing"] / r["due"] if r["due"] else 0), r["source"], r["feed"]))
@@ -118,6 +141,14 @@ def detail(
     whole = queries.cells(conn, access, unit, starts[0], until, source)
     split = source in completeness.split_sources()
     gaps = queries.places(conn, access, source, unit, starts[0], until, feed=feed if split else None)
+    by_day: dict[Any, list[dict[str, Any]]] = defaultdict(list)
+    ran: dict[Any, tuple[int, int, int]] = {}
+    if unit == "day":
+        ran = queries.runs(conn, access, starts[0], until)
+        for r in queries.lookups(conn, access, starts[0], until, source):
+            if r["feed"] == feed:
+                by_day[r["start"]].append(r)
+                by_day[r["series_id"], r["start"]].append(r)
     of: dict[Any, dict[str, Any]] = {}
     for g in gaps:
         key = ("place", g["place"]) if g["place"] is not None and g["name"] else ("series", g["series_id"])
@@ -128,15 +159,25 @@ def detail(
         )  # fmt: skip
         row["series"].add(g["series_id"])
         row["missing"] += g["due"] - g["came"]
-        cell = row["cells"].setdefault(g["start"], {"start": g["start"], "due": 0, "came": 0, "missing": 0, "whole": 0})
+        cell = row["cells"].setdefault(
+            g["start"], {"start": g["start"], "due": 0, "came": 0, "missing": 0, "whole": 0, "looked": []}
+        )
+        cell["looked"] += by_day.get((g["series_id"], g["start"]), [])
         cell["due"] += g["due"]
         cell["came"] += g["came"]
         cell["missing"] += g["due"] - g["came"]
         cell["whole"] = max(cell["whole"], g["whole"])
+    for row in of.values():
+        for cell in row["cells"].values():
+            cell["why"] = _why(cell.pop("looked"), ran.get((source, cell["start"])))
     places = sorted(of.values(), key=lambda r: (-r["missing"], r["name"]))
     return {
         "source": source, "feed": feed, "title": known[0]["title"], "unit": unit, "starts": starts,
-        "cells": [_cell(r, r["usual"] < 0.85 * r["once"]) for r in whole if r["feed"] == feed],
+        "cells": [
+            _cell(r, r["usual"] < 0.85 * r["once"], _why(by_day.get(r["start"], []), ran.get((source, r["start"]))))
+            for r in whole
+            if r["feed"] == feed
+        ],
         "n_places": len(places),
         "places": [
             {**p, "series": len(p["series"]), "cells": [p["cells"][k] for k in sorted(p["cells"])]}

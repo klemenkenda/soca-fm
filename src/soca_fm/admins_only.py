@@ -20,6 +20,11 @@ def named(text: object) -> bool:
     return isinstance(text, str) and any(re.search(rf"(?<![a-z]){re.escape(n)}(?![a-z])", text.lower()) for n in NAMES)
 
 
+def said(name: str) -> str:
+    """A name for a log that operators read."""
+    return "a source for admins only" if named(name) else name
+
+
 def without(found: Any) -> Any:
     """A record of the scheduler (lists and dictionaries) without the entries of such a source."""
     if isinstance(found, dict):

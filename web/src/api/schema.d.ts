@@ -8500,6 +8500,8 @@ export interface components {
              * @description Days (months) in the cell in which nothing at all came.
              */
             whole: number;
+            /** @description Of a day with a gap; null also for longer cells. */
+            why?: components["schemas"]["OpsMissingWhy"] | null;
         };
         /** OpsMissingDetail */
         OpsMissingDetail: {
@@ -8566,6 +8568,7 @@ export interface components {
              * @description Days (months) in the cell in which a series of it brought nothing.
              */
             whole: number;
+            why?: components["schemas"]["OpsMissingWhy"] | null;
         };
         /** OpsMissingPlace */
         OpsMissingPlace: {
@@ -8636,6 +8639,22 @@ export interface components {
             source: string;
             /** Title */
             title: string;
+        };
+        /**
+         * OpsMissingWhy
+         * @description Why most of the missing values of a day are missing, as far as our own records prove it.
+         */
+        OpsMissingWhy: {
+            /**
+             * Code
+             * @description `not_loaded`: they are in our files but not in the database. `not_run`: our download ran `n` of `of` times. `failed`: `n` of its `of` runs failed. `not_given`: it ran as planned and they were not in what it got. `not_in_files`: they are not in our files, and how the download ran is not recorded.
+             * @enum {string}
+             */
+            code: "not_loaded" | "not_run" | "failed" | "not_given" | "not_in_files" | "unknown";
+            /** N */
+            n?: number | null;
+            /** Of */
+            of?: number | null;
         };
         /** OtherProcess */
         OtherProcess: {

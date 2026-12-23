@@ -141,5 +141,13 @@
     "sos112": "Intervencije 112",
     "sunseed": "Elektro Primorska, števci (SUNSEED)",
     "traffic": "Števci prometa (DRSI, DARS)"
+  },
+  "why": {
+    "not_loaded": "So v naših datotekah, a ne v bazi.",
+    "not_run": "Naš prenos je tekel {{n}}-krat od predvidenih {{of}}.",
+    "failed": "Naš prenos ni uspel {{n}}-krat od {{of}}.",
+    "not_given": "Naš prenos je tekel po načrtu; ponudnik teh vrednosti ni poslal.",
+    "not_in_files": "V prejetih datotekah jih ni.",
+    "unknown": "Razlog ni znan."
   }
 }

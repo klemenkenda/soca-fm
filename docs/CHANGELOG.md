@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Why data are missing, D-204 (code)
+
+- Each night the gaps of the last 14 days are looked up in the files we received, and the runs of our own download are read from the journal of the jobs. The page Missing data tells the reason of a day on mouse over: in our files but not in the database, our download did not run or failed, or the provider did not give the values. What cannot be proved is "not known".
+- New tables `completeness_check` and `completeness_runs`, migration 0034. Files are read for 20 minutes a night at most, 5 for one source.
+- To deploy: pull, migration 0034, `jobs restart api`, the web. The reasons come with the next run at 03:30.
+
 ## 2026-12-24: Which data are missing, counted and shown to operators, D-204 (code)
 
 - New jobs `completeness` (each hour: today and yesterday) and `completeness_night` (03:30: the last 62 days, what is usual, how late each feed is, then up to 40 minutes of the history by month). They read raw values and write counts only.

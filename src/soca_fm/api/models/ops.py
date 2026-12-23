@@ -117,6 +117,18 @@ class OpsHistory(Model):
     downloads: list[HistoryDownload] = Field(description="In the order of the queues.")
 
 
+class OpsMissingWhy(Model):
+    """Why most of the missing values of a day are missing, as far as our own records prove it."""
+
+    code: Literal["not_loaded", "not_run", "failed", "not_given", "not_in_files", "unknown"] = Field(
+        description="`not_loaded`: they are in our files but not in the database. `not_run`: our download ran `n` of "
+        "`of` times. `failed`: `n` of its `of` runs failed. `not_given`: it ran as planned and they were not in what "
+        "it got. `not_in_files`: they are not in our files, and how the download ran is not recorded."
+    )
+    n: int | None = None
+    of: int | None = None
+
+
 class OpsMissingCell(Model):
     """What came of what was due in a day, week, month or year. Counts, never values."""
 
@@ -132,6 +144,7 @@ class OpsMissingCell(Model):
     doubtful: int = Field(description="Values marked as suspect.")
     hidden: int = Field(description="Values marked as invalid; they are shown nowhere.")
     fewer: bool = Field(description="The series bring clearly less than they once did, though what is due came.")
+    why: OpsMissingWhy | None = Field(None, description="Of a day with a gap; null also for longer cells.")
 
 
 class OpsMissingFeed(Model):
@@ -167,6 +180,7 @@ class OpsMissingPart(Model):
     came: int
     missing: int
     whole: int = Field(description="Days (months) in the cell in which a series of it brought nothing.")
+    why: OpsMissingWhy | None = None
 
 
 class OpsMissingPlace(Model):

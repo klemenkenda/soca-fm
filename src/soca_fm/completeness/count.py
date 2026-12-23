@@ -43,6 +43,7 @@ from . import (
     month_number,
     month_start,
     pace,
+    reasons,
     rule_of,
     upper,
     usual_day,
@@ -545,8 +546,7 @@ class Guard:
 def _source(conn: Conn, name: str, failed: list[str], limit: str, guard: Guard) -> Iterator[None]:
     """One source, or a part of it, in a transaction of its own; a fault in one does not stop the others. Operators
     read the log of the job, so a source for admins only (D-202) has no name in it."""
-    if admins_only.named(name):
-        name = "a source for admins only"
+    name = admins_only.said(name)
     t0 = time.monotonic()
     try:
         with conn.transaction():
@@ -578,7 +578,7 @@ def run(
     every, of = cadence(), series_of(conn, source)
     today = now.astimezone(ZONE).date().toordinal()
     span = [today - 1, today] if what == "hour" else list(range(today - days + 1, today + 1))
-    counted = done = 0
+    counted = done = explained = 0
     if what != "history":
         for name, own in sorted(of.items()):
             if all(rule_of(name, s.feed).how == "irregular" for s in own) or not any(
@@ -592,10 +592,27 @@ def run(
     if what == "night":
         for table in ("completeness", "completeness_gap"):
             conn.execute(f"DELETE FROM {table} WHERE unit = 'day' AND start < %s", [dt.date.fromordinal(today - KEEP)])
+        for table in ("completeness_check", "completeness_runs"):
+            conn.execute(f"DELETE FROM {table} WHERE start < %s", [dt.date.fromordinal(today - KEEP)])
+        if not guard.stop():
+            explained = reasons.explain(
+                conn,
+                now,
+                guard.stop,
+                lambda name: _source(conn, f"{name}, reasons", failed, LIMIT["night"], guard),
+                source,
+            )
     if what != "hour" and not guard.stop():
         done = _history(conn, of, now, minutes, failed, guard)
     failed = [f for f in failed if f not in guard.given_up]
-    return {"what": what, "series": counted, "history": done, "failed": failed, "why": guard.why}
+    return {
+        "what": what,
+        "series": counted,
+        "explained": explained,
+        "history": done,
+        "failed": failed,
+        "why": guard.why,
+    }
 
 
 def _history(

@@ -133,5 +133,13 @@
     "sos112": "112 interventions",
     "sunseed": "Elektro Primorska, meters (SUNSEED)",
     "traffic": "Traffic counters (DRSI, DARS)"
+  },
+  "why": {
+    "not_loaded": "They are in our files, but not in the database.",
+    "not_run": "Our download ran {{n}} of about {{of}} times.",
+    "failed": "{{n}} of {{of}} runs of our download failed.",
+    "not_given": "Our download ran as planned; they were not in what the provider gave.",
+    "not_in_files": "They are not in the files we received.",
+    "unknown": "The reason is not known."
   }
 }

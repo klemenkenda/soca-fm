@@ -13753,6 +13753,17 @@
             "description": "Days (months) in the cell in which nothing at all came.",
             "title": "Whole",
             "type": "integer"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpsMissingWhy"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a day with a gap; null also for longer cells."
           }
         },
         "required": [
@@ -13899,6 +13910,16 @@
             "description": "Days (months) in the cell in which a series of it brought nothing.",
             "title": "Whole",
             "type": "integer"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpsMissingWhy"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -14051,6 +14072,52 @@
           "cells"
         ],
         "title": "OpsMissingRow",
+        "type": "object"
+      },
+      "OpsMissingWhy": {
+        "additionalProperties": false,
+        "description": "Why most of the missing values of a day are missing, as far as our own records prove it.",
+        "properties": {
+          "code": {
+            "description": "`not_loaded`: they are in our files but not in the database. `not_run`: our download ran `n` of `of` times. `failed`: `n` of its `of` runs failed. `not_given`: it ran as planned and they were not in what it got. `not_in_files`: they are not in our files, and how the download ran is not recorded.",
+            "enum": [
+              "not_loaded",
+              "not_run",
+              "failed",
+              "not_given",
+              "not_in_files",
+              "unknown"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Of"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "OpsMissingWhy",
         "type": "object"
       },
       "OtherProcess": {

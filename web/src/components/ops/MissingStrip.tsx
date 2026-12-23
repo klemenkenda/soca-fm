@@ -9,6 +9,7 @@ import css from './missing.module.css';
 
 export interface Cell {
   start: string; came: number; due: number; missing: number; whole: number;
+  why?: { code: string; n?: number | null; of?: number | null } | null;
   silent?: number; untold?: number; doubtful?: number; hidden?: number; fewer?: boolean;
 }
 export type Level = 'ok' | 'p1' | 'p2' | 'p3' | 'p4' | 'none' | 'wait' | 'off';
@@ -63,6 +64,7 @@ export function MissingStrip({ starts, cells, unit, label, single, absent, onNea
       level === 'wait' ? t('opsMissing.wait')
         : level === 'ok' ? t('opsMissing.cameAll', { came: n(cell.came) })
           : t('opsMissing.came', { came: n(cell.due - cell.missing), due: n(cell.due) }),
+      cell.why && level !== 'ok' && level !== 'wait' ? t(`opsMissing.why.${cell.why.code}`, { n: cell.why.n, of: cell.why.of }) : '',
       cell.silent ? t('opsMissing.silent', { count: cell.silent }) : '',
       cell.fewer ? t('opsMissing.fewer') : '',
       cell.doubtful ? t('opsMissing.doubtful', { n: n(cell.doubtful) }) : '',

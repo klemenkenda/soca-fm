@@ -117,4 +117,39 @@ def places(conn: Conn, access: Access, source: str, unit: str, since: dt.date, u
     return _rows(conn, query, args)
 
 
-__all__ = ["OF", "PLACES", "cells", "counted_at", "delays", "feeds", "first_month", "places"]
+def lookups(conn: Conn, access: Access, since: dt.date, until: dt.date, source: str | None = None) -> list[Row]:
+    """Per source, key and day the values missing: in our files, not in them, or not looked up. By key, as a feed is a
+    part of it; of a whole source the caller adds them up."""
+    query = f"""
+        SELECT so.name AS source, CASE WHEN so.name = ANY(%(split)s) THEN split_part(s.key, ':', 2) ELSE '' END AS feed,
+               CASE WHEN %(source)s::text IS NULL THEN NULL ELSE g.series_id END AS series_id, g.start,
+               sum(CASE WHEN c.in_files > g.came THEN least(c.in_files, g.due) - g.came ELSE 0 END)::bigint AS in_files,
+               sum(CASE WHEN c.in_files > g.came THEN g.due - least(c.in_files, g.due) ELSE g.due - g.came END)
+                   FILTER (WHERE c.series_id IS NOT NULL)::bigint AS absent,
+               sum(g.due - g.came) FILTER (WHERE c.series_id IS NULL)::bigint AS unknown
+          FROM completeness_gap g JOIN series s ON s.series_id = g.series_id JOIN source so ON so.source_id = s.source_id
+          LEFT JOIN completeness_check c ON c.series_id = g.series_id AND c.start = g.start AND c.came = g.came
+         WHERE g.unit = 'day' AND g.start >= %(since)s AND g.start < %(until)s AND {access.clause("s.access_class", "s.source_id")}
+           AND (%(source)s::text IS NULL OR so.name = %(source)s)
+         GROUP BY 1, 2, 3, 4
+    """
+    from soca_fm import completeness
+
+    args = {"since": since, "until": until, "source": source, "split": sorted(completeness.split_sources())}
+    return _rows(conn, query, args)
+
+
+def runs(conn: Conn, access: Access, since: dt.date, until: dt.date) -> dict[tuple[str, dt.date], tuple[int, int, int]]:
+    """{(source, day): how often its download was to run, ran, and failed}, of the sources the caller sees."""
+    query = f"""
+        SELECT so.name AS source, r.start, r.planned, r.ran, r.failed
+          FROM completeness_runs r JOIN source so ON so.source_id = r.source_id
+         WHERE r.start >= %(since)s AND r.start < %(until)s AND {access.clause("so.access_class", "so.source_id")}
+    """
+    return {
+        (r["source"], r["start"]): (r["planned"], r["ran"], r["failed"])
+        for r in _rows(conn, query, {"since": since, "until": until})
+    }
+
+
+__all__ = ["OF", "PLACES", "cells", "counted_at", "delays", "feeds", "first_month", "lookups", "places", "runs"]

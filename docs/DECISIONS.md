@@ -3426,4 +3426,6 @@ A process that still runs older code is not held back by this: after a deploy th
 - **It gives way** as the refresh of old means does (D-192): not beside the backup, the loader's check or that refresh, and no longer once the API gets slow. Every query has a time limit in the database, and the hourly run does nothing while the night's is at work.
 - **A series whose class of access changes takes the counts of its whole source with it.** They are sums, and nothing can be taken out of them; the next runs count the last 62 days and the months again, older days stay empty.
 
+- **A reason is told only when our records prove it.** Two facts are kept for a gap of a day: how many of its values are in the files we received, and how often our download was planned, ran and failed while they were due. Jobs that never end are not in the journal, so of their sources only the files speak. Older than 14 days, or in a file that cannot be read: not known.
+
 **Consequences.** The alerts keep their own rules for now; bringing them to this definition is a step of its own, with a before and after. A slow decay lowers what is due, and only `once` tells it. In the first weeks most delays are guesses, so real gaps of the last days of slow feeds show late rather than early.
