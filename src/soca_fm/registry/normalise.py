@@ -82,6 +82,7 @@ UNIT_SPELLINGS = {
     "grains/m3": "{grains}/m3",
     "events": "{events}",
     "sales": "{sales}",
+    "permits": "{permits}",
     "stations": "{stations}",
     "days": "d",
     "EUR/day": "EUR/d",
@@ -666,7 +667,7 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
                 "admin_unit", "upravna_enota", r, r.replace("_", " ").title() + " (administrative unit)"
             ), problem
         return country("SI"), problem
-    if source == "gurs_etn":
+    if source in ("gurs_etn", "pis_permits"):
         r = str(m.get("region") or "")
         if r.startswith("obcina:"):  # the register writes names in capitals: any other source's name is better
             name = m.get("region_name") or r

@@ -2937,7 +2937,16 @@ With the 25 days of record that a live forecast has it is 18 %. Three weeks of o
 
 So the wells that start from a part of a day, and only those, have it widened (`calibration_part`): by 1.52 for today and by 1.33 for the six days after. The medians and the wells with a whole day are not touched. Each week was tried with the factors of the other two, late wells only:
 
-**To be looked at again in February 2027**, with a longer record, with the trial of D-173: the gain, the band, and 85040.
+| Week left out | factors of the other two | within the band before | after |
+|---|---|---|---|
+| 3 to 9 December | 1.52 / 1.33 | 68 % | 80 % |
+| 10 to 16 December | 1.59 / 1.37 | 70 % | 83 % |
+| 17 to 22 December | 1.46 / 1.30 | 60 % | 74 % |
+| together | | 68 % | 80 % |
+
+One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82 % on each day. The last week, with more movement and fewer cases, stays below 80 %. It is an average over the wells: before the factors a quarter of the late wells held less than 46 %, a quarter more than 87 %.
+
+**To be looked at again in February 2027**, with a longer record, with the trial of D-173: the gain, the factors of the band, which are then set anew, and 85040.
 
 ## D-181: A visitor's browser may keep answers, that of a known person asks each time (2026-12-23)
 
@@ -2954,13 +2963,20 @@ So the wells that start from a part of a day, and only those, have it widened (`
 
 **Consequences.** New values may reach a visitor's reloaded page up to 15 seconds later, as the API cannot take back what a browser holds. A script inside a browser that asks the same address first without and then with a token may get the visitor's answer until it runs out: it holds only what is open to everybody. The limit itself is unchanged.
 
-| Week left out | factors of the other two | within the band before | after |
-|---|---|---|---|
-| 3 to 9 December | 1.52 / 1.33 | 68 % | 80 % |
-| 10 to 16 December | 1.59 / 1.37 | 70 % | 83 % |
-| 17 to 22 December | 1.46 / 1.30 | 60 % | 74 % |
-| together | | 68 % | 80 % |
+## D-184: Building permits are counted from the ministry's weekly file, and no single act is kept (2026-12-23)
 
-One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82 % on each day. The last week, with more movement and fewer cases, stays below 80 %. It is an average over the wells: before the factors a quarter of the late wells held less than 46 %, a quarter more than 87 %.
+**Context.** The Spatial Information System (PIS) gives all finished acts in construction since 1 June 2015 as one file, made anew every week, for download by anybody. It names no applicant, but the point or the case number of an act leads to a plot and so to its owner.
 
-**To be looked at again in February 2027**, with a longer record, with the trial of D-173: the gain, the factors of the band, which are then set anew, and 85040.
+**Decision.** Connector `pis_permits`:
+
+- **Kept of an act:** kind, municipality, day of application, of finality and of the start of works. Its point is used in memory to find the municipality. Its identifier, number, authority and point are not written, nor is the file. Acts of inspectors are not read; the files with plot and building numbers are never fetched.
+- **Counted:** new permits by the day they became final. Those for simple structures ("nezahteven objekt") have their own series: they are two in five. Changes, extensions, annulments, legalisations and permits for use are left out.
+- **From 2016**, the first whole year of the register; starts of works from 2019, as they are reported since June 2018.
+- **A month without an act is 0; a month after the file has no row; the month of the file and the one before are flagged `provisional`.** A calendar year is written when none of its months is flagged. Municipalities have years only, and no row for 1 to 4 permits. What a newer file takes back is taken back in the store.
+- **Days to a permit:** the median from application to finality, from at least 5 permits. **Permits still waited for are not in it**, so it says nothing about those that take long now. Impossible dates are left out and counted in the log.
+- **One request a week**, on a Monday; after a refusal none before the next day.
+- **Restricted.** The terms (of 9 November 2026, read on 23 December) say both that public information is "dane v prosto uporabo vsem uporabnikom" when source and date are named, and that "Uporaba spletnega mesta je namenjena uporabnikovi lastni uporabi". Until this is settled the stricter sentence holds.
+
+**Checked on the file of 20 December 2026.** Of 161,366 permits 22 lie in no municipality (they count for the country) and about 180 within some 10 m of a border. 2025: 5,025 permits in the country, 5,024 in municipalities. Left out for impossible dates: 53 days of finality, 95 of starts.
+
+**To be looked at again in March 2027.** How late acts are entered is not known: one file cannot tell it. The country's counts of each week are kept as made (`files/counts_<date>.csv`), and will say whether two months are right.
