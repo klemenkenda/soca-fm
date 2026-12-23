@@ -197,10 +197,22 @@ class MapGrid(Model):
     attribution: list[Credit]
 
 
+class WaterValue(Model):
+    day: dt.date
+    value: float
+    unit: str
+    flag: Literal["below_detection", "not_exact"] | None = Field(
+        None,
+        description="below_detection: `value` is the limit of detection, nothing was measured. "
+        "not_exact: of bacteria, fewer or more than `value`; which of the two is not kept.",
+    )
+
+
 class WaterCount(Model):
     quantity: str = Field(examples=["water_ecoli"])
     days: int = Field(description="Days with a sample since `since`.")
-    above: int = Field(description="Those of them with a value above the limit.")
+    above: int | None = Field(None, description="Those of them with a value above the limit; None: it has no limit.")
+    last: WaterValue = Field(description="The newest value there is, also from before `since`; the highest of its day.")
 
 
 class WaterArea(Model):
@@ -209,10 +221,12 @@ class WaterArea(Model):
     name: str
     users: int | None = None
     last_sample: dt.date
-    counts: list[WaterCount] = Field(description="Only quantities with a limit and at least one day.")
-    how: Literal["source", "middle", "municipality", "name"] | None = Field(
+    counts: list[WaterCount] = Field(description="A row for each quantity with a series here.")
+    level: Literal["settlement", "municipality"] | None = Field(None, description="What the point is of.")
+    how: str | None = Field(
         None,
-        description="How the place was found: the main settlement served, shown by a source; the middle of the settlements "
+        examples=["source", "middle", "municipality", "name"],
+        description="Codes; new ones may come. How the place was found: the main settlement served, shown by a source; the middle of the settlements "
         "served; only the municipality is known; the settlement of that name, not checked. None: no place is known.",
     )
     by_source: bool | None = Field(None, description="False: by the name of the area alone, not checked.")

@@ -3100,7 +3100,7 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **By hand first** (`infra/water_places.csv`, by the number of the area, with the source and the day): the 100 largest areas, which have 82 % of the users, and 30 drawn at random. Where the source does not show it clearly, the area has no place, also when its name is that of a settlement.
 - **The others by their name**, only where it is the name of a single settlement, or of several that lie together in one municipality only. Not for names of a source, a plant or a system, and not for areas of 2,000 users or more that are not named after the seat of the municipality. These are marked as not checked.
 - **What stays without a place is listed**, not hidden and not guessed.
-- **Counts of days, never a percentage**: the median area has 5 days with a sample for E. coli since 2024. One value a day is kept, the highest, so days are counted and not samples.
+- **Counts of days, never a percentage**, and the newest value with its day: the median area has 5 days with a sample for E. coli since 2024. One value a day is kept, the highest, so days are counted and not samples. For bacteria the store does not keep whether a value that is not exact was "<4" or ">100"; the answer says `not_exact`.
 - **Restricted**, for those with the grant for `drinking_water`; everybody else gets 401 or 403, not an empty list.
 - **The page must say** that the place is approximate, and that a sample is of the past and does not tell whether the water is safe today.
 

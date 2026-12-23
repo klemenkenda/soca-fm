@@ -86,7 +86,7 @@ def _twin(db):
     ).fetchone()[0]
     quantity = {
         q: db.execute("INSERT INTO quantity (code, name_en, unit) VALUES (%s, %s, '1') ON CONFLICT (code) DO UPDATE SET unit = '1' RETURNING quantity_id", [q, q]).fetchone()[0]
-        for q in ("water_ecoli", "water_lead")
+        for q in ("water_ecoli", "water_lead", "turbidity")
     }  # fmt: skip
     # the days as the loader writes them: midnight in Slovenia
     samples = {
@@ -96,6 +96,7 @@ def _twin(db):
             ("2026-03-02", 12, 0),
         ],  # below a detection limit above the limit: says nothing
         ("2", "ecoli"): [("2026-03-01", 0, 0)],
+        ("2", "turbidity"): [("2022-03-01", 0.2, 0), ("2022-05-01", 0.1, 9)],
         ("3", "ecoli"): [("2026-03-01", 0, 0)],
         ("4", "ecoli"): [("2026-03-01", 0, 0)],
         ("5", "ecoli"): [("2024-12-31", 0, 0)],
@@ -109,7 +110,14 @@ def _twin(db):
         sid = db.execute(
             """INSERT INTO series (key, source_id, entity_id, quantity_id, access_class, last_ts, meta)
                VALUES (%s, %s, %s, %s, 'restricted', %s, %s) RETURNING series_id""",
-            [f"drinking_water:{c}:{p}", source, ids[c], quantity[f"water_{p}"], max(stamps), Jsonb({"users": 140})],
+            [
+                f"drinking_water:{c}:{p}",
+                source,
+                ids[c],
+                quantity[p if p == "turbidity" else f"water_{p}"],
+                max(stamps),
+                Jsonb({"users": 140}),
+            ],
         ).fetchone()[0]
         for ts, (_, value, flag) in zip(stamps, values, strict=True):
             db.execute("INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, %s, %s, %s)", [sid, ts, value, flag])
@@ -135,7 +143,7 @@ def _areas(db, access):
     return water.areas(
         db,
         access,
-        limits={"water_ecoli": 0, "water_lead": 10, "water_pesticides": 0.5},
+        limits={"water_ecoli": 0, "water_lead": 10, "water_pesticides": 0.5, "turbidity": None},
         sampled_since=dt.date(2025, 1, 1),
         since=dt.date(2024, 1, 1),
     )
@@ -154,9 +162,10 @@ def test_places_and_days(placed):
     assert (one["lon"], one["lat"], one["source_url"]) == (14.65, 46.05, "https://example.org/a")
     assert one["last_sample"] == dt.date(2026, 3, 2) and one["users"] == 140
     assert one["counts"] == [
-        {"quantity": "water_ecoli", "days": 3, "above": 2},  # the first of January counts, "<4" is above
-        {"quantity": "water_lead", "days": 2, "above": 1},
-    ]
+        # the first of January counts; "<4" is above, and that it is "fewer than" is not kept
+        {"quantity": "water_ecoli", "days": 3, "above": 2, "last": {"day": "2026-03-01", "value": 4, "unit": "1", "flag": "not_exact"}},
+        {"quantity": "water_lead", "days": 2, "above": 1, "last": {"day": "2026-03-02", "value": 12, "unit": "1", "flag": None}},
+    ]  # fmt: skip
     two = got["2"]
     assert (two["how"], two["by_source"], two["place"], two["municipality"]) == (
         "name",
@@ -165,6 +174,11 @@ def test_places_and_days(placed):
         "Veliko Mesto",
     )
     assert (two["lon"], two["lat"], two["source_url"]) == (14.25, 46.05, None)
+    assert two["counts"][0] == {  # no limit; the newest value is from before the days that are counted
+        "quantity": "turbidity", "days": 0, "above": None,
+        "last": {"day": "2022-05-01", "value": 0.1, "unit": "1", "flag": "below_detection"},
+    }  # fmt: skip
+    assert (one["level"], two["level"], got["4"]["level"]) == ("settlement", "settlement", None)
     # nothing clear was found by hand: no place, though a settlement has that name
     assert got["4"]["how"] is None and got["4"]["lat"] is None and got["3"]["how"] is None
     assert db.execute(

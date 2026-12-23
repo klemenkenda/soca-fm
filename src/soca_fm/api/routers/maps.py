@@ -98,8 +98,11 @@ def map_sites(request: Request, db: Database, access: Caller) -> Response:
 
 
 WATER_SINCE, WATER_SAMPLED = 2024, 2025
-# the limit in force since then, by quantity
-WATER_LIMITS = {f"water_{p}": limits[-1][1] for p, (_, _, _, limits) in drinking_water.MAIN.items() if limits}
+# the limit in force since then, by quantity; None: it has none
+WATER_LIMITS = {
+    "turbidity" if p == "turbidity" else f"water_{p}": limits[-1][1] if limits else None
+    for p, (_, _, _, limits) in drinking_water.MAIN.items()
+}
 
 
 @router.get(

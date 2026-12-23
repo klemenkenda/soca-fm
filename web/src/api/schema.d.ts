@@ -10003,16 +10003,20 @@ export interface components {
             code: string;
             /**
              * Counts
-             * @description Only quantities with a limit and at least one day.
+             * @description A row for each quantity with a series here.
              */
             counts: components["schemas"]["WaterCount"][];
             /** Entity Id */
             entity_id: number;
             /**
              * How
-             * @description How the place was found: the main settlement served, shown by a source; the middle of the settlements served; only the municipality is known; the settlement of that name, not checked. None: no place is known.
+             * @description Codes; new ones may come. How the place was found: the main settlement served, shown by a source; the middle of the settlements served; only the municipality is known; the settlement of that name, not checked. None: no place is known.
+             * @example source
+             * @example middle
+             * @example municipality
+             * @example name
              */
-            how?: ("source" | "middle" | "municipality" | "name") | null;
+            how?: string | null;
             /**
              * Last Sample
              * Format: date
@@ -10023,6 +10027,11 @@ export interface components {
              * @description Approximate: of `place`, never of a tap or a water source.
              */
             lat?: number | null;
+            /**
+             * Level
+             * @description What the point is of.
+             */
+            level?: ("settlement" | "municipality") | null;
             /** Lon */
             lon?: number | null;
             /**
@@ -10051,14 +10060,16 @@ export interface components {
         WaterCount: {
             /**
              * Above
-             * @description Those of them with a value above the limit.
+             * @description Those of them with a value above the limit; None: it has no limit.
              */
-            above: number;
+            above?: number | null;
             /**
              * Days
              * @description Days with a sample since `since`.
              */
             days: number;
+            /** @description The newest value there is, also from before `since`; the highest of its day. */
+            last: components["schemas"]["WaterValue"];
             /**
              * Quantity
              * @example water_ecoli
@@ -10250,6 +10261,23 @@ export interface components {
              * @description Why there is no area: no level, one older than 6 hours, or one above `top_cm`.
              */
             why_not?: ("no_level" | "old" | "too_high") | null;
+        };
+        /** WaterValue */
+        WaterValue: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Flag
+             * @description below_detection: `value` is the limit of detection, nothing was measured. not_exact: of bacteria, fewer or more than `value`; which of the two is not kept.
+             */
+            flag?: ("below_detection" | "not_exact") | null;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
         };
         /** Xref */
         Xref: {
