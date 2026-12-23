@@ -168,6 +168,13 @@ class RiverBedWidget(Widget):
     view: Literal["scene", "years", "periods"] = "scene"
 
 
+class RiverTownWidget(Widget):
+    """Kostanjevica na Krki on its island and the level of the Krka at Podbočje, or the numbers behind it."""
+
+    type: Literal["river_town"]
+    view: Literal["scene", "floods", "months"] = "scene"
+
+
 class RadiationWidget(Widget):
     """Why natural radiation rises with rain and falls under snow: a scene, or one of the pictures that go with it."""
 
@@ -216,6 +223,7 @@ AnyWidget = Annotated[
     | LakeWidget
     | SnowWidget
     | RiverBedWidget
+    | RiverTownWidget
     | RadiationWidget
     | BurjaWidget
     | SourceArrivalsWidget

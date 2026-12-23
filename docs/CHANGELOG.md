@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A dashboard of Kostanjevica na Krki, D-157 (code)
+
+- "Kostanjevica na Krki, the town on an island": the island drawn from our own data, and beside it a staff with the level of the Krka at Podbočje: now, on any day since 1947, or as the visitor asks. Below: the ten highest floods since 1959, the months of high water, and the forecast.
+- What newspapers reported of the town stands apart from ARSO's levels, with paper, date and link. There is no map of water in the streets, and the page says why.
+- A new kind of widget, `river_town`. No new endpoint. Its code, words and picture load only with it.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`. No migration.
+
 ## 2026-12-23: A dashboard of the sources in the order they came, D-174 (code)
 
 - "New sources of data": a line of time with one mark per source, at the moment its first data were in the system, and below it the same sources as a table. Each names the forecasts and the dashboards made with it. To filter, zoom, drag and play; the line and the table are one choice.

@@ -943,6 +943,26 @@ function mura(table: Record<string, Answer>) {
   };
 }
 
+/** The Krka, made up: about 100 cm, and every autumn a flood, the highest on 20 September 2010. */
+function krka(table: Record<string, Answer>) {
+  const first = Date.UTC(1950, 0, 1);
+  const top = Math.round((Date.UTC(2010, 8, 20) - first) / 86_400_000);
+  const n = Math.round((Date.parse(new Date().toISOString().slice(0, 10)) - first) / 86_400_000) + 1;
+  const values = Array.from({ length: n }, (_, i) => (Math.abs(i - top) < 4 ? 450 - 45 * Math.abs(i - top) : Math.abs((i % 365) - 300) < 2 ? 300 : 100));
+  table['GET /api/v1/series/days'] = {
+    body: {
+      first: '1950-01-01', attribution: [CREDIT],
+      series: ['daily', 'hourly', 'live'].map((part, i) => ({ key: `arso:hydro:surface:7160:water_level_cm:${part}`, series_id: 840 + i, entity_id: 1, unit: 'cm', values: i ? values.map(() => null) : values })),
+    },
+  };
+  table['GET /api/v1/series/842/rules'] = {
+    body: {
+      series_id: 842,
+      items: [252, 340, 398].map((value, i) => ({ rule: `high_water_${i + 1}`, class: 'hazard', level: 'warning', alerts: true, value, unit: 'cm', label: `${['first', 'second', 'third'][i]} high-water level`, compared: 'a reading' })),
+    },
+  };
+}
+
 /** The buoy Vida: its 56 series, and for each a value every half hour, or a day's. */
 function buoy(table: Record<string, Answer>) {
   const parts = [
@@ -1007,6 +1027,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'kredarica') snow(table);
   if (slug === 'mura') mura(table);
   if (slug === 'new-sources') arrivals(table);
+  if (slug === 'kostanjevica') krka(table);
   if (slug === 'radioactivity') radiation(table);
   for (const widget of Object.values(file.spec.widgets)) {
     if (widget.code) table[`GET /api/v1/indicators/${widget.code}`] = { body: indicator(widget.code) };

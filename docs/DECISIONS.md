@@ -2546,3 +2546,18 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **Nothing is fixed to the first five days.** The units of the axis, the steps of the zoom, what counts as new (24 hours, later 7 or 30 days) and the busiest day, week or month follow the length of the story. Marks that find no place are joined into one with their number.
 
 **Consequences.** The plain name and the half sentence of a source stand in `registry/plain.csv`; a source without a line there shows its title from the registry.
+
+## D-157: Kostanjevica na Krki shows the level at Podbočje and what was reported, never water in the streets (2026-12-23)
+
+**Context.** The old town lies on an island in a bend of the Krka and is flooded again and again. The nearest gauge is Podbočje, downstream. No authority has published what happens in the town at which level; newspapers have named a few levels.
+
+**Decision.**
+
+- **The picture is painted by our own script**, `scripts/build_kostanjevica_scene.py`, without a photograph. True are the rivers, the bridges, the larger roads and the place, size and floors of each building (DRSV, GURS); the rest is drawn, and the page says which is which.
+- **The picture does not change with the water.** Which street is under water at which level is not measured, so nothing is painted there.
+- **ARSO's levels and the reports are never alike**: ARSO's stand left of the staff as lines, the reports right of it as hatched ranges, "about 380 cm", each with paper, date and link. They are no thresholds and have no colour of a warning.
+- **Counting begins in 1959.** Before, the same flow stood up to 20 cm differently at the gauge; those years are shown, not ranked.
+- **The peak of 2010**: the civil protection names 457 cm without naming the gauge; our 450 cm is the mean of a day. Both are said.
+- **The forecast is called not tested in a flood**, since the Krka has not been high since it is made.
+
+**Consequences.** If the municipality or the civil protection publishes what happens at which level, their figures replace those of the press.

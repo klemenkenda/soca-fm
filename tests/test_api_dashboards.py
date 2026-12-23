@@ -217,6 +217,10 @@ def _asks(widget, quantity):
             "/series/days?"
             + "&".join(f"key={MURA}{g}:{q}:daily" for g in (1070, 1060) for q in ("water_level_cm", "discharge_m3s"))
         ],
+        "river_town": [
+            "/series/days?"
+            + "&".join(f"key=arso:hydro:surface:7160:water_level_cm:{k}" for k in ("daily", "hourly", "live"))
+        ],
         "source_arrivals": ["/arrivals"],
         "text": [],
     }[widget["type"]]

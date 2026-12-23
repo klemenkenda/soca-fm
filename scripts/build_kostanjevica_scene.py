@@ -5,7 +5,7 @@
 Makes ``town.webp``. True are the courses of the rivers, where the bridges and the larger roads run, where each building stands,
 how large it is and how many floors it has: they come from our store (watercourses of the DRSV, buildings and bridges of the
 GURS, both CC BY 4.0). Drawn are the form and direction of the houses, the roofs, the width of the water, the fields and the trees.
-No photograph and no water level is behind it. ``places.json`` is what ``places`` of this file reads from the store:
+No photograph and no water level is behind it. ``places.json`` holds what the store has within 531700-534200 / 77400-79700 (kept out of the repository):
 
     {"buildings": [[x, y, footprint in m2, floors, use]], "rivers": [[name, [[x, y]]]], "bridges": [[[x, y]]], "roads": [[[x, y]]]}
 
@@ -41,7 +41,9 @@ def see(x, y, z=0.0):
 
 def hazy(colour, deep):
     f = 0.8 * (1 - np.exp(-np.maximum(0, np.asarray(deep, float) - 500) / 5200))
-    return np.asarray(colour, float) * (1 - f[..., None] if np.ndim(f) else 1 - f) + HAZE * (f[..., None] if np.ndim(f) else f)
+    return np.asarray(colour, float) * (1 - f[..., None] if np.ndim(f) else 1 - f) + HAZE * (
+        f[..., None] if np.ndim(f) else f
+    )
 
 
 def rgb(colour):
@@ -77,7 +79,16 @@ class Ground:
     def fields(self, n, long, keep):
         d = ImageDraw.Draw(self.img)
         w, h = self.size
-        colours = [(150, 160, 92), (122, 146, 78), (172, 166, 108), (138, 156, 84), (108, 134, 72), (158, 142, 102), (186, 178, 122), (130, 150, 84)]
+        colours = [
+            (150, 160, 92),
+            (122, 146, 78),
+            (172, 166, 108),
+            (138, 156, 84),
+            (108, 134, 72),
+            (158, 142, 102),
+            (186, 178, 122),
+            (130, 150, 84),
+        ]
         for _ in range(n):
             cx, cy = rng.uniform(0, w) * self.step + self.x0, self.y1 - rng.uniform(0, h) * self.step
             if not keep(cx, cy):
@@ -95,7 +106,12 @@ class Ground:
         i, j = ((x - self.x0) / self.step).astype(int), ((self.y1 - y) / self.step).astype(int)
         ok = (i >= 0) & (j >= 0) & (i < self.size[0]) & (j < self.size[1])
         i, j = np.where(ok, i, 0), np.where(ok, j, 0)
-        return np.asarray(self.img)[j, i].astype(float), np.asarray(self.water)[j, i] / 255.0, np.asarray(self.deep)[j, i] / 255.0, ok
+        return (
+            np.asarray(self.img)[j, i].astype(float),
+            np.asarray(self.water)[j, i] / 255.0,
+            np.asarray(self.deep)[j, i] / 255.0,
+            ok,
+        )
 
 
 def noise(w, h, cells):
@@ -134,7 +150,11 @@ def land(places):
                 ground.line(ground.img, p, w * 1.0 + 11, (112, 128, 70))
                 ground.line(ground.img, p, w * 1.0 + 4, (134, 126, 96))
                 ground.line(ground.water, p, w, 255)
-    near.deep = Image.fromarray((np.asarray(near.water.filter(ImageFilter.GaussianBlur(13)), float) * (np.asarray(near.water) > 0)).astype("uint8"))
+    near.deep = Image.fromarray(
+        (np.asarray(near.water.filter(ImageFilter.GaussianBlur(13)), float) * (np.asarray(near.water) > 0)).astype(
+            "uint8"
+        )
+    )
     far.deep = far.water
     near.water = near.water.filter(ImageFilter.GaussianBlur(1))
     return near, far
@@ -154,7 +174,9 @@ def shadows(ground, buildings, trees):
             r = tall * 0.3 / ground.step * (1.15 - abs(q - 0.6))
             d.ellipse([ground_x - r, ground_y - r, ground_x + r, ground_y + r], fill=110)
     s = np.asarray(dark.filter(ImageFilter.GaussianBlur(1.2)), float)[..., None] / 255
-    ground.img = Image.fromarray((np.asarray(ground.img, float) * (1 - s) + np.array([30, 44, 50]) * s * 0.6).astype("uint8"))
+    ground.img = Image.fromarray(
+        (np.asarray(ground.img, float) * (1 - s) + np.array([30, 44, 50]) * s * 0.6).astype("uint8")
+    )
 
 
 def hull(pts):
@@ -163,7 +185,11 @@ def hull(pts):
     def half(q):
         out = []
         for c in q:
-            while len(out) > 1 and (out[-1][0] - out[-2][0]) * (c[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (c[0] - out[-2][0]) <= 0:
+            while (
+                len(out) > 1
+                and (out[-1][0] - out[-2][0]) * (c[1] - out[-2][1]) - (out[-1][1] - out[-2][1]) * (c[0] - out[-2][0])
+                <= 0
+            ):
                 out.pop()
             out.append(c)
         return out[:-1]
@@ -186,12 +212,16 @@ def view(near, far):
     # still water: green from the trees, lighter where it is seen flat, and a slow shimmer
     flat = np.clip((t - 450) / 900, 0, 1)[..., None]
     middle = np.clip((np.where(ok, m1, 1) - 0.55) / 0.4, 0, 1)[..., None]
-    streaks = np.asarray(Image.fromarray((rng.random((H // 3, 60)) * 255).astype("uint8")).resize((W * K, H * K), Image.BICUBIC), float)
+    streaks = np.asarray(
+        Image.fromarray((rng.random((H // 3, 60)) * 255).astype("uint8")).resize((W * K, H * K), Image.BICUBIC), float
+    )
     ripple = (streaks[..., None] / 255 - 0.5) * 13 + (noise(W * K, H * K, 24) - 0.5)[..., None] * 18
     river = np.array([74, 108, 96]) * (1 - flat) + np.array([150, 178, 184]) * flat + ripple
     river = river * (0.72 + 0.28 * middle) + np.array([14, 20, 24]) * middle
     img = hazy(land * (1 - water) + river * water, t)
-    sky = np.array([150, 186, 214]) * np.clip(rise / 0.05, 0, 1)[..., None] + HAZE * (1 - np.clip(rise / 0.05, 0, 1)[..., None])
+    sky = np.array([150, 186, 214]) * np.clip(rise / 0.05, 0, 1)[..., None] + HAZE * (
+        1 - np.clip(rise / 0.05, 0, 1)[..., None]
+    )
     return Image.fromarray(np.clip(np.where(below[..., None], img, sky), 0, 255).astype("uint8"))
 
 
@@ -268,13 +298,21 @@ def build(d, b):
                     if lo + 1.4 < wall:
                         face(d, [z(a, lo), z(c, lo), z(c, lo + 1.35), z(a, lo + 1.35)], (92, 98, 104), (*n, 0))
     over = b["v"] * 0.5
-    slopes = [([base[0] - over, base[1] - over], ridge[::-1], -b["v"]), ([base[2] + over, base[3] + over], ridge, b["v"])]
+    slopes = [
+        ([base[0] - over, base[1] - over], ridge[::-1], -b["v"]),
+        ([base[2] + over, base[3] + over], ridge, b["v"]),
+    ]
     slopes.sort(key=lambda s: np.dot(s[2], toward))
     pitch = np.arctan2(b["rise"], np.hypot(*(base[0] - ridge[0])))
     for eaves, tops, n in slopes:
         normal = (*(n * np.sin(pitch)), np.cos(pitch))
         if np.dot(normal, (*toward, EYE[2])) > 0:
-            face(d, [z(eaves[0], wall - 0.2), z(eaves[1], wall - 0.2), z(tops[0], top), z(tops[1], top)], b["roof"], normal)
+            face(
+                d,
+                [z(eaves[0], wall - 0.2), z(eaves[1], wall - 0.2), z(tops[0], top), z(tops[1], top)],
+                b["roof"],
+                normal,
+            )
     if b["church"]:
         tower(d, ridge[int(np.dot(ridge[0] - mid, toward) < 0)], top)
 
@@ -298,7 +336,12 @@ def bridge(d, pts):
         c = a + e * q
         for s in (-1, 1):
             m = c + n * s
-            face(d, [(*(m - e * 0.4), -0.5), (*(m + e * 0.4), -0.5), (*(m + e * 0.4), 3), (*(m - e * 0.4), 3)], (96, 74, 54), (0, -1, 0))
+            face(
+                d,
+                [(*(m - e * 0.4), -0.5), (*(m + e * 0.4), -0.5), (*(m + e * 0.4), 3), (*(m - e * 0.4), 3)],
+                (96, 74, 54),
+                (0, -1, 0),
+            )
     face(d, [(*(a - n), 3), (*(b - n), 3), (*(b + n), 3), (*(a + n), 3)], (176, 150, 116), (0, 0, 1))
     for s in (-1, 1):
         m, o = a + n * s, b + n * s
@@ -314,7 +357,10 @@ def crowns():
             img = Image.new("RGBA", (s, s), (*colour, 0))
             d = ImageDraw.Draw(img)
             d.line([(s / 2, s * 0.98), (s / 2, s * 0.6)], fill=(78, 66, 50, 255), width=8)
-            lumps = sorted(((rng.normal(0, 0.17), rng.uniform(0.2, 0.7), rng.uniform(0.13, 0.22)) for _ in range(15)), key=lambda q: -q[1])
+            lumps = sorted(
+                ((rng.normal(0, 0.17), rng.uniform(0.2, 0.7), rng.uniform(0.13, 0.22)) for _ in range(15)),
+                key=lambda q: -q[1],
+            )
             for lx, ly, r in lumps:
                 for _ in range(90):
                     a, q = rng.uniform(0, 2 * np.pi), rng.random() ** 0.5

@@ -37,6 +37,7 @@ export const NEW: { [K in Kind]: { widget: Of<K>; w: number; h: number } } = {
   lake: { widget: { type: 'lake', view: 'scene' }, w: 12, h: 12 },
   snow: { widget: { type: 'snow', view: 'scene' }, w: 12, h: 11 },
   river_bed: { widget: { type: 'river_bed', view: 'scene' }, w: 12, h: 12 },
+  river_town: { widget: { type: 'river_town', view: 'scene' }, w: 12, h: 12 },
   source_arrivals: { widget: { type: 'source_arrivals', view: 'timeline' }, w: 12, h: 9 },
   radiation: { widget: { type: 'radiation', view: 'rain' }, w: 12, h: 12 },
   burja: { widget: { type: 'burja', view: 'scene' }, w: 12, h: 15 },
@@ -53,6 +54,7 @@ export const BURJA_VIEWS = ['scene', 'force', 'year'] as const;
 export const SNOW_VIEWS = ['scene', 'winter', 'winters', 'sameday', 'years'] as const;
 /** What the widget of the Mura's sinking bed can show. */
 export const ARRIVALS_VIEWS = ['timeline', 'table'] as const;
+export const TOWN_VIEWS = ['scene', 'floods', 'months'] as const;
 export const BED_VIEWS = ['scene', 'years', 'periods'] as const;
 export const KINDS = Object.keys(NEW) as Kind[];
 

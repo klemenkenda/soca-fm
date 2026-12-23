@@ -29,6 +29,10 @@ export const SEEN = [
   { what: 'streets', by: PRESS.streets },
   { what: 'road', by: PRESS.obzornik }, // the road by the parish house
 ] as const;
+/** What the civil protection writes of the flood of 2010, without the name of the gauge. */
+export const OFFICIAL = {
+  posavje: 'https://www.gov.si/assets/organi-v-sestavi/URSZR/Izpostava-Brezice/Ocene-ogrozenosti/Ocena-ogrozenosti-zaradi-poplav-v-Posavju.pdf',
+} as const;
 /** Before this year the same flow stood up to 20 cm lower or higher at the gauge than today: not to be ranked with later ones. */
 export const COMPARABLE = 1959;
 /** So many days below the level end a flood; fewer are a dip in it. */
