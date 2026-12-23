@@ -2466,6 +2466,20 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 
 **Consequences.** New values are read at once, on top of the lake. The dates in the catalogue follow with the next build of the lake, at most about a week later.
 
+## D-166: The power of a plant comes from any source we hold, with its name beside it (2026-12-23)
+
+**Context.** Of the 32 large power plants 10 had a power. OpenStreetMap has it for 14 more, but the import left out what it has of a plant that a better source already brought, and the power went with it.
+
+**Decision.**
+
+- **OpenStreetMap's power is passed on** to the plant that is here when each is the other's nearest of its kind (within 400 m for hydropower) and the plant is drawn as a whole. It is kept as `attrs.power` with its source, beside the register and not in it, since every import of a register writes that anew.
+- **Never over a power we have**: the register's own goes first, also when it comes later.
+- **Krško 696 MW and Šoštanj 844 MW come from ENTSO-E's units** (`places.csv`, source `entsoe`). Šoštanj is unit 5 (305) and unit 6 (539); unit 4 has not produced since January 2019, so OpenStreetMap's 1,029 MW is out of date.
+- **ENTSO-E's unit "NE Krško SLO" is the whole plant**, not the Slovenian half as our table said: its hourly production reaches 707.8 MW and its outages count 696 MW. Nothing calculated with a half; ELES's series of the plant are of the whole too.
+- **What is not sure stays empty**: TE-TOL (OpenStreetMap says 124 MW, ENTSO-E has two of its units), Brestanica (two of its units), HE Krško, Cerkno, Lovrenc, Predoslje.
+
+**Consequences.** 26 of the 32 have a power. The type of a plant does not change with it: Melje, Markovci and Ceršak stay `power_plant` though they are under 10 MW. Taking them and three more small ones out would change at most six of the 10,438 critical places in the hazard views, and two of them are dams.
+
 ## D-167: Power cuts are drawn as marks, the planned ones quietly (2026-12-23)
 
 **Context.** The user asked for the power cuts on the situation board and on the map. The map had them as coloured squares that had to be switched on. On a working day there are many: the lists of 22 December name more than fifty of Elektro Maribor alone.

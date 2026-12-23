@@ -3362,7 +3362,7 @@ export interface components {
             plant_kind?: ("solar" | "wind" | "hydro" | "pumped" | "thermal" | "nuclear" | "biomass" | "biogas" | "waste" | "other") | null;
             /**
              * Power Mw
-             * @description Of a power plant: its power, where the register has it.
+             * @description Of a power plant: its power, where a source we hold has it.
              */
             power_mw?: number | null;
             /**
@@ -3424,9 +3424,15 @@ export interface components {
             plant_kind?: ("solar" | "wind" | "hydro" | "pumped" | "thermal" | "nuclear" | "biomass" | "biogas" | "waste" | "other") | null;
             /**
              * Power Mw
-             * @description Of a power plant: its power, where the register has it.
+             * @description Of a power plant: its power, where a source we hold has it.
              */
             power_mw?: number | null;
+            /**
+             * Power Source
+             * @description Whose number `power_mw` is.
+             * @example OpenStreetMap
+             */
+            power_source?: string | null;
             /**
              * Relations
              * @default []
