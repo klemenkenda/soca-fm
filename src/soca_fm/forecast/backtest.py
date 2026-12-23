@@ -90,7 +90,8 @@ def run_backtest(
         weather = weather_inputs.loaded(group.covariates, group.step, conn, lo, hi)
     runoff = None
     if group.runoff and run.reads_runoff(models or group.models):
-        runoff = runoff_inputs.loaded(group.step * group.horizon, conn, issues[0], issues[-1])
+        runoff = runoff_inputs.loaded(group.step * group.horizon, conn, issues[0], issues[-1],
+                                       stations=run.reads_stations(models or group.models))  # fmt: skip
     wells = None
     if group.wells and run.reads_wells(models or group.models):
         wells = wells_inputs.from_store(conn, issues[0], issues[-1])

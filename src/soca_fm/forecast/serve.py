@@ -274,6 +274,8 @@ def of_series(
     name = model or g.shown or t.reference
     body["model"] = name
     body["models"] = [r[0] for r in conn.execute(_MODELS, {"id": series_id, "of_group": list(g.models)})]
+    if name in g.trial:
+        return body  # nothing is said of a model on trial
     run = conn.execute(_RUN, {"group": group, "model": name, "id": series_id}).fetchone()
     if run is not None:
         steps: dict[Any, dict[str, Any]] = {}

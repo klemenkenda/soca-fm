@@ -140,6 +140,16 @@ SYSTEM = [
         group="system",
         feeds={"heartbeat": 10},
     ),
+    # models on trial (D-173): only what the scheduled run has already made, so never in its way
+    Service(
+        "forecast_trial",
+        "soca_fm.forecast trial",
+        60,
+        title="Forecasts: models on trial, shown nowhere",
+        group="system",
+        timeout=30,
+        late=1440,
+    ),
     # what-if scenarios (plan 14): computes the runs somebody asked for; without any it only looks into the queue
     Service(
         "scenarios",

@@ -41,6 +41,7 @@ from . import runoff as runoff_inputs
 from . import weather as weather_inputs
 from .targets import RUNOFF_SOURCE, Group
 
+MEASURED = "arso_live"  # the source of the stations' rain (station_rain.py)
 MIN_COVERAGE = {"mean": 0.75, "median": 0.75, "min": 0.75, "max": 0.75, "sum": 1.0, "count": 1.0}
 _RULE = {"instant": "last", "mean": "mean", "median": "mean", "sum": "sum", "count": "sum", "min": "min", "max": "max"}
 
@@ -223,7 +224,8 @@ def build_context(
         inputs["covariate_runs"] = used["runs_ahead"]
     if runoff is not None:
         cutoff = None if oracle else issue - lags.lag(RUNOFF_SOURCE) if lags is not None else issue
-        behind, ahead, used = runoff_inputs.on_grid(runoff, series, y, index, future, issue=issue, cutoff=cutoff)
+        behind, ahead, used = runoff_inputs.on_grid(runoff, series, y, index, future, issue=issue, cutoff=cutoff,
+                                                     measured=issue - lags.lag(MEASURED) if lags is not None else issue)  # fmt: skip
         past.update(behind)
         coming.update(ahead)
         inputs["runoff"] = used

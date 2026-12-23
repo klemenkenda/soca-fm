@@ -68,6 +68,7 @@ class Group:
     models: tuple[str, ...]
     select: tuple[dict[str, Any], ...]
     history: tuple[str, ...]
+    trial: tuple[str, ...] = ()  # models that run beside the others and that no page names (trial.py)
     shown: str = ""  # the model whose forecast the API and the pages show for the group's series
     # model -> lead bucket -> the factor its band is widened by (calibrate.py); none: as the model gives it
     calibration: dict[str, dict[int, float]] = dataclasses.field(default_factory=dict)
@@ -157,6 +158,7 @@ def parse(doc: dict[str, Any]) -> Targets:
             models=tuple(g["models"]),
             select=select,
             history=tuple(_list(g.get("history"))),
+            trial=tuple(_list(g.get("trial"))),
             shown=str(g.get("shown") or doc["reference"]),
             calibration={
                 str(m): {int(b): float(k) for b, k in by.items()} for m, by in (g.get("calibration") or {}).items()
@@ -175,6 +177,8 @@ def parse(doc: dict[str, Any]) -> Targets:
             raise ValueError(f"group {name}: publication_lag must name {group.covariates.source!r}")
         if group.shown not in group.models:
             raise ValueError(f"group {name}: the model shown, {group.shown!r}, must be among its models")
+        if set(group.trial) & set(group.models):
+            raise ValueError(f"group {name}: a model on trial is not among its models, which the pages list")
         for m, by in group.calibration.items():
             if set(by) - set(LEAD_BUCKETS) or not all(0.2 <= k <= 5 for k in by.values()):
                 raise ValueError(f"group {name}: calibration of {m!r} needs lead buckets and factors from 0.2 to 5")

@@ -74,6 +74,7 @@ def predict(
     oracle: bool = False,
     runoff: runoff_inputs.Runoff | None = None,
     wells: wells_inputs.Wells | None = None,
+    base: Any = None,
 ) -> list[Prediction]:
     """The forecasts of every model of the group for one issue time. Series without enough
     context are left out for all models alike, so that the models are compared on the same cases.
@@ -83,7 +84,8 @@ def predict(
     time. A back-test names none, so that nothing is hidden there.
 
     ``weather``, ``runoff``, ``oracle``: the covariates of the group, see ``dataset.build_context``.
-    ``wells``: what the groundwater models read (wells.py), cut at the same time as the other weather."""
+    ``wells``: what the groundwater models read (wells.py), cut at the same time as the other weather.
+    ``base``: in place of the model that the named ones build on, its stored forecast (trial.py)."""
     ctx = dataset.build_context(group, series, issue_time, reader=reader, lags=lags, weather=weather, oracle=oracle,
                                 runoff=runoff)  # fmt: skip
     if wells is not None:
@@ -113,6 +115,8 @@ def predict(
     # `only` may name a model the group does not run yet: that is how one is back-tested before it goes live
     for name in only or group.models:
         model = models.load(name)
+        if base is not None:
+            model.base = base  # type: ignore[attr-defined]
         t = time.perf_counter()
         quantiles = list(targets.quantiles)
         if kept:
@@ -142,6 +146,11 @@ def reads_weather(names: Sequence[str]) -> bool:
 def reads_runoff(names: Sequence[str]) -> bool:
     """Whether any of the models reads the simulated flow: the catchments are run only for those that do."""
     return any(getattr(models.load(name), "runoff", False) for name in names)
+
+
+def reads_stations(names: Sequence[str]) -> bool:
+    """Whether any of the models reads the rain of the stations."""
+    return any(getattr(models.load(name), "stations", False) for name in names)
 
 
 def reads_wells(names: Sequence[str]) -> bool:
