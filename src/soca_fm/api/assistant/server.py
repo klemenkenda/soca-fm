@@ -6,6 +6,7 @@ the body is read. No session is kept, every request stands for itself, so any wo
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 import time
@@ -33,6 +34,9 @@ log = logging.getLogger(__name__)
 
 BODY_MAX = 256 * 1024  # bytes of a question
 TOOL_S = 50  # the site in front waits 65 s
+# Questions of all assistants together that run at once in one process. Each holds a connection to the
+# database, and the process has 10 (``store.db.pool``): the others stay free for the pages.
+AT_ONCE = 3
 _PASSED_ON = ("retry-after", "www-authenticate")
 
 
@@ -113,6 +117,7 @@ class Door:
     def __init__(self, app: FastAPI, path: str) -> None:
         self.app, self.path = app, path
         self.manager: StreamableHTTPSessionManager | None = None
+        self.slots = asyncio.Semaphore(AT_ONCE)
         self.server = Server(
             "soca-dt",
             title="SOCA-DT",
@@ -128,7 +133,7 @@ class Door:
             app=self.server, json_response=True, stateless=True, max_request_body_size=BODY_MAX
         )
         async with manager.run():
-            self.manager = manager
+            self.manager, self.slots = manager, asyncio.Semaphore(AT_ONCE)
             try:
                 yield
             finally:
@@ -148,6 +153,7 @@ class Door:
         except Refused as exc:
             passed = {k: v for k, v in exc.headers.items() if k.lower() in _PASSED_ON}
             raise errors.Problem(exc.status, exc.detail, headers=passed) from None
+        api.slots = self.slots
         return api
 
     async def __call__(self, scope: MutableMapping[str, Any], receive: Any, send: Any) -> None:

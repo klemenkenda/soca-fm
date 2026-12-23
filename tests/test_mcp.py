@@ -378,6 +378,40 @@ def test_two_callers_in_turn_and_at_once_never_get_each_others_answer(world):
         assert ("sunseed" in r.json()["result"]["content"][0]["text"]) is (who == "root")
 
 
+def test_assistants_leave_connections_to_the_pages(world):
+    """One search asks seven routes; however many come at once, only a few of them run."""
+    client, *_, tokens = world
+    httpx = pytest.importorskip("httpx")
+    door, running, most, seen = client.app.state.assistant, 0, 0, 0
+
+    async def counted(scope, receive, send):
+        nonlocal running, most, seen
+        if scope["path"] == f"{V1}/auth/me":  # the door's own question is short and does not wait
+            return await client.app(scope, receive, send)
+        running, seen = running + 1, seen + 1
+        most = max(most, running)
+        try:
+            await client.app(scope, receive, send)
+        finally:
+            running -= 1
+
+    async def crowd():
+        transport = httpx.ASGITransport(app=client.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://twin.example") as http:
+            body = rpc("tools/call", name="search", arguments={"text": "Station"})
+            return await asyncio.gather(
+                *(http.post("/mcp", json=body, headers=bearer(tokens["nobody"])) for _ in range(6))
+            )
+
+    door.app = counted
+    try:
+        answers = client.portal.call(crowd)
+    finally:
+        door.app = client.app
+    assert all(r.status_code == 200 and not r.json()["result"]["isError"] for r in answers)
+    assert seen == 6 * 7 and most == server.AT_ONCE < 10
+
+
 # ------------------------------------------------------------------ the same answer as the API
 def test_the_values_are_those_of_the_api(world):
     client, *_, tokens = world

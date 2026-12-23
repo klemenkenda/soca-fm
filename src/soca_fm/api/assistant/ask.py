@@ -7,6 +7,8 @@ paths of ``ROUTES`` can be asked, and what is put into a path is an id or a plai
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import datetime as dt
 import re
 from collections.abc import Mapping
@@ -80,6 +82,8 @@ class Api:
         self._headers = {"Authorization": f"Bearer {bearer}", "Accept-Encoding": "identity"}
         self.state: dict[str, Any] = {}  # of the last request: who asked, for the log
         self._classes: dict[str, str] | None = None
+        # how many questions of all assistants run at once in this process; None: not counted (the door)
+        self.slots: asyncio.Semaphore | None = None
 
     async def _inner(self, scope: Any, receive: Any, send: Any) -> None:
         scope["client"] = (self._ip, 0) if self._ip else None
@@ -88,7 +92,10 @@ class Api:
 
     async def _send(self, method: str, path: str, **kw: Any) -> Any:
         transport = httpx.ASGITransport(app=self._inner, raise_app_exceptions=False)
-        async with httpx.AsyncClient(transport=transport, base_url="http://api.invalid", headers=self._headers) as http:
+        async with (
+            self.slots or contextlib.nullcontext(),
+            httpx.AsyncClient(transport=transport, base_url="http://api.invalid", headers=self._headers) as http,
+        ):
             answer = await http.request(method, path, **kw)
         if answer.status_code == 200:
             return answer.json()
