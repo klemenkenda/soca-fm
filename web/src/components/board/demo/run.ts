@@ -99,3 +99,27 @@ export function labels(places: { id: number; name: string; n: number; x: number;
   }
   return out;
 }
+
+/** The names of the first few beside the gauges `[x, y, letters of its name]`: moved a little up or down where one stands
+ *  in the way, left out where there is no room. */
+export function between<T extends { name: string; n: number; x: number; y: number }>(
+  towns: T[],
+  gauges: number[][],
+  first = 4,
+): T[] {
+  const taken = gauges.map(([x, y, letters]) => {
+    const w = Math.max(9, letters! * 3.6);
+    return [x! - w, y! - (letters ? 18 : 9), x! + w, y! + (letters ? 18 : 9)];
+  });
+  const out: T[] = [];
+  for (const p of [...towns].sort((a, b) => b.n - a.n).slice(0, first)) {
+    const w = (p.name.length + String(p.n).length + 1) * 3.6;
+    const by = [0, -12, 12, -22, 22, -32, 32].find(
+      (d) => !taken.some((b) => p.x - w < b[2]! && b[0]! < p.x + w && p.y + d - 8 < b[3]! && b[1]! < p.y + d + 8),
+    );
+    if (by === undefined) continue;
+    taken.push([p.x - w, p.y + by - 8, p.x + w, p.y + by + 8]);
+    out.push({ ...p, y: p.y + by });
+  }
+  return out;
+}

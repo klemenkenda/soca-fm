@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The situation board plays the floods of 4 August 2023 as a demonstration, D-165 (code)
+
+- A small button "Demo" at the top right of the board, for those who may see interventions. The day runs in two minutes: interventions by municipality, the rain at the stations, and at the end the rivers above a high-water level, worked out from daily means.
+- Marked as not live the whole time; back to the live board at once when something grave happens there, and by itself after one run or ten minutes.
+- The API: `GET /demo` and `GET /demo/{code}`. They only read; no alert is written and nobody is told.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
 ## 2026-12-23: Events say where, when, how long and who; what goes on now stands first, D-164 (code)
 
 - One place in the web app (`web/src/eventLine.ts`) makes the line of an event, for all types: the events dashboard, Slovenia now, the map, the page of a place, the situation page and the incidents on the alerts page. What a source does not say is left out; an end that is not known is said.

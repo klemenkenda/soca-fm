@@ -2362,3 +2362,19 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **An unplanned cut that lies ahead is called "power cut"**, without "unplanned", until it begins. Elektro Primorska lists such cuts (Bovec, 23 December, seen the evening before). Its page describes the kind as a failure that has happened and is being repaired, which does not explain a start in the future. The type is stored as the distributor gives it.
 
 **Consequences.** After six hours an intervention that still goes on stands under "over". Lightning is left out of the lists of the dashboard and of Slovenia now, as it comes in hundreds.
+
+## D-165: The situation board can play a busy day of the past, and nobody can take it for live (2026-12-23)
+
+**Context.** The user wants to show the board on one of the busiest days, by a small button "Demo". On a quiet day the board has little to show. It hangs in situation rooms, so a day of the past must never pass for the present.
+
+**Decision.**
+
+- **The day is 4 August 2023**, the floods: by far the most interventions of 112 in the store, more than twice those of the next day.
+- **Only what we hold is shown.** Interventions by municipality and ten minutes (their only place), and the rain of 104 stations by half hours, drawn only where it was measured. ARSO's official warnings and the lightning of that day are not held; they are missing, and the page says so. Kredarica's rain is left out: its half hours do not fit its daily total.
+- **The rivers come at the end of the day.** Of 2023 we keep daily means. A mean above a high-water level says that the level was passed, not when. With them come the municipalities with the most people in reach of a flood, by the method of D-129, marked as today's estimate and not as the number of people hit.
+- **It is marked all the time**: a line "DEMO · 4 August 2023 · not live", a striped frame, another tint, and the clock named as the time of that day.
+- **The live board comes first.** The demonstration ends at once when radiation is raised, when an alarm or a red warning of ARSO opens that was not there at its start, and when the connection is lost or the data are too old. It ends by itself after one run, and after ten minutes also when paused. It never starts by itself, it is not in the address, so a reload shows the live board, and a screen without mouse and touch has no button.
+- **It only reads** (`GET /demo`, `GET /demo/{code}`). High water is worked out by the query and never written as an alert, so nobody is told.
+- **Interventions stay restricted.** Whoever may not see them gets no day and no button. The day is worked out by the API and kept in its memory; no file of it is in the repository.
+
+**Consequences.** Another day is one line in `store/queries/demo.py`, but its rain and its texts have to be checked first: the texts say what is missing on this day.

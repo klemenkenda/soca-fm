@@ -23,7 +23,7 @@ Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
 ZONE = ZoneInfo("Europe/Ljubljana")
 STEP_MIN = 10
-# the busiest day of 112 in the store by far: 5,793 interventions, the next has 2,626 (2023-07-19)
+# the busiest day of 112 in the store by far (2023-08-04; the next has less than half of it)
 DAYS = {"flood-2023": dt.date(2023, 8, 4)}
 # Kredarica: its half hours of that day add up to 164 mm, its daily total is 108 mm
 WITHOUT_RAIN = {"flood-2023": ["arso:meteo:halfhourly:1820:padavine"]}

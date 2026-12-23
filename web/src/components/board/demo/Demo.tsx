@@ -17,7 +17,7 @@ import { useLive } from '../live';
 import { risksNow, strengths, type RowsOf } from '../risks';
 import css from './demo.module.css';
 import { Rain } from './Rain';
-import { classOf, counted, DAY_MIN, DAY_S, END_S, labels, LIMIT_MS, minuteAt, NUMBERED, secondAt, totalAt } from './run';
+import { between, classOf, counted, DAY_MIN, DAY_S, END_S, labels, LIMIT_MS, minuteAt, NUMBERED, secondAt, totalAt } from './run';
 import { useGuard } from './useGuard';
 
 const units = (n: number) => `calc(var(--u) * ${n})`;
@@ -98,18 +98,17 @@ export default function Demo({ code, problem, onEnd }: { code: string; problem: 
 
   // ---------------------------------------------------------------- the picture
   const at = Math.min(step, steps) - 1;
-  const numbers = useMemo(
+  const towns = useMemo(
     () =>
-      labels(
-        (day?.places ?? []).flatMap((p) => {
-          const centre = p.municipality_id != null ? centres.get(p.municipality_id) : null;
-          if (!centre) return [];
-          const [x, y] = project(...centre);
-          return [{ id: p.municipality_id!, name: p.name ?? '', n: p.counts.reduce((a, c) => a + c[1]!, 0), x, y }];
-        }),
-      ),
+      (day?.places ?? []).flatMap((p) => {
+        const centre = p.municipality_id != null ? centres.get(p.municipality_id) : null;
+        if (!centre) return [];
+        const [x, y] = project(...centre);
+        return [{ id: p.municipality_id!, name: p.name ?? '', n: p.counts.reduce((a, c) => a + c[1]!, 0), x, y }];
+      }),
     [day, centres],
   );
+  const numbers = useMemo(() => labels(towns), [towns]);
   const ground = useMemo(
     () => ({
       country: base?.country ? pathOf(base.country) : '',
@@ -130,7 +129,12 @@ export default function Demo({ code, problem, onEnd }: { code: string; problem: 
     return risksNow(rowsOf, strengths(centres, [], water, municipalityAt));
   }, [day, exposures.items, centres, municipalityAt]);
   const risky = new Set(over ? atRisk.map((r) => r.row.municipality_id) : []);
-  const rivers = (day?.rivers ?? []).filter((r) => inBox(r.lon, r.lat));
+  const rivers = useMemo(() => (day?.rivers ?? []).filter((r) => inBox(r.lon, r.lat)), [day]);
+  /** at the end, between the gauges: those with the most interventions */
+  const most = useMemo(
+    () => between(towns, rivers.map((r) => [...project(r.lon, r.lat), r.level === 3 ? r.name.length : 0])),
+    [towns, rivers],
+  );
 
   const date = day ? dateFormat(lang, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${day.day}T00:00Z`)) : '';
 
@@ -144,9 +148,12 @@ export default function Demo({ code, problem, onEnd }: { code: string; problem: 
         {t('board.demo.band', { date })}
       </p>
       <div className={`${board.clock} ${css.side}`}>
-        <span className={css.of}>{t('board.demo.clock')}</span>
-        <time ref={clock} />
-        <span>{date}</span>
+        <div>
+          <span className={css.of}>{t('board.demo.clock')}</span>
+          <time ref={clock} />
+          <span>{date}</span>
+        </div>
+        <div>
         <strong ref={number} className={css.total} data-testid="demo-total" />
         <span>{t('board.demo.since')}</span>
         {day?.middle_day != null && (
@@ -154,6 +161,7 @@ export default function Demo({ code, problem, onEnd }: { code: string; problem: 
             {t('board.demo.middle', { year: day.day.slice(0, 4), n: formatNumber(day.middle_day, lang, 0) })}
           </span>
         )}
+        </div>
       </div>
       <div className={board.map}>
         {/* three pictures on top of each other: what changes is painted again without what does not */}
@@ -205,6 +213,14 @@ export default function Demo({ code, problem, onEnd }: { code: string; problem: 
               </span>
             );
           })}
+        {over &&
+          most.map((l) => (
+            <span key={l.id} className={css.label} style={{ left: units(l.x), top: units(l.y) }}>
+              <span>
+                {l.name} <b>{formatNumber(l.n, lang)}</b>
+              </span>
+            </span>
+          ))}
       </div>
       {over && day && (
         <section className={css.end}>
@@ -216,6 +232,9 @@ export default function Demo({ code, problem, onEnd }: { code: string; problem: 
             <>
               <p>
                 <i className={css.sign} data-of="risk" /> {t('board.demo.risk')}
+              </p>
+              <p>
+                <b>{t('board.demo.notHit')}</b>
               </p>
               <ul>
                 {atRisk.map((r) => (
