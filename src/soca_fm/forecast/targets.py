@@ -205,10 +205,12 @@ def load(path: Path = FILE) -> Targets:
     return parse(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
+# The lowest value a forecast may say is the series' own where that is higher: a unit that stands still draws power
+# (generation down to -50 MW), but what ELES publishes for Krško is never below 0 (D-175).
 _COLUMNS = """
   r.series_id, r.key, s.name AS source, q.code AS quantity, r.unit, r.statistic, r.period, r.time_label,
   r.entity_id, e.type AS entity_type, ST_Y(ST_Centroid(e.geom)) AS lat, ST_X(ST_Centroid(e.geom)) AS lon,
-  e.elevation_m, q.valid_min, q.valid_max
+  e.elevation_m, greatest(q.valid_min, (r.meta->>'valid_min')::float8) AS valid_min, q.valid_max
   FROM series r JOIN source s USING (source_id)
   LEFT JOIN quantity q USING (quantity_id) LEFT JOIN entity e USING (entity_id)
 """

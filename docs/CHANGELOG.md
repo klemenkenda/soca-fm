@@ -11,7 +11,7 @@ Times are local (CET) unless marked UTC.
 - The page and the drawer of a plant say when there are no measurements of its production, and lead to the production of its kind in all Slovenia (sun, wind, run-of-river hydro). "Power" is now "Installed power". The flow at the plants on the Drava is called river flow.
 - The production of units reaches as far as ENTSO-E has published it: on 22 December it had nothing yet for the 19th to the 21st. The daily run asks again.
 - Eight impossible hours in ELES's archive of line flows (2015 to 2017) are flagged `invalid` and so hidden: seven near -5,000,000 MW on Beričevo-Podlog, Maribor-Krško and Maribor-Podlog (400 kV), one of 166,720 MW on Beričevo-Kleče (220 kV). The other 23 of the 27 series have none. The values stay.
-- To deploy: pull; `jobs restart loader`; `python -m soca_fm.registry sync --source entsoe --source eles`; `python -c "from soca_fm.ingest import eles; print(eles.flag_lines())"` (says 8; the loader takes the two files by itself); when they are loaded, `python -m soca_fm.store.maintenance aggregates --from-day 2016-05-28 --to-day 2016-05-30` and the same with `--from-day 2016-12-25 --to-day 2017-01-15`; `jobs restart api`; web build. No migration.
+- To deploy: pull; `jobs restart loader`; `jobs restart forecast`; `python -m soca_fm.registry sync --source entsoe --source eles`; `python -c "from soca_fm.ingest import eles; print(eles.flag_lines())"` (says 8; the loader takes the two files by itself); when they are loaded, `python -m soca_fm.store.maintenance aggregates --from-day 2016-05-28 --to-day 2016-05-30` and the same with `--from-day 2016-12-25 --to-day 2017-01-15`; `jobs restart api`; web build. No migration.
 
 ## 2026-12-23: The power of the large power plants, D-166 (code)
 

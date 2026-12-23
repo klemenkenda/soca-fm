@@ -2488,10 +2488,10 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **The unit's EIC code decides** (`events/eic.csv`, already used for outages as events). A code without a plant leaves the series with the country: 28W-G-000000061Q has no name at ENTSO-E either.
 - **The name is that of our table**, because ENTSO-E calls the whole plant Krško "NE Krško SLO" (D-166).
 - **Every dataset of ENTSO-E in megawatts has its row in the semantic table.** The row that catches the rest keeps imbalance and the content of reservoirs. Forecasts of load and of sun are of the kind `forecast`.
-- **Generation may go down to -50 MW**: a unit that stands still draws power for itself (Šoštanj 6 down to -35).
+- **Generation may go down to -50 MW**: a unit that stands still draws power for itself (Šoštanj 6 down to -35). A forecast is cut at the series' own lowest valid value where that is higher, so for ELES's series of Krško still at 0.
 - **A plant without production says so.** Only who sees everything reads that we have none. Everybody else reads one sentence, the same at every plant, so it does not tell where something is hidden.
 - **The link to the whole country uses Energy-Charts**, which is public, so every reader can open it.
 
-- **An impossible flow on a line is flagged `invalid` by the connector** (above 250, 500 and 2,000 MW at 110, 220 and 400 kV; the highest real ones are 98, 330 and 1,272). Values are masked by flag only (D-032), and the rule `range` judges only the newest value of a series.
+- **An impossible flow on a line is flagged `invalid` by the connector** (above 250, 500 and 2,000 MW at 110, 220 and 400 kV: limits set by us, not by ELES; the highest real flows are 98, 330 and 1,272). Values are masked by flag only (D-032), and the rule `range` judges only the newest value of a series.
 
 **Consequences.** Nothing sums the series of Slovenia by quantity, so no figure changes. The page of Slovenia loses the units and shows ENTSO-E's production beside that of Energy-Charts and ELES.
