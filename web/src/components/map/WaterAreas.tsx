@@ -10,8 +10,8 @@ import { placeName } from '../../placeName';
 import { Attribution, type Credits } from '../Attribution';
 import facts from './entityMap.module.css';
 import css from './map.module.css';
-import { howOf, isPlaced, kindsOf, linkOf, sought, type Mark, type WaterArea, type WaterCount } from './waterAreas';
-import own from './waterAreas.module.css';
+import { howOf, isPlaced, kindsOf, linkOf, sought, type Mark, type WaterArea, type WaterCount } from './waterPlaces';
+import own from './waterPlaces.module.css';
 
 const wordOf = (m: Mark) => `${m.square ? 'municipality' : 'settlement'}${m.full ? 'BySource' : 'ByName'}`;
 

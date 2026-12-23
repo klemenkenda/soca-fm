@@ -23,7 +23,7 @@ import css from '../components/map/map.module.css';
 import { useEntityLayer } from '../components/map/useEntityLayer';
 import { useGridLayer } from '../components/map/useGridLayer';
 import { VectorTiles } from '../components/map/vectorTiles';
-import { placesOf, type WaterArea, type WaterPlace } from '../components/map/waterAreas';
+import { placesOf, type WaterArea, type WaterPlace } from '../components/map/waterPlaces';
 import { WaterAreaDrawer, WaterAreasPanel, type WaterChoice } from '../components/map/WaterAreas';
 import { useWaterAreaLayer } from '../components/map/useWaterAreaLayer';
 import { Answer } from '../components/states';

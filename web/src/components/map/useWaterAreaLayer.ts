@@ -6,8 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { placeName } from '../../placeName';
 import { tipOf } from './Leaflet';
 import css from './map.module.css';
-import { howOf, markOf, type WaterPlace } from './waterAreas';
-import own from './waterAreas.module.css';
+import { howOf, markOf, type WaterPlace } from './waterPlaces';
+import own from './waterPlaces.module.css';
 
 /** As wide as a finger needs, not as the mark is. */
 const TOUCH = 26;

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { howOf, kindsOf, linkOf, markOf, placesOf, sought, type WaterArea } from './waterAreas';
+import { howOf, kindsOf, linkOf, markOf, placesOf, sought, type WaterArea } from './waterPlaces';
 
 const area = (more: Partial<WaterArea>): WaterArea => ({
   entity_id: 1, code: '1', name: 'Izmišljeno', users: 100, last_sample: '2026-04-01', counts: [], how: 'source', level: 'settlement', by_source: true,
