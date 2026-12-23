@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: ENTSO-E's day-ahead prices and forecasts come for tomorrow (code)
+
+- The daily run asked everything only up to yesterday, so the price reached the end of today at best, though tomorrow's is out since about noon. The prices of all zones and the day-ahead forecasts of load, sun and wind, and generation are now asked to the end of tomorrow; what is measured still ends with yesterday. The number of requests stays the same, but for 31 December, when the files of the new year begin.
+- The map of the newest values shows the price of now, not tomorrow's last, and a forecast only where nothing was measured in the day before it.
+- The pages on sun and price and on the network charge read the price of Energy-Charts, not this one: for them nothing changes.
+- To deploy: pull, `jobs restart api`; the next daily run of `entsoe` does the rest. No migration.
+
 ## 2026-12-23: News say what they are about: an icon and a colour (code, D-190)
 
 - Each message has a kind: a dashboard, a source of data, a fix or a feature. In the list it is an icon in a round patch of its own colour, with a word for screen readers and as a tooltip. The colours are also told apart by the colour-blind and are none of those of the alerts.
