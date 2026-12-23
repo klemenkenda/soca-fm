@@ -27,6 +27,12 @@ Times are local (CET) unless marked UTC.
 - Only for those who may see the operator's data; the others' browsers do not ask for them.
 - An empty list no longer tells a reader without access that nothing goes on: Slovenia now, the lists of events, the alerts page and the situation in detail say that this is so among the data they may see, and who sees interventions, road events and power cuts. The words are the same whatever is hidden.
 
+## 2026-12-23: The outlines of the country are ready before anybody asks (code)
+
+- `GET /map/base` took 6 s for the first who asked after a restart and every 6 hours, for each caller at once and for each group of rights. The API now makes it when it starts and again ten minutes before it runs out; who asks earlier waits for the one being made.
+- One answer for everybody: it holds only what is public. A municipality or a river that were not public would not be drawn for anybody.
+- To deploy: pull, `jobs restart api`. No migration, no web build. The log then says "map/base made ahead in ... s".
+
 ## 2026-12-23: Rivers on the maps of the country are drawn to where they end (code)
 
 - The situation board, its demonstration and the overview draw watercourses over 40 km. The Poljanska Sora stopped at Škofja Loka, as the Sora itself is a watercourse of 10 km. Now every river drawn is followed downstream to the next one drawn: added are the Sora, and the last 2 km of the Ledava to the Mura, which the register calls Krka.

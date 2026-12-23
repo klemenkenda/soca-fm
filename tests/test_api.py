@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -944,6 +945,96 @@ def test_new_values_of_a_source_drop_what_was_made_from_it(app, client):
     assert client.get(f"{V1}/series/1/data").headers["x-cache"] == "miss"
     for url in (pm10, lists, f"{V1}/series/1/data?start={DAY1}&end={DAY2}"):  # another source; not live; the past
         assert client.get(url).headers["x-cache"] == "hit", url
+
+
+def test_a_slow_answer_is_made_once_for_all_who_ask():
+    from concurrent.futures import ThreadPoolExecutor
+
+    calls, go = [], threading.Event()
+
+    def build():
+        calls.append(1)
+        assert go.wait(10)
+        return {"n": len(calls)}
+
+    kept = cache.Kept("slow", 60, build)
+    with ThreadPoolExecutor(4) as pool:
+        asked = [pool.submit(kept.get) for _ in range(4)]
+        time.sleep(0.2)
+        go.set()
+        got = [a.result(10) for a in asked]
+    assert len(calls) == 1 and sorted(state for _, state in got) == ["hit", "hit", "hit", "miss"]
+    assert {found.plain() for found, _ in got} == {b'{"n":1}'}
+
+
+def test_a_kept_answer_is_made_ahead_renewed_and_made_again_after_a_failure():
+    calls = []
+
+    def build():
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("the database is not there yet")
+        return len(calls)
+
+    kept = cache.Kept("ahead", 60, build, ahead=59.9, retry_s=0.05)  # made again after a tenth of a second
+    kept.start()
+    try:
+        deadline = time.monotonic() + 10
+        while len(calls) < 4 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        found, state = kept.get()
+        assert state == "hit" and int(found.plain()) >= 3
+    finally:
+        kept.stop()
+        kept.join(10)
+    assert not kept.is_alive()
+
+
+def test_an_answer_that_ran_out_is_made_by_the_next_who_asks():
+    kept = cache.Kept("old", -1, lambda: "x")
+    assert kept.get()[1] == "miss" and kept.get()[1] == "miss"
+
+
+def test_the_base_map_is_the_same_for_everybody_and_made_once(client):
+    first = client.get(f"{V1}/map/base")
+    again = client.get(f"{V1}/map/base", headers={"If-None-Match": first.headers["etag"]})
+    assert first.headers["x-cache"] == "miss" and first.headers["cache-control"].startswith("public, max-age=")
+    assert again.status_code == 304 and again.headers["x-cache"] == "hit"
+
+
+def test_the_base_map_has_what_a_visitor_sees_whoever_asks(twin):
+    """One answer for everybody: a municipality or a river that is closed drops out, also for those who may see it."""
+    from soca_fm.api.routers import maps
+
+    shapes = {
+        "municipality": ("polygon", "POLYGON((14 46, 14.1 46, 14.1 46.1, 14 46.1, 14 46))"),
+        "watercourse": ("line", "LINESTRING(14 46, 15 46)"),
+    }
+    made = []
+    try:
+        with twin.connect() as conn:
+            for type_, (kind, wkt) in shapes.items():
+                conn.execute(
+                    "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES (%s, 'a', 'a', %s) ON CONFLICT DO NOTHING",
+                    [type_, kind],
+                )
+                for access_class in ("public", "restricted", "internal"):
+                    made += conn.execute(
+                        "INSERT INTO entity (type, name, geom, access_class) VALUES (%s, %s, ST_GeomFromText(%s, 4326), %s) RETURNING entity_id",
+                        [type_, f"{type_} {access_class}", wkt, access_class],
+                    ).fetchone()
+        app = create_app(listen=False)
+        app.dependency_overrides[deps.get_access] = lambda: Access.system()  # first asked by one who may see all
+        body = ok(TestClient(app).get(f"{V1}/map/base"), models.MapBase)
+        names = {s["name"] for s in body["municipalities"] + body["rivers"] if s["entity_id"] in made}
+        assert names == {"municipality public", "watercourse public"}
+        with twin.connect() as conn:  # closed one day: out of the next answer
+            conn.execute("UPDATE entity SET access_class = 'internal' WHERE entity_id = ANY(%s)", [made])
+        after = maps._base()
+        assert not [s for s in after["municipalities"] + after["rivers"] if s["entity_id"] in made]
+    finally:
+        with twin.connect() as conn:
+            conn.execute("DELETE FROM entity WHERE entity_id = ANY(%s)", [made])
 
 
 def test_the_listener_hears_the_loader(twin):
