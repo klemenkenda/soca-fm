@@ -4,6 +4,22 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Events say where, when, how long and who; what goes on now stands first, D-164 (code)
+
+- One place in the web app (`web/src/eventLine.ts`) makes the line of an event, for all types: the events dashboard, Slovenia now, the map, the page of a place, the situation page and the incidents on the alerts page. What a source does not say is left out; an end that is not known is said.
+- The lists have three headings: now, coming (the nearest first) and over. Many cuts of one distributor on one day are one line that opens. The rest is behind "Show more".
+- The API: `/events` has a new parameter `phase` (`now`, `coming`, `over`), each with its own order and pages. Without it nothing changes. An intervention, whose end nobody states, counts as going on for six hours, as on the board; a record without an end that its source has not listed for a day counts as over.
+- A cut that its distributor calls unplanned but that lies ahead is called just "power cut" until it begins.
+- Power cuts stay for those with a grant, tested for each phase.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
+## 2026-12-23: An icon for every kind of power plant, D-163 (code)
+
+- On the map of objects the 859 power plants are told apart: 713 solar, 119 hydro, 16 wind, 3 thermal, 3 waste, 2 biogas, 1 biomass, 1 pumped storage (Avče), 1 nuclear (Krško). Each kind has an icon and a colour of its own and a switch in the list, with one switch for all.
+- The same icon and word stand in the popup, the search, the catalogue and on the page of the plant, with the power where the register has it (64 plants).
+- API: `plant_kind` and `power_mw` of an entity, `kinds` of the two types of plants, `plant` and `mw` in the tiles. No stored value changes.
+- To deploy: pull, `jobs restart api`, then the web build. No migration. The tiles are made when asked for; the web asks for them under a new address, so copies kept by browsers do no harm.
+
 ## 2026-12-23: Kredarica plays smoothly on slow devices too (code)
 
 - When frames come late, the picture of the hut is drawn more lightly, step by step: fewer flakes, fewer points, numbers that change less often. It goes back only after a while. Date and number formats are made once instead of for every text.

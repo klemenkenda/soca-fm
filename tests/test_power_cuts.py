@@ -11,6 +11,7 @@ import requests
 
 from soca_fm.events import files as event_files
 from soca_fm.events import power_cuts as reader
+from soca_fm.events import store as event_store
 from soca_fm.ingest import common
 from soca_fm.ingest import power_cuts as P
 from soca_fm.ingest.contract import Options
@@ -154,3 +155,63 @@ def test_nobody_without_a_grant_sees_a_cut(store, data):  # noqa: F811
             assert (queries.event(conn, access, event_id) is not None) == bool(n)
             assert ("power_cut" in str(queries.summary(conn, access, start=a, end=b))) == bool(n)
         assert not queries.density(conn, everybody, types=kinds, start=a, end=b)["cells"]
+
+
+def test_what_goes_on_what_comes_and_what_is_over(store):  # noqa: F811
+    """Each event is in one phase; what comes is in the order of its start, the rest the newest first; paging holds."""
+    import datetime as dt
+
+    from soca_fm.auth import Access
+    from soca_fm.registry import sources
+    from soca_fm.store.queries import events as queries
+
+    now = dt.datetime(2026, 12, 23, 9, tzinfo=dt.UTC)
+    at = lambda h: None if h is None else now + dt.timedelta(hours=h)  # noqa: E731
+    old = {"seen": -300}
+    table = [  # name, type, starts, ends (hours from now), attrs, more
+        ("cut on", "power_cut_planned", -1, 3, {}, {}),
+        ("cut without an end", "power_cut_unplanned", -2, None, {}, {}),
+        ("cut nobody lists any more", "power_cut_unplanned", -200, None, {}, old),
+        ("roadworks late with their end", "roadworks", -900, -5, {"open": True}, {}),
+        ("road event of a feed that ends nothing", "obstacle", -400, None, {"open": True}, old),
+        ("road event closed", "closure", -9, -4, {"open": False}, {}),
+        ("fire", "intervention_fire", -3, None, {}, {}),
+        ("fire of the morning", "intervention_fire", -7, None, {}, {}),
+        ("quake", "earthquake", -0.1, None, {}, {}),
+        ("warning", "warning_wind", -4, 20, {}, {}),
+        ("cut of tomorrow", "power_cut_planned", 24, 28, {}, {}),
+        ("cut of next week", "power_cut_planned", 170, 172, {}, {}),
+        ("warning of tonight", "warning_snow", 10, 30, {}, {}),
+    ]
+    with store.connect() as conn:
+        event_store.sync_types(conn)
+        source_id, cuts_id = sources.ensure(conn, "arso_potresi"), sources.ensure(conn, "power_cuts")
+        for name, kind, starts, ends, attrs, more in table:
+            cut = kind.startswith("power_cut")
+            conn.execute(
+                "INSERT INTO event (type, source_id, ext_id, t_start, t_end, geom_quality, attrs, access_class, first_seen, last_seen)"
+                " VALUES (%s, %s, %s, %s, %s, 'unknown', %s, %s, %s, %s)",
+                [kind, cuts_id if cut else source_id, name, at(starts), at(ends), json.dumps(attrs),
+                 "restricted" if cut else "public", now, at(more.get("seen", 0))],
+            )  # fmt: skip
+        everybody, granted = Access(), Access(user_id=1, via="session", restricted_sources=frozenset({cuts_id}))
+        names = lambda who, phase, **kw: [e["ext_id"] for e in queries.events(conn, who, phase=phase, now=now, **kw)]  # noqa: E731
+        want = {
+            "now": ["cut on", "cut without an end", "fire", "warning", "roadworks late with their end"],
+            "coming": ["warning of tonight", "cut of tomorrow", "cut of next week"],
+            "over": ["quake", "fire of the morning", "road event closed", "cut nobody lists any more",
+                     "road event of a feed that ends nothing"],
+        }  # fmt: skip
+        assert {p: names(granted, p) for p in want} == want
+        assert sorted(sum(want.values(), [])) == sorted(name for name, *_ in table)
+        assert {p: names(everybody, p) for p in want} == {p: [n for n in w if "cut" not in n] for p, w in want.items()}
+        kinds = queries.with_children(conn, ["power_cut"])
+        assert names(granted, "now", types=kinds) == ["cut on", "cut without an end"]
+        assert names(granted, "now", types=["earthquake"]) == []
+        for phase, all_ in want.items():  # two at a time
+            got, before = [], None
+            while page := queries.events(conn, granted, phase=phase, now=now, before=before, limit=2):
+                got += [e["ext_id"] for e in page]
+                before = (page[-1]["t_start"], page[-1]["event_id"])
+            assert got == all_
+        assert names(granted, None)[0] == "cut of next week"  # without a phase the order is what it was

@@ -2604,6 +2604,42 @@
             ],
             "title": "Parent Id"
           },
+          "plant_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "solar",
+                  "wind",
+                  "hydro",
+                  "pumped",
+                  "thermal",
+                  "nuclear",
+                  "biomass",
+                  "biogas",
+                  "waste",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a power plant: what makes the electricity; `other` also when it is not known.",
+            "title": "Plant Kind"
+          },
+          "power_mw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a power plant: its power, where the register has it.",
+            "title": "Power Mw"
+          },
           "type": {
             "examples": [
               "station"
@@ -2722,6 +2758,42 @@
               }
             ],
             "title": "Parent Id"
+          },
+          "plant_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "solar",
+                  "wind",
+                  "hydro",
+                  "pumped",
+                  "thermal",
+                  "nuclear",
+                  "biomass",
+                  "biogas",
+                  "waste",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a power plant: what makes the electricity; `other` also when it is not known.",
+            "title": "Plant Kind"
+          },
+          "power_mw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a power plant: its power, where the register has it.",
+            "title": "Power Mw"
           },
           "relations": {
             "default": [],
@@ -2846,6 +2918,15 @@
             "description": "What it is on a map: point, line or polygon.",
             "title": "Geom Kind",
             "type": "string"
+          },
+          "kinds": {
+            "default": [],
+            "description": "Of the two types of power plants: how many of each kind.",
+            "items": {
+              "$ref": "#/components/schemas/PlantKindCount"
+            },
+            "title": "Kinds",
+            "type": "array"
           },
           "n": {
             "description": "Entities of this type that the caller sees; 0 also when there are some that they may not see.",
@@ -9781,6 +9862,42 @@
         "title": "Place",
         "type": "object"
       },
+      "PlantKindCount": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "solar",
+              "wind",
+              "hydro",
+              "pumped",
+              "thermal",
+              "nuclear",
+              "biomass",
+              "biogas",
+              "waste",
+              "other"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "n_placed": {
+            "title": "N Placed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "n",
+          "n_placed"
+        ],
+        "title": "PlantKindCount",
+        "type": "object"
+      },
       "PolygonFootprint": {
         "additionalProperties": false,
         "description": "A shape drawn by the user, at most 2000 km2.",
@@ -10228,6 +10345,30 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "plant_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "solar",
+                  "wind",
+                  "hydro",
+                  "pumped",
+                  "thermal",
+                  "nuclear",
+                  "biomass",
+                  "biogas",
+                  "waste",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a power plant, as in `Entity`.",
+            "title": "Plant Kind"
           },
           "type": {
             "examples": [
@@ -19275,7 +19416,7 @@
     },
     "/api/v1/events": {
       "get": {
-        "description": "Events in the order of their start, the newest first. An event without a place (a 112\nintervention known by municipality only, a grid outage) has no `lon` and `lat` and, as GeoJSON,\nno geometry. What a caller may not see is left out without a word.",
+        "description": "Events in the order of their start, the newest first (see `phase` for what comes, the nearest first). An event without a place (a 112\nintervention known by municipality only, a grid outage) has no `lon` and `lat` and, as GeoJSON,\nno geometry. What a caller may not see is left out without a word.",
         "operationId": "events_api_v1_events_get",
         "parameters": [
           {
@@ -19452,6 +19593,29 @@
               ],
               "description": "Road events only: still listed by the road operators (or no longer).",
               "title": "Open"
+            }
+          },
+          {
+            "description": "`now`: what is going on, the latest to begin first. `coming`: what is announced, the nearest first. `over`: what has ended, the latest to begin first. An intervention, whose end nobody states, counts as going on for six hours. Left out: all of them, by their start, the newest first.",
+            "in": "query",
+            "name": "phase",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "now",
+                    "coming",
+                    "over"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`now`: what is going on, the latest to begin first. `coming`: what is announced, the nearest first. `over`: what has ended, the latest to begin first. An intervention, whose end nobody states, counts as going on for six hours. Left out: all of them, by their start, the newest first.",
+              "title": "Phase"
             }
           },
           {

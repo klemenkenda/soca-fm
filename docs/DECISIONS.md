@@ -2334,3 +2334,31 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **Whoever compares older values** takes one hour off every time before 3 September 2018, and compares the dose rate over two to three hours. The precipitation is not a second measurement beside ARSO's.
 
 **Consequences.** Warnings use current readings only and are not affected.
+
+## D-163: Every kind of power plant has an icon of its own (2026-12-23)
+
+**Context.** The user wants to tell solar, wind and hydro power plants apart on the map of objects, each by a different icon. The map showed two types by size, large and small, with one bolt.
+
+**Decision.**
+
+- **The kind comes from the registers (D-144)**, which have it for 858 of 859 plants. Two are told when reading, in one place (`store/queries/plants.py`), and not stored: pumped storage by the name ČHE (Avče is `hydro` in its register), and Krško, whose object was made from the plant's own feed. What has no kind, or one we have no word for, is "other or not known", never guessed.
+- **Ten icons, told apart by shape and not only by colour**: solar, wind, hydro, pumped storage, thermal, nuclear, biomass, biogas, waste, other. From afar the 713 solar plants are dots, as other common objects are; every other kind keeps its icon.
+- **The two types stay** (`power_plant` is critical, `small_power_plant` is not), so exposure and supply areas do not change. In the list they are one line that opens into the kinds; on the map a large plant has a larger icon.
+- **Power is shown as a number, not as size**: it is known for 64 plants only.
+- **Switching a kind off asks for nothing**: the tiles carry all kinds, and the map leaves out what is off.
+
+**Consequences.** Large and small plants can no longer be switched on apart from each other on this map.
+
+## D-164: Events are told in one line and stand in three phases (2026-12-23)
+
+**Context.** Lists of events showed little more than the name of the type, the furthest in the future first: eleven times "Planned power cut", without a place, a length or a distributor.
+
+**Decision.**
+
+- **One place makes the line** (`web/src/eventLine.ts`), for all types and every list: what, where, when and for how long, how strong, who says so. What the source does not say is left out. An end that is not known is said.
+- **Three phases, decided by the API** (`phase` of `/events`), so that each list has pages of its own: `now`, `coming` (the nearest first), `over` (the latest first). Without the parameter the order is as before.
+- **An intervention counts as going on for six hours.** Nobody publishes its end; the board uses the same time.
+- **An event without an end that its source has not listed for a day is over.** One that is still listed goes on, however long ago it began.
+- **An unplanned cut that lies ahead is called "power cut"**, without "unplanned", until it begins. Elektro Primorska lists such cuts (Bovec, 23 December, seen the evening before). Its page describes the kind as a failure that has happened and is being repaired, which does not explain a start in the future. The type is stored as the distributor gives it.
+
+**Consequences.** After six hours an intervention that still goes on stands under "over". Lightning is left out of the lists of the dashboard and of Slovenia now, as it comes in hundreds.

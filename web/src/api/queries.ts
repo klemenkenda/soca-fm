@@ -287,17 +287,6 @@ export function useSeriesChart(id: number, days: number, lang: string, maxPoints
   });
 }
 
-/** The newest events in a box around a place: "lon,lat,lon,lat". */
-export function useEventsNear(bbox: string | undefined) {
-  return useQuery({
-    queryKey: ['events-near', bbox],
-    queryFn: () =>
-      unwrap(api.GET('/api/v1/events', { params: { query: { bbox, limit: 10 } } })) as Promise<Schemas['EventPage']>,
-    enabled: !!bbox,
-    staleTime: 60_000,
-  });
-}
-
 // ---------------------------------------------------------------- operations (operators only)
 export function useOpsJobs() {
   return useQuery({
@@ -419,16 +408,6 @@ export function useQuakes(start: string, enabled = true) {
       unwrap(api.GET('/api/v1/events', { params: { query: { type: ['earthquake'], start, limit: 500 } } })) as Promise<Schemas['EventPage']>,
     enabled,
     refetchInterval: 300_000,
-  });
-}
-
-/** The newest events since a time. */
-export function useRecentEvents(start: string) {
-  return useQuery({
-    queryKey: ['events-recent', start],
-    queryFn: () =>
-      unwrap(api.GET('/api/v1/events', { params: { query: { start, limit: 200 } } })) as Promise<Schemas['EventPage']>,
-    refetchInterval: 120_000,
   });
 }
 
@@ -644,11 +623,22 @@ export function useSaveDashboard() {
   });
 }
 
-/** The newest events, whatever and wherever they are. */
-export function useNewestEvents(limit: number) {
-  return useQuery({
-    queryKey: ['events-newest', limit],
-    queryFn: () => unwrap(api.GET('/api/v1/events', { params: { query: { limit } } })) as Promise<Schemas['EventPage']>,
+export interface EventFilter {
+  start?: string;
+  bbox?: string;
+  type?: string[];
+}
+
+/** The events that go on now, that come or that are over, page by page in the order of that phase. */
+export function useEventPhase(phase: 'now' | 'coming' | 'over', filter: EventFilter) {
+  return useInfiniteQuery({
+    queryKey: ['events-phase', phase, filter],
+    queryFn: ({ pageParam }) =>
+      unwrap(
+        api.GET('/api/v1/events', { params: { query: { phase, limit: 100, ...filter, cursor: pageParam ?? undefined } } }),
+      ) as Promise<Schemas['EventPage']>,
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.next ?? null,
     refetchInterval: 120_000,
   });
 }

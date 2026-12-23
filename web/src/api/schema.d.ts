@@ -897,7 +897,7 @@ export interface paths {
         };
         /**
          * Events by type, time and place
-         * @description Events in the order of their start, the newest first. An event without a place (a 112
+         * @description Events in the order of their start, the newest first (see `phase` for what comes, the nearest first). An event without a place (a 112
          *     intervention known by municipality only, a grid outage) has no `lon` and `lat` and, as GeoJSON,
          *     no geometry. What a caller may not see is left out without a word.
          */
@@ -2874,6 +2874,16 @@ export interface components {
             /** Parent Id */
             parent_id?: number | null;
             /**
+             * Plant Kind
+             * @description Of a power plant: what makes the electricity; `other` also when it is not known.
+             */
+            plant_kind?: ("solar" | "wind" | "hydro" | "pumped" | "thermal" | "nuclear" | "biomass" | "biogas" | "waste" | "other") | null;
+            /**
+             * Power Mw
+             * @description Of a power plant: its power, where the register has it.
+             */
+            power_mw?: number | null;
+            /**
              * Type
              * @example station
              */
@@ -2925,6 +2935,16 @@ export interface components {
             name: string;
             /** Parent Id */
             parent_id?: number | null;
+            /**
+             * Plant Kind
+             * @description Of a power plant: what makes the electricity; `other` also when it is not known.
+             */
+            plant_kind?: ("solar" | "wind" | "hydro" | "pumped" | "thermal" | "nuclear" | "biomass" | "biogas" | "waste" | "other") | null;
+            /**
+             * Power Mw
+             * @description Of a power plant: its power, where the register has it.
+             */
+            power_mw?: number | null;
             /**
              * Relations
              * @default []
@@ -2981,6 +3001,12 @@ export interface components {
              * @description What it is on a map: point, line or polygon.
              */
             geom_kind: string;
+            /**
+             * Kinds
+             * @description Of the two types of power plants: how many of each kind.
+             * @default []
+             */
+            kinds: components["schemas"]["PlantKindCount"][];
             /**
              * N
              * @description Entities of this type that the caller sees; 0 also when there are some that they may not see.
@@ -5861,6 +5887,18 @@ export interface components {
             /** Y */
             y: number;
         };
+        /** PlantKindCount */
+        PlantKindCount: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "solar" | "wind" | "hydro" | "pumped" | "thermal" | "nuclear" | "biomass" | "biogas" | "waste" | "other";
+            /** N */
+            n: number;
+            /** N Placed */
+            n_placed: number;
+        };
         /**
          * PolygonFootprint
          * @description A shape drawn by the user, at most 2000 km2.
@@ -6077,6 +6115,11 @@ export interface components {
             entity_type: string;
             /** Name */
             name: string;
+            /**
+             * Plant Kind
+             * @description Of a power plant, as in `Entity`.
+             */
+            plant_kind?: ("solar" | "wind" | "hydro" | "pumped" | "thermal" | "nuclear" | "biomass" | "biogas" | "waste" | "other") | null;
             /**
              * Type
              * @example upstream_of
@@ -10832,6 +10875,8 @@ export interface operations {
                 min_severity?: number | null;
                 /** @description Road events only: still listed by the road operators (or no longer). */
                 open?: boolean | null;
+                /** @description `now`: what is going on, the latest to begin first. `coming`: what is announced, the nearest first. `over`: what has ended, the latest to begin first. An intervention, whose end nobody states, counts as going on for six hours. Left out: all of them, by their start, the newest first. */
+                phase?: ("now" | "coming" | "over") | null;
                 /** @description Items per page: up to 1000, as GeoJSON up to 5000. */
                 limit?: number;
                 /** @description `next` of the page before; leave out for the first. */
