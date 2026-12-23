@@ -10,6 +10,7 @@ import requests
 
 from soca_fm.ingest import common, energy_charts, http
 from soca_fm.ingest.contract import default_options
+from soca_fm.jobs import services, supervisor
 from soca_fm.registry import normalise
 
 OPEN = "CC BY 4.0 (creativecommons.org/licenses/by/4.0) from Bundesnetzagentur | SMARD.de"
@@ -138,6 +139,25 @@ def test_it_waits_as_long_as_it_is_told(api, monkeypatch):
     with pytest.raises(RuntimeError):
         api(Answer(), only=("price_hu",))
     assert api.asked == []
+
+
+def test_the_try_of_the_day_stays_after_noon_also_after_days_without_an_answer():
+    job = next(s for s in services.services("sentinel") if s.name == "energy_charts")
+    assert job.at == "15:00"
+    # the last run of before had no fixed hour: the next is at 15:00 of the day after
+    evening = dt.datetime(2026, 12, 23, 18, 5).timestamp()
+    now = supervisor.next_due(job, {"last_start": evening, "last_end": evening + 300}, evening)
+    assert dt.datetime.fromtimestamp(now) == dt.datetime(2026, 12, 24, 15, 0)
+    asked, fails = [], 0
+    while len(asked) < 7:  # a week without an answer; the scheduler starts the job again within minutes, then hourly
+        if not asked or now - asked[-1] >= energy_charts.LEAVE_ALONE.total_seconds():
+            asked.append(now)
+        fails += 1
+        now = supervisor.next_due(job, {"last_start": now, "last_end": now + 20, "fails": fails}, now)
+    times = [dt.datetime.fromtimestamp(t) for t in asked]
+    assert len({t.date() for t in times}) == 7 and all(15 <= t.hour < 17 for t in times)
+    good = {"last_start": asked[-1], "last_end": asked[-1] + 300}
+    assert dt.datetime.fromtimestamp(supervisor.next_due(job, good, asked[-1])).hour == 15
 
 
 def test_two_requests_a_minute_at_most():

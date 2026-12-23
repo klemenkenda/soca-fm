@@ -76,6 +76,7 @@ SPEC = Connector(
             "archive",
             mode="periodic",
             every=dt.timedelta(days=1),
+            at="15:00",  # some hours after noon, when tomorrow's prices are settled
             job="energy_charts",
             title="Energy-Charts: load, generation and flows up to yesterday, day-ahead prices up to tomorrow",
             timeout=dt.timedelta(minutes=90),  # the first run has about 50 requests at 2 a minute
@@ -88,7 +89,9 @@ SPEC = Connector(
 )
 START = dt.date(2015, 1, 1)
 REFRESH_OPEN = dt.timedelta(hours=20)  # the running chunk is asked again once a day
-LEAVE_ALONE = dt.timedelta(hours=20)  # after no answer or a refusal: one try a day, however often the job starts
+# after no answer or a refusal: one try a day, however often the job starts. Not less than a day: the next try would come
+# earlier after each bad day, in the end before the prices are out
+LEAVE_ALONE = dt.timedelta(hours=24)
 
 
 def parse(kind: str, js: dict) -> pd.DataFrame:
