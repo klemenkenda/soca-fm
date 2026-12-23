@@ -5,6 +5,7 @@ No test calls anybody: the model is made up here, and the way out is shut. Every
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import socket
 import time
@@ -16,7 +17,7 @@ pytest.importorskip("fastapi")
 import httpx  # noqa: E402
 
 from soca_fm import assist  # noqa: E402
-from soca_fm.assist import ask, bundle, cases, lessons, model, replay, worker  # noqa: E402
+from soca_fm.assist import around, ask, bundle, cases, lessons, model, replay, worker  # noqa: E402
 
 KEY = "sk-or-invented-0000000000"
 
@@ -555,6 +556,81 @@ def test_old_assessments_of_such_a_source_lose_their_words_and_keep_their_cost(c
         assert ask.one(conn, i)["state"] == "failed" and ask.sent(conn, i)["text"] is None
 
 
+def test_the_kinds_of_many_errors_are_counted():
+    import requests
+
+    from soca_fm import error_kinds
+
+    denied = '{"error":{"status":403,"reason":"Forbidden","message":"Insufficient processing units"}}'
+    errors = [requests.HTTPError("403 Client Error: Forbidden for url: https://x.example/a?key=1")] * 3
+    errors += [RuntimeError(denied)] * 5 + [TimeoutError("read")]
+    said = error_kinds.counted(errors)
+    assert (
+        said.startswith("5 x RuntimeError 403, 3 x HTTPError 403, 1 x TimeoutError. The first: {")
+        and denied[:60] in said
+    )
+    text = f"cdse_stats zonal failed: RuntimeError: [cdse_stats] 9 chunk(s) failed and nothing was written: {said}"
+    kinds = {"RuntimeError 403": 5, "HTTPError 403": 3, "TimeoutError": 1}
+    assert error_kinds.read(text) == kinds and error_kinds.read("2 chunk(s) failed") == {}
+    assert error_kinds.read("nothing was written: 4 x Ana Primer 58, 2 x HTTPError 502") == {
+        "other": 4,
+        "HTTPError 502": 2,
+    }
+    # of a source that is not public the numbers by kind go, the text does not
+    out = bundle.error(text, "entsoe")[0]
+    assert out["failed_parts_by_kind"] == kinds and "error_text" not in out and "Insufficient" not in json.dumps(out)
+    many = error_kinds.counted([type(f"Odd{c}Error", (Exception,), {})("x") for c in "abcdef"])
+    assert many.startswith("1 x OddaError") and "2 x other" in many
+
+
+def test_what_happened_around_a_problem(tmp_path, monkeypatch):
+    now = time.time()
+    since = now - 600
+    p, main = machine()
+    p["since"] = since
+    main |= {"here": True, "started": since - 1200, "age_s": 5}
+    job = {"fails": 2, "last_ok": now - 7200, "last_write": now - 3600}
+    other = {"role": "atena", "age_s": 30, "jobs": {"arso_live": job}, "alerts": [{**p, "title": "SECRET"}]}
+    near = {"key": "stale:nap", "job": "nap", "since": since + 60, "title": "SECRET", "text": "SECRET 58"}
+    old = {"key": "stale:nap", "job": "nap", "since": since - 9000}
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "HEAD").write_text("x")
+    machines, opened = [("sentinel", main), ("atena", other)], [("sentinel", main, p), ("atena", other, p)]
+    got = around.facts(
+        "sentinel", main, p, machines, [*opened, ("sentinel", main, near), ("atena", other, old)], now, tmp_path
+    )
+    assert got["opened_together"] == {"n": 1, "of_other_sources": 1,
+                                      "problems": [{"kind": "stale", "source": "nap", "machine": "main"}]}  # fmt: skip
+    assert got["other_machine"] == {"state": "runs this job too", "same_problem_open": True, "failed_runs_in_a_row": 2,
+                                    "last_good_run_min_ago": 120, "last_file_min_ago": 60}  # fmt: skip
+    assert got["scheduler_started_min_before"] == 20 and "SECRET" not in json.dumps(got)
+    assert "code_changed_min_before" not in got  # it changed after the problem opened
+    monkeypatch.setattr(bundle.sources, "ADMINS_ONLY", {"nap"}, raising=False)
+    assert "opened_together" not in around.facts(
+        "sentinel", main, p, machines, [("sentinel", main, near)], now, tmp_path
+    )
+    other["age_s"] = 7200
+    assert "not known" in around.facts("sentinel", main, p, machines, [], now, tmp_path)["other_machine"]["state"]
+    other |= {"age_s": 5, "jobs": {"arso_live": {"standby": True}}}
+    assert around.facts("sentinel", main, p, machines, [], now, tmp_path)["other_machine"] == {
+        "state": "does not run this job now"
+    }
+
+
+def test_a_lesson_or_an_alert_needs_more_than_the_same_source(conn, world):
+    cases.refresh(conn)
+    conn.execute(
+        "INSERT INTO problem_case (origin, ref, kind, source, opened_at, closed_at, title) VALUES "
+        "('alert', '1', 'range', 'arso_live', now() - interval '3 days', now() - interval '2 days', 'x'), "
+        "('alert', '2', 'stale', 'arso_live', now() - interval '3 days', now() - interval '2 days', 'x')"
+    )
+    now = dt.datetime.now(dt.UTC)
+    facts = {"kind": "stale", "job": "arso_live", "source": "arso_live"}
+    found = cases.similar(conn, facts, now, now, live=True, limit=50)
+    assert found and {c["kind"] for c in found} == {"stale"}
+    assert cases._words("RuntimeError: 36 chunk(s) failed and nothing was written") == ""
+
+
 def test_lessons_do_not_crowd_out_what_happened(conn, world):
     import datetime as dt
 
@@ -631,6 +707,69 @@ def test_the_service_makes_a_pass(conn, world, on, db_schema, monkeypatch):
     assert ask.one(conn, first)["state"] == "done" and beats == [("assist", "heartbeat", "pass", 1)]
 
 
+# ------------------------------------------------------------------ for a mail
+def test_the_assessment_for_a_mail(conn, world, on, monkeypatch):
+    from soca_fm.assist import mail
+
+    world[1]["closed"](past(3, 40), past(2, 50))
+    m = Model()
+    monkeypatch.setattr(mail.time, "sleep", lambda _: worker.answer_next(conn, m))
+    text = mail.assess(conn, "stale:arso_live")
+    assert (
+        text.startswith(f"{mail.HEAD}\nAbout: a title\n")
+        and "watch it" in text
+        and "The provider does not answer." in text
+    )
+    assert (
+        "restart arso_live" in text and "Earlier problems of this kind in this job: 2, over within 6 hours: 2" in text
+    )
+    assert conn.execute("SELECT for_mail, asked_by FROM assessment").fetchall() == [(True, None)]
+    assert mail.assess(conn, "stale:arso_live") == text and len(m.sent) == 1  # nothing changed: not asked again
+
+
+def test_a_mail_that_did_not_get_an_answer_pays_for_none_later(conn, world, on):
+    from soca_fm.assist import mail
+
+    assert mail.assess(conn, None, wait_s=0) == "No assessment by the assistant: no answer came in time."
+    m = Model()
+    assert not worker.answer_next(conn, m) and not m.sent
+    assert "was over before" in mail.assess(conn, "stale:gone")
+    assert ask.one(conn, 1)["error"] == "timeout"
+
+
+def test_the_worker_itself_refuses_what_came_too_late_for_a_mail(conn, world, on):
+    late = problem(conn, for_mail=True)
+    conn.execute("UPDATE assessment SET asked_at = now() - interval '26 seconds'")
+    m = Model()
+    assert not worker.answer_next(conn, m) and not m.sent and ask.one(conn, late)["error"] == "timeout"
+
+
+def test_a_click_on_what_a_mail_asked_is_a_click(conn, world, on):
+    first = problem(conn, for_mail=True)
+    conn.execute("UPDATE assessment SET asked_at = now() - interval '20 seconds'")
+    assert problem(conn, by=1) == first
+    row = conn.execute("SELECT for_mail, asked_by, asked_at > now() - interval '5 seconds' FROM assessment").fetchone()
+    assert row == (False, 1, True)
+
+
+def test_a_mail_about_several_problems_says_so(conn, world, on, monkeypatch):
+    from soca_fm.assist import mail
+
+    world[1]["alerts"].append(
+        {"key": "disk", "level": "warning", "title": "Disk", "text": "x", "since": time.time() - 60}
+    )
+    monkeypatch.setattr(mail.time, "sleep", lambda _: worker.answer_next(conn, Model()))
+    assert "About: the 2 problems that were open when it was asked" in mail.assess(conn, None)
+
+
+def test_a_mail_says_why_there_is_no_assessment(conn, world, on, monkeypatch):
+    from soca_fm.assist import mail
+
+    monkeypatch.setenv("SOCA_FM_ASSIST_DAY_USD", "0.01")
+    monkeypatch.setattr(mail.time, "sleep", lambda _: worker.answer_next(conn, Model()))
+    assert "limit of cost for the day" in mail.assess(conn, None)
+
+
 # ------------------------------------------------------------------ the endpoints
 from test_api import V1, app, insider, ok, twin  # noqa: E402, F401  (fixtures)
 
@@ -700,3 +839,186 @@ def test_the_page_says_when_it_is_not_set_up(app, insider, twin, world):  # noqa
     assert ok(op.get(V1 + "/ops/assist"), models.Assist)["why"] == "off"
     r = op.post(V1 + "/ops/assessments", json={"about": "state"}, headers={"x-requested-with": "soca"})
     assert r.status_code == 409 and ok(op.get(V1 + "/ops/assessments"))["items"] == []
+
+
+# ------------------------------------------------------------------ alerts of the rules
+@pytest.fixture
+def group(twin):  # noqa: F811
+    """Three sensors of one source are silent and one is out of range; a hazard; a silent smart meter."""
+    from soca_fm.rules import table
+
+    with twin.connect(autocommit=True) as c:
+        table.sync(c)
+        c.execute(
+            "INSERT INTO app_user (user_id, login, name, role) OVERRIDING SYSTEM VALUE VALUES (8, 'operator', 'Ana Primer', 'operator') ON CONFLICT DO NOTHING"
+        )
+        rule = dict(c.execute("SELECT code, rule_id FROM rule").fetchall())
+
+        def add(code, series, entity, hours=2.0, **more):
+            row = {"subject": f"series:{series}", "level": "warning", "closed": None, **more}
+            return c.execute(
+                "INSERT INTO alert (rule_id, class, level, series_id, entity_id, subject, state, opened_at, closed_at, "
+                "peak_value, last_value, evidence, title, text) SELECT %s, class, %s, %s, %s, %s, %s, "
+                "now() - %s * interval '1 hour', %s, 61.5, 58.25, '{\"threshold\": 50}', 'Station 1: SECRET-title', "
+                "'SECRET-text 58.25' FROM rule WHERE rule_id = %s RETURNING alert_id",
+                [rule[code], row["level"], series, entity, row["subject"], "closed" if row["closed"] else "open", hours,
+                 row["closed"], rule[code]],
+            ).fetchone()[0]  # fmt: skip
+
+        yield c, add, [add("stale", 1, 1, 3), add("stale", 2, 2), add("stale", 3, 3), add("range", 4, 4)]
+
+
+def api(app):  # noqa: F811
+    from fastapi.testclient import TestClient
+
+    client = TestClient(app, headers={"Authorization": "Bearer ops", "x-requested-with": "soca"})
+    return client, V1 + "/ops/assessments"
+
+
+def test_a_group_of_alerts_is_one_question_without_places_and_values(app, insider, group, world, on):  # noqa: F811
+    c, _, ids = group
+    c.execute("UPDATE series_latest SET ts = now() - interval '9 hours' WHERE series_id < 6")
+    op, url = api(app)
+    made = ok(op.post(url, json={"about": "alert", "alert_ids": [*ids, ids[0]]}), models.Assessment)
+    assert made["alert_ids"] == ids and made["machine"] is None and not made["over"] and not made["outdated"]
+    assert [x["title"] for x in made["covers"]] == ["stale: arso_live (3)", "range: arso_live (1)"]
+    m = Model()
+    worker.answer_next(c, m)
+    got = ok(op.get(f"{url}/{made['id']}"), models.Assessment)
+    assert got["state"] == "done" and got["answer"]
+    text = op.get(f"{url}/{made['id']}/sent").json()["text"]
+    assert text.endswith(m.text)
+    for word in ("Station", "SECRET", "58.25", "61.5", "Air temperature", "threshold", "Primer"):
+        assert word not in m.text, word
+    facts = json.loads(m.text.split("<facts>\n")[1].split("\n</facts>")[0])
+    assert facts[0]["alert_of_rule"] == "stale" and facts[0]["n_alerts"] == 3 and facts[0]["n_places"] == 3
+    live = {"live_this_week": 5, "with_values_in_6h": 0, "usual_step_min": 60}
+    assert facts[0]["series_of_the_source"] == live
+    assert facts[0]["jobs"][0]["job"] == "arso_live" and facts[0]["jobs"][0]["open_problems"] == ["stale"]
+    # again: nothing new is asked, also with the ids in another order
+    assert op.post(url, json={"about": "alert", "alert_ids": ids[::-1]}).json()["id"] == made["id"]
+
+
+def test_an_answer_about_alerts_follows_them(app, insider, group, world, on):  # noqa: F811
+    c, add, ids = group
+    op, url = api(app)
+    made = op.post(url, json={"about": "alert", "alert_ids": ids}).json()["id"]
+    other = op.post(url, json={"about": "alert", "alert_ids": [add("stale", 5, 5)]}).json()["id"]
+    state = op.post(url, json={"about": "state"}).json()["id"]
+    listed = ok(op.get(url, params={"open": True}), models.Assessments)["items"]
+    assert [i["id"] for i in listed] == [state, other, made]
+    c.execute("UPDATE alert SET state = 'closed', closed_at = now() WHERE alert_id = ANY (%s)", [ids[:2]])
+    assert op.get(f"{url}/{made}").json()["outdated"]
+    c.execute("UPDATE alert SET state = 'closed', closed_at = now() WHERE alert_id = ANY (%s)", [ids])
+    got = op.get(f"{url}/{made}").json()
+    assert got["over"] and not got["outdated"]
+    assert [i["id"] for i in op.get(url, params={"open": True}).json()["items"]] == [state, other]
+    assert op.post(url, json={"about": "alert", "alert_ids": ids}).status_code == 404  # all have ended
+
+
+def test_what_cannot_be_asked_about_alerts(app, insider, group, world, on, monkeypatch):  # noqa: F811
+    c, add, ids = group
+    op, url = api(app)
+    hazard, hidden = add("pm10_1d_warning", 13, 1), add("stale", 25, 9)
+
+    def status(**body):
+        return op.post(url, json={"about": "alert", **body}).status_code
+
+    assert status(alert_ids=[hazard]) == 409 and status(alert_ids=[ids[0], 999999]) == 404
+    assert status() == status(alert_ids=[]) == status(alert_ids=ids, key="x", machine="sentinel") == 422
+    assert op.post(url, json={"about": "state", "alert_ids": ids}).status_code == 422
+    assert c.execute("SELECT count(*) FROM assessment").fetchone()[0] == 0
+    # an assessment about what one may not see is not there, in any way
+    monkeypatch.setattr(ask.alerts, "visible", lambda *_: True)
+    made = ask.request_alerts(c, None, [hidden], None)
+    monkeypatch.undo()
+    monkeypatch.setattr(ask.alerts.queries, "seen", lambda *_: set())
+    from soca_fm.api import deps
+    from test_api import OPERATOR
+
+    monkeypatch.setattr(deps, "resolve", lambda *_, **__: OPERATOR)
+    for path in (f"/{made}", f"/{made}/sent"):
+        assert op.get(url + path).status_code == 404
+    assert op.put(f"{url}/{made}/verdict", json={"verdict": "right"}).status_code == 404
+    assert op.get(url).json()["items"] == [] and ask.one(c, made)["alert_ids"] == [hidden]
+
+
+def test_past_alerts_of_the_rule_and_source_are_counted_and_judged(app, insider, group, world, on):  # noqa: F811
+    c, add, ids = group
+    op, url = api(app)
+    for n in range(3):
+        opened = 24.0 * (n + 2)
+        add("stale", 6, 6, opened, closed=dt.datetime.now(dt.UTC) - dt.timedelta(hours=opened - 1))
+    add("pm10_1d_warning", 13, 1)
+    cases.refresh(c)
+    cases.refresh(c)
+    kinds = c.execute("SELECT kind, count(*) FROM problem_case WHERE origin = 'alert' GROUP BY 1").fetchall()
+    assert dict(kinds) == {"stale": 6, "range": 1}  # the hazards are not among them
+    first = op.post(url, json={"about": "alert", "alert_ids": ids[:3]}).json()["id"]
+    worker.answer_next(c, Model())
+    got = ok(op.get(f"{url}/{first}"), models.Assessment)
+    assert got["past"]["of"] == "same_kind_and_source" and got["past"]["job"] == "arso_live"
+    assert got["past"]["n"] == got["past"]["over_within_6h"] == 3 and got["past"]["median_min"] == 60
+    op.put(f"{url}/{first}/verdict", json={"verdict": "wrong", "really": "it was the firewall"})
+    second, m = op.post(url, json={"about": "alert", "alert_ids": ids[:3]}).json()["id"], Model()
+    worker.answer_next(c, m)
+    assert second != first and "earlier_assessment" in m.text and "it was the firewall" in m.text
+    # and an alert that ends is known to have ended
+    c.execute("UPDATE alert SET state = 'closed', closed_at = now() WHERE alert_id = %s", [ids[0]])
+    cases.refresh(c)
+    assert c.execute("SELECT closed_at IS NOT NULL FROM problem_case WHERE ref = %s", [str(ids[0])]).fetchone()[0]
+
+
+def test_an_alert_of_the_scheduler_says_what_the_problem_says(app, insider, group, world, on, monkeypatch):  # noqa: F811
+    c, add, _ = group
+    op, url = api(app)
+    one = add("scheduler_warning", None, None, subject="scheduler:stale:arso_live")
+    made = op.post(url, json={"about": "alert", "alert_ids": [one]})
+    m = Model()
+    worker.answer_next(c, m)
+    assert made.status_code == 200 and "error_kind" in m.text and "Primer" not in m.text and "SECRET" not in m.text
+    monkeypatch.setattr(bundle.sources, "ADMINS_ONLY", {"arso_live"}, raising=False)
+    assert op.post(url, json={"about": "alert", "alert_ids": [one]}).status_code == 409
+
+
+@pytest.mark.parametrize("alone", [True, False])
+def test_a_mail_and_its_assessment_do_not_name_a_source_for_admins(conn, world, on, monkeypatch, alone):
+    """The whole way with the real list: the scheduler's problem, the request, the model's text, the mail, the store."""
+    from soca_fm import admins_only
+    from soca_fm.assist import mail
+    from soca_fm.jobs import alerts
+
+    name, sent, m = sorted(admins_only.NAMES)[0], [], Model()
+    assert set(bundle.secret_names()) == set(admins_only.NAMES)
+    monkeypatch.setattr(alerts, "send", lambda subject, body: sent.append(f"{subject}\n{body}") or True)
+    monkeypatch.setattr(mail.time, "sleep", lambda _: worker.answer_next(conn, m))
+
+    class Here:  # in place of a program of its own
+        def on(self):
+            return True
+
+        def start(self, key):
+            self.key = key
+
+        def text(self):
+            return mail.assess(conn, self.key)
+
+        def stop(self):
+            pass
+
+    bad = {"level": "critical", "job": name, "title": f"{name}: no new data", "text": f"{name}: nothing for 60 min."}
+    problems = {f"stale:{name}": bad}
+    if not alone:
+        problems["stale:arso_live"] = {k: world[0][k] for k in ("job", "title", "text")} | {"level": "critical"}
+    a = alerts.Alerts()
+    a.assessor = Here()
+    a.update(problems)
+    world[1]["alerts"][:] = [{"key": k, **p} for k, p in a.open.items()]
+    a.mail("url")
+    a.mail("url")
+    assert len(sent) == 1 and name not in sent[0].lower() and len(m.sent) == (0 if alone else 1)
+    assert ("may leave the server" in sent[0]) == alone and (alone or name not in m.text.lower())
+    kept = conn.execute(
+        "SELECT to_jsonb(a) FROM assessment a UNION ALL SELECT to_jsonb(c) FROM problem_case c"
+    ).fetchall()
+    assert name not in json.dumps(kept).lower()

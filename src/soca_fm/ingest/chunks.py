@@ -49,6 +49,8 @@ from typing import Any
 
 import pandas as pd
 
+from soca_fm.error_kinds import counted
+
 from . import common
 
 log = logging.getLogger("soca_fm.ingest")
@@ -460,7 +462,7 @@ def run_chunks(
     strict. Storing, marking and ``after`` stay in the calling thread, in the order of the plan.
 
     If a chunk failed and nothing at all was written, the run ends with ``RuntimeError`` so the
-    scheduler sees a failed run."""
+    scheduler sees a failed run; it names the kinds of the errors and how many there were."""
     force = bool(getattr(opts, "force", False))
     today = getattr(opts, "today", None) or dt.date.today()
     left = todo(
@@ -473,13 +475,13 @@ def run_chunks(
     )
     if getattr(opts, "dry_run", False):
         return [c.name for c in left]
-    written, failed = [], 0
+    written, errors = [], []
     for c, out, error in _fetched(left, fetch_one, workers):
         if isinstance(error, StopRun):
             log.info("[%s] stopping before %s: %s", source, c.name, error)
             break
         if error is not None:  # one chunk must not end the others; the error is counted
-            failed += 1
+            errors.append(error)
             log.error("[%s] %s failed: %s: %s", source, c.name, type(error).__name__, error)
             continue
         if out is SKIPPED:
@@ -506,8 +508,8 @@ def run_chunks(
         _remove_superseded(source, c)
         if after is not None:
             after(c, frame)
-    if failed and not written:
-        raise RuntimeError(f"[{source}] {failed} chunk(s) failed and nothing was written")
-    if failed:
-        log.warning("[%s] %d chunk(s) failed, %d written", source, failed, len(written))
+    if errors and not written:
+        raise RuntimeError(f"[{source}] {len(errors)} chunk(s) failed and nothing was written: {counted(errors)}")
+    if errors:
+        log.warning("[%s] %d chunk(s) failed, %d written", source, len(errors), len(written))
     return written
