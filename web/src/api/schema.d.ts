@@ -8873,10 +8873,10 @@ export interface components {
         OpsMissingWhy: {
             /**
              * Code
-             * @description `not_loaded`: they are in our files but not in the database. `not_run`: our download ran `n` of `of` times. `failed`: `n` of its `of` runs failed. `not_given`: it ran as planned and they were not in what it got. `not_in_files`: they are not in our files, and how the download ran is not recorded. `not_asked`: nothing is missing, as this archive has not been asked for the time of the cell yet.
+             * @description `not_loaded`: they are in our files but not in the database. `not_run`: our download ran `n` of `of` times. `failed`: `n` of its `of` runs failed. `not_given`: it ran as planned and they were not in what it got. `not_in_files`: they are not in our files, and how the download ran is not recorded. `unreadable`: a file we received could not be loaded, and they may be in it. `not_asked`: nothing is missing, as this archive has not been asked for the time of the cell yet.
              * @enum {string}
              */
-            code: "not_loaded" | "not_run" | "failed" | "not_given" | "not_in_files" | "not_asked" | "unknown";
+            code: "not_loaded" | "not_run" | "failed" | "not_given" | "not_in_files" | "not_asked" | "unreadable" | "unknown";
             /** N */
             n?: number | null;
             /** Of */
