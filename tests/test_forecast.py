@@ -730,7 +730,10 @@ def test_resolve_finds_the_series_and_their_history(db):
     assert targets.resolve(db_group(select=({"source": "live", "keys": ["nothing"]},)), db) == []
     # the series' own lowest value holds where it is higher than that of the quantity (D-175)
     for own, floor in ((5, 5.0), (-5, 0.0)):
-        db.execute("UPDATE series SET meta = jsonb_build_object('valid_min', %s::float8) WHERE series_id = %s", [own, ids["live"]])
+        db.execute(
+            "UPDATE series SET meta = jsonb_build_object('valid_min', %s::float8) WHERE series_id = %s",
+            [own, ids["live"]],
+        )
         assert targets.resolve(db_group(), db)[0].valid_min == floor
 
 
