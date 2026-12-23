@@ -38,8 +38,9 @@ export function createQueryClient(onUnauthorised: Unauthorised): QueryClient {
   });
 }
 
-export function useMe() {
+export function useMe(more: { refetchInterval?: number } = {}) {
   return useQuery({
+    ...more,
     queryKey: ['me'],
     queryFn: () => unwrap(api.GET('/api/v1/auth/me')),
     staleTime: 60_000,

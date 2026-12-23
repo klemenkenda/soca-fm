@@ -25,6 +25,24 @@
     "toLight": "Svetla tema",
     "toDark": "Temna tema"
   },
+  "news": {
+    "title": "Novosti",
+    "titleNew_one": "Novosti, {{count}} nova",
+    "titleNew_two": "Novosti, {{count}} novi",
+    "titleNew_few": "Novosti, {{count}} nove",
+    "titleNew_other": "Novosti, {{count}} novih",
+    "none": "Novosti še ni.",
+    "failed": "Novosti zdaj ni mogoče naložiti.",
+    "isNew": "novo",
+    "older": "Starejše novosti",
+    "close": "Zapri novosti",
+    "kind": {
+      "dashboard": "Nadzorna plošča",
+      "source": "Nov vir podatkov",
+      "fix": "Popravek",
+      "feature": "Nova možnost ali izboljšava"
+    }
+  },
   "user": {
     "login": "Prijava",
     "logout": "Odjava",
@@ -2372,6 +2390,8 @@
     "part": {
       "loader": "Nalaganje novih datotek",
       "loader_reconcile": "Dnevno preverjanje datotek",
+      "stale_means": "Povprečja vrednosti, ki so prišle pozneje",
+      "late_values": "Noben star mesec ne čaka predolgo",
       "lag": "Dohaja nove datoteke",
       "obs_1h": "Urna povprečja",
       "obs_1d": "Dnevna povprečja",

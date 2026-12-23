@@ -24,7 +24,9 @@
 .nav a.active { color: var(--accent-strong); background: var(--accent-wash); }
 .nav a.active svg { color: var(--accent); }
 
-/* the person and the menu */
+/* the person and the menu. The navigation is sticky and so a layer of its own, below the page's: while the menu is
+   open it lies over the maps (up to 1000) and everything that floats on a page, but under the dialogs (2000) */
+.side:has(.pop) { z-index: 1100; }
 .account { position: relative; border-top: 1px solid var(--line); padding-top: 12px; }
 .me {
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; font: inherit; color: var(--fg);
@@ -33,7 +35,7 @@
 .me:hover, .me[aria-expanded='true'] { background: var(--chip); }
 .me > svg { color: var(--dim); margin-left: auto; transform: rotate(180deg); }
 .avatar {
-  display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%;
+  position: relative; display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%;
   font-size: 12.5px; font-weight: 650; color: var(--accent-strong); background: var(--accent-wash);
 }
 .meText { display: grid; min-width: 0; line-height: 1.25; }
@@ -55,6 +57,9 @@
   position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 20; padding: 6px;
   background: var(--panel-solid); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow-pop);
 }
+/* with news it is wider than the menu, and scrolls when the window is low */
+.pop[data-news] { right: auto; width: 360px; max-height: calc(100vh - 110px); overflow-y: auto; }
+.popTitle { margin: 0; padding: 8px 10px 4px; font-size: 15px; }
 .popHead { display: grid; padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); line-height: 1.3; }
 .popHead strong { font-size: 14px; }
 .popHead span { font-size: 12.5px; color: var(--dim); }
@@ -106,6 +111,7 @@
 .side[data-mini] .login { flex: none; width: 36px; }
 .side[data-mini] .login svg { display: block; }
 .side[data-mini] .pop { right: auto; width: 240px; }
+.side[data-mini] .pop[data-news] { width: 360px; }
 
 @media (max-width: 899px) {
   .minimize { display: none; }

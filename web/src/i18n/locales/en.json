@@ -25,6 +25,22 @@
     "toLight": "Light theme",
     "toDark": "Dark theme"
   },
+  "news": {
+    "title": "News",
+    "titleNew_one": "News, {{count}} new",
+    "titleNew_other": "News, {{count}} new",
+    "none": "There is no news yet.",
+    "failed": "The news cannot be loaded now.",
+    "isNew": "new",
+    "older": "Older news",
+    "close": "Close the news",
+    "kind": {
+      "dashboard": "Dashboard",
+      "source": "New source of data",
+      "fix": "Fix",
+      "feature": "New feature or improvement"
+    }
+  },
   "user": {
     "login": "Log in",
     "logout": "Log out",
@@ -2282,6 +2298,8 @@
     "part": {
       "loader": "Loading new files",
       "loader_reconcile": "Daily check of the files",
+      "stale_means": "Averages of values that came late",
+      "late_values": "No old month waits too long",
       "lag": "Keeps up with new files",
       "obs_1h": "Hourly averages",
       "obs_1d": "Daily averages",

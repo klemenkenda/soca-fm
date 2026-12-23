@@ -11,6 +11,34 @@ Times are local (CET) unless marked UTC.
 - API: a dashboard in `/dashboards` has `quantities`, what its widgets show, in place of `tiles`. The quantity of a series that the reader may not see is left out.
 - To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration, no sync.
 
+## 2026-12-23: News say what they are about: an icon and a colour (code, D-190)
+
+- Each message has a kind: a dashboard, a source of data, a fix or a feature. In the list it is an icon in a round patch of its own colour, with a word for screen readers and as a tooltip. The colours are also told apart by the colour-blind and are none of those of the alerts.
+- `python -m soca_fm.news add` needs `--kind`, in a file `"kind"`. News of a source lead to its page in the catalogue and are seen only by those who may see the source at that moment.
+- Migration 0027: `news.kind`; the messages sent before get theirs from their link.
+- To deploy: pull, migrate, `jobs restart api`, `python scripts/web_deploy.py`. **Migration 0027 must be live before this API starts.** Way back: revert; the column may stay, but the old command cannot send while it does.
+
+## 2026-12-23: The open list of news lies above the maps (code, D-190)
+
+- The menu of the person with the news was partly under the maps and boxes of a page. While it is open, the navigation now lies above them. A test asks for the topmost thing all over the list on twelve pages, wide, with the menu folded and on a phone.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
+## 2026-12-23: Means of values that came late are made at night, D-192 (code)
+
+- New nightly job `stale_means` (01:30): hourly and daily means of old months whose raw values arrived later than the views look back. Newest first, at most 75 minutes and 25 million means a night; it stops when the API gets slow.
+- To deploy: pull, then restart the supervisor, as fixed hours are new to it. The job waits for 01:30. `python -m soca_fm.store.stale --list` shows what is stale and changes nothing. `jobs restart api` and the web build, for the name of the job on the page of the system. No migration.
+
+## 2026-12-23: The electricity load of Austria, Hungary, Croatia and northern Italy, D-193 (code)
+
+- The daily job `entsoe` also asks for the load of the four neighbouring zones, from 2022: 20 requests at its first run (some 5 minutes more), then 4 a day. Restricted, like all of ENTSO-E.
+- To deploy: pull; nothing to start, the next daily run does it. After that run and the loader's: `jobs restart registry`, then `jobs restart api`. No migration.
+
+## 2026-12-23: News at the icon of the person (code, D-190)
+
+- The number of unread news stands at the person's icon, also with the menu folded; a click opens the menu with the newest three on top and the older ones below. On a phone the icon is in the bar and opens the list over the whole width.
+- Opening the list marks all as read. The number comes with `GET /auth/me` (`news_unread`), which every page asks for anyway; the list is asked for when it is opened.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. **Migration 0026 must be live before this API starts**: `GET /auth/me` asks its table.
+
 ## 2026-12-23: News for people who are logged in: the table and the command (code, D-190)
 
 - Migration 0026: `news` and `news_seen`. The application may read `news`, not write it.

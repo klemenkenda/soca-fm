@@ -3075,4 +3075,35 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **Who sees it is asked at every reading**: the class and source as for data, a least role that follows from the page the link leads to, and for a dashboard whether the caller sees that dashboard now. What one may not open is neither listed nor counted. For a dashboard that shows closed data the sender must name the source.
 - **Read means read up to a message.** It never goes back and never beyond the newest that the caller sees. If a person is given a right later, older messages about it appear in the list and are not counted when a newer one was read.
 - **Not counted** are messages sent quietly, for what was new before there were news, and those from before the account was made.
+- **Each message has a kind** (migration 0027): a dashboard, a source of data, a fix or a feature, shown by an icon with a colour and a word. News of a source lead to its page in the catalogue, take its class and grants by themselves, and go when the source is closed.
 - **Text only**, at most 90 and 300 letters. The list holds the newest 30; nothing is deleted.
+
+## D-193: The load of the neighbouring countries comes with the daily run of ENTSO-E (2026-12-23)
+
+**Context.** The study of the network charge (D-191) has to tell the effect of the time blocks from that of the weather and the economy. Countries without such a change are the comparison, and the store had none.
+
+**Decision.** The query `load_neighbours` asks ENTSO-E for the actual total load of Austria, Croatia, Hungary and Italy North, from 1 January 2022, stored in the time step in which it is published.
+
+- **Inside the daily job, no job of its own**: the same token and the same pace, one request after another. 20 requests once, then 4 a day.
+- **A zone that publishes nothing** does not fail the run. If ENTSO-E had nothing for the year before, this year is asked for again only every 30 days.
+- **Its own row in the semantic table**, with 60,000 MW as the highest plausible value. For Slovenia it stays 5,000.
+- **Restricted**, like the rest of the source.
+
+**Consequences.** Each operator reports its load in its own way (losses, own use, small solar plants). Changes within a country can be compared, levels between countries cannot. No request had been made when this was written: whether all four zones have all the years shows at the first run.
+
+## D-192: The means of values that come late are made at night (2026-12-23)
+
+**Context.** The views `obs_1h` and `obs_1d` refresh themselves for the last 3 and 30 days (migration 0008). A value of an older day that is loaded later is stored, but is in no mean, and nothing said so. All of 2023 of some 240 series of `arso_meteo` was missing from every chart by hour or day, as were `eea_aq` from 1996 to 2007, `sos112` from 2005 to 2007, `calendar` before 2008, four computed series of `arso_hydro` and some weeks of `erviss`. The archives still arrive, so it would have come back.
+
+**Decision.** A job `stale_means` (`store/stale.py`), every night at 01:30:
+
+- **What is stale is read from TimescaleDB's own list** of stretches written to since the last refresh. It names no series, so a refresh makes the means of all series of a month again. Months without raw values stay in that list for ever and are left out.
+- **The days the views refresh by themselves are left to them.**
+- **The newest month first, at most 75 minutes and 25 million means a night.** A month made again in the last 7 nights waits behind the others, save this month and the one before: the archive of ARSO writes to the same hundred months every day, and the oldest would never get their turn. On 23 December 1,745 months of a view were stale, nearly all since 1954. They are done over some nights.
+- **It gives way.** After three answers of the API in a row slower than 1 s the running refresh is cancelled and the night is over; the month stays in the list. It does not work beside the backup and the loader's nightly check.
+- **Thinned values keep their means.** If a source has lost more than a fifth of the values that its means were made of (and over 1,000), the month is left as it is. Nothing thins raw values today.
+- **A warning on Operations means that nothing gets done:** work is left and no month was finished for a week. Work that is left for the next nights is none, nor are months left as they are on purpose.
+- **The list is internal to TimescaleDB** (tried with 2.32.3). When an update moves it, the job ends cleanly, does nothing and warns at once.
+- **A job of the scheduler can have a fixed hour** (`Service.at`: "01:30", "Thu 03:10", "3 13:00"). A new one waits for it, where others start at once.
+
+**What it writes.** A mean takes about 160 bytes with its indexes, so a night writes 4 GB at most into the tables of the views, and about as much into the write-ahead log, which is not archived. Old rows are cleaned up by the database and their space is used again. The backup is a dump of the contents: rewritten means do not make it larger, only those that were missing do.

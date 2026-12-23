@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, scenarios, serveApi, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, scenarios, serveApi, sunPrice } from './api';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -1359,6 +1359,99 @@ test('logging in with a password, and people and groups from the menu of the per
   await expect(page.getByRole('region', { name: 'Civil protection' })).toContainText('Eva Bralka');
   if (process.env.SHOT) await page.screenshot({ path: 'test-results/groups.png', fullPage: true });
   expect(api.unexpected).toEqual([]);
+});
+
+test('news at the icon of the person: opening them is reading them, with the menu folded and on a phone too', async ({ page }) => {
+  const table = board(answers({ ...ANALYST, news_unread: 2 }));
+  table['GET /api/v1/news'] = { body: news() };
+  table['POST /api/v1/news/seen'] = { body: { status: 'ok' } };
+  const api = await serveApi(page, table);
+  const sent: unknown[] = [];
+  page.on('request', (r) => r.url().endsWith('/news/seen') && sent.push(r.postDataJSON()));
+  await page.goto('/licences');
+  const me = page.getByRole('button', { name: /Menu of/ });
+  await expect(me).toHaveAccessibleName(/2 new/);
+  expect(api.made.filter((r) => r.url().includes('/news'))).toEqual([]); // the number came with the person
+  await page.getByRole('button', { name: 'Minimize the menu' }).click();
+  await expect(me.getByText('2', { exact: true })).toBeVisible(); // the number stays with the menu folded
+  await me.click();
+  const box = page.getByRole('region', { name: 'News' });
+  await expect(box.getByRole('listitem')).toHaveCount(3);
+  await expect(box.getByRole('img')).toHaveCount(3); // what each is about, also in words
+  await expect(box.getByRole('listitem').nth(2).getByRole('img', { name: 'Fix' })).toHaveAttribute('title', 'Fix');
+  await expect(box.locator('li[data-new]')).toHaveCount(2); // the dots stay while it is open
+  await expect(me).not.toHaveAccessibleName(/new/);
+  expect(sent).toEqual([{ news_id: 5 }]);
+  await box.getByRole('button', { name: 'Older news' }).click();
+  await expect(box.getByRole('listitem')).toHaveCount(5);
+  await page.keyboard.press('Escape');
+  table['GET /api/v1/news'] = { body: news(0) };
+  await me.click();
+  await expect(box.getByRole('listitem')).toHaveCount(3);
+  await expect(box.locator('li[data-new]')).toHaveCount(0);
+  await box.getByRole('link', { name: 'Pictures on the cards' }).click();
+  await expect(page).toHaveURL(/\/dashboards$/);
+  await expect(box).toHaveCount(0);
+
+  table['GET /api/v1/news'] = { body: news() };
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/licences');
+  const bell = page.getByRole('button', { name: 'News, 2 new' });
+  await bell.click();
+  await expect(box.getByRole('listitem')).toHaveCount(5);
+  await expect(page.getByRole('button', { name: 'News', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'News', exact: true })).toBeFocused();
+  expect(api.unexpected).toEqual([]);
+});
+
+for (const path of ['/', '/map', '/objects', '/situation', '/entities/1', '/ops', '/dashboards/rivers', '/dashboards/burja', '/dashboards/basin', '/dashboards/lake-cerknica', '/dashboards/power-grid', '/dashboards/property'])
+  test(`the open list of news lies above everything on ${path}`, async ({ page }) => {
+    const slug = path.match(/^\/dashboards\/(.+)/)?.[1];
+    const table = board(answers({ ...OPERATOR, news_unread: 2 }));
+    table['GET /api/v1/news'] = { body: news() };
+    table['POST /api/v1/news/seen'] = { body: { status: 'ok' } };
+    await serveApi(page, slug ? fromFile(table, slug) : table);
+    const list = page.getByRole('region', { name: 'News' });
+    const covered = () =>
+      list.evaluate((el) => {
+        const box = (el.closest('#account-menu') ?? el).getBoundingClientRect();
+        const out: string[] = [];
+        for (let x = box.left + 8; x < box.right; x += 12)
+          for (let y = box.top + 8; y < Math.min(box.bottom, innerHeight); y += 12) {
+            const top = document.elementFromPoint(x, y);
+            if (!top?.closest('#account-menu, #bar-news')) out.push(`${x},${y} ${top?.tagName} ${top?.getAttribute('class')}`);
+          }
+        return out;
+      });
+    for (const folded of [false, true]) {
+      await page.goto(path);
+      await expect(page.getByRole('main')).toBeVisible();
+      if (path === '/map' || path === '/objects') await expect(page.locator('.leaflet-container').first()).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      if (folded) {
+        await page.getByRole('button', { name: 'Minimize the menu' }).click();
+        // without its panel the map itself reaches under the list
+        if (path === '/map') await page.getByRole('button', { name: 'Minimize the layers' }).click();
+      }
+      await page.getByRole('button', { name: /Menu of/ }).click();
+      await list.getByRole('button', { name: 'Older news' }).click();
+      expect(await covered()).toEqual([]);
+    }
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: /^News/ }).click();
+    await expect(list.getByRole('listitem')).toHaveCount(5);
+    expect(await covered()).toEqual([]);
+  });
+
+test('a visitor is not asked about news', async ({ page }) => {
+  const api = await serveApi(page, board(answers()));
+  await page.goto('/licences');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(api.made.filter((r) => r.url().includes('/news'))).toEqual([]);
 });
 
 test('a long name among the last events breaks and leaves the column as wide as it was', async ({ page }) => {
