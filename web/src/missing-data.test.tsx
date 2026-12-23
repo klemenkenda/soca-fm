@@ -1,5 +1,5 @@
 // The page of missing data: numbers made up for the test.
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import en from './i18n/locales/missing/en.json';
@@ -81,6 +81,50 @@ test('an operator sees what is missing, cell by cell, and opens a source to its 
   expect(place).toHaveAttribute('aria-valuetext', expect.stringContaining('nothing missing'));
   await userEvent.keyboard('{End}');
   expect(place).toHaveAttribute('aria-valuetext', expect.stringContaining('not due yet')); // no claim where the source itself waits
+});
+
+test('a year opens to its months, and is forgotten when another span is chosen', async () => {
+  const years = ['1990-01-01', '1991-01-01'];
+  const months = Array.from({ length: 12 }, (_, i) => `1990-${String(i + 1).padStart(2, '0')}-01`);
+  const span = (name: string, unit: string, axis: string[], cells: object[]) => ({
+    span: name, unit, starts: axis, counted_at: '2026-12-23T10:00:00Z', rows: [row('test_gaps', '', cells)], irregular: [],
+  });
+  const asked: string[] = [];
+  stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/ops/missing': {
+      body: (request: Request) =>
+        new URL(request.url).searchParams.get('span') === 'all'
+          ? span('all', 'year', years, [cell(years[0]!, 300, 365), cell(years[1]!, 365, 365)])
+          : span('month', 'day', starts, [cell(starts[1]!, 50, 100)]),
+    },
+    'GET /api/v1/ops/missing/test_gaps': { body: (request: Request) => {
+      const q = new URL(request.url).searchParams;
+      asked.push([q.get('unit'), q.get('since'), q.get('until')].join(' '));
+      const near = q.get('unit') === 'month';
+      return { source: 'test_gaps', feed: '', title: '', unit: q.get('unit'), starts: near ? months : starts, cells: near ? [cell(months[2]!, 0, 31)] : [], n_places: 0, places: [] };
+    } },
+  });
+  await renderApp('/ops/missing');
+  await userEvent.click(await screen.findByRole('button', { name: 'Everything' }));
+  const strip = await waitFor(() => {
+    const found = screen.getByRole('slider');
+    expect(found).toHaveAttribute('aria-valuemax', '1');
+    return found;
+  });
+  act(() => strip.focus());
+  await userEvent.keyboard('{Home}{Enter}');
+  await waitFor(() => expect(screen.getAllByRole('slider')).toHaveLength(2));
+  expect(asked).toEqual(['month 1990-01-01 1991-01-01']);
+  const near = screen.getAllByRole('slider')[1]!;
+  act(() => near.focus());
+  await userEvent.keyboard('{Home}{ArrowRight}{ArrowRight}');
+  expect(near).toHaveAttribute('aria-valuetext', 'March 1990: 0 of about 31 values came');
+
+  await userEvent.click(screen.getByRole('button', { name: '31 days' }));
+  await waitFor(() => expect(asked).toHaveLength(2));
+  expect(asked[1]).toBe('day 2026-12-20 2026-12-24'); // the days of the axis, not the year chosen before
 });
 
 test('before the first count the page says so', async () => {

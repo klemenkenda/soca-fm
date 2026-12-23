@@ -96,7 +96,8 @@ export function OpsMissingPage() {
                       <Axis starts={data.starts} unit={data.unit} />
                       {rows.map((r) => {
                         const id = `${r.source}:${r.feed}`;
-                        return <Source key={id} row={r} name={nameOf(r)} starts={data.starts} unit={data.unit} open={open === id} onToggle={() => setOpen(open === id ? undefined : id)} />;
+                        // a cell chosen in one span is none of another
+                        return <Source key={`${data.span}:${id}`} row={r} name={nameOf(r)} starts={data.starts} unit={data.unit} open={open === id} onToggle={() => setOpen(open === id ? undefined : id)} />;
                       })}
                     </section>
                   ))}
@@ -158,6 +159,10 @@ function Source({ row, name, starts, unit, open, onToggle }: {
   const { t } = useTranslation();
   const [cell, setCell] = useState<string>();
   const short = Math.max(0, ...row.cells.map((c) => c.short));
+  const toggle = () => {
+    setCell(undefined);
+    onToggle();
+  };
   const nearer = (start: string) => {
     if (!NEARER[unit]) return;
     setCell(start);
@@ -166,7 +171,7 @@ function Source({ row, name, starts, unit, open, onToggle }: {
   return (
     <>
       <div className={css.row}>
-        <button type="button" className={css.name} aria-expanded={open} onClick={onToggle} title={t(open ? 'opsMissing.close' : 'opsMissing.open', { name })}>
+        <button type="button" className={css.name} aria-expanded={open} onClick={toggle} title={t(open ? 'opsMissing.close' : 'opsMissing.open', { name })}>
           {name}
         </button>
         <MissingStrip starts={starts} cells={row.cells} unit={unit} label={name} onNearer={NEARER[unit] ? nearer : undefined} />
