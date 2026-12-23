@@ -3063,3 +3063,16 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 **The calculator** uses what is billed, not what a list shows: in January and February 2025 households paid the price of block 2 for the power in block 1, by law; block 1 is phased in at 50 % (November 2025 to February 2026), 70 % (November 2026 to February 2027) and 90 % (November and December 2027). Power is paid for the blocks that occur in the month. For the usual house it gives 194 EUR in 2027 against 193 published. The homes, their power and the course of a day are invented and listed on the page. Exceeding the agreed power is left out: the factor was not found. Household prices of power before 2019 jump in the source and are not used.
 
 **What cannot be said.** The load of single transformers and local lines is not in our data. It may be the better reason for blocks, and at noon the sun can load such a line in the other direction.
+
+## D-190: News are for people who are logged in, and are sent only on the machine itself (2026-12-23)
+
+**Context.** The owner wants to be told on the site what is new, with a link, at the icon of the person.
+
+**Decision.**
+
+- **A table of its own.** `news` holds a title and one or two sentences in both languages, a link within the site and when it was sent; `news_seen` up to which message each account has read. This is not `notification`, which records mails and calls about alerts (`rules/notify.py`): news are never a warning, and nothing is mailed.
+- **Sent with a command** (`python -m soca_fm.news`), as the owner of the tables. The application may read `news` and no more, so a fault in it cannot put words before everybody. There is no route for sending and no new secret.
+- **Who sees it is asked at every reading**: the class and source as for data, a least role that follows from the page the link leads to, and for a dashboard whether the caller sees that dashboard now. What one may not open is neither listed nor counted. For a dashboard that shows closed data the sender must name the source.
+- **Read means read up to a message.** It never goes back and never beyond the newest that the caller sees. If a person is given a right later, older messages about it appear in the list and are not counted when a newer one was read.
+- **Not counted** are messages sent quietly, for what was new before there were news, and those from before the account was made.
+- **Text only**, at most 90 and 300 letters. The list holds the newest 30; nothing is deleted.

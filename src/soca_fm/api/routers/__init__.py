@@ -20,6 +20,7 @@ from . import (
     maps,
     market,
     network_charge,
+    news,
     ops,
     power_grid,
     quantities,
@@ -59,5 +60,6 @@ ALL = [
     sun_price.router,
     network_charge.router,
     auth.router,
+    news.router,
     ops.router,
 ]

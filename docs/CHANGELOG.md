@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: News for people who are logged in: the table and the command (code, D-190)
+
+- Migration 0026: `news` and `news_seen`. The application may read `news`, not write it.
+- `python -m soca_fm.news add | list | withdraw`, on the machine itself; `add` sends only with `--yes`.
+- API: `GET /news`, `POST /news/seen`, for a person who is logged in. The page shows them with the next change.
+- To deploy: pull, `alembic upgrade head`, `jobs restart api`. No web build.
+
 ## 2026-12-23: The clock of the network charge: do its time blocks hit the right hours? (code, D-191)
 
 - New public dashboard "Network charge: do the time blocks hit the right hours?": a clock of the day with the blocks, the price on the exchange and what the grid has to bring in or people use, for each year since 2019 and three versions of the rules; the network charge of a home to set oneself, under the old rules and in 2025 to 2027; and eight claims, each with what the data say and where they end.
