@@ -9,6 +9,11 @@ Times are local (CET) unless marked UTC.
 - New table `water_place` and the answer `/map/water-areas`, for those with the grant for `drinking_water`. The layer on the map is a change of its own.
 - To deploy: pull, `alembic upgrade head` (revision 0027), then once `python -m soca_fm.infra water-places` (about a second, asks nobody anything), then `jobs restart api`. The samples of drinking water and the settlements must be in the database first. Expected on the data of 23 December: source 71, middle 8, municipality 90, name 376, none 427, over all 972 areas.
 
+## 2026-12-23: Means of values that came late are made at night, D-192 (code)
+
+- New nightly job `stale_means` (01:30): hourly and daily means of old months whose raw values arrived later than the views look back. Newest first, at most 75 minutes and 25 million means a night; it stops when the API gets slow.
+- To deploy: pull, then restart the supervisor, as fixed hours are new to it. The job waits for 01:30. `python -m soca_fm.store.stale --list` shows what is stale and changes nothing. `jobs restart api` and the web build, for the name of the job on the page of the system. No migration.
+
 ## 2026-12-23: The electricity load of Austria, Hungary, Croatia and northern Italy, D-193 (code)
 
 - The daily job `entsoe` also asks for the load of the four neighbouring zones, from 2022: 20 requests at its first run (some 5 minutes more), then 4 a day. Restricted, like all of ENTSO-E.

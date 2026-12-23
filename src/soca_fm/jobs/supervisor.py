@@ -28,6 +28,7 @@ from .services import slug, BROKEN, Service, lanes, services
 
 TICK_S = 15
 PLAN_MIN = 30
+MEANS_DAYS = 7  # the means of late values may stand still so long
 RETRY_MIN = (5, 15, 60)  # an "every" job after 1, 2, 3+ failures (never later than its period)
 STALL_WAIT_H = (0.5, 1, 6, 24, 72)  # a download after n attempts that got no further
 CRASHES = 4  # restarts within an hour that count as "keeps crashing"
@@ -154,13 +155,32 @@ def counter_problem(found: list[tuple[str, int | None, int]]) -> dict[str, dict]
     }
 
 
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def next_slot(at: str, after: float) -> float:
+    """The first local time ``at`` later than ``after``: "01:30" of any day, "Thu 03:10", or "3 13:00" (the 3rd)."""
+    day, _, clock = at.rpartition(" ")
+    h, m = map(int, clock.split(":"))
+    t = dt.datetime.fromtimestamp(after).replace(hour=h, minute=m, second=0, microsecond=0)
+    for i in range(64):
+        d = t + dt.timedelta(days=i)
+        if day in ("", WEEKDAYS[d.weekday()], str(d.day)) and d.timestamp() > after:
+            return d.timestamp()
+    raise ValueError(f"no such time: {at!r}")
+
+
 def next_due(s: Service, j: dict, now: float) -> float:
     """When an "every" job runs next."""
+    if s.at and "last_start" not in j:  # never run: it waits for its hour, others start at once
+        return next_slot(s.at, j.get("known", now))
     if not j.get("last_start"):
         return now
     if j.get("fails"):
         wait = min(s.every, RETRY_MIN[min(j["fails"], len(RETRY_MIN)) - 1])
         return (j.get("last_end") or j["last_start"]) + wait * 60
+    if s.at:  # half a period on: a run that came late, or by hand, does not bring the next one the same night
+        return next_slot(s.at, j["last_start"] + s.every * 30)
     return j["last_start"] + s.every * 60
 
 
@@ -196,7 +216,7 @@ def problems(s: Service, j: dict, now: float, since: float) -> dict[str, dict]:
             "text": f"{names}: nothing for {max(stale.values()) / 60:.0f} min.{err}",
         }
     if s.kind == "every" and not stale:
-        quiet = now - max(j.get("last_ok") or 0, since)
+        quiet = now - max(j.get("last_ok") or 0, j.get("known") or 0, since)
         if quiet > s.max_late * 60:
             out[f"late:{s.name}"] = {
                 "level": "critical" if s.critical or quiet > 3 * s.max_late * 60 else "warning",
@@ -433,6 +453,8 @@ class Supervisor:
     def live(self, now: float) -> None:
         for s in services(self.role):
             j = self.jobs.setdefault(s.name, {"state": "idle", "fails": 0})
+            if s.at:
+                j.setdefault("known", now)
             running = self.follow(s.name, j, now)
             again = C.CONTROL / f"restart-{s.name}"
             if again.exists():
@@ -588,6 +610,7 @@ class Supervisor:
             if "database" not in out:
                 out.update(self.check_loader(now))
                 out.update(self.check_counters(now))
+                out.update(means_problem(now))
             out.update(self.check_atena(now))
             out.update(arso_route(now))
         else:
@@ -793,6 +816,22 @@ class Supervisor:
                 "peer": self.peer,
             },
         )
+
+
+def means_problem(now: float) -> dict[str, dict]:
+    """The means of late values stand still (``store/stale.py``). Work that is left for the next nights is none."""
+    r = C.read_json(C.JOBS / "means.json") or {}
+    if not r.get("changed") and not (r.get("left") and now - r["moved"] > MEANS_DAYS * 86400):
+        return {}
+    text = r["why"] if r.get("changed") else f"{r['left']} months wait: {r['why']}."
+    return {
+        "stale_means": {
+            "level": "warning",
+            "job": "stale_means",
+            "title": "The means of values that came late are not made",
+            "text": f"{text} The values themselves are stored; charts by hour and day lack them.",
+        }
+    }
 
 
 def arso_route(now: float) -> dict[str, dict]:

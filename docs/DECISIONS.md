@@ -3090,6 +3090,23 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 **Consequences.** Each operator reports its load in its own way (losses, own use, small solar plants). Changes within a country can be compared, levels between countries cannot. No request had been made when this was written: whether all four zones have all the years shows at the first run.
 
+## D-192: The means of values that come late are made at night (2026-12-23)
+
+**Context.** The views `obs_1h` and `obs_1d` refresh themselves for the last 3 and 30 days (migration 0008). A value of an older day that is loaded later is stored, but is in no mean, and nothing said so. All of 2023 of some 240 series of `arso_meteo` was missing from every chart by hour or day, as were `eea_aq` from 1996 to 2007, `sos112` from 2005 to 2007, `calendar` before 2008, four computed series of `arso_hydro` and some weeks of `erviss`. The archives still arrive, so it would have come back.
+
+**Decision.** A job `stale_means` (`store/stale.py`), every night at 01:30:
+
+- **What is stale is read from TimescaleDB's own list** of stretches written to since the last refresh. It names no series, so a refresh makes the means of all series of a month again. Months without raw values stay in that list for ever and are left out.
+- **The days the views refresh by themselves are left to them.**
+- **The newest month first, at most 75 minutes and 25 million means a night.** A month made again in the last 7 nights waits behind the others, save this month and the one before: the archive of ARSO writes to the same hundred months every day, and the oldest would never get their turn. On 23 December 1,745 months of a view were stale, nearly all since 1954. They are done over some nights.
+- **It gives way.** After three answers of the API in a row slower than 1 s the running refresh is cancelled and the night is over; the month stays in the list. It does not work beside the backup and the loader's nightly check.
+- **Thinned values keep their means.** If a source has lost more than a fifth of the values that its means were made of (and over 1,000), the month is left as it is. Nothing thins raw values today.
+- **A warning on Operations means that nothing gets done:** work is left and no month was finished for a week. Work that is left for the next nights is none, nor are months left as they are on purpose.
+- **The list is internal to TimescaleDB** (tried with 2.32.3). When an update moves it, the job ends cleanly, does nothing and warns at once.
+- **A job of the scheduler can have a fixed hour** (`Service.at`: "01:30", "Thu 03:10", "3 13:00"). A new one waits for it, where others start at once.
+
+**What it writes.** A mean takes about 160 bytes with its indexes, so a night writes 4 GB at most into the tables of the views, and about as much into the write-ahead log, which is not archived. Old rows are cleaned up by the database and their space is used again. The backup is a dump of the contents: rewritten means do not make it larger, only those that were missing do.
+
 ## D-197: Supply areas of drinking water get an approximate place, and it says how it was found (2026-12-23)
 
 **Context.** The owner asked where the samples of drinking water are on the map, and wants approximate places where there are no outlines. By D-186 the areas have none. No open outlines were found: the ministry has a layer of areas of public waterworks within IJSVO (125 municipalities sent one, 81 in proper form, by the operational programme for 2022 to 2027), without a public download, and those are not the supply areas of the monitoring. Our copy of the cadastre of public infrastructure holds no water supply.

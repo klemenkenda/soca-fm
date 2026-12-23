@@ -2292,6 +2292,8 @@
     "part": {
       "loader": "Loading new files",
       "loader_reconcile": "Daily check of the files",
+      "stale_means": "Averages of values that came late",
+      "late_values": "No old month waits too long",
       "lag": "Keeps up with new files",
       "obs_1h": "Hourly averages",
       "obs_1d": "Daily averages",
