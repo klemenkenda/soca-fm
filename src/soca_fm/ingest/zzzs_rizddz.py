@@ -52,7 +52,7 @@ SPEC = Connector(
     auth=AUTH,
     provenance=PROVENANCE,
     products=[Product("providers", mode="backfill", chunked=False)],
-    # not in the scheduler's download queue: fetched by hand, when the register is wanted anew
+    # not in the scheduler's download queue: ``infra again health`` fetches and imports it (D-194)
     aliases=[Alias("--layers", to="only")],
 )
 

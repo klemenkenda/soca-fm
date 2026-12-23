@@ -7,8 +7,15 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-23: Water quality of rivers 1995 to 2021, D-182 (code)
 
 - New source `river_quality`: nitrate, ammonium, nitrogen, phosphorus, BOD5, organic carbon and suspended solids at 24 river stations, 162 series. History only; public, CC BY 4.0. The page of a station says "last sample" with its day and age.
-- Pages: the newest value of a source of single samples (drinking water, rivers) is "last sample ...", its chart opens on all years, and an age of two years or more is told in years, everywhere.
+- Pages: the newest value of a source of single samples (drinking water, rivers) is "last sample ...", its chart opens on all years, and an age of two years or more is told in years, everywhere. On the general map a place with nothing but samples is a hollow circle, with the age of the last one in its tip, in the list and in the side panel.
 - To deploy: pull, `jobs restart api`, the web. The download queue has a new command, `river_quality archive`: 8 requests 10 seconds apart, at most 120 MB read, 4 MB kept. The loader and the registry do the rest. No migration; the way back of 0031 now covers this source too.
+
+## 2026-12-23: The registers of hospitals, stations and plants are read again by themselves, D-194 (code)
+
+- New jobs at 04:30: `register_health` (13th of each month), `register_stations` (15th), `register_plants` (17th, every three months). Each fetches its file, imports it when it is new, and computes the supply areas, single roads, hazards and exposure again. `python -m soca_fm.infra again health` does the same by hand.
+- A file is refused also when it lacks more than a tenth of one kind (at least six), as hospitals. Until now only the sum counted, and a health register without any hospital would have passed.
+- A job of several months with a fixed day keeps its period; before, one of three months would have run every two.
+- To deploy: pull; `uv pip install --python .venv\Scripts\python.exe "osmium==4.4.0"` (sentinel does not have it; needed by `register_plants` alone); restart the supervisor; `jobs restart api`; web build. No migration. Nothing starts at once: the first run is on 13 January 2027.
 
 ## 2026-12-23: Values below detection are told and drawn as such, D-199, the reader's part (code)
 

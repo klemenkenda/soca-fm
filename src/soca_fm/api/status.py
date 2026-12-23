@@ -30,6 +30,7 @@ COMPONENTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "loader": ("store", ("loader",)),
     "files": ("store", ("loader_reconcile",)),
     "registry": ("store", ("registry",)),
+    "places": ("store", ("register_health", "register_stations", "register_plants")),
     "database": ("store", ()),
     "averages": ("store", ("stale_means",)),
     "compression": ("store", ()),

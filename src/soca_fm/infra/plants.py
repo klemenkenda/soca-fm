@@ -46,7 +46,7 @@ from typing import Any
 import psycopg
 from psycopg.types.json import Jsonb
 
-from soca_fm.store.existing import day_of, existing, settle
+from soca_fm.store.existing import day_of, existing, refuse_partial, settle
 
 from . import utilities
 
@@ -57,7 +57,6 @@ SCHEME = "places"  # code: the name in places.csv
 SCHEME_OSM = "osm_power"  # code: the id of every object the plant consists of
 REGISTER = "osm:power"
 LARGE = 10  # MW
-LOST = 0.1
 SRID = 3794
 KINDS = {
     "solar": "Sončna elektrarna",
@@ -313,12 +312,11 @@ def load(conn: Conn, path: Path, again: bool = False) -> dict[str, Any]:
             [SCHEME_OSM],
         ).fetchall()
     )
-    there = {
-        i
-        for (i,) in conn.execute(
-            f"SELECT e.entity_id FROM entity e WHERE e.entity_id = ANY(%s) AND {existing('e')}", [list(names)]
-        )
-    }
+    there = dict(
+        conn.execute(
+            f"SELECT e.entity_id, e.type FROM entity e WHERE e.entity_id = ANY(%s) AND {existing('e')}", [list(names)]
+        ).fetchall()
+    )
     plants, seen = [], set()
     for grp, code, what, members, given, power, whole, lon, lat, parent, settlement, around in conn.execute(
         _PLANTS, {"around": AROUND}
@@ -333,8 +331,7 @@ def load(conn: Conn, path: Path, again: bool = False) -> dict[str, Any]:
         mw = power if whole or len(members) == 1 else None
         plants.append((code, what, members, base, name is not None, mw, lon, lat, parent, eid))
     lost = set(names) - seen
-    if len(lost & there) > max(5, LOST * len(there)):
-        raise ValueError(f"{path.name} lacks {len(lost & there)} of the {len(there)} places held: not imported")
+    refuse_partial(path.name, ((etype, i in lost) for i, etype in there.items()))
     drawn = {codes[c] for (c,) in conn.execute("SELECT code FROM _pl") if c in codes}
     counts.update(
         settle(conn, log, day_of(path.name), {i for i in seen if i is not None}, lost, doubles=lost & drawn, twice=True)

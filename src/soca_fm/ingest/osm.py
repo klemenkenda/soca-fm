@@ -73,7 +73,7 @@ SPEC = Connector(
     auth=AUTH,
     provenance=PROVENANCE,
     products=[Product("pois", mode="backfill", chunked=False), Product("power", mode="backfill", chunked=False)],
-    # not in the scheduler's download queue: fetched by hand, when the places are wanted anew
+    # not in the scheduler's download queue: ``infra again stations`` and ``again plants`` fetch and import (D-194)
     aliases=[Alias("--layers", to="only")],
 )
 
