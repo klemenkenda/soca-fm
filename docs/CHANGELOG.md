@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The power of the large power plants, D-166 (code)
+
+- 26 of the 32 large plants show their power instead of 10: 14 from OpenStreetMap, Krško (696 MW) and Šoštanj (844 MW) from ENTSO-E. The page and the popup name the source; API: `power_source`.
+- Outages of Krško are called "NE Krško unit" and no longer "Slovenian half": the figures are of the whole plant.
+- The map pages are no longer 4 pixels wider than a phone.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.infra plants --again`, `python -m soca_fm.events backfill --kind outages --again`, web build. No migration.
+
 ## 2026-12-23: Eurostat's datasets are asked for once a week (code)
 
 - New job `eurostat_refresh`, D-162: every seven days one request for the table of contents, then only the datasets updated since our copy, each whole. On 23 December five of our 15 were: electricity and gas supply, construction, retail trade, unemployment.

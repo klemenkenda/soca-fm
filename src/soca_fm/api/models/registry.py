@@ -188,7 +188,7 @@ class Entity(Model):
     plant_kind: PlantKind | None = Field(
         None, description="Of a power plant: what makes the electricity; `other` also when it is not known."
     )
-    power_mw: float | None = Field(None, description="Of a power plant: its power, where the register has it.")
+    power_mw: float | None = Field(None, description="Of a power plant: its power, where a source we hold has it.")
 
 
 class PlantKindCount(Model):
@@ -396,6 +396,7 @@ class EntityDetail(Entity):
     valid_from: dt.date | None = None
     valid_to: dt.date | None = None
     access_class: AccessClass
+    power_source: str | None = Field(None, description="Whose number `power_mw` is.", examples=["OpenStreetMap"])
     attrs: dict[str, Any] = {}
     geometry: dict[str, Any] | None = Field(None, description="GeoJSON geometry.")
     xrefs: list[Xref] = Field([], description="The entity under its providers' identifiers.")

@@ -159,7 +159,10 @@ export function EntityPage() {
                 {data.power_mw != null && (
                   <>
                     <dt>{t('entityMap.fact.power')}</dt>
-                    <dd>{t('entityMap.megawatts', { n: formatNumber(data.power_mw, lang, 3) })}</dd>
+                    <dd>
+                      {t('entityMap.megawatts', { n: formatNumber(data.power_mw, lang, 3) })}
+                      {data.power_source && ` (${data.power_source})`}
+                    </dd>
                   </>
                 )}
                 {data.lat != null && data.lon != null && (

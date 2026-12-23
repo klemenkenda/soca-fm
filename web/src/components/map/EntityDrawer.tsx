@@ -34,7 +34,11 @@ function Facts({ data }: { data: Detail }) {
   if (register.dry === true) add('kind', t('entityMap.kind.dry'));
   add('address', register.address);
   add('operator', register.operators ?? attrs.operator ?? attrs.franchise);
-  add('power', register.power_mw, ' MW', 3);
+  if (data.power_mw != null) {
+    const power = t('entityMap.megawatts', { n: formatNumber(data.power_mw, lang, 3) });
+    const whose = data.power_source === register.publisher ? null : data.power_source; // named below
+    add('power', whose ? `${power} (${whose})` : power);
+  }
   add('voltage', register.voltage_kv, ' kV', 0);
   add('length', register.length_km ?? attrs.length_km, ' km');
   add('area', register.area_km2, ' km²');
