@@ -618,6 +618,62 @@ def test_sync_twice_changes_no_row(db, synced):
     assert snapshot(db) == before
 
 
+def test_the_register_of_sales_names_no_municipality_and_its_metadata_is_found(db, synced, tmp_path):
+    """Written by the connector, stored by the registry, read by the API: the names came out in capitals, and the date of
+    the database and the first year of a younger municipality were looked for where they are not (23 Dec 2026)."""
+    from soca_fm import market
+    from soca_fm.auth.access import Access
+    from soca_fm.ingest import gurs_etn
+    from soca_fm.ingest.meta import to_records
+
+    raw = tmp_path / "raw"
+    names = {"nova_vas": "NOVA VAS-POLJE", "mirna": "MIRNA"}
+    keys = [f"gurs_etn:{p}:{k}_sales_12m" for p in ("SI", *names) for k in ("flat", "house")]
+    (raw / "gurs_etn").mkdir(parents=True)
+    lines = to_records("gurs_etn", gurs_etn._meta(keys, names, {"mirna": 2012}, "2026-11-21"))
+    (raw / "gurs_etn" / "series.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+    called = {"nova_vas": "Nova vas - Polje", "mirna": "Mirna"}
+
+    def shown():
+        return dict(
+            rows(
+                db,
+                "SELECT x.code, e.name FROM entity e JOIN entity_xref x USING (entity_id) WHERE x.scheme = 'obcina' AND x.code = ANY(%s)",
+                [list(names)],
+            )
+        )
+
+    registry.sync(raw, conn=db)
+    assert shown() == names  # nobody else names them yet
+    (raw / "sos112").mkdir()
+    units = [
+        {
+            "series_id": f"spin:obcina:{p}:incidents",
+            "variable": "incidents",
+            "region": f"obcina:{p}",
+            "region_name": f"{n} (municipality)",
+        }
+        for p, n in called.items()
+    ]
+    (raw / "sos112" / "series.jsonl").write_text("".join(json.dumps(x) + "\n" for x in units), encoding="utf-8")
+    registry.sync(raw, conn=db)
+    assert shown() == called  # the names in capitals go away by themselves
+    registry.sync(raw, conn=db, only=["gurs_etn"])
+    registry.sync(raw, conn=db, force=True)
+    assert shown() == called
+
+    for key, values in {"SI": [3000, 4000], "mirna": [0, 6], "nova_vas": [7, 0]}.items():
+        for k in ("flat", "house"):
+            for year, v in zip((2011, 2012), values, strict=True):
+                db.execute(
+                    "INSERT INTO obs (series_id, ts, value) SELECT series_id, make_timestamptz(%s, 12, 1, 0, 0, 0, 'UTC'), %s FROM series WHERE key = %s",
+                    [year, v, f"gurs_etn:{key}:{k}_sales_12m"],
+                )
+    got, _ = market.years(db, Access())
+    assert (got["years"], got["database"]) == ([2011, 2012], "2026-11-21")
+    assert {p["name"]: p["flat_sales"] for p in got["places"]} == {"Mirna": [None, 6], "Nova vas - Polje": [7, 0]}
+
+
 def test_a_source_that_has_only_events_can_be_synced_by_name(db, synced):
     done = registry.sync(RAW, only=["power_cuts"], conn=db)
     assert done["series"] == {} and done["read"] == {}

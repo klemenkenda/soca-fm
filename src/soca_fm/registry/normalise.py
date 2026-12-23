@@ -320,7 +320,7 @@ class Place:
     access_class: str = "public"
     attrs: tuple[tuple[str, Any], ...] = ()
     # The provider gives no name, only a code. ``name`` is then made of words and the code, and a thing with a
-    # position is called after the settlement it stands in (``entities.apply``).
+    # position is called after the settlement it stands in (``entities.apply``). Also a name that gives way to any other.
     nameless: bool = False
 
     @property
@@ -668,8 +668,9 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         return country("SI"), problem
     if source == "gurs_etn":
         r = str(m.get("region") or "")
-        if r.startswith("obcina:"):
-            return Place("municipality", "obcina", r.split(":", 1)[1], m.get("region_name") or r), problem
+        if r.startswith("obcina:"):  # the register writes names in capitals: any other source's name is better
+            name = m.get("region_name") or r
+            return Place("municipality", "obcina", r.split(":", 1)[1], name, nameless=True), problem
         return country("SI"), problem
     if source == "sistat":
         return None, problem  # table cells: a place is one of the dimensions, not the series' own
