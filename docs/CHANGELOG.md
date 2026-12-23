@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The ARSO weather archive in a fifth of the requests, daily and monthly first (code)
+
+- ARSO's station list depends on the period asked for. A station is now asked only for the periods of five years in which it is listed: 17 small requests for the lists, kept for a year (that of the running period for 30 days). Years outside them get no mark, so they are asked when ARSO lists the station later.
+- A request may name two stations. The server answers for the first two and leaves out any others without an error. Daily: precipitation stations in pairs, five years each; monthly: pairs with all their years. A station missing from a joint answer is asked alone before a year is marked as empty.
+- The list of the whole time does not name every station: six main stations with years since 2015, Celje - Medlog among them, are only in the lists by period. They were never asked for and are now.
+- Daily and monthly of all stations: about 4,400 requests in place of 23,600. In the download queue they come before the half-hourly archive.
+- Since the night these two are fetched on another PC, at the same pace, and brought to sentinel in packages.
+- To deploy: pull. No migration. The lists of the packages (`_cache/arso_meteo_listed_*.json`) go along, or sentinel asks for them once. The supervisor takes the new order when it starts again; the half-hourly run that is going is not touched.
+
 ## 2026-12-24: Why data are missing, D-204 (code)
 
 - Each night the gaps of the last 14 days are looked up in the files we received, and the runs of our own download are read from the journal of the jobs. The page Missing data tells the reason of a day on mouse over: in our files but not in the database, our download did not run or failed, or the provider did not give the values. What cannot be proved is "not known".

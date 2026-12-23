@@ -523,3 +523,23 @@ def test_meteo_monthly_has_all_years_of_two_stations_in_a_request(webmet):
     assert len(webmet.asked) == 3 and max(len(i.split(",")) for i, _, _ in webmet.asked) == 2   # 3 for five, 14 alone
     assert webmet.years("monthly_11") == list(range(1992, 2003)) and webmet.years("monthly_21") == list(range(1995, 2005))
     assert webmet.years("monthly_14", "_empty") == list(range(1990, 1995))
+
+
+def test_meteo_years_of_a_station_that_is_listed_later_are_asked_then(webmet, monkeypatch):
+    """No mark is left for years in which a station was not listed; nothing we have is asked again."""
+    from soca_fm.ingest import arso_meteo as am
+    import datetime as dt
+    webmet.there = {"11": (1, 2000, 2004, range(1995, 2005)), "12": (1, 1995, 2004, range(1995, 2005))}
+    webmet.run("daily")
+    assert webmet.years("daily_11", "_empty") == webmet.years("daily_11", "_empty_open") == []
+    webmet.there["11"] = (1, 1995, 2004, range(1995, 2005))
+    assert webmet.run("daily") == [] and webmet.asked == []               # the lists are kept for a while
+    monkeypatch.setattr(am, "LIST_AGE", {True: dt.timedelta(-1), False: dt.timedelta(-1)})
+    webmet.run("daily")
+    assert webmet.asked == [("11", 1995, 1999)] and webmet.years("daily_11") == list(range(1995, 2005))
+
+
+def test_meteo_the_short_archives_come_first():
+    from soca_fm.ingest import arso_meteo as am
+    kinds = [d.args.split()[1] for d in am.SPEC.downloads]
+    assert kinds == sorted(kinds, key="halfhourly".__eq__) and kinds.count("halfhourly") == 2
