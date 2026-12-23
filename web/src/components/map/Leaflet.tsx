@@ -46,6 +46,8 @@ export interface Dot {
   colour: string;
   /** lines of the hover, the first in bold; plain text, never HTML */
   tip: string[];
+  /** samples of the past and nothing of now: drawn hollow */
+  hollow?: boolean;
 }
 
 /** A direction of a road counter, coloured by how its traffic moves. */
@@ -417,10 +419,10 @@ export function LeafletMap({
       if (d.id === selected) continue;
       const marker = L.circleMarker([d.lat, d.lon], {
         radius: dotRadius(map.current?.getZoom()),
-        color: ring,
-        weight: 1.2,
-        fillColor: resolve(d.colour, box.current),
-        fillOpacity: 1,
+        color: d.hollow ? resolve(d.colour, box.current) : ring,
+        weight: d.hollow ? 1.6 : 1.2,
+        fillColor: d.hollow ? ring : resolve(d.colour, box.current),
+        fillOpacity: d.hollow ? 0.6 : 1,
       })
         .bindTooltip(tipOf(d.tip), { direction: 'top', offset: [0, -6], className: css.leafTip })
         .on('click', () => pick.current(d.id))

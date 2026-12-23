@@ -10,6 +10,7 @@ import { OfficialWarningsAt } from '../components/alerts/OfficialWarnings';
 import { SourceNote } from '../components/Attribution';
 import { Download } from '../components/Download';
 import { impossible } from '../components/possible';
+import { riverName, sampled } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { SeriesForecast } from '../components/SeriesForecast';
 import { Answer } from '../components/states';
@@ -39,7 +40,7 @@ export function SeriesPage() {
         {(data) => {
           const code = data.quantity ?? data.variable ?? '';
           const quantity = quantities.data?.get(code)?.name ?? plainCode(code);
-          const name = seriesLabel(data, quantity);
+          const name = riverName(t, data) || seriesLabel(data, quantity);
           const lead = [data.place && placeName(data.place, t), name === quantity ? null : quantity].filter(Boolean).join(' · ');
           const wrong = impossible(data.latest?.value, data.unit, quantities.data?.get(code));
           return (
@@ -57,6 +58,7 @@ export function SeriesPage() {
                     unit={formatUnit(data.unit)}
                     time={data.latest?.ts}
                     timeLabel={data.time_label}
+                    sample={sampled(data)}
                     maxDigits={3}
                   />
                   {me.data?.may_download && (
@@ -109,7 +111,7 @@ export function SeriesPage() {
                   </dd>
                   <dt>{t('series.statistic')}</dt>
                   <dd>
-                    {t(`statistic.${data.statistic}`, {
+                    {t(`statistic.${sampled(data) && data.statistic === 'instant' ? 'sample' : data.statistic}`, {
                       defaultValue: plainCode(data.statistic),
                     })}
                     {data.period_s ? `, ${formatPeriod(data.period_s)}` : ''}

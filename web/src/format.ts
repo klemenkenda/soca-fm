@@ -76,6 +76,7 @@ export function formatAge(seconds: number, lang: string): string {
   if (size < 90) return format.format(-Math.round(seconds), 'second');
   if (size < 90 * 60) return format.format(-Math.round(seconds / 60), 'minute');
   if (size < 36 * 3600) return format.format(-Math.round(seconds / 3600), 'hour');
+  if (size >= 2 * 365.25 * 86400) return format.format(-Math.floor(seconds / 86400 / 365.25), 'year'); // not "1,892 days"
   return format.format(-Math.round(seconds / 86400), 'day');
 }
 

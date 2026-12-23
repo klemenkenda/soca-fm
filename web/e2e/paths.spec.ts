@@ -1712,6 +1712,28 @@ test('an impossible value is no alert on the map, and a notice says at how many 
   await expect(page.locator('.leaflet-alerts-pane [class*="alertMark"]')).toHaveCount(2); // the river, and what is expected
 });
 
+test('a place with samples of the past does not look like a station of now', async ({ page }) => {
+  const table = answers();
+  const site = (entity_id: number, name: string, source: string, last_ts: string) => ({
+    entity_id, name, type: 'monitoring_station', lat: 46.2, lon: entity_id - 67,
+    n_series: 7, last_ts, groups: [{ kind: 'measured', source, n: 7 }],
+  }); // prettier-ignore
+  table['GET /api/v1/map/sites'] = {
+    body: {
+      sites: [site(81, 'Old river', 'river_quality', '2021-10-18T22:00:00Z'), site(82, 'Gauge', 'arso_hydro', '2026-12-21T06:00:00Z')],
+      unplaced: [],
+    },
+  };
+  await serveApi(page, table);
+  await page.route(/tile\.openstreetmap\.org/, (route) => route.abort());
+  await page.goto('/map');
+  await expect(page.getByText('Hollow circle: single samples of the past')).toBeVisible();
+  await page.locator('.leaflet-container').first().screenshot({ path: 'test-results/map-samples.png' }); // the dots are on a canvas
+  await page.locator('summary', { hasText: 'list' }).first().click();
+  await expect(page.getByRole('button', { name: /Old river, last sample \d+ years ago/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Gauge/ })).not.toContainText('sample');
+});
+
 for (const colorScheme of ['light', 'dark'] as const)
   test(`the most important roads: every number on the map has its row, ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });

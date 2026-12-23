@@ -10,6 +10,19 @@ export type Remark = NonNullable<Schemas['Latest']['remark']>;
 export const told = (t: TFunction, value: string, remark: string | null | undefined): string =>
   remark ? t([`remark.${remark}`, 'remark.not_exact'], { value }) : value;
 
+/** A series of single samples, taken now and then: its newest value is "the last sample", not how it is now.
+ * Of drinking water these are the highest values of a day; its yearly counts are not samples. */
+export const sampled = (series: { source: string; statistic: string }): boolean =>
+  series.source === 'river_quality' || (series.source === 'drinking_water' && series.statistic === 'max');
+
+/** A place with nothing but such samples: on a map it must not look like a station of now. */
+export const samplesOnly = (groups: { source: string }[]): boolean =>
+  groups.length > 0 && groups.every((g) => g.source === 'river_quality' || g.source === 'drinking_water');
+
+/** The registry has the names of series in English only; those of the rivers say in which form a substance is given. */
+export const riverName = (t: TFunction, series: { source: string; variable?: string | null }): string =>
+  series.source === 'river_quality' ? t(`riverQuality.${series.variable}`, { defaultValue: '' }) : '';
+
 type Columns = Pick<Schemas['SeriesData'], 'value' | 'remarks'>;
 
 export interface Limits {
