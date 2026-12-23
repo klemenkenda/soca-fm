@@ -66,7 +66,7 @@ export const GROUPS: { id: string; colour: string; types: string[] }[] = [
   {
     id: 'areas',
     colour: 'var(--cat-6)',
-    types: ['settlement', 'municipality', 'admin_unit', 'statistical_region', 'country', 'bidding_zone'],
+    types: ['settlement', 'municipality', 'admin_unit', 'statistical_region', 'drinking_water_area', 'country', 'bidding_zone'],
   },
   {
     id: 'measuring',

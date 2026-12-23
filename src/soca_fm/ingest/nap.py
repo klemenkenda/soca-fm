@@ -480,6 +480,56 @@ def parse(key: str, payload: bytes, fetched: pd.Timestamp, meta: dict) -> pd.Dat
     return df
 
 
+# --------------------------------------------------------------------------- a clock that is marked wrongly
+# DRSI's second road weather feed writes Slovenian local time and marks it as UTC ("16:36:07Z" at 15:47 UTC on
+# 2026-12-23, below a right publicationTime): one hour too late in winter, two in summer.
+LOCAL_AS_UTC = {"weather_drsi2"}
+AHEAD = dt.timedelta(minutes=5)  # new times so far after our request cannot be UTC
+BACK = dt.timedelta(minutes=30)  # new times so far before the last ones: the clock was set, not the feed late
+
+
+def right_times(df: pd.DataFrame, fetched: pd.Timestamp, clock: dict) -> pd.DataFrame:
+    """The frame of a poll with its times in UTC, for a feed of ``LOCAL_AS_UTC``.
+
+    ``clock`` is what the polls before found, and is kept in the state of the poller:
+
+    * ``known``: the times of the last poll and what they were read as. A time that is still there keeps its
+      reading, so a feed or a station that stands still stores nothing a second time, an hour later;
+    * ``local``: are new times local? Yes at first and whenever they lie after our request. No, when those of
+      most stations step back without lying ahead: the provider has repaired the mark. Anything else, a feed
+      that comes late for one, says nothing, and the last decision holds;
+    * ``newest``: the typical newest time of the last poll with new ones, as written.
+
+    A repair during an interruption longer than the shift shows no step back and is not seen: then take the
+    feed out of ``LOCAL_AS_UTC``."""
+    if df.empty:
+        return df
+    raw, station = df["timestamp"], df["series_id"].str.split(":").str[2]
+    key = station + " " + raw.dt.strftime("%Y-%m-%dT%H:%M:%S.%f")
+    known = clock.get("known", {})
+    seen = key.isin(list(known))
+    new = ~seen & (raw != fetched)  # a value without a time of its own has ours, which is right
+    local = clock.get("local", True)
+    if station[new].nunique() * 2 >= station.nunique():  # one station with an odd time decides nothing
+        newest = raw[new].groupby(station[new]).max().median()
+        before = pd.Timestamp(clock["newest"]) if "newest" in clock else None
+        if newest > fetched + AHEAD:
+            local = True
+        elif before is not None and newest < before - BACK:
+            local = False
+        if local != clock.get("local", True):
+            log.warning("[%s] the times of a feed are now read as %s", NAME, "local time" if local else "UTC")
+        clock["newest"] = newest.isoformat()
+    clock["local"] = local
+    out = raw.copy()
+    if local and new.any():
+        out[new] = timeutil.local_to_utc_near(raw[new].dt.tz_localize(None), fetched)
+    if seen.any():
+        out[seen] = pd.to_datetime(key[seen].map(known), utc=True, format="ISO8601")
+    clock["known"] = {k: t.isoformat() for k, t, ok in zip(key, out, seen | new, strict=True) if ok}
+    return df.assign(timestamp=out)
+
+
 # --------------------------------------------------------------------------- the poller
 EVERY = dt.timedelta(minutes=15)
 # datasets whose values carry the time of our request (counts at poll time), not a time of their own
@@ -525,6 +575,7 @@ class Nap(Poller):
         self.written: dict[str, str | None] = {}  # series described by this process: the name they got
         self.names: dict[str, dict[str, str]] = {}  # feed: {number or position: name}
         self.names_due: dict[str, float] = {}
+        self.clocks: dict[str, dict] = {}  # feed: its part of the poller's state, for ``right_times``
 
     def fetch(self, feed: str) -> bytes:
         return self._get(DATASETS[feed][0])
@@ -542,7 +593,15 @@ class Nap(Poller):
 
     def parse(self, feed: str, payload: bytes, fetched_at: pd.Timestamp):
         meta: dict[str, dict] = {}
-        return parse(feed, payload, fetched_at, meta), list(meta.values())
+        df = parse(feed, payload, fetched_at, meta)
+        if feed in LOCAL_AS_UTC:
+            df = right_times(df, fetched_at, self.clocks.setdefault(feed, {}))
+        return df, list(meta.values())
+
+    def poll_feed(self, feed: str, state: dict) -> int:
+        if feed in LOCAL_AS_UTC:
+            self.clocks[feed] = state["feeds"].setdefault(feed, {}).setdefault("clock", {})
+        return super().poll_feed(feed, state)
 
     def extra_provenance(self, feed: str) -> dict:
         return {"nap_code": DATASETS[feed][0]}

@@ -49,7 +49,7 @@ def _item(row: dict[str, Any], access: Access, lang: str) -> dict[str, Any]:
     }
 
 
-def _card(row: dict[str, Any], access: Access, lang: str) -> dict[str, Any]:
+def _card(row: dict[str, Any], measured: dict[int, str], access: Access, lang: str) -> dict[str, Any]:
     """What the page of dashboards shows of one, so that it need not ask for each document."""
     spec = row.pop("spec")
     first, second = ("about_sl", "about_en") if lang == "sl" else ("about_en", "about_sl")
@@ -58,8 +58,18 @@ def _card(row: dict[str, Any], access: Access, lang: str) -> dict[str, Any]:
         **_item(row, access, lang),
         "about": spec.get(first) or spec.get(second),
         "draft": bool(spec.get("draft")),
-        "tiles": [{"type": spec["widgets"][p["id"]]["type"], **{k: p[k] for k in "xywh"}} for p in places],
+        "quantities": _quantities(spec, [spec["widgets"][p["id"]] for p in places], measured),
     }
+
+
+def _quantities(spec: dict[str, Any], widgets: list[dict[str, Any]], measured: dict[int, str]) -> list[str]:
+    """What the widgets show, one entry for each that names a quantity or a series the reader may see."""
+    chosen = (spec.get("filters") or {}).get("quantity")
+    codes = [
+        chosen if (code := w.get("quantity")) == "$quantity" else code or measured.get(w.get("series") or 0)
+        for w in widgets
+    ]
+    return [c for c in codes if c]
 
 
 def _send(payload: Any) -> Response:
@@ -70,7 +80,10 @@ def _send(payload: Any) -> Response:
 @router.get("/dashboards", response_model=models.DashboardList, summary="The dashboards the caller may see")
 def dashboards(db: Database, access: Caller, lang: Lang) -> Response:
     """Without their documents: names for a menu, and what a card says of each."""
-    items = [_card(r, access, lang) for r in queries.dashboards(db.conn, access)]
+    rows = queries.dashboards(db.conn, access)
+    series = {w["series"] for r in rows for w in r["spec"]["widgets"].values() if w.get("series")}
+    measured = queries.quantities(db.conn, access, sorted(series))
+    items = [_card(r, measured, access, lang) for r in rows]
     # one that is not for everybody has to be a class the maker sees, else it could not be saved
     may_create = access.has_role("admin") or access.may_see("restricted")
     return _send({"items": items, "may_create": may_create and _may_edit(access, "restricted")})

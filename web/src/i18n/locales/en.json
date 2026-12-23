@@ -25,6 +25,22 @@
     "toLight": "Light theme",
     "toDark": "Dark theme"
   },
+  "news": {
+    "title": "News",
+    "titleNew_one": "News, {{count}} new",
+    "titleNew_other": "News, {{count}} new",
+    "none": "There is no news yet.",
+    "failed": "The news cannot be loaded now.",
+    "isNew": "new",
+    "older": "Older news",
+    "close": "Close the news",
+    "kind": {
+      "dashboard": "Dashboard",
+      "source": "New source of data",
+      "fix": "Fix",
+      "feature": "New feature or improvement"
+    }
+  },
   "user": {
     "login": "Log in",
     "logout": "Log out",
@@ -88,6 +104,13 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "networkCharge": {
+    "view": {
+      "clock": "The clock of the network charge",
+      "household": "What a home pays",
+      "claims": "What holds and what does not"
+    }
+  },
   "sunPrice": {
     "view": {
       "day": "One day: sun, rivers and price",
@@ -100,6 +123,13 @@
     "view": {
       "day": "One day of electricity",
       "archive": "2015 to 2016: measured flows on lines"
+    }
+  },
+  "basin": {
+    "view": {
+      "scene": "A winter over the basin",
+      "why": "Why is there more dust?",
+      "days": "Winter by winter"
     }
   },
   "burja": {
@@ -442,6 +472,8 @@
     "ended": "NIB has sent no values since {{day}}."
   },
   "sourceNote": {
+    "drinking_water": "Each value is from a sample taken on that day in the past. It does not tell whether the water is safe today: ask your water supplier. Where a substance was too little to measure, the value is the smallest amount the laboratory could detect, so steps in a curve are often a change of the method and not of the water. Of several samples of one day the highest value is kept.",
+    "pis_permits": "Permits are counted by the day they became final, without changes, extensions and legalisations. The days to a permit are the median from application to finality, from at least 5 permits; permits still waited for are not in it. The latest two months can still change. Municipalities have yearly numbers only, and none for 1 to 4 permits.",
     "firms": "Hot places that satellites see as they pass, a few times a day, two to three hours late. A hot spot is not a report of a fire: factories, burning in the open and the sun on roofs give the same sign, and nothing is seen below clouds. Three of four points since 2012 are at Anhovo and Jesenice; these and places of frequent reflections are among the known sources of heat. Between the end of the last yearly archive and the start of our downloads the data are incomplete.",
     "erviss": "Weekly figures of Slovenia's network of sentinel practices, collected by ECDC. They come from a small sample and are not all the sick or all the tests in the country. In summer few samples are tested, so the share of positive ones jumps. ECDC corrects recent weeks. The date of a value is the Monday of its week.",
     "radioaktivnost": "Until 2 September 2018 the source stamped its readings one hour late: shown for precipitation from 2006 on, very likely for the dose rate too. The values are kept as published. The older instruments also gave a new dose rate only every 60 to 90 minutes, until 2022 to 2024 depending on the station, so its rises after rain show up to about an hour late.",
@@ -520,6 +552,18 @@
     "legend": "Fields by colour"
   },
   "source": {
+    "without": {
+      "events": "This source gives events, not series. They are shown on the maps or among the alerts.",
+      "register": "This source is a register or a map with the state on a certain day, so it has no series. Objects, areas and the basis of calculations come from it.",
+      "files": "The forecasts of this source are kept as files, for comparison with other forecasts. They are not drawn on the pages.",
+      "unknown": "This source has no series that could be shown."
+    },
+    "withoutShort": {
+      "events": "events",
+      "register": "register or map",
+      "files": "files",
+      "unknown": "no series"
+    },
     "title": "Source",
     "domain": "Field",
     "coverage": "From – to",
@@ -688,6 +732,7 @@
     "seismic": "Earthquakes",
     "public safety": "Safety",
     "public health": "Health",
+    "drinking water": "Drinking water",
     "street lighting": "Street lighting",
     "calendar": "Calendar",
     "other": "Other"
@@ -840,6 +885,64 @@
     "pieces": "Where a line breaks off, the state cadastre does not have all of it.",
     "lineOf": "Power line, {{kv}} kV"
   },
+  "waterAreas": {
+    "title": "Drinking water samples by supply area",
+    "about": "National monitoring of drinking water. A mark is the approximate position of an area: it does not show a tap, a source of water or the edge of the area. Samples above the limit are counted since {{year}}.",
+    "key": "What the marks mean",
+    "approximate": "approximate position",
+    "short": {
+      "middle": "middle of the settlements served, shown by a source",
+      "settlementBySource": "settlement, shown by a source",
+      "settlementByName": "settlement by name, not checked",
+      "municipalityBySource": "only the municipality, shown by a source",
+      "municipalityByName": "only the municipality by name, not checked",
+      "none": "without a position"
+    },
+    "numbered": "several areas at one place",
+    "tested": "How reliable a position by name is: of 30 drawn at random, 19 could be checked and 18 were right. The other 11 could not be decided.",
+    "read": "read {{day}}",
+    "without": "Areas without a position",
+    "placed": "Areas on the map",
+    "search": "Find an area or a municipality",
+    "noneFound": "No area has such a name.",
+    "several_one": "{{place}}: {{count}} supply area",
+    "several_other": "{{place}}: {{count}} supply areas",
+    "choose_one": "There is {{count}} area here. The position is approximate.",
+    "choose_other": "There are {{count}} areas here. The position is approximate, choose one.",
+    "back": "All areas here ({{n}})",
+    "open": "Open the page of the area with all values",
+    "past": "A sample is of the past and does not say whether the water is safe today. Ask your water supplier.",
+    "last": "Last sample",
+    "users": "Users",
+    "usersShort": "users: {{n}}",
+    "position": "Position",
+    "source": "Source",
+    "how": {
+      "middle": "Approximate: the middle of the settlements the area serves, as a source shows.",
+      "name": "Approximate: the settlement {{place}}, only because the name is the same. Not checked.",
+      "settlementBySource": "Approximate: the settlement {{place}}, as a source shows.",
+      "settlementByName": "Approximate: the settlement {{place}}. Not checked.",
+      "municipalityBySource": "Only the municipality is known, {{municipality}}, as a source shows. The mark stands somewhere in it.",
+      "municipalityByName": "Only the municipality, {{municipality}}, because of the names of settlements in it. Not checked. The mark stands somewhere in it.",
+      "none": "Not known."
+    },
+    "of": "{{above}} of {{days}}",
+    "countsNote": "For example, \"0 of 5\" means that samples were taken on 5 days and on none of them was one above the limit.",
+    "failed": "The data on drinking water cannot be loaded just now.",
+    "measured": "Measurements",
+    "what": "Substance",
+    "lastValue": "Last value",
+    "above": "Days above the limit since {{year}}",
+    "noLimit": "no limit",
+    "noDays": "no samples",
+    "flag": {
+      "below_detection": "below detection ({{value}})",
+      "not_exact": "{{value}}, not exact: may be fewer or more"
+    },
+    "detectionNote": "Below detection: there was less of the substance than the laboratory can detect. That smallest amount is in brackets.",
+    "show": "Show on the map",
+    "elsewhere": "Drinking water is on the <1>map of objects</1>."
+  },
   "entityMap": {
     "plants": "Power plants",
     "megawatts": "{{n}} MW",
@@ -978,6 +1081,7 @@
     "grid_point": "model point",
     "land_patch": "land-use patch",
     "admin_unit": "administrative unit",
+    "drinking_water_area": "drinking water supply area",
     "statistical_region": "statistical region",
     "country": "country",
     "bidding_zone": "bidding zone",
@@ -1606,6 +1710,8 @@
       "copernicus_cds": "Reanalysis and floods (Copernicus)",
       "ecmwf_opendata": "Weather forecast (ECMWF)",
       "gurs_etn": "Property sales (GURS)",
+      "pis_permits": "Building permits (PIS)",
+      "drinking_water": "Drinking water (monitoring)",
       "lpt_parking": "Car parks of Ljubljana (LPT)",
       "erviss": "Flu and respiratory viruses (ECDC)",
       "power_cuts": "Power cuts (distributors)",
@@ -2018,7 +2124,7 @@
     "title": "Dashboards",
     "lead": "Pages put together from maps, charts and lists, for a place, a river or a duty. The pictures are examples, not today's values.",
     "example": "example",
-    "credits": "Data in the pictures: ARSO; Surveying and Mapping Authority of the Republic of Slovenia, Register of Spatial Units, Real estate cadastre, Cadastre of public infrastructure and Real estate sales register, December 2026; Direkcija Republike Slovenije za vode, Hidrografija; Energy-Charts.info, Fraunhofer ISE; prices of electricity: Bundesnetzagentur | SMARD.de; all CC BY 4.0. Lake Cerknica: contains modified Copernicus Sentinel data 2018–2026. Ridge of Nanos: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+    "credits": "Data in the pictures: ARSO; Surveying and Mapping Authority of the Republic of Slovenia, Register of Spatial Units, Real estate cadastre and Cadastre of public infrastructure, December 2026; Direkcija Republike Slovenije za vode, Hidrografija; Energy-Charts.info, Fraunhofer ISE; all CC BY 4.0. Lake Cerknica: contains modified Copernicus Sentinel data 2018–2026. Ridge of Nanos: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
     "warnings": "Warnings, open and expected",
     "none": "There are no other dashboards you may see. Some are shown only after you log in.",
     "new": "New dashboard",
@@ -2066,7 +2172,9 @@
       "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
       "power_grid": "Electricity on the grid",
+      "network_charge": "Time blocks of the network charge",
       "sun_price": "Sun, water and price",
+      "basin": "Ljubljana under an inversion",
       "burja": "Burja at Podnanos",
       "radiation": "Natural radiation"
     },
@@ -2264,6 +2372,8 @@
     "part": {
       "loader": "Loading new files",
       "loader_reconcile": "Daily check of the files",
+      "stale_means": "Averages of values that came late",
+      "late_values": "No old month waits too long",
       "lag": "Keeps up with new files",
       "obs_1h": "Hourly averages",
       "obs_1d": "Daily averages",
@@ -2788,6 +2898,40 @@
         "how": "An estimate: the 2021 census per square kilometre, spread over the homes there by floor area."
       }
     }
+  },
+  "missing": {
+    "source": "{{source}}: {{silent}} of {{stations}} {{kind}} without data",
+    "series": "{{source}}: {{silent}} of {{live}} measurements without data",
+    "name": {
+      "arso_live": "ARSO",
+      "arso_hydro": "ARSO, waters",
+      "arso_meteo": "ARSO, weather archive",
+      "geosphere": "GeoSphere Austria",
+      "radioaktivnost": "Natural radiation",
+      "plants_live": "Power plants"
+    },
+    "stations": {
+      "meteo": "weather stations",
+      "hydro": "river gauges",
+      "air_quality": "air quality stations",
+      "groundwater": "groundwater stations",
+      "sea": "sea stations",
+      "radiation": "radiation stations",
+      "other": "stations"
+    },
+    "lastAt": "last values {{time}}",
+    "lastBetween": "last values between {{from}} and {{to}}",
+    "whole": "{{place}}: no data",
+    "part_one": "{{place}}: {{count}} measurement without new values",
+    "part_other": "{{place}}: {{count}} measurements without new values",
+    "gap_one": "{{place}}: many values missing in {{count}} measurement",
+    "gap_other": "{{place}}: many values missing in {{count}} measurements",
+    "measurements_one": "{{count}} measurement",
+    "measurements_other": "{{count}} measurements",
+    "back_one": "{{count}} is back",
+    "back_other": "{{count}} are back",
+    "why": "So many at once: the cause is probably at the source or in its collection, not at each station.",
+    "inside": "Measurements that do not come"
   },
   "faults": {
     "count_one": "{{count}} alert on sensors or sources",

@@ -1,6 +1,7 @@
 """Rights of the two roles that are not the owner. Idempotent: it looks at the tables that exist now.
 
-    application role   SELECT, INSERT, UPDATE, DELETE on every table, SELECT on the counters of ids, no DDL
+    application role   SELECT, INSERT, UPDATE, DELETE on every table but those in OWNERS, where it
+                       only reads; SELECT on the counters of ids; no DDL
     read-only role     SELECT on every table that is not in PRIVATE (Grafana, analysts)
 
 The roles are those of the settings (``admin.ROLES``); where a role does not exist (a developer's
@@ -28,7 +29,11 @@ PRIVATE = (
     "user_group",
     "user_group_member",
     "dashboard_version",  # who saved what
+    "news",  # some of it is about things that are not public
+    "news_seen",
 )
+# written by the owner alone, on the machine itself: the application cannot send a message to everybody
+OWNERS = ("news",)
 
 _SQL = """
 DO $do$
@@ -45,7 +50,11 @@ BEGIN
     WHERE n.nspname = s AND c.relkind IN ('r', 'p', 'v', 'm') AND c.relname <> 'alembic_version'
       AND pg_get_userbyid(c.relowner) = current_user
   LOOP
-    IF app THEN EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.%I TO {app}', s, t); END IF;
+    IF app AND t = ANY ({owners}) THEN
+      EXECUTE format('REVOKE ALL ON %I.%I FROM {app}', s, t);
+      EXECUTE format('GRANT SELECT ON %I.%I TO {app}', s, t);
+    ELSIF app THEN EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON %I.%I TO {app}', s, t);
+    END IF;
     IF ro AND t = ANY ({private}) THEN EXECUTE format('REVOKE ALL ON %I.%I FROM {ro}', s, t);
     ELSIF ro THEN EXECUTE format('GRANT SELECT ON %I.%I TO {ro}', s, t);
     END IF;
@@ -62,8 +71,8 @@ $do$;
 
 
 def statement() -> str:
-    private = "ARRAY[" + ", ".join(f"'{t}'" for t in PRIVATE) + "]"
-    return _SQL.format(app=APP_ROLE, ro=RO_ROLE, private=private).replace("%", "%%")
+    private, owners = ("ARRAY[" + ", ".join(f"'{t}'" for t in names) + "]" for names in (PRIVATE, OWNERS))
+    return _SQL.format(app=APP_ROLE, ro=RO_ROLE, private=private, owners=owners).replace("%", "%%")
 
 
 def apply(bind: Any) -> None:

@@ -1,6 +1,50 @@
 {
   "components": {
     "schemas": {
+      "AcknowledgeMany": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Alert Ids",
+            "type": "array"
+          },
+          "note": {
+            "default": "",
+            "description": "What was seen or done.",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_ids"
+        ],
+        "title": "AcknowledgeMany",
+        "type": "object"
+      },
+      "Acknowledged": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledged": {
+            "description": "The alerts that were open and are acknowledged now.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Acknowledged",
+            "type": "array"
+          }
+        },
+        "required": [
+          "acknowledged"
+        ],
+        "title": "Acknowledged",
+        "type": "object"
+      },
       "Acknowledgement": {
         "additionalProperties": false,
         "properties": {
@@ -247,6 +291,21 @@
               }
             ],
             "title": "Series Id"
+          },
+          "series_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The series' own name, where its source gives one; in Slovenian for some.",
+            "examples": [
+              "Wind gust"
+            ],
+            "title": "Series Name"
           },
           "state": {
             "enum": [
@@ -685,6 +744,21 @@
             ],
             "title": "Series Id"
           },
+          "series_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The series' own name, where its source gives one; in Slovenian for some.",
+            "examples": [
+              "Wind gust"
+            ],
+            "title": "Series Name"
+          },
           "state": {
             "enum": [
               "open",
@@ -848,6 +922,45 @@
           "items"
         ],
         "title": "AlertPage",
+        "type": "object"
+      },
+      "AlertsMissing": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "count": {
+            "description": "Lines: sources, and stations that are in none of them.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/MissingPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/MissingSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "sources",
+          "places"
+        ],
+        "title": "AlertsMissing",
         "type": "object"
       },
       "Arrival": {
@@ -1188,6 +1301,387 @@
           "type"
         ],
         "title": "BarWidget",
+        "type": "object"
+      },
+      "BasinDays": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "description": "Temperature in Bežigrad, 299 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "City",
+            "type": "array"
+          },
+          "first": {
+            "description": "The day of the first values; the others follow day by day.",
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "hill": {
+            "description": "Temperature at Topol, 692 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Hill",
+            "type": "array"
+          },
+          "mountain": {
+            "description": "Temperature on Krvavec, 1742 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mountain",
+            "type": "array"
+          },
+          "pm10": {
+            "description": "PM10 in Bežigrad, µg/m³.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Pm10",
+            "type": "array"
+          },
+          "rain": {
+            "description": "Rain or melted snow in Bežigrad, mm.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Rain",
+            "type": "array"
+          },
+          "wind": {
+            "description": "Mean wind in Bežigrad, m/s.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Wind",
+            "type": "array"
+          },
+          "year": {
+            "description": "The winter begins in November of this year.",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "city",
+          "hill",
+          "mountain",
+          "wind",
+          "rain",
+          "pm10",
+          "year",
+          "first"
+        ],
+        "title": "BasinDays",
+        "type": "object"
+      },
+      "BasinUsual": {
+        "additionalProperties": false,
+        "description": "The daily mean of PM10 from November to February: the middle, and where 8 of 10 days lie.",
+        "properties": {
+          "first": {
+            "description": "The year in which the first winter of these begins.",
+            "title": "First",
+            "type": "integer"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "last": {
+            "description": "The year in which the last one ends.",
+            "title": "Last",
+            "type": "integer"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "middle": {
+            "title": "Middle",
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "middle",
+          "high",
+          "first",
+          "last"
+        ],
+        "title": "BasinUsual",
+        "type": "object"
+      },
+      "BasinWidget": {
+        "additionalProperties": false,
+        "description": "The Ljubljana basin under a temperature inversion: a winter as a scene, or the days compared.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "basin",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "scene",
+            "enum": [
+              "scene",
+              "why",
+              "days"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "BasinWidget",
+        "type": "object"
+      },
+      "BasinWinter": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "city": {
+            "description": "Temperature in Bežigrad, 299 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "City",
+            "type": "array"
+          },
+          "first": {
+            "description": "The hour of the first values; the others follow hour by hour.",
+            "format": "date-time",
+            "title": "First",
+            "type": "string"
+          },
+          "forecast_of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The series that `/series/{series_id}/forecast` goes on with; None for a winter that is over.",
+            "title": "Forecast Of"
+          },
+          "hill": {
+            "description": "Temperature at Topol, 692 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Hill",
+            "type": "array"
+          },
+          "mountain": {
+            "description": "Temperature on Krvavec, 1742 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mountain",
+            "type": "array"
+          },
+          "pm10": {
+            "description": "PM10 in Bežigrad, µg/m³.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Pm10",
+            "type": "array"
+          },
+          "rain": {
+            "description": "Rain or melted snow in Bežigrad, mm.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Rain",
+            "type": "array"
+          },
+          "wind": {
+            "description": "Mean wind in Bežigrad, m/s.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Wind",
+            "type": "array"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "city",
+          "hill",
+          "mountain",
+          "wind",
+          "rain",
+          "pm10",
+          "year",
+          "first",
+          "forecast_of"
+        ],
+        "title": "BasinWinter",
+        "type": "object"
+      },
+      "BasinWinters": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BasinUsual"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "winters": {
+            "description": "November to February, by the day in Slovenia; the oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/BasinDays"
+            },
+            "title": "Winters",
+            "type": "array"
+          }
+        },
+        "required": [
+          "usual",
+          "winters"
+        ],
+        "title": "BasinWinters",
         "type": "object"
       },
       "BufferFootprint": {
@@ -1772,6 +2266,301 @@
         "title": "CatalogueVariable",
         "type": "object"
       },
+      "ChargeBefore": {
+        "additionalProperties": false,
+        "description": "The tariff of January to September 2024.",
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "number"
+          },
+          "kw": {
+            "title": "Kw",
+            "type": "number"
+          },
+          "night": {
+            "title": "Night",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kw",
+          "day",
+          "night"
+        ],
+        "title": "ChargeBefore",
+        "type": "object"
+      },
+      "ChargeBilled": {
+        "additionalProperties": false,
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "rules": {
+            "enum": [
+              "before",
+              "2024",
+              "2027"
+            ],
+            "title": "Rules",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "rules",
+          "months"
+        ],
+        "title": "ChargeBilled",
+        "type": "object"
+      },
+      "ChargeDay": {
+        "additionalProperties": false,
+        "description": "The usual day of a kind in one year: the middle value of each hour, 0 to 23 by the clock in Slovenia.",
+        "properties": {
+          "grid": {
+            "description": "Load less sun and wind: what the grid has to bring in.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Grid",
+            "type": "array"
+          },
+          "kind": {
+            "description": "Winter is November to February; `off` are weekends and days free of work.",
+            "enum": [
+              "winter_work",
+              "winter_off",
+              "summer_work",
+              "summer_off"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "price": {
+            "description": "The day-ahead price.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Price",
+            "type": "array"
+          },
+          "use": {
+            "description": "Load. Not to be compared over 1 September 2025: since then more sun is counted.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Use",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "grid",
+          "use",
+          "price"
+        ],
+        "title": "ChargeDay",
+        "type": "object"
+      },
+      "ChargeHits": {
+        "additionalProperties": false,
+        "properties": {
+          "grid": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "By rules: of the highest hours of what the grid brings in, those in block 1.",
+            "title": "Grid",
+            "type": "object"
+          },
+          "use": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The same of what people use.",
+            "title": "Use",
+            "type": "object"
+          }
+        },
+        "required": [
+          "grid",
+          "use"
+        ],
+        "title": "ChargeHits",
+        "type": "object"
+      },
+      "ChargeMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "off": {
+            "description": "Days off.",
+            "title": "Off",
+            "type": "integer"
+          },
+          "prices": {
+            "description": "Of blocks 1 to 5, as billed to a household.",
+            "items": {
+              "$ref": "#/components/schemas/ChargePrice"
+            },
+            "title": "Prices",
+            "type": "array"
+          },
+          "work": {
+            "description": "Working days.",
+            "title": "Work",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "work",
+          "off",
+          "prices"
+        ],
+        "title": "ChargeMonth",
+        "type": "object"
+      },
+      "ChargePrice": {
+        "additionalProperties": false,
+        "properties": {
+          "kw": {
+            "description": "EUR for a kW of agreed power in a month.",
+            "title": "Kw",
+            "type": "number"
+          },
+          "kwh": {
+            "title": "Kwh",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kw",
+          "kwh"
+        ],
+        "title": "ChargePrice",
+        "type": "object"
+      },
+      "ChargeRules": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "before",
+              "2024",
+              "2027"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "hours": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "description": "The block of each hour; under the rules `before`, 1 is the higher daily tariff and 2 the lower.",
+            "propertyNames": {
+              "enum": [
+                "winter_work",
+                "winter_off",
+                "summer_work",
+                "summer_off"
+              ]
+            },
+            "title": "Hours",
+            "type": "object"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          }
+        },
+        "required": [
+          "code",
+          "first",
+          "last",
+          "hours"
+        ],
+        "title": "ChargeRules",
+        "type": "object"
+      },
+      "ChargeYear": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "hits": {
+            "$ref": "#/components/schemas/ChargeHits"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "hits",
+          "days"
+        ],
+        "title": "ChargeYear",
+        "type": "object"
+      },
       "Citation": {
         "additionalProperties": false,
         "properties": {
@@ -2015,20 +2804,20 @@
             "title": "May Edit",
             "type": "boolean"
           },
+          "quantities": {
+            "description": "The quantity of each widget that shows one, from the top left: what the dashboard is about.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Quantities",
+            "type": "array"
+          },
           "slug": {
             "examples": [
               "rivers"
             ],
             "title": "Slug",
             "type": "string"
-          },
-          "tiles": {
-            "description": "From the top left to the bottom right.",
-            "items": {
-              "$ref": "#/components/schemas/Tile"
-            },
-            "title": "Tiles",
-            "type": "array"
           },
           "title": {
             "description": "In the language asked for, else in the other.",
@@ -2075,7 +2864,7 @@
           "updated_at",
           "may_edit",
           "draft",
-          "tiles"
+          "quantities"
         ],
         "title": "DashboardCard",
         "type": "object"
@@ -2274,6 +3063,7 @@
                   "mapping": {
                     "alert_list": "#/components/schemas/AlertListWidget",
                     "bar": "#/components/schemas/BarWidget",
+                    "basin": "#/components/schemas/BasinWidget",
                     "buoy": "#/components/schemas/BuoyWidget",
                     "burja": "#/components/schemas/BurjaWidget",
                     "exposure_buildings": "#/components/schemas/ExposureBuildingsWidget",
@@ -2284,6 +3074,7 @@
                     "indicator": "#/components/schemas/IndicatorWidget",
                     "lake": "#/components/schemas/LakeWidget",
                     "map": "#/components/schemas/MapWidget",
+                    "network_charge": "#/components/schemas/NetworkChargeWidget",
                     "official_warnings": "#/components/schemas/OfficialWarningsWidget",
                     "power_grid": "#/components/schemas/PowerGridWidget",
                     "property_market": "#/components/schemas/PropertyMarketWidget",
@@ -2369,10 +3160,16 @@
                     "$ref": "#/components/schemas/BurjaWidget"
                   },
                   {
+                    "$ref": "#/components/schemas/BasinWidget"
+                  },
+                  {
                     "$ref": "#/components/schemas/PowerGridWidget"
                   },
                   {
                     "$ref": "#/components/schemas/SunPriceWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/NetworkChargeWidget"
                   },
                   {
                     "$ref": "#/components/schemas/SourceArrivalsWidget"
@@ -9305,6 +10102,44 @@
         "title": "MapTraffic",
         "type": "object"
       },
+      "MapWaterAreas": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "items": {
+            "description": "With and without a place.",
+            "items": {
+              "$ref": "#/components/schemas/WaterArea"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "sampled_since": {
+            "description": "Areas without a sample since the beginning of this year are left out.",
+            "title": "Sampled Since",
+            "type": "integer"
+          },
+          "since": {
+            "description": "The year from which days are counted.",
+            "title": "Since",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "since",
+          "sampled_since",
+          "items",
+          "attribution"
+        ],
+        "title": "MapWaterAreas",
+        "type": "object"
+      },
       "MapWidget": {
         "additionalProperties": false,
         "description": "The newest value of a quantity at every place.",
@@ -9377,6 +10212,12 @@
             "description": "May download values in bulk as Parquet (`/download`).",
             "title": "May Download",
             "type": "boolean"
+          },
+          "news_unread": {
+            "default": 0,
+            "description": "News not read yet (`/news`); 0 for a visitor or a token.",
+            "title": "News Unread",
+            "type": "integer"
           },
           "org": {
             "anyOf": [
@@ -9469,6 +10310,270 @@
           "sees_everything"
         ],
         "title": "Me",
+        "type": "object"
+      },
+      "MissingPlace": {
+        "additionalProperties": false,
+        "description": "What does not come from one station, for one cause.",
+        "properties": {
+          "alerts": {
+            "description": "One per measurement.",
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "back": {
+            "description": "Measurements that came back while others are still missing.",
+            "title": "Back",
+            "type": "integer"
+          },
+          "cause": {
+            "description": "silent: no new values; gap: many of the last day are missing.",
+            "enum": [
+              "silent",
+              "gap"
+            ],
+            "title": "Cause",
+            "type": "string"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kind of station.",
+            "examples": [
+              "meteo"
+            ],
+            "title": "Kind"
+          },
+          "last_value_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Value At"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "level": {
+            "enum": [
+              "info",
+              "warning",
+              "alarm"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "arso_live"
+            ],
+            "title": "Source"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "acknowledged"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "whole": {
+            "description": "Nothing of this source comes from the station any more.",
+            "title": "Whole",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cause",
+          "whole",
+          "opened_at",
+          "level",
+          "state",
+          "back",
+          "alerts"
+        ],
+        "title": "MissingPlace",
+        "type": "object"
+      },
+      "MissingSource": {
+        "additionalProperties": false,
+        "description": "A source that lost many stations: the fault is there and not at each of them.",
+        "properties": {
+          "alerts": {
+            "description": "The alert on the source as a whole, if the rules opened one.",
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "first_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last value of the station that is silent for longest.",
+            "title": "First At"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kind of the stations; null: all of the source.",
+            "examples": [
+              "meteo"
+            ],
+            "title": "Kind"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last value of the station that went silent last.",
+            "title": "Last At"
+          },
+          "level": {
+            "enum": [
+              "info",
+              "warning",
+              "alarm"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/MissingPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "silent": {
+            "description": "Stations from which nothing comes.",
+            "title": "Silent",
+            "type": "integer"
+          },
+          "source": {
+            "examples": [
+              "arso_live"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "acknowledged"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "stations": {
+            "description": "Stations of the source and kind with a value in the last 7 days.",
+            "title": "Stations",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "silent",
+          "stations",
+          "opened_at",
+          "level",
+          "state",
+          "alerts",
+          "places"
+        ],
+        "title": "MissingSource",
         "type": "object"
       },
       "ModelGroup": {
@@ -9876,6 +10981,122 @@
         "title": "Neighbourhood",
         "type": "object"
       },
+      "NetworkCharge": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "before": {
+            "$ref": "#/components/schemas/ChargeBefore"
+          },
+          "billed": {
+            "description": "Without VAT and levies.",
+            "items": {
+              "$ref": "#/components/schemas/ChargeBilled"
+            },
+            "title": "Billed",
+            "type": "array"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeRules"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "top": {
+            "description": "How many highest hours of a year are looked at.",
+            "title": "Top",
+            "type": "integer"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeYear"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "top",
+          "last_day",
+          "rules",
+          "before",
+          "billed",
+          "years"
+        ],
+        "title": "NetworkCharge",
+        "type": "object"
+      },
+      "NetworkChargeWidget": {
+        "additionalProperties": false,
+        "description": "The time blocks of the network charge: a clock of the day, the bill of a household, or what holds and what does not.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "network_charge",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "clock",
+            "enum": [
+              "clock",
+              "household",
+              "claims"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "NetworkChargeWidget",
+        "type": "object"
+      },
       "NetworkStation": {
         "additionalProperties": false,
         "properties": {
@@ -10048,6 +11269,104 @@
           "org"
         ],
         "title": "NewUser",
+        "type": "object"
+      },
+      "News": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "The newest 30, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/NewsItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "unread": {
+            "description": "How many the caller has not read; only of those they may see.",
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread",
+          "items"
+        ],
+        "title": "News",
+        "type": "object"
+      },
+      "NewsItem": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "What the message is about.",
+            "enum": [
+              "dashboard",
+              "source",
+              "fix",
+              "feature"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "description": "An address within the site.",
+            "examples": [
+              "/dashboards/rivers"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "news_id": {
+            "title": "News Id",
+            "type": "integer"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "text": {
+            "description": "One or two sentences; text only.",
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "news_id",
+          "title",
+          "text",
+          "link",
+          "kind",
+          "sent_at",
+          "unread"
+        ],
+        "title": "NewsItem",
+        "type": "object"
+      },
+      "NewsSeen": {
+        "additionalProperties": false,
+        "properties": {
+          "news_id": {
+            "description": "Read up to this message. Never goes back, nor beyond the newest.",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "News Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "news_id"
+        ],
+        "title": "NewsSeen",
         "type": "object"
       },
       "NightPlace": {
@@ -16405,41 +17724,6 @@
         "title": "TextWidget",
         "type": "object"
       },
-      "Tile": {
-        "additionalProperties": false,
-        "description": "Where a widget stands and what kind it is: enough for a drawing of the dashboard.",
-        "properties": {
-          "h": {
-            "title": "H",
-            "type": "integer"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
-          },
-          "w": {
-            "title": "W",
-            "type": "integer"
-          },
-          "x": {
-            "title": "X",
-            "type": "integer"
-          },
-          "y": {
-            "title": "Y",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "type",
-          "x",
-          "y",
-          "w",
-          "h"
-        ],
-        "title": "Tile",
-        "type": "object"
-      },
       "TimeseriesWidget": {
         "additionalProperties": false,
         "description": "A series over the dashboard's period, with its thresholds.",
@@ -17297,6 +18581,214 @@
         "title": "WaterAhead",
         "type": "object"
       },
+      "WaterArea": {
+        "additionalProperties": false,
+        "properties": {
+          "by_source": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "False: by the name of the area alone, not checked.",
+            "title": "By Source"
+          },
+          "code": {
+            "description": "The number of the supply area in the national monitoring.",
+            "title": "Code",
+            "type": "string"
+          },
+          "counts": {
+            "description": "A row for each quantity with a series here.",
+            "items": {
+              "$ref": "#/components/schemas/WaterCount"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "how": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Codes; new ones may come. How the place was found: the main settlement served, shown by a source; the middle of the settlements served; only the municipality is known; the settlement of that name, not checked. None: no place is known.",
+            "examples": [
+              "source",
+              "middle",
+              "municipality",
+              "name"
+            ],
+            "title": "How"
+          },
+          "last_sample": {
+            "format": "date",
+            "title": "Last Sample",
+            "type": "string"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Approximate: of `place`, never of a tap or a water source.",
+            "title": "Lat"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "settlement",
+                  "municipality"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the point is of.",
+            "title": "Level"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "municipality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None also where the area lies in several.",
+            "title": "Municipality"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The settlement or municipality; none for `middle`.",
+            "title": "Place"
+          },
+          "source_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day on which the source was read.",
+            "title": "Source Day"
+          },
+          "source_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Url"
+          },
+          "users": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Users"
+          }
+        },
+        "required": [
+          "entity_id",
+          "code",
+          "name",
+          "last_sample",
+          "counts"
+        ],
+        "title": "WaterArea",
+        "type": "object"
+      },
+      "WaterCount": {
+        "additionalProperties": false,
+        "properties": {
+          "above": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Those of them with a value above the limit; None: it has no limit.",
+            "title": "Above"
+          },
+          "days": {
+            "description": "Days with a sample since `since`.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "last": {
+            "$ref": "#/components/schemas/WaterValue",
+            "description": "The newest value there is, also from before `since`; the highest of its day."
+          },
+          "quantity": {
+            "examples": [
+              "water_ecoli"
+            ],
+            "title": "Quantity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quantity",
+          "days",
+          "last"
+        ],
+        "title": "WaterCount",
+        "type": "object"
+      },
       "WaterCourse": {
         "additionalProperties": false,
         "description": "What the lake did in an earlier year from a similar level at this time of the year: not a forecast.",
@@ -17679,6 +19171,47 @@
         "title": "WaterNow",
         "type": "object"
       },
+      "WaterValue": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "enum": [
+                  "below_detection",
+                  "not_exact"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "below_detection: `value` is the limit of detection, nothing was measured. not_exact: of bacteria, fewer or more than `value`; which of the two is not kept.",
+            "title": "Flag"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "day",
+          "value",
+          "unit"
+        ],
+        "title": "WaterValue",
+        "type": "object"
+      },
       "Xref": {
         "additionalProperties": false,
         "properties": {
@@ -18014,6 +19547,81 @@
         ]
       }
     },
+    "/api/v1/alerts/ack": {
+      "post": {
+        "description": "For operators: all alerts of a group with one note. Those that were acknowledged before or have\nended are left as they are; one that the caller may not see makes the whole request fail.",
+        "operationId": "acknowledge_many_api_v1_alerts_ack_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcknowledgeMany"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Acknowledged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "409": {
+            "description": "None of the alerts is open."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Say that somebody has seen several alerts",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
     "/api/v1/alerts/areas": {
       "get": {
         "description": "One item for each quantity and area, so that forty stations in a storm are a few lines: the\nhighest level first, then the most places. The area is the one the station lies in. Only alerts\nthe caller may see are counted. Warnings from forecasts and official warnings are not here.",
@@ -18124,6 +19732,82 @@
           }
         },
         "summary": "Open hazard alerts, grouped by area",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/alerts/missing": {
+      "get": {
+        "description": "The open alerts of class `data`, put together: one item per station and cause with the\nmeasurements inside it, and one per source that lost many stations at once, with its stations\ninside. For callers with the scope `ops`; others get empty lists. The alerts themselves are those\nof `/alerts`.",
+        "operationId": "missing_api_v1_alerts_missing_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsMissing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Missing data, one line per station",
         "tags": [
           "alerts"
         ]
@@ -20734,6 +22418,123 @@
         "summary": "Forget a person's second factor",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/basin/winter": {
+      "get": {
+        "description": "Hourly means at three heights, wind, rain and dust from 1 November. An hour without a value is null, not filled.\n\nUp to 2025 the dust is known by the day only: its hours are null, and the days are in `/basin/winters`.\n`forecast_of` is the series whose forecast goes on where the dust ends.",
+        "operationId": "winter_api_v1_basin_winter_get",
+        "parameters": [
+          {
+            "description": "The year in which the winter begins.",
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "description": "The year in which the winter begins.",
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasinWinter"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One of these winters by the hour",
+        "tags": [
+          "basin"
+        ]
+      }
+    },
+    "/api/v1/basin/winters": {
+      "get": {
+        "description": "Every day from November to February since 2023. An inversion is a day with `mountain` above `city`.",
+        "operationId": "winters_api_v1_basin_winters_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasinWinters"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Temperature inversions and dust in Ljubljana",
+        "tags": [
+          "basin"
         ]
       }
     },
@@ -24829,6 +26630,248 @@
         ]
       }
     },
+    "/api/v1/map/water-areas": {
+      "get": {
+        "description": "For those who may see the samples of drinking water; everybody else gets 401 or 403. The samples are of the\npast and do not say whether the water is safe today. The places are approximate (D-197).",
+        "operationId": "map_water_areas_api_v1_map_water_areas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapWaterAreas"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Supply areas of drinking water, with an approximate place",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/api/v1/network-charge": {
+      "get": {
+        "description": "The hours of the blocks in three versions, what a household is billed, and the usual day of each year.",
+        "operationId": "network_charge_api_v1_network_charge_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkCharge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Time blocks and tariffs, against load and price",
+        "tags": [
+          "network-charge"
+        ]
+      }
+    },
+    "/api/v1/news": {
+      "get": {
+        "description": "The newest messages that the caller may see, and how many of all are unread.",
+        "operationId": "news_api_v1_news_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/News"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What is new on the site",
+        "tags": [
+          "news"
+        ]
+      }
+    },
+    "/api/v1/news/seen": {
+      "post": {
+        "description": "Counts this message and all before it as read, for the caller's own account. An older number changes nothing,\nand one beyond the newest that the caller sees counts as that one.",
+        "operationId": "seen_api_v1_news_seen_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsSeen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Read up to a message",
+        "tags": [
+          "news"
+        ]
+      }
+    },
     "/api/v1/ops/flow": {
       "get": {
         "description": "The data flow counted in records (a value of a series or a forecast, an event, a row of a register):\nby the field of the source, collected or still to download, kept in the database, the lake, the table\nof events or a register, what kind of\nrecord it is, and who may see it. `step:waiting` is a guess of the records the downloads still plan:\ntheir parts, weighed by the rows of the files of the same product that are here.\nSources the caller has no grant on are left out.",
@@ -27175,7 +29218,7 @@
     },
     "/api/v1/series/latest": {
       "get": {
-        "description": "For the numbers of a dashboard, in one call. A series that does not exist, or is not the\ncaller's to see, is left out.",
+        "description": "For the numbers of a dashboard, in one call. A series that does not exist, or is not the\ncaller's to see, is left out. Of a series that reaches into the future, such as tomorrow's price, the\nvalue that holds now.",
         "operationId": "series_latest_api_v1_series_latest_get",
         "parameters": [
           {

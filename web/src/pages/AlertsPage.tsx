@@ -1,11 +1,22 @@
 // The alerts: open and past, by class and level, newest first; each opens to what it is based on,
 // and an operator acknowledges an open one with a note. Filters are in the address, to be shared.
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
 import { ApiError } from '../api/client';
-import { useAcknowledge, useAlertAreas, useAlertList, useMe, useQuantities, type Alert, type AlertFilter } from '../api/queries';
+import {
+  useAcknowledge,
+  useAlertAreas,
+  useAlertList,
+  useMe,
+  useMissing,
+  useQuantities,
+  type Alert,
+  type AlertFilter,
+  type MissingPlace,
+  type MissingSource,
+} from '../api/queries';
 import { hasRole } from '../auth';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { AlertKey } from '../components/alerts/AlertKey';
@@ -13,6 +24,7 @@ import { Expected } from '../components/alerts/Expected';
 import { OfficialList } from '../components/alerts/OfficialWarnings';
 import { Incidents } from '../components/alerts/Incidents';
 import { detailOf, glyphOf, lastMeasurement, shapeOf } from '../components/alerts/kinds';
+import { alertsOf, measurementName, placeAsAlert, placeDetail, placeTitle, sourceAsAlert, sourceDetail, sourceTitle, unseen } from '../components/alerts/missing';
 import { Attribution } from '../components/Attribution';
 import { Failed, Loading } from '../components/states';
 import { formatInstant, formatNumber, formatUnit, plainCode } from '../format';
@@ -28,11 +40,16 @@ const AREA_FROM = 3;
 const RANK: Record<string, number> = { info: 0, warning: 1, alarm: 2 };
 
 /** Alerts about one subject (a series above its first and its second high-water level) as one
- * incident, led by the highest level and then the highest threshold; the order of the list is kept. */
+ * incident, led by the highest level and then the highest threshold; the order of the list is kept. The
+ * measurements of a station that went silent together, and came back together, are one as well. */
 export function incidents(items: Alert[]): { lead: Alert; others: Alert[] }[] {
   const by = new Map<string, Alert[]>();
   for (const a of items) {
-    const key = `${a.subject}|${a.state === 'closed' ? `closed${a.alert_id}` : 'open'}`;
+    const closed = a.state === 'closed';
+    const key =
+      a.class === 'data' && a.entity_id != null
+        ? `${a.entity_id}|${glyphOf(a)}|${closed ? `${a.opened_at}|${a.closed_at}` : 'open'}`
+        : `${a.subject}|${closed ? `closed${a.alert_id}` : 'open'}`;
     by.set(key, [...(by.get(key) ?? []), a]);
   }
   return [...by.values()].map((group) => {
@@ -59,15 +76,21 @@ export function AlertsPage() {
   const asked = (params.get('class') ?? 'hazard,values').split(',').filter((c) => (CLASSES as readonly string[]).includes(c));
   const classes = (operator ? asked : ['hazard']) as AlertFilter['classes'];
   const quantity = params.get('quantity') ?? '';
+  // what does not come is told by station and not by measurement; it is never an alarm
+  const byStation = state === 'open' && classes.includes('data') && level !== 'alarm';
+  const listed = (classes.length ? classes : ['hazard' as const]).filter((c) => !(byStation && c === 'data'));
   const list = useAlertList(
     {
       state,
-      classes: classes.length ? classes : ['hazard'],
+      classes: listed,
       min_level: level === 'any' ? undefined : (level as 'warning' | 'alarm'),
     },
     lang,
+    listed.length > 0,
   );
+  const missing = useMissing(lang, byStation);
   const [opened, setOpened] = useState<number | null>(null);
+  const [openSource, setOpenSource] = useState<string | null>(null);
   const [openArea, setOpenArea] = useState<string | null>(null);
   const areas = useAlertAreas(
     level === 'any' ? undefined : (level as 'warning' | 'alarm'),
@@ -118,8 +141,30 @@ export function AlertsPage() {
       now={now}
     />
   );
-  const present = [...new Set(all.map((a) => a.quantity).filter((q): q is string => !!q))];
-  const credits = new Map(list.data?.pages.flatMap((p) => p.attribution ?? []).map((c) => [c.source, c]) ?? []);
+  const of = (alerts: Alert[]) => !quantity || alerts.some((a) => a.quantity === quantity);
+  const silentSources = byStation ? (missing.data?.sources ?? []).filter((s) => of(alertsOf(s))) : [];
+  const silentPlaces = byStation ? (missing.data?.places ?? []).filter((p) => of(p.alerts)) : [];
+  const lost = [...silentSources.flatMap(alertsOf), ...silentPlaces.flatMap((p) => p.alerts)];
+  const count = items.length + silentSources.length + silentPlaces.length;
+  const pending = (listed.length > 0 && list.isPending) || (byStation && missing.isPending);
+  const failed = (listed.length > 0 && list.isError) || (byStation && missing.isError);
+  const stationRow = (p: MissingPlace) => (
+    <MissingPlaceRow
+      key={p.alerts[0]!.alert_id}
+      place={p}
+      open={opened === p.alerts[0]!.alert_id}
+      onToggle={() => setOpened((o) => (o === p.alerts[0]!.alert_id ? null : p.alerts[0]!.alert_id))}
+      operator={operator}
+      nameOf={nameOf}
+      now={now}
+    />
+  );
+  const present = [...new Set([...all, ...lost].map((a) => a.quantity).filter((q): q is string => !!q))];
+  const credits = new Map(
+    [...(list.data?.pages.flatMap((p) => p.attribution ?? []) ?? []), ...((byStation && missing.data?.attribution) || [])].map(
+      (c) => [c.source, c],
+    ),
+  );
   const nameOf = (code: string) => quantities.data?.get(code)?.name ?? plainCode(code);
 
   return (
@@ -192,16 +237,21 @@ export function AlertsPage() {
 
       <section className={css.card} aria-labelledby="rules-title">
       <h2 id="rules-title">{t('alertsPage.ours')}</h2>
-      {list.isPending ? (
+      {pending ? (
         <Loading />
-      ) : list.isError ? (
-        <Failed onRetry={() => void list.refetch()} />
-      ) : items.length === 0 && storms.length === 0 ? (
+      ) : failed ? (
+        <Failed
+          onRetry={() => {
+            if (list.isError) void list.refetch();
+            if (missing.isError) void missing.refetch();
+          }}
+        />
+      ) : count === 0 && storms.length === 0 ? (
         <p className={page.hint}>{t(state === 'open' ? 'alerts.none' : 'alertsPage.none')}</p>
       ) : (
         <>
           <p className={css.count}>
-            {t('alertsPage.count', { count: items.length, n: formatNumber(items.length, lang) })}
+            {t('alertsPage.count', { count, n: formatNumber(count, lang) })}
           </p>
           <AlertKey all={operator} />
           <ul className={css.list}>
@@ -237,6 +287,21 @@ export function AlertsPage() {
                 </li>
               );
             })}
+            {silentSources.map((s) => {
+              const key = `${s.source}|${s.kind}`;
+              return (
+                <MissingSourceRow
+                  key={key}
+                  source={s}
+                  open={openSource === key}
+                  onToggle={() => setOpenSource((o) => (o === key ? null : key))}
+                  operator={operator}
+                >
+                  {s.places.map(stationRow)}
+                </MissingSourceRow>
+              );
+            })}
+            {silentPlaces.map(stationRow)}
             {groups.map(row)}
           </ul>
           {list.hasNextPage && (
@@ -259,6 +324,109 @@ export function AlertsPage() {
         </div>
       )}
     </>
+  );
+}
+
+function Head({ alert: a, title, detail, open, onToggle }: {
+  alert: Alert;
+  title: string;
+  detail: string;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const status = a.state === 'acknowledged' ? 'acknowledged' : 'open';
+  return (
+    <button type="button" className={css.head} aria-expanded={open} onClick={onToggle}>
+      <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} size={30} />
+      <span className={css.what}>
+        <b>{title}</b>
+        <small>
+          {t(`chart.level.${a.level}`)}, {detail}
+        </small>
+      </span>
+      <span className={css.when}>
+        <span className={css.status} data-state={status}>
+          {t(`alertsPage.status.${status}`)}
+        </span>
+        <small>{formatInstant(a.opened_at, i18n.language)}</small>
+      </span>
+    </button>
+  );
+}
+
+/** A source that lost many stations: they are inside, each to open in turn. */
+function MissingSourceRow({ source: s, open, onToggle, operator, children }: {
+  source: MissingSource;
+  open: boolean;
+  onToggle: () => void;
+  operator: boolean;
+  children: ReactNode;
+}) {
+  const { t, i18n } = useTranslation();
+  const ids = unseen(alertsOf(s));
+  return (
+    <li className={css.item} data-state={s.state}>
+      <Head alert={sourceAsAlert(s, t)} title={sourceTitle(s, t)} detail={sourceDetail(s, t, i18n.language)} open={open} onToggle={onToggle} />
+      {open && (
+        <>
+          <div className={css.body}>
+            <p>{t('missing.why')}</p>
+            {operator && ids.length > 0 && <Acknowledge ids={ids} />}
+          </div>
+          {s.places.length > 0 && <ul className={css.inside}>{children}</ul>}
+        </>
+      )}
+    </li>
+  );
+}
+
+/** What does not come from one station: its measurements are inside. */
+function MissingPlaceRow({ place: p, open, onToggle, operator, nameOf, now }: {
+  place: MissingPlace;
+  open: boolean;
+  onToggle: () => void;
+  operator: boolean;
+  nameOf: (code: string) => string;
+  now: number;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const ids = unseen(p.alerts);
+  return (
+    <li className={css.item} data-state={p.state}>
+      <Head alert={placeAsAlert(p, t)} title={placeTitle(p, t)} detail={placeDetail(p, t, lang, now, nameOf)} open={open} onToggle={onToggle} />
+      {open && (
+        <div className={css.body}>
+          <ul className={css.others} aria-label={t('missing.inside')}>
+            {p.alerts.map((a) => (
+              <li key={a.alert_id}>
+                <span>
+                  {a.series_id != null ? <Link to={`/series/${a.series_id}`}>{measurementName(a, p, nameOf) ?? a.title}</Link> : a.title},{' '}
+                  {detailOf(a, t, lang, now)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <dl className={page.facts}>
+            <dt>{t('alertsPage.opened')}</dt>
+            <dd>{formatInstant(p.opened_at, lang)}</dd>
+            {p.last_value_at && (
+              <>
+                <dt>{t('alertsPage.lastMeasurement')}</dt>
+                <dd>{formatInstant(p.last_value_at, lang)}</dd>
+              </>
+            )}
+          </dl>
+          {p.entity_id != null && (
+            <p className={css.links}>
+              <Link to={`/map?place=${p.entity_id}`}>{t('explore.onMap')}</Link>
+            </p>
+          )}
+          {operator && ids.length > 0 && p.state === 'open' && <Acknowledge ids={ids} />}
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -313,7 +481,7 @@ function AlertRow({
                 <li key={o.alert_id}>
                   <AlertIcon shape={shapeOf(o)} glyph={glyphOf(o)} level={o.level} size={20} />
                   {o.title}, {t(`chart.level.${o.level}`)}, {formatInstant(o.opened_at, lang)}
-                  {operator && o.state === 'open' && !o.acknowledged_at && <Acknowledge id={o.alert_id} compact />}
+                  {operator && o.state === 'open' && !o.acknowledged_at && <Acknowledge ids={[o.alert_id]} compact />}
                 </li>
               ))}
             </ul>
@@ -375,14 +543,14 @@ function AlertRow({
             {a.entity_id != null && <Link to={`/map?place=${a.entity_id}`}>{t('explore.onMap')}</Link>}
             {a.class === 'hazard' && <a href={`/api/v1/cap/${a.alert_id}`}>{t('alertsPage.cap')}</a>}
           </p>
-          {operator && status === 'open' && <Acknowledge id={a.alert_id} />}
+          {operator && status === 'open' && <Acknowledge ids={[a.alert_id]} />}
         </div>
       )}
     </li>
   );
 }
 
-function Acknowledge({ id, compact = false }: { id: number; compact?: boolean }) {
+function Acknowledge({ ids, compact = false }: { ids: number[]; compact?: boolean }) {
   const { t } = useTranslation();
   const ack = useAcknowledge();
   const [note, setNote] = useState('');
@@ -392,7 +560,7 @@ function Acknowledge({ id, compact = false }: { id: number; compact?: boolean })
       className={compact ? css.ackCompact : css.ack}
       onSubmit={(e) => {
         e.preventDefault();
-        ack.mutate({ id, note: note.trim() });
+        ack.mutate({ ids, note: note.trim() });
       }}
     >
       <label>

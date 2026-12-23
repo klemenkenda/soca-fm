@@ -14,6 +14,7 @@ import {
   useSeriesList,
   useSources,
 } from '../api/queries';
+import { withoutSeries } from '../components/catalogue/noSeries';
 import { Flow, Legend, type Dim, type Selection } from '../components/catalogue/Flow';
 import { colourOf, familyOf } from '../components/catalogue/fields';
 import flow from '../components/catalogue/catalogue.module.css';
@@ -305,7 +306,9 @@ export function Catalogue() {
                           <td>
                             {source.first_ts && source.last_ts
                               ? `${formatDay(source.first_ts, lang)} – ${formatDay(source.last_ts, lang)}`
-                              : t('state.noData')}
+                              : withoutSeries(source)
+                                ? t(`source.withoutShort.${withoutSeries(source)}`)
+                                : t('state.noData')}
                           </td>
                           <td className={css.num}>{formatNumber(source.n_series, lang)}</td>
                           <td className={css.num}>{formatCount(source.n_obs, lang)}</td>

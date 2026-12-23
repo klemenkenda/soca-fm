@@ -25,6 +25,24 @@
     "toLight": "Svetla tema",
     "toDark": "Temna tema"
   },
+  "news": {
+    "title": "Novosti",
+    "titleNew_one": "Novosti, {{count}} nova",
+    "titleNew_two": "Novosti, {{count}} novi",
+    "titleNew_few": "Novosti, {{count}} nove",
+    "titleNew_other": "Novosti, {{count}} novih",
+    "none": "Novosti še ni.",
+    "failed": "Novosti zdaj ni mogoče naložiti.",
+    "isNew": "novo",
+    "older": "Starejše novosti",
+    "close": "Zapri novosti",
+    "kind": {
+      "dashboard": "Nadzorna plošča",
+      "source": "Nov vir podatkov",
+      "fix": "Popravek",
+      "feature": "Nova možnost ali izboljšava"
+    }
+  },
   "user": {
     "login": "Prijava",
     "logout": "Odjava",
@@ -88,6 +106,13 @@
     "asOf": "{{time}} ({{age}})",
     "of": "od {{total}}"
   },
+  "networkCharge": {
+    "view": {
+      "clock": "Ura omrežnine",
+      "household": "Koliko plača gospodinjstvo",
+      "claims": "Kaj drži in kaj ne"
+    }
+  },
   "sunPrice": {
     "view": {
       "day": "En dan: sonce, reke in cena",
@@ -100,6 +125,13 @@
     "view": {
       "day": "En dan elektrike",
       "archive": "2015–2016: izmerjeni pretoki na daljnovodih"
+    }
+  },
+  "basin": {
+    "view": {
+      "scene": "Zima nad kotlino",
+      "why": "Zakaj je več prahu?",
+      "days": "Zima za zimo"
     }
   },
   "burja": {
@@ -452,6 +484,8 @@
     "ended": "NIB od {{day}} ni poslal nobene vrednosti."
   },
   "sourceNote": {
+    "drinking_water": "Vsaka vrednost je iz vzorca, vzetega na tisti dan v preteklosti. Ne pove, ali je voda danes varna: to vprašajte svojega dobavitelja vode. Kjer je bilo snovi premalo za meritev, je vpisana najmanjša količina, ki jo je laboratorij še lahko zaznal, zato so skoki v krivulji pogosto sprememba metode in ne vode. Če je bilo v dnevu več vzorcev, velja najvišja vrednost.",
+    "pis_permits": "Dovoljenja so šteta po dnevu pravnomočnosti, brez sprememb, podaljšanj in legalizacij. Dnevi do dovoljenja so mediana od vloge do pravnomočnosti, iz vsaj 5 dovoljenj; tistih, na katera se še čaka, v njej ni. Zadnja dva meseca se lahko še spremenita. Občine imajo samo letna števila, za 1 do 4 dovoljenja pa števila ni.",
     "firms": "Vroča mesta, ki jih sateliti vidijo ob preletu nekajkrat na dan, z zamudo dveh do treh ur. Toplotna točka ni poročilo o požaru: enak znak dajo tovarne, kurjenje na prostem in sonce na strehah, pod oblaki pa satelit ne vidi ničesar. Tri od štirih točk od leta 2012 so v Anhovem in na Jesenicah; te in kraji s pogostimi odsevi so med znanimi viri toplote. Med koncem zadnjega celoletnega arhiva in začetkom naših prevzemov so podatki nepopolni.",
     "erviss": "Tedenski podatki slovenske mreže izbranih ambulant, ki jih zbira ECDC. Izhajajo iz majhnega vzorca in niso vsi oboleli ali vsi testi v državi. Poleti je testiranih malo vzorcev, zato delež pozitivnih skače. ECDC zadnje tedne še popravlja. Datum vrednosti je ponedeljek tistega tedna.",
     "radioaktivnost": "Do 2. septembra 2018 je vir meritvam pripisoval za eno uro prepozen čas: za padavine je to potrjeno od leta 2006, za hitrost doze pa zelo verjetno. Vrednosti hranimo, kot so objavljene. Starejši merilniki so poleg tega novo hitrost doze dali le vsakih 60 do 90 minut, odvisno od postaje do let 2022 do 2024, zato se porast po dežju pokaže do približno eno uro pozneje.",
@@ -534,6 +568,18 @@
     "legend": "Področja po barvah"
   },
   "source": {
+    "without": {
+      "events": "Ta vir daje dogodke in ne časovnih vrst. Prikazani so na zemljevidih ali med opozorili.",
+      "register": "Ta vir je register ali karta s stanjem na določen dan, zato nima časovnih vrst. Iz njega so objekti, območja in podlage za izračune.",
+      "files": "Napovedi tega vira hranimo kot datoteke, za primerjavo z drugimi napovedmi. Na straneh niso narisane.",
+      "unknown": "Ta vir nima časovnih vrst, ki bi jih lahko prikazali."
+    },
+    "withoutShort": {
+      "events": "dogodki",
+      "register": "register ali karta",
+      "files": "datoteke",
+      "unknown": "ni časovnih vrst"
+    },
     "title": "Vir",
     "domain": "Področje",
     "coverage": "Od – do",
@@ -712,6 +758,7 @@
     "seismic": "Potresi",
     "public safety": "Varnost",
     "public health": "Zdravje",
+    "drinking water": "Pitna voda",
     "street lighting": "Javna razsvetljava",
     "calendar": "Koledar",
     "other": "Drugo"
@@ -866,6 +913,68 @@
     "pieces": "Kjer se vod prekine, ga državni kataster nima v celoti.",
     "lineOf": "Daljnovod, {{kv}} kV"
   },
+  "waterAreas": {
+    "title": "Vzorci pitne vode po oskrbovalnih območjih",
+    "about": "Državni monitoring pitne vode. Oznaka je približna lega območja: ne kaže pipe, vodnega vira ali meje območja. Preseganja so šteta od leta {{year}}.",
+    "key": "Kaj pomenijo oznake",
+    "approximate": "približna lega",
+    "short": {
+      "middle": "sredina oskrbovanih naselij, kaže jih vir",
+      "settlementBySource": "naselje, lego kaže vir",
+      "settlementByName": "naselje po imenu, ni preverjeno",
+      "municipalityBySource": "samo občina, kaže jo vir",
+      "municipalityByName": "samo občina po imenu, ni preverjeno",
+      "none": "brez lege"
+    },
+    "numbered": "več območij na istem mestu",
+    "tested": "Kako zanesljiva je lega po imenu: od 30 naključno izbranih smo jih lahko preverili 19, pravih je bilo 18. Pri 11 ni bilo mogoče ugotoviti.",
+    "read": "prebrano {{day}}",
+    "without": "Območja brez lege",
+    "placed": "Območja na zemljevidu",
+    "search": "Poiščite območje ali občino",
+    "noneFound": "Nobeno območje nima takega imena.",
+    "several_one": "{{place}}: {{count}} oskrbovalno območje",
+    "several_two": "{{place}}: {{count}} oskrbovalni območji",
+    "several_few": "{{place}}: {{count}} oskrbovalna območja",
+    "several_other": "{{place}}: {{count}} oskrbovalnih območij",
+    "choose_one": "Tu je {{count}} območje. Lega je približna.",
+    "choose_two": "Tu sta {{count}} območji. Lega je približna, izberite eno.",
+    "choose_few": "Tu so {{count}} območja. Lega je približna, izberite eno.",
+    "choose_other": "Tu je {{count}} območij. Lega je približna, izberite eno.",
+    "back": "Vsa območja tukaj ({{n}})",
+    "open": "Odpri stran območja z vsemi vrednostmi",
+    "past": "Vzorec je iz preteklosti in ne pove, ali je voda danes varna. To vprašajte svojega dobavitelja vode.",
+    "last": "Zadnji vzorec",
+    "users": "Uporabniki",
+    "usersShort": "uporabniki: {{n}}",
+    "position": "Lega",
+    "source": "Vir",
+    "how": {
+      "middle": "Približna: sredina naselij, ki jih območje oskrbuje, kot kaže vir.",
+      "name": "Približna: naselje {{place}}, samo zaradi enakega imena. Ni preverjeno.",
+      "settlementBySource": "Približna: naselje {{place}}, kot kaže vir.",
+      "settlementByName": "Približna: naselje {{place}}. Ni preverjeno.",
+      "municipalityBySource": "Znana je samo občina, {{municipality}}, kot kaže vir. Oznaka stoji nekje v njej.",
+      "municipalityByName": "Samo občina, {{municipality}}, zaradi imen naselij v njej. Ni preverjeno. Oznaka stoji nekje v njej.",
+      "none": "Ni znana."
+    },
+    "of": "{{above}} od {{days}}",
+    "countsNote": "Primer: »0 od 5« pomeni, da so vzorce vzeli v 5 dneh in ni bil v nobenem nad mejno vrednostjo.",
+    "failed": "Podatkov o pitni vodi trenutno ni mogoče naložiti.",
+    "measured": "Meritve",
+    "what": "Snov",
+    "lastValue": "Zadnja vrednost",
+    "above": "Dnevi nad mejo od {{year}}",
+    "noLimit": "ni meje",
+    "noDays": "ni vzorcev",
+    "flag": {
+      "below_detection": "pod mejo zaznave ({{value}})",
+      "not_exact": "{{value}}, ni natančno: lahko manj ali več"
+    },
+    "detectionNote": "Pod mejo zaznave: snovi je bilo manj, kot jo laboratorij lahko zazna. V oklepaju je ta najmanjša količina.",
+    "show": "Pokaži na zemljevidu",
+    "elsewhere": "Pitna voda je na <1>zemljevidu objektov</1>."
+  },
   "entityMap": {
     "plants": "Elektrarne",
     "megawatts": "{{n}} MW",
@@ -1006,6 +1115,7 @@
     "grid_point": "točka modela",
     "land_patch": "zaplata rabe tal",
     "admin_unit": "upravna enota",
+    "drinking_water_area": "oskrbovalno območje s pitno vodo",
     "statistical_region": "statistična regija",
     "country": "država",
     "bidding_zone": "trgovalno območje",
@@ -1670,6 +1780,8 @@
       "copernicus_cds": "Reanaliza in poplave (Copernicus)",
       "ecmwf_opendata": "Vremenska napoved (ECMWF)",
       "gurs_etn": "Prodaje nepremičnin (GURS)",
+      "pis_permits": "Gradbena dovoljenja (PIS)",
+      "drinking_water": "Pitna voda (monitoring)",
       "lpt_parking": "Parkirišča v Ljubljani (LPT)",
       "erviss": "Gripa in okužbe dihal (ECDC)",
       "power_cuts": "Izklopi elektrike (distributerji)",
@@ -2106,7 +2218,7 @@
     "title": "Nadzorne plošče",
     "lead": "Strani, sestavljene iz zemljevidov, grafov in seznamov: za kraj, reko ali dežurstvo. Slike so primeri in ne kažejo današnjih vrednosti.",
     "example": "primer",
-    "credits": "Podatki v slikah: ARSO; Geodetska uprava Republike Slovenije, Register prostorskih enot, Kataster nepremičnin, Zbirni kataster gospodarske javne infrastrukture in Evidenca trga nepremičnin, december 2026; Direkcija Republike Slovenije za vode, Hidrografija; Energy-Charts.info, Fraunhofer ISE; cene elektrike: Bundesnetzagentur | SMARD.de; vsi CC BY 4.0. Cerkniško jezero: vsebuje spremenjene podatke Copernicus Sentinel 2018–2026. Greben Nanosa: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+    "credits": "Podatki v slikah: ARSO; Geodetska uprava Republike Slovenije, Register prostorskih enot, Kataster nepremičnin in Zbirni kataster gospodarske javne infrastrukture, december 2026; Direkcija Republike Slovenije za vode, Hidrografija; Energy-Charts.info, Fraunhofer ISE; vsi CC BY 4.0. Cerkniško jezero: vsebuje spremenjene podatke Copernicus Sentinel 2018–2026. Greben Nanosa: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
     "warnings": "Opozorila, odprta in pričakovana",
     "none": "Drugih nadzornih plošč, ki bi jih lahko videli, ni. Nekatere so vidne šele po prijavi.",
     "new": "Nova plošča",
@@ -2154,7 +2266,9 @@
       "source_arrivals": "Novi viri podatkov",
       "buoy": "Boja Vida",
       "power_grid": "Elektrika v omrežju",
+      "network_charge": "Časovni bloki omrežnine",
       "sun_price": "Sonce, voda in cena",
+      "basin": "Ljubljana ob temperaturnem obratu",
       "burja": "Burja v Podnanosu",
       "radiation": "Naravno sevanje"
     },
@@ -2354,6 +2468,8 @@
     "part": {
       "loader": "Nalaganje novih datotek",
       "loader_reconcile": "Dnevno preverjanje datotek",
+      "stale_means": "Povprečja vrednosti, ki so prišle pozneje",
+      "late_values": "Noben star mesec ne čaka predolgo",
       "lag": "Dohaja nove datoteke",
       "obs_1h": "Urna povprečja",
       "obs_1d": "Dnevna povprečja",
@@ -2898,6 +3014,48 @@
         "how": "Ocena: popis 2021 po kvadratnih kilometrih, razdeljen na stanovanja po površini."
       }
     }
+  },
+  "missing": {
+    "source": "{{source}}: brez podatkov {{silent}} od {{stations}} {{kind}}",
+    "series": "{{source}}: brez podatkov {{silent}} od {{live}} meritev",
+    "name": {
+      "arso_live": "ARSO",
+      "arso_hydro": "ARSO, vode",
+      "arso_meteo": "ARSO, vremenski arhiv",
+      "geosphere": "GeoSphere Avstrija",
+      "radioaktivnost": "Naravno sevanje",
+      "plants_live": "Elektrarne"
+    },
+    "stations": {
+      "meteo": "vremenskih postaj",
+      "hydro": "vodomernih postaj",
+      "air_quality": "postaj za kakovost zraka",
+      "groundwater": "postaj za podzemno vodo",
+      "sea": "morskih postaj",
+      "radiation": "postaj za merjenje sevanja",
+      "other": "postaj"
+    },
+    "lastAt": "zadnje vrednosti {{time}}",
+    "lastBetween": "zadnje vrednosti med {{from}} in {{to}}",
+    "whole": "{{place}}: ni podatkov",
+    "part_one": "{{place}}: {{count}} meritev brez novih vrednosti",
+    "part_two": "{{place}}: {{count}} meritvi brez novih vrednosti",
+    "part_few": "{{place}}: {{count}} meritve brez novih vrednosti",
+    "part_other": "{{place}}: {{count}} meritev brez novih vrednosti",
+    "gap_one": "{{place}}: manjka veliko vrednosti ({{count}} meritev)",
+    "gap_two": "{{place}}: manjka veliko vrednosti ({{count}} meritvi)",
+    "gap_few": "{{place}}: manjka veliko vrednosti ({{count}} meritve)",
+    "gap_other": "{{place}}: manjka veliko vrednosti ({{count}} meritev)",
+    "measurements_one": "{{count}} meritev",
+    "measurements_two": "{{count}} meritvi",
+    "measurements_few": "{{count}} meritve",
+    "measurements_other": "{{count}} meritev",
+    "back_one": "{{count}} se je vrnila",
+    "back_two": "{{count}} sta se vrnili",
+    "back_few": "{{count}} so se vrnile",
+    "back_other": "{{count}} se je vrnilo",
+    "why": "Toliko naenkrat: vzrok je verjetno pri viru ali pri zbiranju, ne na vsaki postaji posebej.",
+    "inside": "Meritve, ki ne prihajajo"
   },
   "faults": {
     "count_one": "{{count}} opozorilo na senzorjih ali virih",
