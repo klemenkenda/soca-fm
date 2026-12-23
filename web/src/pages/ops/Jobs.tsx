@@ -6,14 +6,14 @@ import { Link } from 'react-router';
 import { EVERY, useOpsJobs, useOpsLog } from '../../api/queries';
 import ops from '../../components/ops/ops.module.css';
 import { LogTail, OpsTabs } from '../../components/ops/parts';
+import { Problems, type OpenProblem } from '../../components/ops/Problems';
 import { Answer, Stale } from '../../components/states';
 import { Value } from '../../components/Value';
-import { formatAge, formatTime } from '../../format';
+import { formatAge } from '../../format';
 import css from '../page.module.css';
 
 interface Service { title?: string; group?: string; kind?: string; every?: number; critical?: boolean }
 interface Job { state?: string; health?: string; last_ok?: number | null; last_write?: number | null; fails?: number }
-interface Problem { level?: string; title?: string; text?: string; since?: number; job?: string }
 
 /** The supervisor writes its record every minute; three minutes without it is a problem itself. */
 const RECORD_STALE_S = 180;
@@ -33,7 +33,7 @@ export function OpsJobs() {
         {(data) => {
           const services = (data.services ?? {}) as Record<string, Service>;
           const states = (data.jobs ?? {}) as Record<string, Job>;
-          const problems = (data.alerts.open ?? []) as Problem[];
+          const problems = ((data.alerts.open ?? []) as OpenProblem[]).map((p) => ({ ...p, role: data.role }));
           const names = Object.keys(services).sort(
             (a, b) => (services[a]!.group ?? '').localeCompare(services[b]!.group ?? '') || a.localeCompare(b),
           );
@@ -52,21 +52,7 @@ export function OpsJobs() {
 
               <section className={css.section}>
                 <h2>{t('ops.problems')}</h2>
-                {problems.length === 0 ? (
-                  <p className={css.hint}>{t('ops.noProblems')}</p>
-                ) : (
-                  <ul className={css.problems}>
-                    {problems.map((problem, i) => (
-                      <li key={`${problem.title}-${i}`} data-level={problem.level}>
-                        {problem.title}
-                        <small>
-                          {problem.text}
-                          {problem.since != null && ` (${formatTime(problem.since * 1000, lang)})`}
-                        </small>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <Problems items={problems} />
               </section>
 
               <section className={css.section}>
