@@ -130,3 +130,56 @@ def test_a_picture_says_what_it_is(site, tmp_path, monkeypatch):
     monkeypatch.setattr(server.Handler, "dist", tmp_path)
     status, headers, body = ask(site[0], "GET", "/assets/scene.webp")
     assert (status, dict(headers)["Content-Type"], body) == (200, "image/webp", b"RIFF")
+
+
+def test_a_question_of_an_assistant_is_passed_on_and_nothing_else_there(site, caplog):
+    port, _ = site
+    headers = {
+        "Authorization": "Bearer soca_SECRET",
+        "Content-Type": "application/json",
+        "X-Forwarded-For": "203.0.113.9",
+    }
+    with caplog.at_level("DEBUG"):
+        status, _, body = ask(port, "POST", "/mcp", body=b'{"a": 1}', headers=headers)
+        assert status == 200 and json.loads(body) == {"path": "/mcp", "body": '{"a": 1}'}
+        got = {k.lower(): v for k, v in Upstream.seen[0]["headers"].items()}
+        assert got["authorization"] == "Bearer soca_SECRET" and got["x-forwarded-for"] == "127.0.0.1"
+        for method in ("GET", "PUT", "PATCH", "DELETE"):
+            status, answered, _ = ask(port, method, "/mcp", headers=headers)
+            assert status == 405 and dict(answered)["Allow"] == "POST"
+        for path in ("/mcp/", "/mcp/x", "/mcpx"):
+            assert ask(port, "POST", path, body=b"{}", headers=headers)[0] == 404
+    assert len(Upstream.seen) == 1 and "SECRET" not in caplog.text
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+    conn.putrequest("POST", "/mcp")
+    conn.putheader("Content-Length", str(server.Handler.MCP_BODY_MAX + 1))
+    conn.endheaders()
+    assert conn.getresponse().status == 413 and len(Upstream.seen) == 1
+    conn.close()
+
+
+def test_the_certificate_is_renewed_and_nothing_else_is_known_there(site, tmp_path, monkeypatch):
+    """Let's Encrypt asks for its challenge over plain HTTP; an assistant's program that looks for a login gets a 404
+    and not the page of the application."""
+    from soca_fm.dashboard import acme_cert
+
+    monkeypatch.setattr(acme_cert, "CHALLENGES", tmp_path)
+    monkeypatch.setattr(server.State, "https_port", 443)
+    monkeypatch.setattr(server, "is_loopback", lambda address: False)  # as a visitor from outside
+    (tmp_path / "a-b_1").write_bytes(b"a-b_1.key")
+    status, headers, body = ask(site[0], "GET", "/.well-known/acme-challenge/a-b_1")
+    assert (status, dict(headers)["Content-Type"], body) == (200, "text/plain", b"a-b_1.key")
+    for missing in ("other", "", "..%2fx"):
+        assert ask(site[0], "GET", f"/.well-known/acme-challenge/{missing}")[0] == 404
+    monkeypatch.setattr(server.State, "https_port", 0)
+    (tmp_path / "index.html").write_text("the page")
+    monkeypatch.setattr(server.Handler, "dist", tmp_path)
+    assert ask(site[0], "GET", "/map")[2] == b"the page"
+    for path in (
+        "oauth-protected-resource",
+        "oauth-protected-resource/mcp",
+        "oauth-authorization-server",
+        "openid-configuration",
+    ):
+        status, headers, _ = ask(site[0], "GET", f"/.well-known/{path}")
+        assert status == 404 and dict(headers)["Content-Type"].startswith("application/json")
