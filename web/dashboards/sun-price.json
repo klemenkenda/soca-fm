@@ -1,0 +1,62 @@
+{
+  "title_en": "Sun, water and the price of electricity",
+  "title_sl": "Sonce, voda in cena elektrike",
+  "access_class": "public",
+  "spec": {
+    "category": "infrastructure",
+    "about_en": "How the price of electricity moves with the sun through a day, and what more sun means for imports and for the evening.",
+    "about_sl": "Kako se cena elektrike čez dan giblje s soncem in kaj več sonca pomeni za uvoz in za večer.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "day",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 17
+      },
+      {
+        "id": "price",
+        "x": 0,
+        "y": 17,
+        "w": 6,
+        "h": 9
+      },
+      {
+        "id": "evening",
+        "x": 6,
+        "y": 17,
+        "w": 6,
+        "h": 9
+      },
+      {
+        "id": "imports",
+        "x": 0,
+        "y": 26,
+        "w": 12,
+        "h": 8
+      }
+    ],
+    "widgets": {
+      "day": {
+        "type": "sun_price",
+        "view": "day"
+      },
+      "price": {
+        "type": "sun_price",
+        "view": "price"
+      },
+      "evening": {
+        "type": "sun_price",
+        "view": "evening"
+      },
+      "imports": {
+        "type": "sun_price",
+        "view": "imports"
+      }
+    },
+    "filters": {
+      "period": "7d"
+    }
+  }
+}

@@ -931,6 +931,20 @@ export function power(table: Record<string, Answer>, allowed = true) {
   };
 }
 
+/** Sun, water and price, invented: one day, three summers and the change with more sun; `near`: with the neighbours' prices. */
+export function sunPrice(table: Record<string, Answer>, near = false) {
+  const hours = (f: (h: number) => number) => Array.from({ length: 24 }, (_, h) => Math.round(f(h)));
+  const sun = hours((h) => (h > 5 && h < 20 ? 900 * Math.sin(((h - 5) / 15) * Math.PI) : 0));
+  const price = hours((h) => (h === 13 ? -120 : 90 + 60 * Math.cos((h / 12) * Math.PI)));
+  const change = (place: string, v: number) => ({ place, change: v, low: v - 12, high: v + 14 });
+  const year = (y: number, middle: number, dip: number) => ({ year: y, over: y < 2026, evening: { days: 183, low: middle - 90, middle, high: middle + 120 }, price: hours((h) => 100 - dip * Math.exp(-((h - 13) ** 2) / 8) + dip * Math.exp(-((h - 20) ** 2) / 4)) });
+  Object.assign(table, {
+    'GET /api/v1/sun-price/day': { body: { date: '2026-05-01', first: '2026-04-30T22:00:00Z', first_day: '2015-01-01', last_day: '2026-12-20', load: hours((h) => 1000 + 200 * Math.sin(h / 4)), kinds: { solar: sun, hydro: hours((h) => 300 + 120 * Math.cos(h / 4)), nuclear: hours(() => 700) }, imports: sun.map((v) => 200 - v), borders: {}, price, attribution: [CREDIT] } },
+    'GET /api/v1/sun-price/years': { body: { years: [year(2018, 140, 10), year(2025, 480, 60), year(2026, 520, 70)], attribution: [CREDIT] } },
+    'GET /api/v1/sun-price/sun': { body: { more_mw: 100, first: '2025-08-31T22:00:00Z', end: '2026-12-19T23:00:00Z', studied: '2026-12-23', imports: [change('all', -90), change('AT', -40), change('HR', -10), change('HU', -20), change('IT', -20)], prices: near ? [change('SI', -30), change('AT', -31), change('HU', -29), change('IT', -20)] : null, attribution: [CREDIT] } },
+  });
+}
+
 /** The burja, invented: three storms, and the course of whichever is asked for. */
 export function burja(table: Record<string, Answer>) {
   const storm = (start: string, hours: number, gust: number) => ({ start, end: new Date(Date.parse(start) + hours * 3_600_000).toISOString(), hours, readings: 12, gust, gust_at: new Date(Date.parse(start) + 3_600_000).toISOString() });
@@ -1091,6 +1105,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'lake-cerknica') lake(table);
   if (slug === 'burja') burja(table);
   if (slug === 'power-grid') power(table);
+  if (slug === 'sun-price') sunPrice(table);
   if (slug === 'kredarica') snow(table);
   if (slug === 'mura') mura(table);
   if (slug === 'new-sources') arrivals(table);

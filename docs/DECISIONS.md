@@ -2821,15 +2821,17 @@ With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net
 
 | | Sentence | Source, who sees it | Period | Kept or live |
 |---|---|---|---|---|
-| A | At noon the price is now far below the mean of the day, in the evening above it | `energy_charts` | April to September, 2018 to now | live by year |
+| A | At noon the price is now far below the mean of the day, in the evening above it | `energy_charts`, public | April to September, 2018 to now | live by year |
 | B | In summer evenings the other sources and imports must rise about three times as much as in 2018 to 2022 | `energy_charts`, public | April to September, 2018 to now | live by year |
 | C | Sun replaces imports almost entirely, because the other power plants hardly adapt | `energy_charts`, public | 1 September 2025 to 19 December 2026 | fixed, with period, range and date |
-| D | When it is sunnier here, the price falls about as much in the neighbouring countries | `entsoe` for the neighbours: only with a grant for it | as C | fixed period, calculated behind the grant |
-| Day | Load, output by kind, border flows and price of one day | `energy_charts` | one day | live |
+| D | When it is sunnier here, the price falls about as much in the neighbouring countries | `energy_charts`, public: Slovenia, Austria, Hungary, Italy North (D-179) | as C | fixed period, calculated from the store |
+| Day | Load, output by kind, border flows and price of one day | `energy_charts`, public | one day | live |
 
-- No picture from A to C, and none of the days, uses a value of ENTSO-E or ELES. ELES's values served only as a check in the study.
+- **No value of ENTSO-E or ELES is on the page.** They served only in the study, so the page needs no grant.
+- **The prices are open.** Energy-Charts gives the day-ahead prices of Slovenia, Austria, Hungary and Italy North under CC BY 4.0, from Bundesnetzagentur | SMARD.de, which the page names beside them. Its price of Croatia is for private use only, so Croatia is not in D.
+- **D is absent until the store has the prices of all three neighbours** since 1 September 2025; the page is whole without it.
 - **A year that is not over is marked unfinished.** For A and B that is any year until 30 September has passed; 2026 is complete.
-- **Price numbers of A and of the days are not written here** until the licence of the price at Energy-Charts is settled; the numbers of D stay out until ENTSO-E's terms are.
+- **The study's numbers of D are not written here:** they came from ENTSO-E's prices, whose terms are not settled. Those on the page are calculated anew from Energy-Charts.
 - **No what-if for the price.** A simple rule was hardly better on unused months than "as yesterday". One for imports would only repeat the balance.
 
 **Why the step of 1 September 2025 does not touch B.** B uses load minus sun and wind. The output of a plant that the source does not count (much of it on the roofs of households) is used behind the meter or nearby, so it was missing on both sides: from solar, and from load, which looked smaller by as much. Since 1 September 2025 it is in both. In the difference it cancels: what the other plants and imports must deliver is the same quantity before and after. This holds as far as the source adds the same amount to both, which we checked: load minus sun and wind keeps its distance to ELES's own offtake from the transmission network at midday before and after the step, and that offtake, which knows nothing of the counting, shows the same growth of the evening rise. Load alone and sun alone must not be compared over the step.
@@ -2840,8 +2842,8 @@ With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net
 
 - **A:** `ec:si:price_day_ahead`. For each year, April to September: mean by local hour, divided by the mean of the 24 hourly means, in %.
 - **B:** `ec:si:public_power:load` minus `:solar` minus `:wind_onshore`. For each hour its value minus the value three hours earlier; of the hours that begin at 16 to 22 local time the largest of each day; of the days of April to September the median and the 10 and 90 % quantiles (linear). 183 days a year (182 in 2019).
-- **C and D:** hours from 2025-08-31 22:00 to 2026-12-19 22:00 UTC. Inputs are `ec:si:public_power:` `solar`, `load`, `hydro_run_of_river` and `nuclear`. The outcome is, for C, `ec:si:cbpf:` `sum`, `austria`, `croatia`, `hungary`, `italy` times 1,000 (GW to MW, import is positive); for D, `ec:si:price_day_ahead` and `entsoe:` `at`, `hu`, `hr`, `it_nord` `:price_day_ahead`. Only hours with all inputs and all outcomes of the picture. From each value the mean of its local year, month and hour is taken away. One least-squares fit without a constant on the four inputs together; the result is the coefficient of solar times 100 MW. So load, water and Krško are held equal, gas and lignite are not. **Range:** whole weeks of 7 local days from 1 September 2025 (68) are drawn with replacement, 1,000 times, and fitted again; the range is from the 2.5 to the 97.5 % quantile. The means by month and hour are not made anew. With the products X'X and X'y summed by week a draw is only a sum.
-- **Cost:** on the server 1.1 s to read all 14 series and under 0.1 s for each fit with 1,000 draws. It can be calculated in a request and kept, for D behind the grant.
+- **C and D:** hours from 2025-08-31 22:00 to 2026-12-19 22:00 UTC. Inputs are `ec:si:public_power:` `solar`, `load`, `hydro_run_of_river` and `nuclear`. The outcome is, for C, `ec:si:cbpf:` `sum`, `austria`, `croatia`, `hungary`, `italy` times 1,000 (GW to MW, import is positive); for D, the prices of Slovenia, Austria, Hungary and Italy North (`NEAR` in `sun_price`). Only hours with all inputs and all outcomes of the picture. From each value the mean of its local year, month and hour is taken away. One least-squares fit without a constant on the four inputs together; the result is the coefficient of solar times 100 MW. So load, water and Krško are held equal, gas and lignite are not. **Range:** whole weeks of 7 local days from 1 September 2025 (68) are drawn with replacement, 1,000 times, and fitted again; the range is from the 2.5 to the 97.5 % quantile. The means by month and hour are not made anew. With the products X'X and X'y summed by week a draw is only a sum.
+- **Cost:** on the server 1.1 s to read all 14 series and under 0.1 s for each fit with 1,000 draws. It can be calculated in a request and kept.
 
 **To check against.**
 
@@ -2856,7 +2858,7 @@ With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net
 | change of imports | −92.9 | −40.2 | −16.1 | −13.2 | −23.4 |
 | range | −98.7 to −87.2 | −68.2 to −15.9 | −41.9 to 11.8 | −22.3 to −3.1 | −40.0 to −6.9 |
 
-C has 11,397 hours, D 11,349. The ends of the ranges may differ by a few tenths, or by about 1 to 2 MW for a single border, with other random draws. The split by border is loose, and for Croatia even the direction is open.
+C has 11,397 hours. The ends of the ranges may differ by a few tenths, or by about 1 to 2 MW for a single border, with other random draws. The split by border is loose, and for Croatia even the direction is open.
 
 **Days to play** (local days, hourly means, imports as the mean of the day):
 
