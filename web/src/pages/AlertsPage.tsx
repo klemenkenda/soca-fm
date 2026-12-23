@@ -373,8 +373,8 @@ function MissingSourceRow({ source: s, open, onToggle, operator, children }: {
         <>
           <div className={css.body}>
             <p>{t('missing.why')}</p>
-            {operator && ids.length > 0 && <Acknowledge ids={ids} />}
             {operator && <Assess alerts={alertsOf(s)} />}
+            {operator && ids.length > 0 && <Acknowledge ids={ids} />}
           </div>
           {s.places.length > 0 && <ul className={css.inside}>{children}</ul>}
         </>
@@ -425,8 +425,8 @@ function MissingPlaceRow({ place: p, open, onToggle, operator, nameOf, now }: {
               <Link to={`/map?place=${p.entity_id}`}>{t('explore.onMap')}</Link>
             </p>
           )}
-          {operator && ids.length > 0 && p.state === 'open' && <Acknowledge ids={ids} />}
           {operator && <Assess alerts={p.alerts} />}
+          {operator && ids.length > 0 && p.state === 'open' && <Acknowledge ids={ids} />}
         </div>
       )}
     </li>
@@ -546,8 +546,8 @@ function AlertRow({
             {a.entity_id != null && <Link to={`/map?place=${a.entity_id}`}>{t('explore.onMap')}</Link>}
             {a.class === 'hazard' && <a href={`/api/v1/cap/${a.alert_id}`}>{t('alertsPage.cap')}</a>}
           </p>
-          {operator && status === 'open' && <Acknowledge ids={[a.alert_id]} />}
           {operator && <Assess alerts={[a, ...others]} />}
+          {operator && status === 'open' && <Acknowledge ids={[a.alert_id]} />}
         </div>
       )}
     </li>

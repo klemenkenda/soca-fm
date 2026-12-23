@@ -19,6 +19,7 @@
 .alerted > small { display: block; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
 .panel { margin-top: 14px; padding: 16px 18px; font-size: 14px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); }
 .panel p { margin: 0 0 10px; }
+.panel > button { margin-bottom: 12px; }
 .machine { font-size: 13px; color: var(--muted); }
 .mark { padding: 6px 12px; font-size: 13px; color: var(--amber); background: var(--warn-wash); border-radius: var(--radius-s); }
 .failed { margin: 10px 0; font-size: 13.5px; color: var(--rose); }

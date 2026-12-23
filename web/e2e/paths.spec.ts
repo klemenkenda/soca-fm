@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -2514,17 +2514,7 @@ test('the assistant that is not set up, at its limit, or not for this reader', a
 
 test('the assistant at a line of alerts: one question for the whole line, and none about a hazard', async ({ page }) => {
   const table = assistant(answers(OPERATOR));
-  const missing = silentSource();
-  table['GET /api/v1/alerts/missing'] = { body: missing };
-  const ids = missing.sources[0]!.places.flatMap((p) => p.alerts.map((a) => a.alert_id));
-  const about = { about: 'alert', machine: null, key: null, since: null, alert_ids: ids, covers: [{ machine: null, key: 'stale', title: 'stale: arso_live (10)' }] };
-  const done = {
-    ...(table['GET /api/v1/ops/assessments/7']!.body as object), ...about, id: 21,
-    past: { kind: 'stale', job: 'arso_live', of: 'same_kind_and_source', n: 12, over_within_6h: 10, median_min: 50 },
-  };
-  const open = { items: [] as object[] };
-  table['GET /api/v1/ops/assessments'] = { body: open };
-  table['POST /api/v1/ops/assessments'] = { body: { ...done, state: 'queued', answer: null } };
+  const { ids, done, open } = assistedAlerts(table);
   const api = await serveApi(page, table);
   await page.goto('/alerts?class=hazard,data');
   const line = page.locator('li[data-state=open]').filter({ hasText: '5 of 104' }).first();
@@ -2541,7 +2531,6 @@ test('the assistant at a line of alerts: one question for the whole line, and no
   await expect(panel).toContainText('stale: arso_live (10)');
   await expect(panel).toContainText('The situation has changed since this assessment.');
   await expect(panel.getByRole('button', { name: 'Ask again' })).toBeVisible();
-  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/assist-alerts.png`, fullPage: true });
   // a hazard has no button, not even a grey one
   await line.getByRole('button', { expanded: true }).first().click();
   const hazard = page.locator('li[data-state]').filter({ hasText: ALERT.title });

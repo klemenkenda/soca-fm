@@ -1558,3 +1558,28 @@ export function assistant(table: Record<string, Answer>, now = Date.now()): Reco
   table['PUT /api/v1/ops/assessments/7/verdict'] = { body: { ...done, verdict: { verdict: 'wrong', really: 'x', by: 'ana.novak', at } } };
   return table;
 }
+
+/** Adds a source with five silent stations on the alerts page, and what the assistant says of it once it is asked. */
+export function assistedAlerts(table: Record<string, Answer>) {
+  const missing = silentSource();
+  const ids = missing.sources[0]!.places.flatMap((p) => p.alerts.map((a) => a.alert_id));
+  const before = table['GET /api/v1/ops/assessments/7']!.body as { answer: object };
+  const done = {
+    ...before, id: 21, about: 'alert', machine: null, key: null, since: null, alert_ids: ids, covers: [{ machine: null, key: 'stale', title: 'stale: arso_live (10)' }],
+    past: { kind: 'stale', job: 'arso_live', of: 'same_kind_and_source', n: 12, over_within_6h: 10, median_min: 50 },
+    answer: {
+      ...before.answer,
+      what: inBoth('Deset meritev vira arso_live je utihnilo ob istem času. Opravilo teče in drugi podatki istega vira prihajajo.', 'Ten measurements of arso_live fell silent at the same time. The job runs, and other data of the same source keep coming.'),
+      cause: inBoth('Verjetno je izpad pri viru, ne pri nas: vse je utihnilo hkrati, naše opravilo pa nima napak.', 'Probably an outage at the source, not on our side: all fell silent together, and our job has no errors.'),
+      urgency: 'watch', passes: 'yes', command: null,
+      next: inBoth('Počakajte nekaj ur. Če podatkov še ni, preverite, ali vir te meritve še objavlja.', 'Wait a few hours. If the data are still missing, check whether the source still publishes these measurements.'),
+      cases: [{ id: 77, origin: 'alert', title: 'stale: arso_live (8)', date: '2026-12-19', ended: 'unknown', lasted_s: 3000, really: null, decision: null, assessment_id: null }],
+    },
+  };
+  const queued = { ...done, state: 'queued', answer: null };
+  const open = { items: [] as object[] };
+  table['GET /api/v1/alerts/missing'] = { body: missing };
+  table['GET /api/v1/ops/assessments'] = { body: open };
+  table['POST /api/v1/ops/assessments'] = { body: () => ((open.items = [queued]), queued) };
+  return { ids, done, open };
+}

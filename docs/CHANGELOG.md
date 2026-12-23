@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The assistant at the alerts (D-203)
+
+- An operator who opens a line on /alerts about missing data, unusual values or the system can ask the assistant about the whole line: one question, one payment. Hazards have no button. A sentence says that the assistant gets no names of stations and no values, so it speaks of the rule and the source.
+- If the line has grown since the answer, the page marks the answer as old.
+- To deploy: the web build, after the endpoint for alerts.
+
 ## 2026-12-23: The assistant at the open problems, in Operations (D-203)
 
 - A button at each open problem on Servers and on Jobs and logs, and one for the whole state on Servers: what happened, the likely cause and how sure, how urgent, the next step, and similar cases with links. The reader says whether it was right, and can read exactly what was sent and what it cost.
