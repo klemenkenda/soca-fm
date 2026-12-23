@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, scenarios, serveApi, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, scenarios, serveApi, silentSource, sunPrice } from './api';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -94,6 +94,52 @@ test('an operator acknowledges an open alert with a note', async ({ page }) => {
   expect(request.postDataJSON()).toEqual({ note: 'Called the duty officer' });
   expect(request.headers()['x-requested-with']).toBe('soca');
   expect(api.unexpected).toEqual([]);
+});
+
+const MISSING = '/api/v1/alerts/missing';
+
+test('stations that send nothing are one line for their source: in the menu, in the alerts, in operations and on the map', async ({ page }) => {
+  const table = answers(OPERATOR);
+  table[`GET ${MISSING}`] = { body: silentSource() };
+  table['GET /api/v1/alerts'] = { body: { items: [], next: null, attribution: [] } };
+  table['POST /api/v1/alerts/ack'] = { body: { acknowledged: [100] } };
+  const api = await serveApi(page, table);
+  await page.goto('/alerts?class=data');
+  await page.getByRole('button', { name: /ARSO: 5 of 104 weather stations without data/ }).click();
+  await expect(page.getByRole('button', { name: /Station \d: no data/ })).toHaveCount(5);
+  await page.getByRole('button', { name: /Station 1: no data/ }).click();
+  await expect(page.getByRole('list', { name: 'Measurements that do not come' }).getByRole('link')).toHaveCount(2);
+  await page.getByRole('button', { name: /Station 1: no data/ }).click();
+  await page.getByRole('textbox', { name: /Note/ }).fill('ARSO left them out');
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/v1/alerts/ack'));
+  await page.getByRole('button', { name: 'Acknowledge' }).click();
+  expect((await sent).postDataJSON()).toEqual({ alert_ids: [100, 101, 200, 201, 300, 301, 400, 401, 500, 501], note: 'ARSO left them out' });
+  await page.goto('/ops?open=alerts.data');
+  await expect(page.getByRole('complementary').getByText('ARSO: 5 of 104 weather stations without data')).toBeVisible();
+  await page.goto('/map');
+  await page.getByRole('checkbox', { name: /Also values that look wrong/ }).check();
+  await expect(page.getByText(/Station \d: no data/)).toHaveCount(5);
+  expect(api.unexpected).toEqual([]);
+});
+
+test('only an operator, and only where it is shown, asks what is missing', async ({ page }) => {
+  const table = board(answers());
+  const visitor = await serveApi(page, table);
+  const asked = (api: typeof visitor) => api.made.filter((r) => new URL(r.url()).pathname === MISSING).length;
+  for (const at of ['/', '/map', '/alerts?class=data', '/board']) {
+    await page.goto(at);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+  }
+  expect(asked(visitor)).toBe(0);
+  // the board has no menu, so nothing on it says how much is missing, whoever looks at it
+  table['GET /api/v1/auth/me'] = { body: OPERATOR };
+  await page.goto('/board');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(asked(visitor)).toBe(0);
+  await page.goto('/alerts');
+  await expect.poll(() => asked(visitor)).toBe(1);
 });
 
 test('many stations of one region are one line that opens to its alerts', async ({ page }) => {

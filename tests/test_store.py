@@ -60,7 +60,7 @@ def test_no_database_named_is_said_plainly(monkeypatch):
 
 
 def test_what_the_database_says_about_itself(db):
-    assert system.revision(db) == "0028"
+    assert system.revision(db) == "0029"
     tables = {t["name"]: t for t in system.tables(db)}
     assert tables["obs"]["hypertable"] and not tables["series"]["hypertable"] and "alembic_version" not in tables
 

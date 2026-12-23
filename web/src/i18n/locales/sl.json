@@ -3027,6 +3027,48 @@
       }
     }
   },
+  "missing": {
+    "source": "{{source}}: brez podatkov {{silent}} od {{stations}} {{kind}}",
+    "series": "{{source}}: brez podatkov {{silent}} od {{live}} meritev",
+    "name": {
+      "arso_live": "ARSO",
+      "arso_hydro": "ARSO, vode",
+      "arso_meteo": "ARSO, vremenski arhiv",
+      "geosphere": "GeoSphere Avstrija",
+      "radioaktivnost": "Naravno sevanje",
+      "plants_live": "Elektrarne"
+    },
+    "stations": {
+      "meteo": "vremenskih postaj",
+      "hydro": "vodomernih postaj",
+      "air_quality": "postaj za kakovost zraka",
+      "groundwater": "postaj za podzemno vodo",
+      "sea": "morskih postaj",
+      "radiation": "postaj za merjenje sevanja",
+      "other": "postaj"
+    },
+    "lastAt": "zadnje vrednosti {{time}}",
+    "lastBetween": "zadnje vrednosti med {{from}} in {{to}}",
+    "whole": "{{place}}: ni podatkov",
+    "part_one": "{{place}}: {{count}} meritev brez novih vrednosti",
+    "part_two": "{{place}}: {{count}} meritvi brez novih vrednosti",
+    "part_few": "{{place}}: {{count}} meritve brez novih vrednosti",
+    "part_other": "{{place}}: {{count}} meritev brez novih vrednosti",
+    "gap_one": "{{place}}: manjka veliko vrednosti ({{count}} meritev)",
+    "gap_two": "{{place}}: manjka veliko vrednosti ({{count}} meritvi)",
+    "gap_few": "{{place}}: manjka veliko vrednosti ({{count}} meritve)",
+    "gap_other": "{{place}}: manjka veliko vrednosti ({{count}} meritev)",
+    "measurements_one": "{{count}} meritev",
+    "measurements_two": "{{count}} meritvi",
+    "measurements_few": "{{count}} meritve",
+    "measurements_other": "{{count}} meritev",
+    "back_one": "{{count}} se je vrnila",
+    "back_two": "{{count}} sta se vrnili",
+    "back_few": "{{count}} so se vrnile",
+    "back_other": "{{count}} se je vrnilo",
+    "why": "Toliko naenkrat: vzrok je verjetno pri viru ali pri zbiranju, ne na vsaki postaji posebej.",
+    "inside": "Meritve, ki ne prihajajo"
+  },
   "faults": {
     "count_one": "{{count}} opozorilo na senzorjih ali virih",
     "count_two": "{{count}} opozorili na senzorjih in virih",
