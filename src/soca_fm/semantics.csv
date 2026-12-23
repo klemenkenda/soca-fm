@@ -341,6 +341,7 @@ entsoe,gen_units:*,"Generation, {unit_name}",power,electric_generation,MW,power 
 entsoe,generation:*_consumption,Consumption of power plants by type ({variable}),power,electric_load,MW,power grid,,measured,0,3000,published for a single day in 2020 and 2021
 entsoe,generation:*,Generation per type ({variable}),power,electric_generation,MW,power grid,,measured,0,5000,the whole country
 entsoe,installed_capacity:*,Installed capacity per type ({variable}),power,installed_capacity,MW,power grid,,measured,0,3000,once a year
+entsoe,load_neighbours:load_actual,Total load ({region}),power,electric_load,MW,power grid,,measured,0,60000,"each operator reports it its own way (losses, own use, small solar plants): compare changes within a country, not levels between countries"
 entsoe,load_actual,Total load,power,electric_load,MW,power grid,,measured,0,5000,
 entsoe,load_forecast_da,Day-ahead total load forecast,power,electric_load,MW,power grid,,forecast,0,5000,
 entsoe,wind_solar_forecast_da:*,Day-ahead generation forecast ({variable}),power,electric_generation,MW,power grid,,forecast,0,5000,
@@ -445,6 +446,35 @@ pis_permits,starts,"Building permits whose works started, by month",count,buildi
 pis_permits,starts_year,"Building permits whose works started, by year",count,building_permits,permits,socio-economic,,statistic,0,50000,by the reported day; without simple structures; municipalities: no value for 1 to 4
 pis_permits,permit_days,"Days from application to a final building permit, median of the month",duration,permit_duration,days,socio-economic,,statistic,0,3653,the country only; without simple structures; permits still waited for are not in it
 pis_permits,permit_days_year,"Days from application to a final building permit, median of the year",duration,permit_duration,days,socio-economic,,statistic,0,3653,from at least 5 permits; without simple structures; permits still waited for are not in it
+drinking_water,ecoli,E. coli in drinking water,water quality,water_ecoli,CFU/100mL,drinking water,,measured,0,100000,"of a past sample, not of today; the highest of a day; a count given as fewer than 4 is shown as 4: some were found"
+drinking_water,ecoli_samples,E. coli in drinking water: samples in the year,count,water_samples,samples,drinking water,,statistic,0,100000,Slovenia
+drinking_water,ecoli_above,E. coli in drinking water: share of samples above the limit,share,water_above_limit,%,drinking water,,statistic,0,100,Slovenia; limit in force on the day of the sample
+drinking_water,enterococci,Enterococci in drinking water,water quality,water_enterococci,CFU/100mL,drinking water,,measured,0,100000,"of a past sample, not of today; the highest of a day; a count given as fewer than 4 is shown as 4: some were found"
+drinking_water,enterococci_samples,Enterococci in drinking water: samples in the year,count,water_samples,samples,drinking water,,statistic,0,100000,Slovenia
+drinking_water,enterococci_above,Enterococci in drinking water: share of samples above the limit,share,water_above_limit,%,drinking water,,statistic,0,100,Slovenia; limit in force on the day of the sample
+drinking_water,turbidity,Turbidity of drinking water,water quality,turbidity,NTU,drinking water,,measured,0,10000,"of a past sample, not of today; the highest of a day; a value below detection is given as the limit of detection"
+drinking_water,turbidity_samples,Turbidity of drinking water: samples in the year,count,water_samples,samples,drinking water,,statistic,0,100000,Slovenia
+drinking_water,nitrate,Nitrate in drinking water,water quality,water_nitrate,mg/L,drinking water,,measured,0,500,"of a past sample, not of today; the highest of a day; a value below detection is given as the limit of detection"
+drinking_water,nitrate_samples,Nitrate in drinking water: samples in the year,count,water_samples,samples,drinking water,,statistic,0,100000,Slovenia
+drinking_water,nitrate_above,Nitrate in drinking water: share of samples above the limit,share,water_above_limit,%,drinking water,,statistic,0,100,Slovenia; limit in force on the day of the sample
+drinking_water,lead,Lead in drinking water,water quality,water_lead,ug/L,drinking water,,measured,0,1000,"of a past sample, not of today; the highest of a day; a value below detection is given as the limit of detection"
+drinking_water,lead_samples,Lead in drinking water: samples in the year,count,water_samples,samples,drinking water,,statistic,0,100000,Slovenia
+drinking_water,lead_above,Lead in drinking water: share of samples above the limit,share,water_above_limit,%,drinking water,,statistic,0,100,Slovenia; limit in force on the day of the sample
+drinking_water,arsenic,Arsenic in drinking water,water quality,water_arsenic,ug/L,drinking water,,measured,0,1000,"of a past sample, not of today; the highest of a day; a value below detection is given as the limit of detection"
+drinking_water,arsenic_samples,Arsenic in drinking water: samples in the year,count,water_samples,samples,drinking water,,statistic,0,100000,Slovenia
+drinking_water,arsenic_above,Arsenic in drinking water: share of samples above the limit,share,water_above_limit,%,drinking water,,statistic,0,100,Slovenia; limit in force on the day of the sample
+drinking_water,iron,Iron in drinking water,water quality,water_iron,ug/L,drinking water,,measured,0,10000,"of a past sample, not of today; the highest of a day; a value below detection is given as the limit of detection"
+drinking_water,iron_samples,Iron in drinking water: samples in the year,count,water_samples,samples,drinking water,,statistic,0,100000,Slovenia
+drinking_water,iron_above,Iron in drinking water: share of samples above the limit,share,water_above_limit,%,drinking water,,statistic,0,100,Slovenia; limit in force on the day of the sample
+drinking_water,manganese,Manganese in drinking water,water quality,water_manganese,ug/L,drinking water,,measured,0,10000,"of a past sample, not of today; the highest of a day; a value below detection is given as the limit of detection"
+drinking_water,manganese_samples,Manganese in drinking water: samples in the year,count,water_samples,samples,drinking water,,statistic,0,100000,Slovenia
+drinking_water,manganese_above,Manganese in drinking water: share of samples above the limit,share,water_above_limit,%,drinking water,,statistic,0,100,Slovenia; limit in force on the day of the sample
+drinking_water,trihalomethanes,"Trihalomethanes in drinking water, sum",water quality,water_trihalomethanes,ug/L,drinking water,,measured,0,1000,"of a past sample, not of today; the highest of a day; a value below detection is given as the limit of detection"
+drinking_water,trihalomethanes_samples,"Trihalomethanes in drinking water, sum: samples in the year",count,water_samples,samples,drinking water,,statistic,0,100000,Slovenia
+drinking_water,trihalomethanes_above,"Trihalomethanes in drinking water, sum: share of samples above the limit",share,water_above_limit,%,drinking water,,statistic,0,100,Slovenia; limit in force on the day of the sample
+drinking_water,pesticides,"Pesticides in drinking water, sum",water quality,water_pesticides,ug/L,drinking water,,measured,0,100,"of a past sample, not of today; the highest of a day; a value below detection is given as the limit of detection"
+drinking_water,pesticides_samples,"Pesticides in drinking water, sum: samples in the year",count,water_samples,samples,drinking water,,statistic,0,100000,Slovenia
+drinking_water,pesticides_above,"Pesticides in drinking water, sum: share of samples above the limit",share,water_above_limit,%,drinking water,,statistic,0,100,Slovenia; limit in force on the day of the sample
 erviss,ili_rate,Flu-like illness: consultations ({label}),illness rate,ili_rate,consultations per 100000 people per week,public health,,statistic,0,100000,Slovenia; sentinel practices; ECDC ERVISS
 erviss,ari_rate,Acute respiratory infection: consultations ({label}),illness rate,ari_rate,consultations per 100000 people per week,public health,,statistic,0,100000,Slovenia; sentinel practices; ECDC ERVISS
 erviss,virus_tests,Samples tested for {label},count,virus_tests,samples/week,public health,,statistic,0,100000,sentinel practices: a small sample and not all tests in the country

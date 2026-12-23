@@ -27,6 +27,9 @@ class Service:
     feeds: Dict[str, float] = field(default_factory=dict)  # feed -> minutes without a write before we worry
     timeout: float = 360  # minutes after which an "every" run counts as stuck
     late: Optional[float] = None  # minutes without a good run before we worry (default below)
+    # an "every" job of a day or longer: the local time of its runs, also of the first: "01:30", "Thu 03:10", or
+    # "3 13:00" for the 3rd of every month; without it the job starts at once and then keeps the hour of that start
+    at: str = ""
     on: str = "sentinel"  # comma list: sentinel, atena (in parallel), standby (atena, if sentinel is down)
     group: str = "live"
 
@@ -89,6 +92,17 @@ SYSTEM = [
         group="system",
         timeout=600,
         late=2880,
+    ),
+    # hourly and daily means of values that came late (D-192): between midnight and the backup
+    Service(
+        "stale_means",
+        "soca_fm.store.stale",
+        1440,
+        title="Hourly and daily means of values that came late",
+        group="system",
+        timeout=150,
+        late=2880,
+        at="01:30",
     ),
     # events per day and municipality as series (plan 12)
     Service(

@@ -35,6 +35,7 @@ from starlette.responses import RedirectResponse, Response
 from soca_fm import auth
 from soca_fm.auth import groups, invitations, login, passwords, providers, secret, sessions, tokens, totp, users
 from soca_fm.config import get_settings
+from soca_fm.store.queries import news
 
 from .. import PREFIX, cache, models
 from ..deps import Caller, Database
@@ -75,10 +76,14 @@ def _logged_in(access: Caller) -> auth.Access:
 
 
 def _changes(request: Request, access: Caller) -> auth.Access:
-    """For requests that change something: the caller, with the proof that our own page sent the request."""
+    """For requests that change something: a person who is logged in, with the proof that our own page
+    sent the request. A token does not do, not even to revoke one."""
     if not auth.csrf_ok(request.method, request.headers, access):
         raise Problem(403, f"Send the header {auth.CSRF_HEADER}: {auth.CSRF_VALUE} with this request.")
-    return _logged_in(access)
+    access = _logged_in(access)
+    if access.via != "session":
+        raise Problem(403, "This is done by a person who is logged in, not with a token.")
+    return access
 
 
 def _admin(access: Annotated[auth.Access, Depends(_changes)]) -> auth.Access:
@@ -419,7 +424,7 @@ def logout(request: Request, db: Database, access: Caller) -> Response:
 
 
 @router.get("/me", response_model=models.Me, summary="Who the caller is")
-def me(access: Caller) -> Response:
+def me(db: Database, access: Caller) -> Response:
     """The account, role and scopes behind the session cookie or the token; for nobody, `anonymous`."""
     return _json(
         {
@@ -433,6 +438,8 @@ def me(access: Caller) -> Response:
             "sees_everything": access.everything,
             "may_download": access.may_download,
             "pending_role": access.pending_role,
+            # with this answer, which every page asks for, so that no page needs one more request
+            "news_unread": news.unread(db.conn, access) if access.via == "session" else 0,
         }
     )
 

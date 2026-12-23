@@ -14,6 +14,7 @@ import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES, switchLanguage } from '../i18n';
 import type { Page } from '../pages';
 import { Icon } from './icons';
+import { BarNews, NewsCount, NewsList, useUnread } from './News';
 import css from './Shell.module.css';
 import { isWall, Wall } from './Wall';
 
@@ -48,10 +49,12 @@ function initials(login: string): string {
 }
 
 /** The person's menu: the account, for an admin people and groups, language, theme and leaving. Closes on Escape and outside. */
-function Account() {
+function Account({ news }: { news: number }) {
   const { t, i18n } = useTranslation();
   const me = useMe();
   const logout = useLogout();
+  const narrow = useNarrow(); // there the bar has the news
+  const unread = narrow ? 0 : news;
   const [theme, setTheme] = useTheme();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -65,10 +68,10 @@ function Account() {
       if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false);
-    document.addEventListener('mousedown', away);
+    document.addEventListener('mousedown', away, true);
     document.addEventListener('keydown', escape);
     return () => {
-      document.removeEventListener('mousedown', away);
+      document.removeEventListener('mousedown', away, true);
       document.removeEventListener('keydown', escape);
     };
   }, [open]);
@@ -76,7 +79,15 @@ function Account() {
   return (
     <div className={css.account} ref={box}>
       {open && (
-        <div className={css.pop} id="account-menu">
+        <div className={css.pop} id="account-menu" data-news={(!narrow && person?.via === 'session') || undefined}>
+          {!narrow && person?.via === 'session' && (
+            <section aria-labelledby="menu-news">
+              <h2 id="menu-news" className={css.popTitle}>
+                {t('news.title')}
+              </h2>
+              <NewsList onLeave={() => setOpen(false)} />
+            </section>
+          )}
           {person && (
             <div className={css.popHead}>
               <strong>{person.login}</strong>
@@ -143,11 +154,12 @@ function Account() {
           className={css.me}
           aria-expanded={open}
           aria-controls="account-menu"
-          aria-label={t('user.menu', { login: person.login })}
+          aria-label={[t('user.menu', { login: person.login }), unread > 0 && t('news.titleNew', { count: unread })].filter(Boolean).join(', ')}
           onClick={() => setOpen((was) => !was)}
         >
           <span className={css.avatar} aria-hidden="true">
             {initials(person.login ?? '?')}
+            <NewsCount n={unread} />
           </span>
           <span className={css.meText}>
             <strong>{person.login}</strong>
@@ -187,7 +199,9 @@ export function Shell({ pages }: { pages: Page[] }) {
   const [small, setMini] = useState(() => localStorage.getItem(NAV_KEY) === 'mini');
   useEffect(() => localStorage.setItem(NAV_KEY, small ? 'mini' : 'full'), [small]);
   // on a narrow screen the menu opens over the page, with its words
-  const mini = useNarrow() ? false : small;
+  const narrow = useNarrow();
+  const unread = useUnread();
+  const mini = narrow ? false : small;
   const location = useLocation();
   const here = location.pathname + location.search;
   const person = me.data && !me.data.anonymous ? me.data : undefined;
@@ -245,7 +259,7 @@ export function Shell({ pages }: { pages: Page[] }) {
           <Icon name="collapse" size={18} />
           <span className={css.label}>{t(mini ? 'nav.expand' : 'nav.minimize')}</span>
         </button>
-        <Account />
+        <Account news={unread} />
       </aside>
 
       <div className={css.main}>
@@ -264,6 +278,7 @@ export function Shell({ pages }: { pages: Page[] }) {
             <Mark />
             <span className={css.name}>{t('app.name')}</span>
           </Link>
+          {narrow && person && <BarNews who={initials(person.login ?? '?')} unread={unread} />}
         </header>
         {person?.pending_role && (
           <p className={css.notice} role="status">

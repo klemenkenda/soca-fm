@@ -321,9 +321,16 @@ export function people(table: Record<string, Answer>) {
 
 type Answer = { status?: number; body: unknown; type?: string };
 
+/** Five messages, the first two unread. */
+export function news(unread = 2) {
+  const item = (news_id: number, kind: string, title: string, link: string, days: number) => ({ news_id, kind, title, text: `${title}, in a sentence or two.`, link, sent_at: new Date(Date.now() - days * 86_400_000).toISOString(), unread: news_id > 5 - unread });
+  return { unread, items: [item(5, 'dashboard', 'The network charge', '/dashboards/rivers', 0), item(4, 'feature', 'Pictures on the cards', '/dashboards', 1), item(3, 'fix', 'The burja', '/map', 2), item(2, 'source', 'Drinking water', '/map', 3), item(1, 'dashboard', 'The sun and the price', '/map', 4)] };
+}
+
 export function answers(me: object = ANONYMOUS): Record<string, Answer> {
   return {
     'GET /api/v1/auth/me': { body: me },
+    'GET /api/v1/news': { body: { unread: 0, items: [] } },
     'GET /api/v1/auth/providers': { body: { providers: ['github'] } },
     'GET /api/v1/demo/days': { body: { items: [] } },
     'GET /api/v1/quantities': {
@@ -945,6 +952,15 @@ export function sunPrice(table: Record<string, Answer>, near = false) {
   });
 }
 
+const CHARGE = JSON.parse(readFileSync('e2e/charge.json', 'utf-8')) as object;
+/** The time blocks of the network charge: real rules and tariffs, two invented years. */
+export function networkCharge(table: Record<string, Answer>) {
+  const row = (night: number, noon: number, evening: number) => Array.from({ length: 24 }, (_, h) => (h < 6 ? night : h >= 10 && h < 16 ? noon : h >= 17 && h < 22 ? evening : (night + evening) / 2));
+  const day = (kind: string, noon: number) => ({ kind, grid: row(1000, noon, 1300), use: row(1000, 1400, 1300), price: row(60, 40, 140) });
+  const year = (y: number, noon: number) => ({ year: y, hits: { grid: { 2024: 95, 2027: 80 }, use: { 2024: 92, 2027: 71 } }, days: [day('winter_work', 1200), day('winter_off', 1100), day('summer_work', noon), day('summer_off', noon - 100)] });
+  table['GET /api/v1/network-charge'] = { body: { ...CHARGE, years: [year(2019, 1370), year(2026, 850)], attribution: [CREDIT] } };
+}
+
 /** The burja, invented: three storms, and the course of whichever is asked for. */
 export function burja(table: Record<string, Answer>) {
   const storm = (start: string, hours: number, gust: number) => ({ start, end: new Date(Date.parse(start) + hours * 3_600_000).toISOString(), hours, readings: 12, gust, gust_at: new Date(Date.parse(start) + 3_600_000).toISOString() });
@@ -954,6 +970,21 @@ export function burja(table: Record<string, Answer>) {
   Object.assign(table, {
     'GET /api/v1/burja/storms': { body: { rule: { gust: 20, from_deg: 20, to_deg: 110, readings: 6, pause_h: 6 }, entity_id: 1, first: '2015-07-22T00:00:00Z', last: '2026-12-01T00:00:00Z', usual: { low: 1.6, middle: 4.2, high: 13.1 }, storms, attribution: [CREDIT] } },
     'GET /api/v1/burja/storm': { body: { storm: storms[0], first: '2020-01-10T00:00:00Z', step_s: 600, gust: row((i) => (i > 60 && i < 66 ? null : gust(i))), mean: row((i) => gust(i) * 0.5), direction: row(() => 65), temperature: row(() => 4.5), attribution: [CREDIT] } },
+  });
+}
+
+/** The Ljubljana basin, invented: the winter of now, 40 days long. On every fourth day it is warmer on the mountain, and there is more dust. */
+export function basin(table: Record<string, Answer>) {
+  const now = Date.now();
+  const first = now - (now % 3_600_000) - 40 * 86_400_000;
+  const row = (n: number, f: (i: number) => number | null) => Array.from({ length: n }, (_, i) => f(i));
+  const year = new Date(first).getUTCFullYear();
+  const lid = (d: number) => d % 4 === 3;
+  const winter = (year: number, start: number) => ({ year, first: new Date(start).toISOString().slice(0, 10), city: row(40, () => 1), hill: row(40, () => 0), mountain: row(40, (d) => (lid(d) ? 5 + d / 40 : -7)), wind: row(40, () => 0.8), rain: row(40, (d) => (d % 8 === 1 ? 4 : 0)), pm10: row(40, (d) => (d === 6 ? null : lid(d) ? 60 : 20)) });
+  Object.assign(table, {
+    'GET /api/v1/basin/winters': { body: { usual: { low: 12, middle: 28, high: 59, first: 2012, last: 2026 }, winters: [winter(year - 1, first - 365 * 86_400_000), winter(year, first)], attribution: [CREDIT] } },
+    'GET /api/v1/basin/winter': { body: { year, first: new Date(first).toISOString(), city: row(960, (i) => 1 + 3 * Math.sin((i / 12) * Math.PI)), hill: row(960, () => 0), mountain: row(960, (i) => (lid(Math.floor(i / 24)) ? 6 : -7)), wind: row(960, () => 0.8), rain: row(960, () => 0), pm10: row(960, (i) => (lid(Math.floor(i / 24)) ? 60 : 20)), forecast_of: 1, attribution: [CREDIT] } },
+    'GET /api/v1/series/1/forecast': { body: { series_id: 1, group: 'air', model: 'm', models: ['m'], reference: 'm', attribution: [CREDIT], forecast: { issue_time: new Date(now).toISOString(), version: '1', kind: 'tsfm', step: '0 days 01:00:00', start: null, values: row(72, (i) => i).map((i) => ({ ts: new Date(first + (960 + i!) * 3_600_000).toISOString(), p10: 15, p50: 25, p90: 40 })) } } },
   });
 }
 
@@ -1104,8 +1135,10 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'buoy-vida') buoy(table);
   if (slug === 'lake-cerknica') lake(table);
   if (slug === 'burja') burja(table);
+  if (slug === 'basin') basin(table);
   if (slug === 'power-grid') power(table);
   if (slug === 'sun-price') sunPrice(table);
+  if (slug === 'network-charge') networkCharge(table);
   if (slug === 'kredarica') snow(table);
   if (slug === 'mura') mura(table);
   if (slug === 'new-sources') arrivals(table);

@@ -17,6 +17,99 @@ Times are local (CET) unless marked UTC.
 - `GET /scenario-roads` finds roads, bridges and tunnels by name.
 - To deploy: pull; `jobs restart scenarios`, then `jobs restart api`; `python scripts/web_deploy.py`. No migration, no import.
 
+## 2026-12-23: News say what they are about: an icon and a colour (code, D-190)
+
+- Each message has a kind: a dashboard, a source of data, a fix or a feature. In the list it is an icon in a round patch of its own colour, with a word for screen readers and as a tooltip. The colours are also told apart by the colour-blind and are none of those of the alerts.
+- `python -m soca_fm.news add` needs `--kind`, in a file `"kind"`. News of a source lead to its page in the catalogue and are seen only by those who may see the source at that moment.
+- Migration 0028: `news.kind`; the messages sent before get theirs from their link.
+- To deploy: pull, migrate, `jobs restart api`, `python scripts/web_deploy.py`. **Migration 0028 must be live before this API starts.** Way back: revert; the column may stay, but the old command cannot send while it does.
+
+## 2026-12-23: Samples of drinking water on the map of objects, D-197 (code)
+
+- A layer for people with access to them, off at first; `/objects?layer=water` opens the map with it. Marks are approximate and show whether a source gives the place or only the name of the area; a box has the last value of each substance and on how many days since 2024 it was above the limit.
+- The map of measurements and the page of the source lead to it.
+- To deploy, for this and the next three entries together: pull, `alembic upgrade head` (0027), `jobs restart registry`, `python -m soca_fm.infra water-places`, `jobs restart api`, `python scripts/web_deploy.py`.
+
+## 2026-12-23: The tab of the browser carries the name of the page (code)
+
+- It said "SOCA-DT" on every page. Now for instance "Burja v Podnanosu · SOCA-DT", also for places, series, sources, models and scenarios, in the language of the reader.
+- To deploy: pull, `python scripts/web_deploy.py`. No restart.
+
+## 2026-12-23: Drinking water and building permits on the pages (code)
+
+- Names of water supply areas that the register writes in capitals only are written as Slovenian writes the names of settlements ("Brezje pri Trebelnem"): 808 of 972. `registry/names.py`.
+- The units of bacteria and turbidity are shown (CFU/100 mL, NTU); before, one was cut to "/(100.mL)" and the other missing.
+- Both sources have a short name and a note on how to read them; for drinking water that a sample is of the past and does not say whether the water is safe today (D-186).
+- To deploy: pull, `python scripts/web_deploy.py`, `jobs restart registry`. The names change with its next run over the source. No migration, no restart of the API.
+
+## 2026-12-23: Approximate places for the supply areas of drinking water, D-197 (code)
+
+- New table `water_place` and the answer `/map/water-areas`, for those with the grant for `drinking_water`. The layer on the map is a change of its own.
+- To deploy: pull, `alembic upgrade head` (revision 0027), then once `python -m soca_fm.infra water-places` (about a second, asks nobody anything), then `jobs restart api`. The samples of drinking water and the settlements must be in the database first. Expected on the data of 23 December: source 71, middle 8, municipality 90, name 376, none 427, over all 972 areas.
+
+## 2026-12-23: The open list of news lies above the maps (code, D-190)
+
+- The menu of the person with the news was partly under the maps and boxes of a page. While it is open, the navigation now lies above them. A test asks for the topmost thing all over the list on twelve pages, wide, with the menu folded and on a phone.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
+## 2026-12-23: Means of values that came late are made at night, D-192 (code)
+
+- New nightly job `stale_means` (01:30): hourly and daily means of old months whose raw values arrived later than the views look back. Newest first, at most 75 minutes and 25 million means a night; it stops when the API gets slow.
+- To deploy: pull, then restart the supervisor, as fixed hours are new to it. The job waits for 01:30. `python -m soca_fm.store.stale --list` shows what is stale and changes nothing. `jobs restart api` and the web build, for the name of the job on the page of the system. No migration.
+
+## 2026-12-23: The electricity load of Austria, Hungary, Croatia and northern Italy, D-193 (code)
+
+- The daily job `entsoe` also asks for the load of the four neighbouring zones, from 2022: 20 requests at its first run (some 5 minutes more), then 4 a day. Restricted, like all of ENTSO-E.
+- To deploy: pull; nothing to start, the next daily run does it. After that run and the loader's: `jobs restart registry`, then `jobs restart api`. No migration.
+
+## 2026-12-23: News at the icon of the person (code, D-190)
+
+- The number of unread news stands at the person's icon, also with the menu folded; a click opens the menu with the newest three on top and the older ones below. On a phone the icon is in the bar and opens the list over the whole width.
+- Opening the list marks all as read. The number comes with `GET /auth/me` (`news_unread`), which every page asks for anyway; the list is asked for when it is opened.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. **Migration 0026 must be live before this API starts**: `GET /auth/me` asks its table.
+
+## 2026-12-23: News for people who are logged in: the table and the command (code, D-190)
+
+- Migration 0026: `news` and `news_seen`. The application may read `news`, not write it.
+- `python -m soca_fm.news add | list | withdraw`, on the machine itself; `add` sends only with `--yes`.
+- API: `GET /news`, `POST /news/seen`, for a person who is logged in. The page shows them with the next change.
+- To deploy: pull, `alembic upgrade head`, `jobs restart api`. No web build.
+
+## 2026-12-23: The clock of the network charge: do its time blocks hit the right hours? (code, D-191)
+
+- New public dashboard "Network charge: do the time blocks hit the right hours?": a clock of the day with the blocks, the price on the exchange and what the grid has to bring in or people use, for each year since 2019 and three versions of the rules; the network charge of a home to set oneself, under the old rules and in 2025 to 2027; and eight claims, each with what the data say and where they end.
+- API: `GET /network-charge`; widget type `network_charge`.
+- The year slider on "sun-price" has a name for screen readers.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only after the web build has succeeded the sync of the dashboards. No migration, no new series.
+
+## 2026-12-23: The API tokens stand higher on the page of one's own account (code)
+
+- The section follows the person's facts, before the second factor and the password; it was the last and was not found. `/account#tokens` leads to it, also through a login.
+- Who owes the code of the second factor cannot make a token: the refusal now links to the page for the code, which leads back.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
+## 2026-12-23: Ljubljana under a temperature inversion, a dashboard (code)
+
+- `/dashboards/basin`: the Ljubljana basin from above, painted from terrain heights. The haze in it follows the dust and three thermometers, hour by hour through a winter, and the dust three days ahead.
+- Days with an inversion and without, compared in the same weather and winter by winter, always with the number of days.
+- `/api/v1/basin/winters` and `/api/v1/basin/winter`; all public (D-189).
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, then the sync of the dashboards. No migration.
+
+## 2026-12-23: The household price of electricity split into energy, network and levies (code)
+
+- One more Eurostat table, `nrg_pc_204_c`, by year since 2017. The weekly job `eurostat_refresh` fetches it by itself at its next run (one request); to have it at once: `eurostat --datasets nrg_pc_204_c`.
+
+## 2026-12-23: Drinking water by supply area, D-186 (code)
+
+- New source `drinking_water`: samples of the national monitoring since 2013, ten parameters by supply area, and yearly shares above the limit for the country. Addresses and positions of the taps are never stored. With a login only. No page yet.
+- To deploy: pull; check that `python-calamine` 0.11.0 is there (it was installed together with `mcp`) before the supervisor starts the job `drinking_water` (15 requests, 13 MB, then one a month). After its first good run and the loader's: `jobs restart registry`, then `jobs restart api`; `python scripts/web_deploy.py` for the name of the new kind of place. No migration.
+
+## 2026-12-23: API tokens on the page of one's own account (code)
+
+- "My account" lists one's API tokens, makes a new one and revokes it. The token is shown once, with the finished line for Claude Code. It lasts 90 days unless another end is chosen (30, 180 or 365 days). It also reads the data opened to its owner, unless that is unticked; Operations are offered to operators and administrators only, and are off.
+- A token can no longer acknowledge an alert (one with the scope `ops` could) or revoke tokens: a person who is logged in does that. What is left for a token to write are scenarios, with the scope `write:scenarios`, which the page does not give.
+- To deploy, after `/mcp` is on: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration.
+
 ## 2026-12-23: Assistants can ask the API at /mcp, D-185 (code)
 
 - New: `https://<site>/mcp`, for Claude Code and other programs that speak the Model Context Protocol, with an API token. Nine tools that only read; each gives what the owner of the token may see. The page to make a token comes next.

@@ -227,8 +227,10 @@ def _asks(widget, quantity):
         "lake": ["/lakes/cerknica/history"],
         "snow": [f"/series/days?key={SNOW}sneg_skupni&key={SNOW}sneg_novi&key={SNOW}t2m_klima"],
         "burja": ["/burja/storms"],
+        "basin": ["/basin/winters", "/basin/winter?year=2023"],
         "property_market": ["/property"],
         "sun_price": ["/sun-price/day?date=2026-05-01", "/sun-price/years", "/sun-price/sun"],
+        "network_charge": ["/network-charge"],
         "river_bed": [
             "/series/days?"
             + "&".join(f"key={MURA}{g}:{q}:daily" for g in (1070, 1060) for q in ("water_level_cm", "discharge_m3s"))

@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { TabName } from '../components/TabName';
 import { ApiError } from '../api/client';
 import {
   isExposure,
@@ -68,6 +69,7 @@ function Found({ scenario }: { scenario: Scenario }) {
       <p className={css.crumbs}>
         <Link to="/scenarios">{t('scenario.title')}</Link>
       </p>
+      <TabName name={scenario.title} />
       <h1 className={scenario.description ? undefined : own.title}>{scenario.title}</h1>
       {scenario.description && <p className={css.lead}>{scenario.description}</p>}
       <div className={css.card}>

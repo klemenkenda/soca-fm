@@ -51,7 +51,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 
 - The session is a cookie (`__Host-sid`: `Secure`, `HttpOnly`, `SameSite=Lax`). It ends after 12 hours without a request and after 7 days in any case.
 - A request that changes something and rides on the cookie must carry the header `X-Requested-With: soca`, or it is refused with 403. Requests with a token do not need it.
-- A token has scopes (`read`, `read:restricted`, `write:scenarios`, `ops`) and never gives more than its owner may do. Without `read:restricted` it sees public data only. A token cannot make tokens or change accounts.
+- A token has scopes (`read`, `read:restricted`, `write:scenarios`, `ops`) and never gives more than its owner may do. Without `read:restricted` it sees public data only. A token cannot make or revoke tokens, change accounts, save dashboards or acknowledge alerts: the only thing it can write are scenarios, with `write:scenarios`.
 - A refused login always looks the same, whatever the cause.
 - An `operator` or `admin` who has a second factor (or must have one, `SOCA_FM_REQUIRE_SECOND_FACTOR`) is an `analyst` until it is given in the session: `/auth/me` then has `pending_role`, and the login sends the browser to `/login/code` first.
 

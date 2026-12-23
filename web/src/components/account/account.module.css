@@ -50,6 +50,16 @@
 .panel { margin: 0 0 20px; padding: 22px 24px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .panel h2 { margin: 0 0 16px; font-size: 16px; font-weight: 650; }
 .panel .head h2 { margin: 0; }
+.head h2 { margin: 0 0 6px; font-size: 17px; font-weight: 650; }
+.anchor { scroll-margin-top: 20px; }
+.made { border-color: var(--accent); }
+.made h3 { margin: 0 0 6px; font-size: 16px; font-weight: 650; }
+.made p { max-width: 75ch; margin: 0 0 10px; font-size: 14px; }
+.made .link { margin-bottom: 20px; }
+.choices { margin-top: 20px; }
+.choices p { max-width: 75ch; margin: 4px 0 14px 24px; font-size: 13.5px; color: var(--muted); }
+.ended { margin-top: 18px; }
+.ended summary { margin-bottom: 10px; font-size: 13.5px; color: var(--muted); cursor: pointer; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px 20px; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
 .danger { color: var(--rose); }

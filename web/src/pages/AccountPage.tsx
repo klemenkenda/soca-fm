@@ -1,4 +1,4 @@
-// One's own account: who it is for, its groups, the ways to log in and the password.
+// One's own account: who it is for, its groups, the ways to log in, the API tokens and the password.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -8,6 +8,7 @@ import { useProviders } from '../api/queries';
 import { codePath, returnPath } from '../auth';
 import css from '../components/account/account.module.css';
 import { NewPassword, Note, PROVIDERS, ProviderMark, Refusal, Sure } from '../components/account/parts';
+import { Tokens } from '../components/account/Tokens';
 import { Answer } from '../components/states';
 import page from './page.module.css';
 
@@ -86,6 +87,7 @@ function Mine({ me }: { me: User }) {
         )}
         <Refusal error={link.error} />
       </section>
+      <Tokens me={me} />
       {(me.role === 'operator' || me.role === 'admin') && <SecondFactor on={me.has_second_factor} />}
       <section className={page.section} style={{ maxWidth: 420 }}>
         <h2>{t(me.has_password ? 'account.change' : 'account.first')}</h2>
