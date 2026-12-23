@@ -511,6 +511,7 @@ SPEC = Connector(
 
 class Nap(Poller):
     source = NAME
+    slack = 60.0  # its 15 feeds take most of a minute, and are asked in one round
 
     def __init__(self, session=None, every: dt.timedelta = EVERY):
         # the latest poll that saw a measurement wins (the default of the base; PLAN.md O-7)

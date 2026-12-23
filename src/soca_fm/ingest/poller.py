@@ -82,9 +82,9 @@ class Poller:
     feeds: ClassVar[dict[str, FeedSpec]] = {}
     stamp: str = "%H%M%S"  # of a staged poll's file name (the day is its folder)
     tick: float = 60.0  # longest sleep between two looks at the clock, seconds
-    # when a round starts because a feed is due, a feed due within this many seconds (at most a tenth
-    # of its period) is asked with it: feeds whose last polls lie seconds apart stay one round
-    slack: float = 60.0
+    # when a feed is due, those due within this many seconds (at most a tenth of their period) are asked with
+    # it, so that feeds whose last polls lie seconds apart stay one round. 0: each at its own second
+    slack: float = 0.0
     log_feeds: bool = False  # one log line per feed and poll ("[source] feed: n values"), not one per round
 
     # ------------------------------------------------------------------ to be written by the connector
@@ -207,27 +207,32 @@ class Poller:
 
     def poll(self, feeds: Iterable[str], state: dict, *, due_only: bool) -> dict[str, int]:
         """One round over ``feeds``: {feed: values, -1 for a failure}; feeds not due are left out."""
-        stats, start = {}, time.time()
+        stats, feeds = {}, list(feeds)
 
         def wait(feed: str) -> float:  # seconds until the feed is due (0: now)
-            last = state["feeds"].get(feed, {}).get("last")
-            if not due_only or last is None or start < last:
+            last, now = state["feeds"].get(feed, {}).get("last"), time.time()
+            if not due_only or last is None or now < last:
                 return 0.0
-            return max(0.0, last + self.feeds[feed].every.total_seconds() - start)
+            return max(0.0, self.feeds[feed].every.total_seconds() - (now - last))
 
-        feeds = list(feeds)
-        if not any(wait(f) == 0 for f in feeds):
-            return stats  # nothing is due: no feed is asked early, the rate never rises
+        def early(feed: str) -> float:  # how long before its time it may be asked; after a failure not at all
+            failed = state["feeds"].get(feed, {}).get("failed")
+            return 0.0 if failed else min(self.slack, self.feeds[feed].every.total_seconds() / 10)
+
+        together = self.slack > 0 and any(wait(f) == 0 for f in feeds)  # with nothing due, nothing is asked early
         for feed in feeds:
-            if wait(feed) > min(self.slack, self.feeds[feed].every.total_seconds() / 10):
+            if wait(feed) > (early(feed) if together else 0.0):
                 continue
             try:
                 stats[feed] = self.poll_feed(feed, state)
+                state["feeds"][feed].pop("failed", None)
                 if self.log_feeds:
                     log.info("[%s] %s: %d values", self.source, feed, stats[feed])
             except Exception as e:  # one broken feed must not stop the others
                 log.error("[%s] %s failed: %s: %s", self.source, feed, type(e).__name__, e)
                 stats[feed] = -1
+                if self.slack:
+                    state["feeds"][feed]["failed"] = True
         if stats:
             self.save_state(state)
         return stats
