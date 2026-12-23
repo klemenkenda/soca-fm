@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Electricity prices of Austria, Hungary and northern Italy, and Energy-Charts once a day, D-179 (code)
+
+- `energy_charts` also brings the day-ahead price of AT, HU and IT-North, from 1 September 2025: `ec:at:price_day_ahead`, `ec:hu:price_day_ahead`, `ec:it_north:price_day_ahead`. Not of HR: Energy-Charts gives it for private and internal use only.
+- New daily job `energy_charts` for these, and for Slovenia's price, load, generation and flows. Nothing had fetched them since 21 December, so they ended on 20 December. The command is no longer in the download queue.
+- Every endpoint is asked at most twice a minute, as its documentation allows. The first load on 18 December was about three times as fast. After no answer or a refusal the API is left alone for 20 hours, however often the job starts.
+- A price is stored only if the answer itself says CC BY 4.0. The credit names Bundesnetzagentur | SMARD.de.
+- To deploy: `jobs pause energy_charts`, pull, and at about 18:00 `jobs resume energy_charts`: its first request is the one try of 23 December. If the API answers, the first run has about 55 requests and takes just under half an hour; then `jobs restart registry`, `jobs restart api`. No migration, no web build.
+
 ## 2026-12-23: A dashboard of what homes are sold for, D-161 (code)
 
 - "What homes are sold for": Slovenia by municipality, flats or houses, by price or by what an amount buys; the years to play, a municipality beside the country, and all of them as a table.

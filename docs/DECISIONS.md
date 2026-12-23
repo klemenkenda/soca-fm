@@ -2873,3 +2873,24 @@ C has 11,397 hours. The ends of the ranges may differ by a few tenths, or by abo
 **Must not be claimed.** That Slovenia's sun sets or lowers the price. That solar output doubled, or any growth from its yearly sums. How much gas matters. A price for a chosen amount of sun. That the network was in danger. That the neighbours cause our price: that prices agree shows a common market, no direction.
 
 **Not shown.** The sun of the neighbours, which we do not hold, so its share cannot be separated from ours. How much of our sun's effect spreads over the whole region through the coupled market. Which plants cover the evening rise: the parts we hold do not add up to it.
+
+## D-179: Day-ahead prices of the neighbours from Energy-Charts, only where its licence is open (2026-12-23)
+
+**Context.** The page on renewables compares Slovenia's price with its neighbours'. ENTSO-E's prices of them are restricted with us. Energy-Charts states the licence per bidding zone, in the description of `/price` (version 2.0 of its documentation, read as the Internet Archive's copy of 22 October 2026, since the API did not answer on 23 December):
+
+> The data for the following bidding zones is licensed as CC BY 4.0 from Bundesnetzagentur | SMARD.de and is published without changes
+
+for AT, BE, CH, CZ, DE-LU, DE-AT-LU, DK1, DK2, FR, HU, IT-North, NL, NO2, PL, SE4 and SI; and
+
+> The data for the other bidding zones is for private and internal use only. The utilization of any data whether in its raw or derived form, for external or commercial purposes is expressly prohibited.
+
+**Decision.**
+
+- **AT, HU and IT-North, from 1 September 2025**, public like SI. That is all the page needs.
+- **HR never from this source, in no form**, not in a mean or a difference either: it is not in the list.
+- **Every answer is checked**: it carries its licence (`license_info`), and a price whose answer does not say CC BY 4.0 is not stored, Slovenia's too. So the words of the day decide, and nobody has to read them before the first load.
+- **The credit for prices names "Bundesnetzagentur | SMARD.de"** beside Energy-Charts.
+- **Each zone has a series and a place of its own**: AT and HU the country, IT-North the bidding zone `IT_NORD`, which is not all of Italy. ENTSO-E's series of the same zones stay apart and restricted; nothing sums or mixes the two.
+- **Once a day, at most two requests a minute per endpoint**, which is what the documentation allows. No answer, a 403 or a 429 that does not end stops the run, and the API is not asked again for 20 hours. We do not go around a refusal by another address.
+
+**Consequences.** Slovenia's series of this source are fetched daily, up to yesterday; until now nobody did, and they had ended on 20 December. The load of 18 December had gone over the limit (423 files in 72 minutes). Whether that has to do with the silence of 23 December is not known.
