@@ -403,7 +403,7 @@ test('the dashboards are cards with a picture, and one request brings them all',
   const asked = api.made.map((r) => new URL(r.url()).pathname);
   expect(asked.filter((u) => u.includes('/dashboards'))).toHaveLength(1);
   expect(asked.length, asked.join('\n')).toBeLessThanOrEqual(6);
-  await of('More 29').locator('svg').click({ force: true });
+  await of('More 29').locator('img').click({ force: true });
   await expect(page).toHaveURL(/\/dashboards\/more-29$/);
 });
 
