@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The electricity page builds on Windows (code)
+
+- `Map.tsx` and `map.ts` in the same folder are one module on Windows, so the build on sentinel stopped; the first is now `PowerMap.tsx`. A test now refuses two files whose names differ only in upper and lower case.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration.
+
 ## 2026-12-23: A dashboard of the electricity: plants, grid and borders, D-176 (code)
 
 - `/dashboards/power-grid`, for people with access to ELES and ENTSO-E, marked as a draft: a dark map with the grid, the plants that have values of their own, and light over the borders in the true direction; one day to play, with production by kind and use below.
