@@ -137,7 +137,8 @@ function moreOf(e: EventItem, { t, lang }: Reader): string[] {
   } else if (LASTING.test(e.type) && !root('power_cut')) {
     if (e.severity) out.push(t(`eventLine.road.${e.severity}`));
     const said = lang === 'sl' ? text(a.text_sl) : text(a.text_en) || text(a.detail) || text(a.text_sl);
-    out.push(said.replace(/\.$/, ''));
+    // what the name says already is not said twice: of fog often only "in patches" is left
+    out.push((roadWeather(e) === 'fog' ? said.replace(/^(megla, zmanjšana vidljivost|fog, reduced visibility)(, )?/i, '') : said).replace(/\.$/, ''));
   }
   if (a.ended_early === true) out.push(t('eventLine.early'));
   const reason = soft(text(a.reason));
@@ -149,6 +150,18 @@ function moreOf(e: EventItem, { t, lang }: Reader): string[] {
 /** A cut that its distributor calls unplanned but that lies ahead: "unplanned" would contradict itself (D-164). */
 const unexplained = (e: EventItem, now: number) => e.type === 'power_cut_unplanned' && Date.parse(e.t_start) > now;
 
+/** What the weather on a road is, in the words of its operator; null when they do not tell it. Fog is only what they
+ * call fog: smoke and dust lessen the view as well. */
+export function roadWeather(e: Pick<EventItem, 'type' | 'attrs'>): 'fog' | 'snow' | 'ice' | 'wind' | 'water' | null {
+  if (e.type !== 'weather_condition') return null;
+  const said = `${text(e.attrs.text_sl)} ${text(e.attrs.text_en)}`.toLowerCase();
+  if (/megl|\bfog/.test(said)) return 'fog';
+  if (/poledic|\bice\b|\bicy\b/.test(said)) return 'ice';
+  if (/sneg|snež|zimske razmere|\bsnow/.test(said)) return 'snow';
+  if (/veter|vetr|burj|\bwind/.test(said)) return 'wind';
+  return /poplavlj|voda na|\bflood|water on/.test(said) ? 'water' : null;
+}
+
 /** The words that count the events of a fold. */
 export function countedAs(e: EventItem, now: number): 'flashes' | 'planned' | 'unplanned' | 'cuts' {
   if (e.type === 'lightning') return 'flashes';
@@ -157,7 +170,8 @@ export function countedAs(e: EventItem, now: number): 'flashes' | 'planned' | 'u
 }
 
 export function tell(e: EventItem, r: Reader): Told {
-  const name = r.nameOf(unexplained(e, r.now) ? 'power_cut' : e.type);
+  const weather = roadWeather(e);
+  const name = weather ? r.t(`eventLine.weather.${weather}`) : r.nameOf(unexplained(e, r.now) ? 'power_cut' : e.type);
   const strength = e.type === 'earthquake' && e.magnitude != null ? ` M ${formatNumber(e.magnitude, r.lang, 1)}` : '';
   return { name: `${name}${strength}`, where: whereOf(e, r), when: whenOf(e, r), more: moreOf(e, r) };
 }
@@ -191,11 +205,13 @@ export interface Fold {
 const MANY = 3;
 
 /** Cuts of one distributor on one day and flashes of one hour are one line that opens; a warning for several areas
- * is one line with all of them. The order stays: a fold stands where its first event stood. */
-export function fold(events: EventItem[], r: Pick<Reader, 'lang' | 'municipality'>): Fold[] {
+ * is one line with all of them. The order stays: a fold stands where its first event stood. `brief`, for a short list:
+ * two announced cuts are a fold already, and an outage that nobody planned always has a line of its own. */
+export function fold(events: EventItem[], r: Pick<Reader, 'lang' | 'municipality' | 'now'>, brief = false): Fold[] {
   const groups = new Map<string, EventItem[]>();
   const alike = (e: EventItem): string => {
     const start = Date.parse(e.t_start);
+    if (brief && countedAs(e, r.now) === 'unplanned') return `${e.event_id}`;
     if (e.type.startsWith('power_cut')) return `${e.type}|${text(e.attrs.distributor)}|${dayKey(start)}`;
     if (e.type === 'lightning') return `lightning|${Math.floor(start / HOUR)}`;
     if (e.type.startsWith('warning_')) return `${e.type}|${e.t_start}|${e.t_end}|${e.severity}`;
@@ -210,7 +226,7 @@ export function fold(events: EventItem[], r: Pick<Reader, 'lang' | 'municipality
     if (list[0]!.type.startsWith('warning_')) {
       return [{ key, events: list, places: [...new Set(list.map((e) => whereOf(e, r)).filter(Boolean))], folded: false }];
     }
-    if (list.length >= MANY) return [{ key, events: list, places: [], folded: true }];
+    if (list.length >= (brief && list[0]!.type.startsWith('power_cut') ? 2 : MANY)) return [{ key, events: list, places: [], folded: true }];
     return list.map((e) => ({ key: `${e.event_id}`, events: [e], places: [], folded: false }));
   });
 }

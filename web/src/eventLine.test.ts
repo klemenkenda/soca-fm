@@ -1,7 +1,7 @@
 import i18next from 'i18next';
 import { beforeAll, expect, test } from 'vitest';
 
-import { calm, countedAs, fold, lineOf, tell, type EventItem, type Reader } from './eventLine';
+import { calm, countedAs, fold, lineOf, roadWeather, tell, type EventItem, type Reader } from './eventLine';
 import en from './i18n/locales/en.json';
 import sl from './i18n/locales/sl.json';
 
@@ -103,4 +103,27 @@ test('an unplanned cut that lies ahead is just a cut until it begins', () => {
   expect(counted(ahead, 3)).toBe('3 izklopi elektrike');
   expect(counted(begun, 3)).toBe('3 nenačrtovani izpadi elektrike');
   expect(counted(event('power_cut_planned', '2026-12-24T08:00:00Z', null, {}), 13)).toBe('13 načrtovanih izklopov elektrike');
+});
+
+test('fog on the road is called fog, and only what the operator calls so', () => {
+  const on = (text_sl: string, text_en = '') => event('weather_condition', '2026-12-23T04:00:00Z', null, { road: 'A9, Vzorec - Primer', text_sl, text_en, open: true });
+  expect(say(on('megla, zmanjšana vidljivost, megla v pasovih'))).toBe(
+    'Megla, zmanjšana vidljivost: A9, Vzorec - Primer · od danes 05:00, konec ni znan · megla v pasovih',
+  );
+  expect(roadWeather(on('', 'fog, reduced visibility'))).toBe('fog');
+  expect(roadWeather(on('dim, zmanjšana vidljivost'))).toBeNull();
+  expect(roadWeather(on('zimske razmere, popolna zapora', 'snow condition, road closed'))).toBe('snow');
+  expect(roadWeather(on('poledica'))).toBe('ice');
+  expect(roadWeather(on('močan veter'))).toBe('wind');
+  expect(roadWeather(on('voda na cestišču'))).toBe('water');
+  expect(say(on('dim, zmanjšana vidljivost'))).toMatch(/^weather_condition: /);
+});
+
+test('a short list: announced cuts are one line, an outage that nobody planned has its own', () => {
+  const cut = (type: string, start: string) => event(type, start, '2026-12-23T23:00:00Z', { distributor: 'Elektro Maribor' });
+  const [begun, again] = [cut('power_cut_unplanned', '2026-12-23T01:00:00Z'), cut('power_cut_unplanned', '2026-12-23T02:00:00Z')];
+  const two = [cut('power_cut_planned', '2026-12-23T03:00:00Z'), cut('power_cut_planned', '2026-12-23T04:00:00Z')];
+  const third = cut('power_cut_unplanned', '2026-12-23T02:30:00Z');
+  expect(fold([begun, again, third, ...two], readers.sl!, true).map((f) => f.events.length)).toEqual([1, 1, 1, 2]);
+  expect(fold([begun, again, third, ...two], readers.sl!).map((f) => f.events.length)).toEqual([3, 1, 1]);
 });

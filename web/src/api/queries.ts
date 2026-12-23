@@ -400,6 +400,27 @@ export function useEventTypes(lang: string) {
   });
 }
 
+/** The events of some types that began in a time, one by one, newest first; `least` severity for each group of types. */
+export function useEventsBetween(groups: { types: string[]; least?: number }[], start: string, end: string) {
+  return useQueries({
+    queries: groups.map(({ types, least }) => ({
+      queryKey: ['events-between', types.join(), least, start, end],
+      queryFn: () =>
+        unwrap(
+          api.GET('/api/v1/events', { params: { query: { type: types, start, end, min_severity: least, limit: 2000 } } }),
+        ) as Promise<Schemas['EventPage']>,
+      refetchInterval: 120_000,
+      placeholderData: <T,>(before: T | undefined) => before,
+    })),
+    combine: (answers) => ({
+      items: answers.flatMap((a) => a.data?.items ?? []),
+      attribution: answers.flatMap((a) => a.data?.attribution ?? []),
+      isPending: answers.some((a) => a.isPending),
+      isError: answers.some((a) => a.isError),
+    }),
+  });
+}
+
 /** The earthquakes since a time, each with its place and magnitude. */
 export function useQuakes(start: string, enabled = true) {
   return useQuery({

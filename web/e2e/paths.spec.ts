@@ -967,7 +967,7 @@ test('logging in with a password, and people and groups from the menu of the per
 
 test('a long name among the last events breaks and leaves the column as wide as it was', async ({ page }) => {
   const table = answers(OPERATOR);
-  const type = 'road_accident_reported_by_a_road_user';
+  const type = 'reported_accident';
   table['GET /api/v1/event-types'] = {
     body: {
       items: [{ type, group: type, name: 'Nesreča po obvestilu uporabnika ceste na avtocesti proti Ljubljani' }],
@@ -975,7 +975,7 @@ test('a long name among the last events breaks and leaves the column as wide as 
   };
   table['GET /api/v1/events'] = {
     body: {
-      items: [{ event_id: 5, type, source: 'nap', ext_id: '5', t_start: new Date().toISOString(), severity: 3, attrs: {} }],
+      items: [{ event_id: 5, type, source: 'nap', ext_id: '5', t_start: new Date().toISOString(), severity: 3, attrs: { road: `A1-${'dolgoime'.repeat(20)}` } }],
       next: null,
       attribution: [],
     },
@@ -1298,4 +1298,63 @@ test('power cuts are on the map without being asked for: full now, an outline wh
   await expect(marks).toHaveCount(3);
   await page.getByRole('checkbox', { name: /^Power cut/ }).uncheck();
   await expect(marks).toHaveCount(0);
+});
+
+test('Slovenia now on a busy evening: the column stays as short as the map beside it and the page as wide as the screen', async ({ page }) => {
+  const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  let id = 100;
+  const long = 'Popolna zapora ceste zaradi izrednega dogodka, obvoz je urejen po vzporednih regionalnih cestah, '.repeat(6);
+  const event = (type: string, from: number, to: number | null, attrs: object = {}, more: object = {}) => ({
+    event_id: ++id, type, source: 'nap', ext_id: `${id}`, t_start: at(from), t_end: to === null ? null : at(to), lon: 14 + (id % 20) / 10, lat: 45.8 + (id % 7) / 10,
+    geom_quality: 'exact', entity_id: null, severity: null, magnitude: null, first_seen: at(-1), last_seen: at(0), attrs, ...more,
+  }); // prettier-ignore
+  const many = (n: number, make: (i: number) => object) => Array.from({ length: n }, (_, i) => make(i));
+  const now = [
+    ...many(50, (i) => event('power_cut_planned', -2, 3, { station: `TP ${i}`, distributor: i % 2 ? 'Elektro Maribor' : 'Elektro Gorenjska', reason: 'Vzdrževalna dela' })),
+    event('closure', -3, null, { road: `G2-${'108'.repeat(40)}, Vzorec - Primer`, text_sl: long, open: true }),
+    event('weather_condition', -4, null, { road: 'A9, Vzorec - Primer', text_en: 'fog, reduced visibility', open: true }),
+    ...many(30, () => event('roadworks', -90, 900, { road: 'R1', text_sl: long, open: true })),
+    ...many(20, () => event('intervention_assistance', -1, null, { municipality: 'Primer' })),
+  ];
+  const coming = many(50, (i) => event('power_cut_planned', 20 + i / 10, 26, { station: `TP ${i}`, distributor: 'Elektro Primorska' }));
+  const over = [...many(8, (i) => event(i % 2 ? 'intervention_fire' : 'intervention_transport', -8, null, { municipality: 'Primer', subtype_name: long })), event('earthquake', -5, null, { place: 'PRIMER' }, { magnitude: 1.1 })];
+  const table = answers(OPERATOR);
+  const credit = (i: number) => ({ source: `s${i}`, title: `Source ${i}`, publisher: `Publisher ${'of long names '.repeat(5)}${i}`, attribution: null, licence: 'CC BY 4.0', licence_url: null });
+  const attribution = many(12, credit);
+  table['GET /api/v1/alerts'] = { body: { items: many(25, (i) => ({ ...ALERT, alert_id: i, title: `${ALERT.title} ${'and again '.repeat(i)}` })), next: null, attribution } };
+  await serveApi(page, table);
+  await page.route(/\/api\/v1\/events\?(?!.*format=geojson)/, (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    const phase = q.get('phase');
+    const all = phase === 'now' ? now : phase === 'coming' ? coming : phase === 'over' ? over : [...now, ...over];
+    const items = (all as { type: string }[]).filter((e) => q.getAll('type').some((x) => e.type.startsWith(x)));
+    return route.fulfill({ json: { items, next: phase ? 'more' : null, attribution } });
+  });
+  for (const width of [1920, 1440, 1120, 1000, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const events = page.getByRole('region', { name: 'Important events, last 24 hours' });
+    await expect(events.getByText('Fog, reduced visibility')).toBeVisible();
+    await expect(events.getByText(/^25 planned power cuts, Elektro/)).toHaveCount(1);
+    await expect(events).not.toContainText(/roadworks: |technical help$|earthquake/i);
+    const seen = await page.evaluate(() => {
+      const day = document.getElementById('day-title')!.closest('section')!;
+      const column = day.parentElement!;
+      const map = document.getElementById('map-title')!.closest('section')!;
+      return { page: document.documentElement.scrollWidth, screen: document.documentElement.clientWidth, column: column.getBoundingClientRect().height, map: map.getBoundingClientRect().height, events: day.getBoundingClientRect().height };
+    });
+    expect(seen.page, `width at ${width}`).toBeLessThanOrEqual(seen.screen);
+    if (width > 1100) expect(seen.column, `height at ${width}`).toBeLessThanOrEqual(seen.map + 1);
+    expect(seen.events, `events at ${width}`).toBeLessThan(900);
+    for (const line of await events.locator('section > ul > li').all()) expect((await line.boundingBox())!.height, `a line at ${width}`).toBeLessThan(62);
+    // a long text is cut, and whole after a click
+    const closure = events.getByRole('button', { name: /Vzorec - Primer.*Popolna zapora/s });
+    const height = async () => (await closure.boundingBox())!.height;
+    expect(await height(), `an event at ${width}`).toBeLessThan(50);
+    await closure.click();
+    await expect(closure).toHaveAttribute('aria-expanded', 'true');
+    expect(await height()).toBeGreaterThan(80);
+    await closure.click();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/now-${width}.png`, fullPage: true });
+  }
 });
