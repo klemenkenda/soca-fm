@@ -11,6 +11,22 @@ Times are local (CET) unless marked UTC.
 - The map pages are no longer 4 pixels wider than a phone.
 - To deploy: pull, `jobs restart api`, `python -m soca_fm.infra plants --again`, `python -m soca_fm.events backfill --kind outages --again`, web build. No migration.
 
+## 2026-12-23: Power cuts and fog on the situation board, D-167 (code)
+
+- A cut that nobody planned stands among the events, with its name, and glows in its first hour. Planned cuts and dangerous weather on the roads are small marks without a name; they give way to everything else.
+- In the corner below the map: how many cuts there are now and how many more today, and that Elektro Ljubljana and Elektro Celje are missing. If a day has more events than the board reads, it says so there.
+- The page Situation in detail lists the weather on the roads too, and shows it on its map.
+- Only for those who may see these data. The demonstration has none of it, and a cut that begins meanwhile does not end it.
+- To deploy: pull, web build. No migration, no restart.
+
+## 2026-12-23: Fog and other dangerous weather on the road have marks (code)
+
+- On the map, and on the map of Slovenia now under Events: a disc with a sign for fog, snow, ice, wind or water where the road operator names it, an exclamation where it does not. What goes on now is there without being asked for; a box under "road events" puts it away. A click says road, since when and what the operator writes. Both directions of a road are one mark.
+- The same sign stands before the event in the lists.
+- The alerts page says so when a day had more events than it takes (10,000).
+- Only for those who may see the operator's data; the others' browsers do not ask for them.
+- An empty list no longer tells a reader without access that nothing goes on: Slovenia now, the lists of events, the alerts page and the situation in detail say that this is so among the data they may see, and who sees interventions, road events and power cuts. The words are the same whatever is hidden.
+
 ## 2026-12-23: Rivers on the maps of the country are drawn to where they end (code)
 
 - The situation board, its demonstration and the overview draw watercourses over 40 km. The Poljanska Sora stopped at Škofja Loka, as the Sora itself is a watercourse of 10 km. Now every river drawn is followed downstream to the next one drawn: added are the Sora, and the last 2 km of the Ledava to the Mura, which the register calls Krka.

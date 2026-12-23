@@ -14,3 +14,4 @@ button.brief > span { display: block; }
 button.brief[aria-expanded='false'] > *, details.brief:not([open]) > summary > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 details.brief > summary > span { display: inline-block; max-width: calc(100% - 20px); vertical-align: bottom; }
 .brief:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.access { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }

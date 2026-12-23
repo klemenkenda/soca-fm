@@ -51,12 +51,12 @@ const answers = (granted: boolean, now: object[] = [], coming: object[] = []) =>
   'GET /api/v1/exposure': { body: { items: [], attribution: [] } },
   'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [], bands: [] } },
   'GET /api/v1/map/roads': { body: { roads: [] } },
-  'GET /api/v1/demo': { body: { items: [] } },
+  'GET /api/v1/demo/days': { body: { items: [] } },
 });
 
 test('who may not see the cuts is not told that there are any, and nothing is asked for', async () => {
   const calls = stubApi(answers(false, [cut('planned', -1, 2)]));
-  for (const path of ['/situation']) {
+  for (const path of ['/situation', '/board']) {
     const app = await renderApp(path);
     await waitFor(() => expect(calls.some((c) => c.url.includes('/sources'))).toBe(true));
     await waitFor(() => expect(app.client.isFetching()).toBe(0));
@@ -75,4 +75,33 @@ test('the situation page lists the cuts of now and says all of the one chosen', 
   const card = (await screen.findByText(/known only by its settlement/)).closest('li')!;
   expect(card).toHaveTextContent('Elektro Gorenjska');
   expect(card).toHaveTextContent('revizija');
+});
+
+test('the board: a failure by name, a planned cut without one, the count, and what is missing', async () => {
+  const items = [cut('unplanned', -0.2, null, { event_id: 71 }), cut('planned', -1, 3, { event_id: 72, lon: 15.6, lat: 46.5 }), cut('planned', -1, 3, { event_id: 73, lon: null, lat: null, entity_id: null })];
+  stubApi(answers(true, items));
+  await renderApp('/board');
+  const failure = (await screen.findByText('power failure')).closest('li')!;
+  expect(failure).toHaveAttribute('data-new');
+  expect(failure.querySelector('a')).toHaveAttribute('href', '/situation?event=71');
+  const planned = screen.getByText('planned power cut').closest('li')!;
+  expect(planned).toHaveAttribute('data-rank', 'calm');
+  expect(planned).not.toHaveAttribute('data-new');
+  expect(screen.getByText('Power cuts: 3 now, 0 more today')).toBeInTheDocument();
+  expect(screen.getByText('without Elektro Ljubljana and Elektro Celje')).toBeInTheDocument();
+});
+
+test('the board: fog told for both directions is one calm mark, and only for who may see it', async () => {
+  const fog = (event_id: number) => ({ ...cut('planned', -1, null), event_id, type: 'weather_condition', source: 'nap', attrs: { road: 'A1, Vzorec', text_en: 'fog', open: true } });
+  const table = { ...answers(false), 'GET /api/v1/events?phase=now': { body: (r: Request) => ({ ...none, items: r.url.includes('weather_condition') ? [fog(81), fog(82)] : [] }) } };
+  const without = stubApi(table);
+  const app = await renderApp('/board');
+  await waitFor(() => expect(without.some((c) => c.url.includes('/sources'))).toBe(true));
+  await waitFor(() => expect(app.client.isFetching()).toBe(0));
+  expect(without.some((c) => c.url.includes('weather_condition'))).toBe(false);
+  app.unmount();
+  stubApi({ ...table, 'GET /api/v1/sources': { body: { items: [{ name: 'nap' }] } } });
+  await renderApp('/board');
+  await waitFor(() => expect(document.querySelectorAll('li[data-rank=calm] a[href="/situation?event=81,82"] [data-road=fog]')).toHaveLength(1));
+  expect(document.body.textContent).not.toMatch(/Power cuts/);
 });

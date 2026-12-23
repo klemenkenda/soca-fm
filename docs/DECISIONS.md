@@ -2431,7 +2431,7 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **The steps are fixed: 0.5, 1, 3 and 10 per 1,000.** From the store: an ordinary day (15 events in the whole country) colours nothing. On the stormy 27 March 2026 it was 56 municipalities, 27 of them between 1 and 3, 16 between 3 and 10 and two above. On 4 August 2023 the hardest hit had about 30.
 - **Below everything else.** The tint of an alarm replaces it. The key stands only on a day with a colour, so a quiet board looks as before. A click on a municipality gives its numbers, and a screen reader gets them as a list.
 - **The inhabitants** are those of the 1 km grid of the Census 2021 that we hold, by area, now part of `GET /map/base`. An estimate, good for a rate.
-- **Access**: worked out in the browser from the events that the caller may see. Without interventions there is no colour.
+- **Access**: worked out in the browser from the events that the caller may see. Without interventions there is no colour, and a click says nothing: "0 interventions" would be untrue for whoever may not see them.
 
 **Consequences.** The board read at most the newest 1,000 events of 24 hours, which was too few on the worst days (4,674 on 4 August 2023), so older marks would have been missing. It now reads all pages, up to 10,000 events. The demonstration has the colouring by itself, since it is the same board.
 
@@ -2477,4 +2477,4 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **The pages say that Elektro Ljubljana and Elektro Celje are missing**, since an empty map there would read as "no cuts".
 - **Without access to the source nothing is asked for**, so no number or gap can tell of it.
 
-**Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; that comes as a change of its own.
+**Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.
