@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The demonstration is the real situation board, fed with 4 August 2023, D-165 (code)
+
+- The day plays on the board itself, with its own marks, colours and rules; only the data and the clock are those of that day. The gauges are in alarm by the mean of the day, and say so. Four warnings that our model would have given are marked as the model's.
+- The live board gains from it: in a great flood warnings lie over the events, an alarm keeps its name, and names no longer lie on each other.
+- The API: `GET /demo/days` and `GET /demo/days/{day}` replace `GET /demo` and `GET /demo/{code}`.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
 ## 2026-12-23: The situation board plays the floods of 4 August 2023 as a demonstration, D-165 (code)
 
 - A small button "Demo" at the top right of the board, for those who may see interventions. The day runs in two minutes: interventions by municipality, the rain at the stations, and at the end the rivers above a high-water level, worked out from daily means.

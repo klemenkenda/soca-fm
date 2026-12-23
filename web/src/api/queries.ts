@@ -756,13 +756,13 @@ export function useExposures(wanted: { risk: Hazard; degree: Extent }[]) {
 
 /** The days of the past that the board can play for this caller; none for whoever may not see interventions. */
 export function useDemoDays() {
-  return useQuery({ queryKey: ['demo'], queryFn: () => unwrap(api.GET('/api/v1/demo')), staleTime: Infinity });
+  return useQuery({ queryKey: ['demo-days'], queryFn: () => unwrap(api.GET('/api/v1/demo/days')), staleTime: Infinity });
 }
 
-export function useDemoDay(code: string) {
+export function useDemoDay(day: string) {
   return useQuery({
-    queryKey: ['demo', code],
-    queryFn: () => unwrap(api.GET('/api/v1/demo/{code}', { params: { path: { code } } })),
+    queryKey: ['demo-days', day],
+    queryFn: () => unwrap(api.GET('/api/v1/demo/days/{day}', { params: { path: { day } } })),
     staleTime: Infinity,
   });
 }

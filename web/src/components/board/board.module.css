@@ -7,7 +7,7 @@
   position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; overflow: hidden; background: var(--bg); color: var(--fg);
 }
 :global([data-theme='dark']) .board { --risk-landslide: #c99559; --risk-wildfire: #f08a4b; }
-.map { position: relative; width: var(--w); height: calc(var(--w) / var(--ratio)); }
+.map { position: relative; isolation: isolate; width: var(--w); height: calc(var(--w) / var(--ratio)); }
 .map > svg { display: block; width: 100%; height: 100%; }
 .title {
   position: absolute; z-index: 2; top: calc(var(--vh) * 2.2); left: calc(var(--vw) * 1.6); display: flex; align-items: center; gap: 0.5em; margin: 0;
@@ -52,6 +52,7 @@
 .marks { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .mark { position: absolute; width: 0; height: 0; }
 .mark > a { color: inherit; text-decoration: none; }
+.still { cursor: default; }
 .mark > a:hover .name > span:first-child { text-decoration: underline; }
 .mark > a:focus-visible { outline: none; }
 .mark > a:focus-visible .icon { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
@@ -65,6 +66,9 @@
    screen that is on for weeks next to nothing. */
 .mark[data-new] { --glow: #ff8a1f; z-index: 1; }
 .mark[data-new][data-level='alarm'] { --glow: #ff3b3b; }
+/* a warning over every event, also a new one with its glow; an alarm over the warnings */
+.mark[data-rank='alert'], .mark[data-rank='official'] { z-index: 2; }
+.mark[data-rank][data-level='alarm'] { z-index: 3; }
 .mark[data-new] .icon::before, .mark[data-new] .icon::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
 .mark[data-new] .icon::before {
   box-shadow: 0 0 calc(var(--u) * 7) calc(var(--u) * 4) var(--glow), 0 0 calc(var(--u) * 22) calc(var(--u) * 10) var(--glow);
@@ -72,7 +76,7 @@
 }
 .mark[data-new] .icon::after { border: calc(var(--u) * 2) solid var(--glow); animation: ring 1.8s ease-out infinite; }
 .mark[data-new] .name { font-weight: 700; }
-.mark[data-urgent] { --glow: #ff2d2d; z-index: 2; }
+.mark[data-rank][data-urgent] { --glow: #ff2d2d; z-index: 4; }
 .mark[data-urgent] .icon::before { box-shadow: 0 0 calc(var(--u) * 14) calc(var(--u) * 8) var(--glow), 0 0 calc(var(--u) * 48) calc(var(--u) * 24) var(--glow); animation-duration: 0.9s; }
 .mark[data-urgent] .icon::after { border-width: calc(var(--u) * 4); animation-duration: 1.1s; }
 .mark[data-urgent] .name { font-size: calc(var(--u) * 17); }
