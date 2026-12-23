@@ -3230,7 +3230,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -6995,6 +6995,30 @@ export interface components {
              * @description The whole calendar years, by the date of the contract.
              */
             years: number[];
+        };
+        /**
+         * PropertyMarketWidget
+         * @description What used flats and houses were sold for, by municipality and year: a map, the years, or a table.
+         */
+        PropertyMarketWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "property_market";
+            /**
+             * View
+             * @default map
+             * @enum {string}
+             */
+            view: "map" | "years" | "places";
         };
         /** PropertyPlace */
         PropertyPlace: {

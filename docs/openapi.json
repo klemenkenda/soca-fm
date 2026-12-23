@@ -2286,6 +2286,7 @@
                     "map": "#/components/schemas/MapWidget",
                     "official_warnings": "#/components/schemas/OfficialWarningsWidget",
                     "power_grid": "#/components/schemas/PowerGridWidget",
+                    "property_market": "#/components/schemas/PropertyMarketWidget",
                     "radiation": "#/components/schemas/RadiationWidget",
                     "ranking": "#/components/schemas/RankingWidget",
                     "river_bed": "#/components/schemas/RiverBedWidget",
@@ -2356,6 +2357,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/RiverTownWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PropertyMarketWidget"
                   },
                   {
                     "$ref": "#/components/schemas/RadiationWidget"
@@ -11473,6 +11477,57 @@
           "places"
         ],
         "title": "Property",
+        "type": "object"
+      },
+      "PropertyMarketWidget": {
+        "additionalProperties": false,
+        "description": "What used flats and houses were sold for, by municipality and year: a map, the years, or a table.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "property_market",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "map",
+            "enum": [
+              "map",
+              "years",
+              "places"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "PropertyMarketWidget",
         "type": "object"
       },
       "PropertyPlace": {

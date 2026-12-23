@@ -165,29 +165,27 @@ def test_older_names_and_younger_municipalities(tmp_path):
     assert "sveta_trojica_v_slovenskih_goricah" in set(gurs_etn.singles(files[2010][1])["place"])
 
 
-def test_a_late_sale_takes_old_windows_back():
-    """What the store holds after two loads is what the second one gives, and no window of the first beside it."""
+def test_what_a_newer_table_no_longer_gives_is_taken_back():
+    """What the store holds after two loads is what the second one gives."""
     months = pd.period_range("2023-01", "2025-06", freq="M")
-
-    def sold(late):
-        one_a_month = [deals(1, str(m), price=2000.0 + 10 * i) for i, m in enumerate(months)]
-        return pd.concat([*one_a_month, *(deals(4, m, 3000.0) for m in ("2023-02", "2024-02") if late)])
-
-    first, second = (gurs_etn.monthly(sold(late), months, ["zalec"]) for late in (False, True))
-    windows = [
-        {str(t)[:7] for t in df.loc[df["series_id"] == "gurs_etn:zalec:flat_price_m2_12m", "timestamp"]}
-        for df in (first, second)
-    ]
-    assert windows[0] - windows[1]  # else this test shows nothing
+    first = gurs_etn.monthly(pd.concat([deals(5, "2023-02"), deals(6, "2024-02")]), months, ["zalec"])
+    # GURS has corrected two deals of 2023: four are left, which is no number and no price
+    second = gurs_etn.monthly(pd.concat([deals(4, "2023-02"), deals(6, "2024-02")]), months, ["zalec"])
+    window = pd.DataFrame(  # as written on the first day, for a municipality between two Decembers
+        {"series_id": "gurs_etn:zalec:flat_price_m2_12m", "timestamp": [pd.Timestamp("2024-05-01")], "value": 2100.0}
+    )
     table = gurs_etn.taken_back(first, first.head(0), {})
     assert table["value"].notna().all()
-    store = {}
-    for df in (first, second, second):
+    table, store = pd.concat([table, window]), {}
+    store.update({(s, t): v for s, t, v in table[["series_id", "timestamp", "value"]].itertuples(index=False)})
+    for df in (second, second):
         table = gurs_etn.taken_back(df, table, {})
         assert (table["value"].isna() == (table["quality_flag"] == "invalid")).all()
         store.update({(s, t): v for s, t, v in table[["series_id", "timestamp", "value"]].itertuples(index=False)})
     left = {k: v for k, v in store.items() if v == v}
     assert left == {(s, t): v for s, t, v in second[["series_id", "timestamp", "value"]].itertuples(index=False)}
+    here = {(s.split(":")[2], str(t)[:7]) for s, t in left if ":zalec:flat" in s}
+    assert here == {("flat_sales_12m", "2024-12"), ("flat_price_m2_12m", "2024-12")}
     # the years before a municipality was one are taken back also when no table on disk has them
     young = gurs_etn.taken_back(second, second.head(0), {"zalec": 2010, "bled": 2010})
     gone = young[young["value"].isna()]
@@ -195,22 +193,26 @@ def test_a_late_sale_takes_old_windows_back():
     assert (str(gone["timestamp"].min())[:7], str(gone["timestamp"].max())[:7]) == ("2008-01", "2010-11")
 
 
-def test_no_two_windows_differ_by_a_few_sales():
-    months = pd.period_range("2023-01", "2026-06", freq="M")
-    small = pd.Series(1, index=months)  # one sale a month: May is five sales from one December and seven from the next
-    got = [str(m) for m in gurs_etn.apart(small, months[11:])]
-    assert got == ["2023-12", "2024-05", "2024-12", "2025-05", "2025-12", "2026-05"]
-    fewer = pd.Series([i % 2 for i in range(len(months))], index=months)  # six a year: the calendar years alone
-    assert [str(m) for m in gurs_etn.apart(fewer, months[11:])] == ["2023-12", "2024-12", "2025-12"]
-    town = pd.Series(5, index=months)
-    assert gurs_etn.apart(town, months[11:]) == list(months[11:])
-    for sales in (small * 2, small * 3, pd.Series([i * 7 % 6 for i in range(len(months))], index=months)):
-        got = gurs_etn.apart(sales, months[11:])
-        assert {"2023-12", "2024-12", "2025-12"} <= {str(m) for m in got}
-        for a, b in ((a, b) for a in got for b in got if a < b and (b - a).n < 12):
-            assert sales[a + 1 : b].sum() >= 5 and sales[a - 11 : b - 12].sum() >= 5
-        # a month more changes nothing that was written
-        assert gurs_etn.apart(sales[:-3], months[11:-3]) == [m for m in got if m <= months[-4]]
+def test_every_year_with_five_sales_has_its_price_and_no_two_values_share_a_sale():
+    months = pd.period_range("2022-01", "2026-06", freq="M")
+    rows_ = [
+        deals((i * 7 + n) % (n + 2), str(m), place=f"p{n}", kind=kind, price=price)
+        for kind, price in ((gurs_etn.FLAT, 2000.0), (gurs_etn.HOUSE, 100_000.0))
+        for n in range(5)
+        for i, m in enumerate(months)
+    ]
+    df = gurs_etn.monthly(pd.concat(rows_), months, [f"p{n}" for n in range(5)])
+    here = df[~df["series_id"].str.contains(":SI:")]
+    assert set(here["timestamp"].dt.month) == {12}
+    for sales, price in (("flat_sales_12m", "flat_price_m2_12m"), ("house_sales_12m", "house_price_12m")):
+        of = {
+            v: {(s.split(":")[1], t.year) for s, t, n in x.itertuples(index=False) if n >= 5}
+            for v in (sales, price)
+            for x in [here.loc[here["series_id"].str.endswith(":" + v), ["series_id", "timestamp", "value"]]]
+        }
+        assert of[sales] == of[price] and len(of[price]) >= 12
+    country = df[df["series_id"] == "gurs_etn:SI:flat_price_m2_12m"]
+    assert len(country) == len(months) - 11  # the country keeps its windows
 
 
 def overlapping(table, sold):

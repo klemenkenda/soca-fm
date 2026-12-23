@@ -1,0 +1,69 @@
+{
+  "kind": "Flats or houses",
+  "flats": "Flats",
+  "houses": "Houses",
+  "shows": "What the map shows",
+  "byPrice": "Price",
+  "byAmount": "What an amount buys",
+  "place": "Municipality",
+  "country": "Slovenia",
+  "amount": "I have",
+  "year": "Year",
+  "play": "Play the years",
+  "pause": "Pause",
+  "point": "Point at a municipality, or click it.",
+  "eur": "€{{v}}",
+  "eurM2": "€{{v}} per m²",
+  "few": "fewer than 5",
+  "map": {
+    "flat": "Map: the median price of used flats per m² by municipality, {{year}}",
+    "house": "Map: the median price of a used house by municipality, {{year}}",
+    "flatAmount": "Map: how many m² of a used flat the amount buys by municipality, {{year}}",
+    "houseAmount": "Map: where the amount reaches the median price of a used house, {{year}}"
+  },
+  "scale": {
+    "flat": "€ per m²",
+    "house": "thousand € for a house"
+  },
+  "scaleArea": "m² for this amount",
+  "within": "the median house costs no more",
+  "beyond": "the median house costs more",
+  "fewSales": "fewer than 5 sales",
+  "noSales": "none sold",
+  "unknown": "no price known",
+  "whyUnknown": "We have no price for this year. That does not mean that nothing was sold.",
+  "noPrice": "No price",
+  "flatMedian": "median price of used flats sold in {{year}}",
+  "houseMedian": "median price of used houses sold in {{year}}, with their land",
+  "flatSales": "Flats sold",
+  "houseSales": "Houses sold",
+  "rough": "Few sales, the price is rough.",
+  "roughSign": "≈ few sales (5 to 9), the price is rough.",
+  "whyFew": "With fewer than {{n}} sales no price is given, so that nobody's sale can be recognised.",
+  "beside": "In all of Slovenia: {{v}}.",
+  "buysFlat": "{{amount}} buys about {{area}} m² at this price.",
+  "buysHouse": "At least half of the houses sold cost no more than {{amount}}.",
+  "buysNoHouse": "More than half of the houses sold cost more than {{amount}}.",
+  "means": {
+    "flat": "The median: half of the flats sold were cheaper per m² and half dearer. Sales on the free market, usable area. It is not the value of anybody's home.",
+    "house": "The median: half of the houses sold were cheaper and half dearer, whatever their size and age. Sales on the free market. It is not the value of anybody's home."
+  },
+  "database": "GURS's database: {{date}}.",
+  "late": "Sales are registered late, so a year appears about four months after its end.",
+  "history": {
+    "flat": "Median price of used flats per m², by the year of the contract",
+    "house": "Median price of a used house with its land, by the year of the contract"
+  },
+  "soldShort": "sold: {{n}}",
+  "gap": "A gap is a year without sales, with fewer than 5, or without data.",
+  "changed": "Between 2013 and 2015 GURS changed how sales are reported; compare across those years with care.",
+  "changedShort": "GURS changed the reporting",
+  "counted": "Counted are used flats and houses sold whole and singly on the free market. For flats that is about two thirds of all recorded sales since 2014.",
+  "checked": "Up to 2017 our averages differ from those GURS published by up to 3%, for houses by up to 6%. For later years we compared only the number of flats sold, and prices only with the medians of the first halves of 2022 and 2025: they differ by up to 2%, for houses by up to 5%.",
+  "nominal": "Prices are those in the contracts, not corrected for inflation.",
+  "unit": {
+    "flat": "€ per m²",
+    "house": "€ for a house"
+  },
+  "salesHead": "sold"
+}

@@ -1,0 +1,50 @@
+{
+  "title_en": "What homes are sold for",
+  "title_sl": "Za koliko se prodajajo domovi",
+  "access_class": "public",
+  "spec": {
+    "about_en": "What used flats and houses were sold for in each municipality, and how much home an amount buys there.",
+    "about_sl": "Za koliko so se v posameznih občinah prodajala rabljena stanovanja in hiše ter koliko doma dobimo za svoj znesek.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "map",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      {
+        "id": "years",
+        "x": 0,
+        "y": 9,
+        "w": 7,
+        "h": 6
+      },
+      {
+        "id": "places",
+        "x": 7,
+        "y": 9,
+        "w": 5,
+        "h": 6
+      }
+    ],
+    "widgets": {
+      "map": {
+        "type": "property_market",
+        "view": "map"
+      },
+      "years": {
+        "type": "property_market",
+        "view": "years"
+      },
+      "places": {
+        "type": "property_market",
+        "view": "places"
+      }
+    },
+    "filters": {
+      "period": "7d"
+    }
+  }
+}

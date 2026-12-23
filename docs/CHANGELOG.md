@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A dashboard of what homes are sold for, D-161 (code)
+
+- "What homes are sold for": Slovenia by municipality, flats or houses, by price or by what an amount buys; the years to play, a municipality beside the country, and all of them as a table.
+- A new kind of widget, `property_market`. It needs the data of the entry below.
+- `gurs_etn`: municipalities have prices of whole calendar years only. The 12-month windows in between had pushed out the price of one year in nine, though 5 or more homes were sold; those years have it now, and the windows are taken back.
+- To deploy: pull. `jobs restart gurs_etn` makes the table anew; no file is fetched unless GURS has a newer one. When it is loaded, `jobs restart registry` and `jobs restart api`. `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
+
 ## 2026-12-23: The numbers of flats and houses sold were wrong for some years (code)
 
 - `gurs_etn` left out market deals that GURS marks "unsuitable data", which are most of those of 2020 to 2023, and counted sales twice that are in the register twice (2008 to 2013). Both are repaired and compared with GURS's yearly reports (D-159). The numbers now begin in 2010.
@@ -26,6 +33,11 @@ Times are local (CET) unless marked UTC.
 - To deploy: 1. `jobs pause gurs_etn`, as the supervisor would start the new job by itself after the pull. 2. pull. 3. `jobs restart loader` (it reads the new table of quantities) and `jobs restart registry`.
 - 4. `jobs resume gurs_etn`. Its first run fetches the files of 2007 to 2026 once, 20 files, 60 MB. Its log must end with "sales, 2008-01 to 2026-06, 212 municipalities". A line "in no municipality of today, counted for the country only: ..." names places of older files that we do not know. Then it looks once a week and fetches only a file with a new date.
 - 5. When the loader has taken `monthly.parquet`: `python -m soca_fm.registry sync --source gurs_etn`. 6. `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
+
+## 2026-12-23: Credits below the list of dashboards (code)
+
+- The cards are too small to read a credit on: one paragraph below them names ARSO, GURS, DRSV and both notices of Copernicus, and leads to the page of licences. Kostanjevica's card has real values; the card of the situation is a drawing, as its photograph had map tiles without their credit.
+- To deploy: pull, `python scripts/web_deploy.py`. No API change, no migration.
 
 ## 2026-12-23: The river forecast with the rain of ARSO's stations, on trial and shown nowhere, D-173 (code)
 

@@ -175,6 +175,13 @@ class RiverTownWidget(Widget):
     view: Literal["scene", "floods", "months"] = "scene"
 
 
+class PropertyMarketWidget(Widget):
+    """What used flats and houses were sold for, by municipality and year: a map, the years, or a table."""
+
+    type: Literal["property_market"]
+    view: Literal["map", "years", "places"] = "map"
+
+
 class RadiationWidget(Widget):
     """Why natural radiation rises with rain and falls under snow: a scene, or one of the pictures that go with it."""
 
@@ -231,6 +238,7 @@ AnyWidget = Annotated[
     | SnowWidget
     | RiverBedWidget
     | RiverTownWidget
+    | PropertyMarketWidget
     | RadiationWidget
     | BurjaWidget
     | PowerGridWidget

@@ -121,6 +121,7 @@ _ASKS: dict[str, Callable[[_Reader, dict[str, Any], dict[str, Any]], set[int]]] 
     "lake": lambda r, w, f: r.keys([cerknica.LEVEL + part for part in ("daily", "hourly", "live")]),
     "snow": lambda r, w, f: r.keys(SNOW),
     "river_bed": lambda r, w, f: r.keys(MURA),
+    "property_market": lambda r, w, f: r.named("gurs_etn"),
     "river_town": lambda r, w, f: r.keys(KRKA),
     "radiation": _Reader.radiates,
     "burja": lambda r, w, f: r.keys([burja.STATION + v for v in burja.KEYS.values()]),

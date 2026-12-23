@@ -61,6 +61,10 @@ export function DashboardsPage() {
               );
             })}
             {answer.items.length === 0 && <p className={page.hint}>{t('dashboard.none')}</p>}
+            {/* a card is too small to read a credit on */}
+            <p className={css.credits}>
+              {t('dashboard.credits')} <Link to="/licences">{t('licences.title')}</Link>
+            </p>
           </>
         )}
       </Answer>
