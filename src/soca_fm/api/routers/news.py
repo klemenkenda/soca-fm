@@ -35,6 +35,8 @@ def news(db: Database, access: Annotated[auth.Access, Depends(_person)], lang: L
 
 @router.post("/seen", response_model=models.Done, summary="Read up to a message")
 def seen(db: Database, access: Changing, body: models.NewsSeen) -> Response:
+    """Counts this message and all before it as read, for the caller's own account. An older number changes nothing,
+    and one beyond the newest that the caller sees counts as that one."""
     queries.mark_seen(db.conn, access, body.news_id)
     db.conn.commit()
     return _json({"status": "ok"})

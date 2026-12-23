@@ -202,7 +202,9 @@ def test_rights_of_the_application_and_the_read_only_role(db):
     if roles != {grants.APP_ROLE, grants.RO_ROLE}:
         pytest.skip("the roles of an installation do not exist here (python -m soca_fm.store.admin bootstrap)")
     rows = db.execute(
-        """SELECT c.relname, has_table_privilege(%s, c.oid, 'SELECT, INSERT, UPDATE, DELETE'),
+        # several rights in one call are true when ANY of them is held, so what must all be held is asked one by one
+        """SELECT c.relname, (SELECT bool_and(has_table_privilege(%s, c.oid, r))
+                              FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) r),
                   has_table_privilege(%s, c.oid, 'SELECT'), has_table_privilege(%s, c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE')
            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
            WHERE n.nspname = current_schema() AND c.relkind = 'r' AND c.relname <> 'alembic_version'""",
