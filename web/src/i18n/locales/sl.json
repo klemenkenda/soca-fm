@@ -834,6 +834,15 @@
       "lakePivka": "Presihajoče jezero pri Pivki",
       "gulf": "Morje, Koprski zaliv"
     },
+    "countries": {
+      "at": "Avstrija",
+      "hr": "Hrvaška",
+      "eu": "Evropska unija",
+      "hu": "Madžarska",
+      "it": "Italija",
+      "itNorth": "Severna Italija",
+      "si": "Slovenija"
+    },
     "given": {
       "lake": "Jezero brez imena",
       "oxbow": "Mrtvica brez imena",

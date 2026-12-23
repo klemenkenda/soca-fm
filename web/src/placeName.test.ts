@@ -12,6 +12,17 @@ test('what the import calls a water without a name is said in the language of th
     expect(placeName(name, en)).toBe(name);
 });
 
+test('a country is said in the language of the page', () => {
+  const sl = i18n.getFixedT('sl');
+  const en = i18n.getFixedT('en');
+  expect(placeName('Hungary', sl)).toBe('Madžarska');
+  expect(placeName('Italy North', sl)).toBe('Severna Italija');
+  for (const name of ['Austria', 'Croatia', 'European Union', 'Hungary', 'Italy', 'Italy North', 'Slovenia']) {
+    expect(placeName(name, en)).toBe(name);
+    expect(placeName(name, sl)).not.toBe(name);
+  }
+});
+
 test('a road section of which only a number is known is described in the language of the page', () => {
   const sl = i18n.getFixedT('sl');
   const en = i18n.getFixedT('en');

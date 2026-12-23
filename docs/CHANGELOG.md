@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Countries are named in the language of the page (code)
+
+- Austria, Croatia, Hungary, Italy, Italy North, Slovenia and the European Union had English names on the Slovenian page. The load of the neighbours (D-193) stands at them since today.
+- To deploy: pull, web build.
+
 ## 2026-12-23: The registers of hospitals, stations and plants are read again by themselves, D-194 (code)
 
 - New jobs at 04:30: `register_health` (13th of each month), `register_stations` (15th), `register_plants` (17th, every three months). Each fetches its file, imports it when it is new, and computes the supply areas, single roads, hazards and exposure again. `python -m soca_fm.infra again health` does the same by hand.
