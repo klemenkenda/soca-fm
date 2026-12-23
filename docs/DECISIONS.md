@@ -3039,6 +3039,24 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 **Consequences.** Flags of providers (provisional, estimated) are not given, as the API does not give them. A token used from changing addresses, as by an assistant on the web, writes a `token.new_ip` row into the audit log at each change; to be judged when it is seen. OAuth, which some clients want, is not built: Anthropic's documentation lets a fixed request header be entered instead, not tried yet.
 
+## D-194: A place its register no longer has is ended, not deleted
+
+**Date.** 2026-12-23. **Status.** accepted.
+
+**Context.** The archives are to be kept up to date (D-135, D-188), also the registers behind places: health care (RIZDDZ, 728 places) and OpenStreetMap (1,023 fire and police stations, 840 plants and airfields). A new file lacks some of the old places. Until now the health import left them as if they existed, and the two imports of OpenStreetMap deleted them. The database refuses to delete a place that an event, an alert, a series or a scenario result points to, and then the whole import fails. The column `valid_to` was there from the beginning, but nothing set it and only two queries looked at it.
+
+**Decision.**
+
+- **Nothing is deleted.** A place that is gone gets `valid_to`, the date of the first file without it. When a later file has it again, the date is taken away.
+- **OpenStreetMap: only after two files in a row.** Much is lost there by mistake and put back. The first file without a place leaves a note on it (`attrs.missing_since`). The health register counts at once. A place for which another entity now stands (a better source, a neighbour within the same few metres) is ended at once too.
+- **Measurements go before the register.** A place with a measured value of the last 60 days is not ended, or is brought back, and the log names it.
+- **A suspect file is refused** when it lacks more than a tenth of the places held (at least six): now for the health register too.
+- **One condition, in one place:** `store.existing.existing(alias)`, beside `access.clause`. Lists, search, map, tiles, counts, places with series, relations, hazards, new scenario runs (also on closed roads), road breaks, road access, supply areas and failure chains take it, and so do `/mcp` and the search. A test reads every query of the package on `entity` and fails for one without it, unless it is in a list with a reason, or its types never end.
+- **The page of the place stays**, by its number, with "No longer in the register since …". Old events, alerts and scenario results keep pointing to it.
+- **Every run logs by name** what it ended, what is missing for the first time, what exists again and what stays because it measures.
+
+**Consequences.** The numbers in the hazard views (`exposure_static`), the road access and the supply areas are tables of their own: they change when they are next computed. The types that can end are listed in `ENDING`: an importer that begins to end others adds its types there, and the test then finds the queries concerned. Municipalities, rivers and the works of the cadastre are left as they are when a file lacks them, as before.
+
 ## D-187: What a closed road does: ways to hospitals and fire stations, with both carriageways closed (2026-12-23)
 
 **Context.** Type 2 of the scenarios (plan 14 part C) was specified before the road graph existed (D-044). The graph has it all but for 0.08 % of the residents. The proposals below are used until the owner decides otherwise; each is one line or one file.
@@ -3308,10 +3326,11 @@ A process that still runs older code is not held back by this: after a deploy th
 **Decision.** Three flags more: 6 `below_detection`, 7 `fewer_than` (counted, some were found), 8 `above_range`. None hides a value, so the means stay as they are. For now only `drinking_water` uses them; its 25,400 values were 9 until now (25,142, 67 and 191).
 
 - **No code groups flags by number.** What hides a value is asked by `flag.masks` or `flags.MASKING`, still 4 alone; checked in the code before the numbers were chosen.
-- **Old values are flagged again from the file, without a download:** `python -m soca_fm.store.loader flags --file raw/drinking_water/samples.parquet`. A loaded file is never loaded twice, so a new flag would not reach them otherwise. It changes flags only, and none where the store holds another value than the file. It can be repeated.
+- **Old values are flagged again from the file, without a download:** `python -m soca_fm.store.loader flags --file raw/drinking_water/samples.parquet`. A loaded file is never loaded twice, so a new flag would not reach them otherwise. It changes flags only, and none where the store holds another value than the file. It can be repeated. Until it has run, the loader leaves such a 9 alone where the value is the same: a newer table holds all years, and would name them all in one transaction (tried: 298 months of means to make again, for 20 new values).
 - **A transaction for every day.** TimescaleDB notes the first and the last instant that a transaction writes, and the means of all series between them are made again at night (D-192). Tried with all values of the source beside 3 million others, all compressed: 9.5 s for 2,073 days, then 23 s to make the means again. One transaction for all took 4 s, but 78 s for the means.
 - **Readers are told in words**, `remarks` in `/series/{id}/data`, `/data/query` and `/series/{id}/chart` (the positions by word, only for values as stored, only where there are any), `remark` beside the latest value and in a CSV, the word itself in `/map/water-areas`, and in `/mcp`. Flag 9 gets no word there, as nobody can vouch for one: such a value reads as before, and among bacteria on the water areas as `not_exact`. So the page is right before, during and after the command below.
 - **A limit is not drawn as a measurement**: an open triangle at the limit, pointing to where the value lies, off the curve; the axis begins at 0. The lowest and highest are those of the measured values. In the catalogue no mean, spread or typical year is worked out of a last year with such values.
 - **Means of an hour or a day still have the limits mixed in**, and so has a chart that needs them; samples of drinking water are too few for that.
+- **The Parquet file of the catalogue holds the number alone, without the word.** A column more would change the file for everybody; that is a decision of its own.
 
 **Consequences.** After the command some 290 months of the views are in the list of stale means again; the nights work them off.

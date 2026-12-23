@@ -493,6 +493,26 @@ def test_values_loaded_before_get_the_flags_that_are_known_today(store, monkeypa
     assert q(store, "SELECT DISTINCT flag FROM series_latest") == [(9,)]
 
 
+def test_a_newer_table_leaves_the_old_flags_to_the_command(store, monkeypatch):
+    from soca_fm.store import loader, maintenance, stale
+
+    t = [pd.Timestamp(d, tz="UTC") for d in ("2025-03-01", "2025-05-01", "2025-06-01")]
+    df = pd.DataFrame({"series_id": "drinking_water:1:lead", "timestamp": t, "value": [2.0, 5.0, 3.0],
+                       "quality_flag": ["below_detection", None, "below_detection"]})
+    now = flags._BY_SOURCE["drinking_water"]
+    monkeypatch.setitem(flags._BY_SOURCE, "drinking_water", dict.fromkeys(now, flags.OTHER))   # as before D-199
+    loader.load_file(write("drinking_water", "samples", df[:2]), "drinking_water")
+    monkeypatch.setitem(flags._BY_SOURCE, "drinking_water", now)
+    with store.connect(autocommit=True) as conn:
+        maintenance.aggregates(pause_s=0, conn=conn)
+        old = set(stale.stale_months(conn))
+        path = write("drinking_water", "samples", df)
+        assert loader.load_file(path, "drinking_water").rows_loaded == 1
+        assert [(v, f) for _, _, v, f in obs(store)] == [(2, 9), (5, 0), (3, 6)]
+        assert {m for _, m in set(stale.stale_months(conn)) - old} == {dt.date(2025, 6, 1)}      # not all from March on
+    assert loader.set_flags(path)["values"] == 1 and [f for *_, f in obs(store)] == [6, 0, 6]
+
+
 def test_the_table_of_flags_and_the_code_agree(store):
     known = {"ok": 0, "provisional": 1, "suspect": 2, "gap_filled": 3, "invalid": 4, "estimated": 5, "below_detection": 6,
              "fewer_than": 7, "above_range": 8, "other": 9}

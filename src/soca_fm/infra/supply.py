@@ -32,6 +32,7 @@ import numpy as np
 import psycopg
 
 from soca_fm.store import db
+from soca_fm.store.existing import existing
 
 from . import utilities
 
@@ -240,7 +241,7 @@ SELECT e.entity_id, n.station, 'depends_on', jsonb_build_object('confidence', 'a
          'contested', coalesce(n.d2 < {FACTOR} * n.d1, false), 'distance_km', round((n.d1 / 1000)::numeric, 1),
          'origin_date', %(date)s::text), '{SOURCE}', 'internal'
   FROM (SELECT entity_id, ST_Transform(geom, {SRID}) AS g FROM entity
-         WHERE type = ANY(%(types)s) AND GeometryType(geom) = 'POINT') e
+         WHERE type = ANY(%(types)s) AND {existing("entity")} AND GeometryType(geom) = 'POINT') e
   JOIN _territory t ON ST_Intersects(t.geom, e.g)
   CROSS JOIN LATERAL (
     SELECT (array_agg(station ORDER BY d, station))[1] AS station, min(d) AS d1, (array_agg(d ORDER BY d))[2] AS d2

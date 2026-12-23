@@ -229,7 +229,7 @@ def test_the_owners_come_first(land):
 
 def test_the_rest_comes_from_openstreetmap(land, tmp_path):
     plants.owners(land, OWN)
-    got = plants.load(land, write(tmp_path / "power_1.jsonl", ROWS))
+    got = plants.load(land, write(tmp_path / "power_20270101.jsonl", ROWS))
     assert (got["read"], got["plants"], got["new"], got["solar"], got["hydro"], got["airfield"]) == (11, 5, 5, 3, 1, 1)
     first = land.execute(HELD).fetchall()
     assert first == [
@@ -244,18 +244,35 @@ def test_the_rest_comes_from_openstreetmap(land, tmp_path):
     )
     critical = "SELECT count(*) FROM entity e JOIN entity_type t ON t.code = e.type AND t.critical WHERE e.attrs->>'origin' LIKE 'osm:%'"
     assert land.execute(critical).fetchone() == (0,)
-    assert plants.load(land, tmp_path / "power_1.jsonl")["skipped"]
-    again = plants.load(land, tmp_path / "power_1.jsonl", again=True)
-    assert again.get("new", 0) == again["changed"] == again["deleted"] == 0 and land.execute(HELD).fetchall() == first
+    assert plants.load(land, tmp_path / "power_20270101.jsonl")["skipped"]
+    again = plants.load(land, tmp_path / "power_20270101.jsonl", again=True)
+    assert again.get("new", 0) == again["changed"] == again["ended"] == again["missed"] == 0 and land.execute(HELD).fetchall() == first
 
     # the first roof was drawn anew, its neighbour stays: the same plant; a new one comes before it, one is gone
     ids = dict(land.execute("SELECT name, entity_id FROM entity WHERE attrs->>'origin' LIKE 'osm:%'").fetchall())
     later = [solar("w0", 14.53, 46.0), *(r for r in ROWS if r["id"] not in ("w1", "w8"))]
-    got = plants.load(land, write(tmp_path / "power_2.jsonl", later))
-    assert (got["new"], got["deleted"]) == (1, 1)
+    got = plants.load(land, write(tmp_path / "power_20270401.jsonl", later))
+    assert (got["new"], got["missed"], got["ended"]) == (1, 1, 0)
     now = dict(land.execute("SELECT name, entity_id FROM entity WHERE attrs->>'origin' LIKE 'osm:%'").fetchall())
     assert now.pop("Sončna elektrarna Dol 3") not in ids.values()
-    assert now == {n: i for n, i in ids.items() if n != "Mala hidroelektrarna Dol"}
+    assert now == ids
+    # the second file without it ends it, from the date of the first; nothing is deleted (D-194)
+    assert plants.load(land, write(tmp_path / "power_20270701.jsonl", later))["ended"] == 1
+    ended = "SELECT name, valid_to::text FROM entity WHERE valid_to IS NOT NULL"
+    assert land.execute(ended).fetchall() == [("Mala hidroelektrarna Dol", "2027-04-01")]
+    # drawn again: it exists again
+    assert plants.load(land, write(tmp_path / "power_20271001.jsonl", ROWS))["back"] == 1
+    assert land.execute(ended).fetchall() == []
+
+
+def test_a_plant_that_a_better_source_now_has_is_ended_at_once(land, tmp_path):
+    plants.load(land, write(tmp_path / "power_20270101.jsonl", ROWS))
+    land.execute(
+        """INSERT INTO entity (type, name, geom, attrs) SELECT 'power_plant', 'MHE', geom,
+               '{"origin": "gurs_kgi:1", "register": {"kind": "hydro"}}' FROM entity WHERE attrs->>'origin' = 'osm:w8'"""
+    )
+    got = plants.load(land, write(tmp_path / "power_20270401.jsonl", ROWS))
+    assert (got["ended"], got["missed"]) == (1, 0)
 
 
 def test_a_plant_of_a_better_source_gets_the_power_of_openstreetmap(land, tmp_path):
@@ -296,7 +313,7 @@ def test_a_plant_of_a_better_source_gets_the_power_of_openstreetmap(land, tmp_pa
         "HE Sama": (None, None),
         "TE Para": (None, None),
     }
-    first = write(tmp_path / "power_1.jsonl", rows)
+    first = write(tmp_path / "power_20270101.jsonl", rows)
     assert plants.load(land, first)["power_passed_on"] == 1 and held() == want
     assert plants.load(land, first, again=True)["power_passed_on"] == 0
 
@@ -333,9 +350,9 @@ def test_krsko_and_sostanj_have_the_power_of_entsoe(land):
 
 def test_a_file_that_lost_many_places_is_refused(land, tmp_path):
     many = [solar(f"w{i}", 14.1 + i / 50, 46.0) for i in range(20)]
-    assert plants.load(land, write(tmp_path / "a.jsonl", many))["plants"] == 20
+    assert plants.load(land, write(tmp_path / "power_20270101.jsonl", many))["plants"] == 20
     with pytest.raises(ValueError, match="lacks 10 of the 20"):
-        plants.load(land, write(tmp_path / "b.jsonl", many[:10]))
+        plants.load(land, write(tmp_path / "power_20270401.jsonl", many[:10]))
     with pytest.raises(FileNotFoundError):
         plants.run(land, tmp_path)
 

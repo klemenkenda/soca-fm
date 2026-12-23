@@ -11,6 +11,8 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from soca_fm.store.existing import existing
+
 from .access import Access
 
 Conn = psycopg.Connection[Any]
@@ -67,7 +69,7 @@ def register_records(conn: Conn, access: Access) -> list[Row]:
         ), placed AS (
             SELECT coalesce(attrs->'register'->>'source', split_part(attrs->>'origin', ':', 1)) AS source,
                    count(*)::bigint AS n
-            FROM entity GROUP BY 1
+            FROM entity WHERE {existing("entity")} GROUP BY 1
         )
         SELECT so.name AS source, so.access_class,
                greatest(coalesce(i.n, 0), coalesce(p.n, 0))::bigint AS records

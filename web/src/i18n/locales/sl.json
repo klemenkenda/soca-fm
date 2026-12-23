@@ -787,6 +787,7 @@
     "other": "Drugo"
   },
   "entity": {
+    "gone": "Od {{date}} ni več v registru.",
     "folded_one": "{{count}} časovna vrsta.",
     "folded_two": "{{count}} časovni vrsti.",
     "folded_few": "{{count}} časovne vrste.",

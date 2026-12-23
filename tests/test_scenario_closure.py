@@ -319,6 +319,15 @@ def test_the_network_is_read_again_when_it_changed(world, monkeypatch):
     assert len(built) == 2 and ids["Vas"] not in ways(rows)
 
 
+def test_a_hospital_that_has_ended_is_no_way_to_go(world):
+    """D-194: the network kept in memory is read again, and the ended place is not in it."""
+    conn, ids = world
+    assert run(conn, ("section", "100002"))[0]["status"] == "done"
+    conn.execute("UPDATE entity SET valid_to = '2026-12-01' WHERE entity_id = %s", [ids["hospital"]])
+    got, _ = run(conn, ("section", "100002"))
+    assert got["status"] == "failed" and "No hospital" in got["error"]
+
+
 def test_without_hospitals_or_roads_it_says_so(world):
     conn, _ = world
     conn.execute("DELETE FROM entity WHERE type = 'hospital'")

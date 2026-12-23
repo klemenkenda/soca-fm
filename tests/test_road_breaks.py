@@ -173,6 +173,9 @@ def test_it_computes_only_when_something_changed(world, db_schema):
     assert "places" in breaks.run(lambda: db_schema.connect(autocommit=True))
     again = conn.execute("SELECT run_id FROM road_break_run").fetchall()
     assert len(again) == 1 and again != first  # the old lists are gone
+    conn.execute("UPDATE entity SET valid_to = '2026-12-01' WHERE name = 'Psihiatrija'")  # ended in its register, D-194
+    assert "places" in breaks.run(lambda: db_schema.connect(autocommit=True))
+    again = conn.execute("SELECT run_id FROM road_break_run").fetchall()
     conn.execute("DELETE FROM road_edge")
     assert breaks.run(lambda: db_schema.connect(autocommit=True)).startswith("not computed")
     assert conn.execute("SELECT run_id FROM road_break_run").fetchall() == again

@@ -27,6 +27,8 @@ from typing import Any
 
 import psycopg
 
+from soca_fm.store.existing import existing
+
 from . import plants
 from .access import Access
 
@@ -124,7 +126,7 @@ def query(
         props += ", CASE WHEN e.attrs @> '{\"water_today\": true}' THEN true END AS changes"
         # what makes the electricity in a power plant, and how much of it at most
         props += f", {plants.kind()} AS plant, {plants.power()} AS mw"
-        where = f"e.geom && b.env4326 AND {access.clause('e.access_class')}"
+        where = f"e.geom && b.env4326 AND {existing('e')} AND {access.clause('e.access_class')}"
         if types:  # asked for by name: also areas, also from afar
             where += " AND e.type = ANY(%(types)s)"
             params["types"] = types
