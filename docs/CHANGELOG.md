@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Missing data are told by station, not by measurement, D-198 (code)
+
+- Alerts page, Operations, the map and the number in the menu: one line per station and cause, with its measurements inside. A source that lost five or more stations of one kind is one line with its stations inside. The 109 alerts of 23 December are 7 lines.
+- One acknowledgement is for the whole group.
+- New: `GET /api/v1/alerts/missing` and `POST /api/v1/alerts/ack`. `/alerts` is as before.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration. No alert is changed, closed or opened, so no message goes out.
+
 ## 2026-12-23: A tile shows the price that holds now (code)
 
 - `/series/latest`, which fills the tiles of the dashboards, gives of a series that reaches into the future the value of now, not the newest: the day-ahead price would else be that of tomorrow night. Curves still show all there is.

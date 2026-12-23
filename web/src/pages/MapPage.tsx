@@ -8,6 +8,7 @@ import { Link, useSearchParams } from 'react-router';
 import type { Schemas } from '../api/client';
 import {
   useAlerts,
+  useMissing,
   useExpected,
   useEntity,
   useEventDensities,
@@ -29,6 +30,7 @@ import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { useOfficial } from '../components/alerts/useOfficial';
 import { areaOf, byArea, SEVERITY_COLOUR } from '../components/board/official';
 import { AlertIcon } from '../components/alerts/AlertIcon';
+import { placeAsAlert } from '../components/alerts/missing';
 import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
 import { eventColour, quakeColour } from '../colours';
@@ -246,7 +248,8 @@ export function MapPage() {
   const operator = me.data?.role === 'operator' || me.data?.role === 'admin';
   const [showAlerts, setShowAlerts] = useState(true);
   const [dataAlerts, setDataAlerts] = useState(false);
-  const alerts = useAlerts(operator && dataAlerts ? ['hazard', 'values', 'data'] : ['hazard'], lang);
+  const alerts = useAlerts(operator && dataAlerts ? ['hazard', 'values'] : ['hazard'], lang);
+  const missing = useMissing(lang, operator && dataAlerts);
 
   const [saved, setSaved] = useState<Set<string> | null>(readOff);
   const [open, setOpen] = useState<Set<string>>(() => new Set(['measured']));
@@ -380,8 +383,13 @@ export function MapPage() {
   const [alertItems, wrongPlaces] = useMemo(() => {
     const all = alerts.data?.items ?? [];
     const wrong = all.filter((a) => glyphOf(a) === 'range');
-    return [all.filter((a) => glyphOf(a) !== 'range'), new Set(wrong.map((a) => a.entity_id ?? a.subject)).size];
-  }, [alerts.data]);
+    // a station that sends nothing has one mark, not one per measurement
+    const silent =
+      operator && dataAlerts && missing.data
+        ? [...missing.data.places, ...missing.data.sources.flatMap((s) => s.places)].map((p) => placeAsAlert(p, t))
+        : [];
+    return [[...all.filter((a) => glyphOf(a) !== 'range'), ...silent], new Set(wrong.map((a) => a.entity_id ?? a.subject)).size];
+  }, [alerts.data, missing.data, operator, dataAlerts, t]);
   const coming = useMemo(() => expected.data?.items ?? [], [expected.data]);
   const marks: AlertMark[] = useMemo(
     () =>

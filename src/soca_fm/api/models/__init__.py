@@ -5,7 +5,21 @@ models again: that would double the time of a large answer. A field that is in a
 its model, or the other way round, fails the tests.
 """
 
-from .alerts import Acknowledgement, Alert, AlertArea, AlertAreas, AlertDetail, AlertPage, SeriesRule, SeriesRules
+from .alerts import (
+    Acknowledged,
+    AcknowledgeMany,
+    Acknowledgement,
+    Alert,
+    AlertArea,
+    AlertAreas,
+    AlertDetail,
+    AlertPage,
+    AlertsMissing,
+    MissingPlace,
+    MissingSource,
+    SeriesRule,
+    SeriesRules,
+)
 from .auth import (
     AuditEvent,
     AuditPage,
@@ -173,12 +187,15 @@ from .scenarios import (
 from .sun_price import SunPriceDay, SunPriceSun, SunPriceYears
 
 __all__ = [
+    "AcknowledgeMany",
+    "Acknowledged",
     "Acknowledgement",
     "Alert",
     "AlertArea",
     "AlertAreas",
     "AlertDetail",
     "AlertPage",
+    "AlertsMissing",
     "Arrival",
     "Arrivals",
     "AuditEvent",
@@ -272,6 +289,8 @@ __all__ = [
     "MapTraffic",
     "MapWaterAreas",
     "Me",
+    "MissingPlace",
+    "MissingSource",
     "Neighbourhood",
     "NetworkCharge",
     "NewToken",

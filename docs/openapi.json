@@ -1,6 +1,50 @@
 {
   "components": {
     "schemas": {
+      "AcknowledgeMany": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Alert Ids",
+            "type": "array"
+          },
+          "note": {
+            "default": "",
+            "description": "What was seen or done.",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_ids"
+        ],
+        "title": "AcknowledgeMany",
+        "type": "object"
+      },
+      "Acknowledged": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledged": {
+            "description": "The alerts that were open and are acknowledged now.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Acknowledged",
+            "type": "array"
+          }
+        },
+        "required": [
+          "acknowledged"
+        ],
+        "title": "Acknowledged",
+        "type": "object"
+      },
       "Acknowledgement": {
         "additionalProperties": false,
         "properties": {
@@ -247,6 +291,21 @@
               }
             ],
             "title": "Series Id"
+          },
+          "series_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The series' own name, where its source gives one; in Slovenian for some.",
+            "examples": [
+              "Wind gust"
+            ],
+            "title": "Series Name"
           },
           "state": {
             "enum": [
@@ -685,6 +744,21 @@
             ],
             "title": "Series Id"
           },
+          "series_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The series' own name, where its source gives one; in Slovenian for some.",
+            "examples": [
+              "Wind gust"
+            ],
+            "title": "Series Name"
+          },
           "state": {
             "enum": [
               "open",
@@ -848,6 +922,45 @@
           "items"
         ],
         "title": "AlertPage",
+        "type": "object"
+      },
+      "AlertsMissing": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "count": {
+            "description": "Lines: sources, and stations that are in none of them.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/MissingPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/MissingSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "sources",
+          "places"
+        ],
+        "title": "AlertsMissing",
         "type": "object"
       },
       "Arrival": {
@@ -10199,6 +10312,270 @@
         "title": "Me",
         "type": "object"
       },
+      "MissingPlace": {
+        "additionalProperties": false,
+        "description": "What does not come from one station, for one cause.",
+        "properties": {
+          "alerts": {
+            "description": "One per measurement.",
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "back": {
+            "description": "Measurements that came back while others are still missing.",
+            "title": "Back",
+            "type": "integer"
+          },
+          "cause": {
+            "description": "silent: no new values; gap: many of the last day are missing.",
+            "enum": [
+              "silent",
+              "gap"
+            ],
+            "title": "Cause",
+            "type": "string"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kind of station.",
+            "examples": [
+              "meteo"
+            ],
+            "title": "Kind"
+          },
+          "last_value_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Value At"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "level": {
+            "enum": [
+              "info",
+              "warning",
+              "alarm"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "arso_live"
+            ],
+            "title": "Source"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "acknowledged"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "whole": {
+            "description": "Nothing of this source comes from the station any more.",
+            "title": "Whole",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cause",
+          "whole",
+          "opened_at",
+          "level",
+          "state",
+          "back",
+          "alerts"
+        ],
+        "title": "MissingPlace",
+        "type": "object"
+      },
+      "MissingSource": {
+        "additionalProperties": false,
+        "description": "A source that lost many stations: the fault is there and not at each of them.",
+        "properties": {
+          "alerts": {
+            "description": "The alert on the source as a whole, if the rules opened one.",
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "first_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last value of the station that is silent for longest.",
+            "title": "First At"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kind of the stations; null: all of the source.",
+            "examples": [
+              "meteo"
+            ],
+            "title": "Kind"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last value of the station that went silent last.",
+            "title": "Last At"
+          },
+          "level": {
+            "enum": [
+              "info",
+              "warning",
+              "alarm"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/MissingPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "silent": {
+            "description": "Stations from which nothing comes.",
+            "title": "Silent",
+            "type": "integer"
+          },
+          "source": {
+            "examples": [
+              "arso_live"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "acknowledged"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "stations": {
+            "description": "Stations of the source and kind with a value in the last 7 days.",
+            "title": "Stations",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "silent",
+          "stations",
+          "opened_at",
+          "level",
+          "state",
+          "alerts",
+          "places"
+        ],
+        "title": "MissingSource",
+        "type": "object"
+      },
       "ModelGroup": {
         "additionalProperties": false,
         "properties": {
@@ -19170,6 +19547,81 @@
         ]
       }
     },
+    "/api/v1/alerts/ack": {
+      "post": {
+        "description": "For operators: all alerts of a group with one note. Those that were acknowledged before or have\nended are left as they are; one that the caller may not see makes the whole request fail.",
+        "operationId": "acknowledge_many_api_v1_alerts_ack_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcknowledgeMany"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Acknowledged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "409": {
+            "description": "None of the alerts is open."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Say that somebody has seen several alerts",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
     "/api/v1/alerts/areas": {
       "get": {
         "description": "One item for each quantity and area, so that forty stations in a storm are a few lines: the\nhighest level first, then the most places. The area is the one the station lies in. Only alerts\nthe caller may see are counted. Warnings from forecasts and official warnings are not here.",
@@ -19280,6 +19732,82 @@
           }
         },
         "summary": "Open hazard alerts, grouped by area",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/alerts/missing": {
+      "get": {
+        "description": "The open alerts of class `data`, put together: one item per station and cause with the\nmeasurements inside it, and one per source that lost many stations at once, with its stations\ninside. For callers with the scope `ops`; others get empty lists. The alerts themselves are those\nof `/alerts`.",
+        "operationId": "missing_api_v1_alerts_missing_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsMissing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Missing data, one line per station",
         "tags": [
           "alerts"
         ]
