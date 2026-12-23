@@ -945,6 +945,15 @@ export function sunPrice(table: Record<string, Answer>, near = false) {
   });
 }
 
+const CHARGE = JSON.parse(readFileSync('e2e/charge.json', 'utf-8')) as object;
+/** The time blocks of the network charge: real rules and tariffs, two invented years. */
+export function networkCharge(table: Record<string, Answer>) {
+  const row = (night: number, noon: number, evening: number) => Array.from({ length: 24 }, (_, h) => (h < 6 ? night : h >= 10 && h < 16 ? noon : h >= 17 && h < 22 ? evening : (night + evening) / 2));
+  const day = (kind: string, noon: number) => ({ kind, grid: row(1000, noon, 1300), use: row(1000, 1400, 1300), price: row(60, 40, 140) });
+  const year = (y: number, noon: number) => ({ year: y, hits: { grid: { 2024: 95, 2027: 80 }, use: { 2024: 92, 2027: 71 } }, days: [day('winter_work', 1200), day('winter_off', 1100), day('summer_work', noon), day('summer_off', noon - 100)] });
+  table['GET /api/v1/network-charge'] = { body: { ...CHARGE, years: [year(2019, 1370), year(2026, 850)], attribution: [CREDIT] } };
+}
+
 /** The burja, invented: three storms, and the course of whichever is asked for. */
 export function burja(table: Record<string, Answer>) {
   const storm = (start: string, hours: number, gust: number) => ({ start, end: new Date(Date.parse(start) + hours * 3_600_000).toISOString(), hours, readings: 12, gust, gust_at: new Date(Date.parse(start) + 3_600_000).toISOString() });
@@ -1122,6 +1131,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'basin') basin(table);
   if (slug === 'power-grid') power(table);
   if (slug === 'sun-price') sunPrice(table);
+  if (slug === 'network-charge') networkCharge(table);
   if (slug === 'kredarica') snow(table);
   if (slug === 'mura') mura(table);
   if (slug === 'new-sources') arrivals(table);

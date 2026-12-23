@@ -198,6 +198,13 @@ const TOKEN = {
   last_used: null, revoked_at: null,
 };
 
+test('a link to the tokens survives the login', async () => {
+  stubApi({ ...LISTS, 'GET /api/v1/auth/me': { body: ANONYMOUS }, 'GET /api/v1/auth/providers': { body: { providers: ['github'] } } });
+  const { router } = await renderApp('/account#tokens');
+  await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+  expect(new URLSearchParams(router.state.location.search).get('next')).toBe('/account#tokens');
+});
+
 test('a token is made with what the person chooses, shown once with the line for Claude Code, and revoked', async () => {
   const secret = 'soca_INVENTED';
   let items: object[] = [TOKEN, { ...TOKEN, token_id: 5, label: 'Gone', revoked_at: '2026-12-02T08:00:00Z' }];
@@ -257,8 +264,14 @@ test('the scopes of a token are those that were ticked; Operations is offered to
     if (request.method === 'POST') bodies.push(await request.clone().json());
     return passed(request);
   });
-  await renderApp('/account');
-  const part = within(await screen.findByRole('region', { name: 'API tokens' }));
+  const scrolled = vi.fn();
+  Element.prototype.scrollIntoView = scrolled; // jsdom has none
+  await renderApp('/account#tokens');
+  const region = await screen.findByRole('region', { name: 'API tokens' });
+  expect(scrolled.mock.contexts).toContain(region); // the link leads to the section
+  const after = screen.getByRole('region', { name: 'Second factor' });
+  expect(region.compareDocumentPosition(after)).toBe(Node.DOCUMENT_POSITION_FOLLOWING); // and it is not at the end
+  const part = within(region);
   expect(await part.findByText('You have no valid tokens.')).toBeInTheDocument();
   await userEvent.click(part.getByRole('button', { name: 'New token' }));
   await userEvent.type(part.getByLabelText(/^Name/), 'x');
@@ -266,6 +279,7 @@ test('the scopes of a token are those that were ticked; Operations is offered to
   expect(ops).not.toBeChecked();
   await userEvent.click(part.getByRole('button', { name: 'Create the token' }));
   expect(await part.findByRole('alert')).toHaveTextContent('second factor');
+  expect(part.getByRole('link', { name: 'Enter the code' })).toHaveAttribute('href', '/login/code?next=%2Faccount%23tokens');
   await userEvent.click(ops);
   await userEvent.click(part.getByRole('checkbox', { name: 'Also the data opened to me' }));
   await userEvent.click(part.getByRole('button', { name: 'Create the token' }));

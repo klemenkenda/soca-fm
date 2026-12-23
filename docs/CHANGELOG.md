@@ -11,6 +11,19 @@ Times are local (CET) unless marked UTC.
 - API: `GET /news`, `POST /news/seen`, for a person who is logged in. The page shows them with the next change.
 - To deploy: pull, `alembic upgrade head`, `jobs restart api`. No web build.
 
+## 2026-12-23: The clock of the network charge: do its time blocks hit the right hours? (code, D-191)
+
+- New public dashboard "Network charge: do the time blocks hit the right hours?": a clock of the day with the blocks, the price on the exchange and what the grid has to bring in or people use, for each year since 2019 and three versions of the rules; the network charge of a home to set oneself, under the old rules and in 2025 to 2027; and eight claims, each with what the data say and where they end.
+- API: `GET /network-charge`; widget type `network_charge`.
+- The year slider on "sun-price" has a name for screen readers.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only after the web build has succeeded the sync of the dashboards. No migration, no new series.
+
+## 2026-12-23: The API tokens stand higher on the page of one's own account (code)
+
+- The section follows the person's facts, before the second factor and the password; it was the last and was not found. `/account#tokens` leads to it, also through a login.
+- Who owes the code of the second factor cannot make a token: the refusal now links to the page for the code, which leads back.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
 ## 2026-12-23: Ljubljana under a temperature inversion, a dashboard (code)
 
 - `/dashboards/basin`: the Ljubljana basin from above, painted from terrain heights. The haze in it follows the dust and three thermometers, hour by hour through a winter, and the dust three days ahead.
