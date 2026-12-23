@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The API tokens stand higher on the page of one's own account (code)
+
+- The section follows the person's facts, before the second factor and the password; it was the last and was not found. `/account#tokens` leads to it, also through a login.
+- Who owes the code of the second factor cannot make a token: the refusal now links to the page for the code, which leads back.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
 ## 2026-12-23: Ljubljana under a temperature inversion, a dashboard (code)
 
 - `/dashboards/basin`: the Ljubljana basin from above, painted from terrain heights. The haze in it follows the dust and three thermometers, hour by hour through a winter, and the dust three days ahead.

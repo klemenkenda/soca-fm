@@ -49,9 +49,9 @@ export function createApp(
 } {
   const router = createRouter(routes(pages));
   const client = createQueryClient(() => {
-    const { pathname, search } = router.state.location;
+    const { pathname, search, hash } = router.state.location;
     if (pathname === '/login' || pathname === '/login/code') return;
-    void router.navigate(`/login?next=${encodeURIComponent(pathname + search)}`);
+    void router.navigate(`/login?next=${encodeURIComponent(pathname + search + hash)}`);
   });
   const element = (
     <QueryClientProvider client={client}>

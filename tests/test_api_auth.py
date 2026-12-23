@@ -485,6 +485,36 @@ def test_the_second_factor_is_optional_unless_the_setting_asks_for_it(world, mon
     assert ok(other.get(f"{V1}/me"))["pending_role"] == "admin"
 
 
+def test_who_may_make_a_token_without_a_password(world, monkeypatch):
+    """An administrator with GitHub only: without a second factor at once, else after its code. The page is whole
+    either way: the account and the list of tokens answer also while the code is awaited."""
+    monkeypatch.setenv("SOCA_FM_REQUIRE_SECOND_FACTOR", "")
+    make_admin(world)
+    me = {"id": 99, "login": "klemenkenda"}
+    new = {"label": "t", "scopes": ["read", "read:restricted"]}
+    make = lambda c: c.post(f"{V1}/tokens", json=new, headers=CSRF)  # noqa: E731
+
+    def page_is_whole(client):
+        account = ok(client.get(f"{V1}/account"))
+        assert account["role"] == "admin" and account["providers"] == ["github"] and not account["has_password"]
+        return len(ok(client.get(f"{V1}/tokens"))["items"])
+
+    client = browser(world)
+    log_in(world, client, github=me)
+    assert page_is_whole(client) == 0
+    ok(make(client), models.TokenCreated)
+    # with a second factor that is set up, a new session owes its code first
+    key = ok(client.get(f"{V1}/second-factor"))["key"]
+    now = int(time.time() // totp.STEP)
+    ok(client.post(f"{V1}/second-factor", json={"code": totp.code(key, now)}, headers=CSRF))
+    other = browser(world)
+    log_in(world, other, github=me)
+    assert page_is_whole(other) == 1
+    assert make(other).status_code == 403
+    ok(other.post(f"{V1}/second-factor", json={"code": totp.code(key, now + 1)}, headers=CSRF))
+    ok(make(other), models.TokenCreated)
+
+
 def test_a_lost_phone_is_reset_and_tries_are_limited(world, monkeypatch, capsys):
     admin = admin_browser(world)
     with world[0].connect() as conn:
