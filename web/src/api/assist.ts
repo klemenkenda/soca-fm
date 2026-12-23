@@ -5,10 +5,13 @@ import { api, unwrap, type Schemas } from './client';
 import { retryRefused } from './refused';
 
 export type Assist = Schemas['Assist'];
-export type Assessment = Schemas['Assessment'];
+/** With questions about alerts, which docs/openapi.json does not have yet: once it does, these are the generated types. */
+type About = 'problem' | 'state' | 'alert';
+type Cover = Omit<Schemas['Assessment']['covers'][number], 'machine'> & { machine?: string | null };
+export type Assessment = Omit<Schemas['Assessment'], 'about' | 'covers'> & { about: About; covers: Cover[]; alert_ids?: number[] | null };
 export type AssistAnswer = Schemas['AssistAnswer'];
 export type AssistCase = Schemas['AssistCase'];
-export type Asked = Schemas['AssessmentRequest'];
+export type Asked = Omit<Schemas['AssessmentRequest'], 'about'> & { about: About; alert_ids?: number[] };
 type Said = Schemas['VerdictRequest'];
 
 const POLL_MS = 2_000;
@@ -25,7 +28,7 @@ export function useAssist() {
 export function useAssessments(enabled: boolean) {
   return useQuery({
     queryKey: ['assessments', 'open'],
-    queryFn: () => unwrap(api.GET('/api/v1/ops/assessments', { params: { query: { open: true } } })),
+    queryFn: () => unwrap(api.GET('/api/v1/ops/assessments', { params: { query: { open: true } } })) as Promise<{ items: Assessment[] }>,
     enabled,
     refetchInterval: (query) => (query.state.data?.items.some(underWay) ? POLL_MS : CALM_MS),
   });
@@ -35,7 +38,7 @@ export function useAssessments(enabled: boolean) {
 export function useAssessment(id: number) {
   return useQuery({
     queryKey: ['assessments', id],
-    queryFn: () => unwrap(api.GET('/api/v1/ops/assessments/{assessment_id}', { params: { path: { assessment_id: id } } })),
+    queryFn: () => unwrap(api.GET('/api/v1/ops/assessments/{assessment_id}', { params: { path: { assessment_id: id } } })) as Promise<Assessment>,
     refetchInterval: (query) => (underWay(query.state.data) ? POLL_MS : false),
     retry: (n, e) => retryRefused(n, e),
   });
@@ -64,10 +67,10 @@ export function useAssess() {
   const again = useAgain();
   // the answer to the click stands in the list at once, in place of the older one of the same problem
   const put = (a: Assessment) =>
-    client.setQueryData<Schemas['Assessments']>(['assessments', 'open'], (old) => ({
-      items: [a, ...(old?.items ?? []).filter((o) => !(o.about === a.about && o.machine === a.machine && o.key === a.key))],
+    client.setQueryData<{ items: Assessment[] }>(['assessments', 'open'], (old) => ({
+      items: [a, ...(old?.items ?? []).filter((o) => o.id !== a.id && !(a.about !== 'alert' && o.about === a.about && o.machine === a.machine && o.key === a.key))],
     }));
-  return useMutation({ onSuccess: put, mutationFn: (body: Asked) => unwrap(api.POST('/api/v1/ops/assessments', { body })), onSettled: again });
+  return useMutation({ onSuccess: put, mutationFn: (body: Asked) => unwrap(api.POST('/api/v1/ops/assessments', { body: body as Schemas['AssessmentRequest'] })) as Promise<Assessment>, onSettled: again });
 }
 
 export function useJudge(id: number) {
