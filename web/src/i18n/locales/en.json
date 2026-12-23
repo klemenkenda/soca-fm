@@ -74,6 +74,7 @@
     "choose": "Save the password and log in"
   },
   "state": {
+    "waiting": "Too many requests at once. What is missing loads by itself in a few seconds.",
     "loading": "Loading …",
     "noData": "No data",
     "stale": "The data is older than expected: the last is from {{age}}.",

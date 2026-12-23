@@ -1682,6 +1682,30 @@ test('power cuts are on the map without being asked for: full now, an outline wh
   await expect(marks).toHaveCount(0);
 });
 
+test('Slovenia now, when the API refuses for a while: says so, asks again as told and is whole in the end', async ({ page }) => {
+  await serveApi(page, answers(OPERATOR));
+  const asked: string[] = [];
+  let refused = 0;
+  await page.route(/\/api\/v1\//, (route) => {
+    const url = new URL(route.request().url());
+    asked.push(url.pathname + url.search);
+    if (!/events\/summary|map\/base|quantities/.test(url.pathname) || refused >= 3) return route.fallback();
+    refused += 1;
+    return route.fulfill({ status: 429, headers: { 'Retry-After': '1' }, json: { type: 'about:blank', title: 'Too Many Requests', status: 429 } });
+  });
+  await page.goto('/');
+  const waiting = page.getByText('Too many requests at once.');
+  await expect(waiting).toBeVisible();
+  const week = page.getByRole('region', { name: 'Important events by hour, last 7 days' });
+  await expect(week.getByText('Loading …')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Map' }).locator('svg[role=img] path').first()).toBeAttached();
+  await expect(waiting).toHaveCount(0);
+  await expect(page.getByText('The data could not be loaded.')).toHaveCount(0);
+  // nothing is asked before the beginning of the week is known, and what has the same limit goes together
+  const graded = asked.filter((u) => /events\?.*type=(congestion|grid_outage|earthquake)&(type=|start=)/.test(u) && !u.includes('intervention'));
+  expect(new Set(graded).size).toBe(2);
+});
+
 test('Slovenia now on a busy evening: the column stays as short as the map beside it and the page as wide as the screen', async ({ page }) => {
   const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
   let id = 100;

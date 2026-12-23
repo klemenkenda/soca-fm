@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { api, unwrap } from '../../api/client';
+import { retryRefused } from '../../api/refused';
 import type { Usual } from '../through/days';
 import { winterSlot, type Snow } from './data';
 
@@ -23,7 +24,7 @@ export function useMeasured(snow: Snow): Measured {
     queryKey: ['snow-weather'],
     queryFn: () => unwrap(api.GET('/api/v1/series/days', { params: { query: { key: [...WEATHER] } } })),
     staleTime: 600_000,
-    retry: false,
+    retry: retryRefused,
     select: (raw): Measured => {
       const by = snow.indexOf(raw.first);
       const of = (key: string): Values => {

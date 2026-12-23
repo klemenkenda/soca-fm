@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-query';
 
 import { api, ApiError, unwrap, type Schemas } from './client';
+import { retry, retryDelay } from './refused';
 import type { paths } from './schema';
 
 export type Me = Schemas['Me'];
@@ -30,8 +31,8 @@ export function createQueryClient(onUnauthorised: Unauthorised): QueryClient {
       queries: {
         staleTime: 15_000,
         refetchIntervalInBackground: false,
-        // Asking again does not help when the API said no; it may when the network failed.
-        retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+        retry,
+        retryDelay,
       },
     },
   });
@@ -414,11 +415,12 @@ const PAGE = 1000; // what the API gives at once as JSON
 const PAGES = 10; // the busiest day so far, 4 August 2023, had 5,793 interventions alone
 
 /** The events of some types that began in a time, one by one, newest first; `least` severity for each group of types.
- * `more`: there were still others, and the oldest are missing. */
-export function useEventsBetween(groups: { types: string[]; least?: number }[], start: string, end: string) {
+ * `more`: there were still others, and the oldest are missing. Nothing is asked before `start` is known. */
+export function useEventsBetween(groups: { types: string[]; least?: number }[], start: string | undefined, end: string) {
   return useQueries({
     queries: groups.map(({ types, least }) => ({
       queryKey: ['events-between', types.join(), least, start, end],
+      enabled: start !== undefined,
       queryFn: async () => {
         const items: Schemas['Event'][] = [];
         const attribution: Schemas['EventPage']['attribution'] = [];

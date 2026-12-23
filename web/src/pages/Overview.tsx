@@ -48,7 +48,7 @@ const LAYERS = [
 
 const HOUR = 3_600_000;
 /** What is only important from a severity on; the week's counts do not tell it, so these come one by one. */
-const GRADED = Object.entries(LEAST).map(([type, least]) => ({ types: [type], least: least || undefined }));
+const GRADED = [...new Set(Object.values(LEAST))].map((least) => ({ types: Object.keys(LEAST).filter((type) => LEAST[type] === least), least: least || undefined }));
 const SQUARE = 0.05; // degrees: a cell of the map
 /** So many kinds have a bar; the rest are one line of words. */
 const BARS = 6;
@@ -83,8 +83,7 @@ export function Overview() {
   const events = useMemo(() => day.items.filter((e) => isImportant(e) && Date.parse(e.t_start) <= now), [day.items, now]);
   const week = useEventSummary(7);
   const dashboards = useDashboards(lang); // the full list is not open to everybody
-  const weekStart = week.data?.start ?? since;
-  const graded = useEventsBetween(GRADED, weekStart, until);
+  const graded = useEventsBetween(GRADED, week.data?.start, until);
   const [activityBox, activityWidth] = useWidth();
 
   const { nameOf } = useEventNames(lang);
