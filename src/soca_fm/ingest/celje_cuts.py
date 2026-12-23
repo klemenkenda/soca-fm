@@ -16,6 +16,9 @@ form is not known. No cut here does not mean that nobody is without power.
 The day in the text is typed by hand. Where its weekday does not fit it but fits the date of the notice, which is the day
 of the cut in all others, that date holds.
 
+An empty list would end every announced cut, and it may be a fault of the site: it counts only when the next answer is empty
+as well.
+
 Each run stores files/<yyyymmdd>/celje_<stamp>.json.gz, only when the list changed. No series and no places: the cuts
 are events (``events/celje_cuts.py``). Not here: Elektro Ljubljana, whose robots.txt closes the addresses to programs.
 """
@@ -148,7 +151,15 @@ def run(product: str, opts: Options) -> list[str]:
     r.raise_for_status()
     content = packed(notices(r.content))
     files = sorted((source_dir(NAME) / "files").glob("*/celje_*.json.gz"))
-    if files and gzip.decompress(files[-1].read_bytes()) == content:
+    before = gzip.decompress(files[-1].read_bytes()) if files else None
+    empty_once = source_dir(NAME) / "empty_once"
+    if content != packed([]):
+        empty_once.unlink(missing_ok=True)
+    elif before not in (None, content) and not empty_once.exists():
+        empty_once.touch()
+        log.warning("[%s] the list is empty: kept as it was until the next answer says the same", NAME)
+        return []
+    if before == content:
         return []
     save_raw(gzip.compress(content, mtime=0), NAME, f"{fetched:%Y%m%d}/celje_{fetched:%Y%m%dT%H%M%S}.json.gz")
     return [product]

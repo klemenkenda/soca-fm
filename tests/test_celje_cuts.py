@@ -102,6 +102,34 @@ def test_one_request_and_a_file_only_when_the_list_changed(monkeypatch, tmp_path
     assert "Skrita" not in gzip.decompress(f.read_bytes()).decode()
 
 
+def test_an_empty_list_counts_only_when_it_comes_twice_in_a_row(monkeypatch, tmp_path):
+    answers = [rss(notice()), rss(), rss(notice()), rss(), rss(), rss(), rss(notice())]
+
+    class Site:
+        def get(self, url, **kw):
+            self.content = answers.pop(0)
+            return self
+
+        def raise_for_status(self):
+            pass
+
+    stored = []
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(C, "get_session", lambda **kw: Site())
+    clock = iter(range(100))
+
+    def save(content, source, name):  # a second between two files, so that their names differ
+        path = tmp_path / source / "files" / name.replace("celje_", f"celje_{next(clock):02d}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        stored.append(json.loads(gzip.decompress(content)))
+
+    monkeypatch.setattr(C, "save_raw", save)
+    did = [bool(C.run("cuts", default_options(C.SPEC))) for _ in range(7)]
+    assert did == [True, False, False, False, True, False, True]
+    assert [len(s) for s in stored] == [1, 0, 1]
+
+
 def test_events_of_its_own_class_with_a_place_near_their_unit(store, data):  # noqa: F811
     def box(x, y):
         return f"ST_Multi(ST_MakeEnvelope({x}, {y}, {x + 0.02}, {y + 0.02}, 4326))"
