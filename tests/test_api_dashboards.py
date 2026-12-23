@@ -45,9 +45,8 @@ def test_a_card_speaks_the_language_asked_for(app, people):  # noqa: F811
 
 def test_a_card_names_the_quantity_of_a_series_only_to_who_may_see_it(twin, people):  # noqa: F811
     with twin.connect() as conn:
-        closed = conn.execute("SELECT source_id FROM source WHERE access_class = 'restricted' LIMIT 1").fetchone()[0]
+        closed = conn.execute("SELECT source_id FROM source WHERE access_class <> 'public' LIMIT 1").fetchone()[0]
         place = conn.execute("SELECT entity_id FROM entity LIMIT 1").fetchone()[0]
-        (conn.execute("SELECT source_id FROM source WHERE access_class = 'restricted' LIMIT 1").fetchone()[0],)
         conn.execute("INSERT INTO quantity (code, name_en, unit) VALUES ('kept_back', 'x', '1') ON CONFLICT DO NOTHING")
         number = conn.execute(
             "INSERT INTO series (key, source_id, entity_id, quantity_id, access_class) SELECT 'card:closed', %s, %s, quantity_id, "
