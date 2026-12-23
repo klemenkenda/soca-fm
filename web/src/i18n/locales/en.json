@@ -637,7 +637,20 @@
     "feed": "given by the source",
     "fetch": "the time we fetched it; the source gives none"
   },
+  "remark": {
+    "below_detection": "below detection ({{value}})",
+    "fewer_than": "fewer than {{value}}",
+    "above_range": "more than {{value}}",
+    "not_exact": "{{value}}, not exact: may be fewer or more"
+  },
   "chart": {
+    "limit": {
+      "below_detection": "Below detection ({{n}}): there was less than the laboratory can detect. The triangle stands at that least amount.",
+      "fewer_than": "Fewer than ({{n}}): some were found, but fewer than the value at which the triangle stands.",
+      "above_range": "More than ({{n}}): there were more than the value at which the triangle stands.",
+      "not_exact": "Not exact ({{n}}): may be fewer or more than the value at which the triangle stands."
+    },
+    "limits": "Values that are not measured exactly",
     "leftOut": {
       "raw_one": "{{n}} value outside the possible range is not drawn; the file has it.",
       "raw_other": "{{n}} values outside the possible range are not drawn; the file has them.",
@@ -653,6 +666,8 @@
       "1y": "1 year",
       "all": "All"
     },
+    "summaryMeasured": "From {{from}} to {{to}}: lowest measured {{min}}, highest measured {{max}}, last {{last}}.",
+    "summaryNone": "From {{from}} to {{to}}: no value is measured exactly, last {{last}}.",
     "summary": "From {{from}} to {{to}}: lowest {{min}}, highest {{max}}, last {{last}}.",
     "resolution": {
       "1h": "Shown as hourly means, with the band from lowest to highest.",
@@ -943,10 +958,6 @@
     "above": "Days above the limit since {{year}}",
     "noLimit": "no limit",
     "noDays": "no samples",
-    "flag": {
-      "below_detection": "below detection ({{value}})",
-      "not_exact": "{{value}}, not exact: may be fewer or more"
-    },
     "detectionNote": "Below detection: there was less of the substance than the laboratory can detect. That smallest amount is in brackets.",
     "show": "Show on the map",
     "elsewhere": "Drinking water is on the <1>map of objects</1>."
@@ -2077,6 +2088,7 @@
     "download": "Download"
   },
   "explore": {
+    "limits": "Some values only say that there was less or more than a limit. A mean and a distribution would mislead, so they are not shown.",
     "hint": "Choose a series to look at it below the list.",
     "pick": "Look at this series below",
     "page": "Open the series page",

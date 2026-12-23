@@ -14,6 +14,7 @@ import { EventPhases } from '../components/events/EventPhases';
 import { PlantProduction } from '../components/map/PlantProduction';
 import { TypeWord } from '../components/map/PlantSign';
 import { impossible, insteadOf } from '../components/possible';
+import { told } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import { WaterFacts } from '../components/WaterFacts';
@@ -231,7 +232,7 @@ export function EntityPage() {
                                       ? t(latest ? 'possible.invalid' : 'state.noData')
                                       : impossible(latest.value, series.unit, quantities.data?.get(series.quantity ?? ''))
                                         ? t(insteadOf(series.quantity))
-                                        : `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`}
+                                        : told(t, `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`, latest.remark)}
                                     {latest && (
                                       <span className={css.sub}>
                                         {t('value.asOf', {

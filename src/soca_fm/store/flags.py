@@ -12,6 +12,8 @@ from __future__ import annotations
 
 OK, PROVISIONAL, SUSPECT, GAP_FILLED, INVALID, ESTIMATED, OTHER = 0, 1, 2, 3, 4, 5, 9
 BELOW_DETECTION, FEWER_THAN, ABOVE_RANGE = 6, 7, 8  # not measured exactly (D-199)
+# what a reader is told beside such a value: it is a limit, not a measurement
+NOT_EXACT = {BELOW_DETECTION: "below_detection", FEWER_THAN: "fewer_than", ABOVE_RANGE: "above_range"}
 # Flags that hide a value. The continuous aggregates of migration 0008 carry this list as a literal
 # (they cannot ask the table): change both together, and the seed in 0002.
 MASKING = (INVALID,)

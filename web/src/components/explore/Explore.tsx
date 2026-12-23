@@ -99,6 +99,8 @@ export function Explore({ series, onClose }: { series: Series; onClose?: () => v
       <h3 className={css.subhead}>{t('explore.yearTitle')}</h3>
       {recent.isPending ? (
         <Loading />
+      ) : recent.data?.remarks ? (
+        <p className={css.quiet}>{t('explore.limits')}</p>
       ) : !summary ? (
         <p className={css.quiet}>{t('state.noData')}</p>
       ) : (

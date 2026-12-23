@@ -13,6 +13,7 @@
 .lines li[data-level='info'] .lineKey { border-top-style: dashed; border-top-width: 1px; }
 .lines li[data-level='warning'] .lineKey { border-top: 2px dashed var(--cat-2); }
 .lines li[data-level='alarm'] .lineKey { border-top-color: var(--rose); }
+.limitKey { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--tone, var(--cyan)); stroke-width: 1.5; }
 .evaluation { margin-top: 26px; display: grid; gap: 8px; min-width: 0; overflow-x: auto; }
 .evaluation h3 { margin: 0; font-size: 14.5px; font-weight: 650; }
 .forecastKey { display: flex; align-items: center; gap: 9px; margin: 0; color: var(--muted); font-size: 12.5px; max-width: 90ch; }

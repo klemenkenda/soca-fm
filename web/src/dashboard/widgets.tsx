@@ -416,6 +416,7 @@ function Newest({ widget, id, numbers }: { widget: Of<'stat'>; id: number; numbe
               <Value
                 label={t('series.latest')}
                 value={data.latest?.value}
+                remark={data.latest?.remark}
                 unit={formatUnit(data.unit)}
                 time={data.latest?.ts}
                 timeLabel={data.time_label}

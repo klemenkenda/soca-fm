@@ -11,6 +11,11 @@ from .common import Credit, Model
 
 Resolution = Literal["auto", "raw", "1h", "1d"]
 Used = Literal["raw", "1h", "1d"]
+Remark = Literal["below_detection", "fewer_than", "above_range"]
+REMARK = (
+    "The value is a limit, not a measurement. below_detection: less than `value`, the least the method can tell. "
+    "fewer_than: counted, some were found, but fewer than `value`. above_range: more than `value`."
+)
 
 
 class LatestItem(Model):
@@ -43,6 +48,9 @@ class Columns(Model):
     value: list[float | None] = Field(description="The values; with a resolution the mean of each bucket.")
     min: list[float | None] | None = Field(None, description="With a resolution only.")
     max: list[float | None] | None = Field(None, description="With a resolution only.")
+    remarks: dict[Remark, list[int]] | None = Field(
+        None, description=f"Of values as stored: the positions in `value` that have a remark. {REMARK}"
+    )
 
 
 class SeriesData(Columns):

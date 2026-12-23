@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import { told } from '../remarks';
 import { useQuantities } from '../../api/queries';
 import { formatDay, formatNumber, formatUnit, plainCode } from '../../format';
 import { placeName } from '../../placeName';
@@ -101,8 +102,7 @@ function Area({ area, since }: { area: WaterArea; since: number }) {
   const nameOf = (code: string) => quantities.data?.get(code)?.name ?? plainCode(code);
   const valueOf = (last: WaterCount['last']) => {
     const value = `${formatNumber(last.value, lang, 3)} ${formatUnit(last.unit)}`.trim();
-    // a remark that this page does not know yet: never shown as if the value were exact
-    return last.flag ? t([`waterAreas.flag.${last.flag}`, 'waterAreas.flag.not_exact'], { value }) : value;
+    return told(t, value, last.flag);
   };
   const url = linkOf(area.source_url);
   return (

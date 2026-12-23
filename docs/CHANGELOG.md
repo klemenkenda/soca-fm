@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Values below detection are told and drawn as such, D-199, the reader's part (code)
+
+- "Below detection (2 µg/L)", "fewer than 4", "more than 100" in words: in the box of a supply area, on the page of a series and of a place, on the map, in a dashboard's number, in the CSV and in `/mcp`. A chart draws such a value as an open triangle at its limit, not on the curve.
+- Values that still have the old flag look as before.
+- To deploy: with or after the store's part (migration 0031, below): pull, `jobs restart api`, `python scripts/web_deploy.py`. The command `store.loader flags` may run before or after.
+
 ## 2026-12-23: Flags for values below detection, "fewer than" and "more than", D-199 (code, the store's part)
 
 - To deploy, after the run of the old averages has ended and in this order: pull, `alembic upgrade head` (revision 0031), `jobs restart loader`, `jobs restart api`, then once `python -m soca_fm.store.loader flags --file raw/drinking_water/samples.parquet`. Expected on the file of 23 December: 25,400 values, 2,073 instants, 1,659 newest values; a second run changes 0. Not beside the backup, the nightly check of the loader or `stale_means`.
