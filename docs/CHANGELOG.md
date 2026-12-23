@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Road weather of DRSI stored an hour late, D-201 (code)
+
+- The NAP feed `weather_drsi2` (146 stations) writes local time and marks it as UTC, so its values were stored one hour late since 18 December. The reader now takes them as local time, and sees by itself when the provider repairs the mark.
+- To deploy: pull, restart the poller `nap`, on atena too, and note the time in UTC. No migration.
+- The stored values are not changed by this. Their repair is `python -m soca_fm.store.nap_clock_repair`: `copy` on the evening of the restart, before midnight UTC; `check`, which writes nothing; `apply` only with the owner's yes.
+
 ## 2026-12-23: Large supply areas of drinking water are no longer placed by their name alone (correction to D-197)
 
 - The number of users was read from the wrong place, so the rule for areas of 2,000 users and more never applied and the box showed no number. 11 areas had a place they should not have (Lesce, Fram, Pijava Gorica, Šmarje Sap, Kostanjevica, Smlednik, Krmelj, Kamniška Bistrica - Godič, Kropa - Kamna Gorica, Osek - Vitovlje, Trebija - Todraž). The import now stops when no area has a number of users.
