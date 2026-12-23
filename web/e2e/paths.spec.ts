@@ -696,7 +696,7 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await slider.focus();
     await slider.press('End');
     await expect(card).toContainText('calculated: production minus use and pumping');
-    await expect(day.locator('[data-at="AT"]')).toHaveText(/no value yet/);
+    await expect(day.locator('[data-at="AT"]')).toHaveText(/no value/);
     await expect(day.getByText(/known until 17:45/)).toBeVisible();
     // at night Avče pumps
     await slider.press('Home');
@@ -706,6 +706,17 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await expect.poll(() => slider.getAttribute('aria-valuenow')).not.toBe('12');
     await day.getByRole('button', { name: 'Pause' }).click();
   });
+
+test('the electricity of today opens at its newest value', async ({ page }) => {
+  const table = fromFile(board(answers(ANALYST)), 'power-grid');
+  const day = table['GET /api/v1/power-grid/day']!.body as { date: string; today: string };
+  day.date = day.today;
+  await serveApi(page, table);
+  await page.goto('/dashboards/power-grid');
+  const first = page.locator('section[data-type="power_grid"]').first();
+  await expect(first.getByRole('slider')).toHaveAttribute('aria-valuenow', '87'); // production ends at 22:00
+  await expect(first.getByRole('button', { name: 'The next day' })).toBeDisabled();
+});
 
 test('without access to the electricity there is a sentence and no number', async ({ page }) => {
   const table = fromFile(board(answers(ANALYST)), 'power-grid');

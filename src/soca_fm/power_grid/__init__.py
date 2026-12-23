@@ -39,6 +39,13 @@ PLANTS: dict[str, tuple[str, tuple[str, ...], tuple[str, ...]]] = {
     "28W-G-0000000009": ("pumped_storage", (PRODUCTION + "pumped_storage",), (PUMPING,)),  # Avče
 }
 
+# MW: a border that is 0 both ways, while production, use and pumping say more than this besides, has no value there.
+# Of 151 such quarters in 60 days, 146 were true (within 10 MW) and 5 a gap of the source (more than 100 MW).
+MISFIT = 50
+
+# today opens only while its newest value is not older than this: it comes every hour, so a run or two may fail
+FRESH = dt.timedelta(hours=4)
+
 LINE = "eles:line_flow:"
 FROM, TO = dt.date(2015, 1, 1), dt.date(2017, 1, 15)  # the whole days that ELES gave
 MOST = 3000  # MW: a line cannot carry more, so such a value is an error of the source
@@ -69,7 +76,24 @@ def bounds(day: dt.date) -> tuple[dt.datetime, dt.datetime]:
 
 def _columns(conn: Any, access: Any, found: Mapping[str, Any], day: dt.date, step: dt.timedelta) -> pd.DataFrame:
     """A column for every series, a row for every step of the day; no value where there is none."""
+    return _read(conn, access, found, *bounds(day), step)
+
+
+def _finished(conn: Any, access: Any, found: Mapping[str, Any], day: dt.date) -> pd.DataFrame:
+    """The quarters of a day without the newest one of each series: both sources give it before it is complete, and it is
+    too low then. One quarter of the next day is read too: if it is there, the last one of this day is complete."""
     first, end = bounds(day)
+    frame = _read(conn, access, found, first, end + QUARTER, QUARTER)
+    for key in frame.columns:
+        newest = frame[key].last_valid_index()
+        if newest is not None:
+            frame.loc[newest, key] = None
+    return frame.iloc[:-1]
+
+
+def _read(
+    conn: Any, access: Any, found: Mapping[str, Any], first: dt.datetime, end: dt.datetime, step: dt.timedelta
+) -> pd.DataFrame:
     times = pd.date_range(first, end - step, freq=step)
     ids = {int(s["series_id"]): key for key, s in found.items()}
     rows = read.read_series(list(ids), first, end - step, access=access, conn=conn)
@@ -108,30 +132,47 @@ def keys(view: str) -> list[str]:
     return sorted({*(PRODUCTION + k for k in KINDS), USE, PUMPING, *units, *flows})
 
 
+def _borders(frame: pd.DataFrame) -> dict[str, pd.Series]:
+    """The flow over each border, plus is out of Slovenia. ENTSO-E sometimes has 0 both ways where a value is missing:
+    where the balance of the country contradicts such a 0, it is left out."""
+    pairs = {c: (f"{FLOW}si_to_{z}", f"{FLOW}{z}_to_si") for c, z in BORDERS.items()}
+    net = {c: frame[a] - frame[b] for c, (a, b) in pairs.items() if a in frame and b in frame}
+    made = _sum(frame, tuple(PRODUCTION + k for k in KINDS))
+    if len(net) < len(BORDERS) or made is None or USE not in frame or PUMPING not in frame:
+        return net  # nothing to compare with
+    balance = made - frame[USE] - frame[PUMPING]
+    wrong = (balance - sum(net.values())).abs() > MISFIT
+    return {c: v.mask(wrong & (frame[pairs[c][0]] == 0) & (frame[pairs[c][1]] == 0)) for c, v in net.items()}
+
+
 def day(conn: Any, access: Any, on: dt.date | None, now: dt.datetime) -> Answer:
-    """One day; without ``on`` yesterday, the newest whole one."""
+    """One day; without ``on`` today, or yesterday while today has less than an hour or its values have stopped."""
     today = now.astimezone(ZONE).date()
-    on = on or today - dt.timedelta(days=1)
     kinds = {k: PRODUCTION + k for k in KINDS}
-    flows = {c: (f"{FLOW}si_to_{z}", f"{FLOW}{z}_to_si") for c, z in BORDERS.items()}
     found = registry.series_of_keys(conn, access, keys("day"))
     body: dict[str, Any] = {
-        "allowed": bool(found), "date": on, "today": today, "first": bounds(on)[0], "step_s": int(QUARTER.total_seconds()),
+        "allowed": bool(found), "date": None, "today": None, "first": None, "step_s": int(QUARTER.total_seconds()),
         "kinds": {}, "use": [], "pumping": [], "borders": {}, "plants": [], "until": {},
     }  # fmt: skip
     if not found:
-        return {**body, "date": None, "today": None, "first": None}, set()
-    frame = _columns(conn, access, found, on, QUARTER)
+        return body, set()
+    frame = _finished(conn, access, found, on or today)
+    if on is None:
+        on = today
+        newest = _last(frame[USE]) if USE in frame else None
+        if newest is None or frame[USE].count() < HOUR / QUARTER or now - newest > FRESH:
+            on = today - dt.timedelta(days=1)
+            frame = _finished(conn, access, found, on)
+    body |= {"date": on, "today": today, "first": bounds(on)[0]}
     body["kinds"] = {k: _list(frame[key]) for k, key in kinds.items() if key in frame}
     for name, key in (("use", USE), ("pumping", PUMPING)):
         body[name] = _list(frame[key]) if key in frame else []
     if USE in frame:
         body["until"]["production"] = _last(frame[USE])
-    for country, (out, into) in flows.items():
-        if out in frame and into in frame:  # plus is out of Slovenia
-            body["borders"][country] = _list(frame[out] - frame[into])
-            ends = [t for t in (_last(frame[out] - frame[into]), body["until"].get("borders")) if t is not None]
-            body["until"]["borders"] = min(ends, default=None)
+    for country, flow in _borders(frame).items():
+        body["borders"][country] = _list(flow)
+        ends = [t for t in (_last(flow), body["until"].get("borders")) if t is not None]
+        body["until"]["borders"] = min(ends, default=None)
     where = registry.entities_of_codes(conn, access, "eic", list(PLANTS))
     for code, (kind, gives, takes) in PLANTS.items():
         made, taken = _sum(frame, gives), _sum(frame, takes)

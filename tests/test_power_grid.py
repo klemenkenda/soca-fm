@@ -2,6 +2,7 @@
 
 import datetime as dt
 
+import pandas as pd
 import pytest
 
 pytest.importorskip("fastapi")
@@ -65,7 +66,7 @@ def market(twin):  # noqa: F811
             )
             return number
 
-        fill("eles_slovenija:production_hydro", "eles_slovenija", 500, DAY)
+        fill("eles_slovenija:production_hydro", "eles_slovenija", 500, DAY, hours=24.25)  # and the first quarter of the next day
         fill(power_grid.USE, "eles_slovenija", 450, DAY, hours=20)
         fill("entsoe:si:flow_si_to_AT", "entsoe", 0, DAY)
         fill("entsoe:si:flow_AT_to_si", "entsoe", 120, DAY)
@@ -104,15 +105,47 @@ def test_one_day_with_its_signs_and_ends(market, monkeypatch):
     client = as_(monkeypatch, granted(*market.values()))
     day = ok(client.get(f"{V1}/power-grid/day?date={DAY}"), models.PowerDay)
     assert (day["allowed"], day["first"], len(day["use"])) == (True, "2026-11-09T23:00:00Z", 96)
+    # the newest quarter of a series is not finished; hydro goes on into the next day, so all of this one is
     assert day["kinds"] == {"hydro": [500.0] * 96}
     # out of Slovenia is above 0; a border counts only where both directions have a value
-    assert day["borders"]["AT"] == [-120.0] * 96
-    assert day["borders"]["HR"] == [50.0] * 40 + [None] * 56
+    assert day["borders"]["AT"] == [-120.0] * 95 + [None]
+    assert day["borders"]["HR"] == [50.0] * 39 + [None] * 57
     assert set(day["borders"]) == {"AT", "HR"}
-    assert day["until"] == {"production": "2026-11-10T18:45:00Z", "borders": "2026-11-10T08:45:00Z"}
+    assert day["until"] == {"production": "2026-11-10T18:30:00Z", "borders": "2026-11-10T08:30:00Z"}
     # a plant is the sum of its units, and says nothing where one of them is missing
     (plant,) = day["plants"]
-    assert (plant["entity_id"], plant["kind"], plant["mw"]) == (SOSTANJ, "coal", [500.0] * 48 + [None] * 48)
+    assert (plant["entity_id"], plant["kind"], plant["mw"]) == (SOSTANJ, "coal", [500.0] * 47 + [None] * 49)
+
+
+def test_it_opens_on_today_once_there_is_an_hour_of_it(market, twin):  # noqa: F811
+    at = dt.datetime(2026, 11, 10, 20, tzinfo=dt.UTC)
+    access = granted(*market.values())
+    with twin.connect() as conn:
+        today, _ = power_grid.day(conn, access, None, at)
+        assert (today["date"], today["today"]) == (DAY, DAY)
+        # the values end at 19:30 by the clock: when they get old, the page falls back to the day before
+        stopped, _ = power_grid.day(conn, access, None, at + dt.timedelta(hours=2, minutes=40))
+        assert (stopped["date"], stopped["today"]) == (DAY - dt.timedelta(days=1), DAY)
+        # of the next day there is one quarter only, and that one is not finished
+        early, _ = power_grid.day(conn, access, None, at + dt.timedelta(hours=4))
+        assert (early["date"], early["today"]) == (DAY, DAY + dt.timedelta(days=1))
+        assert early["kinds"]["hydro"] == [500.0] * 96
+        chosen, _ = power_grid.day(conn, access, DAY + dt.timedelta(days=1), at + dt.timedelta(hours=4))
+        assert chosen["kinds"]["hydro"] == [None] * 96
+
+
+def test_a_zero_that_the_balance_contradicts_is_a_gap():
+    # by quarters: a true flow, a true 0, a 0 where 400 MW are missing, and the same where the balance is not known
+    frame = pd.DataFrame({power_grid.PRODUCTION + k: [0.0] * 4 for k in power_grid.KINDS})
+    for z in power_grid.BORDERS.values():
+        frame[f"{power_grid.FLOW}si_to_{z}"] = frame[f"{power_grid.FLOW}{z}_to_si"] = [0.0] * 4
+    frame[power_grid.PRODUCTION + "hydro"] = [1500.0, 1100.0, 1500.0, 1500.0]
+    frame[power_grid.USE], frame[power_grid.PUMPING] = [900.0, 900.0, 900.0, None], 100.0
+    frame[power_grid.FLOW + "si_to_IT_NORD"] = [400.0, 0.0, 0.0, 0.0]
+    frame[power_grid.FLOW + "si_to_HR"] = 100.0
+    found = {c: power_grid._list(v) for c, v in power_grid._borders(frame).items()}
+    assert found["IT"] == [400.0, 0.0, None, 0.0]
+    assert found["HR"] == [100.0] * 4  # a border with a flow keeps it
 
 
 def test_with_one_grant_only_that_part_comes(market, monkeypatch):
