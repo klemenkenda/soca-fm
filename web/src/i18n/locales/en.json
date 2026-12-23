@@ -96,6 +96,13 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "networkCharge": {
+    "view": {
+      "clock": "The clock of the network charge",
+      "household": "What a home pays",
+      "claims": "What holds and what does not"
+    }
+  },
   "sunPrice": {
     "view": {
       "day": "One day: sun, rivers and price",
@@ -2083,6 +2090,7 @@
       "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
       "power_grid": "Electricity on the grid",
+      "network_charge": "Time blocks of the network charge",
       "sun_price": "Sun, water and price",
       "basin": "Ljubljana under an inversion",
       "burja": "Burja at Podnanos",

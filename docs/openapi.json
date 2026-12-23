@@ -2153,6 +2153,301 @@
         "title": "CatalogueVariable",
         "type": "object"
       },
+      "ChargeBefore": {
+        "additionalProperties": false,
+        "description": "The tariff of January to September 2024.",
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "number"
+          },
+          "kw": {
+            "title": "Kw",
+            "type": "number"
+          },
+          "night": {
+            "title": "Night",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kw",
+          "day",
+          "night"
+        ],
+        "title": "ChargeBefore",
+        "type": "object"
+      },
+      "ChargeBilled": {
+        "additionalProperties": false,
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "rules": {
+            "enum": [
+              "before",
+              "2024",
+              "2027"
+            ],
+            "title": "Rules",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "rules",
+          "months"
+        ],
+        "title": "ChargeBilled",
+        "type": "object"
+      },
+      "ChargeDay": {
+        "additionalProperties": false,
+        "description": "The usual day of a kind in one year: the middle value of each hour, 0 to 23 by the clock in Slovenia.",
+        "properties": {
+          "grid": {
+            "description": "Load less sun and wind: what the grid has to bring in.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Grid",
+            "type": "array"
+          },
+          "kind": {
+            "description": "Winter is November to February; `off` are weekends and days free of work.",
+            "enum": [
+              "winter_work",
+              "winter_off",
+              "summer_work",
+              "summer_off"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "price": {
+            "description": "The day-ahead price.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Price",
+            "type": "array"
+          },
+          "use": {
+            "description": "Load. Not to be compared over 1 September 2025: since then more sun is counted.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Use",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "grid",
+          "use",
+          "price"
+        ],
+        "title": "ChargeDay",
+        "type": "object"
+      },
+      "ChargeHits": {
+        "additionalProperties": false,
+        "properties": {
+          "grid": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "By rules: of the highest hours of what the grid brings in, those in block 1.",
+            "title": "Grid",
+            "type": "object"
+          },
+          "use": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The same of what people use.",
+            "title": "Use",
+            "type": "object"
+          }
+        },
+        "required": [
+          "grid",
+          "use"
+        ],
+        "title": "ChargeHits",
+        "type": "object"
+      },
+      "ChargeMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "off": {
+            "description": "Days off.",
+            "title": "Off",
+            "type": "integer"
+          },
+          "prices": {
+            "description": "Of blocks 1 to 5, as billed to a household.",
+            "items": {
+              "$ref": "#/components/schemas/ChargePrice"
+            },
+            "title": "Prices",
+            "type": "array"
+          },
+          "work": {
+            "description": "Working days.",
+            "title": "Work",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "work",
+          "off",
+          "prices"
+        ],
+        "title": "ChargeMonth",
+        "type": "object"
+      },
+      "ChargePrice": {
+        "additionalProperties": false,
+        "properties": {
+          "kw": {
+            "description": "EUR for a kW of agreed power in a month.",
+            "title": "Kw",
+            "type": "number"
+          },
+          "kwh": {
+            "title": "Kwh",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kw",
+          "kwh"
+        ],
+        "title": "ChargePrice",
+        "type": "object"
+      },
+      "ChargeRules": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "before",
+              "2024",
+              "2027"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "hours": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "description": "The block of each hour; under the rules `before`, 1 is the higher daily tariff and 2 the lower.",
+            "propertyNames": {
+              "enum": [
+                "winter_work",
+                "winter_off",
+                "summer_work",
+                "summer_off"
+              ]
+            },
+            "title": "Hours",
+            "type": "object"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          }
+        },
+        "required": [
+          "code",
+          "first",
+          "last",
+          "hours"
+        ],
+        "title": "ChargeRules",
+        "type": "object"
+      },
+      "ChargeYear": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "hits": {
+            "$ref": "#/components/schemas/ChargeHits"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "hits",
+          "days"
+        ],
+        "title": "ChargeYear",
+        "type": "object"
+      },
       "Citation": {
         "additionalProperties": false,
         "properties": {
@@ -2666,6 +2961,7 @@
                     "indicator": "#/components/schemas/IndicatorWidget",
                     "lake": "#/components/schemas/LakeWidget",
                     "map": "#/components/schemas/MapWidget",
+                    "network_charge": "#/components/schemas/NetworkChargeWidget",
                     "official_warnings": "#/components/schemas/OfficialWarningsWidget",
                     "power_grid": "#/components/schemas/PowerGridWidget",
                     "property_market": "#/components/schemas/PropertyMarketWidget",
@@ -2758,6 +3054,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/SunPriceWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/NetworkChargeWidget"
                   },
                   {
                     "$ref": "#/components/schemas/SourceArrivalsWidget"
@@ -10259,6 +10558,122 @@
           "edges"
         ],
         "title": "Neighbourhood",
+        "type": "object"
+      },
+      "NetworkCharge": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "before": {
+            "$ref": "#/components/schemas/ChargeBefore"
+          },
+          "billed": {
+            "description": "Without VAT and levies.",
+            "items": {
+              "$ref": "#/components/schemas/ChargeBilled"
+            },
+            "title": "Billed",
+            "type": "array"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeRules"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "top": {
+            "description": "How many highest hours of a year are looked at.",
+            "title": "Top",
+            "type": "integer"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeYear"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "top",
+          "last_day",
+          "rules",
+          "before",
+          "billed",
+          "years"
+        ],
+        "title": "NetworkCharge",
+        "type": "object"
+      },
+      "NetworkChargeWidget": {
+        "additionalProperties": false,
+        "description": "The time blocks of the network charge: a clock of the day, the bill of a household, or what holds and what does not.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "network_charge",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "clock",
+            "enum": [
+              "clock",
+              "household",
+              "claims"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "NetworkChargeWidget",
         "type": "object"
       },
       "NetworkStation": {
@@ -25414,6 +25829,58 @@
         "summary": "Traffic now: counted speeds and reported jams",
         "tags": [
           "map"
+        ]
+      }
+    },
+    "/api/v1/network-charge": {
+      "get": {
+        "description": "The hours of the blocks in three versions, what a household is billed, and the usual day of each year.",
+        "operationId": "network_charge_api_v1_network_charge_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkCharge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Time blocks and tariffs, against load and price",
+        "tags": [
+          "network-charge"
         ]
       }
     },

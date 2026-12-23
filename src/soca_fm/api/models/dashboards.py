@@ -217,6 +217,13 @@ class SunPriceWidget(Widget):
     view: Literal["day", "price", "evening", "imports"] = "day"
 
 
+class NetworkChargeWidget(Widget):
+    """The time blocks of the network charge: a clock of the day, the bill of a household, or what holds and what does not."""
+
+    type: Literal["network_charge"]
+    view: Literal["clock", "household", "claims"] = "clock"
+
+
 class SourceArrivalsWidget(Widget):
     """The sources of data in the order they came: a line of time to zoom and play, or the table that goes with it."""
 
@@ -258,6 +265,7 @@ AnyWidget = Annotated[
     | BasinWidget
     | PowerGridWidget
     | SunPriceWidget
+    | NetworkChargeWidget
     | SourceArrivalsWidget
     | TextWidget,
     Field(discriminator="type"),

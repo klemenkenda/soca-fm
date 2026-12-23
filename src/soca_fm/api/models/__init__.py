@@ -101,6 +101,7 @@ from .forecasts import (
 )
 from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
 from .market import Property
+from .network_charge import NetworkCharge
 from .news import News, NewsItem, NewsSeen
 from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .power_grid import PowerDay, PowerLines
@@ -270,6 +271,7 @@ __all__ = [
     "MapTraffic",
     "Me",
     "Neighbourhood",
+    "NetworkCharge",
     "NewToken",
     "NewUser",
     "News",
