@@ -23,6 +23,12 @@ Times are local (CET) unless marked UTC.
 - The pages on sun and price and on the network charge take their last day from the load, so they show the same days as before.
 - To deploy, after the try of 23 December at about 18:00 has ended: pull, then the supervisor has to take in the new hour of the job. No migration. Look at the first run: how the API answers to an end ahead of what it has is not known.
 
+## 2026-12-23: Four more tools at /mcp: counts of events, forecasts, dashboards, the system (code)
+
+- `event_counts`: how many events, by type, day or hour, or of one type over a longer time with the places where most happened. `forecast`: the groups, a group in short, or the curve of a series with its band and accuracy. `dashboards`: what the dashboards show, and the indicators with their definitions and values. `system`: what is not well; with the scope `ops` also jobs, logs, the loader, archives and machines.
+- `GET /events/summary` now names the sources of its counts in `attribution`, which was always empty.
+- To deploy: pull, `jobs restart api`. No migration, no web build.
+
 ## 2026-12-23: Road weather of DRSI stored an hour late, D-201 (code)
 
 - The NAP feed `weather_drsi2` (146 stations) writes local time and marks it as UTC, so its values were stored one hour late since 18 December. The reader now takes them as local time, and sees by itself when the provider repairs the mark.
