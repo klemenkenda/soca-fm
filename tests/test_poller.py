@@ -203,3 +203,72 @@ def test_extra_names_of_a_series_meta_are_not_reported_as_unknown(tmp_path, monk
     assert "outside the fixed set" not in caplog.text
     rec = json.loads((tmp_path / "one" / "series.jsonl").read_text(encoding="utf-8").splitlines()[0])
     assert rec["day"] == "calendar day (CET)" and rec["time_source"] == "feed"
+
+
+class Slow(Poller):
+    """Two feeds of a quarter of an hour whose provider takes 20 s for each answer."""
+    source = "slow"
+    feeds = {k: FeedSpec(every=dt.timedelta(minutes=15), parsed=False) for k in ("a", "b")}
+
+    def __init__(self, monkeypatch, slack):
+        self.t, self.slack, self.down, self.asked = 1_000_000.0, slack, set(), []
+        monkeypatch.setattr(time, "time", lambda: self.t)
+
+    def now(self):
+        return pd.Timestamp(self.t, unit="s", tz="UTC")
+
+    def fetch(self, feed):
+        self.asked.append((feed, self.t))
+        self.t += 20
+        if feed in self.down:
+            raise RuntimeError("refused")
+        return b"x"
+
+    def at(self, t, state):
+        self.t = t
+        return self.poll(["a", "b"], state, due_only=True)
+
+
+def test_feeds_due_seconds_apart_are_one_round(raw, monkeypatch):
+    """Seen on sentinel: the first round of nap took 25 s, so every feed was due at its own second
+    and each later round became a dozen rounds of one feed."""
+    p, state = Slow(monkeypatch, slack=60.0), {"feeds": {}}
+    t = p.t
+    assert set(p.at(t, state)) == {"a", "b"} and p.asked == [("a", t), ("b", t + 20)]
+    p.feeds = {k: p.feeds[k] for k in ("b", "a")}
+    assert p.at(t + 899, state) == {}                                # nothing is due: nothing is asked early
+    p.t = t + 900
+    assert p.poll(["b", "a"], state, due_only=True) == {"b": 0, "a": 0}  # b, due 20 s later, comes along
+    assert p.asked[2:] == [("b", t + 900), ("a", t + 920)]
+    assert p.at(t + 1200, state) == {}                               # and nothing in between
+
+
+def test_a_poller_without_the_setting_asks_each_feed_at_its_own_second(raw, monkeypatch):
+    from soca_fm.ingest.arso_live import Live
+    from soca_fm.ingest.nap import Nap
+
+    assert Poller.slack == Live.slack == 0 and Nap.slack == 60
+    p, state = Slow(monkeypatch, slack=Poller.slack), {"feeds": {}}
+    t = p.t
+    p.at(t, state)
+    p.t = t + 900
+    assert p.poll(["b", "a"], state, due_only=True) == {"a": 0}      # b has 20 s to go
+    assert set(p.at(t + 920, state)) == {"b"}
+    p.down = {"a"}
+    assert p.at(t + 1800, state) == {"a": -1, "b": 0}                # b came due while a was asked, as before
+    assert "failed" not in state["feeds"]["a"]
+
+
+def test_a_feed_that_failed_is_not_asked_early_with_another(raw, monkeypatch):
+    p, state = Slow(monkeypatch, slack=60.0), {"feeds": {}}
+    t = p.t
+    p.down = {"b"}
+    assert p.at(t, state) == {"a": 0, "b": -1}
+    state = json.loads(json.dumps(state))                            # known after a restart too
+    p.t, p.down = t + 890, set()
+    state["feeds"]["a"]["last"] = t - 10                             # a is due now, b in 30 s
+    assert p.at(t + 890, state) == {"a": 0}
+    assert p.at(t + 919, state) == {}
+    assert p.at(t + 920, state) == {"b": 0}                          # at its own second
+    assert "failed" not in state["feeds"]["b"]                       # answered: it goes with the others again
+    assert set(p.at(t + 1790, state)) == {"a", "b"}

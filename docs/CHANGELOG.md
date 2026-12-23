@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The road feeds of NAP are asked in one round again (code)
+
+- Each of the 15 feeds was due at its own second, so a quarter of an hour was written as about ten rounds. When one is due, those due within a minute are now asked with it (`Poller.slack`); a feed that failed waits its whole period. For `nap` only: every other poller, `arso_live` among them, asks at the same times as before.
+- To deploy: pull; `jobs restart nap`, on atena too if it runs there. No migration, no web build.
+
 ## 2026-12-23: Building permits by municipality, D-184 (code)
 
 - New weekly source `pis_permits`: permits that became final, works started and days to a permit, for the country by month and for municipalities by year. Counts only; no single act is stored. With a login only, as the terms are not clear. No page yet.
