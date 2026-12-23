@@ -141,12 +141,13 @@ def sync(conn: psycopg.Connection[Any], mods: dict[str, Any] | None = None, raw:
     """Every ingest module -> ``source``. Returns the number of rows written or changed.
 
     What the registry itself keeps in ``meta`` (key ``registry``) and what the loader keeps there
-    (key ``loader``: when the history of the source was loaded) and the known ``gaps`` (``soca_fm.events.counts``) are left as they are."""
+    (key ``loader``: when the history of the source was loaded), the known ``gaps`` (``soca_fm.events.counts``) and when
+    its first data came (``added``) are left as they are."""
     n = 0
     for name, module in sorted((mods if mods is not None else modules()).items()):
         row = describe(name, module, raw)
         row["meta"] = json.loads(row["meta"])
-        n += rows.write(conn, "source", "name", row, kept=("registry", "loader", "gaps"))
+        n += rows.write(conn, "source", "name", row, kept=("registry", "loader", "gaps", "added"))
     return n
 
 

@@ -123,12 +123,14 @@ def test_the_table_is_whole():
     assert len({r["name"] for r in rows}) == len(rows)
     for r in rows:
         assert 13.3 < float(r["lon"]) < 16.7 and 45.4 < float(r["lat"]) < 46.9
-        assert r["source"] in ("", "seng", "sel") and r["position"] in ("seng", "wikidata")
+        assert r["source"] in ("", *plants.PUBLISHERS) and r["position"] in ("seng", "wikidata", "plants_live", "osm")
+        assert (r["type"] == "substation") == (r["position"] == "osm") == bool(r["osm"]) == bool(r["voltage_kv"])
         if r["type"] == "small_power_plant":
             assert not r["power_mw"] or float(r["power_mw"]) < plants.LARGE
         elif r["source"]:
             assert float(r["power_mw"]) >= plants.LARGE
-    assert {r["type"] for r in rows} == {"power_plant", "small_power_plant", "airport"}
+    assert {r["type"] for r in rows} == {"power_plant", "small_power_plant", "airport", "substation"}
+    assert [r["name"] for r in rows if r["likely"]] == ["RTP Kobarid"]
 
 
 def solar(i, lon, lat, **tags):
@@ -255,6 +257,79 @@ def test_the_rest_comes_from_openstreetmap(land, tmp_path):
     assert now == {n: i for n, i in ids.items() if n != "Mala hidroelektrarna Dol"}
 
 
+def test_a_plant_of_a_better_source_gets_the_power_of_openstreetmap(land, tmp_path):
+    """D-166: with its source, never over a power we have, from the nearest of its kind, and it survives the registers."""
+    from soca_fm.auth.access import Access
+    from soca_fm.store.queries import registry
+
+    def dam(name, lon, **register):
+        return land.execute(
+            "INSERT INTO entity (type, name, geom, attrs) VALUES ('power_plant', %s, ST_SetSRID(ST_MakePoint(%s, 46.3), 4326), %s) RETURNING entity_id",
+            [name, lon, json.dumps({"origin": f"gurs_kgi:{name}", "register": {"kind": "hydro", "source": "gurs_kgi", **register}})],
+        ).fetchone()[0]  # fmt: skip
+
+    def drawn(i, lon, name, power):
+        r = hydro(i, lon, 46.3, name)
+        return r | {"tags": r["tags"] | {"plant:output:electricity": power}}
+
+    fala, silent, known = dam("HE Fala", 14.1), dam("HE Tiha", 14.2), dam("HE Znana", 14.3, power_mw=30.0)
+    lone, steam = dam("HE Sama", 14.4), dam("TE Para", 14.5, kind="thermal")
+    rows = [
+        drawn("w1", 14.104, "HE Fala", "58 MW"),  # 310 m away
+        drawn("w2", 14.101, "mHE Fala", "0,9 MW"),  # nearer: the small one at the dam is not lost sight of
+        drawn("w3", 14.2, "HE Tiha", "yes"),
+        drawn("w4", 14.203, "mHE Tiha", "20 kW"),  # another plant's power is not taken
+        drawn("w5", 14.3, "HE Znana", "31 MW"),
+        drawn("w6", 14.41, "HE Daleč", "5 MW"),  # 770 m
+        {"id": "w7", "tags": {"power": "plant", "plant:source": "gas", "plant:output:electricity": "9 MW"}, "lon": 14.5, "lat": 46.3, "reach": 5},
+    ]  # fmt: skip
+
+    def held():
+        found = {i: registry.entity(land, Access.anonymous(), i) for i in (fala, silent, known, lone, steam)}
+        return {f["name"]: (f["power_mw"], f["power_source"]) for f in found.values()}
+
+    want = {
+        "HE Fala": (0.9, "OpenStreetMap"),
+        "HE Tiha": (None, None),
+        "HE Znana": (30.0, "gurs_kgi"),
+        "HE Sama": (None, None),
+        "TE Para": (None, None),
+    }
+    first = write(tmp_path / "power_1.jsonl", rows)
+    assert plants.load(land, first)["power_passed_on"] == 1 and held() == want
+    assert plants.load(land, first, again=True)["power_passed_on"] == 0
+
+    # an import of the register writes attrs.register anew: the power stays; one of its own goes before it
+    renew = "UPDATE entity SET attrs = attrs || jsonb_build_object('register', attrs->'register' || %s::jsonb) WHERE entity_id = %s"
+    land.execute(renew, ['{"objects": 2}', fala])
+    assert held() == want
+    land.execute(renew, ['{"power_mw": 58, "publisher": "Owner"}', fala])
+    assert held()["HE Fala"] == (58.0, "Owner")
+    assert plants.load(land, first, again=True)["power_passed_on"] == 1  # it is not kept beside the own one
+    assert held()["HE Fala"] == (58.0, "Owner")
+
+    # the other way round: a power gone from the drawing goes here too
+    land.execute(
+        'UPDATE entity SET attrs = attrs || \'{"power": {"mw": 7, "source": "osm"}}\' WHERE entity_id = %s', [lone]
+    )
+    assert held()["HE Sama"] == (7.0, "OpenStreetMap")
+    plants.load(land, first, again=True)
+    assert held()["HE Sama"] == (None, None)
+
+
+def test_krsko_and_sostanj_have_the_power_of_entsoe(land):
+    land.execute(
+        "INSERT INTO entity (type, name, geom, attrs) VALUES ('power_plant', 'Nuclear power plant Krško', "
+        'ST_SetSRID(ST_MakePoint(15.5159, 45.9382), 4326), \'{"origin": "plants_live:nek"}\')'
+    )
+    plants.owners(land)
+    got = land.execute(
+        "SELECT name, ST_X(geom), attrs->'register'->'power_mw', attrs->'register'->>'publisher' FROM entity "
+        "WHERE attrs->>'origin' = 'plants_live:nek'"
+    ).fetchall()
+    assert got == [("Nuclear power plant Krško", 15.5159, 696.0, "ENTSO-E Transparency Platform")]
+
+
 def test_a_file_that_lost_many_places_is_refused(land, tmp_path):
     many = [solar(f"w{i}", 14.1 + i / 50, 46.0) for i in range(20)]
     assert plants.load(land, write(tmp_path / "a.jsonl", many))["plants"] == 20
@@ -266,3 +341,29 @@ def test_a_file_that_lost_many_places_is_refused(land, tmp_path):
 
 def test_airports_have_the_names_people_know():
     assert utilities.AIRPORTS["Letališče Orehova vas"].endswith("Maribor") and len(utilities.AIRPORTS) == 3
+
+
+def test_a_substation_of_the_table_is_tied_to_the_lines_of_its_voltage(land):
+    """The yard of HE Formin: a line of 400 kV passes 150 m from it and does not end there (D-147)."""
+    row = dict.fromkeys(OWN[0], "") | {"type": "substation", "name": "RP A", "lon": "14.5", "lat": "46.0"}
+    row |= {"position": "osm", "voltage_kv": "110", "likely": "", "osm": "w7"}
+    for name, kv, lat in (("A-B", 110, 46.0005), ("C-D", 400, 46.001), ("E-F", 110, 46.01)):
+        land.execute(
+            "INSERT INTO entity (type, name, geom, attrs) VALUES ('power_line', %s, "
+            "ST_SetSRID(ST_MakeLine(ST_MakePoint(14.4, %s), ST_MakePoint(14.6, %s)), 4326), %s)",
+            [name, lat, lat, json.dumps({"register": {"voltage_kv": kv}})],
+        )
+    # a station of the cadastre says nothing of its voltages: as before, every line near it counts
+    land.execute(
+        "INSERT INTO entity (type, name, geom, attrs) VALUES ('substation', 'RTP K', "
+        "ST_SetSRID(ST_MakePoint(14.45, 46.0), 4326), '{\"register\": {}}')"
+    )
+    assert plants.owners(land, [row])["new"] == 1 and utilities.connect(land) == 3
+    ties = land.execute(
+        "SELECT s.name, l.name FROM relation r JOIN entity l ON l.entity_id = r.src_id JOIN entity s ON s.entity_id = r.dst_id "
+        "WHERE r.type = 'connects' ORDER BY 1, 2"
+    ).fetchall()
+    assert ties == [("RP A", "A-B"), ("RTP K", "A-B"), ("RTP K", "C-D")]
+    got = land.execute("SELECT attrs FROM entity WHERE name = 'RP A'").fetchone()[0]
+    assert got["origin"] == "osm:w7" and got["register"]["voltage_kv"] == [110] and "likely" not in got["register"]
+    assert plants.owners(land, [row])["changed"] == 0 and utilities.connect(land) == 0

@@ -883,6 +883,18 @@ function lake(table: Record<string, Answer>) {
   };
 }
 
+/** The burja, invented: three storms, and the course of whichever is asked for. */
+export function burja(table: Record<string, Answer>) {
+  const storm = (start: string, hours: number, gust: number) => ({ start, end: new Date(Date.parse(start) + hours * 3_600_000).toISOString(), hours, readings: 12, gust, gust_at: new Date(Date.parse(start) + 3_600_000).toISOString() });
+  const storms = [storm('2020-01-10T06:00:00Z', 12, 30), storm('2021-11-20T06:00:00Z', 30, 25), storm('2022-02-01T06:00:00Z', 8, 22)];
+  const row = (f: (i: number) => number | null) => Array.from({ length: 145 }, (_, i) => f(i));
+  const gust = (i: number) => 5 + 25 * Math.max(0, 1 - Math.abs(i - 42) / 60);
+  Object.assign(table, {
+    'GET /api/v1/burja/storms': { body: { rule: { gust: 20, from_deg: 20, to_deg: 110, readings: 6, pause_h: 6 }, entity_id: 1, first: '2015-07-22T00:00:00Z', last: '2026-12-01T00:00:00Z', usual: { low: 1.6, middle: 4.2, high: 13.1 }, storms, attribution: [CREDIT] } },
+    'GET /api/v1/burja/storm': { body: { storm: storms[0], first: '2020-01-10T00:00:00Z', step_s: 600, gust: row((i) => (i > 60 && i < 66 ? null : gust(i))), mean: row((i) => gust(i) * 0.5), direction: row(() => 65), temperature: row(() => 4.5), attribution: [CREDIT] } },
+  });
+}
+
 /** Natural radiation, invented: one rain, one winter, one place at night, three stations; or, for who has no grant, nothing. */
 export function radiation(table: Record<string, Answer>, allowed = true) {
   const usual = { low: 90, middle: 100, high: 110 };
@@ -960,6 +972,29 @@ function buoy(table: Record<string, Answer>) {
   };
 }
 
+/** Made up: 40 sources within five days, 30 of them within an hour, the last ones just now. */
+function arrivals(table: Record<string, Answer>) {
+  const now = Date.now();
+  const items = Array.from({ length: 40 }, (_, i) => ({
+    name: `source_${i}`,
+    title: `Source ${i}`,
+    brings: 'numbers made up for this test',
+    domain: ['hydro', 'energy', 'static', 'nwp'][i % 4],
+    publisher: 'Nobody',
+    access_class: 'public',
+    added_at: new Date(i < 30 ? now - 5 * 86_400_000 + i * 90_000 : now - (40 - i) * 7_200_000).toISOString(),
+    fetched_at: null,
+    n_series: i,
+    n_events: 0,
+    n_records: 0,
+    first_ts: '2020-01-01T00:00:00Z',
+    last_ts: new Date(now - 60_000).toISOString(),
+    forecasts: i % 4 === 3 ? [{ group: 'rivers', title: 'Rivers', role: 'input' }] : [],
+    dashboards: i % 4 === 0 ? [{ slug: 'rivers', title: 'Rivers' }] : [],
+  }));
+  table['GET /api/v1/arrivals'] = { body: { items: items.reverse() } };
+}
+
 export function fromFile(table: Record<string, Answer>, slug: string): Record<string, Answer> {
   const file = JSON.parse(readFileSync(new URL(`../dashboards/${slug}.json`, import.meta.url), 'utf8')) as {
     title_en: string;
@@ -968,8 +1003,10 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   const numbers = new Map<string, number>();
   if (slug === 'buoy-vida') buoy(table);
   if (slug === 'lake-cerknica') lake(table);
+  if (slug === 'burja') burja(table);
   if (slug === 'kredarica') snow(table);
   if (slug === 'mura') mura(table);
+  if (slug === 'new-sources') arrivals(table);
   if (slug === 'radioactivity') radiation(table);
   for (const widget of Object.values(file.spec.widgets)) {
     if (widget.code) table[`GET /api/v1/indicators/${widget.code}`] = { body: indicator(widget.code) };

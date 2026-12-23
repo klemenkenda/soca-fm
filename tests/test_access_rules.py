@@ -87,6 +87,9 @@ NO_ACCESS = {
     "soca_fm.store.queries.system.source_credits": (
         "names and licences of all sources, used only to credit the sources of rows the caller was already given"
     ),
+    "soca_fm.store.queries.arrivals.run_inputs": (
+        "what a run was given, of a group whose series the caller sees; `uses` keeps of it only names of sources the caller sees"
+    ),
     "soca_fm.store.queries.system.loader_state": "when the loader last finished a file: one time stamp, no rows",
     "soca_fm.store.queries.registry.totals": (
         "how many sources, series, values, events, places, buildings and road sections there are in all, numbers and no row or name: the first page says "
@@ -173,6 +176,7 @@ REQUIRED = {
     "type": "test_secret",
     "a": "hidden_run",
     "b": "hidden_run",
+    "start": "2020-01-03T02:00:00Z",  # of a storm of burja: public, and none begins then
 }
 # Arguments that point an endpoint at hidden things; each is tried on its own.
 PROBES = {
@@ -409,6 +413,7 @@ EVENT_READERS = {
     "store/queries/events.py": "the API's events: takes access",
     "store/queries/tiles.py": "the tiles: takes access",
     "store/queries/flow.py": "counts per source: takes access",
+    "store/queries/arrivals.py": "counts and types per source: takes access",
     "store/queries/demo.py": "the day of the past on the board: takes access, and asks only for interventions",
     "store/queries/registry.py": "the number of all events, for the front page",
     "registry/inventory.py": "a table for the repository: numbers per source",

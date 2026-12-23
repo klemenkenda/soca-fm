@@ -87,6 +87,13 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "burja": {
+    "view": {
+      "scene": "One storm under Nanos",
+      "force": "How hard does it push?",
+      "year": "When in the year?"
+    }
+  },
   "radiation": {
     "view": {
       "rain": "Rain: how high does it go?",
@@ -95,6 +102,12 @@
       "night": "Still nights",
       "front": "A rain front crosses the country",
       "height": "Does height matter?"
+    }
+  },
+  "arrivals": {
+    "view": {
+      "timeline": "One source after another",
+      "table": "Table of the sources"
     }
   },
   "bed": {
@@ -760,9 +773,28 @@
     "waste": "Waste",
     "other": "Other or not known"
   },
+  "grid": {
+    "kv": "{{kv}} kV",
+    "title": "Electricity grid",
+    "allObjects": "All objects",
+    "views": "What the map shows",
+    "about": "The transmission grid from open data. It does not say what is switched on or how much electricity flows.",
+    "lines": "Lines by voltage",
+    "substations": "Substations",
+    "plants": "Large power plants",
+    "onlyLarge": "A larger sign means more power. Small plants are not here; they are among all objects.",
+    "noPower": "power not known",
+    "plantList": "Plants by power, as a list",
+    "lineList": "Lines as a list",
+    "between": "{{name}}: {{a}} – {{b}}",
+    "runs": "A line without a name, tied to {{a}} and {{b}}.",
+    "pieces": "Where a line breaks off, the state cadastre does not have all of it.",
+    "lineOf": "Power line, {{kv}} kV"
+  },
   "entityMap": {
     "plants": "Power plants",
     "megawatts": "{{n}} MW",
+    "likely": "likely: the cadastre has no power line to it",
     "plantsHint": "Only some of them: of the solar plants about 1 in 90. Slovenia had 69,641 with 1,571 MW at the end of 2025 (Ministry of the Environment, Climate and Energy).",
     "supplyHint": "Assumed: the nearest substation of the distribution company, not data of the operator.",
     "title": "Map of objects",
@@ -812,6 +844,7 @@
       "address": "Address",
       "operator": "Operator",
       "power": "Power",
+      "certainty": "Certainty",
       "publisher": "Data of",
       "voltage": "Voltage",
       "length": "Length",
@@ -1961,7 +1994,9 @@
       "lake": "Lake Cerknica",
       "snow": "Snow on Kredarica",
       "river_bed": "The Mura's sinking bed",
+      "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
+      "burja": "Burja at Podnanos",
       "radiation": "Natural radiation"
     },
     "counts": {
@@ -2526,7 +2561,7 @@
     "title": "SOČA-DT",
     "licences": "Data and licences",
     "incomplete": "Some of the data could not be loaded: the map is not complete.",
-    "loggedOut": "Nobody is logged in: 112 interventions and road events are not on the map.",
+    "loggedOut": "Nobody is logged in: 112 interventions, road events and power cuts are not on the map.",
     "quake": "earthquake {{m}}",
     "kind": {
       "fire": "fire",
@@ -2589,7 +2624,7 @@
   "incidents": {
     "title": "Incidents of the last 24 hours",
     "none": "No incidents in the last 24 hours.",
-    "loggedOut": "Interventions and road events are shown after login.",
+    "loggedOut": "Interventions, road events and power cuts are shown after login.",
     "all": "Show all {{n}}",
     "count_one": "{{count}} incident in 24 hours",
     "count_other": "{{count}} incidents in 24 hours"
@@ -2598,7 +2633,7 @@
     "roadWeather": "Dangerous weather on the road",
     "title": "Situation in detail",
     "lead": "The warnings (ARSO's, our own and those the forecasts expect) and events of the situation board, with the data behind them, and the places with the most people at risk at any time. Events are of the last 24 hours.",
-    "loggedOut": "You are not logged in, so 112 interventions and road events are missing.",
+    "loggedOut": "You are not logged in, so 112 interventions, road events and power cuts are missing.",
     "list": "What is going on",
     "show": "Show",
     "shown": {

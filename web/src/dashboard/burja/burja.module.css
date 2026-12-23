@@ -1,0 +1,56 @@
+/* The burja. The landscape keeps its own colours in both themes; gauge and curves follow the theme. */
+.picture { position: relative; overflow: hidden; border-radius: 10px; background: #8fb6da; }
+.canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* the words and the gauge stand on the sky at the left, so that the ridge stays free */
+.over { position: absolute; inset: 14px auto auto 14px; display: flex; align-items: flex-start; gap: 12px; }
+.card { width: 236px; padding: 11px 15px; color: var(--fg); background: color-mix(in srgb, var(--panel-solid) 92%, transparent); border-radius: 10px; box-shadow: 0 4px 18px rgb(6 24 40 / 0.22); }
+.card p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.45; }
+.card .tag { margin: 0; font-size: 12px; font-weight: 650; color: var(--muted); }
+.card h3 { margin: 1px 0 3px; font-size: 20px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.stage { position: relative; }
+.stage[data-narrow] .over { position: static; display: grid; margin-top: 10px; }
+.stage[data-narrow] .card { width: auto; box-shadow: none; border: 1px solid var(--line); }
+.note { margin: 7px 0 12px; font-size: 12.5px; color: var(--muted); }
+.note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+.gauge { margin: 0 auto; max-width: 220px; text-align: center; }
+.gauge svg { display: block; width: 100%; }
+.scale, .gauge .usual { fill: none; stroke: var(--line-strong); stroke-width: 11; }
+.gauge .usual { stroke: color-mix(in srgb, var(--field-weather) 60%, var(--panel)); }
+.gauge .top { fill: none; stroke: var(--fg); stroke-width: 2; stroke-dasharray: 3 2; }
+.tick { stroke: var(--line-strong); fill: none; }
+.gauge text { font: 500 10px var(--sans); fill: var(--muted); }
+.needle path { stroke: var(--fg); stroke-width: 3; stroke-linecap: round; }
+.needle circle { fill: var(--fg); }
+.gauge figcaption { margin-top: -12px; font-size: 14px; }
+.gauge figcaption strong { font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.gauge figcaption small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+
+.all { margin-top: 20px; }
+.all h4 { margin: 0 0 4px; font-size: 16px; }
+.all > p { max-width: 780px; margin: 0 0 6px; font-size: 14px; line-height: 1.5; }
+.all svg { display: block; cursor: pointer; border-radius: 6px; }
+.all svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.all text { font: 12px var(--sans); fill: var(--muted); }
+.all text[data-here] { font-weight: 650; fill: var(--fg); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
+.rule { stroke: var(--line); fill: none; }
+.dot { fill: var(--field-weather); fill-opacity: 0.45; }
+.here { fill: var(--fg); stroke: var(--panel); stroke-width: 2; }
+.bar { fill: var(--field-weather); }
+.all .value { font-weight: 650; fill: var(--fg); }
+
+.try { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 14px 0; }
+.thing { padding: 12px 15px; border: 1px solid var(--line); border-radius: 10px; }
+.thing svg { display: block; width: 100%; height: 170px; }
+.thing h4 { margin: 8px 0 2px; font-size: 15px; }
+.thing strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.thing p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; }
+.ink { stroke: var(--fg); fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.head { fill: var(--fg); }
+.cloth { fill: var(--accent); }
+.body { fill: color-mix(in srgb, var(--fg) 18%, var(--panel)); stroke: var(--fg); stroke-width: 2; }
+.ground { stroke: var(--line-strong); stroke-width: 2; }
+.arrow { fill: var(--field-weather); }
+@media (max-width: 700px) { .try { grid-template-columns: minmax(0, 1fr); } }
+/* the curves of the shared drawing, in the colour of the weather */
+.course { --field-radiation: var(--field-weather); }

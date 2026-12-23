@@ -4,12 +4,55 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A dashboard of the sources in the order they came, D-174 (code)
+
+- "New sources of data": a line of time with one mark per source, at the moment its first data were in the system, and below it the same sources as a table. Each names the forecasts and the dashboards made with it. To filter, zoom, drag and play; the line and the table are one choice.
+- New: `GET /api/v1/arrivals`, a kind of widget `source_arrivals`, and `source.meta.added`, written once per source by the registry sync. Everybody sees only the sources, forecasts and dashboards open to them.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`, `jobs restart registry`. The next registry sync (every 30 minutes) fills the times; until then the line is empty. No migration.
+
+## 2026-12-23: What a visitor does not see is named whole (code)
+
+- The situation board and the situation in detail name power cuts too among what is missing without a login.
+- On the map a layer of events whose source is closed to the reader has no number; "Grid outage" showed 0.
+- To deploy: web build, with the two entries below.
+
+## 2026-12-23: What goes on now is found quickly for a visitor too (code)
+
+- `/events?phase=now` took about a second without a login: almost nothing matched, so the database walked through all events by their start. It now collects what goes on by the index of types first. Measured on a test copy with 1.8 million made-up events: 0.03 s instead of 0.41 s. The answers are the same.
+- To deploy: pull, `jobs restart api`. No migration, no new index.
+
+## 2026-12-23: Nine large substations that were missing, D-147 (code)
+
+- The yards of HE Mavčiče, HE Solkan, HE Doblar and HE Formin, RP Hudo, RTP Slovenska Bistrica, RTP Ruše (industrial zone), RTP Šoštanj, and as likely RTP Kobarid. `infra plants` now also adds the ties of lines to substations that are missing; it removes none.
+- To deploy: pull, `infra plants`, then `infra landslides`, `infra wildfire`, `infra exposure` and `infra dependencies`; `jobs restart api`, web build. No migration.
+
+## 2026-12-23: The electricity grid as a view of the map of objects, D-172 (code)
+
+- "Električno omrežje" above the list of objects shows only the lines of 110, 220 and 400 kV by voltage, the large substations and the large plants, whose sign grows with their power. A click says what it is, with the source. The address `/objects?view=grid` leads there.
+- A line that the register has no name for says between which two substations it runs, where its ties give exactly two.
+- The API: `GET /map/grid`, asked for only when the view is chosen.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
+## 2026-12-23: A dashboard of the burja at Podnanos, D-150 (code)
+
+- `/dashboards/burja`, public, marked as a draft: the valley under Nanos moved by the wind measured every ten minutes since 2015; a storm to play, with a gauge and its course; this storm among all others; how hard the wind pushes a person, an umbrella and the side of a lorry (calculated); storms by month.
+- What counts as a storm is our own rule. The API: `/api/v1/burja/storms` and `/api/v1/burja/storm`.
+- New: `scripts/web_deploy.py` puts a web build into use without emptying the live folder, and deletes assets that no build of the last 14 days had. DEPLOYMENT.md 3.13 says how. The `web_deploy.cmd` in the scratch folder on sentinel is no longer needed.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`. No migration.
+
 ## 2026-12-23: A dashboard on the sinking bed of the Mura, D-160 (code)
 
 - "The Mura is sinking into its bed": a bank cut open at Petanjci, with a person for the scale. The visitor moves the year and the water at the same flow sinks, by 75 cm from 1957 to 1966 to 2015 to 2024. Below: both gauges year by year, and then and now at three flows.
 - A new kind of widget, `river_bed`. No new endpoint: it reads `/series/days`. Its code, words and picture load only with it.
 - The dashboard "Rain, snow and natural radiation" is confirmed: it is no longer marked as a draft. It stays for those who may see its source.
 - To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync` (it brings the Mura and the confirmed radioactivity; nobody had edited that one, so no `--force`). No migration.
+
+## 2026-12-23: The power of the large power plants, D-166 (code)
+
+- 26 of the 32 large plants show their power instead of 10: 14 from OpenStreetMap, Krško (696 MW) and Šoštanj (844 MW) from ENTSO-E. The page and the popup name the source; API: `power_source`.
+- Outages of Krško are called "NE Krško unit" and no longer "Slovenian half": the figures are of the whole plant.
+- The map pages are no longer 4 pixels wider than a phone.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.infra plants --again`, `python -m soca_fm.events backfill --kind outages --again`, web build. No migration.
 
 ## 2026-12-23: A visitor loads the texts of one language, not of both (code)
 
@@ -33,6 +76,12 @@ Times are local (CET) unless marked UTC.
 - The alerts page says so when a day had more events than it takes (10,000).
 - Only for those who may see the operator's data; the others' browsers do not ask for them.
 - An empty list no longer tells a reader without access that nothing goes on: Slovenia now, the lists of events, the alerts page and the situation in detail say that this is so among the data they may see, and who sees interventions, road events and power cuts. The words are the same whatever is hidden.
+
+## 2026-12-23: The outlines of the country are ready before anybody asks (code)
+
+- `GET /map/base` took 6 s for the first who asked after a restart and every 6 hours, for each caller at once and for each group of rights. The API now makes it when it starts and again ten minutes before it runs out; who asks earlier waits for the one being made.
+- One answer for everybody: it holds only what is public. A municipality or a river that were not public would not be drawn for anybody.
+- To deploy: pull, `jobs restart api`. No migration, no web build. The log then says "map/base made ahead in ... s".
 
 ## 2026-12-23: Rivers on the maps of the country are drawn to where they end (code)
 

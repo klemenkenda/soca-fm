@@ -2273,6 +2273,19 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 
 **Consequences.** No history before the first run. The number of customers cut off is not known: nobody states it.
 
+## D-147: Nine large substations that the cadastre lacks (2026-12-22)
+
+**Context.** The cadastre gave 114 substations of 110 kV or more. OpenStreetMap has some that are not among them, beside power plants above all.
+
+**Decision.**
+
+- **Eight are added to the table of D-144** (`infra/places.csv`), with positions from OpenStreetMap and so with the origin `osm:<id>`: the yards of HE Mavčiče, HE Solkan, HE Doblar and HE Formin, RP Hudo, RTP Slovenska Bistrica, RTP Ruše (industrial zone) and RTP Šoštanj (400, 220 and 110 kV). Of each the cadastre itself has a line within 90 m.
+- **RTP Kobarid is added as likely**: OpenStreetMap gives 110 kV, but the cadastre has no line to it. Its panel says so.
+- **A line is tied to them only when the voltage fits.** A line of 400 kV passes 154 m from the yard of HE Formin and does not end there. The stations of the cadastre do not tell their voltages, so for them nothing changes.
+- **Not taken:** Straža, which is in Croatia (Hum na Sutli); two without a name or voltage near Selce and Vič; two where 200,000 V stands for 20 kV; the railway's substations, of which OpenStreetMap has seven, too few to show as if they were all.
+
+**Consequences.** They count as critical. They feed no supply area, since no distribution company is named for them.
+
 ## D-148: Lake Cerknica has a dashboard with one slider from 1954 into the days ahead (2026-12-22)
 
 **Context.** The area of the lake is known by the day since 1954 (D-143), and the owner asked for a dashboard with a slider through time, the future included.
@@ -2335,6 +2348,22 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 **Decision.** The label is corrected to m/s and the values stay as they came. Turning them into km/h would have meant rewriting stored values, their hourly and daily means and the files, for the same information. `semantics.csv` can now name one dataset of a source (`wind:windSpeed`), which wins over the plain variable.
 
 **If the feed is ever corrected**, its values become 3.6 times larger from one day to the next, and the label has to change from that day on. The valid range of m/s (75 and 90) catches only the strongest of them.
+
+## D-150: The burja at Podnanos, one storm at a time, with a rule of our own for what a storm is (2026-12-23)
+
+**Context.** The owner wants dashboards that show one thing well. ARSO's station at Podnanos has the wind every ten minutes since July 2015, in public data.
+
+**Decision.**
+
+- **What one storm is, is our rule, and the page says so:** gusts of at least 72 km/h (20 m/s) from between 20 and 110 degrees, in at least 6 readings of ten minutes; it is over after 6 hours without one. Another rule gives another number of storms, so the answer of the API carries the rule. No official warning levels are named on the page.
+- **Storms are found in the store at each request**, never kept in a file: `/api/v1/burja/storms` and `/api/v1/burja/storm`. All of it is public (ARSO, CC BY 4.0).
+- **The series of the archive only.** The live observations of the same station are another series with other steps; they are not joined, so the newest storm is as new as the archive.
+- **The outline of Nanos is the true one**, as seen from the station, computed from the Copernicus DEM (GLO-30) that we hold as part of the source `static`. No photograph is used. `scripts/build_burja_scene.py` paints the picture; woods, rock and fields follow slope and height, so they are no map.
+- **Measured and drawn are kept apart.** The wind sock, the trees and the grass follow the readings. The cloud on the ridge, the swell between two readings, the leaves, the lorry and the village are drawn, and the page says so.
+- **The force on a person, an umbrella and a lorry is calculated** by one formula with rounded values that the page lists. It does not say whether a lorry would tip over.
+- **Storms by month are averages a year**, as the station has measured some months in more years than others.
+
+**Not shown.** Whether a road was closed, and any forecast.
 
 ## D-155: Natural radiation on a dashboard one can play with, for people with access only (2026-12-23)
 
@@ -2460,6 +2489,20 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 
 **Consequences.** New values are read at once, on top of the lake. The dates in the catalogue follow with the next build of the lake, at most about a week later.
 
+## D-166: The power of a plant comes from any source we hold, with its name beside it (2026-12-23)
+
+**Context.** Of the 32 large power plants 10 had a power. OpenStreetMap has it for 14 more, but the import left out what it has of a plant that a better source already brought, and the power went with it.
+
+**Decision.**
+
+- **OpenStreetMap's power is passed on** to the plant that is here when each is the other's nearest of its kind (within 400 m for hydropower) and the plant is drawn as a whole. It is kept as `attrs.power` with its source, beside the register and not in it, since every import of a register writes that anew.
+- **Never over a power we have**: the register's own goes first, also when it comes later.
+- **Krško 696 MW and Šoštanj 844 MW come from ENTSO-E's units** (`places.csv`, source `entsoe`). Šoštanj is unit 5 (305) and unit 6 (539); unit 4 has not produced since January 2019, so OpenStreetMap's 1,029 MW is out of date.
+- **ENTSO-E's unit "NE Krško SLO" is the whole plant**, not the Slovenian half as our table said: its hourly production reaches 707.8 MW and its outages count 696 MW. Nothing calculated with a half; ELES's series of the plant are of the whole too.
+- **What is not sure stays empty**: TE-TOL (OpenStreetMap says 124 MW, ENTSO-E has two of its units), Brestanica (two of its units), HE Krško, Cerkno, Lovrenc, Predoslje.
+
+**Consequences.** 26 of the 32 have a power. The type of a plant does not change with it: Melje, Markovci and Ceršak stay `power_plant` though they are under 10 MW. Taking them and three more small ones out would change at most six of the 10,438 critical places in the hazard views, and two of them are dams.
+
 ## D-167: Power cuts are drawn as marks, the planned ones quietly (2026-12-23)
 
 **Context.** The user asked for the power cuts on the situation board and on the map. The map had them as coloured squares that had to be switched on. On a working day there are many: the lists of 22 December name more than fifty of Elektro Maribor alone.
@@ -2474,3 +2517,32 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **Without access to the source nothing is asked for**, so no number or gap can tell of it.
 
 **Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.
+
+## D-172: The electricity grid is a view of its own on the map of objects, without flows (2026-12-23)
+
+**Context.** The owner asked to visualise the grid for the power of the plants. We hold 206 lines, the large substations and 32 large plants. The flows on single lines that we hold (ELES) are a closed archive, January 2015 to 16 January 2017, and ELES does not document their sign.
+
+**Decision.**
+
+- **A view, not a layer:** it shows the grid and nothing else, since among all objects the lines are lost. Lines differ by colour and by width; the colours are neither the blue of water nor those of a warning.
+- **The sign of a plant grows with its power**, the area beyond the smallest sign in proportion. A plant whose power no source gives has the smallest sign with a broken edge and says so. The small plants are left out: we hold one in many.
+- **No flow on single lines**: an archive of ten years ago is not shown on a map that reads as now.
+- **Names:** 84 lines have none in the register. Such a line says between which two substations it runs when exactly two are tied to it (18 of the 84); with one or with three nothing is said.
+- **The key does not count lines**: the register has some only in pieces of a few hundred metres, others once for each circuit, so a number would say nothing. The page says that a line which breaks off is not whole in the cadastre.
+- **One answer, `GET /map/grid`**, lines simplified to about 50 m, asked for only when the view is chosen.
+
+**Consequences.** The map says that it is from open data and does not know what is switched on. Flows at the borders and outages of now need ENTSO-E's data more often than once a day; until then they are not shown.
+
+## D-174: A source is added when its first file was in the system (2026-12-23)
+
+**Context.** The user asked for a dashboard of the recently added sources, with the time each was added. Nothing recorded it: the ledger's load times are mostly those of the move to the present store on 20 December.
+
+**Decision.**
+
+- **Added = the time of the oldest file kept of the source**, for all of them alike, and the page says so. The registry sync writes it once into `source.meta.added`; no request reads the disk, and a new source gets it by itself. A time before the project began is not believed.
+- **Forecasts** are read from the newest run of each model: its targets, and the inputs it names. A source whose older values only stand in where the target has none, also in the back-tests, is named as "past values".
+- **Dashboards** are found by asking what their widgets ask for, among values of the last 30 days, not from a list kept by hand.
+- **Nobody learns of what they may not see**: the sources, the forecasts and the dashboards are filtered by the access of the reader, the counts too.
+- **Nothing is fixed to the first five days.** The units of the axis, the steps of the zoom, what counts as new (24 hours, later 7 or 30 days) and the busiest day, week or month follow the length of the story. Marks that find no place are joined into one with their number.
+
+**Consequences.** The plain name and the half sentence of a source stand in `registry/plain.csv`; a source without a line there shows its title from the registry.
