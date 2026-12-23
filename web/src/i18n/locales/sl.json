@@ -944,6 +944,7 @@
     "megawatts": "ni na voljo do {{v}} MW",
     "peak": "največ {{v}}",
     "threshold": "prag {{v}}",
+    "reason": "razlog po navedbi distributerja: {{v}}",
     "early": "končano pred napovedanim časom",
     "units_one": "{{count}} enota",
     "units_two": "{{count}} enoti",

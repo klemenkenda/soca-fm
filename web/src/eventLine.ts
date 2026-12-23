@@ -140,7 +140,9 @@ function moreOf(e: EventItem, { t, lang }: Reader): string[] {
     out.push(said.replace(/\.$/, ''));
   }
   if (a.ended_early === true) out.push(t('eventLine.early'));
-  out.push(text(a.distributor) || (WHO[e.source] ?? ''), soft(text(a.reason)));
+  const reason = soft(text(a.reason));
+  // the distributor's own word: some list a fault under the planned cuts, which would read as a contradiction
+  out.push(text(a.distributor) || (WHO[e.source] ?? ''), reason && root('power_cut') ? t('eventLine.reason', { v: reason }) : reason);
   return out.filter(Boolean);
 }
 

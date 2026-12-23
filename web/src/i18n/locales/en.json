@@ -916,6 +916,7 @@
     "megawatts": "up to {{v}} MW not available",
     "peak": "highest {{v}}",
     "threshold": "threshold {{v}}",
+    "reason": "reason given by the distributor: {{v}}",
     "early": "ended before the time announced",
     "units_one": "{{count}} unit",
     "units_other": "{{count}} units",

@@ -1292,7 +1292,7 @@ test('power cuts are on the map without being asked for: full now, an outline wh
   await expect(page.getByRole('button', { name: 'Announced: 1' })).toHaveAttribute('data-cut', 'announced');
   await now.click();
   const popup = page.locator('.leaflet-popup-content');
-  await expect(popup).toContainText(/Planned power cut: TP Lipa.*Elektro Maribor · revizija/);
+  await expect(popup).toContainText(/Planned power cut: TP Lipa.*Elektro Maribor · reason given by the distributor: revizija/);
   await expect(popup).toContainText('TP Hrast');
   await page.getByRole('checkbox', { name: 'also those more than 24 hours ahead' }).check();
   await expect(marks).toHaveCount(3);

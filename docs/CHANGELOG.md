@@ -6,7 +6,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-23: Power cuts have a mark of their own on the map, D-167 (code)
 
-- On the map a crossed-out plug stands where power is off, in place of coloured squares: full for a cut of now, black and yellow when nobody planned it, an outline when it is announced. Those near each other are one mark with their number; a click says where, when, how long, who and why. A broken ring: the place is known only by its settlement.
+- On the map a crossed-out plug stands where power is off, in place of coloured squares: full for a cut of now, black and yellow when nobody planned it, an outline when it is announced. Those near each other are one mark with their number; a click says where, when, how long, who and why, the last as the reason given by the distributor. A broken ring: the place is known only by its settlement.
 - What goes on now and what begins within 24 hours is there without being asked for; the rest behind a box in the list of layers. The page Situation in detail lists the cuts of now.
 - Only for those with access to the source, as before: for the others nothing is asked for and nothing shown.
 - The situation board follows after the change of its demonstration.

@@ -39,7 +39,7 @@ const say = (e: EventItem, lang = 'sl') => lineOf(tell(e, readers[lang]!)).repla
 test('a power cut says where, when, how long, who and why', () => {
   const maribor = { station: 'TP Plač', area: 'Zgornja Kungota', distributor: 'Elektro Maribor', reason: 'Vzdrževalna dela', places: null, town: null, ended_early: false };
   const e = event('power_cut_planned', '2026-12-23T07:00:00Z', '2026-12-23T11:00:00Z', maribor);
-  expect(say(e)).toBe('Načrtovan izklop elektrike: Zgornja Kungota, TP Plač · danes 08:00–12:00 (4 h) · Elektro Maribor · vzdrževalna dela');
+  expect(say(e)).toBe('Načrtovan izklop elektrike: Zgornja Kungota, TP Plač · danes 08:00–12:00 (4 h) · Elektro Maribor · razlog po navedbi distributerja: vzdrževalna dela');
   expect(say(e, 'en')).toContain('Zgornja Kungota, TP Plač · today 08:00–12:00 (4');
   const open = event('power_cut_unplanned', '2026-12-23T07:10:00Z', null, { town: 'Tolmin', places: ['VOLČE'], distributor: 'Elektro Primorska' });
   expect(say(open)).toBe('Nenačrtovan izpad elektrike: Tolmin, Volče · od danes 08:10, konec ni znan · Elektro Primorska');
