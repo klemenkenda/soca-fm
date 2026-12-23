@@ -249,6 +249,13 @@ arso_potresi,max_magnitude,Maximum earthquake magnitude (ARSO local magnitude),m
 calendar,days_to_easter,Days to Easter Sunday,days,days_to_easter,days,calendar,,derived,-366,366,
 calendar,*,Calendar flag: {description},flag,calendar_flag,bool,calendar,,derived,0,1,
 published,gw_level_m_asl,Groundwater level (height above sea level),groundwater level,groundwater_level,m a.s.l.,ground water,yes,measured,0,1500,
+published,grqa_rivers:nitrate,Nitrate in the river (as NO3),water quality,water_nitrate,mg/L,surface water,yes,measured,0,500,"one sample, 2 to 26 a year at a station; ends in 2021 or before; a value below detection is given as the limit of detection"
+published,grqa_rivers:ammonium,Ammonium in the river (as NH4),water quality,water_ammonium,mg/L,surface water,yes,measured,0,100,"one sample, 2 to 26 a year at a station; ends in 2021 or before; a value below detection is given as the limit of detection"
+published,grqa_rivers:total_nitrogen,Total nitrogen in the river,water quality,water_total_nitrogen,mg/L,surface water,yes,measured,0,200,"one sample, 2 to 26 a year at a station; ends in 2021 or before; a value below detection is given as the limit of detection"
+published,grqa_rivers:total_phosphorus,Total phosphorus in the river,water quality,water_total_phosphorus,mg/L,surface water,yes,measured,0,50,"one sample, 2 to 26 a year at a station; ends in 2021 or before; a value below detection is given as the limit of detection"
+published,grqa_rivers:bod5,Biochemical oxygen demand of the river (5 days),water quality,water_bod5,mg/L,surface water,yes,measured,0,500,"one sample, 2 to 26 a year at a station; ends in 2021 or before; a value below detection is given as the limit of detection"
+published,grqa_rivers:organic_carbon,Total organic carbon in the river,water quality,water_organic_carbon,mg/L,surface water,yes,measured,0,500,"one sample, 2 to 26 a year at a station; ends in 2021 or before; a value below detection is given as the limit of detection"
+published,grqa_rivers:suspended_solids,Suspended solids in the river,water quality,sediment_concentration,g/m3,surface water,yes,measured,0,50000,"one sample, 2 to 26 a year at a station; ends in 2021 or before; a value below detection is given as the limit of detection"
 published,pcp,Daily precipitation (SLOCLIM gridded),precipitation,precipitation,mm,air,yes,model,0,500,
 published,tmax,Daily maximum air temperature (SLOCLIM gridded),air temperature,air_temperature,°C,air,yes,model,-50,50,
 published,tmin,Daily minimum air temperature (SLOCLIM gridded),air temperature,air_temperature,°C,air,yes,model,-50,50,

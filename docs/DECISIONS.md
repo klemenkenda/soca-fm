@@ -3019,3 +3019,17 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **One look a month** at the page; a table is fetched only when its name or size there is new.
 
 **Checked.** The yearly reports name 3 samples above the limit for lead and 1 for iron in 2023, and highest values of 51 (2022), 21 (2023) and 16 µg/l (2025) for lead: the same as ours. For 2025 the report has one sample above the limit for lead, we have two, both of one day.
+
+## D-182: The quality of rivers comes from a published collection until the EEA's own service answers (2026-12-23)
+
+**Context.** The user asked for water quality. Slovenia reports it to the European Environment Agency (Waterbase), whose service answered 503 on 23 December. GRQA 1.4 (Zenodo, CC BY 4.0) holds a copy of a part of Waterbase.
+
+**Decision.** Data set `grqa_rivers` in `published`: seven quantities at 24 stations, 162 series, 17,557 samples from 1995 to 2021. Public, with credit.
+
+- **Read in parts.** The zip has 1.8 GB. Only its list of files and seven tables are asked for, 10 seconds apart as Zenodo's robots.txt wants, and only the rows for Slovenia are kept. The checksum of each table is verified.
+- **As Slovenia reported them:** nitrate as NO3 and ammonium as NH4, not as nitrogen, as GRQA converts them. So nitrate has the unit of the limit for drinking water.
+- **Below detection** is the limit of detection with the flag `below_detection`: 2,812 of the values, about a quarter for phosphorus, BOD5, ammonium and suspended solids. The limit changed over the years, so a step in a low curve can be the laboratory.
+- **Nitrite and COD are left out:** they begin only in 2020.
+- **Stations are places of their own**, kind `water_quality`, not merged with the gauges of ARSO. Names are written with č, š and ž by hand.
+
+**Consequences.** These are single samples of the past, 2 to 26 a year, the newest of December 2021. A page must give the day of the sample and must not show the last value as the state of now. When the EEA answers, its table replaces this one or continues it, after a check on the same samples.

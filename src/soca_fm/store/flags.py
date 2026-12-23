@@ -38,6 +38,7 @@ _BY_SOURCE: dict[str, dict[str, int]] = {
     "bike_share": {"closed": OTHER},  # the station does not rent; the counts hold
     # "<2" is kept as 2 and ">100" as 100, each with its flag: neither is a measured number
     "drinking_water": {"below_detection": OTHER, "above_range": OTHER, "fewer_than": OTHER},
+    "published": {"below_detection": OTHER},  # rivers (GRQA): the value is the limit of detection
     # JSON-stat / Eurostat observation status
     "eurostat": {"p": PROVISIONAL, "e": ESTIMATED, "f": ESTIMATED, "s": ESTIMATED},
     "sistat": {"p": PROVISIONAL, "e": ESTIMATED, "f": ESTIMATED, "s": ESTIMATED},

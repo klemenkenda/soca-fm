@@ -12,19 +12,39 @@ repository md5 and whether the local copy matched it, and a ready citation.
 Each newly downloaded file also gets a retrieval record (common.record_retrieval).
 
 Selection: ``--datasets core`` (default), ``all``, or comma-separated keys.
+A dataset with ``members`` is a few tables inside a very large zip: only they are read, in ranges, and only
+their rows for Slovenia are kept (``download_members``).
+
 Licences are recorded per dataset; NC-licensed sets are excluded from 'core'.
 """
 
 from __future__ import annotations
 
+import codecs
+import csv
 import fnmatch
 import hashlib
+import io
+import itertools
 import json
 import logging
+import struct
+import time
+import zipfile
+import zlib
 from pathlib import Path
 
 from .chunks import Chunk, run_chunks
-from .common import PROVENANCE_DIR, get_session, record_retrieval, source_dir, utcnow_iso, write_series_meta
+from .common import (
+    PROVENANCE_DIR,
+    RateLimiter,
+    get_session,
+    record_retrieval,
+    save_raw,
+    source_dir,
+    utcnow_iso,
+    write_series_meta,
+)
 from .contract import Alias, Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta
 from .meta import period as meta_period
@@ -113,6 +133,15 @@ DATASETS = {
         include=["*.csv"],
         note="S5P 1 km yearly AQ grid; model files (*.joblib) excluded",
     ),
+    "grqa_rivers": dict(
+        repo="zenodo",
+        id="15335450",
+        lic="CC-BY-4.0",
+        core=True,
+        include=["GRQA_source_data_v1.4.zip"],
+        members=["NO3N", "NH4N", "TN", "TP", "BOD5", "TOC", "TSS"],
+        note="GRQA 1.4: water quality of 24 river stations in Slovenia, 1995-2021, reported to the EEA (Waterbase)",
+    ),
     "land_patch_samples": dict(
         repo="pangaea",
         id="914271",
@@ -191,6 +220,8 @@ SPEC = Connector(
         Download("--datasets core", queue="noauth:published"),
         Download("--datasets grassland_mowing,greendatai_water,pm_exposure_ljubljana", queue="noauth:published"),
         Download("--convert --datasets core", queue="noauth:published"),
+        Download("--datasets grqa_rivers", queue="noauth:published"),  # D-182
+        Download("--convert --datasets grqa_rivers", queue="noauth:published"),
     ],
 )
 
@@ -370,6 +401,93 @@ def download(sess, f: dict, target, key: str = "") -> dict:
     }
 
 
+ZENODO_PAUSE = 10.0  # seconds between requests: the Crawl-delay of zenodo.org/robots.txt
+ZIP_END = 300_000  # bytes at the end of the zip that hold its list of files
+
+
+def _range(sess, lim, url: str, start: int, end: int):
+    """The answer for the bytes ``start`` to ``end`` (without it); never the whole file."""
+    with lim:
+        r = sess.get(url, headers={"Range": f"bytes={start}-{end - 1}"}, stream=True, timeout=600)
+    if r.status_code != 206:
+        r.close()
+        raise IOError(f"HTTP {r.status_code} in place of a part of the file")
+    return r
+
+
+def _unpacked(chunks, info: zipfile.ZipInfo):
+    """The text of one deflated member as it arrives (local header first); its checksum is verified at the end."""
+    chunks, buf = iter(chunks), b""
+    for chunk in chunks:
+        buf += chunk
+        if len(buf) >= 30 and len(buf) >= (skip := 30 + sum(struct.unpack("<HH", buf[26:30]))):
+            break
+    else:
+        raise IOError(f"{info.filename}: cut short")
+    unzip, text, crc = zlib.decompressobj(-15), codecs.getincrementaldecoder("utf-8")(), 0
+    for chunk in itertools.chain([buf[skip:]], chunks):
+        data = unzip.decompress(chunk)
+        crc = zlib.crc32(data, crc)
+        yield text.decode(data)
+        if unzip.eof:
+            break
+    if not unzip.eof or crc != info.CRC:
+        raise IOError(f"{info.filename}: checksum does not match")
+
+
+def _lines(parts):
+    rest = ""
+    for part in parts:
+        *whole, rest = (rest + part).split("\n")
+        yield from (x + "\n" for x in whole)
+    if rest:
+        yield rest
+
+
+def download_members(sess, f: dict, ds: dict, key: str, pause: float = ZENODO_PAUSE) -> dict:
+    """The rows for Slovenia of the ``members`` of a large zip, one CSV each; a table on disk is not asked again."""
+    held = source_dir(NAME) / "files" / key
+    missing = [m for m in ds["members"] if not (held / f"{m}_SI.csv").exists()]
+    if missing:
+        lim = RateLimiter(pause)
+        time.sleep(pause)  # the record itself was asked just now
+        first = max(0, f["size"] - ZIP_END)
+        with _range(sess, lim, f["url"], first, f["size"]) as r:
+            end = r.content
+        tables = {}
+        # zipfile takes what stands before the list of files for something put before the zip: offsets are moved back
+        with zipfile.ZipFile(io.BytesIO(end)) as z:
+            for i in z.infolist():
+                if i.filename.endswith("_WATERBASE.csv") and "/processed/" in f"/{i.filename}":
+                    tables[i.filename.rsplit("/", 1)[-1].split("_")[0]] = i
+    for m in missing:
+        i = tables[m]
+        start = i.header_offset + first
+        with _range(sess, lim, f["url"], start, min(f["size"], start + i.compress_size + 2000)) as r:
+            rows = csv.reader(_lines(_unpacked(r.iter_content(1 << 20), i)))
+            head = next(rows)
+            country = head.index("site_country")
+            out = io.StringIO()
+            w = csv.writer(out, lineterminator="\n")
+            w.writerow(head)
+            n = 0
+            for row in rows:
+                if row[country] == "SI":
+                    w.writerow(row)
+                    n += 1
+        if not n:
+            raise ValueError(f"{key}: no row for Slovenia in {m}")
+        save_raw(out.getvalue(), NAME, f"{key}/{m}_SI.csv")
+        log.info("%s: %s, %d rows", key, m, n)
+    return {
+        "present": True,
+        "md5_verified": None,
+        "local": f"raw/{NAME}/files/{key}/<table>_SI.csv",
+        "kept": "rows for Slovenia of " + ", ".join(ds["members"]) + "; CRC-32 of each table verified",
+        "verified_at": utcnow_iso(),
+    }
+
+
 def _md5(path) -> str:
     h = hashlib.md5()
     with open(path, "rb") as fh:
@@ -422,7 +540,10 @@ def run(product: str, opts: Options) -> list[str]:
         local = {}
         for f in files:
             try:
-                local[f["name"]] = download(sess, f, d / f["name"].replace("/", "_"), key)
+                if ds.get("members"):
+                    local[f["name"]] = download_members(sess, f, ds, key)
+                else:
+                    local[f["name"]] = download(sess, f, d / f["name"].replace("/", "_"), key)
             except Exception as e:
                 failed += 1
                 log.error("%s/%s: %s", key, f["name"], e)
@@ -593,6 +714,81 @@ def conv_household_load(d):
             extra={"dataset": "household_load", "freq": "15min", "licence": "CC-BY-4.0"},
         )
     ]
+
+
+# parameter -> (variable, unit). The values are those that Slovenia reported: nitrate as NO3 and ammonium as NH4,
+# as in the limits for drinking water, where GRQA itself converts both to nitrogen.
+GRQA = {
+    "NO3N": ("nitrate", "mg/L", "mg{NO3}/L"),
+    "NH4N": ("ammonium", "mg/L", "mg{NH4}/L"),
+    "TN": ("total_nitrogen", "mg/L", "mg{N}/L"),
+    "TP": ("total_phosphorus", "mg/L", "mg{P}/L"),
+    "BOD5": ("bod5", "mg/L", "mg{O2}/L"),
+    "TOC": ("organic_carbon", "mg/L", "mg{C}/L"),
+    "TSS": ("suspended_solids", "g/m3", "mg/L"),
+}
+# The names in the source are in capitals and without č, š and ž.
+GRQA_SITES = {
+    "SIV1010": ("Mura", "Ceršak"),
+    "SIV1082": ("Mura", "Mota"),
+    "SIV2005": ("Drava", "Tribej"),
+    "SIV2010": ("Drava", "Dravograd"),
+    "SIV2199": ("Drava", "Ormož most"),
+    "SIV3530": ("Sava", "Medno"),
+    "SIV3729": ("Sava", "Podkraj"),
+    "SIV3860": ("Sava", "Jesenice na Dolenjskem"),
+    "SIV4360": ("Kamniška Bistrica", "izvir"),
+    "SIV4750": ("Sotla", "Rakovec"),
+    "SIV4753": ("Sotla", "Rigonce"),
+    "SIV4818": ("Kolpa", "Osilnica"),
+    "SIV4862": ("Kolpa", "Radoviči (Metlika)"),
+    "SIV5110": ("Ljubljanica", "Zalog"),
+    "SIV6030": ("Savinja", "Luče"),
+    "SIV6210": ("Savinja", "Veliko Širje"),
+    "SIV7190": ("Krka", "Krška vas"),
+    "SIV8010": ("Soča", "Trenta"),
+    "SIV8012": ("Soča", "Spodnja Trenta"),
+    "SIV8200": ("Soča", "Solkanski jez"),
+    "SIV8600": ("Vipava", "Miren"),
+    "SIV8730": ("Nadiža", "Robič"),
+    "SIV9050": ("Reka", "Cerkvenikov mlin"),
+    "SIV9300": ("Dragonja", "Dragonja"),
+}
+
+
+def conv_grqa_rivers(d):
+    frames, meta = [], {}
+    for p, (variable, unit, written) in GRQA.items():
+        df = _pd.read_csv(d / f"{p}_SI.csv", dtype=str, keep_default_na=False)
+        if set(df["source_unit"]) != {written}:
+            raise ValueError(f"grqa_rivers {p}: unit {sorted(set(df['source_unit']))}, expected {written}")
+        df["series_id"] = "published:grqa_rivers:" + df["site_id"] + ":" + variable
+        frames.append(
+            _pd.DataFrame(
+                {
+                    "series_id": df["series_id"],
+                    "timestamp": _local(df["obs_date"], "%Y-%m-%d"),
+                    "value": df["source_obs_value"].astype(float),
+                    "quality_flag": df["detection_limit_flag"].map({"<": "below_detection"}),
+                }
+            )
+        )
+        for r in df.drop_duplicates("series_id").itertuples():
+            river, place = GRQA_SITES.get(r.site_id, (None, r.site_name))
+            meta[r.series_id] = SeriesMeta(
+                r.series_id,
+                domain="hydro",
+                station_id=r.site_id,
+                station_name=f"{river}, {place}" if river else place,
+                lat=float(r.lat_wgs84),
+                lon=float(r.lon_wgs84),
+                variable=variable,
+                unit=unit,
+                time_label="local_day",
+                time_source="feed",
+                extra={"dataset": "grqa_rivers", "site": r.site_id, "river": river, "licence": "CC-BY-4.0"},
+            )
+    return _pd.concat(frames, ignore_index=True), list(meta.values())
 
 
 _TELRAAM_COLS = {

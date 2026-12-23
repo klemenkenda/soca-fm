@@ -2,7 +2,9 @@
   "commands": [
     "published --datasets core",
     "published --datasets grassland_mowing,greendatai_water,pm_exposure_ljubljana",
-    "published --convert --datasets core"
+    "published --convert --datasets core",
+    "published --datasets grqa_rivers",
+    "published --convert --datasets grqa_rivers"
   ],
   "legacy": []
 }

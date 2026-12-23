@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Water quality of rivers 1995 to 2021, D-182 (code)
+
+- New data set `grqa_rivers` in the source `published`: nitrate, ammonium, nitrogen, phosphorus, BOD5, organic carbon and suspended solids at 24 river stations. History only; no page yet.
+- To deploy: pull; the download queue has two new commands, `published --datasets grqa_rivers` (9 requests 10 seconds apart, at most 120 MB read, 4 MB kept) and `published --convert --datasets grqa_rivers`. After the loader: `jobs restart registry`, then `jobs restart api`. No migration.
+
 ## 2026-12-23: The household price of electricity split into energy, network and levies (code)
 
 - One more Eurostat table, `nrg_pc_204_c`, by year since 2017. The weekly job `eurostat_refresh` fetches it by itself at its next run (one request); to have it at once: `eurostat --datasets nrg_pc_204_c`.
