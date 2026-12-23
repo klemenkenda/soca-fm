@@ -43,7 +43,7 @@ def latest(
     and the highest level of the alerts open on that series (``alert_level``, None without one).
     Of two series of the same time the mean goes before the maximum: the wind, not its gust. A forecast stands
     only where nothing was measured in the day before it. Values of the future are not of now.
-    A value whose flag masks is left out; its time stays."""
+    A value whose flag masks is left out; its time stays. ``flag`` is for the caller to put into words."""
     where = [
         "s.quantity_id = %(quantity)s",
         access.clause("s.access_class", "s.source_id"),
@@ -64,7 +64,7 @@ def latest(
             SELECT DISTINCT ON (e.entity_id)
                    e.entity_id, e.name, e.type, e.attrs->>'country' AS country, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
                    s.series_id, s.source_id, s.unit, s.official, l.ts,
-                   CASE WHEN f.masks THEN NULL ELSE l.value END AS value
+                   CASE WHEN f.masks THEN NULL ELSE l.value END AS value, l.flag
             FROM series s JOIN {_NOW} l ON l.series_id = s.series_id
             JOIN entity e ON e.entity_id = s.entity_id
             LEFT JOIN flag f ON f.flag_id = l.flag

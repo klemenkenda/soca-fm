@@ -104,6 +104,7 @@
   },
   "value": {
     "asOf": "{{time}} ({{age}})",
+    "lastSample": "zadnji vzorec {{time}} ({{age}})",
     "of": "od {{total}}"
   },
   "gridBattery": {
@@ -491,7 +492,17 @@
     "newest": "Najnovejše",
     "ended": "NIB od {{day}} ni poslal nobene vrednosti."
   },
+  "riverQuality": {
+    "nitrate": "Nitrat, kot NO₃",
+    "ammonium": "Amonij, kot NH₄",
+    "total_nitrogen": "Celotni dušik, kot N",
+    "total_phosphorus": "Celotni fosfor, kot P",
+    "bod5": "Biokemijska potreba po kisiku v 5 dneh, kot O₂",
+    "organic_carbon": "Celotni organski ogljik, kot C",
+    "suspended_solids": "Suspendirane snovi"
+  },
   "sourceNote": {
+    "river_quality": "Vzorci, vzeti na tisti dan v preteklosti, od 2 do 26 na leto na postajo; zadnji so iz leta 2021 ali prej. Ne povedo, kakšna je reka danes. Nitrat je podan kot NO3 in amonij kot NH4, kakor je poročala Slovenija. Kjer je bilo snovi premalo za meritev, je vpisana najmanjša količina, ki jo je laboratorij še lahko zaznal, zato so skoki v krivulji pogosto sprememba metode in ne vode.",
     "drinking_water": "Vsaka vrednost je iz vzorca, vzetega na tisti dan v preteklosti. Ne pove, ali je voda danes varna: to vprašajte svojega dobavitelja vode. Kjer je bilo snovi premalo za meritev, je vpisana najmanjša količina, ki jo je laboratorij še lahko zaznal, zato so skoki v krivulji pogosto sprememba metode in ne vode. Če je bilo v dnevu več vzorcev, velja najvišja vrednost.",
     "pis_permits": "Dovoljenja so šteta po dnevu pravnomočnosti, brez sprememb, podaljšanj in legalizacij. Dnevi do dovoljenja so mediana od vloge do pravnomočnosti, iz vsaj 5 dovoljenj; tistih, na katera se še čaka, v njej ni. Zadnja dva meseca se lahko še spremenita. Občine imajo samo letna števila, za 1 do 4 dovoljenja pa števila ni.",
     "firms": "Vroča mesta, ki jih sateliti vidijo ob preletu nekajkrat na dan, z zamudo dveh do treh ur. Toplotna točka ni poročilo o požaru: enak znak dajo tovarne, kurjenje na prostem in sonce na strehah, pod oblaki pa satelit ne vidi ničesar. Tri od štirih točk od leta 2012 so v Anhovem in na Jesenicah; te in kraji s pogostimi odsevi so med znanimi viri toplote. Med koncem zadnjega celoletnega arhiva in začetkom naših prevzemov so podatki nepopolni.",
@@ -641,6 +652,7 @@
     "max": "maksimum",
     "sum": "vsota",
     "instant": "trenutna vrednost",
+    "sample": "posamezen vzorec",
     "last": "zadnja vrednost",
     "median": "mediana",
     "count": "število"
@@ -1624,6 +1636,7 @@
         "energy_charts": "Energy-Charts",
         "eo_sites": "Satelitske ploskve (Earth Engine)",
         "eobs": "E-OBS",
+        "river_quality": "Kakovost rek (GRQA, EEA)",
         "eurostat": "Eurostat",
         "gee": "Sateliti (Earth Engine)",
         "geosphere": "GeoSphere Austria",
@@ -1666,6 +1679,7 @@
         "dl_eea_aq_datasets_1_2_3": "Meritve vseh postaj",
         "dl_eo_sites": "Nizi za izbrane ploskve",
         "dl_eobs": "Dnevno vreme na mreži",
+        "dl_river_quality_archive": "Vzorci od leta 1995",
         "dl_published_datasets_core": "Glavne zbirke",
         "dl_published_datasets_grassland_mowing_greendatai_water_pm_exposure_ljubljana": "Košnja, voda, izpostavljenost delcem v Ljubljani",
         "dl_published_convert_datasets_core": "Glavne zbirke, pretvorjene v nize",
@@ -1802,6 +1816,7 @@
       "gurs_etn": "Prodaje nepremičnin (GURS)",
       "pis_permits": "Gradbena dovoljenja (PIS)",
       "drinking_water": "Pitna voda (monitoring)",
+      "river_quality": "Kakovost vode v rekah",
       "lpt_parking": "Parkirišča v Ljubljani (LPT)",
       "erviss": "Gripa in okužbe dihal (ECDC)",
       "power_cuts": "Izklopi elektrike (distributerji)",
@@ -1842,6 +1857,8 @@
     "seriesCount_few": "{{n}} vrste",
     "seriesCount_other": "{{n}} vrst",
     "newest": "najnovejša {{age}}",
+    "lastSample": "zadnji vzorec {{age}}",
+    "hollow": "Prazen krog: posamezni vzorci iz preteklosti, ne stanje zdaj.",
     "hidePanel": "Pomanjšaj plasti",
     "showPanel": "Razširi plasti",
     "full": "Celoten zaslon",

@@ -62,7 +62,7 @@ import css from '../components/map/map.module.css';
 import { TypeWord } from '../components/map/PlantSign';
 import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
 import { impossible, insteadOf, LeftOut } from '../components/possible';
-import { told } from '../components/remarks';
+import { riverName, sampled, samplesOnly, told } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import {
@@ -143,7 +143,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
   const [chosen, setChosen] = useState<number | null>(null);
   const [filter, setFilter] = useState('');
   const name = (s: SeriesWithLatest) =>
-    seriesLabel(s, quantities.data?.get(s.quantity ?? '')?.name ?? plainCode(s.variable ?? s.quantity ?? s.key));
+    riverName(t, s) || seriesLabel(s, quantities.data?.get(s.quantity ?? '')?.name ?? plainCode(s.variable ?? s.quantity ?? s.key));
 
   return (
     <aside className={css.drawer} aria-label={t('map.place')}>
@@ -210,7 +210,16 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
                         </span>
                         <span className={css.seriesMeta}>
                           {s.source}
-                          {s.last_ts ? `, ${formatInstant(s.last_ts, lang, s.time_label ?? undefined)}` : ''}
+                          {s.last_ts
+                            ? `, ${
+                                sampled(s)
+                                  ? t('value.lastSample', {
+                                      time: formatInstant(s.last_ts, lang, s.time_label ?? undefined),
+                                      age: formatAge((Date.now() - Date.parse(s.last_ts)) / 1000, lang),
+                                    })
+                                  : formatInstant(s.last_ts, lang, s.time_label ?? undefined)
+                              }`
+                            : ''}
                         </span>
                       </button>
                     </li>
@@ -372,8 +381,9 @@ export function MapPage() {
               s.name,
               reading?.value != null ? `${formatNumber(reading.value, lang, 0)} ${formatUnit(reading.unit)}` : '',
               t('map.seriesCount', { count: s.n_series, n: formatNumber(s.n_series, lang) }),
-              s.last_ts ? t('map.newest', { age: formatAge((now - Date.parse(s.last_ts)) / 1000, lang) }) : '',
+              s.last_ts ? t(samplesOnly(s.groups) ? 'map.lastSample' : 'map.newest', { age: formatAge((now - Date.parse(s.last_ts)) / 1000, lang) }) : '',
             ].filter(Boolean),
+            hollow: samplesOnly(s.groups),
           };
         }),
     [sites.data, passes, visibleGroup, familyOfSource, dose.data, doseAt, t, lang, now, selected],
@@ -688,6 +698,7 @@ export function MapPage() {
           </label>
         </div>
         <p className={css.shown}>{t('map.shown', { count: dots.length, n: formatNumber(dots.length, lang) })}</p>
+        {dots.some((d) => d.hollow) && <p className={css.hint}>{t('map.hollow')}</p>}
         {/* the places on the map as a list, for the keyboard and screen readers (plan 15 step 24) */}
         <details className={css.asList}>
           <summary>{t('map.asList')}</summary>
@@ -695,7 +706,12 @@ export function MapPage() {
             {placesShown.slice(0, 300).map((s) => (
               <li key={s.entity_id}>
                 <button type="button" aria-pressed={s.entity_id === selected} onClick={() => pick(s.entity_id)}>
-                  <span className={css.srcName}>{s.name}</span>
+                  <span className={css.srcName}>
+                    {s.name}
+                    {samplesOnly(s.groups) && s.last_ts
+                      ? `, ${t('map.lastSample', { age: formatAge((now - Date.parse(s.last_ts)) / 1000, lang) })}`
+                      : ''}
+                  </span>
                   <span className={css.n}>{formatNumber(s.n_series, lang)}</span>
                 </button>
               </li>

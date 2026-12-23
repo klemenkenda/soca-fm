@@ -65,6 +65,10 @@ ACCESS: dict[str, tuple[str, str]] = {
         "public",
         "the project's own rules engine: threshold exceedances; each event keeps its series' class",
     ),
+    "river_quality": (
+        "public",
+        "CC BY 4.0, stated in the Zenodo record of GRQA 1.4; the EEA reuse policy is CC BY 4.0 too",
+    ),
     "sistat": ("public", "CC BY 4.0 (SURS tables on OPSI)"),
     "sunseed": ("internal", "smart meters of households; no licence text with the data"),
     "atena": ("internal", "crawls of 2014 and 2020 with licences that were never settled"),

@@ -18,7 +18,7 @@ import { formatInstant, formatNumber, formatUnit } from '../format';
 import { Attribution } from './Attribution';
 import { Download } from './Download';
 import { withoutImpossible } from './possible';
-import { apart, told } from './remarks';
+import { apart, sampled, told } from './remarks';
 import { toneOf } from '../colours';
 import css from './SeriesChart.module.css';
 import { Answer, Loading } from './states';
@@ -62,7 +62,7 @@ const FORECAST_DAYS = 31;
  * another range asks only for the values. */
 export function SeriesChart({ series, label }: { series: Series; label: string }) {
   const { t, i18n } = useTranslation();
-  const [range, setRange] = useState<Range>((series.period_s ?? 0) >= 86400 ? '1y' : '7d');
+  const [range, setRange] = useState<Range>(sampled(series) ? 'all' : (series.period_s ?? 0) >= 86400 ? '1y' : '7d');
   const days = RANGES[range];
   const { start, end } = span(series, days);
   const data = useSeriesData(series.series_id, start, end);
