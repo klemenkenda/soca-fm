@@ -2644,3 +2644,18 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **Nothing is fixed to the first five days.** The units of the axis, the steps of the zoom, what counts as new (24 hours, later 7 or 30 days) and the busiest day, week or month follow the length of the story. Marks that find no place are joined into one with their number.
 
 **Consequences.** The plain name and the half sentence of a source stand in `registry/plain.csv`; a source without a line there shows its title from the registry.
+
+## D-178: The rain of ICON-EU is kept as issued, on the model's own grid (2026-12-23)
+
+**Context.** The river forecast reads the rain of ECMWF at 0.25°. ICON-EU of the German weather service has cells of about 6.5 km, but its runs stay on the server for a day only, and we know of no archive of its own at DWD. A comparison needs runs that somebody kept.
+
+**Decision.**
+
+- **One run a day, 00 UTC, hours 6 to 102 in steps of 6**: the river forecast reads 72 hours, up to 26 hours after the start of the run.
+- **On the model's own triangles**, 1,741 cells in 45.0 to 47.25° N, 13 to 17° E, not averaged and not moved. DWD no longer gives the regular grid.
+- **The identifier of the grid is checked in every file.** On another grid the same cell numbers are other places, so the job stops until somebody has looked.
+- **Only whole runs lie where a forecast looks**; the steps of an unfinished one are in `files/partial/`.
+- **Files, no series**: a series for each cell would be 11 million forecast values a year, and nothing reads single cells. The means of the catchments come later, with the forecast that uses them.
+- **Public**, CC BY 4.0, with DWD's words "Quelle: Deutscher Wetterdienst"; what is computed from it must say so.
+
+**Consequences.** No forecast changes. Totals are rounded in the file, so the rain of six hours can come out as -0.002 mm.

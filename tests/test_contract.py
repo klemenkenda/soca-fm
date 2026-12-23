@@ -211,8 +211,8 @@ def _writes(path: Path) -> set[tuple[str, str, str]]:
                 continue
             attr = isinstance(n.func, ast.Attribute)
             call = n.func.attr if attr else getattr(n.func, "id", "")
-            if call == "to_csv" and not n.args and not any(k.arg == "path_or_buf" for k in n.keywords):
-                continue                                  # no target: it returns the text
+            if call in ("to_csv", "to_parquet") and not n.args and not any(k.arg in ("path_or_buf", "path") for k in n.keywords):
+                continue                                  # no target: it returns the text or the bytes
             if call in WRITERS:
                 found.add((path.stem, fn.name, call))
             elif call == "open":
