@@ -92,9 +92,11 @@ class Value:
 
 @dataclasses.dataclass(frozen=True)
 class Result:
-    """What a tool computed. ``title``: what it is about, for our own page. ``hidden``: its values stay here."""
+    """What a tool computed. ``title``: what it is about, as the person may know it, for our own page. ``about``: the same as
+    anybody may know it, for the model. ``hidden``: its values stay here."""
 
     title: str
+    about: str
     values: Mapping[str, Value]
     hidden: bool = False
 
@@ -184,4 +186,4 @@ def told(result_id: str, r: Result) -> dict[str, Any]:
     for k, v in r.values.items():
         x = v.x.isoformat() if isinstance(v.x, dt.datetime) else float(f"{v.x:.6g}") if isinstance(v.x, float) else v.x
         out[k] = f"{x} {v.unit}" if v.unit else x
-    return {"id": result_id, "about": r.title, "values": out}
+    return {"id": result_id, "about": r.about, "values": out}

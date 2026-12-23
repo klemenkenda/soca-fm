@@ -11,9 +11,13 @@ from soca_fm.chat.words import NotFromData, Result, Value, fill, number, own, sh
 
 AT = dt.datetime(2026, 7, 1, 12, 30, tzinfo=dt.UTC)
 OPEN = {
-    "r1": Result("PM10, Testno", {"max": Value(1234.56, "µg/m³"), "max_at": Value(AT, form="time"), "n": Value(720)})
+    "r1": Result(
+        "PM10, Testno",
+        "PM10, Testno",
+        {"max": Value(1234.56, "µg/m³"), "max_at": Value(AT, form="time"), "n": Value(720)},
+    )
 }
-HIDDEN = {"r1": Result("Zaprti vir", {"mean": Value(41.7, "MW"), "last": Value(98.6, "MW")}, hidden=True)}
+HIDDEN = {"r1": Result("Zaprti vir", "Zaprti vir", {"mean": Value(41.7, "MW"), "last": Value(98.6, "MW")}, hidden=True)}
 
 
 def test_our_numbers_go_into_the_words():
@@ -60,7 +64,7 @@ def test_a_hidden_result_is_told_without_values_and_written_by_us():
     assert "41" not in sent and "98" not in sent and "MW" not in sent and "Zaprti" not in sent
     assert json.loads(sent)["values_not_shown_to_you"] == ["last", "mean"]
     assert own(HIDDEN, "en") == "Zaprti vir: mean: 41.7 MW; newest: 98.6 MW."
-    assert own({"r1": Result("Prazno", {})}, "sl") == "Prazno: ni vrednosti."
+    assert own({"r1": Result("Prazno", "Prazno", {})}, "sl") == "Prazno: ni vrednosti."
 
 
 def test_how_values_read():

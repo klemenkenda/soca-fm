@@ -150,7 +150,8 @@ class One:
 
     row: Row
     open: bool
-    title: str
+    title: str  # as the person may know it: also a place that is not public
+    about: str  # as anybody may, for the model; empty for a closed series
     frame: pd.DataFrame = dataclasses.field(default_factory=pd.DataFrame)
 
     @property
@@ -262,7 +263,7 @@ class Desk:
             raise Wrong("forecasts are not analysed here: link to /forecasts")
         path = self._link(f"/series/{series_id}", self._title(mine or row))
         assert path
-        return One(row, is_open, self._title(mine or row))
+        return One(row, is_open, self._title(mine or row), self._title(row) if is_open else "")
 
     # ------------------------------------------------------------------ find
     def find(self, a: Find) -> Row:
@@ -387,7 +388,7 @@ class Desk:
             one = self._one(series_id)
             x, at = one.row["latest_value"], one.row["latest_ts"]
             values = {"last": Value(float(x), one.unit), "last_at": Value(at, form="time")} if x is not None else {}
-            key = self._add(Result(one.title, values, hidden=not one.open))
+            key = self._add(Result(one.title, one.about, values, hidden=not one.open))
             out.append(self._told(key))
             rows.append([one.title, x, one.unit, self._when(at)])
             used.append(self._item(one, at, at, 1 if x is not None else 0))
@@ -399,7 +400,7 @@ class Desk:
     def _told(self, key: str) -> Row:
         result = self.results[key]
         if not result.hidden:
-            self._tell(result.title)
+            self._tell(result.about)
         return told(key, result)
 
     def _item(self, one: One, lo: Any, hi: Any, n: int, missing: float | None = None) -> Row:
@@ -472,7 +473,7 @@ class Desk:
             if "clear" in t:
                 values["clear"] = Value(int(t["clear"]))
                 values["years"] = Value(t["steps"])
-            self._add(Result(ones[0].title, values, hidden))
+            self._add(Result(ones[0].title, ones[0].about, values, hidden))
             block = self._lines(ones, lo, hi)
         elif a.kind == "correlation":
             block, how = self._correlation(ones[0], ones[1], hidden, lo, hi)
@@ -510,7 +511,7 @@ class Desk:
                     values[k] = Value(s[k].to_pydatetime(), form="time")
             if one.sums and s["n"]:
                 values["total"] = Value(s["mean"] * s["n"], one.unit)
-            self._add(Result(one.title, values, hidden=not one.open))
+            self._add(Result(one.title, one.about, values, hidden=not one.open))
 
     def _difference(self, a: One, b: One, hidden: bool) -> None:
         if a.unit != b.unit or a.frame.empty or b.frame.empty:
@@ -525,7 +526,7 @@ class Desk:
             "first_higher_share": Value(float((apart > 0).mean()), form="share"),
             "pairs": Value(len(both)),
         }
-        self._add(Result(f"{a.title} / {b.title}", values, hidden))
+        self._add(Result(f"{a.title} / {b.title}", f"{a.about} / {b.about}", values, hidden))
 
     def _by(self, one: One, period: str) -> tuple[Row, str]:
         each = period == "each_month"
@@ -542,7 +543,7 @@ class Desk:
                 "lowest": Value(r["lowest"], form=form), "lowest_value": Value(r["lowest_mean"], one.unit),
                 "left_out": Value(r["left_out"]),
             }  # fmt: skip
-        self._add(Result(one.title, values, hidden=not one.open))
+        self._add(Result(one.title, one.about, values, hidden=not one.open))
         kept = rows[-POINTS:]
         points = [[shown(Value(x["key"], form=form), self.lang), float(f"{x['mean']:.6g}")] for x in kept]
         line = {"series_id": one.id, "name": self._bars(one, period, total), "unit": one.row["unit"], "points": points}
@@ -574,7 +575,7 @@ class Desk:
             if "r_at_once" in c:
                 values["r_at_once"] = Value(c["r_at_once"])
             values["lag_at_the_edge"] = Value(int(c["at_the_edge"]))
-        self._add(Result(f"{a.title} → {b.title}", values, hidden))
+        self._add(Result(f"{a.title} → {b.title}", f"{a.about} → {b.about}", values, hidden))
         return self._lines([a, b], lo, hi), f"correlation_{'days' if daily else 'hours'}"
 
     def _extremes(self, one: One, lowest: bool) -> Row:
@@ -583,7 +584,7 @@ class Desk:
         for i, x in enumerate(found[:3], 1):
             values[f"top{i}"] = Value(x["value"], one.unit)
             values[f"top{i}_at"] = Value(x["at"].to_pydatetime(), form="time")
-        self._add(Result(one.title, values, hidden=not one.open))
+        self._add(Result(one.title, one.about, values, hidden=not one.open))
         columns = self._heads("time", "value", units={"value": one.row["unit"]})
         rows = [[self._when(x["at"]), x["value"]] for x in found]
         return {"type": "table", "columns": columns, "rows": rows, "more": 0}
@@ -597,7 +598,7 @@ class Desk:
             if g["longest"]:
                 values["longest"] = Value(g["longest"][0]["hours"], "h")
                 values["longest_from"] = Value(g["longest"][0]["from"].to_pydatetime(), form="time")
-        self._add(Result(one.title, values, hidden=not one.open))
+        self._add(Result(one.title, one.about, values, hidden=not one.open))
         columns = self._heads("from", "to", "length", units={"length": "h"})
         rows = [[self._when(h["from"]), self._when(h["to"]), h["hours"]] for h in g.get("longest", [])]
         return {"type": "table", "columns": columns, "rows": rows, "more": max(0, g.get("count", 0) - len(rows))}
@@ -619,9 +620,13 @@ class Desk:
         top = sorted(by_type.items(), key=lambda x: -x[1])
         found = []
         whole = "Vsi dogodki" if self.lang == "sl" else "All events"
-        found.append(self._told(self._add(Result(whole, {"n": Value(sum(by_type.values()))}))))
+        found.append(self._told(self._add(Result(whole, whole, {"n": Value(sum(by_type.values()))}))))
         for code, n in top[:10]:
-            found.append(self._told(self._add(Result(self._name(kinds[code], code), {"n": Value(n)}))))
+            found.append(
+                self._told(
+                    self._add(Result(self._name(kinds[code], code), self._name(kinds[code], code), {"n": Value(n)}))
+                )
+            )
         counted = [[self._name(kinds[c], c), n] for c, n in top[:ROWS]]
         columns = self._heads("type", "count")
         self.blocks.append({"type": "table", "columns": columns, "rows": counted, "more": max(0, len(top) - ROWS)})
