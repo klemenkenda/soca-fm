@@ -46,7 +46,7 @@
   /* kinds of events, the same on every page (colours.ts); none is the amber or the red of a level alone */
   --ev-lightning: #d3a400; --ev-intervention: #d6402f; --ev-road: #6a4ce2; --ev-accident: #b0368f; --ev-earthquake: #8c5a2b;
   --ev-warning: #e07b00; --ev-roadworks: #0f8b8d; --ev-outage: #5d7a00; --ev-power-cut: #3d3f9e; --ev-threshold: #257de0;
-  --ev-fire: #d6402f; --ev-nature: #2f7f9e; --ev-hazmat: #6f7d00; --ev-rescue: #1f6fd0; --ev-closure: #55636f; --ev-nuclear: #a8329f;
+  --ev-fire: #d6402f; --ev-nature: #2f7f9e; --ev-hotspot: #a3471a; --ev-heat-known: #7a6f66; --ev-hazmat: #6f7d00; --ev-rescue: #1f6fd0; --ev-closure: #55636f; --ev-nuclear: #a8329f;
   /* earthquakes by magnitude: under 1, 1, 2, 3, from 4 on */
   --quake-1: #dcc48a; --quake-2: #e3a03c; --quake-3: #dd6a24; --quake-4: #bf2a2a; --quake-5: #6d1140;
   --obj-police: #24428f; --obj-lake: #12b3cf; --snow: #4fb3cf;
@@ -104,7 +104,7 @@
   --cat-1: #338ced; --cat-2: #e76624; --cat-3: #00a888; --cat-4: #d28e05; --cat-5: #e24d8b; --cat-6: #0aac23; --cat-7: #9887ef; --cat-8: #eb6263;
   --ev-lightning: #f0c93a; --ev-intervention: #f0705f; --ev-road: #9887ef; --ev-accident: #dc6fbf; --ev-earthquake: #c99559;
   --ev-warning: #f09a2e; --ev-roadworks: #3bbabc; --ev-outage: #9dbb3a; --ev-power-cut: #8f93f5; --ev-threshold: #5aa3f2;
-  --ev-fire: #f0705f; --ev-nature: #5fb1d0; --ev-hazmat: #b3c13e; --ev-rescue: #64a4f0; --ev-closure: #a3b1bc; --ev-nuclear: #d678cd;
+  --ev-fire: #f0705f; --ev-nature: #5fb1d0; --ev-hotspot: #e08a55; --ev-heat-known: #b3a89e; --ev-hazmat: #b3c13e; --ev-rescue: #64a4f0; --ev-closure: #a3b1bc; --ev-nuclear: #d678cd;
   --quake-1: #8d7c4f; --quake-2: #d99a3a; --quake-3: #ec7c38; --quake-4: #ee5a55; --quake-5: #f07ac0;
   --obj-police: #5f7fdc; --obj-lake: #45cbe3; --snow: #8fd8ec;
   --grid-110: #a3742a; --grid-220: #dc9a35; --grid-400: #ffe2a8;

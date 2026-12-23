@@ -10,6 +10,43 @@ Times are local (CET) unless marked UTC.
 - Pictures of dashboards that are not public have invented values. The page says that the pictures are examples. New ones: `web/scripts/cards.mjs`.
 - To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration.
 
+## 2026-12-23: The rain that DWD's ICON-EU forecasts is kept from now on, D-178 (code)
+
+- New source `icon_eu`, public, no key: the run of 00 UTC, 6 to 102 hours in steps of 6, for 1,741 cells of the model's own grid around Slovenia. About 10 MB a day come, 0.1 MB is kept.
+- Files only (`raw/icon_eu/files/`), nothing in the database, no page and no forecast changes.
+- DWD keeps a run for about a day. The job looks every hour from 03 UTC on and fails from 06 UTC on while the run is not whole, so that somebody can still mend it.
+- To deploy: pull (the supervisor starts the new job `icon_eu` by itself), `jobs status` after a few minutes: `raw/icon_eu/files/` holds `cells.parquet` and `run_<today>00.parquet`. If it says that CCSDS packing is not supported, eccodes has to be renewed. Then `jobs restart registry`, `jobs restart api`. No migration, no web build.
+
+## 2026-12-23: All three in one deployment: hot spots, respiratory viruses, the repair of ENTSO-E (code)
+
+- The supervisor starts itself again after the pull and would start three new jobs at once: `firms`, `firms_history` and `erviss`. So they are paused before it.
+- 1. `jobs pause firms firms_history erviss` (`entsoe_hourly` is paused already). 2. pull. 3. `jobs restart loader`.
+- 4. `python -m soca_fm.ingest firms history` (22 small files), and when it is loaded, `jobs resume firms firms_history`.
+- 5. `jobs resume erviss`; after its first load `jobs restart registry`.
+- 6. `python -m soca_fm.ingest entsoe hourly` (about four minutes), a look at the newest quarter that the first run had stored, then `jobs resume entsoe_hourly`.
+- 7. `jobs restart api`, then `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync` (for the page of D-176; these three bring no dashboard). No migration.
+
+## 2026-12-23: Hot spots that satellites see, live and since 2012, D-169 (code)
+
+- New source `firms` (NASA), public, no key: "Toplotna točka s satelita". Two satellites, a few passes a day, two to three hours late; history of 14 years. It is no report of a fire, and says so.
+- The cement works at Anhovo, the steelworks at Jesenice and nine places where the sun probably shines off a roof have a type of their own, "Znan vir toplote s satelita". They are 78 % of all points and are not drawn on the map.
+- A layer on the map, off until chosen.
+- To deploy: see "All three in one deployment" above.
+
+## 2026-12-23: Flu and respiratory viruses week by week, from ECDC, D-171 (code)
+
+- New source `erviss`, public: flu-like illness and acute respiratory infection by age, and influenza, RSV and SARS-CoV-2 in tested samples, for Slovenia since June 2022. 29 series, about 6,400 values.
+- Once a day two headers are asked for; the files (0.7 MB) come only when a new week is out.
+- To deploy: see "All three in one deployment" above.
+
+## 2026-12-23: The newest quarter of ENTSO-E is not taken for whole, D-177 (code)
+
+- The first run kept an unfinished newest quarter, a load of 0, and never asked for it again. The job was paused.
+- Of load and generation the newest quarter is now kept only when a later one has come, and a quarter of generation only when all kinds have it. A kind more than three hours behind is not waited for.
+- The last 24 hours are asked for again at every run, and a later answer wins. ENTSO-E also sends single quarters of a border flow as a false 0, and had not corrected them hours later: a short 0 in both directions between large flows is therefore marked `suspect`. The first run starts 24 hours before the last stored value, so it puts that quarter right however long the job was paused; if the daily run has that day by then, its value counts.
+- A run takes about four minutes (244 s measured), not one: ENTSO-E answers most requests in 11 to 23 s, the outages of the lines in 58 s. The job counts as stuck after 45 minutes.
+- To deploy: see "All three in one deployment" above.
+
 ## 2026-12-23: The electricity page builds on Windows (code)
 
 - `Map.tsx` and `map.ts` in the same folder are one module on Windows, so the build on sentinel stopped; the first is now `PowerMap.tsx`. A test now refuses two files whose names differ only in upper and lower case.
