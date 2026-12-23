@@ -7,10 +7,12 @@ import { Link } from 'react-router';
 import { api, unwrap } from '../api/client';
 import { useMe, type Me } from '../api/queries';
 import { sayWhen } from '../format';
+import { Icon } from './icons';
 import css from './News.module.css';
 
 const QUARTER = 900_000;
 const FIRST = 3;
+const ICONS = { dashboard: 'dashboards', source: 'catalogue', fix: 'wrench', feature: 'star' };
 
 /** How many are unread. The number comes with the answer about the person, which every page has asked for already, and
  * is asked again every 15 minutes while the page is in sight. Used once, in the frame. */
@@ -58,6 +60,9 @@ export function NewsList({ all = false, onLeave }: { all?: boolean; onLeave: () 
       <ul className={css.list}>
         {shown.map((n) => (
           <li key={n.news_id} data-new={n.unread || undefined}>
+            <span className={css.kind} data-kind={n.kind} role="img" aria-label={t(`news.kind.${n.kind}`)} title={t(`news.kind.${n.kind}`)}>
+              <Icon name={ICONS[n.kind]} size={16} />
+            </span>
             <Link to={n.link} onClick={onLeave}>
               {n.title}
             </Link>
@@ -92,10 +97,10 @@ export function BarNews({ who, unread }: { who: string; unread: number }) {
       setOpen(false);
       button.current?.focus();
     };
-    document.addEventListener('mousedown', away);
+    document.addEventListener('mousedown', away, true);
     document.addEventListener('keydown', escape);
     return () => {
-      document.removeEventListener('mousedown', away);
+      document.removeEventListener('mousedown', away, true);
       document.removeEventListener('keydown', escape);
     };
   }, [open]);

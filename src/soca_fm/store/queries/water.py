@@ -36,7 +36,7 @@ def areas(
     D-199 have 9 for every remark until ``store.loader flags`` has run: of bacteria "not_exact", else below detection."""
     query = f"""
         WITH own AS (
-          SELECT s.series_id, s.entity_id, q.code AS quantity, q.unit, s.last_ts, (s.meta->>'users')::int AS users
+          SELECT s.series_id, s.entity_id, q.code AS quantity, q.unit, s.last_ts, (s.meta->'raw'->>'users')::int AS users
             FROM series s JOIN source so USING (source_id) JOIN quantity q USING (quantity_id)
            WHERE so.name = %(source)s AND s.entity_id IS NOT NULL AND {access.clause("s.access_class", "s.source_id")}
         ), area AS (

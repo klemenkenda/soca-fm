@@ -329,11 +329,11 @@ UPDATE _new n SET name = n.name || ' ' || s.name
 """
 _CREATE = f"""
 WITH made AS (
-  INSERT INTO entity (type, name, geom, geom_quality, parent_id, attrs)
+  INSERT INTO entity (type, name, geom, geom_quality, parent_id, access_class, attrs)
   SELECT n.type, n.name, n.geom, 'exact',
          CASE WHEN GeometryType(n.geom) = 'POINT' THEN (SELECT m.entity_id FROM entity m WHERE m.type = 'municipality'
               AND ST_Intersects(m.geom, n.geom) ORDER BY m.entity_id LIMIT 1) END,
-         jsonb_build_object('origin', '{SOURCE}:' || n.codes[1], 'register', n.attrs)
+         'public', jsonb_build_object('origin', '{SOURCE}:' || n.codes[1], 'register', n.attrs)
     FROM _new n WHERE n.entity_id IS NULL ORDER BY n.n
   RETURNING entity_id, attrs->>'origin' AS origin
 )

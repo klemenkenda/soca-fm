@@ -21,11 +21,11 @@ TABLES = {
     "model", "forecast_run", "forecast_value", "forecast_score",
     "event_type", "event",
     "river_edge", "register_import", "road_edge", "hazard_zone", "pop_grid", "building", "exposure_static", "hazard_at",
-    "supply_area", "supply_cell", "road_access",
+    "supply_area", "supply_cell", "road_access", "road_break_run", "road_break",
     "rule", "alert", "notification", "subscription",
     "scenario", "scenario_run", "scenario_result", "job", "app_user", "api_token", "audit_log", "dashboard", "dashboard_version",
     "user_identity", "invitation", "user_session", "login_state", "source_grant",
-    "user_group", "user_group_member", "news", "news_seen",
+    "user_group", "user_group_member", "news", "news_seen", "water_place", "battery_result",
 }  # fmt: skip
 
 
@@ -46,7 +46,7 @@ def _hypertables(conn):
 def test_migrations_build_the_schema_from_nothing(db):
     assert _tables(db) == TABLES
     assert _hypertables(db) == {"obs", "forecast_value"}
-    assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0026"
+    assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0031"
     assert db.execute("SELECT array_agg(flag_id ORDER BY flag_id) FROM flag WHERE masks").fetchone()[0] == [4]
     have = {r[0] for r in db.execute("SELECT extname FROM pg_extension").fetchall()}
     assert {"timescaledb", "postgis", "pg_trgm", "btree_gist"} <= have
@@ -70,7 +70,7 @@ def test_downgrade_to_nothing_and_up_again(db_schema):
 def test_upgrade_twice_changes_nothing(db_schema):
     command.upgrade(db_schema.alembic, "head")
     with db_schema.connect() as conn:
-        assert conn.execute("SELECT count(*) FROM flag").fetchone()[0] == 7
+        assert conn.execute("SELECT count(*) FROM flag").fetchone()[0] == 10
 
 
 def _rule(conn, code="pm10_daily"):

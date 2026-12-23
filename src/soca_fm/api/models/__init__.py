@@ -5,7 +5,21 @@ models again: that would double the time of a large answer. A field that is in a
 its model, or the other way round, fails the tests.
 """
 
-from .alerts import Acknowledgement, Alert, AlertArea, AlertAreas, AlertDetail, AlertPage, SeriesRule, SeriesRules
+from .alerts import (
+    Acknowledged,
+    AcknowledgeMany,
+    Acknowledgement,
+    Alert,
+    AlertArea,
+    AlertAreas,
+    AlertDetail,
+    AlertPage,
+    AlertsMissing,
+    MissingPlace,
+    MissingSource,
+    SeriesRule,
+    SeriesRules,
+)
 from .auth import (
     AuditEvent,
     AuditPage,
@@ -42,6 +56,7 @@ from .auth import (
     UserList,
 )
 from .basin import BasinWinter, BasinWinters
+from .battery import Battery, BatteryDays
 from .burja import BurjaCourse, BurjaStorms
 from .chart import SeriesChart
 from .common import (
@@ -149,6 +164,10 @@ from .registry import (
     WaterNow,
 )
 from .scenarios import (
+    BreakEffect,
+    BreakSettlement,
+    RoadBreak,
+    RoadBreaks,
     Scenario,
     ScenarioComparison,
     ScenarioDifference,
@@ -164,27 +183,37 @@ from .scenarios import (
     ScenarioPage,
     ScenarioResultRow,
     ScenarioResults,
+    ScenarioRoad,
+    ScenarioRoads,
     ScenarioRun,
     ScenarioRunItem,
     ScenarioRunNew,
     ScenarioSummary,
     ScenarioTotal,
+    WinterRoad,
 )
 from .sun_price import SunPriceDay, SunPriceSun, SunPriceYears
 
 __all__ = [
+    "AcknowledgeMany",
+    "Acknowledged",
     "Acknowledgement",
     "Alert",
     "AlertArea",
     "AlertAreas",
     "AlertDetail",
     "AlertPage",
+    "AlertsMissing",
     "Arrival",
     "Arrivals",
     "AuditEvent",
     "AuditPage",
     "BasinWinter",
     "BasinWinters",
+    "Battery",
+    "BatteryDays",
+    "BreakEffect",
+    "BreakSettlement",
     "BurjaCourse",
     "BurjaStorms",
     "Catalogue",
@@ -272,6 +301,8 @@ __all__ = [
     "MapTraffic",
     "MapWaterAreas",
     "Me",
+    "MissingPlace",
+    "MissingSource",
     "Neighbourhood",
     "NetworkCharge",
     "NewToken",
@@ -302,6 +333,8 @@ __all__ = [
     "RadiationSnow",
     "RadiationStations",
     "Ready",
+    "RoadBreak",
+    "RoadBreaks",
     "Scenario",
     "ScenarioComparison",
     "ScenarioDifference",
@@ -317,6 +350,8 @@ __all__ = [
     "ScenarioPage",
     "ScenarioResultRow",
     "ScenarioResults",
+    "ScenarioRoad",
+    "ScenarioRoads",
     "ScenarioRun",
     "ScenarioRunItem",
     "ScenarioRunNew",
@@ -362,5 +397,6 @@ __all__ = [
     "WaterForecast",
     "WaterHistory",
     "WaterNow",
+    "WinterRoad",
     "inlined",
 ]

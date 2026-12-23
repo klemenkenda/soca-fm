@@ -42,7 +42,7 @@ export function SourceNote({ source, first }: { source: string; first?: string |
   ) : null;
 }
 
-type Credits = Schemas['Credit'][];
+export type Credits = Schemas['Credit'][];
 /** A provider with several sources under one licence is named once. */
 const once = (credits: Credits): Credits => [
   ...new Map(credits.map((c) => [`${creditOf(c)}|${shortLicence(c.licence ?? '')}`, c])).values(),

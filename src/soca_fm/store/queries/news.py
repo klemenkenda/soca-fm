@@ -1,6 +1,6 @@
 """News for people who are logged in (D-190): what is new on the site, and up to which message one has read.
 
-Who may see a message is asked at every reading: its class and source as for data, its least role, and when it is about
+Who may see a message is asked at every reading: its class and source as for data, the source as it is now, its least role, and when it is about
 a dashboard, whether the caller sees that dashboard now. What one may not see is neither listed nor counted.
 """
 
@@ -25,6 +25,8 @@ def _visible(access: Access) -> str:
         f"n.withdrawn_at IS NULL AND n.least_role IN ({roles}) "
         f"AND (CASE WHEN n.source_id IS NULL THEN {access.clause('n.access_class')} "
         f"ELSE {access.clause('n.access_class', 'n.source_id')} END) "
+        "AND (n.source_id IS NULL OR EXISTS (SELECT FROM source s "
+        f"WHERE s.source_id = n.source_id AND {access.clause('s.access_class', 's.source_id')})) "
         "AND (n.dashboard IS NULL OR EXISTS (SELECT FROM dashboard d "
         f"WHERE d.slug = n.dashboard AND {access.clause('d.access_class')}))"
     )
@@ -42,7 +44,7 @@ def news(conn: Conn, access: Access, lang: str) -> dict[str, Any]:
     tongue = "sl" if lang == "sl" else "en"
     with conn.cursor(row_factory=dict_row) as cur:
         items = cur.execute(
-            f"SELECT n.news_id, n.title_{tongue} AS title, n.text_{tongue} AS text, n.link, n.sent_at, "
+            f"SELECT n.news_id, n.title_{tongue} AS title, n.text_{tongue} AS text, n.link, n.kind, n.sent_at, "
             f"coalesce({_UNREAD}, false) AS unread FROM news n WHERE {_visible(access)} "
             "ORDER BY n.sent_at DESC, n.news_id DESC LIMIT %(shown)s",
             {"user": access.user_id, "shown": SHOWN},

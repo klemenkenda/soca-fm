@@ -57,6 +57,7 @@ Each was restarted with `jobs restart <name>` between two of its polls; after ea
 - `arso_meteo`: a year file written while the year was running is never asked again, so it stays partial (the old code did the same). A fix means more requests to ARSO, so it is not made here.
 - Files on sentinel left by older runs and not touched by any code: 10 `ecmwf_opendata/run_*_partial` and `modis_ornl/MOD16A2GF_ljubljana_partial` (each goes when its run is fetched whole), 8 `gee` files of a running window with the last day in the name (each goes at the next run).
 - `open_meteo` and `cdse_stats` never ask again for the running year (as before): a rhythm costs quota or processing units and is the owner's choice.
+- `radioaktivnost`: the site has no rain for 38 stations since 19 December 2026, about 09:00 UTC (the field is there and empty; seen on 23 December). The daily run brings what the site fills in until 7 January 2027. If it is filled later, fetch 2026 once more by hand: `python -m soca_fm.ingest radioaktivnost --start 2026-01-01 --end 2026-12-31 --force`, about 300 requests, one at a time (the map, and per station its parameters, first date and values).
 - NAP duplicates (PLAN.md O-7): decided 2026-12-20, the latest poll wins; in code with `nap`. In the 48-hour comparison of `nap`, sentinel (latest) and atena (first, old code) may differ where the provider changed a value between two polls: check those against the raw copies instead of counting them as faults.
 - The acceptance checks below that need the machines: the 48-hour comparisons, `jobs status` after the scheduler is deployed.
 
@@ -221,7 +222,7 @@ Sentinel on the new code, atena on the old (`98c8cb5`). Read from both machines,
 - The machines poll some minutes apart, so feeds that stamp each answer anew have no instant in common. For those the distance between a value's time and its poll was compared per feed: the same on both machines within a minute, and the same number of rows per poll. No shift by an hour anywhere.
 - `arso_live` has no copy on atena. Its last poll on the old code against its first on the new one is under "On the machines" above (all 12,880 common values equal); its next rounds at 17:30 and 18:00 were complete.
 - The `goriva` snapshot runs on sentinel only; its run at 16:10 on the new code ended ok.
-- Seen on the way, the same on both machines and so not from this plan: the times of `nap` weather_drsi2 lie 45 to 57 minutes after the poll that read them. It looks like local time marked as UTC by the provider; to be looked at with the registry's rules for time.
+- Seen on the way, the same on both machines and so not from this plan: the times of `nap` weather_drsi2 lie 45 to 57 minutes after the poll that read them. It looks like local time marked as UTC by the provider; to be looked at with the registry's rules for time. (Done: D-201.)
 
 ### Moved to hardening (owner's decision, 2026-12-20)
 

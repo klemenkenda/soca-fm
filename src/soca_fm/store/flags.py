@@ -4,7 +4,7 @@
     flag_of("eea_aq", "-1/1")         -> (4, True)      validity / verification
     flag_of("x", "seen by a bird")    -> (9, False)     other; the loader counts the text for review
 
-The ids are those the migrations 0002 and 0028 seed. The raw file keeps the provider's text; only id 4
+The ids are those the migrations 0002 and 0031 seed. The raw file keeps the provider's text; only id 4
 (``invalid``) hides a value from readers, so a doubtful mapping errs towards showing the value.
 """
 

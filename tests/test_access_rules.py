@@ -180,6 +180,7 @@ REQUIRED = {
     "start": "2020-01-03T02:00:00Z",  # of a storm of burja: public, and none begins then
     "year": "2023",  # of a winter in the basin
     "date": "2016-01-01",  # of the measured flows on lines
+    "q": "SECRET",
 }
 # Arguments that point an endpoint at hidden things; each is tried on its own.
 PROBES = {
@@ -421,6 +422,7 @@ EVENT_READERS = {
     "store/queries/registry.py": "the number of all events, for the front page",
     "registry/inventory.py": "a table for the repository: numbers per source",
     "infra/eic.py": "links ENTSO-E's outages to plants",
+    "scenarios/breaks.py": "roads closed for the winter: served only to who sees internal data and the source of the events",
     "rules/alerts.py": "writes the events of its own alerts",
     "rules/replay.py": "rules tried on the past: a temporary table of its own",
 }

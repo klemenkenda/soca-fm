@@ -40,7 +40,32 @@ def test_a_card_speaks_the_language_asked_for(app, people):  # noqa: F811
     for lang, about in (("en", "Which rivers are high."), ("sl", "Which rivers are high.")):  # there is no other
         (card,) = people["viewer"].get(f"{V1}/dashboards?lang={lang}").json()["items"]
         assert (card["about"], card["draft"], "spec" in card) == (about, True, False)
-        assert card["tiles"][0].keys() == {"type", "x", "y", "w", "h"}
+        assert card["quantities"] == ["discharge"]  # the map shows the quantity of the filter
+
+
+def test_a_card_names_the_quantity_of_a_series_only_to_who_may_see_it(twin, people):  # noqa: F811
+    with twin.connect() as conn:
+        closed = conn.execute("SELECT source_id FROM source WHERE access_class <> 'public' LIMIT 1").fetchone()[0]
+        place = conn.execute("SELECT entity_id FROM entity LIMIT 1").fetchone()[0]
+        conn.execute("INSERT INTO quantity (code, name_en, unit) VALUES ('kept_back', 'x', '1') ON CONFLICT DO NOTHING")
+        number = conn.execute(
+            "INSERT INTO series (key, source_id, entity_id, quantity_id, access_class) SELECT 'card:closed', %s, %s, quantity_id, "
+            "'restricted' FROM quantity WHERE code = 'kept_back' RETURNING series_id",
+            [closed, place],
+        ).fetchone()[0]
+        conn.commit()
+        document = spec(
+            widgets={"w1": {"type": "stat", "series": number}, "w2": {"type": "map", "quantity": "discharge"}}
+        )
+        conn.execute(
+            "INSERT INTO dashboard (slug, title_en, title_sl, access_class, version, spec) VALUES ('mixed', 'M', 'M', 'public', 1, %s)",
+            [json.dumps(document)],
+        )
+        conn.commit()
+    of = lambda who: {d["slug"]: d["quantities"] for d in people[who].get(V1 + "/dashboards").json()["items"]}["mixed"]  # noqa: E731
+    assert of("admin") == ["kept_back", "discharge"]
+    assert of("viewer") == ["discharge"]  # no grant for that source
+    assert of("nobody") == ["discharge"]
 
 
 def test_a_document_that_cannot_be_drawn_is_refused():
@@ -94,9 +119,9 @@ def test_an_analyst_makes_a_dashboard_and_only_those_who_may_see_it_do(app, peop
     assert seen["spec"]["widgets"]["w1"] == {"type": "map", "quantity": "$quantity"} and not seen["may_edit"]
     listed = models.DashboardList.model_validate(people["viewer"].get(V1 + "/dashboards").json())
     assert [d.slug for d in listed.items] == ["rivers"] and not listed.may_create
-    # a card needs no second request: what it answers, whether it is a draft, and where its widgets stand
+    # a card needs no second request: what it answers, whether it is a draft, and what its widgets show
     (card,) = listed.items
-    assert card.tiles[0].type == "map" and len(card.tiles) == len(seen["spec"]["layout"]) and not card.draft
+    assert card.quantities == ["discharge"] and not card.draft
     for hidden in ("nobody", "outsider"):
         assert people[hidden].get(url).status_code == 404
         assert people[hidden].get(V1 + "/dashboards").json()["items"] == []
@@ -230,6 +255,7 @@ def _asks(widget, quantity):
         "basin": ["/basin/winters", "/basin/winter?year=2023"],
         "property_market": ["/property"],
         "sun_price": ["/sun-price/day?date=2026-05-01", "/sun-price/years", "/sun-price/sun"],
+        "battery": ["/battery", "/battery/days?hours=2&grid=lv"],
         "network_charge": ["/network-charge"],
         "river_bed": [
             "/series/days?"
@@ -246,6 +272,7 @@ def _asks(widget, quantity):
 
 def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, twin, people, monkeypatch):  # noqa: F811
     """Plan 16's check, over what the widgets of every public file ask for, as somebody who is not logged in."""
+    from soca_fm import battery
     from soca_fm.api import dashboards as files
     from soca_fm.infra import cerknica
 
@@ -296,6 +323,22 @@ def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, 
                 "INSERT INTO obs (series_id, ts, value) SELECT series_id, now() - interval '1 day', %s FROM s",
                 [f"arso:hydro:surface:7160:water_level_cm:{part}", opened, place, access, value],
             )
+        conn.execute(  # the battery: its answer is stored, and shown to whom the price it comes from is
+            "INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, 'public')",
+            [battery.PRICE, opened, place],
+        )
+        about = {
+            "first_day": "2026-01-01",
+            "last_day": "2026-12-31",
+            "days": 0,
+            "missing": [],
+            "whole_year": False,
+            "cases": [],
+        }
+        rules = {"rules": "2024", "rules_since": "2024-10-01", "prices_of": 2026}
+        assumed = {"round_trip": 0.88, "cycles_a_day": 2, "smallest_power": 0.15, "smallest_kw": 8.6, "fee": 11}
+        for part, stored in (("about", {**about, **rules, "battery": assumed}), ("days:lv:2", [])):
+            conn.execute("INSERT INTO battery_result (part, body) VALUES (%s, %s)", [part, json.dumps(stored)])
         for document in public.values():
             spec = document["spec"]
             for widget in spec["widgets"].values():

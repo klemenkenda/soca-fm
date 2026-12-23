@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
+import { TabName } from '../components/TabName';
 import { useForecastModel, type ForecastModel } from '../api/queries';
 import { ModelBars } from '../components/forecasts/ModelBars';
 import { Answer } from '../components/states';
@@ -25,6 +26,7 @@ export function ModelPage() {
       <Answer query={model}>
         {(data) => (
           <>
+            <TabName name={t(`forecast.model.${data.name}`, { defaultValue: data.name })} />
             <h1>{t(`forecast.model.${data.name}`, { defaultValue: data.name })}</h1>
             <p className={page.lead}>{t(`model.about.${data.name}`, { defaultValue: t('model.noAbout') })}</p>
             <dl className={page.facts}>

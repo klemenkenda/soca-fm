@@ -69,7 +69,7 @@ def world(app, twin, monkeypatch):  # noqa: F811
 
 def add(title, link="/dashboards/n-open", *more):
     return main(["add", "--sl-title", title, "--sl", "Besedilo.", "--en-title", f"{title} en", "--en", "Text.",
-                 "--link", link, "--yes", *more])  # fmt: skip
+                 "--link", link, "--yes", *(() if "--kind" in more else ("--kind", "feature")), *more])  # fmt: skip
 
 
 def told(client):
@@ -154,7 +154,8 @@ def test_only_a_person_who_is_logged_in_is_told(world):
 
 def test_without_yes_nothing_is_sent_and_withdrawn_is_gone(world, capsys):
     _, people, _ = world
-    words = ["add", "--sl-title", "A", "--sl", "B.", "--en-title", "C", "--en", "D.", "--link", "/dashboards/n-closed"]
+    words = ["add", "--sl-title", "A", "--sl", "B.", "--en-title", "C", "--en", "D.", "--link", "/dashboards/n-closed",
+             "--kind", "dashboard"]  # fmt: skip
     assert main(words) == 0
     out = capsys.readouterr().out
     assert "seen by 2 accounts" in out and "Nothing was sent yet" in out
@@ -177,10 +178,10 @@ def test_a_link_leads_to_a_page_of_the_site(world, capsys, link):
 
 def test_a_file_is_sent_whole_or_not_at_all(world, tmp_path, capsys):
     _, people, _ = world
-    one = {"sl": {"title": "Čas", "text": "Žged."}, "en": {"title": "Time", "text": "Yes."}, "link": "/map",
+    one = {"sl": {"title": "Čas", "text": "Žged."}, "en": {"title": "Time", "text": "Yes."}, "link": "/map", "kind": "fix",
            "quiet": True, "at": "2026-01-22 18:40"}  # fmt: skip
     file = tmp_path / "news.json"
-    for wrong in ({"en": {"title": "x"}}, {"link": "/nowhere"}, {"colour": "red"}, {"quiet": False},
+    for wrong in ({"en": {"title": "x"}}, {"link": "/nowhere"}, {"colour": "red"}, {"kind": "alarm"}, {"kind": "source"}, {"quiet": False},
                   {"sl": {"title": "x" * 91, "text": "y"}}, {"at": "2999-01-01"}):  # fmt: skip
         file.write_text(json.dumps([one, {**one, "sl": {"title": "Dva", "text": "b"}, **wrong}]), encoding="utf-8")
         assert main(["add", "--file", str(file), "--yes"]) == 1, wrong
@@ -202,6 +203,50 @@ def test_a_dashboard_with_closed_series_needs_its_source_named(world, monkeypatc
     assert add("Zaprta", "/dashboards/n-closed") == 1
     assert name in capsys.readouterr().err
     assert add("Zaprta", "/dashboards/n-closed", "--source", name) == 0
+
+
+def test_news_of_a_source_reach_only_those_who_may_see_it(world, capsys):
+    twin, people, ids = world  # noqa: F811
+    page = f"/catalogue/sources/{CLOSED}"
+    assert add("Nikamor", "/map", "--kind", "source") == 1
+    assert add("Neznan", "/catalogue/sources/none", "--kind", "source") == 1
+    assert add("Drug", page, "--kind", "source", "--source", "arso_hydro") == 1
+    assert add("Nov vir", page, "--kind", "source") == 0  # the source is not named, and still closed
+    assert add("Popravek vira", page + "?x=1", "--kind", "fix") == 0
+    for who in ("viewer", "inside", "operator"):
+        assert told(people[who]) == (0, []), who
+        assert "vir" not in people[who].get(V1 + "/news").text
+    assert told(people["admin"]) == (2, ["Popravek vira", "Nov vir"])
+    assert [i["kind"] for i in people["admin"].get(V1 + "/news").json()["items"]] == ["fix", "source"]
+    with twin.connect() as conn:
+        source = number_of(conn, CLOSED)
+        conn.execute(
+            "INSERT INTO source_grant (user_id, source_id, access_class) VALUES (%s, %s, 'restricted')",
+            [ids["inside"], source],
+        )
+        conn.commit()
+    assert told(people["inside"])[0] == 2 and told(people["viewer"])[0] == 0
+
+
+def test_news_of_a_source_go_when_the_source_is_closed_later(world):
+    twin, people, _ = world  # noqa: F811
+    with twin.connect() as conn:
+        conn.execute(
+            "INSERT INTO source (name, title, domain, access_class) VALUES ('n_open', 'O', 'energy', 'public')"
+        )
+        conn.commit()
+    assert add("Odprt vir", "/catalogue/sources/n_open", "--kind", "source") == 0
+    assert told(people["viewer"]) == (1, ["Odprt vir"])
+    with twin.connect() as conn:
+        conn.execute("UPDATE source SET access_class = 'restricted' WHERE name = 'n_open'")
+        conn.commit()
+    assert told(people["viewer"]) == (0, []) and told(people["admin"])[0] == 1
+
+
+def test_a_message_without_a_kind_is_refused(world, capsys):
+    words = ["add", "--sl-title", "A", "--sl", "B.", "--en-title", "C", "--en", "D.", "--link", "/map", "--yes"]
+    assert main(words) == 1
+    assert "kind is one of dashboard, source, fix, feature" in capsys.readouterr().err
 
 
 def test_the_pages_and_their_roles_are_those_of_the_site():

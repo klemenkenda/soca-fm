@@ -1,6 +1,50 @@
 {
   "components": {
     "schemas": {
+      "AcknowledgeMany": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Alert Ids",
+            "type": "array"
+          },
+          "note": {
+            "default": "",
+            "description": "What was seen or done.",
+            "maxLength": 500,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_ids"
+        ],
+        "title": "AcknowledgeMany",
+        "type": "object"
+      },
+      "Acknowledged": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledged": {
+            "description": "The alerts that were open and are acknowledged now.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Acknowledged",
+            "type": "array"
+          }
+        },
+        "required": [
+          "acknowledged"
+        ],
+        "title": "Acknowledged",
+        "type": "object"
+      },
       "Acknowledgement": {
         "additionalProperties": false,
         "properties": {
@@ -247,6 +291,21 @@
               }
             ],
             "title": "Series Id"
+          },
+          "series_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The series' own name, where its source gives one; in Slovenian for some.",
+            "examples": [
+              "Wind gust"
+            ],
+            "title": "Series Name"
           },
           "state": {
             "enum": [
@@ -685,6 +744,21 @@
             ],
             "title": "Series Id"
           },
+          "series_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The series' own name, where its source gives one; in Slovenian for some.",
+            "examples": [
+              "Wind gust"
+            ],
+            "title": "Series Name"
+          },
           "state": {
             "enum": [
               "open",
@@ -848,6 +922,45 @@
           "items"
         ],
         "title": "AlertPage",
+        "type": "object"
+      },
+      "AlertsMissing": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "count": {
+            "description": "Lines: sources, and stations that are in none of them.",
+            "title": "Count",
+            "type": "integer"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/MissingPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/MissingSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "sources",
+          "places"
+        ],
+        "title": "AlertsMissing",
         "type": "object"
       },
       "Arrival": {
@@ -1569,6 +1682,545 @@
           "winters"
         ],
         "title": "BasinWinters",
+        "type": "object"
+      },
+      "Battery": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "battery": {
+            "$ref": "#/components/schemas/BatteryAssumed"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/BatteryCase"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "days": {
+            "description": "Days with all prices.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "defaults": {
+            "items": {
+              "$ref": "#/components/schemas/BatteryDefault"
+            },
+            "title": "Defaults",
+            "type": "array"
+          },
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "missing": {
+            "description": "Days in between without them; nothing is put in their place.",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "prices_of": {
+            "description": "The year whose prices of the network charge are used, for all the days.",
+            "title": "Prices Of",
+            "type": "integer"
+          },
+          "rules": {
+            "description": "Of the network charge, as in `/network-charge`; for all the days.",
+            "enum": [
+              "before",
+              "2024",
+              "2027"
+            ],
+            "title": "Rules",
+            "type": "string"
+          },
+          "rules_since": {
+            "format": "date",
+            "title": "Rules Since",
+            "type": "string"
+          },
+          "whole_year": {
+            "description": "False: too many days are missing, and there are no cases.",
+            "title": "Whole Year",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "first_day",
+          "last_day",
+          "days",
+          "missing",
+          "whole_year",
+          "computed_at",
+          "rules",
+          "rules_since",
+          "prices_of",
+          "battery",
+          "cases",
+          "defaults"
+        ],
+        "title": "Battery",
+        "type": "object"
+      },
+      "BatteryAssumed": {
+        "additionalProperties": false,
+        "properties": {
+          "cycles_a_day": {
+            "description": "At most.",
+            "title": "Cycles A Day",
+            "type": "number"
+          },
+          "fee": {
+            "description": "EUR/MWh bought that the plans reckon with.",
+            "title": "Fee",
+            "type": "number"
+          },
+          "round_trip": {
+            "description": "Share of the energy that comes out again.",
+            "title": "Round Trip",
+            "type": "number"
+          },
+          "smallest_kw": {
+            "description": "And never less than this. Smaller batteries do not scale.",
+            "title": "Smallest Kw",
+            "type": "number"
+          },
+          "smallest_power": {
+            "description": "Least agreed power in block 1, as a share of the connection above 43 kW.",
+            "title": "Smallest Power",
+            "type": "number"
+          }
+        },
+        "required": [
+          "round_trip",
+          "cycles_a_day",
+          "smallest_power",
+          "smallest_kw",
+          "fee"
+        ],
+        "title": "BatteryAssumed",
+        "type": "object"
+      },
+      "BatteryCase": {
+        "additionalProperties": false,
+        "properties": {
+          "bought": {
+            "title": "Bought",
+            "type": "number"
+          },
+          "charged_kwh": {
+            "title": "Charged Kwh",
+            "type": "number"
+          },
+          "cycles": {
+            "title": "Cycles",
+            "type": "number"
+          },
+          "grid": {
+            "description": "`lv_line`: on a low-voltage line (group 0); `lv`: directly at the low-voltage busbar of a transformer station (group 1); `mv`: on a medium-voltage line (group 2); `mv_free`: the same in the first three years without network charge.",
+            "enum": [
+              "lv_line",
+              "lv",
+              "mv",
+              "mv_free"
+            ],
+            "title": "Grid",
+            "type": "string"
+          },
+          "hours": {
+            "description": "In how many hours the battery is empty at full power: 1, 2 or 4.",
+            "title": "Hours",
+            "type": "integer"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Agreed power in blocks 1 to 5, as a share of the battery's power; null without a network charge.",
+            "title": "Limits"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/BatteryMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "network_energy": {
+            "description": "Network charge for the energy bought.",
+            "title": "Network Energy",
+            "type": "number"
+          },
+          "network_power": {
+            "description": "Network charge for the agreed power.",
+            "title": "Network Power",
+            "type": "number"
+          },
+          "sold": {
+            "title": "Sold",
+            "type": "number"
+          },
+          "strategy": {
+            "description": "`published`: a plan for each day after its prices are out, empty at midnight. `max`: all prices of the year known on its first day; nobody can reach it.",
+            "enum": [
+              "published",
+              "max"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hours",
+          "grid",
+          "strategy",
+          "bought",
+          "sold",
+          "network_energy",
+          "network_power",
+          "charged_kwh",
+          "cycles",
+          "months",
+          "limits"
+        ],
+        "title": "BatteryCase",
+        "type": "object"
+      },
+      "BatteryDay": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "income": {
+            "description": "Sold less bought, EUR for a kWh of battery.",
+            "title": "Income",
+            "type": "number"
+          },
+          "power": {
+            "description": "Share of the battery's power: above zero it sells, below it buys.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Power",
+            "type": "array"
+          },
+          "price": {
+            "description": "EUR/MWh in the hours 0 to 23 by the clock in Slovenia.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Price",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day",
+          "income",
+          "price",
+          "power"
+        ],
+        "title": "BatteryDay",
+        "type": "object"
+      },
+      "BatteryDays": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/BatteryDay"
+            },
+            "title": "Days",
+            "type": "array"
+          }
+        },
+        "required": [
+          "computed_at",
+          "days"
+        ],
+        "title": "BatteryDays",
+        "type": "object"
+      },
+      "BatteryDefault": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "basis_en": {
+            "title": "Basis En",
+            "type": "string"
+          },
+          "basis_sl": {
+            "title": "Basis Sl",
+            "type": "string"
+          },
+          "code": {
+            "description": "Fixed.",
+            "examples": [
+              "battery_price"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "estimate": {
+            "description": "An estimate, not taken from a rule or a price list.",
+            "title": "Estimate",
+            "type": "boolean"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "code",
+          "value",
+          "unit",
+          "low",
+          "high",
+          "estimate",
+          "basis_en",
+          "basis_sl",
+          "as_of"
+        ],
+        "title": "BatteryDefault",
+        "type": "object"
+      },
+      "BatteryMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "income": {
+            "description": "Sold less bought.",
+            "title": "Income",
+            "type": "number"
+          },
+          "month": {
+            "description": "A month begun in one year and ended in the next is one.",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Month",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "income"
+        ],
+        "title": "BatteryMonth",
+        "type": "object"
+      },
+      "BatteryWidget": {
+        "additionalProperties": false,
+        "description": "What a battery at the grid earns: a calculator, one day of it, the income by month, or what it stands on.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "battery",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "money",
+            "enum": [
+              "money",
+              "day",
+              "months",
+              "basis"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "BatteryWidget",
+        "type": "object"
+      },
+      "BreakEffect": {
+        "additionalProperties": false,
+        "description": "Residents to the nearest ten; null: fewer than ten.",
+        "properties": {
+          "at": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "The same for other limits, in minutes.",
+            "title": "At",
+            "type": "object"
+          },
+          "longer": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a way at least `limit_min` minutes longer.",
+            "title": "Longer"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Half of those with a longer way have at least this much more.",
+            "title": "Minutes"
+          },
+          "none": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Without a way on public roads in Slovenia.",
+            "title": "None"
+          }
+        },
+        "required": [
+          "none",
+          "longer",
+          "at"
+        ],
+        "title": "BreakEffect",
+        "type": "object"
+      },
+      "BreakSettlement": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "people"
+        ],
+        "title": "BreakSettlement",
         "type": "object"
       },
       "BufferFootprint": {
@@ -2478,6 +3130,76 @@
         "title": "Citation",
         "type": "object"
       },
+      "ClosedEntity": {
+        "additionalProperties": false,
+        "description": "A bridge, a tunnel, or a stretch of road that is the only way in.",
+        "properties": {
+          "entity_id": {
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "kind": {
+            "const": "entity",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "entity_id"
+        ],
+        "title": "ClosedEntity",
+        "type": "object"
+      },
+      "ClosedLine": {
+        "additionalProperties": false,
+        "description": "One line of the cadastre, as a road event names it (`road_edge.ext_id`).",
+        "properties": {
+          "ext_id": {
+            "pattern": "^[0-9]{1,24}$",
+            "title": "Ext Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "line",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "ext_id"
+        ],
+        "title": "ClosedLine",
+        "type": "object"
+      },
+      "ClosedSection": {
+        "additionalProperties": false,
+        "description": "A section of a public road, whole. `GET /scenario-roads` finds its number by name.",
+        "properties": {
+          "kind": {
+            "const": "section",
+            "title": "Kind",
+            "type": "string"
+          },
+          "section": {
+            "examples": [
+              "1028"
+            ],
+            "pattern": "^[0-9A-Za-z]{4,12}$",
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "section"
+        ],
+        "title": "ClosedSection",
+        "type": "object"
+      },
       "Credit": {
         "additionalProperties": false,
         "description": "A source to name wherever the data of an answer is shown.",
@@ -2691,20 +3413,20 @@
             "title": "May Edit",
             "type": "boolean"
           },
+          "quantities": {
+            "description": "The quantity of each widget that shows one, from the top left: what the dashboard is about.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Quantities",
+            "type": "array"
+          },
           "slug": {
             "examples": [
               "rivers"
             ],
             "title": "Slug",
             "type": "string"
-          },
-          "tiles": {
-            "description": "From the top left to the bottom right.",
-            "items": {
-              "$ref": "#/components/schemas/Tile"
-            },
-            "title": "Tiles",
-            "type": "array"
           },
           "title": {
             "description": "In the language asked for, else in the other.",
@@ -2751,7 +3473,7 @@
           "updated_at",
           "may_edit",
           "draft",
-          "tiles"
+          "quantities"
         ],
         "title": "DashboardCard",
         "type": "object"
@@ -2951,6 +3673,7 @@
                     "alert_list": "#/components/schemas/AlertListWidget",
                     "bar": "#/components/schemas/BarWidget",
                     "basin": "#/components/schemas/BasinWidget",
+                    "battery": "#/components/schemas/BatteryWidget",
                     "buoy": "#/components/schemas/BuoyWidget",
                     "burja": "#/components/schemas/BurjaWidget",
                     "exposure_buildings": "#/components/schemas/ExposureBuildingsWidget",
@@ -3057,6 +3780,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/NetworkChargeWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BatteryWidget"
                   },
                   {
                     "$ref": "#/components/schemas/SourceArrivalsWidget"
@@ -10199,6 +10925,270 @@
         "title": "Me",
         "type": "object"
       },
+      "MissingPlace": {
+        "additionalProperties": false,
+        "description": "What does not come from one station, for one cause.",
+        "properties": {
+          "alerts": {
+            "description": "One per measurement.",
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "back": {
+            "description": "Measurements that came back while others are still missing.",
+            "title": "Back",
+            "type": "integer"
+          },
+          "cause": {
+            "description": "silent: no new values; gap: many of the last day are missing.",
+            "enum": [
+              "silent",
+              "gap"
+            ],
+            "title": "Cause",
+            "type": "string"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kind of station.",
+            "examples": [
+              "meteo"
+            ],
+            "title": "Kind"
+          },
+          "last_value_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Value At"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "level": {
+            "enum": [
+              "info",
+              "warning",
+              "alarm"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "arso_live"
+            ],
+            "title": "Source"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "acknowledged"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "whole": {
+            "description": "Nothing of this source comes from the station any more.",
+            "title": "Whole",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cause",
+          "whole",
+          "opened_at",
+          "level",
+          "state",
+          "back",
+          "alerts"
+        ],
+        "title": "MissingPlace",
+        "type": "object"
+      },
+      "MissingSource": {
+        "additionalProperties": false,
+        "description": "A source that lost many stations: the fault is there and not at each of them.",
+        "properties": {
+          "alerts": {
+            "description": "The alert on the source as a whole, if the rules opened one.",
+            "items": {
+              "$ref": "#/components/schemas/Alert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "first_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last value of the station that is silent for longest.",
+            "title": "First At"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Kind of the stations; null: all of the source.",
+            "examples": [
+              "meteo"
+            ],
+            "title": "Kind"
+          },
+          "last_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last value of the station that went silent last.",
+            "title": "Last At"
+          },
+          "level": {
+            "enum": [
+              "info",
+              "warning",
+              "alarm"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/MissingPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "silent": {
+            "description": "Stations from which nothing comes.",
+            "title": "Silent",
+            "type": "integer"
+          },
+          "source": {
+            "examples": [
+              "arso_live"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "acknowledged"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "stations": {
+            "description": "Stations of the source and kind with a value in the last 7 days.",
+            "title": "Stations",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "silent",
+          "stations",
+          "opened_at",
+          "level",
+          "state",
+          "alerts",
+          "places"
+        ],
+        "title": "MissingSource",
+        "type": "object"
+      },
       "ModelGroup": {
         "additionalProperties": false,
         "properties": {
@@ -10921,6 +11911,17 @@
       "NewsItem": {
         "additionalProperties": false,
         "properties": {
+          "kind": {
+            "description": "What the message is about.",
+            "enum": [
+              "dashboard",
+              "source",
+              "fix",
+              "feature"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "link": {
             "description": "An address within the site.",
             "examples": [
@@ -10957,6 +11958,7 @@
           "title",
           "text",
           "link",
+          "kind",
           "sent_at",
           "unread"
         ],
@@ -13664,6 +14666,293 @@
         "title": "RiverTownWidget",
         "type": "object"
       },
+      "RoadBreak": {
+        "additionalProperties": false,
+        "properties": {
+          "because": {
+            "description": "Sections in `winter_roads` that make the difference: any one of them open would take back at least half of what the winter adds.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Because",
+            "type": "array"
+          },
+          "class": {
+            "title": "Class",
+            "type": "integer"
+          },
+          "facilities_apart": {
+            "description": "Facilities that the break itself takes off the network.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Facilities Apart",
+            "type": "array"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GeoJSON geometry.",
+            "title": "Geometry"
+          },
+          "here": {
+            "$ref": "#/components/schemas/BreakEffect"
+          },
+          "km": {
+            "description": "Length of the closed place, from junction to junction.",
+            "title": "Km",
+            "type": "number"
+          },
+          "name": {
+            "description": "The section of the road.",
+            "title": "Name",
+            "type": "string"
+          },
+          "other": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BreakEffect"
+            },
+            "description": "The same break in the other reading.",
+            "title": "Other",
+            "type": "object"
+          },
+          "people": {
+            "description": "Residents to the nearest ten; the lists are ordered by it.",
+            "title": "People",
+            "type": "integer"
+          },
+          "perhaps": {
+            "description": "Where most of them might have a way.",
+            "items": {
+              "enum": [
+                "abroad",
+                "forest_road"
+              ],
+              "type": "string"
+            },
+            "title": "Perhaps",
+            "type": "array"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "sections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "settlements": {
+            "description": "Those with the most residents concerned.",
+            "items": {
+              "$ref": "#/components/schemas/BreakSettlement"
+            },
+            "title": "Settlements",
+            "type": "array"
+          },
+          "shaky": {
+            "description": "With all speeds a tenth higher less than half of the residents remain.",
+            "title": "Shaky",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rank",
+          "name",
+          "sections",
+          "class",
+          "km",
+          "people",
+          "here",
+          "other",
+          "because",
+          "settlements",
+          "perhaps",
+          "facilities_apart",
+          "shaky"
+        ],
+        "title": "RoadBreak",
+        "type": "object"
+      },
+      "RoadBreaks": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "facility": {
+            "enum": [
+              "hospital",
+              "fire_station"
+            ],
+            "title": "Facility",
+            "type": "string"
+          },
+          "limit_min": {
+            "title": "Limit Min",
+            "type": "number"
+          },
+          "longer": {
+            "description": "Breaks that make the way longer, the worst place of a section.",
+            "items": {
+              "$ref": "#/components/schemas/RoadBreak"
+            },
+            "title": "Longer",
+            "type": "array"
+          },
+          "no_way_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Residents without a known way already before any break.",
+            "title": "No Way Before"
+          },
+          "none": {
+            "description": "Breaks that leave residents without a way, the worst place of a section.",
+            "items": {
+              "$ref": "#/components/schemas/RoadBreak"
+            },
+            "title": "None",
+            "type": "array"
+          },
+          "places": {
+            "description": "How many places were closed, one at a time.",
+            "title": "Places",
+            "type": "integer"
+          },
+          "places_left_out": {
+            "description": "Of roads with two carriageways, where the other one was not found.",
+            "title": "Places Left Out",
+            "type": "integer"
+          },
+          "reading": {
+            "enum": [
+              "summer",
+              "winter"
+            ],
+            "title": "Reading",
+            "type": "string"
+          },
+          "readings": {
+            "description": "Without winter closures in the road events there is no winter reading.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Readings",
+            "type": "array"
+          },
+          "registers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Registers",
+            "type": "array"
+          },
+          "speeds_kmh": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Speeds Kmh",
+            "type": "object"
+          },
+          "winter_roads": {
+            "items": {
+              "$ref": "#/components/schemas/WinterRoad"
+            },
+            "title": "Winter Roads",
+            "type": "array"
+          },
+          "winter_unmatched": {
+            "description": "Winter closures that fit no state road, by the name of the event.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Winter Unmatched",
+            "type": "array"
+          }
+        },
+        "required": [
+          "computed_at",
+          "reading",
+          "facility",
+          "none",
+          "longer",
+          "limit_min",
+          "places",
+          "places_left_out",
+          "readings",
+          "winter_roads",
+          "winter_unmatched",
+          "speeds_kmh",
+          "registers",
+          "no_way_before"
+        ],
+        "title": "RoadBreaks",
+        "type": "object"
+      },
+      "RoadClosureSpec": {
+        "additionalProperties": false,
+        "description": "The assumptions of the type `road_closure`: which roads are closed, for everybody and in both directions.",
+        "properties": {
+          "closed": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "entity": "#/components/schemas/ClosedEntity",
+                  "line": "#/components/schemas/ClosedLine",
+                  "section": "#/components/schemas/ClosedSection"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ClosedSection"
+                },
+                {
+                  "$ref": "#/components/schemas/ClosedLine"
+                },
+                {
+                  "$ref": "#/components/schemas/ClosedEntity"
+                }
+              ]
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Closed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "closed"
+        ],
+        "title": "RoadClosureSpec",
+        "type": "object"
+      },
       "Scenario": {
         "additionalProperties": false,
         "properties": {
@@ -13713,7 +15002,15 @@
             "type": "integer"
           },
           "spec": {
-            "$ref": "#/components/schemas/ExposureSpec"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExposureSpec"
+              },
+              {
+                "$ref": "#/components/schemas/RoadClosureSpec"
+              }
+            ],
+            "title": "Spec"
           },
           "title": {
             "title": "Title",
@@ -14142,7 +15439,16 @@
             "title": "Description"
           },
           "spec": {
-            "$ref": "#/components/schemas/ExposureSpec"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExposureSpec"
+              },
+              {
+                "$ref": "#/components/schemas/RoadClosureSpec"
+              }
+            ],
+            "description": "The assumptions, after the `spec_schema` of the type.",
+            "title": "Spec"
           },
           "title": {
             "maxLength": 200,
@@ -14151,7 +15457,10 @@
             "type": "string"
           },
           "type": {
-            "const": "exposure",
+            "enum": [
+              "exposure",
+              "road_closure"
+            ],
             "title": "Type",
             "type": "string"
           }
@@ -14203,7 +15512,7 @@
         "properties": {
           "attrs": {
             "additionalProperties": true,
-            "description": "`use` of buildings, `class` of roads, `type` and `inside` of facilities.",
+            "description": "`use` of buildings, `class` of roads, `type` and `inside` of facilities; of a longer way the minutes and kilometres before and after.",
             "title": "Attrs",
             "type": "object"
           },
@@ -14250,7 +15559,7 @@
                 "type": "null"
               }
             ],
-            "description": "The municipality or the facility the row is about.",
+            "description": "The municipality, settlement or facility the row is about.",
             "title": "Entity Id"
           },
           "indicator": {
@@ -14321,6 +15630,114 @@
           "items"
         ],
         "title": "ScenarioResults",
+        "type": "object"
+      },
+      "ScenarioRoad": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `closed`: `{kind: entity, entity_id}`.",
+            "title": "Entity Id"
+          },
+          "kind": {
+            "enum": [
+              "section",
+              "bridge",
+              "tunnel"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "km": {
+            "title": "Km",
+            "type": "number"
+          },
+          "municipality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The one it lies in; of a section the one it begins in.",
+            "title": "Municipality"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "road": {
+            "description": "The class of the road.",
+            "examples": [
+              "regional road I"
+            ],
+            "title": "Road",
+            "type": "string"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `closed`: `{kind: section, section}`.",
+            "examples": [
+              "1028"
+            ],
+            "title": "Section"
+          }
+        },
+        "required": [
+          "kind",
+          "road",
+          "km"
+        ],
+        "title": "ScenarioRoad",
+        "type": "object"
+      },
+      "ScenarioRoads": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScenarioRoad"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ScenarioRoads",
         "type": "object"
       },
       "ScenarioRun": {
@@ -14517,7 +15934,15 @@
         "description": "What a result may not be shown without.",
         "properties": {
           "assumptions": {
-            "$ref": "#/components/schemas/ExposureSpec"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExposureSpec"
+              },
+              {
+                "$ref": "#/components/schemas/RoadClosureSpec"
+              }
+            ],
+            "title": "Assumptions"
           },
           "base_time": {
             "format": "date-time",
@@ -17335,41 +18760,6 @@
         "title": "TextWidget",
         "type": "object"
       },
-      "Tile": {
-        "additionalProperties": false,
-        "description": "Where a widget stands and what kind it is: enough for a drawing of the dashboard.",
-        "properties": {
-          "h": {
-            "title": "H",
-            "type": "integer"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
-          },
-          "w": {
-            "title": "W",
-            "type": "integer"
-          },
-          "x": {
-            "title": "X",
-            "type": "integer"
-          },
-          "y": {
-            "title": "Y",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "type",
-          "x",
-          "y",
-          "w",
-          "h"
-        ],
-        "title": "Tile",
-        "type": "object"
-      },
       "TimeseriesWidget": {
         "additionalProperties": false,
         "description": "A series over the dashboard's period, with its thresholds.",
@@ -18858,6 +20248,31 @@
         "title": "WaterValue",
         "type": "object"
       },
+      "WinterRoad": {
+        "additionalProperties": false,
+        "properties": {
+          "chains": {
+            "description": "Open with snow chains on some days; counted as closed.",
+            "title": "Chains",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "name",
+          "chains"
+        ],
+        "title": "WinterRoad",
+        "type": "object"
+      },
       "Xref": {
         "additionalProperties": false,
         "properties": {
@@ -19193,6 +20608,81 @@
         ]
       }
     },
+    "/api/v1/alerts/ack": {
+      "post": {
+        "description": "For operators: all alerts of a group with one note. Those that were acknowledged before or have\nended are left as they are; one that the caller may not see makes the whole request fail.",
+        "operationId": "acknowledge_many_api_v1_alerts_ack_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcknowledgeMany"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Acknowledged"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "409": {
+            "description": "None of the alerts is open."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Say that somebody has seen several alerts",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
     "/api/v1/alerts/areas": {
       "get": {
         "description": "One item for each quantity and area, so that forty stations in a storm are a few lines: the\nhighest level first, then the most places. The area is the one the station lies in. Only alerts\nthe caller may see are counted. Warnings from forecasts and official warnings are not here.",
@@ -19303,6 +20793,82 @@
           }
         },
         "summary": "Open hazard alerts, grouped by area",
+        "tags": [
+          "alerts"
+        ]
+      }
+    },
+    "/api/v1/alerts/missing": {
+      "get": {
+        "description": "The open alerts of class `data`, put together: one item per station and cause with the\nmeasurements inside it, and one per source that lost many stations at once, with its stations\ninside. For callers with the scope `ops`; others get empty lists. The alerts themselves are those\nof `/alerts`.",
+        "operationId": "missing_api_v1_alerts_missing_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertsMissing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Missing data, one line per station",
         "tags": [
           "alerts"
         ]
@@ -22030,6 +23596,147 @@
         "summary": "Temperature inversions and dust in Ljubljana",
         "tags": [
           "basin"
+        ]
+      }
+    },
+    "/api/v1/battery": {
+      "get": {
+        "description": "The last 365 days of prices, by the rules of the network charge that hold today. Not financial advice.",
+        "operationId": "earnings_api_v1_battery_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Battery"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What a battery earns in a year, for each kWh of it",
+        "tags": [
+          "battery"
+        ]
+      }
+    },
+    "/api/v1/battery/days": {
+      "get": {
+        "description": "Of the plans made after the prices are out. An hour that the day does not have is null.",
+        "operationId": "days_api_v1_battery_days_get",
+        "parameters": [
+          {
+            "description": "In how many hours the battery is empty.",
+            "in": "query",
+            "name": "hours",
+            "required": false,
+            "schema": {
+              "default": "2",
+              "description": "In how many hours the battery is empty.",
+              "enum": [
+                "1",
+                "2",
+                "4"
+              ],
+              "title": "Hours",
+              "type": "string"
+            }
+          },
+          {
+            "description": "As in `/battery`.",
+            "in": "query",
+            "name": "grid",
+            "required": false,
+            "schema": {
+              "default": "lv",
+              "description": "As in `/battery`.",
+              "enum": [
+                "lv_line",
+                "lv",
+                "mv",
+                "mv_free"
+              ],
+              "title": "Grid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatteryDays"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The plan of every day, by the hour",
+        "tags": [
+          "battery"
         ]
       }
     },
@@ -27427,6 +29134,209 @@
         ]
       }
     },
+    "/api/v1/scenario-breaks": {
+      "get": {
+        "description": "A result of our model, not a warning: it does not say how likely a break is. Computed when the roads,\nthe places or the winter closures change. For people with internal data.",
+        "operationId": "road_breaks_api_v1_scenario_breaks_get",
+        "parameters": [
+          {
+            "description": "`winter`: with the winter closures.",
+            "in": "query",
+            "name": "reading",
+            "required": false,
+            "schema": {
+              "default": "summer",
+              "description": "`winter`: with the winter closures.",
+              "enum": [
+                "summer",
+                "winter"
+              ],
+              "title": "Reading",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "facility",
+            "required": false,
+            "schema": {
+              "default": "hospital",
+              "enum": [
+                "hospital",
+                "fire_station"
+              ],
+              "title": "Facility",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadBreaks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The caller may not do this."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "State roads on which one break does the most",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
+    "/api/v1/scenario-roads": {
+      "get": {
+        "description": "What can be closed in a scenario of the type `road_closure`, the important roads first.",
+        "operationId": "roads_api_v1_scenario_roads_get",
+        "parameters": [
+          {
+            "description": "Part of the name, or the number of a section.",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "Part of the name, or the number of a section.",
+              "maxLength": 80,
+              "minLength": 2,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScenarioRoads"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The caller may not do this."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Roads, bridges and tunnels by name",
+        "tags": [
+          "scenarios"
+        ]
+      }
+    },
     "/api/v1/scenario-runs/compare": {
       "get": {
         "description": "The totals of both and their differences, for two runs of one type.",
@@ -28713,7 +30623,7 @@
     },
     "/api/v1/series/latest": {
       "get": {
-        "description": "For the numbers of a dashboard, in one call. A series that does not exist, or is not the\ncaller's to see, is left out.",
+        "description": "For the numbers of a dashboard, in one call. A series that does not exist, or is not the\ncaller's to see, is left out. Of a series that reaches into the future, such as tomorrow's price, the\nvalue that holds now.",
         "operationId": "series_latest_api_v1_series_latest_get",
         "parameters": [
           {

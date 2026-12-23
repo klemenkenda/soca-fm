@@ -323,8 +323,8 @@ type Answer = { status?: number; body: unknown; type?: string };
 
 /** Five messages, the first two unread. */
 export function news(unread = 2) {
-  const item = (news_id: number, title: string, link: string, days: number) => ({ news_id, title, text: `${title}, in a sentence or two.`, link, sent_at: new Date(Date.now() - days * 86_400_000).toISOString(), unread: news_id > 5 - unread });
-  return { unread, items: [item(5, 'The network charge', '/dashboards/rivers', 0), item(4, 'Pictures on the cards', '/dashboards', 1), item(3, 'The burja', '/map', 2), item(2, 'Drinking water', '/map', 3), item(1, 'The sun and the price', '/map', 4)] };
+  const item = (news_id: number, kind: string, title: string, link: string, days: number) => ({ news_id, kind, title, text: `${title}, in a sentence or two.`, link, sent_at: new Date(Date.now() - days * 86_400_000).toISOString(), unread: news_id > 5 - unread });
+  return { unread, items: [item(5, 'dashboard', 'The network charge', '/dashboards/rivers', 0), item(4, 'feature', 'Pictures on the cards', '/dashboards', 1), item(3, 'fix', 'The burja', '/map', 2), item(2, 'source', 'Drinking water', '/map', 3), item(1, 'dashboard', 'The sun and the price', '/map', 4)] };
 }
 
 export function answers(me: object = ANONYMOUS): Record<string, Answer> {
@@ -409,6 +409,7 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
       },
     },
     'GET /api/v1/alerts/areas': { body: { by: 'region', items: [], attribution: [CREDIT] } },
+    'GET /api/v1/alerts/missing': { body: { count: 0, sources: [], places: [], attribution: [] } },
     'GET /api/v1/forecasts/warnings': { body: { items: [EXPECTED], next: null, attribution: [CREDIT] } },
     'GET /api/v1/forecasts/rivers/curves': {
       body: {
@@ -961,6 +962,27 @@ export function networkCharge(table: Record<string, Answer>) {
   table['GET /api/v1/network-charge'] = { body: { ...CHARGE, years: [year(2019, 1370), year(2026, 850)], attribution: [CREDIT] } };
 }
 
+/** A battery at the grid: invented sums near the real ones, and three invented days. */
+export function battery(table: Record<string, Answer>) {
+  const row = (code: string, value: number, low: number, high: number, estimate = true) => ({ code, value, unit: '', low, high, estimate, basis_en: `Basis of ${code}.`, basis_sl: `Osnova za ${code}.`, as_of: '2026-12-23' });
+  const one = (hours: number, grid: string, strategy: string) => {
+    const [free, best] = [grid === 'mv_free', strategy === 'max' ? 1.002 : 1];
+    const income = (free ? 59 : 53) * best * (hours === 1 ? 1.12 : hours === 4 ? 0.82 : 1);
+    const months = [5, 3, 9, 9, 10, 12, 9, 10, 13, 9, 5, 6].map((v, i) => ({ month: i + 1, income: (income * v) / 100 }));
+    return { hours, grid, strategy, bought: 47, sold: 47 + income, network_energy: free ? 0 : grid === 'lv_line' ? 8 : 6.5, network_power: free ? 0 : grid === 'lv_line' ? 6.5 : 5, charged_kwh: 490, cycles: 461, months, limits: free ? null : [0.15, 0.15, 0.4, 1, 1] };
+  };
+  const cases = [1, 2, 4].flatMap((h) => ['lv_line', 'lv', 'mv', 'mv_free'].flatMap((g) => ['published', 'max'].map((s) => one(h, g, s))));
+  const defaults = [row('size', 500, 250, 2000, false), row('battery_price', 174, 50, 600), row('connection', 16, 0, 200), row('subsidy', 0, 0, 100, false), row('lifetime', 15, 1, 25), row('maintenance', 2.5, 0, 10), row('fixed_costs', 1200, 0, 10000), row('fees', 11, 0, 50), row('capacity_loss', 2, 0, 10), row('future_income', 90, 70, 100)];
+  table['GET /api/v1/battery'] = {
+    body: { first_day: '2025-12-23', last_day: '2026-12-22', days: 364, missing: ['2026-03-04'], whole_year: true, computed_at: '2026-12-22T19:45:00Z', rules: '2024', rules_since: '2024-10-01', prices_of: 2026, battery: { round_trip: 0.88, cycles_a_day: 2, smallest_power: 0.15, smallest_kw: 8.6, fee: 11 }, cases, defaults, attribution: [CREDIT] },
+  };
+  const day = (date: string, income: number, dip: number) => ({
+    day: date, income, price: Array.from({ length: 24 }, (_, h) => Math.round(95 - dip * Math.exp(-((h - 13) ** 2) / 10) + 80 * Math.exp(-((h - 19.5) ** 2) / 4) + 25 * Math.exp(-((h - 8) ** 2) / 3))),
+    power: Array.from({ length: 24 }, (_, h) => ({ 3: -0.6, 4: -1, 5: -0.53, 7: 0.9, 8: 0.976, 12: -1, 13: -1, 14: -0.13, 19: 1, 20: 0.876 })[h] ?? 0),
+  });
+  table['GET /api/v1/battery/days'] = { body: { computed_at: '2026-12-22T19:45:00Z', days: [day('2026-06-20', 0.31, 110), day('2026-12-21', 0.14, 30), day('2026-12-22', 0.16, 35)], attribution: [CREDIT] } };
+}
+
 /** The burja, invented: three storms, and the course of whichever is asked for. */
 export function burja(table: Record<string, Answer>) {
   const storm = (start: string, hours: number, gust: number) => ({ start, end: new Date(Date.parse(start) + hours * 3_600_000).toISOString(), hours, readings: 12, gust, gust_at: new Date(Date.parse(start) + 3_600_000).toISOString() });
@@ -1139,6 +1161,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'power-grid') power(table);
   if (slug === 'sun-price') sunPrice(table);
   if (slug === 'network-charge') networkCharge(table);
+  if (slug === 'battery') battery(table);
   if (slug === 'kredarica') snow(table);
   if (slug === 'mura') mura(table);
   if (slug === 'new-sources') arrivals(table);
@@ -1166,6 +1189,42 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
 /** Requests that the real API would refuse, by page: also those that a test answers itself. */
 const refused = new WeakMap<Page, string[]>();
 export const refusedOn = (page: Page): string[] => refused.get(page) ?? [];
+
+/** Missing data as an operator gets them: one source that lost five stations of two measurements each. */
+export function silentSource() {
+  const at = '2026-12-23T02:30:00Z';
+  const common = { opened_at: '2026-12-23T08:30:00Z', level: 'warning', state: 'open' };
+  const places = [1, 2, 3, 4, 5].map((n) => ({
+    ...common,
+    entity_id: 900 + n,
+    place: `Station ${n}`,
+    lon: 14 + n / 10,
+    lat: 46,
+    kind: 'meteo',
+    source: 'arso_live',
+    cause: 'silent',
+    whole: true,
+    last_value_at: at,
+    back: 0,
+    alerts: ['air_temperature', 'discharge'].map((quantity, i) => ({
+      ...ALERT,
+      ...common,
+      alert_id: 100 * n + i,
+      class: 'data',
+      kind: 'stale',
+      rule: 'stale',
+      entity_id: 900 + n,
+      series_id: 9000 + 10 * n + i,
+      subject: `series:${9000 + 10 * n + i}`,
+      title: `Station ${n}: ${quantity}: no new values`,
+      quantity,
+      threshold: null,
+      evidence: { last_value_at: at },
+    })),
+  }));
+  const source = { ...common, source: 'arso_live', kind: 'meteo', silent: 5, stations: 104, first_at: at, last_at: at, alerts: [], places };
+  return { count: 1, sources: [source], places: [], attribution: [CREDIT] };
+}
 
 export async function serveApi(page: Page, table: Record<string, Answer>) {
   if (!refused.has(page)) {
@@ -1235,8 +1294,35 @@ export function floodTile(): Buffer {
   return Buffer.from(pbf.finish());
 }
 
+/** The most important roads. Every name and number is invented. */
+export function roadBreaks(table: Record<string, Answer>): Record<string, Answer> {
+  // 0 is nobody and null fewer than ten, as in the real answers
+  const effect = (none: number | null, longer: number | null, minutes: number | null = null) => ({ none, longer, at: { '9': longer && longer + 40, '10': longer, '11': longer && Math.round(longer / 30) * 10 }, minutes });
+  const place = (rank: number, people: number, longer: boolean) => {
+    const [lon, lat] = rank < 4 ? [14 + rank / 100, 46.2] : [13.9 + (rank % 6) * 0.35, 45.7 + Math.floor(rank / 6) * 0.2];
+    const here = longer ? effect(0, people, 24) : effect(people, 0);
+    return {
+      rank, name: `Zgornji Izmislek ${rank}–Spodnji Izmislek ${rank}`, sections: [`99${rank}`], class: 4, km: 0.15 + rank / 10, people, here,
+      other: rank === 1 ? { summer: effect(0, 610, 86) } : rank === 3 ? {} : rank === 4 ? { summer: effect(0, 0) } : rank === 5 ? { summer: effect(null, 0) } : longer && rank === 2 ? { summer: effect(0, people + 80, 24) } : { summer: here }, because: rank === 1 ? ['9001'] : [],
+      settlements: [{ entity_id: 5, name: 'Izmislek', people: people - 100 }, { entity_id: 6, name: 'Mali Izmislek', people: 100 }],
+      perhaps: longer ? [] : rank % 2 ? ['abroad'] : ['abroad', 'forest_road'], facilities_apart: rank === 1 ? ['PGD Izmislek'] : [], shaky: longer && rank === 2,
+      geometry: { type: 'MultiLineString', coordinates: [[[lon!, lat!], [lon! + 0.01, lat! + 0.004], [lon! + 0.02, lat!]]] },
+    };
+  };
+  const list = (longer: boolean) => Array.from({ length: longer ? 4 : 20 }, (_, i) => place(i + 1, Math.round(300 / (i + 1)) * 10, longer));
+  table['GET /api/v1/scenario-breaks'] = {
+    body: {
+      computed_at: '2026-12-23T03:00:00Z', reading: 'winter', facility: 'hospital', none: list(false), longer: list(true), limit_min: 10, places: 24000, places_left_out: 16,
+      readings: ['summer', 'winter'], winter_roads: [{ section: '9001', name: 'Visoki Izmislek–Sedlo', chains: true }, { section: '9002', name: 'Prelaz–Planina', chains: false }],
+      winter_unmatched: ['Cesta brez imena'], speeds_kmh: { motorway: 110, 'local road': 40 }, registers: [], no_way_before: 1200, attribution: [CREDIT],
+    },
+  };
+  return table;
+}
+
 /** Scenarios that are saved and run: a run is under way for two questions, then it is done. */
 export function scenarios(table: Record<string, Answer>): Record<string, Answer> {
+  table['GET /api/v1/scenario-breaks'] = { status: 404, body: { title: 'Not found', status: 404 } }; // not for everybody
   const square = (x: number, y: number) => ({
     type: 'Polygon',
     coordinates: [

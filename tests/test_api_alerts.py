@@ -290,3 +290,176 @@ def test_cap_has_the_outline_of_the_municipality(app, alerts, land):  # noqa: F8
     assert len(points) == 5 and points[0] == points[-1]  # closed
     lat, lon = map(float, points[0].split(","))
     assert 40 < lat < 50 and 10 < lon < 20  # latitude first
+
+
+# ------------------------------------------------------------------ missing data by station (D-198)
+@pytest.fixture
+def silence(twin, insider):  # noqa: F811
+    """Six weather stations of one source, each with three measurements, that stop one after another."""
+    with twin.connect() as conn:
+        table.sync(conn)
+        rule = dict(conn.execute("SELECT code, rule_id FROM rule").fetchall())
+        source = conn.execute(
+            "INSERT INTO source (name, title, domain, access_class) VALUES ('many', 'Many', 'meteo', 'public') RETURNING source_id"
+        ).fetchone()[0]
+        stations: dict[int, list[int]] = {}
+        for n in range(7):
+            place = conn.execute(
+                "INSERT INTO entity (type, name, access_class, attrs) VALUES ((SELECT type FROM entity LIMIT 1), %s, 'public', "
+                '\'{"kind": "meteo"}\') RETURNING entity_id',
+                [f"Station {n}"],
+            ).fetchone()[0]
+            stations[place] = [
+                conn.execute(
+                    "INSERT INTO series (key, source_id, entity_id, kind, access_class) VALUES (%s, %s, %s, 'measured', 'public') "
+                    "RETURNING series_id",
+                    [f"many:{n}:{i}", source, place],
+                ).fetchone()[0]
+                for i in range(3)
+            ]
+
+    def latest(series, hours):
+        with twin.connect() as conn:
+            conn.execute(
+                "INSERT INTO series_latest (series_id, ts, value) VALUES (%s, now() - make_interval(hours => %s), 1) "
+                "ON CONFLICT (series_id) DO UPDATE SET ts = EXCLUDED.ts",
+                [series, hours],
+            )
+
+    def stop(place, series, hours, code="stale", state="open", closed=None):
+        with twin.connect() as conn:
+            return conn.execute(
+                "INSERT INTO alert (rule_id, class, level, series_id, entity_id, subject, state, opened_at, closed_at, evidence, title) "
+                "VALUES (%s, 'data', 'warning', %s, %s, %s, %s, now() - make_interval(hours => %s), "
+                "now() - make_interval(hours => %s), jsonb_build_object('last_value_at', (SELECT ts FROM series_latest WHERE series_id = %s)), "
+                "'title') RETURNING alert_id",
+                [rule[code], series, place, f"series:{series}", state, hours - 6, closed, series],
+            ).fetchone()[0]
+
+    for own in stations.values():
+        for series in own:
+            latest(series, 1)
+    return twin, stations, latest, stop
+
+
+def _missing(app):  # noqa: F811
+    r = TestClient(app, headers={"Authorization": "Bearer ops"}).get(V1 + "/alerts/missing")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store", r.text
+    return models.AlertsMissing.model_validate(r.json())
+
+
+def _silent(silence, places, hours=10):
+    _twin, stations, latest, stop = silence
+    for place in places:
+        for series in stations[place]:
+            latest(series, hours)
+            stop(place, series, hours)
+
+
+def test_a_silent_station_is_one_line_with_its_measurements(app, silence):  # noqa: F811
+    twin, stations, latest, stop = silence  # noqa: F811
+    first, second, *_ = stations
+    _silent(silence, [first])
+    got = _missing(app)
+    (place,) = got.places
+    assert got.count == 1 and not got.sources
+    assert (place.place, place.kind, place.source, place.cause, place.whole) == (
+        "Station 0",
+        "meteo",
+        "many",
+        "silent",
+        True,
+    )
+    assert [a.series_id for a in sorted(place.alerts, key=lambda a: a.series_id)] == stations[first]
+    assert place.last_value_at is not None and place.back == 0
+
+    # one measurement is back: the station is no longer silent as a whole, and says so
+    latest(stations[first][0], 1)
+    with twin.connect() as conn:
+        conn.execute("UPDATE alert SET state = 'closed', closed_at = now() WHERE series_id = %s", [stations[first][0]])
+    stop(second, stations[second][1], 30, code="gap")  # another cause, another line
+    stop(second, stations[second][2], 30)
+    got = _missing(app)
+    lines = {(p.place, p.cause): p for p in got.places}
+    assert set(lines) == {("Station 0", "silent"), ("Station 1", "gap"), ("Station 1", "silent")} and got.count == 3
+    assert (lines["Station 0", "silent"].whole, lines["Station 0", "silent"].back) == (False, 1)
+    assert len(lines["Station 0", "silent"].alerts) == 2
+
+
+def test_the_own_name_of_a_series_is_in_the_callers_language(app, silence):  # noqa: F811
+    twin, stations, _latest, _stop = silence  # noqa: F811
+    first, *_ = stations
+    _silent(silence, [first])
+    names = dict(zip(stations[first], ("Wind gust", "Something new", None), strict=True))
+    with twin.connect() as conn:
+        for series, name in names.items():
+            conn.execute(
+                "UPDATE series SET meta = jsonb_build_object('name', %s::text) WHERE series_id = %s", [name, series]
+            )
+    operator = TestClient(app, headers={"Authorization": "Bearer ops"})
+    for lang, gust in (("en", "Wind gust"), ("sl", "Sunek vetra")):
+        rows = operator.get(V1 + "/alerts/missing", params={"lang": lang}).json()["places"][0]["alerts"]
+        assert {r["series_id"]: r["series_name"] for r in rows} == {**names, stations[first][0]: gust}
+
+
+def test_many_silent_stations_are_one_line_for_their_source(app, silence):  # noqa: F811
+    _twin, stations, _latest, _stop = silence
+    ids = list(stations)
+    _silent(silence, ids[:4])
+    assert (len(_missing(app).places), len(_missing(app).sources)) == (4, 0)
+    _silent(silence, ids[4:5], hours=20)
+    got = _missing(app)
+    (source,) = got.sources
+    assert got.count == 1 and not got.places
+    assert (source.source, source.kind, source.silent, source.stations, len(source.places)) == (
+        "many",
+        "meteo",
+        5,
+        7,
+        5,
+    )
+    assert source.first_at < source.last_at and not source.alerts
+
+
+def test_an_alert_on_the_source_takes_its_stations_in(app, silence):  # noqa: F811
+    twin, stations, _latest, _stop = silence  # noqa: F811
+    _silent(silence, list(stations)[:2])
+    with twin.connect() as conn:
+        conn.execute(
+            "INSERT INTO alert (rule_id, class, level, subject, state, opened_at, evidence, title) VALUES "
+            "((SELECT rule_id FROM rule WHERE code = 'stale'), 'data', 'warning', 'source:many', 'open', now(), '{}', 'many: 6 of 21')"
+        )
+    got = _missing(app)
+    assert got.count == 1 and [a.title for a in got.sources[0].alerts] == ["many: 6 of 21"]
+    assert len(got.sources[0].places) == 2 and not got.places
+
+
+def test_missing_data_are_for_operators(app, silence, insider):  # noqa: F811
+    _silent(silence, list(silence[1])[:1])
+    for client in (TestClient(app), insider):
+        r = client.get(V1 + "/alerts/missing")
+        assert (r.json()["count"], r.json()["places"], r.json()["sources"]) == (0, [], [])
+
+
+def test_a_group_is_acknowledged_at_once(app, silence, alerts):  # noqa: F811
+    twin, stations, _latest, stop = silence  # noqa: F811
+    place = next(iter(stations))
+    _silent(silence, [place])
+    with twin.connect() as conn:
+        conn.execute("DELETE FROM alert WHERE alert_id = %s", [alerts["silent"]])
+    ids = [a.alert_id for a in _missing(app).places[0].alerts]
+    url, body = V1 + "/alerts/ack", {"alert_ids": ids, "note": "known"}
+    operator = TestClient(app, headers={"Authorization": "Bearer ops"})
+    csrf = {"x-requested-with": "soca"}
+    assert TestClient(app).post(url, json=body).status_code == 401
+    assert operator.post(url, json=body).status_code == 403
+    assert operator.post(url, json={"alert_ids": [*ids, alerts["internal"]]}, headers=csrf).status_code == 404
+    assert _missing(app).places[0].state == "open"  # nothing was done by the refused one
+    r = operator.post(url, json=body, headers=csrf)
+    assert r.status_code == 200 and sorted(r.json()["acknowledged"]) == sorted(ids)
+    assert operator.post(url, json=body, headers=csrf).status_code == 409
+    assert _missing(app).places[0].state == "acknowledged"
+    with twin.connect() as conn:
+        notes = conn.execute("SELECT count(*) FROM alert WHERE ack_note = 'known'").fetchone()
+        seen = conn.execute("SELECT count(*) FROM audit_log WHERE action = 'alert_ack'").fetchone()
+    assert notes == (3,) and seen == (3,)

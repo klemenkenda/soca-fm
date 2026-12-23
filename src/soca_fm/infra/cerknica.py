@@ -64,8 +64,8 @@ COURSE = 60  # days
 Conn = psycopg.Connection[Any]
 
 _LAKE = """
-INSERT INTO entity (type, name, geom, geom_quality, attrs)
-VALUES ('water_body', %(name)s, ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(%(geom)s), 4326)), 'exact', %(attrs)s::jsonb)
+INSERT INTO entity (type, name, geom, geom_quality, access_class, attrs)
+VALUES ('water_body', %(name)s, ST_Multi(ST_SetSRID(ST_GeomFromGeoJSON(%(geom)s), 4326)), 'exact', 'public', %(attrs)s::jsonb)
 RETURNING entity_id
 """
 _SAME_LAKE = """

@@ -631,20 +631,44 @@ def series_one(conn: Conn, access: Access, *, series_id: int | None = None, key:
     return found[0] if found else None
 
 
+# of a series that reaches into the future, such as tomorrow's price: the last two values of the past week, the newer one
+# holds now. A time stamp may be the end of its period, so up to an hour ahead is still now
+_OF_NOW = """
+    SELECT l.series_id, o.ts, CASE WHEN f.masks THEN NULL ELSE o.value END AS value FROM series_latest l
+     CROSS JOIN LATERAL (SELECT ts, value, flag FROM obs WHERE series_id = l.series_id AND value IS NOT NULL
+                            AND ts <= now() AND ts > now() - interval '7 days' ORDER BY ts DESC LIMIT 2) o
+      LEFT JOIN flag f ON f.flag_id = o.flag
+     WHERE l.series_id = ANY(%s) AND l.ts > now() + interval '1 hour' ORDER BY 1, 2 DESC"""
+
+
 def series_with_latest(conn: Conn, access: Access, series_ids: Sequence[int]) -> list[Row]:
-    """Of these ids, the series the caller may see, each with its latest value."""
+    """Of these ids, the series the caller may see, each with its latest value; of one that reaches into the future the
+    value that holds now, where the past week has one."""
     query = _SERIES.format(
         place=_PLACE.format(seen=access.clause("e.access_class")),
         last=_LAST,
         more=_LATEST_COLUMNS,
         joins=_LATEST_JOINS,
     )
-    return _rows(
+    rows = _rows(
         conn,
         f"{query} WHERE s.series_id = ANY(%(ids)s) AND {access.clause('s.access_class', 's.source_id')} "
         "ORDER BY s.series_id",
         {"ids": list(series_ids)},
     )
+    past: dict[int, list[Row]] = {}
+    for r in _rows(conn, _OF_NOW, [[r["series_id"] for r in rows]]):
+        past.setdefault(r["series_id"], []).append(r)
+    for row in rows:
+        if of := past.get(row["series_id"]):
+            before = of[1] if len(of) > 1 else {"ts": None, "value": None}
+            row |= {
+                "latest_ts": of[0]["ts"],
+                "latest_value": of[0]["value"],
+                "prev_ts": before["ts"],
+                "prev_value": before["value"],
+            }
+    return rows
 
 
 def visible_series(conn: Conn, access: Access, series_ids: Sequence[int]) -> list[Row]:

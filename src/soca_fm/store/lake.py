@@ -778,22 +778,6 @@ def verify(source: str) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------ command line
-def _low_priority() -> None:
-    """Builds must not compete with the pollers and the site."""
-    try:
-        if sys.platform == "win32":
-            import ctypes
-
-            k = ctypes.windll.kernel32
-            k.GetCurrentProcess.restype = ctypes.c_void_p
-            k.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint]
-            k.SetPriorityClass(k.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL_PRIORITY_CLASS
-        else:
-            os.nice(10)
-    except (OSError, AttributeError) as e:
-        log.warning("could not lower the priority: %s", e)
-
-
 def status() -> list[dict[str, Any]]:
     out = []
     for source in sources():
@@ -867,12 +851,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         results = [verify(s) for s in chosen]
         _print(results, ("source", "version", "lake_rows", "bronze_rows", "equal", "changed_since_build"))
         return 0 if all(r.get("equal", True) for r in results) else 1
+    from soca_fm.jobs.common import low_priority
     from soca_fm.store import db
 
     if not db.fetch_df("SELECT 1 FROM series LIMIT 1").shape[0]:
         log.error("the registry is empty: the lake takes its series ids from it (python -m soca_fm.registry sync)")
         return 1
-    _low_priority()
+    low_priority()
     failed = 0
     for source in chosen:
         try:

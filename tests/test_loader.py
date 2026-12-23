@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from alembic import command
 
 from soca_fm.ingest import common
 from soca_fm.ingest.poller import FeedSpec, Poller
@@ -487,6 +488,9 @@ def test_values_loaded_before_get_the_flags_that_are_known_today(store, monkeypa
         assert (again := loader.set_flags(path))["values"] == 0 and again["latest"] == 0
         maintenance.aggregates(pause_s=0, conn=conn)
         assert conn.execute("SELECT * FROM obs_1d ORDER BY 1, 2").fetchall() == means
+    command.downgrade(store.alembic, "0030")                                     # and back
+    assert [(v, f) for _, _, v, f in obs(store)] == [(4, 9), (100, 9), (8, 9), (1, 0), (80, 9), (2, 9)]
+    assert q(store, "SELECT DISTINCT flag FROM series_latest") == [(9,)]
 
 
 def test_the_table_of_flags_and_the_code_agree(store):

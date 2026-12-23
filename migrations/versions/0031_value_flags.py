@@ -2,14 +2,14 @@
 
 Ids below 9 without a gap; nothing groups flags by number (``store/flags.py`` names them, ``masks`` says what is hidden).
 
-Revision ID: 0028
-Revises: 0027
+Revision ID: 0031
+Revises: 0030
 """
 
 from alembic import op
 
-revision = "0028"
-down_revision = "0027"
+revision = "0031"
+down_revision = "0030"
 branch_labels = None
 depends_on = None
 
@@ -26,7 +26,9 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.get_bind().exec_driver_sql("""
         SET LOCAL timescaledb.max_tuples_decompressed_per_dml_transaction = 0;
-        UPDATE obs SET flag = 9 WHERE flag IN (6, 7, 8);
+        -- only drinking_water has such values, and by its series not all of obs is read
+        UPDATE obs SET flag = 9 WHERE flag IN (6, 7, 8) AND series_id = ANY (ARRAY(
+          SELECT series_id FROM series JOIN source USING (source_id) WHERE source.name = 'drinking_water'));
         UPDATE series_latest SET flag = 9 WHERE flag IN (6, 7, 8);
         DELETE FROM flag WHERE flag_id IN (6, 7, 8);
     """)

@@ -15,6 +15,9 @@ Products (Mediterranean, 4.2 km model / L4 obs):
 One chunk per product and year (box 13.3–13.8E, 45.4–45.7N): the subset is kept as
 NetCDF under raw/cmems/files/ and converted to tidy series, one per sea grid cell:
     cmems:<product>:<lat>_<lon>:<variable>
+The job ``cmems_recent`` (weekly, D-188) first asks the catalogue when each dataset was updated. Only for one
+updated since does it fetch the days after ours, and some before them (``BACK``), into ``<product>_<year>_since.nc``.
+
 Each product's time coverage is read from the service first; years outside it are
 marked empty. The in-situ Koper tide gauge is in ARSO hydro (station 9350).
 License: Copernicus Marine Service (free, attribution "E.U. Copernicus Marine Service Information").
@@ -27,8 +30,9 @@ import logging
 
 import pandas as pd
 
-from .chunks import Chunk, run_chunks
-from .common import get_secret, note_request, record_retrieval, source_dir, write_series_meta
+from . import recent
+from .chunks import NEVER, SKIPPED, Chunk, run_chunks
+from .common import get_secret, note_request, out_path, record_retrieval, source_dir, write_series_meta
 from .contract import Alias, Connector, Download, Options, Product
 from .meta import SeriesMeta
 from .meta import period as meta_period
@@ -88,6 +92,10 @@ PRODUCTS = {  # dataset id, variables, first year, depth range (m) or None, freq
 }
 # how late a dataset has a day: the reanalyses come a month at a time, weeks after it
 SETTLE = {p: dt.timedelta(days=5 if p in ("sst_nrt", "ssh_anfc") else 60) for p in PRODUCTS}
+# the days before our newest that are asked for again: they may have been corrected
+BACK = {p: 10 if p in ("sst_nrt", "ssh_anfc") else 31 for p in PRODUCTS}
+# days without a newer value before the job reports it; how often the reanalyses come is not known well
+QUIET = {p: 13 if p in ("sst_nrt", "ssh_anfc") else 120 for p in PRODUCTS}
 DEFAULT = ("sst_rep", "sst_nrt", "ssh_my", "temp_my", "wav_my")  # ssh_anfc only when asked for
 log = logging.getLogger(__name__)
 
@@ -97,7 +105,22 @@ SPEC = Connector(
     title=DESCRIPTION,
     auth=AUTH,
     provenance=PROVENANCE,
-    products=[Product("subsets", mode="backfill")],
+    products=[
+        Product("subsets", mode="backfill"),
+        Product(
+            "recent",
+            mode="periodic",
+            every=dt.timedelta(days=7),
+            job="cmems_recent",
+            args="recent",
+            title="Copernicus Marine: new days of the datasets that were updated",
+            at="Sun 03:10",
+            timeout=dt.timedelta(hours=2),
+            late=dt.timedelta(days=9),
+            chunked=False,
+        ),
+    ],
+    default=("subsets",),
     aliases=[Alias("--products", to="only")],
     # the commands of the scheduler's download queue
     downloads=[
@@ -197,15 +220,57 @@ def tidy(nc_path, prod) -> tuple[pd.DataFrame, list[SeriesMeta]]:
     return df, meta
 
 
-REFRESH_OPEN = dt.timedelta(hours=20)  # the running year is asked again once a day at most
+REFRESH_OPEN = dt.timedelta(hours=20)  # the running year is asked again once a day at most, only by ``recent``
 
 
 def _naive(t: pd.Timestamp) -> pd.Timestamp:
     return t.replace(tzinfo=None) if t.tzinfo else t
 
 
+def updated(cm, dataset_id: str) -> str | None:
+    """When the provider last updated a dataset, from its catalogue (no data); None if it does not say."""
+    try:
+        cat = cm.describe(dataset_id=dataset_id, disable_progress_bar=True)
+        dates = [
+            str(part.arco_updated_date)
+            for p in cat.products
+            for d in p.datasets
+            if d.dataset_id == dataset_id
+            for v in d.versions
+            for part in v.parts
+            if part.arco_updated_date
+        ]
+        return max(dates, default=None)
+    except Exception as e:  # the toolbox raises its own kinds; without the date the new days are asked for
+        log.warning("CMEMS %s: time of the last update unknown (%s)", dataset_id, e)
+        return None
+
+
 def run(product: str, opts: Options) -> list[str]:
+    if product != "recent":
+        return _run(plan(product, opts), opts, NEVER)
+    chunks = [c for c in plan(product, opts) if c.open]
+    items = opts.items(DEFAULT)
+
+    def latest():
+        last = opts.end_or_yesterday().year
+        return {p: recent.newest(NAME, [f"{p}_{y}" for y in (last - 1, last)]) for p in items}
+
+    return recent.watched(
+        NAME,
+        "cmems_recent",
+        opts,
+        lambda: _run(chunks, opts, REFRESH_OPEN),
+        latest=latest,
+        quiet={p: QUIET[p] for p in items},
+        again=7,
+    )
+
+
+def _run(chunks: list[Chunk], opts: Options, refresh: dt.timedelta) -> list[str]:
     tools: dict = {}
+    known = recent.read_state(NAME, "updated")  # {product: the provider's last update that we have}
+    came: dict[str, str] = {}
     cov: dict = {}
     metas: dict[str, list] = {}
 
@@ -229,13 +294,24 @@ def run(product: str, opts: Options) -> list[str]:
         cm, out, user, pwd = tools["cm"], tools["out"], tools["user"], tools["pwd"]
         prod, y = c.item, c.start.year
         ds_id, vars_, _, depth, _ = PRODUCTS[prod]
+        have = recent.held(NAME, c, opts) if c.open else None
+        if c.open:
+            when = updated(cm, ds_id)
+            if when and when == known.get(prod) and not opts.force:
+                log.info("CMEMS %s: not updated since %s", prod, when)
+                return SKIPPED
+            if when:
+                came[prod] = when
+        first = recent.since(c, have, BACK[prod])
+        file = f"{c.name}.nc" if first == c.start else f"{c.name}_since.nc"  # the file of the year stays whole
         if prod not in cov:  # the time coverage of a dataset is read once, when its first chunk is due
             cov[prod] = coverage(cm, ds_id, user, pwd)
-        a, b = pd.Timestamp(c.start), pd.Timestamp(c.end) + pd.Timedelta("23:59:59")
+        a, b = pd.Timestamp(first), pd.Timestamp(c.end) + pd.Timedelta("23:59:59")
         if cov[prod]:
             c0, c1 = (_naive(t) for t in cov[prod])
             if b < c0 or a > c1:  # outside the product's coverage
-                return None
+                keep_date(c)
+                return None if have is None else SKIPPED
             a, b = max(a, c0), min(b, c1)
         kw = dict(
             dataset_id=ds_id,
@@ -243,7 +319,7 @@ def run(product: str, opts: Options) -> list[str]:
             start_datetime=a.strftime("%Y-%m-%dT%H:%M:%S"),
             end_datetime=b.strftime("%Y-%m-%dT%H:%M:%S"),
             output_directory=str(out),
-            output_filename=f"{c.name}.nc",
+            output_filename=file,
             overwrite=True,
             **BOX,
         )
@@ -267,13 +343,30 @@ def run(product: str, opts: Options) -> list[str]:
             cm.subset(**kw)
         except Exception as e:  # the toolbox raises its own kinds; the chunk fails, the others go on
             raise RuntimeError(f"subset of {prod} {y} failed: {type(e).__name__}: {str(e)[:300]}") from e
-        record_retrieval(NAME, out / f"{c.name}.nc", chunk=f"{c.name}.nc", dataset=ds_id)
-        df, meta = tidy(out / f"{c.name}.nc", prod)
+        record_retrieval(NAME, out / file, chunk=file, dataset=ds_id)
+        df, meta = tidy(out / file, prod)
         metas[c.name] = meta
+        if not c.open:  # the whole year, once more after its end: final
+            old = recent.held(NAME, c, opts)
+            return df if old is None or df.empty else recent.joined(old, df, first, careful=False)
+        df = recent.joined(have, df, first)
+        if df is SKIPPED:
+            keep_date(c)
         return df
 
+    def keep_date(c: Chunk):
+        """Only once its days are written: a run that stops before that asks for them again."""
+        if c.item in came:
+            known[c.item] = came.pop(c.item)
+            recent.save_state(NAME, "updated", known)
+
     def after(c: Chunk, df):
+        keep_date(c)
+        if not c.open:
+            (tools["out"] / f"{c.name}_since.nc").unlink(missing_ok=True)
         write_series_meta(NAME, metas.pop(c.name))
         log.info("CMEMS %s %d: %s rows, %d series", c.item, c.start.year, f"{len(df):,}", df["series_id"].nunique())
 
-    return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    return run_chunks(
+        NAME, chunks, fetch_one, opts, refresh_open_after=refresh, recheck_empty_after=REFRESH_OPEN, after=after
+    )

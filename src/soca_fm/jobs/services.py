@@ -124,6 +124,17 @@ SYSTEM = [
         timeout=10,
         late=240,
     ),
+    # what a battery earns (D-200): in the evening, when the prices of Energy-Charts are in; the only job that needs HiGHS
+    Service(
+        "battery",
+        "soca_fm.battery",
+        1440,
+        title="Battery at the grid: what it earns with the day-ahead price",
+        group="system",
+        timeout=60,
+        late=2880,
+        at="20:45",
+    ),
     # the rules (plan 11): alerts from the values the loader brought. --quiet until somebody reads the queue "notify"
     Service(
         "rules",
@@ -173,6 +184,16 @@ SYSTEM = [
         title="Scenarios: what-if runs",
         group="system",
         feeds={"heartbeat": 10},
+    ),
+    # the state roads on which one break does the most (D-196): computes only when a register or the winter closures changed
+    Service(
+        "road_breaks",
+        "soca_fm.scenarios breaks",
+        1440,
+        title="Roads: what a single break does",
+        group="system",
+        timeout=60,
+        late=4320,
     ),
     Service(
         "lake",
@@ -227,6 +248,7 @@ def from_spec(spec, product) -> Service:
         title=product.title or spec.title,
         critical=product.critical,
         feeds={f: _minutes(t) for f, t in product.feeds.items()},
+        at=product.at,
         on=",".join(product.hosts or spec.hosts),
         **kw,
     )
