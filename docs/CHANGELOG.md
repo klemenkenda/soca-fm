@@ -13,6 +13,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-23: Prices and number of flats and houses sold, per municipality, D-159 (code)
 
 - New source `gurs_etn`: monthly from 2008, from GURS's register of property sales. Only counts and medians from at least 5 sales; no single deals, and 1 to 4 sales are said as "fewer than 5". A month appears about four months after its end.
+- Kostanjevica: the name of the northern bridge is no longer covered; the chart of the forecast has a title in the reader's language (`python -m soca_fm.api.dashboards sync` after the web build).
 - New: `GET /api/v1/property`, for each municipality the median prices and the number of sales of every whole calendar year.
 - To deploy: pull, `registry sync`, restart the jobs. The new job `gurs_etn` fetches the files of 2007 to 2026 at its first run, about 60 MB, then looks once a week and fetches only a file with a new date. `jobs restart api`, web build. No migration.
 
