@@ -4,7 +4,7 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-23: The assistant at the alerts (D-203)
+## 2026-12-24: The assistant at the alerts (D-203)
 
 - An operator who opens a line on /alerts about missing data, unusual values or the system can ask the assistant about the whole line: one question, one payment. Hazards have no button. A sentence says that the assistant gets no names of stations and no values, so it speaks of the rule and the source.
 - If the line has grown since the answer, the page marks the answer as old.

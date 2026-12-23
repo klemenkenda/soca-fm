@@ -101,12 +101,17 @@ const MISSING = '/api/v1/alerts/missing';
 test('stations that send nothing are one line for their source: in the menu, in the alerts, in operations and on the map', async ({ page }) => {
   const table = answers(OPERATOR);
   table[`GET ${MISSING}`] = { body: silentSource() };
+  table['GET /api/v1/ops/assist'] = assistant({})['GET /api/v1/ops/assist']!;
+  table['GET /api/v1/ops/assessments'] = { body: { items: [] } };
+  Object.assign(table['GET /api/v1/ops/assist'].body as object, { ready: false, why: 'off' }); // then the alerts say nothing of it
   table['GET /api/v1/alerts'] = { body: { items: [], next: null, attribution: [] } };
   table['POST /api/v1/alerts/ack'] = { body: { acknowledged: [100] } };
   const api = await serveApi(page, table);
   await page.goto('/alerts?class=data');
   await page.getByRole('button', { name: /ARSO: 5 of 104 weather stations without data/ }).click();
   await expect(page.getByRole('button', { name: /Station \d: no data/ })).toHaveCount(5);
+  await expect.poll(() => api.made.some((r) => r.url().endsWith('/ops/assist'))).toBe(true);
+  await expect(page.getByText(/assistant/i)).toHaveCount(0);
   await page.getByRole('button', { name: /Station 1: no data/ }).click();
   await expect(page.getByRole('list', { name: 'Measurements that do not come' }).getByRole('link')).toHaveCount(2);
   await page.getByRole('button', { name: /Station 1: no data/ }).click();
