@@ -5,7 +5,10 @@
     python -m soca_fm.completeness history   only the months of history, the longest not counted first
 
 From raw values, not from ``obs_1d``: the means of old values may be missing. A source at a time, in a transaction of
-its own, so that nothing is held for long.
+its own, so that nothing is held for long. The history of a source is counted in parts that stay, so that a night that
+ends early has not worked for nothing, and the source tried longest ago comes first, so that none stands in the way.
+
+It gives way as ``store.stale`` does: not beside the backup and the like, and no longer once the API gets slow.
 """
 
 from __future__ import annotations
@@ -14,16 +17,17 @@ import argparse
 import contextlib
 import datetime as dt
 import logging
+import threading
 import time
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass, field
 from statistics import median
 from typing import Any
 
 import psycopg
 
-from soca_fm.store import db
+from soca_fm.store import db, stale
 from soca_fm.store.flags import INVALID, SUSPECT
 
 from . import (
@@ -48,13 +52,18 @@ Conn = psycopg.Connection[Any]
 DAYS = 62  # counted again each night: values come late
 KEEP = 400  # days that stay by day; older ones are told by month
 MINUTES = 40  # of history in one night
+SLICE = 10  # of them for one source, then the next has its turn
+PART = 4_000_000  # values in a part of a source
+MANY = 500  # and series at most
+LIMIT = {"hour": "60s", "night": "10min", "history": "10min"}  # for one query, also when this program is gone
+OTHERS = (*stale.OTHERS, "stale_means")
 AGAIN = dt.timedelta(days=30)  # the months of a source are counted again at most so often
 TAUGHT = 7  # days seen from their beginning that teach a delay
 SPARE = 3600  # seconds on top of a learned delay
 YEAR = 365
 
 _SERIES = """
-SELECT s.series_id, s.key, so.source_id, so.name, s.access_class, extract(epoch FROM s.period)::float8, s.entity_id,
+SELECT s.series_id, s.key, so.source_id, so.name, s.access_class, extract(epoch FROM s.period)::float8, s.entity_id, coalesce(s.n_obs, 0),
        (s.first_ts AT TIME ZONE %(zone)s)::date, (s.last_ts AT TIME ZONE %(zone)s)::date, e.valid_to,
        CASE WHEN l.ts <= now() THEN extract(epoch FROM l.updated_at - l.ts)::float8 END,
        k.usual, k.step, k.best, k.best_day, k.last_day, coalesce(k.season, false), (l.ts AT TIME ZONE %(zone)s)::date
@@ -98,6 +107,7 @@ class Series:
     access: str
     period_s: float | None
     entity: int | None
+    n_obs: int
     first: dt.date
     last: dt.date
     end: dt.date | None
@@ -121,6 +131,9 @@ class Row:
 
     n: Counter[str]
     empty: dict[int, bool]  # place: nothing came
+
+
+Rows = dict[tuple[str, str, dt.date], Row]
 
 
 def _row() -> Row:
@@ -152,16 +165,20 @@ def _add(row: Row, s: Series, unit: Unit, doubtful: int, hidden: int) -> None:
         row.empty[s.entity] = row.empty.get(s.entity, True) and unit.state == "none"
 
 
-def _write(conn: Conn, source_id: int, unit: str, rows: dict[tuple[str, str, dt.date], Row], now: dt.datetime) -> None:
+NAMES = ("series", "usual", "came", "due", "missing", "short", "silent", "untold", "once", "doubtful", "hidden")
+
+
+def _write(conn: Conn, source_id: int, unit: str, rows: Rows, now: dt.datetime, lo: dt.date, hi: dt.date) -> None:
+    """Replace the lines of a source from ``lo`` to ``hi``. One that is not made any more goes: a feed that is gone,
+    or a class of access that its series no longer have."""
     out = []
     for (feed, access, start), row in rows.items():
         n = row.n
         if not (n["series"] or n["untold"] or (unit == "day" and n["once"])):  # a feed that is gone is told by day
             continue
         done = now if n["usual"] and n["came"] >= 0.9 * n["usual"] else None
-        names = ("series", "usual", "came", "due", "missing", "short", "silent", "untold", "once", "doubtful", "hidden")
         out.append(
-            {k: n[k] for k in names}
+            {k: n[k] for k in NAMES}
             | {
                 "source_id": source_id,
                 "feed": feed,
@@ -173,6 +190,12 @@ def _write(conn: Conn, source_id: int, unit: str, rows: dict[tuple[str, str, dt.
             }
             | {"places": sum(row.empty.values())}
         )
+    conn.execute(
+        """DELETE FROM completeness c WHERE source_id = %s AND unit = %s AND start BETWEEN %s AND %s
+              AND NOT EXISTS (SELECT FROM unnest(%s::text[], %s::text[], %s::date[]) AS k (feed, access, start)
+                               WHERE (k.feed, k.access, k.start) = (c.feed, c.access_class, c.start))""",
+        [source_id, unit, lo, hi, *([o[k] for o in out] for k in ("feed", "access", "start"))],
+    )
     if out:
         conn.cursor().executemany(_PUT, out)
 
@@ -271,7 +294,7 @@ def count_days(
         if doubtful or hidden:
             marks[sid, day] = (doubtful, hidden)
 
-    rows_: dict[tuple[str, str, dt.date], Row] = defaultdict(_row)
+    rows_: Rows = defaultdict(_row)
     gaps: list[tuple[int, dt.date, Unit]] = []
     learned = []
     today = now.astimezone(ZONE).date().toordinal()
@@ -301,7 +324,9 @@ def count_days(
             last = max(
                 x for x in (seen, s.last_day.toordinal() if s.last_day else None, min(s.last.toordinal(), today)) if x
             )
-            learned.append((s.id, usual, step, best, dt.date.fromordinal(best_day), dt.date.fromordinal(last), season))
+            learned.append(
+                (s.id, s.access, usual, step, best, dt.date.fromordinal(best_day), dt.date.fromordinal(last), season)
+            )
         ended = s.end.toordinal() if s.end else None
         for day, u in zip(days, told, strict=True):
             row = rows_[s.feed, s.access, dt.date.fromordinal(day)]
@@ -315,12 +340,12 @@ def count_days(
         some = [s for s in own if (s.feed, s.access) == (feed, access)]
         _hours(conn, some, days, late.get(feed, 0), now, rows_)
     lo, hi = dt.date.fromordinal(days[0]), dt.date.fromordinal(days[-1])
-    _write(conn, source_id, "day", rows_, now)
+    _write(conn, source_id, "day", rows_, now, lo, hi)
     _gaps(conn, [s.id for s in own], "day", lo, hi, gaps)
     if learned:
         conn.cursor().executemany(
-            """INSERT INTO completeness_series (series_id, usual, step, best, best_day, last_day, season)
-               VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """INSERT INTO completeness_series (series_id, access_class, usual, step, best, best_day, last_day, season)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                ON CONFLICT (series_id) DO UPDATE SET usual = excluded.usual, step = excluded.step, best = excluded.best, best_day = excluded.best_day,
                  last_day = excluded.last_day, season = excluded.season""",
             learned,
@@ -374,63 +399,161 @@ def _seasonal(conn: Conn, silent: list[Series], now: dt.datetime) -> set[int]:
 
 
 # ------------------------------------------------------------------ months of history
-def count_months(conn: Conn, own: list[Series], now: dt.datetime, batch: int = 500) -> int:
-    """The whole history of a source by month, up to the last full month."""
-    this = month_start(month_number(now.astimezone(ZONE).date()))
-    judged = [s for s in own if rule_of(s.source, s.feed).how == "time" and s.first < this]
-    rows: dict[tuple[str, str, dt.date], Row] = defaultdict(_row)
+Place = tuple[int, int]  # entity and series: the order in which a source is counted
+
+
+def _key(s: Series) -> Place:
+    return (s.entity or 0, s.id)
+
+
+def part_of(own: list[Series], after: Place | None, this: dt.date) -> list[Series]:
+    """The next series to count, the ones of a place together: about ``PART`` values, at least one place."""
+    left = sorted(
+        (
+            s
+            for s in own
+            if s.first < this and rule_of(s.source, s.feed).how == "time" and (not after or _key(s) > after)
+        ),
+        key=_key,
+    )
+    out: list[Series] = []
+    values = 0
+    for i, s in enumerate(left):
+        full = values + s.n_obs > PART or len(out) >= MANY
+        # a place is not split, but one with very many series (a country) is no station and may be
+        if (
+            out
+            and full
+            and (s.entity is None or s.entity != left[i - 1].entity or len(out) >= 2 * MANY or values > 2 * PART)
+        ):
+            break
+        out.append(s)
+        values += s.n_obs
+    return out
+
+
+def forget_reclassed(conn: Conn) -> None:
+    """Where a series has another class of access than when it was counted, the counts of its source go, all of them:
+    they are sums, and nothing can be taken out of them. The next runs count the last 62 days and the months again."""
+    with conn.transaction():
+        moved = conn.execute(
+            """UPDATE completeness_series k SET access_class = s.access_class FROM series s
+                WHERE s.series_id = k.series_id AND k.access_class <> s.access_class RETURNING s.source_id"""
+        ).fetchall()
+        if ids := sorted({r[0] for r in moved}):
+            log.warning("access changed for %d series: the counts of their %d sources start anew", len(moved), len(ids))
+            for table in ("completeness", "completeness_part", "completeness_history"):
+                conn.execute(f"DELETE FROM {table} WHERE source_id = ANY(%s)", [ids])
+
+
+def count_part(conn: Conn, some: list[Series], this: dt.date) -> None:
+    """The months of these series, added to the sums of their source."""
+    rows: Rows = defaultdict(_row)
     gaps: list[tuple[int, dt.date, Unit]] = []
-    for i in range(0, len(judged), batch):
-        some = judged[i : i + batch]
-        args = {
-            "zone": str(ZONE),
-            "suspect": SUSPECT,
-            "invalid": INVALID,
-            "ids": [s.id for s in some],
-            "to": _midnight(this.toordinal()),
-        }
-        counts: dict[int, dict[int, int]] = defaultdict(dict)
-        marks: dict[tuple[int, int], tuple[int, int]] = {}
-        for sid, m, n, doubtful, hidden in conn.execute(_MONTHS, args).fetchall():
-            counts[sid][m] = int(n)
-            if doubtful or hidden:
-                marks[sid, m] = (int(doubtful), int(hidden))
-        for s in some:
-            mine = counts.get(s.id)
-            if not mine:
-                continue
-            last = min(s.last, this - dt.timedelta(days=1), (s.end or dt.date.max) - dt.timedelta(days=1))
-            if last < s.first:
-                continue
-            top = 0
-            for m, u in by_month(mine, first=s.first, last=last, period_s=s.period_s):
-                row, start = rows[s.feed, s.access, month_start(m)], month_start(m)
-                _add(row, s, u, *marks.get((s.id, m), (0, 0)))
-                top = max(top, u.usual)
-                row.n["once"] += top
-                if u.missing > COMPLETE * u.due:
-                    gaps.append((s.id, start, u))
-            for m in range(month_number(last) + 1, month_number(this)):
-                rows[s.feed, s.access, month_start(m)].n["once"] += top
-    source_id = own[0].source_id
-    conn.execute("DELETE FROM completeness WHERE source_id = %s AND unit = 'month'", [source_id])
-    _write(conn, source_id, "month", rows, now)
-    _gaps(conn, [s.id for s in own], "month", dt.date.min, None, gaps)
-    conn.execute("UPDATE completeness_feed SET history_at = %s WHERE source_id = %s", [now, source_id])
-    return len(judged)
+    args = {
+        "zone": str(ZONE),
+        "suspect": SUSPECT,
+        "invalid": INVALID,
+        "ids": [s.id for s in some],
+        "to": _midnight(this.toordinal()),
+    }
+    counts: dict[int, dict[int, int]] = defaultdict(dict)
+    marks: dict[tuple[int, int], tuple[int, int]] = {}
+    for sid, m, n, doubtful, hidden in conn.execute(_MONTHS, args).fetchall():
+        counts[sid][m] = int(n)
+        if doubtful or hidden:
+            marks[sid, m] = (int(doubtful), int(hidden))
+    for s in some:
+        last = min(s.last, this - dt.timedelta(days=1), (s.end or dt.date.max) - dt.timedelta(days=1))
+        if not (mine := counts.get(s.id)) or last < s.first:
+            continue
+        top = 0
+        for m, u in by_month(mine, first=s.first, last=last, period_s=s.period_s):
+            row, start = rows[s.feed, s.access, month_start(m)], month_start(m)
+            _add(row, s, u, *marks.get((s.id, m), (0, 0)))
+            top = max(top, u.usual)
+            row.n["once"] += top
+            if u.missing > COMPLETE * u.due:
+                gaps.append((s.id, start, u))
+        for m in range(month_number(last) + 1, month_number(this)):
+            rows[s.feed, s.access, month_start(m)].n["once"] += top
+    conn.cursor().executemany(
+        """INSERT INTO completeness_part AS p (source_id, feed, access_class, start, sums) VALUES (%s, %s, %s, %s, %s)
+           ON CONFLICT (source_id, feed, access_class, start) DO UPDATE SET
+             sums = (SELECT array_agg(a + b ORDER BY i) FROM unnest(p.sums, excluded.sums) WITH ORDINALITY AS x (a, b, i))""",
+        [
+            (some[0].source_id, feed, access, start, [*(row.n[k] for k in NAMES), sum(row.empty.values())])
+            for (feed, access, start), row in rows.items()
+        ],
+    )
+    _gaps(conn, [s.id for s in some], "month", dt.date.min, None, gaps)
+    conn.cursor().executemany(  # what they were counted as
+        "INSERT INTO completeness_series (series_id, access_class) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+        [(s.id, s.access) for s in some],
+    )
+    conn.execute(
+        "UPDATE completeness_history SET at_entity = %s, at_series = %s WHERE source_id = %s",
+        [*_key(some[-1]), some[0].source_id],
+    )
+
+
+def finish(conn: Conn, source_id: int, this: dt.date, now: dt.datetime) -> None:
+    """All parts are done: their sums take the place of the months counted before."""
+    rows: Rows = {}
+    for feed, access, start, sums in conn.execute(
+        "SELECT feed, access_class, start, sums FROM completeness_part WHERE source_id = %s", [source_id]
+    ).fetchall():
+        places = dict.fromkeys(range(sums[-1]), True)
+        rows[feed, access, start] = Row(Counter(dict(zip(NAMES, sums[:-1], strict=True))), places)
+    _write(conn, source_id, "month", rows, now, dt.date.min, this)
+    conn.execute("DELETE FROM completeness_part WHERE source_id = %s", [source_id])
+    conn.execute(
+        "UPDATE completeness_history SET at_entity = NULL, at_series = NULL, counted_at = %s WHERE source_id = %s",
+        [now, source_id],
+    )
 
 
 # ------------------------------------------------------------------ the runs
+def others_running(names: tuple[str, ...] = OTHERS) -> str | None:
+    return stale.others_running(names)
+
+
+@dataclass
+class Guard:
+    """Whether to go on: until the time is up, another job is at work, or the API got slow."""
+
+    until: float = float("inf")
+    busy: Callable[[], str | None] = lambda: None
+    pulled: threading.Event = field(default_factory=threading.Event)
+    why: str = "all done"
+
+    def stop(self) -> bool:
+        if self.pulled.is_set():
+            self.why = "the API got slow"
+        elif time.monotonic() > self.until:
+            self.why = "time is up"
+        elif other := self.busy():
+            self.why = f"{other} is running"
+        else:
+            return False
+        return True
+
+
 @contextlib.contextmanager
-def _source(conn: Conn, name: str, failed: list[str]) -> Iterator[None]:
-    """One source in a transaction of its own; a fault in one does not stop the others."""
+def _source(conn: Conn, name: str, failed: list[str], limit: str) -> Iterator[None]:
+    """One source, or a part of it, in a transaction of its own; a fault in one does not stop the others."""
     t0 = time.monotonic()
     try:
         with conn.transaction():
-            conn.execute("SET LOCAL lock_timeout = '10s'")
-            conn.execute("SET LOCAL max_parallel_workers_per_gather = 0")
+            conn.execute(
+                """SELECT set_config('statement_timeout', %s, true), set_config('lock_timeout', '10s', true),
+                          set_config('max_parallel_workers_per_gather', '0', true)""",
+                [limit],
+            )
             yield
     except psycopg.Error as e:
+        if conn.closed:
+            raise
         log.error("%s: %s", name, str(e).split("\n")[0])
         failed.append(name)
     else:
@@ -438,63 +561,80 @@ def _source(conn: Conn, name: str, failed: list[str]) -> Iterator[None]:
 
 
 def run(
-    conn: Conn,
-    what: str,
-    now: dt.datetime | None = None,
-    *,
-    source: str | None = None,
-    minutes: float = MINUTES,
-    days: int = DAYS,
-) -> dict[str, Any]:
+    conn: Conn, what: str, now: dt.datetime | None = None, *, source: str | None = None, minutes: float = MINUTES,
+    days: int = DAYS, guard: Guard | None = None,
+) -> dict[str, Any]:  # fmt: skip
     """``hour``, ``night`` or ``history``. ``conn`` in autocommit."""
-    now = now or dt.datetime.now(dt.UTC)
+    now, guard = now or dt.datetime.now(dt.UTC), guard or Guard()
     failed: list[str] = []
+    forget_reclassed(conn)
     every, of = cadence(), series_of(conn, source)
     today = now.astimezone(ZONE).date().toordinal()
     span = [today - 1, today] if what == "hour" else list(range(today - days + 1, today + 1))
-    counted = 0
+    counted = done = 0
     if what != "history":
         for name, own in sorted(of.items()):
             if all(rule_of(name, s.feed).how == "irregular" for s in own) or not any(
                 s.last.toordinal() >= today - YEAR for s in own
             ):
                 continue
-            with _source(conn, name, failed):
+            if guard.stop():
+                break
+            with _source(conn, name, failed, LIMIT[what]):
                 counted += count_days(conn, name, own, span, now, learn=what == "night", every_s=every.get(name, 0))
     if what == "night":
-        conn.execute("DELETE FROM completeness WHERE unit = 'day' AND start < %s", [dt.date.fromordinal(today - KEEP)])
-        conn.execute(
-            "DELETE FROM completeness_gap WHERE unit = 'day' AND start < %s", [dt.date.fromordinal(today - KEEP)]
-        )
-    done = _history(conn, of, now, minutes, failed) if what != "hour" else 0
-    return {"what": what, "series": counted, "history": done, "failed": failed}
+        for table in ("completeness", "completeness_gap"):
+            conn.execute(f"DELETE FROM {table} WHERE unit = 'day' AND start < %s", [dt.date.fromordinal(today - KEEP)])
+    if what != "hour" and not guard.stop():
+        done = _history(conn, of, now, minutes, failed, guard)
+    return {"what": what, "series": counted, "history": done, "failed": failed, "why": guard.why}
 
 
-def _history(conn: Conn, of: dict[str, list[Series]], now: dt.datetime, minutes: float, failed: list[str]) -> int:
-    """The months of the sources whose files changed since they were last counted, the longest ago first."""
-    until = time.monotonic() + minutes * 60
-    at = dict(conn.execute("SELECT source_id, min(history_at) FROM completeness_feed GROUP BY 1").fetchall())
-    files = dict(conn.execute("SELECT source_id, max(loaded_at) FROM ingest_file GROUP BY 1").fetchall())
+def _history(
+    conn: Conn, of: dict[str, list[Series]], now: dt.datetime, minutes: float, failed: list[str], guard: Guard
+) -> int:
+    """The months of the sources whose files changed since they were last counted, the one tried longest ago first.
+    What fails has been tried as well, so it waits behind the others. Returns how many sources were finished."""
+    guard.until = min(guard.until, time.monotonic() + minutes * 60)
+    this = month_start(month_number(now.astimezone(ZONE).date()))
     never = dt.datetime.min.replace(tzinfo=dt.UTC)
-    turn, done = [], 0
+    kept = {
+        r[0]: r[1:]
+        for r in conn.execute(
+            "SELECT source_id, tried_at, at_entity, at_series, counted_at, until FROM completeness_history"
+        ).fetchall()
+    }
+    files = dict(conn.execute("SELECT source_id, max(loaded_at) FROM ingest_file GROUP BY 1").fetchall())
+    turn: list[tuple[dt.datetime, str, Place | None, dt.date]] = []
+    done = 0
     for name, own in of.items():
-        sid, was = own[0].source_id, at.get(own[0].source_id) or never
-        if any(rule_of(name, s.feed).how == "time" for s in own) and (
-            was == never or (now - was >= AGAIN and files.get(sid, never) > was)
-        ):
-            turn.append((was, name))
-    for _, name in sorted(turn):
-        if time.monotonic() > until:
-            log.info("history: time is up, the rest another night")
+        sid = own[0].source_id
+        tried, entity, series, was, until = kept.get(sid, (never, None, None, None, this))
+        due = was is None or series is not None or (now - was >= AGAIN and files.get(sid, never) > was)
+        if due and part_of(own, None, this):
+            # a count that goes on over a new month keeps to the months it began with
+            on = series is not None
+            turn.append((tried, name, (entity, series) if on else None, until if on else this))
+    for _, name, after, until in sorted(turn, key=lambda t: t[:2]):
+        if guard.stop():
             break
-        with _source(conn, f"{name}, history", failed):
-            for feed in {s.feed for s in of[name]}:  # an archive without live series has no line yet
-                conn.execute(
-                    "INSERT INTO completeness_feed (source_id, feed, delay_s, delay_from) VALUES (%s, %s, 0, 'guess') ON CONFLICT DO NOTHING",
-                    [of[name][0].source_id, feed],
-                )
-            count_months(conn, of[name], now)
-            done += 1
+        own, sid = of[name], of[name][0].source_id
+        conn.execute(
+            """INSERT INTO completeness_history (source_id, tried_at, until) VALUES (%s, %s, %s)
+               ON CONFLICT (source_id) DO UPDATE SET tried_at = excluded.tried_at, until = excluded.until""",
+            [sid, now, until],
+        )
+        t0, bad = time.monotonic(), len(failed)
+        while (some := part_of(own, after, until)) and time.monotonic() - t0 < SLICE * 60 and not guard.stop():
+            with _source(conn, f"{name}, history, {len(some)} series", failed, LIMIT["history"]):
+                count_part(conn, some, until)
+            if len(failed) > bad:
+                break
+            after = _key(some[-1])
+        if not some:
+            with _source(conn, f"{name}, history done", failed, LIMIT["history"]):
+                finish(conn, sid, until, now)
+                done += 1
     return done
 
 
@@ -510,14 +650,26 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     low_priority()
     t0 = time.monotonic()
+    # the night counts the same days, and would wait for the same rows
+    if a.what == "hour" and (other := others_running(("completeness_night",))):
+        log.info("nothing done: %s is running", other)
+        return 0
     with db.connect() as conn:
         conn.autocommit = True
+        conn.execute("SELECT set_config('application_name', %s, false)", [f"completeness {a.what}"])
         try:
-            result = run(conn, a.what, source=a.source, minutes=a.minutes, days=min(a.days, KEEP))
+            if a.what == "hour":
+                result = run(conn, a.what, source=a.source)
+            else:
+                with stale.brake(conn) as pulled:
+                    guard = Guard(busy=others_running, pulled=pulled)
+                    result = run(conn, a.what, source=a.source, minutes=a.minutes, days=min(a.days, KEEP), guard=guard)
         finally:
-            conn.autocommit = False
+            if not conn.closed:
+                conn.execute("SELECT set_config('application_name', 'soca_fm', false)")
+                conn.autocommit = False
     log.info("%s in %.0f s", result, time.monotonic() - t0)
-    return 1 if result["failed"] else 0
+    return 1 if result["failed"] and result["why"] == "all done" else 0
 
 
-__all__ = ["Series", "cadence", "count_days", "count_months", "run", "series_of"]
+__all__ = ["Guard", "Series", "cadence", "count_days", "count_part", "run", "series_of"]

@@ -50,10 +50,11 @@ def upgrade() -> None:
         CREATE INDEX completeness_gap_start_ix ON completeness_gap (unit, start);
         CREATE TABLE completeness_series (              -- what the night's run learned, for the hourly one
           series_id integer PRIMARY KEY REFERENCES series ON DELETE CASCADE,
+          access_class text NOT NULL,                    -- as which it was counted
           usual     integer,                            -- NULL: too new to tell
-          step      integer NOT NULL,                   -- the usual days from one with values to the next
-          best      integer NOT NULL,                   -- the most that was usual within a year
-          best_day  date NOT NULL,
+          step      integer,                            -- the usual days from one with values to the next
+          best      integer,                            -- the most that was usual within a year
+          best_day  date,
           last_day  date,                               -- the last day with values
           season    boolean NOT NULL DEFAULT false      -- silent now as in the years before
         );
@@ -62,8 +63,23 @@ def upgrade() -> None:
           feed       text NOT NULL DEFAULT '',
           delay_s    integer NOT NULL,                  -- after the end of a day until its values are usually here
           delay_from text NOT NULL CHECK (delay_from IN ('published', 'learned', 'guess')),
-          history_at timestamptz,                       -- when its months were last counted
           PRIMARY KEY (source_id, feed)
+        );
+        CREATE TABLE completeness_history (             -- how far the count of the months of a source is
+          source_id  smallint PRIMARY KEY REFERENCES source ON DELETE CASCADE,
+          tried_at   timestamptz NOT NULL,              -- the one tried longest ago has its turn next
+          until      date NOT NULL,                     -- the parts count the months before this one
+          at_entity  bigint,                            -- the last series of the parts counted; NULL: none yet
+          at_series  integer,
+          counted_at timestamptz                        -- when all its parts were last done
+        );
+        CREATE TABLE completeness_part (                -- the sums of the parts done, until all are
+          source_id    smallint NOT NULL REFERENCES source ON DELETE CASCADE,
+          feed         text NOT NULL,
+          access_class text NOT NULL,
+          start        date NOT NULL,
+          sums         bigint[] NOT NULL,
+          PRIMARY KEY (source_id, feed, access_class, start)
         )
     """)
     grants.apply(bind)
@@ -71,5 +87,5 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.get_bind().exec_driver_sql(
-        "DROP TABLE completeness_feed; DROP TABLE completeness_series; DROP TABLE completeness_gap; DROP TABLE completeness"
+        "DROP TABLE completeness_part; DROP TABLE completeness_history; DROP TABLE completeness_feed; DROP TABLE completeness_series; DROP TABLE completeness_gap; DROP TABLE completeness"
     )

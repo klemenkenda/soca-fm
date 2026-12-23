@@ -28,6 +28,7 @@ TABLES = {
     "user_group", "user_group_member", "news", "news_seen", "water_place", "battery_result",
     "assessment", "problem_case", "assistant_replay",
     "completeness", "completeness_gap", "completeness_series", "completeness_feed",
+    "completeness_history", "completeness_part",
 }  # fmt: skip
 
 

@@ -260,3 +260,130 @@ def test_a_fault_in_one_source_does_not_stop_the_others(db, store, monkeypatch):
     monkeypatch.setattr(count, "count_days", one_fails)
     out = count.run(db, "night", NOW)
     assert out["failed"] == ["a_broken"] and {k[0] for k in rows(db)} == {"b_good"}
+
+
+# ------------------------------------------------------------------ what a night must not do
+def test_a_long_history_goes_on_where_it_stopped_and_blocks_nobody(db, store, monkeypatch):
+    """Counted in parts that stay: each night one part of the long source, and the others get their turn."""
+    for k in "abc":
+        store("dolg", f"dolg:{k}", days=[d for d in range(1, 200) if d != 100], per_day=1, period="1 day")
+    store("kratek", "kratek:a", days=range(1, 200), per_day=1, period="1 day")
+    monkeypatch.setattr(count, "PART", 200)  # a series and no more
+
+    class OnePart(count.Guard):
+        left = 1
+
+        def stop(self):
+            self.left -= 1
+            return self.left < 0
+
+    def night(n, parts):
+        g = OnePart()
+        g.left = parts + 2  # before the source and before the first part it is asked as well
+        return count.run(db, "history", NOW + dt.timedelta(days=n), guard=g)["history"]
+
+    assert night(0, 1) == 0 and rows(db, "month") == {}  # nothing is shown of half a count
+    assert db.execute("SELECT count(*) FROM completeness_part").fetchone()[0] > 0
+    assert night(1, 1) == 1  # the short one was never tried: its turn is before the rest of the long one
+    assert {k[0] for k in rows(db, "month")} == {"kratek"}
+    done = [night(n, 1) for n in range(2, 6)]
+    assert sum(done) == 1
+    long = {k[3]: r for k, r in rows(db, "month").items() if k[0] == "dolg"}
+    assert sum(r["missing"] for r in long.values()) == 3 and max(r["series"] for r in long.values()) == 3
+    assert db.execute("SELECT count(*) FROM completeness_part").fetchone()[0] == 0
+
+
+def test_a_history_that_fails_waits_behind_the_others(db, store, monkeypatch):
+    store("a_broken", "a_broken:a", days=range(1, 200), per_day=1, period="1 day")
+    store("b_good", "b_good:a", days=range(1, 200), per_day=1, period="1 day")
+    order, real = [], count.count_part
+
+    def part(conn, some, this):
+        order.append(some[0].source)
+        if some[0].source == "a_broken":
+            conn.execute("SELECT 1/0")
+        real(conn, some, this)
+
+    monkeypatch.setattr(count, "count_part", part)
+    assert count.run(db, "history", NOW)["failed"] == ["a_broken, history, 1 series"]
+    store("c_new", "c_new:a", days=range(1, 200), per_day=1, period="1 day")
+    count.run(db, "history", NOW + dt.timedelta(days=1))
+    assert order == ["a_broken", "b_good", "c_new", "a_broken"]
+
+
+def test_places_stay_together_in_a_part(monkeypatch):
+    def s(i, place, n):
+        day = dt.date(2020, 1, 1)
+        return count.Series(
+            i,
+            f"x:{i}",
+            1,
+            "x",
+            "public",
+            None,
+            place,
+            n,
+            day,
+            day,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            False,
+            None,
+        )
+
+    monkeypatch.setattr(count, "PART", 10)
+    own = [s(1, 7, 6), s(2, 7, 6), s(3, 8, 6), s(4, None, 6), s(5, None, 6)]
+    parts, after = [], None
+    while some := count.part_of(own, after, dt.date(2026, 1, 1)):
+        parts.append([x.id for x in some])
+        after = count._key(some[-1])
+    assert sorted(sum(parts, [])) == [1, 2, 3, 4, 5] and [1, 2] in parts
+
+
+def test_each_query_has_a_limit_and_a_slow_one_is_given_up(db, store, monkeypatch):
+    store("vzorec", "vzorec:a", days=range(1, 40))
+    seen = []
+    monkeypatch.setattr(
+        count,
+        "count_days",
+        lambda conn, *a, **k: seen.append(conn.execute("SHOW statement_timeout").fetchone()[0]) or 1,
+    )
+    count.run(db, "hour", NOW)
+    count.run(db, "night", NOW)
+    assert seen == ["1min", "10min"]
+    monkeypatch.setitem(count.LIMIT, "hour", "50ms")
+    monkeypatch.setattr(count, "count_days", lambda conn, *a, **k: conn.execute("SELECT pg_sleep(5)"))
+    assert count.run(db, "hour", NOW)["failed"] == ["vzorec"]
+
+
+def test_it_gives_way(db, store, monkeypatch):
+    store("vzorec", "vzorec:a", days=range(1, 40))
+    out = count.run(db, "night", NOW, guard=count.Guard(busy=lambda: "backup"))
+    assert (out["series"], out["history"], out["why"]) == (0, 0, "backup is running")
+    slow = count.Guard()
+    slow.pulled.set()
+    assert count.run(db, "night", NOW, guard=slow)["why"] == "the API got slow"
+    assert "stale_means" in count.OTHERS and "backup" in count.OTHERS
+    # the hourly run does nothing while the night's is at work, not even a connection
+    monkeypatch.setattr(
+        count, "others_running", lambda names=(): "completeness_night" if "completeness_night" in names else None
+    )
+    monkeypatch.setattr(count.db, "connect", lambda: pytest.fail("asked the database"))
+    assert count.main(["hour"]) == 0
+
+
+def test_rows_that_are_not_made_any_more_go(db, store):
+    """A series that became restricted must leave the public rows at the next count."""
+    sid = store("vzorec", "vzorec:a", days=range(1, 40))
+    count.run(db, "night", NOW)
+    assert {k[2] for k in rows(db)} == {"public"} == {k[2] for k in rows(db, "month")}
+    db.execute("UPDATE series SET access_class = 'restricted' WHERE series_id = %s", [sid])
+    count.run(db, "hour", NOW)
+    assert {k[2] for k in rows(db)} == {"restricted"} and rows(db, "month") == {}  # the old days and months as well
+    count.run(db, "night", NOW)
+    assert {k[2] for k in rows(db)} == {"restricted"} == {k[2] for k in rows(db, "month")}

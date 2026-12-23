@@ -3405,5 +3405,8 @@ A process that still runs older code is not held back by this: after a deploy th
 - **History** is counted by month, with what was usual within a year of it. A hole inside a series is missing; whether the provider ever had those values cannot be told from them.
 - **Counts by feed, day and class of access.** A public source can hold restricted series; their state must not show in the public sum. Per series only the days with something missing are kept, days for 400 days, months for good. Larger units are sums.
 - **Read from raw values**, since older means may be missing (D-192).
+- **The history of a source is counted in parts that stay**, and the source tried longest ago comes first, so that neither a long one nor one that fails stands in the way of the others. Nothing is shown of a source until all its parts are done.
+- **It gives way** as the refresh of old means does (D-192): not beside the backup, the loader's check or that refresh, and no longer once the API gets slow. Every query has a time limit in the database, and the hourly run does nothing while the night's is at work.
+- **A series whose class of access changes takes the counts of its whole source with it.** They are sums, and nothing can be taken out of them; the next runs count the last 62 days and the months again, older days stay empty.
 
 **Consequences.** The alerts keep their own rules for now; bringing them to this definition is a step of its own, with a before and after. A slow decay lowers what is due, and only `once` tells it. In the first weeks most delays are guesses, so real gaps of the last days of slow feeds show late rather than early.
