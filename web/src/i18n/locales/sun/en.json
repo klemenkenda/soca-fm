@@ -86,5 +86,6 @@
   },
   "period": "Hours from {{first}} to {{last}}; studied on {{studied}}.",
   "fit": "Each hour is compared with what is usual for its month and time of day. One calculation holds use, river water and the output of Krško equal; gas and coal are not held. It shows what goes together, not what brings about what.",
-  "range": "The thin line is the range in which the result lies with a certainty of 95 %. It comes from 1,000 repetitions with weeks drawn anew."
+  "range": "The thin line is the range in which the result lies with a certainty of 95 %. It comes from 1,000 repetitions with weeks drawn anew.",
+  "unit": "EUR/MWh"
 }

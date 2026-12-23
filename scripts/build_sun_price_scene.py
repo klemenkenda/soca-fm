@@ -4,7 +4,7 @@
 
 Makes ``valley.webp``: hills, a village, a river with a power plant and a field of solar panels, by day and without a sky.
 It is no real place and there is no photograph behind it. The page draws the sky, the night, the light on the panels, the
-water below the plant and the current on the line over it; ``web/src/dashboard/sun/place.ts`` has the same points.
+water below the plant and the current on the line over it; ``web/src/dashboard/sun/valley.ts`` has the same points.
 """
 
 import sys

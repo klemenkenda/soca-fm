@@ -86,5 +86,6 @@
   },
   "period": "Obdobje: {{first}} – {{last}}. Študija: {{studied}}.",
   "fit": "Vsako uro primerjamo z običajno za njen mesec in čas dneva. Izračun upošteva enako porabo, vodo v rekah in moč Krškega; plina in premoga ne. Pokaže, kaj gre skupaj, ne kaj kaj povzroči.",
-  "range": "Tanka črta je razpon, v katerem je rezultat s 95-odstotno zanesljivostjo. Dobimo ga s 1000 ponovitvami z naključno izbranimi tedni."
+  "range": "Tanka črta je razpon, v katerem je rezultat s 95-odstotno zanesljivostjo. Dobimo ga s 1000 ponovitvami z naključno izbranimi tedni.",
+  "unit": "EUR/MWh"
 }

@@ -79,18 +79,16 @@ function DayOf({ day }: { day: Day }) {
   const [load, solar, hydro, imports, price] = [day.load, day.kinds.solar, day.kinds.hydro, day.imports, day.price].map((v) => value(v, i));
   const known = day.price.filter((v): v is number => v !== null);
   const mean = known.length ? known.reduce((a, b) => a + b, 0) / known.length : null;
-  const m = useMemo((): Moment => {
-    const ms = start + moving * HOUR;
-    // in the middle of each hour, for that is what its mean stands for
-    const { height, way } = sunAt(ms + HOUR / 2);
-    const light = at(day.kinds.solar ?? [], moving);
-    return { ms, height, way, clouds: cloudsOf(day.date, light, height), solar: light ?? 0, hydro: at(day.kinds.hydro ?? [], moving) ?? 0, imports: at(day.imports, moving) ?? 0 };
-  }, [day, start, moving]);
+  const ms = start + moving * HOUR;
+  // in the middle of each hour, for that is what its mean stands for
+  const { height, way } = sunAt(ms + HOUR / 2);
+  const light = at(day.kinds.solar ?? [], moving);
+  const m: Moment = { ms, height, way, clouds: cloudsOf(day.date, light, height), solar: light ?? 0, hydro: at(day.kinds.hydro ?? [], moving) ?? 0, imports: at(day.imports, moving) ?? 0 };
   const now = start + i * HOUR;
   const mw = (v: number | null | undefined) => (v == null ? '–' : t('sunPrice.mw', { v: num(v) }));
   const share = load != null && solar != null ? t('sunPrice.share', { v: num((Math.max(0, solar) / load) * 100) }) : null;
   const border = imports == null ? t('sunPrice.noImports') : Math.abs(imports) < 5 ? t('sunPrice.even') : t(imports > 0 ? 'sunPrice.in' : 'sunPrice.out', { v: num(Math.abs(imports)) });
-  const say = [clock(now), price != null && `${num(price)} EUR/MWh`, share].filter(Boolean).join(', ');
+  const say = [clock(now), price != null && `${num(price)} ${t('sunPrice.unit')}`, share].filter(Boolean).join(', ');
   const marks = useMemo(() => hourMarks(start, hours, 3, clock), [start, hours, clock]);
   return (
     <div ref={ref}>

@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A dashboard of sun, water and the price of electricity, D-156 (code)
+
+- "Sun, water and the price of electricity": one day to play by the hour, with five days worth a look (1 May 2026 first) and any other since 2015; the price over the hours of a summer day since 2018; how steeply the other sources rise in the evening; and how much less is imported when there is more sun.
+- Everything is from Energy-Charts and public. That more sun goes with a lower price in the neighbouring countries too appears by itself once their prices of D-179 are in the store; until then nothing is said of it.
+- The evening rise and the change of imports were calculated again on the server and agree with the study.
+- The valley is painted by our own script, without a photograph. A new kind of widget, `sun_price`, and three endpoints under `/api/v1/sun-price`. The first load of the site does not grow. The cards of this dashboard and of the property prices have their pictures.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
+
 ## 2026-12-23: Electricity prices of Austria, Hungary and northern Italy, and Energy-Charts once a day, D-179 (code)
 
 - `energy_charts` also brings the day-ahead price of AT, HU and IT-North, from 1 September 2025: `ec:at:price_day_ahead`, `ec:hu:price_day_ahead`, `ec:it_north:price_day_ahead`. Not of HR: Energy-Charts gives it for private and internal use only.

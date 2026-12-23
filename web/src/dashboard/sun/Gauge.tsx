@@ -36,7 +36,7 @@ export function Gauge({ price, moving, mean }: { price: number | null; moving: n
         )}
       </svg>
       <figcaption>
-        <strong>{price === null ? '–' : num(price)}</strong> <span>EUR/MWh</span>
+        <strong>{price === null ? '–' : num(price)}</strong> <span>{t('sunPrice.unit')}</span>
         <small>
           {price !== null && price < 0 ? t('sunPrice.below') : mean !== null && t('sunPrice.dayMean', { v: num(mean) })}
           {beyond && ` ${t('sunPrice.beyond')}`}

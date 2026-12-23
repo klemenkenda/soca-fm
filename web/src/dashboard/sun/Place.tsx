@@ -2,7 +2,7 @@
 // the sun, the water by that of the rivers, and the current on the line by what comes over the borders.
 import { memo } from 'react';
 
-import { GATES, HOUSES, RIVER, ROWS, SIZE, windowsOf, WIRES } from './place';
+import { GATES, HOUSES, RIVER, ROWS, SIZE, windowsOf, WIRES } from './valley';
 import css from './sun.module.css';
 import valley from './valley.webp';
 
