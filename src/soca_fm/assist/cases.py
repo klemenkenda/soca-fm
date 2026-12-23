@@ -169,7 +169,8 @@ def refresh(conn: Conn, names: Iterable[str] = ()) -> int:
 # than the same kind; but a lesson or an alert that shares only the source is about something else. At most three lessons are taken, so that they do not crowd out what really happened.
 _SIMILAR = """
 SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY origin ORDER BY score DESC, opened_at DESC, case_id DESC) AS nth FROM (
-SELECT c.case_id, c.origin, c.machine, c.kind, c.job, c.source, c.title, c.error, c.ended, c.really, c.opened_at,
+SELECT c.case_id, c.origin, c.machine, c.kind, c.job, c.source, c.title, c.error, c.really,
+       CASE WHEN c.origin = 'lesson' OR c.closed_at < %(at)s THEN c.ended ELSE 'not_yet' END AS ended, c.opened_at,
        CASE WHEN c.closed_at < %(at)s THEN extract(epoch FROM c.closed_at - c.opened_at)::float8 END AS lasted_s,
        a.assessment_id, a.verdict, a.really AS note, a.answer #>> '{cause,en}' AS thought,
        (c.kind = %(kind)s)::int * 4 + coalesce(c.job = %(job)s, false)::int * 3 + coalesce(c.source = %(source)s, false)::int * 5

@@ -1,5 +1,6 @@
 """The replay of the assistant (D-203): made-up past, a made-up model, no way out."""
 
+import datetime as dt
 import json
 
 import httpx
@@ -96,8 +97,27 @@ def test_every_answer_stands_beside_what_happened(record):
     assert "://" not in first["answer"]["cause_en"] and "<" not in first["answer"]["cause_en"]
     assert first["cases_given"] and first["cases_made_up"] == [987654] and out["models"]["a/yes"]["made_up_cases"] == 2
     assert all(f'"id": {i},' in out["first_request"] for i in first["cases_given"])
-    assert failed["failed"] == "bad_answer" and "answer" not in failed
+    assert failed["failed"] == "bad_answer" and "answer" not in failed and "missing" in failed["reason"]
     json.dumps(out)
+
+
+def test_how_a_case_ended_is_told_only_when_it_had_ended(record):
+    """Two machines, one outage: the case of the other was still open when this one began."""
+    now = dt.datetime.now(dt.UTC).replace(microsecond=0)
+    began, over = now - dt.timedelta(hours=30), now - dt.timedelta(hours=29)
+    record.execute(
+        "INSERT INTO problem_case (origin, ref, machine, key, kind, job, source, level, opened_at, closed_at, title, ended) "
+        "VALUES ('scheduler', 'twin-1', 'atena', 'stale:nap', 'stale', 'nap', 'nap', 'critical', %s, %s, 'Silent', 'by_itself')",
+        [began, over],
+    )
+    facts = {"kind": "stale", "job": "nap", "source": "nap"}
+
+    def told(at):
+        found = [c for c in cases.similar(record, facts, at, at) if c["title"] == "Silent"]
+        return {k: v for k, v in cases.for_model(found[0]).items() if k in ("ended", "lasted_min")}
+
+    assert told(began + dt.timedelta(minutes=2)) == {"ended": "not_yet"}
+    assert told(over + dt.timedelta(minutes=2)) == {"ended": "by_itself", "lasted_min": 60}
 
 
 def test_it_stops_before_the_sum_and_says_first_what_it_can_cost(record):

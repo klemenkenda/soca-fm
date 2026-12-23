@@ -85,7 +85,7 @@ def _answer(
         "simple_rule_said_over": cases.simple_rule(row["before"]), "usd": usd,
     }  # fmt: skip
     if isinstance(got, model.Failed):
-        return {**out, "failed": got.code}
+        return {**out, "failed": got.code, "reason": got.reason}
     said = got.answer.model_dump()
     return {
         **out,
@@ -281,7 +281,7 @@ def compare(
             out["answers"].append(one)
             keep(one)
             say(
-                f"case {row['case_id']}, {name}: {one.get('failed') or one['answer']['passes']}, {took} s, {out['spent_usd']:.4f} USD so far"
+                f"case {row['case_id']}, {name}: {one.get('reason') or one.get('failed') or one['answer']['passes']}, {took} s, {out['spent_usd']:.4f} USD so far"
             )
             if isinstance(got, model.Failed):
                 mine["failed"][got.code] = mine["failed"].get(got.code, 0) + 1
