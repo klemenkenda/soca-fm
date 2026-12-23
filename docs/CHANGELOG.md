@@ -7,7 +7,8 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-23: API tokens on the page of one's own account (code)
 
 - "My account" lists one's API tokens, makes a new one and revokes it. The token is shown once, with the finished line for Claude Code. It lasts 90 days unless another end is chosen (30, 180 or 365 days). It also reads the data opened to its owner, unless that is unticked; Operations are offered to operators and administrators only, and are off.
-- To deploy, after `/mcp` is on: pull, `python scripts/web_deploy.py`. No migration, no restart.
+- A token can no longer acknowledge an alert (one with the scope `ops` could) or revoke tokens: a person who is logged in does that. What is left for a token to write are scenarios, with the scope `write:scenarios`, which the page does not give.
+- To deploy, after `/mcp` is on: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration.
 
 ## 2026-12-23: Assistants can ask the API at /mcp, D-185 (code)
 

@@ -4,6 +4,7 @@ Google and GitHub are played by ``Fake`` of test_auth; nothing here talks to the
 """
 
 import base64
+import re
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -274,6 +275,29 @@ def test_tokens_are_made_listed_used_and_revoked(world):
     assert ana.delete(f"{V1}/tokens/{made['token_id'] + 50}", headers=CSRF).status_code == 404
     assert ok(ana.delete(f"{V1}/tokens/{made['token_id']}", headers=CSRF)) == {"status": "ok"}
     assert script.get(f"{V1}/me", headers=bearer).status_code == 401
+
+
+def test_a_token_changes_nothing_whoever_made_it(world):
+    """The page of the tokens says so: "They can only read". Every writing route there is, with an admin's token."""
+    admin = admin_browser(world)
+    new = {"label": "t", "scopes": ["read", "read:restricted", "ops"]}
+    made = ok(admin.post(f"{V1}/tokens", json=new, headers=CSRF))
+    script, bearer = browser(world), {"Authorization": f"Bearer {made['token']}", **CSRF}
+    reads = {"/api/v1/data/query"}
+    # these look at no token: they log somebody in, or end the session of a cookie
+    no_caller = {f"{V1}/password/login", f"{V1}/invitation", f"{V1}/logout"}
+    tried = 0
+    for path, methods in script.app.openapi()["paths"].items():
+        for method in methods.keys() - {"get", "head", "options"}:
+            if path in reads | no_caller:
+                continue
+            address = path.replace("{provider}", "github").replace("{slug}", "rivers")
+            address = re.sub(r"{\w+}", str(made["token_id"]), address)
+            r = script.request(method, address, json={}, headers=bearer)
+            assert r.status_code == 403, f"{method} {path}: {r.status_code} {r.text}"
+            tried += 1
+    assert tried > 20
+    assert ok(script.get(f"{V1}/me", headers=bearer))["via"] == "token"  # it did not revoke itself
 
 
 def test_only_an_admin_at_the_site_changes_accounts_and_grants(world):
