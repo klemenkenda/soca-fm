@@ -110,23 +110,33 @@ def delete(conn: Conn, user_id: int) -> int:
     return conn.execute("DELETE FROM chat_turn WHERE user_id = %s", [user_id]).rowcount
 
 
-def reserve(conn: Conn, limits: Setup, turn_id: int, most: float) -> str | None:
+def use(conn: Conn, turn_id: int | None = None) -> int:
+    """The row that counts the cost of a question; a new one without a question for the trial."""
+    if turn_id is None:
+        row = conn.execute("INSERT INTO chat_use DEFAULT VALUES RETURNING use_id").fetchone()
+    else:
+        row = conn.execute("SELECT use_id FROM chat_use WHERE turn_id = %s", [turn_id]).fetchone()
+    assert row is not None
+    return int(row[0])
+
+
+def reserve(conn: Conn, limits: Setup, use_id: int, most: float) -> str | None:
     """Write down what the next round can cost at most; or the limit that it would pass."""
     with ask.purse(conn):
         limit = ask.over(conn, limits, most, "chat")
         if limit is None:
             conn.execute(
-                "UPDATE chat_use SET cost = cost + %s, model = %s WHERE turn_id = %s", [most, limits.model, turn_id]
+                "UPDATE chat_use SET cost = cost + %s, model = %s WHERE use_id = %s", [most, limits.model, use_id]
             )
     return {"limit_day": "day", "limit_month": "month"}.get(limit or "")
 
 
-def settle(conn: Conn, turn_id: int, most: float, cost: float | None, tokens_in: int = 0, tokens_out: int = 0) -> None:
+def settle(conn: Conn, use_id: int, most: float, cost: float | None, tokens_in: int = 0, tokens_out: int = 0) -> None:
     """What the round did cost, in place of the most."""
     conn.execute(
         "UPDATE chat_use SET cost = greatest(0, cost - %s + %s), rounds = rounds + 1, tokens_in = tokens_in + %s, "
-        "tokens_out = tokens_out + %s WHERE turn_id = %s",
-        [most, most if cost is None else cost, tokens_in, tokens_out, turn_id],
+        "tokens_out = tokens_out + %s WHERE use_id = %s",
+        [most, most if cost is None else cost, tokens_in, tokens_out, use_id],
     )
 
 

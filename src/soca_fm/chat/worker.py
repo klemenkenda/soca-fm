@@ -12,6 +12,7 @@ import json
 import logging
 import re
 import time
+from collections.abc import Callable
 from typing import Any
 
 import httpx
@@ -20,7 +21,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from soca_fm import admins_only
-from soca_fm.assist import ask, bundle, model
+from soca_fm.assist import Setup, ask, bundle, model
 from soca_fm.auth import access as auth_access
 from soca_fm.auth.errors import AuthError
 from soca_fm.config import get_settings
@@ -164,21 +165,34 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
     return {"outcome": outcome, "written_by": by, "why": why, "text": text, "suggestions": more[:3], "blocks": blocks}
 
 
-def _answer(conn: Conn, row: Row, transport: Transport) -> None:
-    turn_id, limits, began = row["turn_id"], setup(), time.monotonic()
-    if limits.why_not:
-        return _fail(conn, turn_id, limits.why_not)
-    person = auth_access.for_user(conn, row["user_id"], via="session", second_factor=row["full_role"])
-    names = ask.account_names(conn)
-    question = bundle.clean(row["question"], names, 500)[0]
-    desk = Desk(conn, person, row["lang"])
+class Stopped(Exception):
+    """No answer. ``why`` is for the page."""
+
+    def __init__(self, why: str) -> None:
+        super().__init__(why)
+        self.why = why
+
+
+def work(
+    desk: Desk,
+    limits: Setup,
+    asked: Row,
+    earlier: list[Row],
+    names: list[str],
+    use_id: int,
+    note: Callable[..., None],
+    transport: Transport = None,
+) -> Row:
+    """One question from beginning to end: what the page shows, with the tools chosen. ``note`` is told how it goes:
+    ``step=...``, and ``sent=...`` before anything leaves. Raises ``Stopped``."""
+    conn, began = desk.conn, time.monotonic()
+    question = bundle.clean(asked["question"], names, 500)[0]
     today = dt.datetime.now(ZONE)
-    earlier = _earlier(conn, row, names)
     first = {
         "question": question,
-        "page_language": row["lang"],
+        "page_language": asked["lang"],
         "today": today.strftime("%Y-%m-%d, %A, %H:%M"),
-        "person_is_on": _where(desk, row["page"]),
+        "person_is_on": _where(desk, asked["page"]),
         "earlier": earlier,
     }
     messages: list[Row] = [{"role": "user", "content": json.dumps(first, ensure_ascii=False)}]
@@ -189,30 +203,29 @@ def _answer(conn: Conn, row: Row, transport: Transport) -> None:
         payload = talk.body(limits.model, messages, last)
         text = json.dumps(payload["messages"], ensure_ascii=False)
         if any(admins_only.named(part) for part in (text, question)):
-            return _fail(conn, turn_id, "withheld")
+            raise Stopped("withheld")
         most = talk.highest_cost(payload)
-        if limit := store.reserve(conn, limits, turn_id, most):
-            return _fail(conn, turn_id, limit)
-        _update(conn, turn_id, sent=text)
+        if limit := store.reserve(conn, limits, use_id, most):
+            raise Stopped(limit)
+        note(sent=text)
         try:
             said = talk.say(limits, payload, transport)
         except model.Failed as e:
-            store.settle(conn, turn_id, most, e.cost)
-            return _fail(conn, turn_id, e.code)
-        store.settle(conn, turn_id, most, said.cost, said.tokens_in, said.tokens_out)
+            store.settle(conn, use_id, most, e.cost)
+            raise Stopped(e.code) from None
+        store.settle(conn, use_id, most, said.cost, said.tokens_in, said.tokens_out)
         if said.final is not None and not said.calls:
             done = finish(desk, said.final, question, known)
-            _update(conn, turn_id, state="done", step=None, calls=calls, made_at=dt.datetime.now(dt.UTC), **done)
             conn.execute(
-                "UPDATE chat_use SET outcome = %s, seconds = %s WHERE turn_id = %s",
-                [done["outcome"], time.monotonic() - began, turn_id],
+                "UPDATE chat_use SET outcome = %s, seconds = %s WHERE use_id = %s",
+                [done["outcome"], time.monotonic() - began, use_id],
             )
-            return None
+            return {**done, "calls": calls}
         if last:
             break
         messages.append(said.message)
         for c in said.calls:
-            _update(conn, turn_id, step=STEP.get(c.name, "find"))
+            note(step=STEP.get(c.name, "find"))
             try:
                 told = desk.run(c.name, c.args)
             except psycopg.errors.QueryCanceled:
@@ -223,8 +236,28 @@ def _answer(conn: Conn, row: Row, transport: Transport) -> None:
             if len(text) > TOLD_MAX:
                 text = json.dumps({"error": "too much was found: name it more closely"})
             messages.append({"role": "tool", "tool_call_id": c.id, "content": text})
-        _update(conn, turn_id, step="write")
-    _fail(conn, turn_id, "bad_answer")
+        note(step="write")
+    raise Stopped("bad_answer")
+
+
+def _answer(conn: Conn, row: Row, transport: Transport) -> None:
+    turn_id, limits = row["turn_id"], setup()
+    if limits.why_not:
+        return _fail(conn, turn_id, limits.why_not)
+    person = auth_access.for_user(conn, row["user_id"], via="session", second_factor=row["full_role"])
+    names = ask.account_names(conn)
+
+    def note(**what: Any) -> None:
+        _update(conn, turn_id, **what)
+
+    try:
+        done = work(
+            Desk(conn, person, row["lang"]), limits, row, _earlier(conn, row, names), names, store.use(conn, turn_id),
+            note, transport,
+        )  # fmt: skip
+    except Stopped as e:
+        return _fail(conn, turn_id, e.why)
+    return _update(conn, turn_id, state="done", step=None, made_at=dt.datetime.now(dt.UTC), **done)
 
 
 def answer_next(conn: Conn, transport: Transport = None) -> bool:
