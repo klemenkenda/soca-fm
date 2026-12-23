@@ -2681,7 +2681,7 @@
                 "type": "null"
               }
             ],
-            "description": "Of a power plant: its power, where the register has it.",
+            "description": "Of a power plant: its power, where a source we hold has it.",
             "title": "Power Mw"
           },
           "type": {
@@ -2836,8 +2836,23 @@
                 "type": "null"
               }
             ],
-            "description": "Of a power plant: its power, where the register has it.",
+            "description": "Of a power plant: its power, where a source we hold has it.",
             "title": "Power Mw"
+          },
+          "power_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose number `power_mw` is.",
+            "examples": [
+              "OpenStreetMap"
+            ],
+            "title": "Power Source"
           },
           "relations": {
             "default": [],

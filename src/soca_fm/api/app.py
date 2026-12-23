@@ -95,15 +95,16 @@ def create_app(settings: Settings | None = None, *, listen: bool = True) -> Fast
 
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        listener = None
+        threads: list[cache.Listener | cache.Kept] = []
         if listen and settings.database_url:
-            listener = cache.Listener(app.state.cache, settings.database_url)
-            listener.start()
+            threads = [cache.Listener(app.state.cache, settings.database_url), app.state.map_base]
+            for thread in threads:
+                thread.start()
         try:
             yield
         finally:
-            if listener is not None:
-                listener.stop()
+            for thread in threads:
+                thread.stop()
             store_db.close()
 
     app = FastAPI(
@@ -116,6 +117,7 @@ def create_app(settings: Settings | None = None, *, listen: bool = True) -> Fast
         lifespan=lifespan,
     )
     app.state.cache = cache.Cache()
+    app.state.map_base = routers.maps.kept_base()
     app.state.buckets = limits.Buckets()
     # requests per minute; the settings are for a measurement or an emergency, the defaults are the plan's
     app.state.anonymous_per_minute = int(value("SOCA_FM_API_RATE_ANONYMOUS") or limits.ANONYMOUS_PER_MINUTE)

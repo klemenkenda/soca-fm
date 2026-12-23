@@ -3,7 +3,8 @@
   display: grid; grid-template-columns: 280px minmax(0, 1fr) auto; height: calc(100vh - 72px); min-height: 560px;
   margin: -12px -20px -36px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden;
 }
-@media (max-width: 900px) { .page { grid-template-columns: 1fr; grid-template-rows: auto 60vh auto; height: auto; } }
+/* the margins are those of the shell's .content, which are narrower here */
+@media (max-width: 900px) { .page { margin: -12px -16px -36px; grid-template-columns: 1fr; grid-template-rows: auto 60vh auto; height: auto; } }
 
 .page[data-panel='hidden'] { grid-template-columns: 44px minmax(0, 1fr) auto; }
 .strip { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 0; border-right: 1px solid var(--line); }

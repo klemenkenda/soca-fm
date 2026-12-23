@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The power of the large power plants, D-166 (code)
+
+- 26 of the 32 large plants show their power instead of 10: 14 from OpenStreetMap, Krško (696 MW) and Šoštanj (844 MW) from ENTSO-E. The page and the popup name the source; API: `power_source`.
+- Outages of Krško are called "NE Krško unit" and no longer "Slovenian half": the figures are of the whole plant.
+- The map pages are no longer 4 pixels wider than a phone.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.infra plants --again`, `python -m soca_fm.events backfill --kind outages --again`, web build. No migration.
+
 ## 2026-12-23: A visitor loads the texts of one language, not of both (code)
 
 - The first load falls by about 37 kB, to 262 of 300 kB. The page is drawn when its texts are there; the other language comes when it is chosen, without loading the page again.
@@ -26,6 +33,12 @@ Times are local (CET) unless marked UTC.
 - The alerts page says so when a day had more events than it takes (10,000).
 - Only for those who may see the operator's data; the others' browsers do not ask for them.
 - An empty list no longer tells a reader without access that nothing goes on: Slovenia now, the lists of events, the alerts page and the situation in detail say that this is so among the data they may see, and who sees interventions, road events and power cuts. The words are the same whatever is hidden.
+
+## 2026-12-23: The outlines of the country are ready before anybody asks (code)
+
+- `GET /map/base` took 6 s for the first who asked after a restart and every 6 hours, for each caller at once and for each group of rights. The API now makes it when it starts and again ten minutes before it runs out; who asks earlier waits for the one being made.
+- One answer for everybody: it holds only what is public. A municipality or a river that were not public would not be drawn for anybody.
+- To deploy: pull, `jobs restart api`. No migration, no web build. The log then says "map/base made ahead in ... s".
 
 ## 2026-12-23: Rivers on the maps of the country are drawn to where they end (code)
 
