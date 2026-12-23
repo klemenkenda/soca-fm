@@ -909,6 +909,15 @@ export function power(table: Record<string, Answer>, allowed = true) {
   const hour = (f: (h: number) => number) => Array.from({ length: 24 }, (_, h) => Math.round(f(h)));
   const [north, south] = [hour((h) => -420 - 160 * Math.sin(h / 4)), hour((h) => -330 + 420 * Math.sin(h / 5))];
   const none = { allowed: false, attribution: [] };
+  const line = (entity_id: number, name: string, coordinates: number[][]) => ({ entity_id, name, unnamed: false, between: [], voltage_kv: 400, geometry: { type: 'LineString', coordinates } });
+  const plant = (entity_id: number, name: string, lon: number, lat: number, plant_kind: string, power_mw: number) => ({ entity_id, name, lon, lat, plant_kind, power_mw, power_source: 'GURS' });
+  table['GET /api/v1/map/grid'] = {
+    body: {
+      attribution: [CREDIT], substations: [],
+      lines: [line(134832, 'Maribor–Kainachtal', [[15.67, 46.54], [15.6, 46.68]]), line(134889, 'Divača–Melina', [[13.97, 45.68], [14.3, 45.49]]), line(134805, 'Beričevo–Divača', [[14.6, 46.09], [13.97, 45.68]])],
+      plants: [plant(109361, 'Krško', 15.515, 45.938, 'nuclear', 696), plant(140223, 'TE Šoštanj', 15.053, 46.373, 'thermal', 844), plant(140226, 'ČHE Avče', 13.69, 46.11, 'pumped', 185), plant(109350, 'HE Dravograd', 15.0187, 46.5866, 'hydro', 26.2)],
+    },
+  };
   table['GET /api/v1/power-grid/day'] = { body: allowed ? day : { ...day, ...none, date: null, today: null, first: null, kinds: {}, use: [], pumping: [], borders: {}, plants: [], until: {} } };
   table['GET /api/v1/power-grid/lines'] = {
     body: {

@@ -187,7 +187,9 @@ def test_a_file_names_its_series_by_key(twin, tmp_path):  # noqa: F811
         assert made["spec"]["widgets"]["w2"] == {"type": "stat", "series": number}
 
 
-@pytest.mark.parametrize(("kind", "source"), [("buoy", "nib_buoy"), ("radiation", "radioaktivnost"), ("power_grid", "eles_slovenija")])
+@pytest.mark.parametrize(
+    ("kind", "source"), [("buoy", "nib_buoy"), ("radiation", "radioaktivnost"), ("power_grid", "eles_slovenija")]
+)
 def test_what_is_closed_is_only_on_dashboards_that_are_not_public(kind, source):
     """No licence is stated for the buoy Vida and for the network of radiation: both are for people who were given the source."""
     from soca_fm.api import dashboards as files

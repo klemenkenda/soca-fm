@@ -16,6 +16,7 @@ import {
   fromFile, indicator,
   officialWarning,
   people,
+  power,
   scenarios,
   serveApi,
   radiation,
@@ -650,6 +651,51 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await expect(scene.getByRole('slider')).toHaveCount(0);
     await expect(card.getByRole('heading')).toHaveText('2015–2024');
   });
+
+for (const motion of ['no-preference', 'reduce'] as const)
+  test(`the electricity of a day agrees with its borders, and says where it is calculated, motion: ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await serveApi(page, fromFile(board(answers(ANALYST)), 'power-grid'));
+    await page.goto('/dashboards/power-grid');
+    const day = page.locator('section[data-type="power_grid"]').first();
+    const card = day.locator('section[aria-live]');
+    const slider = day.getByRole('slider');
+    const net = async () => {
+      let sum = 0;
+      for (const gate of await day.locator('[data-at]').allTextContents()) sum += Number(/([\d,]+)\sMW/.exec(gate)![1]!.replace(',', '')) * (gate.includes('out of') ? 1 : -1);
+      return sum;
+    };
+    await expect(card).toContainText('measured on all four borders');
+    const said = await card.getByRole('heading').textContent();
+    expect((await net()) * (said!.includes('exports') ? 1 : -1)).toBe(Number(/([\d,]+)\sMW/.exec(said!)![1]!.replace(',', '')));
+    // the borders end at 18:00: from there the exchange is calculated, and no border has a number
+    await slider.focus();
+    await slider.press('End');
+    await expect(card).toContainText('calculated: production minus use and pumping');
+    await expect(day.locator('[data-at="AT"]')).toHaveText(/no value yet/);
+    await expect(day.getByText(/known until 17:45/)).toBeVisible();
+    // at night Avče pumps
+    await slider.press('Home');
+    for (let k = 0; k < 3; k++) await slider.press('PageUp');
+    await expect(card).toContainText('Pumping at Avče');
+    await day.getByRole('button', { name: 'Play' }).click();
+    await expect.poll(() => slider.getAttribute('aria-valuenow')).not.toBe('12');
+    await day.getByRole('button', { name: 'Pause' }).click();
+  });
+
+test('without access to the electricity there is a sentence and no number', async ({ page }) => {
+  const table = fromFile(board(answers(ANALYST)), 'power-grid');
+  power(table, false);
+  await serveApi(page, table);
+  await page.goto('/dashboards/power-grid');
+  const parts = page.locator('section[data-type="power_grid"]');
+  await expect(parts).toHaveCount(2);
+  for (const part of await parts.all()) {
+    await part.scrollIntoViewIfNeeded(); // a part asks for its data when it comes into sight
+    await expect(part).toContainText('This page is for people who have been given access');
+    await expect(part).not.toContainText('MW');
+  }
+});
 
 for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'power-grid'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
