@@ -23,7 +23,7 @@ def since(conn: Conn, access: Access) -> dict[int, Row]:
     """Per source the caller sees: when its first data came, when a file was last fetched, its events and records."""
     query = f"""
         SELECT so.source_id, coalesce((so.meta->>'added')::timestamptz, f.first) AS added_at, f.last AS fetched_at,
-               coalesce(e.n, 0) AS n_events, e.first_ts, e.last_ts, coalesce(r.n, p.n, 0) AS n_records
+               coalesce(e.n, 0) AS n_events, e.first_ts, e.last_ts, coalesce(r.n, p.n, (so.meta->'in_file'->>'n')::bigint, 0) AS n_records
           FROM source so
           LEFT JOIN (SELECT source_id, min(mtime) FILTER (WHERE mtime >= '2026-12-18 00:54:16+00') AS first,
                             max(mtime) AS last FROM ingest_file GROUP BY 1) f USING (source_id)

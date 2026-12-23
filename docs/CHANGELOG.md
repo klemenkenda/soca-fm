@@ -8,6 +8,7 @@ Times are local (CET) unless marked UTC.
 
 - "Kostanjevica na Krki, the town on an island": the island drawn from our own data, and beside it a staff with the level of the Krka at Podbočje: now, on any day since 1947, or as the visitor asks. Below: the ten highest floods since 1959, the months of high water, and the forecast.
 - What newspapers reported of the town stands apart from ARSO's levels, with paper, date and link. There is no map of water in the streets, and the page says why.
+- New sources of data: GURS's register of addresses shows how many addresses it holds; the registry sync counts them once per file.
 - A new kind of widget, `river_town`. No new endpoint. Its code, words and picture load only with it.
 - To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`. No migration.
 
