@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: What a battery at the grid earns: calculation, job and API, D-200 (code)
+
+- New daily job `battery` (20:45): the plans of a battery for the last 365 days of day-ahead prices, for 1, 2 and 4 hours and three kinds of connection, by the rules of the network charge that hold today. `python -m soca_fm.battery`; `--force` also when nothing is new.
+- API: `GET /battery` (sums for each kWh, defaults with their basis) and `GET /battery/days` (the plan of each day). 404 until the job has run. The page follows.
+- The prices of the network charge for user groups 1 and 2 stand beside those of households.
+- New package `highspy` 1.16.1 (HiGHS, MIT, needs only numpy), in the extra `battery`. Only the job needs it. No advisories were found on 23 December 2026 (PyPI, OSV, GitHub).
+- New table `battery_result`, migration 0029.
+- To deploy: pull, `uv pip install --python .venv highspy==1.16.1`, `alembic upgrade head`, `jobs restart api`, restart the supervisor for the new job, then once `python -m soca_fm.battery` (about five minutes and 300 MB on a laptop; not from 19:35 to 20:15 nor beside `stale_means`), `python scripts/web_deploy.py` for the name of the job on the page of the system. Way back: revert; the table may stay.
+
 ## 2026-12-23: News say what they are about: an icon and a colour (code, D-190)
 
 - Each message has a kind: a dashboard, a source of data, a fix or a feature. In the list it is an icon in a round patch of its own colour, with a word for screen readers and as a tooltip. The colours are also told apart by the colour-blind and are none of those of the alerts.

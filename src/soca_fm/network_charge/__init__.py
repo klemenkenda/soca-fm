@@ -66,6 +66,23 @@ LISTS: tuple[tuple[dt.date, Prices], ...] = (
     (dt.date(2027, 1, 1), ((2.26759, 0.02174), (1.86803, 0.02114), (0.68853, 0.01969), (0.17385, 0.01626), (0.00544, 0.01886))),
     (dt.date(2027, 11, 1), ((2.91547, 0.02174), (1.86803, 0.02114), (0.68853, 0.01969), (0.17385, 0.01626), (0.00544, 0.01886))),
 )  # fmt: skip
+# The same for users with a direct connection: group 1 at the low-voltage busbar of a transformer station, group 2 on a
+# medium-voltage line. A user on a low-voltage line is in group 0, the one above. For batteries (D-200). Same lists; block 1
+# is charged from November to February only, so its price for the other months is not here.
+DIRECT: dict[int, tuple[tuple[dt.date, Prices], ...]] = {
+    1: (
+        (dt.date(2025, 11, 1), ((2.61566, 0.01531), (1.37830, 0.01455), (0.18405, 0.01426), (0.00150, 0.01410), (0, 0.01427))),
+        (dt.date(2026, 3, 1), ((3.43287, 0.01432), (1.29280, 0.01550), (0.28782, 0.01270), (0.01070, 0.01275), (0.00175, 0.00906))),
+        (dt.date(2027, 1, 1), ((2.83251, 0.01407), (2.56402, 0.01391), (0.65238, 0.01331), (0.10021, 0.01239), (0.00184, 0.01271))),
+        (dt.date(2027, 11, 1), ((3.64180, 0.01407), (2.56402, 0.01391), (0.65238, 0.01331), (0.10021, 0.01239), (0.00184, 0.01271))),
+    ),
+    2: (
+        (dt.date(2025, 11, 1), ((1.87985, 0.01282), (1.05262, 0.01216), (0.12837, 0.01186), (0, 0.01164), (0, 0.01175))),
+        (dt.date(2026, 3, 1), ((2.75777, 0.01239), (1.20210, 0.01352), (0.25096, 0.01096), (0.00447, 0.01152), (0.00236, 0.00758))),
+        (dt.date(2027, 1, 1), ((2.28896, 0.01224), (2.07242, 0.01209), (0.63467, 0.01153), (0.06192, 0.01073), (0.00216, 0.01099))),
+        (dt.date(2027, 11, 1), ((2.94295, 0.01224), (2.07242, 0.01209), (0.63467, 0.01153), (0.06192, 0.01073), (0.00216, 0.01099))),
+    ),
+}  # fmt: skip
 # by an emergency law households paid the price of block 2 for the power in block 1; the list does not show it
 BY_LAW = ((2025, 1), (2025, 2))
 BILLED = (2025, 2026, 2027)
@@ -90,6 +107,18 @@ def billed(year: int, month: int) -> Prices:
     if (year, month) in BY_LAW:
         return ((prices[1][0], prices[0][1]), *prices[1:])
     return prices
+
+
+def rules_on(day: dt.date) -> str:
+    """The version of the blocks that holds on a day."""
+    return next(c for c, (first, last) in VALID.items() if (first is None or first <= day) and (last is None or day <= last))
+
+
+def direct(group: int, year: int, month: int) -> Prices:
+    """What a user of group 1 or 2 is billed in a month, block by block, from 2026 on. After the last list: as in its year."""
+    lists = DIRECT[group]
+    on = dt.date(min(year, lists[-1][0].year), month, 1)
+    return [p for first, p in lists if first <= on][-1]
 
 
 def _calendar(year: int) -> list[dict[str, int]]:
