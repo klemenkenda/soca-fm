@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The layers of the map on Slovenia now always have a name (code)
+
+- Until the names of the quantities had come, the tabs showed their codes, in English also on the Slovenian page. They now have names of their own for that time.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
 ## 2026-12-23: A visitor's browser uses the answers it has kept, D-181 (code)
 
 - `Authorization` is no longer in `Vary` for requests without a token: because of it the browser asked for everything again at each reload. Who is logged in is asked for each time as before; an answer to a token is not to be stored at all. Nothing is `public` any more.

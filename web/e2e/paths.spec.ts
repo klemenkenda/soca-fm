@@ -1722,6 +1722,15 @@ test('power cuts are on the map without being asked for: full now, an outline wh
   await expect(marks).toHaveCount(0);
 });
 
+test('Slovenia now names the layers of its map before the API has told their names, or when it does not', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('soca-dt.lang', 'sl'));
+  const table = answers(OPERATOR);
+  table['GET /api/v1/quantities'] = { status: 404, body: { type: 'about:blank', title: 'Not Found', status: 404 } };
+  await serveApi(page, table);
+  await page.goto('/');
+  await expect(page.getByRole('group', { name: 'Plast zemljevida' }).getByRole('button')).toHaveText(['Temperatura zraka', 'Padavine', 'Hitrost vetra', 'Višina snežne odeje', 'Pretok', 'Temperatura vode', 'Dogodki']);
+});
+
 test('Slovenia now, when the API refuses for a while: says so, asks again as told and is whole in the end', async ({ page }) => {
   await serveApi(page, answers(OPERATOR));
   const asked: string[] = [];

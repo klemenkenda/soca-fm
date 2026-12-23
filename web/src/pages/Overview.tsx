@@ -89,7 +89,7 @@ export function Overview() {
   const { nameOf } = useEventNames(lang);
   const nothing = useNothing();
   const quantityName = (code: string) =>
-    code === 'events' ? t('overview.eventsLayer') : (quantities.data?.get(code)?.name ?? code.replace(/_/g, ' '));
+    code === 'events' ? t('overview.eventsLayer') : (quantities.data?.get(code)?.name ?? t(`overview.layerName.${code}`)); // the code is English, and never shown
 
   // the event grid of the last day
   const cells: Cell[] = useMemo(() => {
