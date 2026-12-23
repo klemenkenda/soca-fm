@@ -1363,6 +1363,27 @@ test('Slovenia now on a busy evening: the column stays as short as the map besid
   }
 });
 
+test('a layer of events whose source is closed to the reader has no number, not a 0', async ({ page }) => {
+  const types = { body: { items: ['grid_outage', 'roadworks', 'earthquake'].map((code) => ({ code, parent: null, name: `Layer ${code}`, severity_scale: null })) } };
+  const table = answers();
+  table['GET /api/v1/events/types'] = types;
+  table['GET /api/v1/events/summary'] = { body: { ...(table['GET /api/v1/events/summary']!.body as object), cells: [] } };
+  await serveApi(page, table);
+  await page.goto('/map');
+  const row = (code: string) => page.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: new RegExp(`Layer ${code}`) }) }).last();
+  await expect(row('earthquake')).toHaveText('Layer earthquake0'); // open to everybody: none is an answer
+  await expect(row('grid_outage')).toHaveText('Layer grid_outage');
+  await expect(row('roadworks')).toHaveText('Layer roadworks');
+
+  const sources = (table['GET /api/v1/sources']!.body as { items: object[] }).items;
+  table['GET /api/v1/sources'] = { body: { items: [...sources, { ...sources[0], name: 'entsoe' }] } };
+  await page.unrouteAll();
+  await serveApi(page, table);
+  await page.goto('/map');
+  await expect(row('grid_outage')).toHaveText('Layer grid_outage0');
+  await expect(row('roadworks')).toHaveText('Layer roadworks');
+});
+
 test('fog on the road has a mark on both maps, told once for both directions; without access it is not even asked for', async ({ page }) => {
   const since = new Date(Date.now() - 30 * 3_600_000).toISOString(); // longer than a day: it still goes on
   const weather = (id: number, lon: number, lat: number, text_en: string) => ({

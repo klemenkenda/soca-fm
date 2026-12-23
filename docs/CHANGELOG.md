@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: What a visitor does not see is named whole (code)
+
+- The situation board and the situation in detail name power cuts too among what is missing without a login.
+- On the map a layer of events whose source is closed to the reader has no number; "Grid outage" showed 0.
+- To deploy: web build, with the two entries below.
+
 ## 2026-12-23: What goes on now is found quickly for a visitor too (code)
 
 - `/events?phase=now` took about a second without a login: almost nothing matched, so the database walked through all events by their start. It now collects what goes on by the index of types first. Measured on a test copy with 1.8 million made-up events: 0.03 s instead of 0.41 s. The answers are the same.
