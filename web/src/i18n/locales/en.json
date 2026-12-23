@@ -104,6 +104,12 @@
       "height": "Does height matter?"
     }
   },
+  "arrivals": {
+    "view": {
+      "timeline": "One source after another",
+      "table": "Table of the sources"
+    }
+  },
   "bed": {
     "view": {
       "scene": "The same flow, ever lower water",
@@ -1998,6 +2004,7 @@
       "lake": "Lake Cerknica",
       "snow": "Snow on Kredarica",
       "river_bed": "The Mura's sinking bed",
+      "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
       "burja": "Burja at Podnanos",
       "radiation": "Natural radiation"

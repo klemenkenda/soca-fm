@@ -1,0 +1,59 @@
+source,name_en,name_sl,brings_en,brings_sl
+arso_hydro,"ARSO, rivers and groundwater","ARSO, reke in podzemna voda","levels, flows and temperatures of rivers, the sea and groundwater, for some gauges since 1900","vodostaji, pretoki in temperature rek, morja in podzemne vode, ponekod od leta 1900"
+arso_live,"ARSO, live measurements","ARSO, sprotne meritve","the newest air quality, weather and river levels, all day long","najnovejša kakovost zraka, vreme in vodostaji, ves dan sproti"
+arso_meteo,"ARSO, archive of weather stations","ARSO, arhiv vremenskih postaj","temperature, rain, snow, wind and sun at weather stations since 1948","temperatura, dež, sneg, veter in sonce na vremenskih postajah od leta 1948"
+arso_potresi,"ARSO, earthquakes","ARSO, potresi","earthquakes of the last weeks, as our seismologists record them","potresi zadnjih tednov, kot jih zabeležijo naši seizmologi"
+atena,Archive of older data at IJS,Arhiv starejših podatkov na IJS,"traffic, fuel prices, bikes and car parks collected in 2014, 2019 and 2020","promet, cene goriv, kolesa in parkirišča, zbrani v letih 2014, 2019 in 2020"
+bike_share,Shared bikes,Izposoja koles,"free bikes and docks at the stations of BicikeLJ, MBajk and Nomago, live","prosta kolesa in mesta na postajah BicikeLJ, MBajk in Nomago, sproti"
+borzen,"Borzen, electricity market","Borzen, trg z elektriko",the price of imbalances in the grid and the plan for the next day,cena odstopanj v omrežju in načrt za naslednji dan
+calendar,Calendar of holidays,Koledar praznikov,"public holidays, school holidays, weekends and the change of the clocks","prazniki, šolske počitnice, vikendi in premik ure"
+cdse_stats,Copernicus satellites by region,Sateliti Copernicus po regijah,"how green the regions are and what is in the air above them, seen from space","kako zelene so regije in kaj je v zraku nad njimi, videno iz vesolja"
+census_grid,Residents by square kilometre,Prebivalci po kvadratnih kilometrih,"how many people of which age live in each square kilometre, census of 2021","koliko ljudi in katere starosti živi na vsakem kvadratnem kilometru, popis 2021"
+cmems,"Copernicus Marine, the Adriatic","Copernicus Marine, Jadran","temperature, level and waves of the sea near Koper since 1982","temperatura, gladina in valovi morja pri Kopru od leta 1982"
+copernicus_cds,"Copernicus, climate and floods","Copernicus, podnebje in poplave","the weather of the past calculated anew since 1940, and river flows for Europe",na novo izračunano preteklo vreme od leta 1940 in pretoki rek za Evropo
+drsv_hidro,"Slovenian Water Agency, map of waters","Direkcija za vode, karta voda","rivers and streams with the way they flow, flood areas and landslide hazard","reke in potoki s smerjo toka, poplavna območja in nevarnost plazov"
+ecmwf_opendata,"ECMWF, weather forecast","ECMWF, napoved vremena","rain, temperature and wind for the next days, as the European centre issues them","dež, temperatura in veter za naslednje dni, kot jih izda evropski center"
+eea_aq,"European Environment Agency, air","Evropska agencija za okolje, zrak","checked hourly values of particles, ozone and other pollutants","preverjene urne vrednosti delcev, ozona in drugih onesnaževal"
+ehyd,Austrian rivers,Avstrijske reke,"flows of the Drava, the Mura and their tributaries above the border, live","pretoki Drave, Mure in pritokov nad mejo, sproti"
+elektro_ljubljana,"Elektro Ljubljana, load","Elektro Ljubljana, obremenitev","how much electricity each group of customers used in 2024, every quarter of an hour","koliko elektrike je leta 2024 porabila katera skupina odjemalcev, na četrt ure"
+eles,"ELES, transmission grid","ELES, prenosno omrežje","electricity produced and used in Slovenia by the hour, since 2015","proizvodnja in odjem elektrike v Sloveniji po urah, od leta 2015"
+eles_slovenija,"ELES, Slovenia by the quarter hour","ELES, Slovenija po četrt ure","electricity by kind of power plant and by distribution company, since 2023","elektrika po vrstah elektrarn in po distributerjih, od leta 2023"
+energy_charts,"Energy-Charts, electricity","Energy-Charts, elektrika","production by source, prices and trade across the borders","proizvodnja po virih, cene in trgovanje čez meje"
+entsoe,"ENTSO-E, European electricity","ENTSO-E, evropska elektrika","load, production, prices and outages of Slovenia and its neighbours","poraba, proizvodnja, cene in izpadi v Sloveniji in pri sosedah"
+entsog,"ENTSOG, gas across the borders","ENTSOG, plin čez meje","how much gas flows each day over the borders with Austria, Croatia and Italy","koliko plina vsak dan steče čez meje z Avstrijo, Hrvaško in Italijo"
+eo_sites,Fields and forests from space,Polja in gozdovi iz vesolja,"chosen pieces of land, each of one kind, watched by satellites for years","izbrane zaplate zemlje, vsaka ene vrste, ki jih sateliti opazujejo že leta"
+eobs,"E-OBS, weather on a grid","E-OBS, vreme na mreži","daily temperature, rain, wind and sun of Europe since 1950","dnevna temperatura, dež, veter in sonce v Evropi od leta 1950"
+eurostat,"Eurostat, Slovenia","Eurostat, Slovenija","deaths, energy, prices and work, for the country and its regions","umrli, energija, cene in delo, za državo in regije"
+gee,NASA and Copernicus satellites by region,Sateliti NASA in Copernicus po regijah,"green, snow, warmth of the ground and air over the regions, since 2000","zelenje, sneg, toplota tal in zrak nad regijami, od leta 2000"
+geosphere,Weather in southern Austria,Vreme na jugu Avstrije,"rain, snow, temperature and wind across the border, every ten minutes","dež, sneg, temperatura in veter čez mejo, vsakih deset minut"
+gie,Gas storage in Europe,Zaloge plina v Evropi,how full the storages of our neighbours and the terminals for liquid gas are,kako polna so skladišča pri sosedah in terminali za utekočinjeni plin
+goriva,Fuel prices,Cene goriv,prices of petrol and diesel at Slovenian stations,cene bencina in dizla na slovenskih črpalkah
+gurs_kgi,"GURS, roads and pipes","GURS, ceste in vodi","roads, power lines, gas, sewage and airports as drawn in the cadastre","ceste, daljnovodi, plin, kanalizacija in letališča, kot so vrisani v kataster"
+gurs_kn,"GURS, buildings","GURS, stavbe","every building with its use, size and age, without owners","vsaka stavba z rabo, velikostjo in starostjo, brez lastnikov"
+gurs_rn,"GURS, addresses","GURS, naslovi",every address in Slovenia with its place on the map,vsak naslov v Sloveniji z mestom na karti
+gurs_rpe,"GURS, municipalities and settlements","GURS, občine in naselja","the borders of municipalities, settlements, regions and administrative units","meje občin, naselij, regij in upravnih enot"
+jao,"JAO, trade in electricity","JAO, trgovanje z elektriko",how much electricity the borders can carry and how much is exchanged,koliko elektrike prenesejo meje in koliko se je izmenja
+lightning,Lightning from space,Strele iz vesolja,"flashes over Slovenia, seen by a European weather satellite","bliski nad Slovenijo, kot jih vidi evropski vremenski satelit"
+lpt_parking,Car parks of Ljubljana,Parkirišča v Ljubljani,"free spaces in the city's car parks and garages, live","prosta mesta na mestnih parkiriščih in v garažah, sproti"
+meteoalarm,Official weather warnings,Uradna vremenska opozorila,"ARSO's warnings of wind, rain, snow, avalanches and floods","opozorila ARSO pred vetrom, dežjem, snegom, plazovi in poplavami"
+modis_ornl,"NASA, a point at Ljubljana","NASA, točka pri Ljubljani","water given off by plants at one point, from 2000 to 2018","voda, ki jo oddajajo rastline v eni točki, od 2000 do 2018"
+nap,Roads right now,Ceste ta hip,"travel times, road weather, roadworks, closures and car parks, live","potovalni časi, vreme na cestah, dela, zapore in parkirišča, sproti"
+nasa_power,"NASA, sun and weather","NASA, sonce in vreme",daily sunshine and weather for chosen places since 1981,dnevno sončno sevanje in vreme za izbrane kraje od leta 1981
+nib_buoy,The buoy Vida off Piran,Boja Vida pred Piranom,"temperature, currents, waves, oxygen and wind in the middle of our sea","temperatura, tokovi, valovi, kisik in veter sredi našega morja"
+open_meteo,"Open-Meteo, weather and air","Open-Meteo, vreme in zrak","the weather of the past at chosen points, and older forecasts to compare",preteklo vreme v izbranih točkah in stare napovedi za primerjavo
+osm,"OpenStreetMap, points on the map","OpenStreetMap, točke na karti","fire stations, schools, shops, power plants and airfields, drawn by volunteers","gasilski domovi, šole, trgovine, elektrarne in letališča, ki jih vrisujejo prostovoljci"
+pc_fvg,Rivers across the Italian border,Reke čez italijansko mejo,"the Soča as the Isonzo, the Natisone and the sea at Trieste, live","Soča kot Isonzo, Nadiža in morje pri Trstu, sproti"
+plants_live,Power plants on the Drava and Krško,Elektrarne na Dravi in Krško,"the flow through the plants on the Drava and the output of the nuclear plant, live","pretok skozi elektrarne na Dravi in moč jedrske elektrarne, sproti"
+police_accidents,"Police, traffic accidents","Policija, prometne nesreče","traffic accidents since 2009 with the place, the hour and how severe they were","prometne nesreče od leta 2009 s krajem, uro in posledicami"
+power_cuts,Power cuts,Izklopi elektrike,"planned and unplanned cuts at Elektro Maribor, Gorenjska and Primorska","načrtovani in nenačrtovani izklopi pri Elektru Maribor, Gorenjska in Primorska"
+published,Data published with studies,"Podatki, objavljeni s študijami","groundwater, climate, energy and traffic from open scientific archives","podzemna voda, podnebje, energija in promet iz odprtih znanstvenih arhivov"
+radioaktivnost,Natural radiation,Naravno sevanje,"the dose rate at about 75 stations of the nuclear safety administration, day and night","hitrost doze na približno 75 postajah uprave za jedrsko varnost, podnevi in ponoči"
+seismic,Earthquakes around Slovenia,Potresi okoli Slovenije,"earthquakes in the wider area since 1998, with place and strength","potresi v širši okolici od leta 1998, s krajem in močjo"
+sensor_community,Sensors of citizens,Senzorji občanov,"particles, temperature and humidity measured by people at home","delci, temperatura in vlaga, ki jih ljudje merijo doma"
+sistat,"Statistical Office, tables","Statistični urad, tabele","births, deaths, tourism, traffic and energy in numbers","rojstva, smrti, turizem, promet in energija v številkah"
+sos112,"112, interventions","112, intervencije","fires, storms, floods and rescues since 2005, as the rescue services report them","požari, neurja, poplave in reševanja od leta 2005, kot jih poročajo reševalci"
+static,Terrain and borders,Relief in meje,"the heights of the land, river basins and the borders of regions","višine površja, porečja in meje regij"
+sunseed,"Elektro Primorska, smart meters","Elektro Primorska, pametni števci","the load of 419 meters of the project SUNSEED, 2011 to 2017","obremenitev 419 števcev projekta SUNSEED, od 2011 do 2017"
+traffic,Traffic counters,Števci prometa,vehicles and bicycles counted on state roads,prešteta vozila in kolesa na državnih cestah
+zgs,"Forest Service, danger of fire","Zavod za gozdove, požarna ogroženost",how easily each part of the forest burns,kako hitro lahko zagori posamezen del gozda
+zzzs_rizddz,Health care providers,Izvajalci zdravstvene dejavnosti,"hospitals, health centres and pharmacies with their addresses","bolnišnice, zdravstveni domovi in lekarne z naslovi"

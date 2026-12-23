@@ -182,6 +182,13 @@ class BurjaWidget(Widget):
     view: Literal["scene", "force", "year"] = "scene"
 
 
+class SourceArrivalsWidget(Widget):
+    """The sources of data in the order they came: a line of time to zoom and play, or the table that goes with it."""
+
+    type: Literal["source_arrivals"]
+    view: Literal["timeline", "table"] = "timeline"
+
+
 class TextWidget(Widget):
     """Words: paragraphs, headings, lists, bold and links in Markdown; never HTML."""
 
@@ -211,6 +218,7 @@ AnyWidget = Annotated[
     | RiverBedWidget
     | RadiationWidget
     | BurjaWidget
+    | SourceArrivalsWidget
     | TextWidget,
     Field(discriminator="type"),
 ]

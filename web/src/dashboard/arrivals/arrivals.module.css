@@ -1,0 +1,82 @@
+.timeline { display: grid; gap: 14px; min-width: 0; }
+.numbers { display: flex; flex-wrap: wrap; gap: 10px 38px; margin: 0; }
+.numbers dt { font-size: 12.5px; color: var(--muted); }
+.numbers dd { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.link { padding: 0; font: inherit; color: var(--accent-strong); text-align: left; background: none; border: 0; cursor: pointer; }
+.link:hover { text-decoration: underline; }
+.numbers .link { font-size: 14px; font-weight: 600; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.filters > button:not(.link) { display: inline-flex; gap: 6px; align-items: center; min-height: 30px; padding: 0 11px; font: inherit; font-size: 13px; color: var(--fg); background: none; border: 1px solid var(--line-strong); border-radius: 15px; cursor: pointer; }
+.filters > .link { padding: 0 8px; font-size: 13px; }
+.filters > button[aria-pressed='true'] { background: color-mix(in srgb, var(--c, var(--accent)) 18%, var(--panel)); border-color: var(--c, var(--accent)); }
+.filters i, .dot { display: inline-block; flex: none; width: 10px; height: 10px; background: var(--c); border-radius: 50%; }
+.filters span { color: var(--muted); }
+.filters svg { width: 16px; height: 16px; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+
+.track { position: relative; overflow: hidden; cursor: grab; touch-action: pan-y; user-select: none; }
+.track:active { cursor: grabbing; }
+.track:focus-visible, .mark:focus-visible, .joined:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ground { position: absolute; inset: 0; }
+.ground text { font-size: 12px; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.night { fill: var(--fg); fill-opacity: 0.045; }
+.grid { stroke: var(--line); }
+.axis { stroke: var(--line-strong); }
+.now { stroke: var(--accent); stroke-dasharray: 3 3; }
+.mark { position: absolute; width: 25px; height: 25px; padding: 0; color: #fff; background: var(--c); border: 0; border-radius: 50%; cursor: pointer; }
+.mark svg { display: block; width: 25px; height: 25px; fill: none; stroke: currentcolor; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.mark[data-dark] { color: #0f212c; }
+.mark[data-new] { box-shadow: inset 0 0 0 1.5px var(--c), inset 0 0 0 3px var(--panel); }
+.mark[data-new] svg { transform: scale(0.72); }
+.mark[aria-pressed='true'], .mark:hover { z-index: 1; outline: 3px solid var(--fg); outline-offset: 0; }
+.joined { position: absolute; min-width: 48px; height: 48px; padding: 0 8px; font: inherit; font-size: 17px; font-weight: 700; color: var(--panel-solid); background: var(--fg); border: 0; border-radius: 24px; transform: translate(-50%, 50%); cursor: pointer; font-variant-numeric: tabular-nums; }
+.mark[data-hidden], .joined[data-hidden] { visibility: hidden; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .mark { transition: left 260ms ease, bottom 260ms ease; }
+  .track[data-playing] .mark:not([data-hidden]) { animation: drop 320ms cubic-bezier(0.3, 1.3, 0.6, 1); }
+}
+@keyframes drop { from { transform: translateY(-46px); opacity: 0; } }
+.empty { position: absolute; inset: 30% 0 auto; margin: 0; text-align: center; color: var(--muted); }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.controls [aria-label] > button[aria-label] { font-size: 19px; line-height: 1; }
+.controls button:disabled { opacity: 0.4; cursor: default; }
+.play { min-height: 36px; padding: 0 18px; font: inherit; font-weight: 650; color: #fff; background: var(--accent-strong); border: 0; border-radius: 18px; cursor: pointer; }
+.card { display: flex; flex-wrap: wrap; gap: 10px 36px; padding: 12px 16px; background: color-mix(in srgb, var(--c) 7%, var(--panel)); border-left: 5px solid var(--c); border-radius: 8px; }
+.card > div:first-child { flex: 1 1 340px; }
+.card > div:not(:first-child) { flex: 0 1 220px; }
+.card p, .card h3, .card h4 { margin: 0; }
+.card h3 { margin: 2px 0; font-size: 18px; }
+.card h4 { margin-bottom: 2px; font-size: 12.5px; font-weight: 650; color: var(--muted); }
+.when { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.small, .card .small { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.card .small { margin-top: 5px; }
+.use { display: block; font-size: 13.5px; }
+.use small { color: var(--muted); }
+
+.table { min-width: 0; }
+.table table { width: 100%; font-size: 13.5px; border-collapse: collapse; }
+.table th { padding: 6px 14px 6px 0; font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: left; }
+.table th button { padding: 0; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.table td { padding: 9px 14px 9px 0; vertical-align: top; border-top: 1px solid var(--line); }
+.table td:first-child { padding-left: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.table th:first-child { padding-left: 8px; }
+.table td:nth-child(2) { width: 34%; }
+.table td > span, .table td > small { display: block; }
+.table td small { color: var(--muted); }
+.table .dot { margin-right: 7px; }
+.table tr[aria-current] > td { background: color-mix(in srgb, var(--c) 12%, var(--panel)); }
+.table td > .new { width: fit-content; margin-top: 3px; padding: 1px 8px; font-size: 12px; font-weight: 650; color: var(--accent-strong); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); border-radius: 9px; }
+.more { min-height: 34px; margin-top: 10px; padding: 0 16px; font: inherit; color: var(--accent-strong); background: none; border: 1px solid var(--line-strong); border-radius: 17px; cursor: pointer; }
+@media (max-width: 760px) {
+  .numbers { gap: 8px 24px; }
+  .numbers dd { font-size: 23px; }
+  .table thead { display: none; }
+  .table table, .table tbody { display: block; }
+  .table tr { display: block; padding: 10px 0; border-top: 1px solid var(--line); }
+  .table td, .table td:first-child, .table td:nth-child(2) { display: block; width: auto; padding: 1px 8px; border: 0; }
+  .table td:empty { display: none; }
+  .table td[data-label]::before { content: attr(data-label) ': '; color: var(--muted); }
+  .table td > .new { display: inline-block; margin: 0 0 0 8px; }
+  .table td[data-label] > span { display: inline; margin-right: 6px; }
+  .table .use { display: inline; margin-right: 8px; }
+}

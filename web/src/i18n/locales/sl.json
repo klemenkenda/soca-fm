@@ -104,6 +104,12 @@
       "height": "Ali je višina pomembna?"
     }
   },
+  "arrivals": {
+    "view": {
+      "timeline": "Vir za virom",
+      "table": "Preglednica virov"
+    }
+  },
   "bed": {
     "view": {
       "scene": "Enak pretok, vedno nižja voda",
@@ -2086,6 +2092,7 @@
       "lake": "Cerkniško jezero",
       "snow": "Sneg na Kredarici",
       "river_bed": "Mura, ki se poglablja",
+      "source_arrivals": "Novi viri podatkov",
       "buoy": "Boja Vida",
       "burja": "Burja v Podnanosu",
       "radiation": "Naravno sevanje"

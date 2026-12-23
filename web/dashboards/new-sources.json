@@ -1,0 +1,44 @@
+{
+  "title_en": "New sources of data",
+  "title_sl": "Novi viri podatkov",
+  "access_class": "public",
+  "spec": {
+    "category": "system",
+    "about_en": "Which sources came when, what they bring, and which forecasts and dashboards are made with them.",
+    "about_sl": "Kateri viri so prišli kdaj, kaj prinašajo ter katere napovedi in nadzorne plošče nastajajo iz njih.",
+    "draft": true,
+    "filters": {
+      "period": "7d"
+    },
+    "layout": [
+      {
+        "id": "w1",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      {
+        "id": "w2",
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 14
+      }
+    ],
+    "widgets": {
+      "w1": {
+        "type": "source_arrivals",
+        "view": "timeline",
+        "title_en": "One source after another",
+        "title_sl": "Vir za virom"
+      },
+      "w2": {
+        "type": "source_arrivals",
+        "view": "table",
+        "title_en": "All sources, the newest first",
+        "title_sl": "Vsi viri, najnovejši najprej"
+      }
+    }
+  }
+}
