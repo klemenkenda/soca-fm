@@ -3159,3 +3159,26 @@ A station's measurements of one quantity go by the series' own names (`series_na
 - **The stored values are repaired from a copy of the files** (`store.nap_clock_repair`), series by series in one transaction each, and the files after them. They cannot be moved in place: often the instant an hour earlier is taken by another value.
 
 **Consequences.** Until the repair, charts of these stations have an hour of overlap at the restart. Alerts on unusual values that were opened with the late times stay as they are.
+
+## D-195: A new place has the class of the source that reports about it
+
+**Date.** 2026-12-23. **Status.** accepted.
+
+**Context.** Who may see a series follows its source, and a source that the code does not know is `restricted`. A place was `public` unless a rule said otherwise, in the code (`Place.access_class`) and as the default of the table. When the drinking water was brought to the server, a loader with older code would have made 972 places of a restricted source public. A person noticed in time.
+
+**Decision.** For a place that the loader or the registry makes new:
+
+- What the place itself says goes first (the areas of the drinking water: `restricted`). Of several statements the strictest holds.
+- Else it is `public` when a public source has series there, or when its type is one whose names and outlines everybody knows: country, statistical region, municipality, settlement, bidding zone, administrative unit (`entities.COMMON`).
+- Else it has the most open class of its sources. A source that the code does not know counts as `restricted`.
+- **A place that exists keeps its class**, unless a public source comes to it, it says another itself, or only internal sources have it. A sync of the whole registry decides the last, never the loader, which sees one source at a time. The database must agree: a sync goes on when the file of a source is missing or cannot be read, and the series of that source in the database then keep the place as it was. A place that a register describes does not become internal either.
+- The importers of registers write the class of what they make; a test fails for a statement that makes an entity without one.
+
+**Consequences.** On 23 December 2026, 4,807 places were public although all their series were restricted or internal.
+
+- 1,871 of them are stations, car parks and charging sites of NAP, public by D-108: the code states it, also for new ones.
+- 52 are administrative units, or carry the data of a public register.
+- Six hang on internal sources only (four wells and a counter of `atena`, a grid point of `sunseed`): the first sync after the deploy makes them internal.
+- 2,878 stay as they are until the owner decides, among them 1,697 traffic counters, 602 fuel stations and 442 land patches. Until then a new fuel station is hidden from who is not logged in while the older ones are shown.
+
+A process that still runs older code is not held back by this: after a deploy the loader has to be restarted.

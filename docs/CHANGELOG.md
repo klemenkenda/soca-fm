@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: New places have the class of their source, D-195 (code)
+
+- A place that the loader or the registry makes for series takes the class of their source. It is public only when a public source has series there or when it is a municipality, a country or the like. Until now it was public unless the code said otherwise.
+- The places that exist keep their class, except six that hang on internal sources only: the first sync makes them internal.
+- To deploy: pull, restart the supervisor and the loader with it: a loader that still runs the older code makes public places as before. No migration, no web build.
+
 ## 2026-12-23: Energy-Charts' day-ahead prices come for tomorrow (code)
 
 - The prices of Slovenia, Austria, Hungary and northern Italy are asked to the end of tomorrow; load, generation and flows still end with yesterday. The same one try a day and not a request more.

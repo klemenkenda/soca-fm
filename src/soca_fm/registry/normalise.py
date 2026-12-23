@@ -11,6 +11,7 @@ Nothing here talks to the database or reads a file besides the semantic table.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import re
 import unicodedata
@@ -322,11 +323,12 @@ class Place:
     lon: float | None = None
     geom_quality: str = "unknown"
     elevation: float | None = None
-    access_class: str = "public"
+    access_class: str | None = None  # only when the place itself has one; else ``entities.Cluster.access`` decides
     attrs: tuple[tuple[str, Any], ...] = ()
     # The provider gives no name, only a code. ``name`` is then made of words and the code, and a thing with a
     # position is called after the settlement it stands in (``entities.apply``). Also a name that gives way to any other.
     nameless: bool = False
+    source: str | None = None  # whose series stands here (``normalise`` and ``from_key`` fill it in)
 
     @property
     def xref(self) -> tuple[str, str]:
@@ -532,7 +534,7 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         code_: Any,
         name_: str | None = None,
         kind: str | None = None,
-        access: str = "public",
+        access: str | None = None,
         nameless: bool = False,
         **attrs: Any,
     ) -> tuple[Place | None, str | None]:
@@ -595,6 +597,7 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
             if dataset == "ev" and code == "SI":  # the sum of all sites
                 name = "All charging sites in Slovenia"
             # the lines of all road sections are a table of NAP, which has no public licence (D-108)
+            # its stations, car parks and charging sites stay public, though its series are not
             access = "restricted" if dataset == "fcd" else "public"
             # DARS and DRSI number their stations independently: one scheme per feed, never merged
             return at(type_, f"nap_{dataset}", code, name_=name or f"{_NAP_WORDS[dataset]} {code}", kind=nap_kind,
@@ -849,7 +852,7 @@ def normalise(source: str, record: dict[str, Any], table: Any = None) -> NormalR
         kind=kind,
         official=official,
         backend=backend(source, m),
-        place=place,
+        place=place and dataclasses.replace(place, source=source),
         needs_review=bool(review),
         review=review,
         meta=meta,
@@ -887,6 +890,7 @@ def from_key(source: str, key: str, table: Any = None) -> NormalRecord:
         rec.place = Place("grid_point", "ecmwf_point", m["point_id"], m["point_name"], None, lat, lon, "exact")
     elif source == "traffic" and "site" in m and key.startswith("nap:counter:"):
         rec.place = Place("traffic_counter", "nap_counter", m["site"], f"Counter {m['site']}")
+    rec.place = rec.place and dataclasses.replace(rec.place, source=source)
     rec.needs_review = True
     rec.review = [*rec.review, "registered from data: no metadata record"]
     rec.meta["review"] = rec.review
