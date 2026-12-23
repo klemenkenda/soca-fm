@@ -83,10 +83,50 @@ def test_silence_is_reported_and_a_failed_job_does_not_ask_again(raw):
     assert len(asked) == n + 2  # once a day
 
 
+def test_a_job_that_failed_or_was_stopped_waits_for_its_hour_of_the_next_day(raw, monkeypatch):
+    asked, clock = [], ["13:00"]
+    monkeypatch.setattr(recent, "_clock", lambda: clock[0])
+
+    def go(day, hour, work):
+        clock[0] = hour
+        opts = default_options(gee.SPEC, today=TODAY + dt.timedelta(days=day))
+        return recent.watched("gee", "j", opts, work, latest=lambda: {}, quiet={}, again=28)
+
+    def broken():
+        asked.append("broken")
+        raise RuntimeError("down")
+
+    def stopped():  # the scheduler ends the process: nothing after this line is run
+        asked.append("stopped")
+        raise SystemExit
+
+    def good():
+        asked.append("good")
+        return ["f"]
+
+    with pytest.raises(RuntimeError, match="down"):
+        go(0, "13:00", broken)
+    for day, hour in ((0, "13:05"), (0, "19:40"), (1, "00:10"), (1, "03:10"), (1, "12:59")):
+        with pytest.raises(RuntimeError, match="down"):
+            go(day, hour, good)
+    assert asked == ["broken"]
+    with pytest.raises(SystemExit):
+        go(1, "13:40", stopped)
+    for day, hour in ((1, "18:45"), (2, "00:10"), (2, "13:39")):
+        with pytest.raises(RuntimeError, match="stopped before its end"):
+            go(day, hour, good)
+    assert go(2, "13:40", good) == ["f"] and go(2, "13:45", good) == ["f"]
+    assert asked == ["broken", "stopped", "good", "good"]
+
+
 # ------------------------------------------------------------------ hours
 def test_the_jobs_run_at_different_hours():
     hours = {s.name: s.at for s in SERVICES if s.at}
-    assert {"eea_aq_recent", "gee_recent", "cmems_recent", "eo_sites_recent"} < set(hours)
+    monthly = {"eo_sites_recent", "nasa_power_recent", "open_meteo_recent", "cdse_stats_recent", "copernicus_points_recent"}
+    assert monthly | {"eea_aq_recent", "gee_recent", "cmems_recent"} < set(hours)
+    for s in SERVICES:
+        if s.name in monthly:  # from 13:00, or up to an hour later when tried again, and over before 19:35
+            assert s.at.endswith(" 13:00") and 14 * 60 + s.timeout <= 19 * 60 + 35, s.name
     slots = list(hours.values())
     assert len(slots) == len(set(slots))
     assert all(supervisor.next_slot(a, 1.8e9) for a in slots)
@@ -259,3 +299,23 @@ def test_an_open_part_on_disk_is_never_due_for_the_queue(raw):
     c = chunks.Chunk("s1_20261201", dt.date(2026, 12, 1), dt.date(2026, 12, 23), True)
     common.save_frame(table({"2026-12-02": 1}), "gee", c.name)
     assert chunks.todo("gee", [c], refresh_open_after=chunks.NEVER) == []
+
+
+def test_a_year_of_evaporation_marked_empty_too_early_is_asked_for_once_more(raw):
+    """MOD16A2GF of 2026 comes in 2027: the marker of 2026 is not the last word, and nobody has to delete it."""
+    name = "mod16a2_20260121_20260220"
+    common.mark_empty("gee", name)
+    marker = raw / "gee" / "_empty" / name
+    made = dt.datetime(2026, 12, 19).timestamp()
+    os.utime(marker, (made, made))
+
+    def due(day):
+        plan = gee.plan("zonal", default_options(gee.SPEC, today=day, only=("mod16a2",)))
+        return name in [c.name for c in chunks.todo("gee", plan, today=day, refresh_open_after=chunks.NEVER)]
+
+    assert name in [c.name for c in gee.plan("zonal", default_options(gee.SPEC, today=TODAY, only=("mod16a2",)))]
+    assert not due(TODAY) and not due(dt.date(2027, 4, 30))
+    assert due(dt.date(2027, 5, 2))
+    then = dt.datetime(2027, 5, 2).timestamp()
+    os.utime(marker, (then, then))
+    assert not due(dt.date(2027, 6, 1))  # still nothing: now for good

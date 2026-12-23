@@ -2117,10 +2117,10 @@ Decided by the owner on 23 December 2026: every archive is refreshed, also those
 | `gee` | 17 Dec | about 15 computations, 1 MB; compute quota by the month | weekly, Friday 03:10 | this decision |
 | `cmems` | 17 Dec | the catalogue 5 times; new days of what was updated, at most 15 MB | weekly, Sunday 03:10 | this decision |
 | `eo_sites` | 17 Dec | 3 computations, 5 MB; same quota as `gee` | monthly, on the 3rd at 13:00 | this decision |
-| `nasa_power` | 16 Dec | 32 requests, 27 MB with the whole history | monthly | after a change that asks for new days alone |
-| `open_meteo` archive, air quality | 17 Dec | 8 parts, 12 MB; 10,000 calls a day | monthly | the same |
-| `cdse_stats` NDVI | 7 Dec | 12 parts, 0.1 MB; about 10,000 units a month, ran out before | monthly | the same |
-| `copernicus_cds` points | 11 Dec | 96 requests, 3 GB, over an hour | monthly | the same, not before |
+| `nasa_power` | 16 Dec | 32 requests for about 4 months, under 1 MB | monthly, on the 5th at 13:00 | this decision |
+| `open_meteo` archive, air quality | 17 Dec | 8 requests, about 4 months and 40 days; 10,000 calls a day | monthly, on the 7th at 13:00 | this decision |
+| `cdse_stats` NDVI | 7 Dec | 12 requests for about 2 months; about 10,000 units a month, ran out before | monthly, on the 9th at 13:00 | this decision |
+| `copernicus_cds` points | 11 Dec | 96 requests for about 4 months in place of the 3 GB since 1940 | monthly, on the 11th at 13:00 | this decision |
 
 **B. Registers, fetched by hand; an importer has to follow the file**
 
@@ -3302,7 +3302,7 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **Context.** A download ends when its closed parts are here, and an open part (the running year or month) was then never asked for again. So the archives of the first download stood still at 17 and 18 December. How often they are refreshed was left to the owner in D-135.
 
-**Decision, for `eea_aq`, `cmems`, `gee` and `eo_sites`.**
+**Decision, for `eea_aq`, `cmems`, `gee` and `eo_sites`, and in a second step for `nasa_power`, `open_meteo`, `cdse_stats` and the points of `copernicus_cds`.**
 
 - **A job of its own for the open parts** (`eea_aq_recent`, `cmems_recent`, `gee_recent`, `eo_sites_recent`). The download queue fetches a part whole, once, after it has closed, and leaves the open ones of `cmems`, `gee` and `eo_sites` to the jobs.
 - **Asked first whether anything changed.** The EEA by the ETag of each file (the first time by the date of ours); Copernicus Marine by the date of the last update in its catalogue. Earth Engine offers nothing of the kind for a computation.
@@ -3315,9 +3315,15 @@ A process that still runs older code is not held back by this: after a deploy th
 - **Silence shows.** A job fails when a product has had no newer value for longer than usual: 13 days for the EEA and the daily sea temperature, 21 to 45 for most of `gee`, 62 for `eo_sites`, 120 for the reanalyses, 430 for the yearly evaporation of MODIS. These are first guesses.
 - **Each has a fixed hour** (`Product.at`, local time; D-192). These four are apart from each other and from the backup, the loader's nightly check and the forecasts.
 
+**The second step, once a month** (`nasa_power_recent`, `open_meteo_recent`, `cdse_stats_recent`, `copernicus_points_recent`):
+
+- **A file with a whole history stays as it is.** Its new days go to a file for each year (`<history>_new<year>`), so that the lake, which holds these sources, reads one small new file on top of what it has, not gigabytes that changed. Where two files give the same hour the lake takes the newer. When a year is over it is fetched whole once more, and the first days of the new one wait for the run in February. For `nasa_power` and the Copernicus points; the others have yearly files.
+- **100 days before our newest value are asked for again** where ERA5 or MERRA-2 is behind it, since their first values are replaced after some months; 10 for air quality, 30 for the vegetation index, whose ten days keep the grid that begins on 1 January. Older corrections of a running year come with the whole year.
+- **What failed is asked for the next day, not before the hour at which the job began**, and only that; so is what was left when a run was stopped at its time limit. Without the hour the scheduler's tries would begin just after midnight and run into the backup and the jobs of the night. This holds for the first four as well. There is no last try: what has come is kept, so each day has less left to fetch, but a source that never answers in time is asked every day until somebody looks. The jobs page shows the failed runs at once, and Operations warns when a monthly job has had no good run for 35 days, a weekly one for 9. No run of these four reaches 19:35, when the evening's forecasts begin. A used-up quota of CDSE waits for the next month, one of Open-Meteo for the next day.
+
 **Their means.** The new days are older than the 3 days for which the hourly means refresh themselves; the nightly job of D-192 makes them.
 
-**Not covered.** The reanalyses of the sea for the end of a year come in March, when the year is fetched whole. MODIS evaporation (`mod16a2`) is published once a year, and ten windows of 2026 are already marked as empty for good: they need to be cleared when the year 2026 comes out.
+**Not covered.** The reanalyses of the sea for the end of a year come in March, when the year is fetched whole. MODIS evaporation (`mod16a2`) is published once a year. Ten windows of 2026 were marked as empty for good before it could be there. Such a marker no longer counts as the last word: the windows are asked for once more in May 2027.
 
 ## D-199: Values that are not measured exactly have flags of their own (2026-12-23)
 

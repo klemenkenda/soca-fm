@@ -328,7 +328,7 @@ SPEC = Connector(
             args="recent",
             title="Earth Engine: new days at the fixed sites",
             at="3 13:00",  # the quota shared with ``gee`` is renewed on the 1st
-            timeout=dt.timedelta(hours=12),
+            timeout=dt.timedelta(hours=5),
             late=dt.timedelta(days=35),
             chunked=False,
         ),

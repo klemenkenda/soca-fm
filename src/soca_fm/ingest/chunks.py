@@ -31,6 +31,7 @@ provider takes to deliver that day. One that was not is asked once more, when th
 answer counts whatever it holds, also nothing, so a provider whose data end earlier is not asked for ever.
 The time of the file itself says when it was fetched only where no record is, or where it is older than the
 record (an older copy was put back). A file copied without its time looks newer, and then the record holds.
+The same holds for a marker in ``_empty``: one made before the provider could have the chunk is not the last word.
 Chunks that ended, with their ``settle``, before ``RECORDS_FROM`` were all fetched after it: no look.
 """
 
@@ -257,7 +258,9 @@ class Archive:
     def _nothing(self, chunk: Chunk, recheck_empty_after: dt.timedelta) -> bool:
         """A closed chunk not on disk: done if the provider has nothing for it, for good or for now."""
         if chunk.name in self.empty:
-            return True
+            if chunk.end is None or chunk.end + chunk.settle < RECORDS_FROM or not chunk.settled(self.today):
+                return True
+            return chunk.settled(dt.date.fromtimestamp(self.empty[chunk.name]))  # marked too early: once more
         return not chunk.settled(self.today) and self._asked(chunk, recheck_empty_after)
 
 
