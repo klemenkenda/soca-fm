@@ -11,16 +11,9 @@
 }
 .card:hover, .card:focus-within { border-color: var(--accent); box-shadow: 0 6px 20px rgb(14 34 48 / 0.12); }
 .picture { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--bg); border-bottom: 1px solid var(--line); }
-.picture img, .picture svg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.picture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 :root[data-theme='dark'] .picture img { filter: brightness(0.86); }
 .example { position: absolute; right: 7px; bottom: 7px; padding: 1px 8px; font-size: 11.5px; font-weight: 600; color: #fff; background: rgb(8 20 33 / 0.82); border-radius: 999px; }
-.tile { fill: var(--panel-solid); stroke: var(--line); stroke-width: 3; }
-.head { fill: none; stroke: var(--muted); stroke-width: 12; stroke-linecap: round; opacity: 0.55; }
-.curve { fill: none; stroke: var(--field-water); stroke-width: 9; stroke-linecap: round; }
-.rows { fill: none; stroke: var(--line-strong); stroke-width: 13; stroke-linecap: round; }
-.number { fill: var(--accent); opacity: 0.75; }
-.land { fill: color-mix(in srgb, var(--field-water) 32%, var(--panel-solid)); }
-.scene { fill: var(--field-other); opacity: 0.45; }
 .text { display: grid; gap: 4px; padding: 11px 13px 13px; }
 .text h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin: 0; font-size: 14.5px; font-weight: 650; }
 .text .draft { margin-left: 0; }

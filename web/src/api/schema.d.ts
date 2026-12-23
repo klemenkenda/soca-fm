@@ -2248,7 +2248,8 @@ export interface paths {
         /**
          * Several series with their latest values
          * @description For the numbers of a dashboard, in one call. A series that does not exist, or is not the
-         *     caller's to see, is left out.
+         *     caller's to see, is left out. Of a series that reaches into the future, such as tomorrow's price, the
+         *     value that holds now.
          */
         get: operations["series_latest_api_v1_series_latest_get"];
         put?: never;
@@ -3687,15 +3688,15 @@ export interface components {
              */
             may_edit: boolean;
             /**
+             * Quantities
+             * @description The quantity of each widget that shows one, from the top left: what the dashboard is about.
+             */
+            quantities: string[];
+            /**
              * Slug
              * @example rivers
              */
             slug: string;
-            /**
-             * Tiles
-             * @description From the top left to the bottom right.
-             */
-            tiles: components["schemas"]["Tile"][];
             /**
              * Title
              * @description In the language asked for, else in the other.
@@ -9857,22 +9858,6 @@ export interface components {
              * @enum {string}
              */
             type: "text";
-        };
-        /**
-         * Tile
-         * @description Where a widget stands and what kind it is: enough for a drawing of the dashboard.
-         */
-        Tile: {
-            /** H */
-            h: number;
-            /** Type */
-            type: string;
-            /** W */
-            w: number;
-            /** X */
-            x: number;
-            /** Y */
-            y: number;
         };
         /**
          * TimeseriesWidget

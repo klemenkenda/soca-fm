@@ -11,6 +11,30 @@ Times are local (CET) unless marked UTC.
 - New: `GET /api/v1/alerts/missing` and `POST /api/v1/alerts/ack`. `/alerts` is as before.
 - To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration. No alert is changed, closed or opened, so no message goes out.
 
+## 2026-12-23: A tile shows the price that holds now (code)
+
+- `/series/latest`, which fills the tiles of the dashboards, gives of a series that reaches into the future the value of now, not the newest: the day-ahead price would else be that of tomorrow night. Curves still show all there is.
+- To deploy: pull, `jobs restart api`. No migration.
+
+## 2026-12-23: A picture of its own on the card of every dashboard (code)
+
+- Every dashboard of ours has a picture that says what it is about: its scene without the words on it, or one motif painted by `scripts/build_card_pictures.py`, without a photograph. The drawings of grey bars are gone. The situation board, the page behind it and "Situation of the day" show an invented example, and say so.
+- A dashboard that somebody makes gets the picture of the field most of its widgets show: water, air, weather, energy, traffic, people, safety, radiation, or a general one.
+- API: a dashboard in `/dashboards` has `quantities`, what its widgets show, in place of `tiles`. The quantity of a series that the reader may not see is left out.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration, no sync.
+
+## 2026-12-23: Sources without series say what they are (code)
+
+- The page of a source that has no series by design says in a sentence what it is: events, a register or map, or forecasts kept as files (ICON-EU, D-178). Before, it showed 0 series and "no data", as if it were empty. The list of the catalogue has a short word there.
+- To deploy: pull, `python scripts/web_deploy.py`. No restart.
+
+## 2026-12-23: ENTSO-E's day-ahead prices and forecasts come for tomorrow (code)
+
+- The daily run asked everything only up to yesterday, so the price reached the end of today at best, though tomorrow's is out since about noon. The prices of all zones and the day-ahead forecasts of load, sun and wind, and generation are now asked to the end of tomorrow; what is measured still ends with yesterday. The number of requests stays the same, but for 31 December, when the files of the new year begin.
+- The map of the newest values shows the price of now, not tomorrow's last, and a forecast only where nothing was measured in the day before it.
+- The pages on sun and price and on the network charge read the price of Energy-Charts, not this one: for them nothing changes.
+- To deploy: pull, `jobs restart api`; the next daily run of `entsoe` does the rest. No migration.
+
 ## 2026-12-23: Large supply areas of drinking water are no longer placed by their name alone (correction to D-197)
 
 - The number of users was read from the wrong place, so the rule for areas of 2,000 users and more never applied and the box showed no number. 11 areas had a place they should not have (Lesce, Fram, Pijava Gorica, Šmarje Sap, Kostanjevica, Smlednik, Krmelj, Kamniška Bistrica - Godič, Kropa - Kamna Gorica, Osek - Vitovlje, Trebija - Todraž). The import now stops when no area has a number of users.

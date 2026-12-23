@@ -41,7 +41,8 @@ Market extras (not in the default list; the daily loop on sentinel asks for "all
 
 Chunks are saved once and skipped on later runs, except the last (still open) chunk,
 which is re-downloaded every run so recent data keeps flowing (also the previous one for
-10 days after it closes). That is the daily run, and it ends with yesterday.
+10 days after it closes). That is the daily run, and it ends with yesterday; only what is published the day
+before (``DAY_AHEAD``) is asked up to the end of tomorrow.
 
 The product ``hourly`` (D-177) brings today: load, generation per type, border flows and outages, in
 ``<query>_recent`` beside the yearly files. It asks for what is newer than what the files hold and again for
@@ -572,6 +573,7 @@ SPEC = Connector(
 START_DEFAULT = dt.date(2015, 1, 1)
 REFRESH_OPEN = dt.timedelta(hours=1)  # an open chunk is asked again on every run (the service runs daily)
 EMPTY_AGAIN = dt.timedelta(days=30)  # a neighbour that publishes nothing is asked again after this
+DAY_AHEAD = ("price_day_ahead", "load_forecast_da", "wind_solar_forecast_da", "generation_forecast_da")
 OPEN_DAYS = 10  # a chunk stays open until its last day is this old
 HOURLY = ("load_actual", "generation", "flows", "outages")
 HOURLY_BACK = dt.timedelta(days=10)  # the hourly run looks back no further; older gaps are the daily run's
@@ -597,13 +599,16 @@ def _queries(opts: Options) -> list[str]:
 def plan(product: str, opts: Options) -> list[Chunk]:
     """One file per query (and neighbour) and year, or per month for the queries of single days
     (``gen_units``, ``afrr_price``). The last chunk and those that closed in the last ten days are open.
+    What is published the day before is asked to the end of tomorrow, unless the caller names an end; so on
+    31 December its next year begins. Which chunks are still open does not depend on that.
     ``Chunk.item`` is (query, parameters, unit, covariate type, zone, request windows)."""
     if product == "hourly":
         return []  # its few files are written over: nothing to work through
     start, end = opts.start or START_DEFAULT, opts.end_or_yesterday()
     out = []
     for q, params, unit, cov, zone, per_day in jobs_for(_queries(opts)):
-        chunks = list(_chunks(_start_for(_dataset(q, zone), start), end, per_day))
+        until = opts.today + dt.timedelta(days=1) if q in DAY_AHEAD and opts.end is None else end
+        chunks = list(_chunks(_start_for(_dataset(q, zone), start), until, per_day))
         for i, (suffix, windows) in enumerate(chunks):
             is_open = i == len(chunks) - 1 or windows[-1][1] > end - dt.timedelta(days=OPEN_DAYS)
             out.append(
