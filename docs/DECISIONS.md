@@ -2794,3 +2794,24 @@ With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net
 - **What an amount buys** is the amount divided by the median per m²; for houses it says only whether at least half of those sold cost no more.
 - **The page says how it was counted and checked**: about two thirds of all recorded sales of flats, and how far our averages are from those of GURS (D-159).
 - **From 2013 to 2015** the history has a band that says that GURS changed the reporting. The page also says that prices are not corrected for inflation.
+
+## D-179: Day-ahead prices of the neighbours from Energy-Charts, only where its licence is open (2026-12-23)
+
+**Context.** The page on renewables compares Slovenia's price with its neighbours'. ENTSO-E's prices of them are restricted with us. Energy-Charts states the licence per bidding zone, in the description of `/price` (version 2.0 of its documentation, read as the Internet Archive's copy of 22 October 2026, since the API did not answer on 23 December):
+
+> The data for the following bidding zones is licensed as CC BY 4.0 from Bundesnetzagentur | SMARD.de and is published without changes
+
+for AT, BE, CH, CZ, DE-LU, DE-AT-LU, DK1, DK2, FR, HU, IT-North, NL, NO2, PL, SE4 and SI; and
+
+> The data for the other bidding zones is for private and internal use only. The utilization of any data whether in its raw or derived form, for external or commercial purposes is expressly prohibited.
+
+**Decision.**
+
+- **AT, HU and IT-North, from 1 September 2025**, public like SI. That is all the page needs.
+- **HR never from this source, in no form**, not in a mean or a difference either: it is not in the list.
+- **Every answer is checked**: it carries its licence (`license_info`), and a price whose answer does not say CC BY 4.0 is not stored, Slovenia's too. Before the first load the words of that day are read on the live API; if they differ, nothing is loaded.
+- **The credit for prices names "Bundesnetzagentur | SMARD.de"** beside Energy-Charts.
+- **Each zone has a series and a place of its own**: AT and HU the country, IT-North the bidding zone `IT_NORD`, which is not all of Italy. ENTSO-E's series of the same zones stay apart and restricted; nothing sums or mixes the two.
+- **Once a day, at most two requests a minute per endpoint**, which is what the documentation allows. No answer, a 403 or a 429 that does not end stops the run, and the API is not asked again for 20 hours. We do not go around a refusal by another address.
+
+**Consequences.** Slovenia's series of this source are fetched daily, up to yesterday; until now nobody did, and they had ended on 20 December. The load of 18 December had gone over the limit (423 files in 72 minutes). Whether that has to do with the silence of 23 December is not known.
