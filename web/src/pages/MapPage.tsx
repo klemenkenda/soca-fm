@@ -46,6 +46,10 @@ import {
 } from '../components/map/Leaflet';
 import { CutIcon } from '../components/cuts/CutIcon';
 import { SOON, STATES } from '../components/cuts/cuts';
+import { ROAD_MARKS } from '../components/roadWeather/glyphs';
+import { RoadIcon } from '../components/roadWeather/RoadIcon';
+import roadCss from '../components/roadWeather/roadWeather.module.css';
+import { useRoadWeather } from '../components/roadWeather/useRoadWeather';
 import { useCutPoints } from '../components/cuts/useCutPoints';
 import { useCuts } from '../components/cuts/useCuts';
 import { FieldLegend } from '../components/map/FieldLegend';
@@ -243,6 +247,8 @@ export function MapPage() {
   const [seriousOnly, setSeriousOnly] = useState(false);
   const [cutsOn, setCutsOn] = useState(true); // there without being asked for, unlike the other events
   const [laterCuts, setLaterCuts] = useState(false);
+  const [roadOn, setRoadOn] = useState(true); // so is dangerous weather on the roads
+  const road = useRoadWeather(!long && roadOn);
   const shownLayers = useMemo(() => EVENT_LAYERS.filter((g) => heat.has(g)), [heat]);
   const serious = useMemo(() => new Set(seriousOnly ? ['traffic_accident'] : []), [seriousOnly]);
   const densityData = useEventDensities(long ? shownLayers : [], long, serious);
@@ -917,6 +923,25 @@ export function MapPage() {
                   <span className={css.srcName}>{eventName(g)}</span>
                   <span className={css.n}>{totalOf(g) === undefined ? '' : formatCount(totalOf(g)!, lang)}</span>
                 </label>
+                {g === 'road_event' && !long && road.may && (
+                  <>
+                    <label className={`${css.check} ${css.sub}`}>
+                      <input type="checkbox" checked={roadOn} onChange={(e) => setRoadOn(e.target.checked)} />
+                      <span className={css.srcName}>{t('map.roadWeather')}</span>
+                      <span className={css.n}>{roadOn ? formatCount(road.points.length, lang) : ''}</span>
+                    </label>
+                    {road.points.length > 0 && (
+                      <ul className={roadCss.legend}>
+                        {ROAD_MARKS.filter((k) => road.points.some((x) => x.kind === k)).map((k) => (
+                          <li key={k}>
+                            <RoadIcon kind={k} />
+                            <span>{k === 'other' ? eventName('weather_condition') : t(`eventLine.weather.${k}`)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
                 {g === 'earthquake' && heat.has(g) && <QuakeLegend />}
                 {g === 'power_cut' && liveCuts && cutsOn && (
                   <>
@@ -1024,6 +1049,7 @@ export function MapPage() {
           dots={plainDots}
           traffic={flowDots}
           alerts={allMarks}
+          road={road.points}
           cuts={cutPoints}
           cutWords={cutWords}
           areas={areas}

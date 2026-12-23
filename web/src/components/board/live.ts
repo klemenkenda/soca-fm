@@ -16,8 +16,10 @@ import {
 } from '../../api/queries';
 import { useNow } from '../../hooks';
 import { glyphOf } from '../alerts/kinds';
+import { useCuts } from '../cuts/useCuts';
 import { START } from '../exposure/choice';
 import { inBox } from '../overview/geo';
+import { useRoadWeather, type RoadPoint } from '../roadWeather/useRoadWeather';
 import { loadOf } from './load';
 import { centreOf, kindOf, SHOWN_TYPES, within, type Kind } from './marks';
 import { officialOf } from './official';
@@ -173,7 +175,14 @@ export function useBoard({ now, base, alerts: opened, expected: awaited, officia
   };
 }
 /** What `BoardPicture` takes. Whatever the board shows besides comes in here, so that the demonstration can leave it out. */
-export type BoardData = ReturnType<typeof useBoard>;
+export type BoardData = ReturnType<typeof useBoard> & {
+  /** power cuts, for who may see them (D-167) */
+  power?: ReturnType<typeof useCuts>;
+  /** fog and other dangerous weather on the roads */
+  road?: RoadPoint[];
+  /** there were more events than were read: how many the board has */
+  onlyNewest?: number;
+};
 
 /** The present: asked for here and nowhere else. */
 export function useLive(lang: string) {
@@ -193,11 +202,16 @@ export function useLive(lang: string) {
     official: officialQuery.data,
     events: eventQuery.data?.items,
   });
+  const power = useCuts({ centres: board.centres });
+  const road = useRoadWeather();
   const queries = [base, alertQuery, eventQuery, officialQuery, expectedQuery];
   return {
     ...board,
+    power,
+    road: road.points,
+    onlyNewest: eventQuery.data?.next ? eventQuery.data.items.length : undefined,
     credits: [alertQuery, officialQuery, expectedQuery, eventQuery].flatMap((q) => q.data?.attribution ?? []),
     loading: alertQuery.isPending || eventQuery.isPending || officialQuery.isPending || expectedQuery.isPending,
-    failed: board.failed || queries.some((q) => q.isError),
+    failed: board.failed || power.failed || road.failed || queries.some((q) => q.isError),
   };
 }

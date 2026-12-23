@@ -6,10 +6,26 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-23: A visitor loads the texts of one language, not of both (code)
 
-- The first load falls by about 37 kB, to 260 of 300 kB. The page is drawn when its texts are there; the other language comes when it is chosen, without loading the page again.
+- The first load falls by about 37 kB, to 262 of 300 kB. The page is drawn when its texts are there; the other language comes when it is chosen, without loading the page again.
 - If the file of a language is gone after an update of the site, the page loads again once, in the chosen language. Without a connection it stays as it is; at the start the other language is shown and the choice is kept. When the application cannot start at all, the page says so in both languages, with a button to try again.
 - The budget of the first load now counts the larger of the two languages and fails if both are loaded at once. There is no silent English for a missing Slovenian text any more: a test compares the two files.
 - To deploy: pull, web build. No restart, no migration.
+
+## 2026-12-23: Power cuts and fog on the situation board, D-167 (code)
+
+- A cut that nobody planned stands among the events, with its name, and glows in its first hour. Planned cuts and dangerous weather on the roads are small marks without a name; they give way to everything else.
+- In the corner below the map: how many cuts there are now and how many more today, and that Elektro Ljubljana and Elektro Celje are missing. If a day has more events than the board reads, it says so there.
+- The page Situation in detail lists the weather on the roads too, and shows it on its map.
+- Only for those who may see these data. The demonstration has none of it, and a cut that begins meanwhile does not end it.
+- To deploy: pull, web build. No migration, no restart.
+
+## 2026-12-23: Fog and other dangerous weather on the road have marks (code)
+
+- On the map, and on the map of Slovenia now under Events: a disc with a sign for fog, snow, ice, wind or water where the road operator names it, an exclamation where it does not. What goes on now is there without being asked for; a box under "road events" puts it away. A click says road, since when and what the operator writes. Both directions of a road are one mark.
+- The same sign stands before the event in the lists.
+- The alerts page says so when a day had more events than it takes (10,000).
+- Only for those who may see the operator's data; the others' browsers do not ask for them.
+- An empty list no longer tells a reader without access that nothing goes on: Slovenia now, the lists of events, the alerts page and the situation in detail say that this is so among the data they may see, and who sees interventions, road events and power cuts. The words are the same whatever is hidden.
 
 ## 2026-12-23: Rivers on the maps of the country are drawn to where they end (code)
 
