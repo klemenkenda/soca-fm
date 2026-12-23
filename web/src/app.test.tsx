@@ -325,3 +325,21 @@ test('a day with more than a thousand events is asked for page by page, and what
   await renderApp('/');
   expect(await (await day()).findByText('Only the newest events are counted (10,000); there were more.')).toBeInTheDocument();
 });
+
+test('the alerts page and the menu count all incidents of a day, not only the first thousand', async () => {
+  const calls = stubApi({
+    ...PUBLIC,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/alerts': { body: { items: [], next: null, attribution: [] } },
+    'GET /api/v1/events': {
+      body: (request: Request) => {
+        const from = Number(new URL(request.url).searchParams.get('cursor') ?? 0);
+        const items = Array.from({ length: Math.min(1000, 1234 - from) }, (_, i) => ({ event_id: from + i, type: 'intervention_fire', source: 'sos112', t_start: HOUR.toISOString(), severity: 0, magnitude: null, attrs: {} }));
+        return { items, next: from === 0 ? '1000' : null, attribution: [] };
+      },
+    },
+  });
+  await renderApp('/alerts');
+  expect(await screen.findByRole('heading', { level: 2, name: /1,234/ })).toBeInTheDocument();
+  expect(calls.map((c) => new URL(c.url).searchParams).filter((q) => q.get('limit') === '1000').some((q) => q.get('cursor') === '1000')).toBe(true);
+});

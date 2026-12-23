@@ -19,6 +19,8 @@ export interface Station {
   href?: string;
   /** drawn as a bar of this height (0 to 1 of the scale) instead of a dot */
   bar?: number;
+  /** a sign on a disc instead of a dot: lines on a grid of 24 */
+  glyph?: string;
   /** the radius of this dot, where it says something (an earthquake) */
   r?: number;
 }
@@ -93,7 +95,12 @@ export function SloveniaMap({ base, stations = [], cells = [], cellDeg = 0.05, l
                 onClick={() => s.href && navigate(s.href)}
               >
                 <circle cx={x} cy={y} r={Math.max(14, s.r ?? 0)} className={css.hit} />
-                {s.bar === undefined ? (
+                {s.glyph ? (
+                  <>
+                    <circle cx={x} cy={y} r={14} fill={s.colour} />
+                    <path className={css.sign} transform={`translate(${x - 9.6} ${y - 9.6}) scale(.8)`} d={s.glyph} />
+                  </>
+                ) : s.bar === undefined ? (
                   <circle cx={x} cy={y} r={s.r ?? dot} fill={s.colour} />
                 ) : s.bar <= 0 ? (
                   <circle cx={x} cy={y} r={2.5} className={css.zero} />

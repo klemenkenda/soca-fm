@@ -79,9 +79,9 @@ export interface Mark extends Point {
   lines: string[];
   /** half the size of the icon */
   r: number;
-  /** a warning of ARSO always keeps its name, and one of ours unless dozens stand side by side; an event may lose it; a
+  /** `calm`: placed by `giveWay`, after all others. A warning of ARSO always keeps its name, and one of ours unless dozens stand side by side; an event may lose it; a
    * standing risk gives way altogether */
-  rank: 'official' | 'alert' | 'event' | 'risk';
+  rank: 'official' | 'alert' | 'event' | 'risk' | 'calm';
   /** the size of its name against the others' */
   type?: number;
   /** an alarm or radiation: keeps its name whatever lies there */
@@ -147,6 +147,24 @@ export function place(marks: Mark[], width: number, height: number): Placed[] {
     out.push({ ...m, side: chosen });
   }
   return out;
+}
+
+/** A small mark that gives way to all others: beside their icons and names where there is room within `reach`, else
+ * at its place, below them. Never the other way round: thirty planned power cuts must not push the name of a fire away. */
+export function giveWay(marks: Mark[], placed: Placed[], width: number, height: number, reach = 20): Placed[] {
+  const taken = placed.flatMap((m) => (m.side ? [iconBox(m), nameBox(m, m.side)] : [iconBox(m)]));
+  return marks.map((m) => {
+    const free = (p: Point) => {
+      const b = iconBox({ ...m, ...p });
+      return b[0] >= 0 && b[1] >= 0 && b[2] <= width && b[3] <= height && !taken.some((o) => hit(o, b));
+    };
+    const tries = [0, reach / 2, reach].flatMap((d) =>
+      Array.from({ length: d ? 12 : 1 }, (_, i) => ({ x: m.x + d * Math.cos((i * Math.PI) / 6), y: m.y + d * Math.sin((i * Math.PI) / 6) })),
+    );
+    const at = tries.find(free) ?? m;
+    taken.push(iconBox({ ...m, x: at.x, y: at.y }));
+    return { ...m, x: at.x, y: at.y, side: null };
+  });
 }
 
 type Geometry = { [key: string]: unknown } | null | undefined;

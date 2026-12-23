@@ -17,6 +17,7 @@ const DAY: DemoDay = {
 const api = (more: object = {}) => ({
   'GET /api/v1/auth/me': { body: person('operator') },
   'GET /api/v1/ready': { body: { status: 'ok', database: true, loader_lag_s: 5, last_loaded: '2026-12-23T00:00:00Z' } },
+  'GET /api/v1/sources': { body: { items: [] } },
   'GET /api/v1/alerts': empty,
   'GET /api/v1/forecasts/warnings': empty,
   'GET /api/v1/events': { body: { ...empty.body, features: [] } },
@@ -47,6 +48,22 @@ const start = async (answers = api()) => {
   return { ...app, calls };
 };
 const gone = () => waitFor(() => expect(screen.queryByText(/^DEMO/)).not.toBeInTheDocument());
+
+test('a power cut that begins meanwhile neither shows on the day of the past nor ends it', async () => {
+  const answers: Record<string, object> = api({ 'GET /api/v1/sources': { body: { items: [{ name: 'power_cuts' }] } } });
+  const { client, calls } = await start(answers as ReturnType<typeof api>);
+  const cut = {
+    event_id: 9, type: 'power_cut_unplanned', source: 'power_cuts', ext_id: '9', t_start: new Date(Date.now() - 60_000).toISOString(), t_end: null,
+    lon: 14.5, lat: 46, geom_quality: 'exact', attrs: {}, first_seen: new Date().toISOString(), last_seen: new Date().toISOString(),
+  };
+  answers['GET /api/v1/events?phase=now'] = { body: { ...empty.body, items: [cut] } };
+  const before = calls.length;
+  await act(() => client.invalidateQueries());
+  await waitFor(() => expect(calls.slice(before).some((c) => c.url.includes('phase=now'))).toBe(true));
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  expect(screen.getByText('DEMO · 4 August 2023 · not live')).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/power failure|Power cuts/);
+});
 
 test('the time runs through the whole day, slower at its peak, and back', () => {
   expect([minuteAt(0), minuteAt(DAY_S), minuteAt(DAY_S + 9)]).toEqual([0, DAY_MIN, DAY_MIN]);
