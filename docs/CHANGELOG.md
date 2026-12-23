@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The band of the groundwater forecasts that start from a part of a day is widened, D-180 (code)
+
+- At the wells whose forecast starts from the first hours of yesterday the 80 % band held 68 % of the measured values. With two factors (`calibration_part`: 1.52 for today, 1.33 after) it held 80 % in December, each week tried with the factors of the other two. Wells with a whole day keep their band, and no median moves.
+- To deploy: pull; `jobs restart forecast`; `jobs restart api`. No migration, no web build.
+
 ## 2026-12-23: The groundwater forecast starts from the first hours of yesterday, and says from which day, D-180 (code)
 
 - Half of the wells have only the first five or six hours of yesterday when the forecast is made. It now starts from their mean, not from the day before: a fifth less error on 101 wells in December. The run marks it (`part_of_step`).

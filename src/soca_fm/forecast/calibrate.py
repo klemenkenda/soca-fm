@@ -14,7 +14,7 @@ The median is never moved: the error scores of a model do not change, only its b
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 import numpy as np
@@ -49,11 +49,16 @@ def factors(cells: pd.DataFrame, target: float = TARGET) -> dict[str, dict[int, 
     return out
 
 
-def widen(fc: QuantileForecast, by: Mapping[int, float], step: pd.Timedelta) -> QuantileForecast:
-    """Every quantile moved from the median by the factor of its lead bucket (1 where none is given)."""
+def widen(
+    fc: QuantileForecast, by: Mapping[int, float], step: pd.Timedelta, only: Collection[int] | None = None
+) -> QuantileForecast:
+    """Every quantile moved from the median by the factor of its lead bucket (1 where none is given); ``only``: of
+    these series."""
     if not by or 0.5 not in fc.quantiles:
         return fc
     lead_h = np.ceil(np.arange(1, len(fc.index) + 1) * (step / pd.Timedelta("1h")) - 1e-9)
     k = np.array([by.get(int(b), 1.0) for b in lead_bucket(lead_h)])[None, :, None]
+    if only is not None:
+        k = np.where(np.isin(fc.series_ids, list(only))[:, None, None], k, 1.0)
     middle = fc.values[:, :, [fc.quantiles.index(0.5)]]
     return dataclasses.replace(fc, values=middle + k * (fc.values - middle))

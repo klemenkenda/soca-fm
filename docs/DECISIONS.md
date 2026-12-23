@@ -2847,14 +2847,23 @@ With the 25 days of record that a live forecast has it is 18 %. Three weeks of o
 - **Marked, and never a whole day.** The run keeps from how many readings it started (`part_of_step`). The day does not count towards the 25 whole days a forecast needs. Scores and fits read the measurements themselves and still ask for 18 readings. Every run reads the days anew, so the next one has the whole day if it is out by then; a stored forecast is not changed.
 - **The page says it**: from which day a daily forecast starts, when that is not the whole of yesterday; and for a series that the newest run left out, why, with its last measurement. No date is given from which there will be a forecast, since it depends on the well going on reporting.
 
-**The band is too narrow, and is left alone for now.** Share of measured values within the 80 % band:
+**The band.** It was set for a start from a whole day, and holds there. Share of measured values within the 80 % band:
 
 | | all wells | late wells |
 |---|---|---|
 | as it was | 61 % | 55 % |
-| **from the first hours** | 72 % | 68 % |
+| from the first hours | 72 % | 68 % |
 | if all of yesterday were known | 82 % | 79 % |
 
-It was set for a start from a whole day, and holds there. A factor for the wells that start from a part of a day (1.2 to 1.5, from the first two weeks) brought the late wells from 60 to 72 % in the third week, so it helps and is not enough. A factor today holds for a model and not for some of its series. Open.
+So the wells that start from a part of a day, and only those, have it widened (`calibration_part`): by 1.52 for today and by 1.33 for the six days after. The medians and the wells with a whole day are not touched. Each week was tried with the factors of the other two, late wells only:
 
-**To be looked at again in February 2027**, with a longer record, with the trial of D-173: the gain, the band, and 85040.
+| Week left out | factors of the other two | within the band before | after |
+|---|---|---|---|
+| 3 to 9 December | 1.52 / 1.33 | 68 % | 80 % |
+| 10 to 16 December | 1.59 / 1.37 | 70 % | 83 % |
+| 17 to 22 December | 1.46 / 1.30 | 60 % | 74 % |
+| together | | 68 % | 80 % |
+
+One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82 % on each day. The last week, with more movement and fewer cases, stays below 80 %. It is an average over the wells: before the factors a quarter of the late wells held less than 46 %, a quarter more than 87 %.
+
+**To be looked at again in February 2027**, with a longer record, with the trial of D-173: the gain, the factors of the band, which are then set anew, and 85040.
