@@ -620,6 +620,54 @@ def test_what_does_not_fit_is_said_and_the_rest_can_be_had(world, monkeypatch):
         assert parts > 1 or tool == "sources"
 
 
+def test_a_value_that_is_a_limit_says_so(world):
+    """Remarks (D-199): in every part of a cut answer only those of its own rows, and at the newest value."""
+    client, _, _, connect, *_, tokens = world
+    token = tokens["root"]
+    at = lambda minute: f"2026-01-{1 + minute // 1440:02}T{minute // 60 % 24:02}:{minute % 60:02}:00Z"  # noqa: E731
+    flags = {10: 6, 20: 9, 999: 8, 2100: 6, 2879: 6}  # of series 7, by the minute; none from 1000 to 1999
+    with connect() as conn:  # before the first question: an answer is kept for a while
+        for minute, flag in flags.items():
+            conn.execute("UPDATE obs SET flag = %s WHERE series_id = 7 AND ts = %s", [flag, at(minute)])
+        conn.execute("UPDATE series_latest SET flag = 6 WHERE series_id IN (7, 13)")
+        conn.execute("UPDATE series_latest SET flag = 9 WHERE series_id IN (1, 14)")
+
+    short = {"start": DAY1, "end": "2026-01-01T00:30:00Z", "resolution": "raw"}
+    limited, plain = ok(client, token, "values", series_ids=[7, 8], **short)["series"]
+    assert limited["remarks"] == {"below_detection": [at(10)]} and "remarks" not in plain  # and 9 has no word
+    assert [at(10), 10] in limited["rows"] and [at(20), 20] in limited["rows"]
+
+    asked = {"series_ids": [7], "start": DAY1, "end": DAY3, "resolution": "raw"}
+    told, silent, parts = [], 0, 0
+    while asked:
+        body = ok(client, token, "values", **asked)
+        (series,) = body["series"]
+        remarks = series.get("remarks", {})
+        assert all(remarks.values()) and remarks != {} or "remarks" not in series  # no word without a time
+        times = {r[0] for r in series["rows"]}
+        assert all(t in times for of in remarks.values() for t in of)
+        told += [(t, word) for word, of in remarks.items() for t in of]
+        silent += not remarks
+        parts += 1
+        assert parts < 10
+        asked = body.get("next")
+    assert parts == 3 and silent == 1
+    words = {6: "below_detection", 8: "above_range"}
+    assert sorted(told) == [(at(m), words[f]) for m, f in flags.items() if f in words]
+
+    for resolution in ("1h", "1d"):  # a mean has them mixed in
+        body = ok(client, token, "values", series_ids=[7], start=DAY1, end=DAY3, resolution=resolution)
+        assert body["series"][0]["rows"] and "remarks" not in body["series"][0]
+
+    newest = {s["series_id"]: s["latest"] for s in ok(client, token, "place", entity_id=1)["series"]}
+    assert newest[7]["remark"] == newest[13]["remark"] == "below_detection" and newest[7]["value"] == 2879
+    assert "remark" not in newest[1] and newest[1]["value"] is not None
+    everywhere = {i["series_id"]: i for i in ok(client, token, "latest", quantity="pm10")["items"]}
+    assert {i: v["remark"] for i, v in everywhere.items() if "remark" in v} == {
+        13: "below_detection"
+    } and 14 in everywhere
+
+
 # ------------------------------------------------------------------ the official client
 def test_the_official_client_in_both_forms_of_the_protocol(world):
     client, *_, tokens = world
