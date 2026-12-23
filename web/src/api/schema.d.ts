@@ -760,6 +760,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Days of the past that the board can play
+         * @description Empty for whoever may not see the interventions of 112, of which such a day is made.
+         */
+        get: operations["demo_days_api_v1_demo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A day of the past to play
+         * @description Interventions by municipality and ten minutes, rain by half hours, and the rivers above a high-water level by the
+         *     mean of the day. Not live, and nothing in it is an alert: no alert is written and nobody is told.
+         */
+        get: operations["demo_day_api_v1_demo__code__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/download": {
         parameters: {
             query?: never;
@@ -2895,6 +2936,140 @@ export interface components {
              * @description One per day from `first` on; None where there is no value.
              */
             values: (number | null)[];
+        };
+        /** DemoDay */
+        DemoDay: {
+            /**
+             * Code
+             * @example flood-2023
+             */
+            code: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Interventions
+             * @description Of 112, all day, as far as the caller may see them.
+             */
+            interventions: number;
+        };
+        /** DemoDayDetail */
+        DemoDayDetail: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Code
+             * @example flood-2023
+             */
+            code: string;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Interventions
+             * @description Of 112, all day, as far as the caller may see them.
+             */
+            interventions: number;
+            /**
+             * Middle Day
+             * @description Interventions on the middle day of that year.
+             */
+            middle_day?: number | null;
+            /** Places */
+            places: components["schemas"]["DemoPlace"][];
+            /** Rain */
+            rain: components["schemas"]["DemoRain"][];
+            /**
+             * Rivers
+             * @description Worked out afterwards from daily means: the hour at which a level was passed is not known.
+             */
+            rivers: components["schemas"]["DemoRiver"][];
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * Step Min
+             * @description Minutes in a step of `places`.
+             */
+            step_min: number;
+        };
+        /** DemoDays */
+        DemoDays: {
+            /**
+             * Items
+             * @description Empty for a caller who may not see interventions.
+             */
+            items: components["schemas"]["DemoDay"][];
+        };
+        /** DemoPlace */
+        DemoPlace: {
+            /**
+             * Counts
+             * @description `[step, interventions]`, steps with none left out.
+             */
+            counts: number[][];
+            /**
+             * Municipality Id
+             * @description Null: interventions without a municipality.
+             */
+            municipality_id?: number | null;
+            /** Name */
+            name?: string | null;
+        };
+        /** DemoRain */
+        DemoRain: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /**
+             * Mm
+             * @description The 48 half hours of the day; null where nothing was measured.
+             */
+            mm: (number | null)[];
+            /** Name */
+            name: string;
+        };
+        /** DemoRiver */
+        DemoRiver: {
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /**
+             * Level
+             * @description The highest high-water level that the mean of the day lies above, 1 to 3.
+             */
+            level: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Quantity */
+            quantity: string;
+            /** Threshold */
+            threshold: number;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Value
+             * @description The mean of the day.
+             */
+            value: number;
         };
         /** DensityCell */
         DensityCell: {
@@ -10763,6 +10938,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QueryData"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    demo_days_api_v1_demo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoDays"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    demo_day_api_v1_demo__code__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoDayDetail"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */

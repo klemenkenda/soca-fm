@@ -10,6 +10,13 @@ Times are local (CET) unless marked UTC.
 - The rules it shares with `sistat_refresh` moved into `ingest/updates.py`.
 - To deploy: pull; the supervisor starts the job by itself.
 
+## 2026-12-23: The situation board plays the floods of 4 August 2023 as a demonstration, D-165 (code)
+
+- A small button "Demo" at the top right of the board, for those who may see interventions. The day runs in two minutes: interventions by municipality, the rain at the stations, and at the end the rivers above a high-water level, worked out from daily means.
+- Marked as not live the whole time; back to the live board at once when something grave happens there, and by itself after one run or ten minutes.
+- The API: `GET /demo` and `GET /demo/{code}`. They only read; no alert is written and nobody is told.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
 ## 2026-12-23: Rain, snow and natural radiation: a dashboard to learn from and to try out, D-155 (code)
 
 - New: `/dashboards/radioactivity`, six parts: rain (first a guess, then the measured course), a what-if with rain, snow and still or windy nights, a winter under snow, still nights, the rain front of 17 September over all stations, and height.
