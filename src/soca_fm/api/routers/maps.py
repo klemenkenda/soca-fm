@@ -12,12 +12,13 @@ from fastapi import APIRouter, Path, Query, Request
 from starlette.responses import Response
 
 from soca_fm import fields
-from soca_fm.store.queries import events, registry, traffic
+from soca_fm.ingest import drinking_water
+from soca_fm.store.queries import events, registry, traffic, water
 from soca_fm.store.queries import fields as stations
 
 from .. import cache, models
 from ..access import Access
-from ..deps import Caller, Database, credits, get_db
+from ..deps import Caller, Database, Viewer, credits, get_db
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND
 
@@ -92,6 +93,45 @@ def map_sites(request: Request, db: Database, access: Caller) -> Response:
 
     def build() -> tuple[Any, list[int]]:
         return registry.map_sites(db.conn, access), []
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+
+
+WATER_SINCE, WATER_SAMPLED = 2024, 2025
+# the limit in force since then, by quantity; None: it has none
+WATER_LIMITS = {
+    "turbidity" if p == "turbidity" else f"water_{p}": limits[-1][1] if limits else None
+    for p, (_, _, _, limits) in drinking_water.MAIN.items()
+}
+
+
+@router.get(
+    "/map/water-areas",
+    response_model=models.MapWaterAreas,
+    summary="Supply areas of drinking water, with an approximate place",
+)
+def map_water_areas(request: Request, db: Database, access: Viewer) -> Response:
+    """For those who may see the samples of drinking water; everybody else gets 401 or 403. The samples are of the
+    past and do not say whether the water is safe today. The places are approximate (D-197)."""
+    source = water.source_id(db.conn)
+    if source is None or not access.may_see("restricted", source):
+        raise Problem(403, "This needs a grant for the samples of drinking water.")
+
+    def build() -> tuple[Any, set[int]]:
+        ids = {source, *registry.source_ids(db.conn, access, ["gurs_rpe"]).values()}  # whose settlements the points are
+        items = water.areas(
+            db.conn,
+            access,
+            limits=WATER_LIMITS,
+            sampled_since=dt.date(WATER_SAMPLED, 1, 1),
+            since=dt.date(WATER_SINCE, 1, 1),
+        )
+        return {
+            "since": WATER_SINCE,
+            "sampled_since": WATER_SAMPLED,
+            "items": items,
+            "attribution": credits(request, db, ids),
+        }, ids
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
 

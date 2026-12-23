@@ -3106,3 +3106,23 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **A job of the scheduler can have a fixed hour** (`Service.at`: "01:30", "Thu 03:10", "3 13:00"). A new one waits for it, where others start at once.
 
 **What it writes.** A mean takes about 160 bytes with its indexes, so a night writes 4 GB at most into the tables of the views, and about as much into the write-ahead log, which is not archived. Old rows are cleaned up by the database and their space is used again. The backup is a dump of the contents: rewritten means do not make it larger, only those that were missing do.
+
+## D-197: Supply areas of drinking water get an approximate place, and it says how it was found (2026-12-23)
+
+**Context.** The owner asked where the samples of drinking water are on the map, and wants approximate places where there are no outlines. By D-186 the areas have none. No open outlines were found: the ministry has a layer of areas of public waterworks within IJSVO (125 municipalities sent one, 81 in proper form, by the operational programme for 2022 to 2027), without a public download, and those are not the supply areas of the monitoring. Our copy of the cadastre of public infrastructure holds no water supply.
+
+**Decision.** `python -m soca_fm.infra water-places` writes the table `water_place`; `/map/water-areas` answers with it.
+
+- **The point is that of the settlement or municipality served**, never of a tap, an address, a spring, a well field or a plant. It is not put into `entity.geom`, which maps draw as the true position. Three decimals are given.
+- **By hand first** (`infra/water_places.csv`, by the number of the area, with the source and the day): the 100 largest areas, which have 82 % of the users, and 30 drawn at random. Where the source does not show it clearly, the area has no place, also when its name is that of a settlement.
+- **The others by their name**, only where it is the name of a single settlement, or of several that lie together in one municipality only. Not for names of a source, a plant or a system, and not for areas of 2,000 users or more that are not named after the seat of the municipality. These are marked as not checked.
+- **What stays without a place is listed**, not hidden and not guessed.
+- **Counts of days, never a percentage**, and the newest value with its day: the median area has 5 days with a sample for E. coli since 2024. One value a day is kept, the highest, so days are counted and not samples. For bacteria the store does not keep whether a value that is not exact was "<4" or ">100"; the answer says `not_exact`.
+- **Restricted**, for those with the grant for `drinking_water`; everybody else gets 401 or 403, not an empty list.
+- **The page must say** that the place is approximate, and that a sample is of the past and does not tell whether the water is safe today.
+
+**How well the names hold.** Of the 343 areas with the name of a single settlement 30 were drawn at random and looked up without knowing the match. For 19 the settlement could be decided: 18 were right, and for one a neighbouring village has more connections. 11 could not be decided. The municipality was right in all 23 that showed it. With so few the true share of errors may be anything up to about 1 in 4. Names that fit only in part were wrong in 3 of 7 and are not used: "BREST - 1" and "KLEČE/BREST - 1" are Ljubljana's, not of the village Brest.
+
+**Numbers on 23 December 2026**, of 793 areas sampled since 2025: 71 with the main settlement shown by a source, 8 at the middle of the settlements served, 28 with the municipality by a source, 293 at a settlement by name, 54 at a municipality by name, 339 without a place.
+
+**Consequences.** Several areas share a point, all of Ljubljana's among them. New areas get a place only when the command is run again. The monitoring's tables also have columns for the region and the supplier, which we drop; kept from the next new table on, they could settle many of the names that fit in several places.

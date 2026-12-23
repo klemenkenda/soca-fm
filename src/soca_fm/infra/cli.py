@@ -18,6 +18,7 @@
     python -m soca_fm.infra catchments                 the hydrographic areas of DRSV
     python -m soca_fm.infra reservoirs                 reservoirs and earth dams
     python -m soca_fm.infra lakes                      lakes, and the gauges on them
+    python -m soca_fm.infra water-places               an approximate place for the supply areas of drinking water
     python -m soca_fm.infra cerknica [--again]         Lake Cerknica and its area by the level (job, every 30 minutes)
     python -m soca_fm.infra wildfire                   fire risk of the forest near buildings and critical entities
     python -m soca_fm.infra eic                        plants and lines behind ENTSO-E's EIC codes
@@ -63,6 +64,7 @@ from . import (
     supply,
     units,
     utilities,
+    water_places,
     wildfire,
 )
 
@@ -104,6 +106,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("catchments", help="the hydrographic areas of DRSV, four levels")
     sub.add_parser("reservoirs", help="reservoirs and earth dams of the state water cadastre")
     sub.add_parser("lakes", help="lakes of the state water cadastre, and the gauges on them")
+    sub.add_parser("water-places", help="an approximate place for each supply area of drinking water")
     p = sub.add_parser("cerknica", help="Lake Cerknica and its area, calculated from the level")
     p.add_argument("--again", action="store_true", help="the whole history (a new curve, or ARSO's archive has grown)")
     sub.add_parser("wildfire", help="the fire risk of the forest near every building and critical entity")
@@ -205,6 +208,10 @@ def main(argv: list[str] | None = None) -> int:
             done = lakes.run(conn, get_settings().data_dir)
             log.info("[lakes] %s", done)
             print(json.dumps(done))
+        elif a.cmd == "water-places":
+            done = water_places.run(conn)
+            log.info("[water-places] %s", done)
+            print(json.dumps(done))
         elif a.cmd == "cerknica":
             done = cerknica.run(conn, a.again)
             log.info("[cerknica] %s", done)
@@ -274,6 +281,7 @@ def main(argv: list[str] | None = None) -> int:
                         "catchments": catchments.check(conn),
                         "reservoirs": reservoirs.check(conn),
                         "lakes": lakes.check(conn),
+                        "water_places": water_places.check(conn),
                         "wildfire": wildfire.check(conn),
                         "eic": eic.check(conn),
                         "exposure": exposure.check(conn),
