@@ -8,7 +8,7 @@ import { useDashboard, useDashboards, type DashboardSpec } from '../api/queries'
 import { Answer } from '../components/states';
 import css from '../dashboard/gallery.module.css';
 import { Miniature, SCREEN } from '../dashboard/Miniature';
-import { BoardPicture } from './Board';
+import { LiveBoard } from './Board';
 import page from './page.module.css';
 import { SituationPage } from './SituationPage';
 
@@ -45,7 +45,7 @@ export function DashboardsPage() {
                     {group === 'situation' && (
                       <>
                         <Card to="/board" title={t('nav.board')} about={t('dashboard.boardAbout')}>
-                          <BoardPicture />
+                          <LiveBoard />
                         </Card>
                         <Card to="/situation" title={t('live.title')} about={t('dashboard.situationAbout')}>
                           <div className={css.page}>

@@ -11,6 +11,47 @@ Times are local (CET) unless marked UTC.
 - The budget of the first load now counts the larger of the two languages and fails if both are loaded at once. There is no silent English for a missing Slovenian text any more: a test compares the two files.
 - To deploy: pull, web build. No restart, no migration.
 
+## 2026-12-23: Rivers on the maps of the country are drawn to where they end (code)
+
+- The situation board, its demonstration and the overview draw watercourses over 40 km. The Poljanska Sora stopped at Škofja Loka, as the Sora itself is a watercourse of 10 km. Now every river drawn is followed downstream to the next one drawn: added are the Sora, and the last 2 km of the Ledava to the Mura, which the register calls Krka.
+- The other 19 already end in a river that is drawn, at the border, or, the Reka, in Škocjan. None has a gap along its way. The limit of 40 km stays: the Selška Sora (33.9 km) is not drawn.
+- To deploy: pull, `jobs restart api`. No migration, no web build. A browser may keep the old lines for up to 6 hours, and a page that stays open until it is loaded again.
+
+## 2026-12-23: The situation board colours the municipalities by interventions per inhabitant, D-170 (code)
+
+- The interventions of 112 in the last 24 hours per 1,000 inhabitants, from three on, in four fixed steps. A quiet day stays without colour. A click on a municipality gives its numbers.
+- The board now reads all events of the last 24 hours; before, at most the newest 1,000.
+- The API: `GET /map/base` gives the inhabitants of every municipality.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
+## 2026-12-23: The demonstration is the real situation board, fed with 4 August 2023, D-165 (code)
+
+- The day plays on the board itself, with its own marks, colours and rules; only the data and the clock are those of that day. The gauges are in alarm by the mean of the day, and say so. Four warnings that our model would have given are marked as the model's.
+- The live board gains from it: in a great flood warnings lie over the events, an alarm keeps its name, and names no longer lie on each other.
+- The API: `GET /demo/days` and `GET /demo/days/{day}` replace `GET /demo` and `GET /demo/{code}`.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
+## 2026-12-23: Slovenia now counts the events of the day again (code)
+
+- The page asked for 2,000 events at once and the API gives 1,000, so the numbers of the day, the marks on the map and part of the week were missing. It now asks page by page, up to 6,000, and says so when there were more.
+- The made-up API of the web tests refuses what the real one refuses, by the limits in `docs/openapi.json`; the browser tests check every request.
+- To deploy: pull, web build. No migration, no restart.
+
+## 2026-12-23: Slovenia now: a short column, and only what matters to everybody (code)
+
+- The column beside the map is as tall as the map's card and never taller; what does not fit is scrolled inside it. It has fewer rows (now 3, coming 2, over 1; 4 warnings, 2 expected ones), an event takes two lines and is whole after a click, and the sources of the whole page are named once, under it.
+- The page shows only important events, in its lists, the numbers of the day, the marks on its map and the week by hour: the kinds of the situation board, and official warnings, power cuts, dangerous weather on the road, passed thresholds, large outages of the grid and jams with a large effect. Technical help, help with the ill, false alarms, roadworks, obstacles, restrictions, weak earthquakes and lightning stay on the events dashboard, to which a line leads those who may open it. One list says so (`web/src/important.ts`), built on the board's.
+- Fog on the road is called fog where the road operator writes it, in every list of events; snow, ice, wind and water likewise. Smoke is never called fog.
+- To deploy: pull, web build. No migration, no restart.
+
+## 2026-12-23: Power cuts have a mark of their own on the map, D-167 (code)
+
+- On the map a crossed-out plug stands where power is off, in place of coloured squares: full for a cut of now, black and yellow when nobody planned it, an outline when it is announced. Those near each other are one mark with their number; a click says where, when, how long, who and why, the last as the reason given by the distributor. A broken ring: the place is known only by its settlement.
+- What goes on now and what begins within 24 hours is there without being asked for; the rest behind a box in the list of layers. The page Situation in detail lists the cuts of now.
+- Only for those with access to the source, as before: for the others nothing is asked for and nothing shown.
+- The situation board follows after the change of its demonstration.
+- To deploy: pull, web build. No migration, no restart.
+
 ## 2026-12-23: Patches of land in Slovenian, the lake first in the search, credits on a phone (code)
 
 - The 442 patches of land seen from space are described in the page's language ("Mešani gozd, Kras").

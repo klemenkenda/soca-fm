@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
 import i18n from '../../i18n';
+import { refusal } from '../../test/limits';
 import { EventPhases } from './EventPhases';
 
 const HOUR = 3_600_000;
@@ -18,6 +19,8 @@ const cut = (station: string, from: number, to: number, distributor = 'Elektro M
 function events(pages: Record<string, object[][]>) {
   const asked: URLSearchParams[] = [];
   vi.stubGlobal('fetch', async (request: Request) => {
+    const not = refusal(request.method, request.url);
+    if (not) throw new Error(not);
     const url = new URL(request.url);
     const q = url.searchParams;
     let body: object = { items: [], municipalities: [], attribution: [] };
@@ -63,7 +66,7 @@ test('many cuts of one distributor on a day are one line that opens, and the far
   const coming = part('Prihaja');
   expect(coming.getByText(/^3 načrtovani izklopi elektrike, Elektro Maribor, /)).toBeInTheDocument();
   expect(coming.getByText('TP B')).toBeInTheDocument();
-  expect(coming.getByText(/^3 načrtovani izklopi/)).toHaveTextContent(/\d\d:\d\d.*\d\d:\d\d/); // a fold says when, too
+  expect(coming.getByText(/^3 načrtovani izklopi/).closest('summary')).toHaveTextContent(/\d\d:\d\d.*\d\d:\d\d/); // a fold says when, too
   expect(coming.queryByText(/TP Drugje/)).not.toBeInTheDocument();
   await userEvent.click(coming.getByRole('button', { name: 'Pokaži več' }));
   expect(await coming.findByText(/TP Drugje/)).toBeInTheDocument();

@@ -1,12 +1,13 @@
-// The run of the demonstration (D-165): which minute of the day is shown after so many seconds, and what had been
-// counted by then. Pure, so that a test can hold it against the data.
+// The run of the demonstration (D-165): which minute of the day is shown after so many seconds, and the
+// day in the form in which the live board gets the present, so that the board draws both alike.
 import type { Schemas } from '../../../api/client';
+import type { Alert, EventItem } from '../../../api/queries';
 
-export type DemoDay = Schemas['DemoDayDetail'];
+export type DemoDay = Schemas['DemoDay'];
 
-/** The day takes two minutes; then the end, with what is known only when the day is over. */
+/** The day takes two minutes; its end stands for a while. */
 export const DAY_S = 120;
-export const END_S = 25;
+export const END_S = 8;
 /** Back to the live board after this, also when somebody has pressed Pause and left. */
 export const LIMIT_MS = 10 * 60_000;
 export const DAY_MIN = 24 * 60;
@@ -34,92 +35,48 @@ export function secondAt(minute: number): number {
   return (DAY_S * (before + (SHARES[h]! * (m - h * 60)) / 60)) / WHOLE;
 }
 
-export interface Counted {
-  /** by step: interventions of all municipalities until its end */
-  total: number[];
-  /** municipality -> the same */
-  of: Map<number, number[]>;
+const MINUTE = 60_000;
+
+/** The events as `/events` would have given them, the newest first. */
+export function eventsOf(day: DemoDay): EventItem[] {
+  const start = Date.parse(day.start);
+  const e = day.events;
+  return e.minute
+    .map((minute, i): EventItem => {
+      const at = new Date(start + minute * MINUTE).toISOString();
+      return {
+        event_id: i + 1, type: day.types[e.type[i]!]!, source: '', ext_id: '', t_start: at, t_end: null, lon: e.lon[i], lat: e.lat[i],
+        geom_quality: 'unknown', entity_id: e.entity_id[i], severity: null, magnitude: e.magnitude[i], attrs: {}, first_seen: at, last_seen: at,
+      };
+    })
+    .reverse();
 }
 
-export function counted(day: Pick<DemoDay, 'places' | 'step_min'>): Counted {
-  const steps = DAY_MIN / day.step_min;
-  const total = Array<number>(steps).fill(0);
-  const of = new Map<number, number[]>();
-  for (const p of day.places) {
-    const own = Array<number>(steps).fill(0);
-    for (const [step, n] of p.counts as [number, number][]) {
-      own[step]! += n;
-      total[step]! += n;
-    }
-    for (let i = 1; i < steps; i++) own[i]! += own[i - 1]!;
-    if (p.municipality_id != null) of.set(p.municipality_id, own);
-  }
-  for (let i = 1; i < steps; i++) total[i]! += total[i - 1]!;
-  return { total, of };
-}
-
-/** Interventions until this minute; within a step they are taken as spread evenly, so that the number runs. */
-export function totalAt(total: number[], minute: number, stepMin: number): number {
-  const at = minute / stepMin;
-  const i = Math.min(total.length, Math.floor(at));
-  const done = i > 0 ? total[i - 1]! : 0;
-  return i >= total.length ? done : Math.floor(done + (at - i) * (total[i]! - done));
-}
-
-/** How strongly a municipality is coloured. */
-export const CLASSES = [1, 5, 20, 60, 150];
-export const classOf = (n: number) => CLASSES.filter((least) => n >= least).length;
-
-/** Fewer than this are told by the colour alone. */
-export const NUMBERED = CLASSES[1]!;
-
-export interface Label {
-  id: number;
-  name: string;
-  x: number;
-  y: number;
-  named: boolean;
-}
-
-/** Where the numbers stand, given by the whole day, so that they do not move while it runs: the most first, those with
- *  the most with their name; one without room is left out (its colour stays). */
-export function labels(places: { id: number; name: string; n: number; x: number; y: number }[], names = 9): Label[] {
-  const taken: [number, number, number, number][] = [];
-  const out: Label[] = [];
-  for (const p of [...places].sort((a, b) => b.n - a.n)) {
-    if (p.n < CLASSES[2]!) break;
-    for (const named of out.length < names ? [true, false] : [false]) {
-      const w = (named ? Math.max(p.name.length * 6.4, 30) : String(p.n).length * 8) / 2 + 3;
-      const h = named ? 15 : 8;
-      if (taken.some((b) => p.x - w < b[2] && b[0] < p.x + w && p.y - h < b[3] && b[1] < p.y + h)) continue;
-      taken.push([p.x - w, p.y - h, p.x + w, p.y + h]);
-      out.push({ id: p.id, name: p.name, x: p.x, y: p.y, named });
-      break;
-    }
-  }
-  return out;
-}
-
-/** The names of the first few beside the gauges `[x, y, letters of its name]`: moved a little up or down where one stands
- *  in the way, left out where there is no room. */
-export function between<T extends { name: string; n: number; x: number; y: number }>(
-  towns: T[],
-  gauges: number[][],
-  first = 4,
-): T[] {
-  const taken = gauges.map(([x, y, letters]) => {
-    const w = Math.max(9, letters! * 3.6);
-    return [x! - w, y! - (letters ? 18 : 9), x! + w, y! + (letters ? 18 : 9)];
+/** Those of the 24 hours before `now`, as the board asks for them. */
+export function lastDay(events: EventItem[], now: number): EventItem[] {
+  return events.filter((e) => {
+    const at = Date.parse(e.t_start);
+    return at <= now && at > now - DAY_MIN * MINUTE;
   });
-  const out: T[] = [];
-  for (const p of [...towns].sort((a, b) => b.n - a.n).slice(0, first)) {
-    const w = (p.name.length + String(p.n).length + 1) * 3.6;
-    const by = [0, -12, 12, -22, 22, -32, 32].find(
-      (d) => !taken.some((b) => p.x - w < b[2]! && b[0]! < p.x + w && p.y + d - 8 < b[3]! && b[1]! < p.y + d + 8),
-    );
-    if (by === undefined) continue;
-    taken.push([p.x - w, p.y + by - 8, p.x + w, p.y + by + 8]);
-    out.push({ ...p, y: p.y + by });
-  }
-  return out;
+}
+
+/** What our model would have warned of by `minute`, as `/forecasts/warnings` gives it. */
+export function expectedOf(day: DemoDay, minute: number): Alert[] {
+  return day.expected.flatMap((e, i) =>
+    e.minute > minute ? [] : [{
+      alert_id: 1000 + i, class: 'hazard', level: 'warning', state: 'open', kind: 'forecast_exceedance', rule: 'river_expected', label: '', title: e.place,
+      subject: `entity:${e.entity_id}`, entity_id: e.entity_id, place: e.place, lon: e.lon, lat: e.lat, quantity: e.quantity, unit: e.unit,
+      opened_at: day.start, threshold: e.threshold, evidence: {},
+      expected: { from: `${e.expected_day}T12:00:00Z`, peak: e.median, peak_ts: `${e.expected_day}T12:00:00Z`, probability: e.probability, issued: day.start, model: 'river_mix', group: 'rivers' },
+    }],
+  );
+}
+
+/** The gauges above a level, as `/alerts` gives an alert. They stand all day: the hour is not known. */
+export function alertsOf(day: DemoDay): Alert[] {
+  return day.gauges.map((g, i) => ({
+    alert_id: i + 1, class: 'hazard', level: g.level, state: 'open', kind: 'threshold', rule: `high_water_${g.passed}`, label: '', title: g.place,
+    subject: `entity:${g.entity_id}`, entity_id: g.entity_id, place: g.place, lon: g.lon, lat: g.lat, quantity: g.quantity, unit: g.unit,
+    opened_at: day.start, last_value: g.value, threshold: g.threshold, evidence: {},
+  }));
 }

@@ -39,7 +39,10 @@ test('a name takes the side that is free; a risk gives way to what is live, a wa
   expect(side('c')).toBeUndefined();
   expect(side('d')).toBe('left'); // the edge of the map
   const crowd = Array.from({ length: 30 }, (_, i) => mark(`x${i}`, 500 + (i % 6) * 26, 300 + Math.floor(i / 6) * 26, 'alert'));
-  expect(place(crowd, 1000, 650)).toHaveLength(30);
+  const many = place([{ ...crowd[14]!, must: true }, ...crowd.filter((_, i) => i !== 14)], 1000, 650);
+  expect(many).toHaveLength(30); // in a great flood every warning keeps its mark, but not every one its name
+  expect(many[0]!.side).not.toBeNull(); // an alarm does
+  expect(many.filter((m) => m.side).length).toBeLessThan(30);
 });
 
 test('a place in an area, and the middle of the area', () => {

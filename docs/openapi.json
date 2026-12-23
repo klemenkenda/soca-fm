@@ -2135,35 +2135,6 @@
       "DemoDay": {
         "additionalProperties": false,
         "properties": {
-          "code": {
-            "examples": [
-              "flood-2023"
-            ],
-            "title": "Code",
-            "type": "string"
-          },
-          "day": {
-            "format": "date",
-            "title": "Day",
-            "type": "string"
-          },
-          "interventions": {
-            "description": "Of 112, all day, as far as the caller may see them.",
-            "title": "Interventions",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "code",
-          "day",
-          "interventions"
-        ],
-        "title": "DemoDay",
-        "type": "object"
-      },
-      "DemoDayDetail": {
-        "additionalProperties": false,
-        "properties": {
           "attribution": {
             "default": [],
             "items": {
@@ -2171,13 +2142,6 @@
             },
             "title": "Attribution",
             "type": "array"
-          },
-          "code": {
-            "examples": [
-              "flood-2023"
-            ],
-            "title": "Code",
-            "type": "string"
           },
           "day": {
             "format": "date",
@@ -2189,43 +2153,22 @@
             "title": "End",
             "type": "string"
           },
-          "interventions": {
-            "description": "Of 112, all day, as far as the caller may see them.",
-            "title": "Interventions",
-            "type": "integer"
+          "events": {
+            "$ref": "#/components/schemas/DemoEvents"
           },
-          "middle_day": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Interventions on the middle day of that year.",
-            "title": "Middle Day"
-          },
-          "places": {
+          "expected": {
             "items": {
-              "$ref": "#/components/schemas/DemoPlace"
+              "$ref": "#/components/schemas/DemoExpected"
             },
-            "title": "Places",
+            "title": "Expected",
             "type": "array"
           },
-          "rain": {
-            "items": {
-              "$ref": "#/components/schemas/DemoRain"
-            },
-            "title": "Rain",
-            "type": "array"
-          },
-          "rivers": {
+          "gauges": {
             "description": "Worked out afterwards from daily means: the hour at which a level was passed is not known.",
             "items": {
-              "$ref": "#/components/schemas/DemoRiver"
+              "$ref": "#/components/schemas/DemoGauge"
             },
-            "title": "Rivers",
+            "title": "Gauges",
             "type": "array"
           },
           "start": {
@@ -2233,24 +2176,24 @@
             "title": "Start",
             "type": "string"
           },
-          "step_min": {
-            "description": "Minutes in a step of `places`.",
-            "title": "Step Min",
-            "type": "integer"
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Types",
+            "type": "array"
           }
         },
         "required": [
-          "code",
           "day",
-          "interventions",
           "start",
           "end",
-          "step_min",
-          "places",
-          "rain",
-          "rivers"
+          "types",
+          "events",
+          "gauges",
+          "expected"
         ],
-        "title": "DemoDayDetail",
+        "title": "DemoDay",
         "type": "object"
       },
       "DemoDays": {
@@ -2259,7 +2202,8 @@
           "items": {
             "description": "Empty for a caller who may not see interventions.",
             "items": {
-              "$ref": "#/components/schemas/DemoDay"
+              "format": "date",
+              "type": "string"
             },
             "title": "Items",
             "type": "array"
@@ -2271,63 +2215,26 @@
         "title": "DemoDays",
         "type": "object"
       },
-      "DemoPlace": {
+      "DemoEvents": {
         "additionalProperties": false,
+        "description": "The events by column, in the order in which they began.",
         "properties": {
-          "counts": {
-            "description": "`[step, interventions]`, steps with none left out.",
+          "entity_id": {
+            "description": "Of an intervention the municipality.",
             "items": {
-              "items": {
-                "type": "integer"
-              },
-              "type": "array"
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
-            "title": "Counts",
+            "title": "Entity Id",
             "type": "array"
           },
-          "municipality_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Null: interventions without a municipality.",
-            "title": "Municipality Id"
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Name"
-          }
-        },
-        "required": [
-          "counts"
-        ],
-        "title": "DemoPlace",
-        "type": "object"
-      },
-      "DemoRain": {
-        "additionalProperties": false,
-        "properties": {
           "lat": {
-            "title": "Lat",
-            "type": "number"
-          },
-          "lon": {
-            "title": "Lon",
-            "type": "number"
-          },
-          "mm": {
-            "description": "The 48 half hours of the day; null where nothing was measured.",
             "items": {
               "anyOf": [
                 {
@@ -2338,24 +2245,147 @@
                 }
               ]
             },
-            "title": "Mm",
+            "title": "Lat",
             "type": "array"
           },
-          "name": {
-            "title": "Name",
-            "type": "string"
+          "lon": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Lon",
+            "type": "array"
+          },
+          "magnitude": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Magnitude",
+            "type": "array"
+          },
+          "minute": {
+            "description": "Minutes from the start of the day; negative: the day before.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Minute",
+            "type": "array"
+          },
+          "type": {
+            "description": "Place of the type in `types`.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Type",
+            "type": "array"
           }
         },
         "required": [
-          "name",
+          "type",
+          "minute",
+          "entity_id",
           "lon",
           "lat",
-          "mm"
+          "magnitude"
         ],
-        "title": "DemoRain",
+        "title": "DemoEvents",
         "type": "object"
       },
-      "DemoRiver": {
+      "DemoExpected": {
+        "additionalProperties": false,
+        "description": "What our model would have warned of: a replay made afterwards (D-104). Neither the model nor this system ran then.",
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "expected_day": {
+            "description": "The first day whose mean was expected above the threshold.",
+            "format": "date",
+            "title": "Expected Day",
+            "type": "string"
+          },
+          "issued": {
+            "format": "date",
+            "title": "Issued",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "median": {
+            "description": "The median forecast of the mean of that day.",
+            "title": "Median",
+            "type": "number"
+          },
+          "minute": {
+            "description": "Minutes from the start of the day at which the forecast could have been known.",
+            "title": "Minute",
+            "type": "integer"
+          },
+          "place": {
+            "title": "Place",
+            "type": "string"
+          },
+          "probability": {
+            "title": "Probability",
+            "type": "number"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "entity_id",
+          "place",
+          "lon",
+          "lat",
+          "quantity",
+          "minute",
+          "issued",
+          "expected_day",
+          "probability",
+          "median",
+          "threshold"
+        ],
+        "title": "DemoExpected",
+        "type": "object"
+      },
+      "DemoGauge": {
         "additionalProperties": false,
         "properties": {
           "entity_id": {
@@ -2367,16 +2397,25 @@
             "type": "number"
           },
           "level": {
-            "description": "The highest high-water level that the mean of the day lies above, 1 to 3.",
+            "description": "As the rules of the live alerts have it.",
+            "enum": [
+              "warning",
+              "alarm"
+            ],
             "title": "Level",
-            "type": "integer"
+            "type": "string"
           },
           "lon": {
             "title": "Lon",
             "type": "number"
           },
-          "name": {
-            "title": "Name",
+          "passed": {
+            "description": "The highest high-water level that the mean of the day lies above, 1 to 3.",
+            "title": "Passed",
+            "type": "integer"
+          },
+          "place": {
+            "title": "Place",
             "type": "string"
           },
           "quantity": {
@@ -2406,15 +2445,16 @@
         },
         "required": [
           "entity_id",
-          "name",
+          "place",
           "lon",
           "lat",
           "quantity",
           "value",
+          "passed",
           "level",
           "threshold"
         ],
-        "title": "DemoRiver",
+        "title": "DemoGauge",
         "type": "object"
       },
       "DensityCell": {
@@ -7804,13 +7844,13 @@
           },
           "municipalities": {
             "items": {
-              "$ref": "#/components/schemas/MapShape"
+              "$ref": "#/components/schemas/MapMunicipality"
             },
             "title": "Municipalities",
             "type": "array"
           },
           "rivers": {
-            "description": "Watercourses longer than 40 km.",
+            "description": "Watercourses longer than 40 km, and those that take their water on.",
             "items": {
               "$ref": "#/components/schemas/MapShape"
             },
@@ -8038,6 +8078,44 @@
           "n"
         ],
         "title": "MapGroup",
+        "type": "object"
+      },
+      "MapMunicipality": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "description": "GeoJSON geometry, simplified.",
+            "title": "Geometry",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "residents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inhabitants, estimated from the 1 km grid of the Census 2021. null: not known.",
+            "title": "Residents"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "geometry"
+        ],
+        "title": "MapMunicipality",
         "type": "object"
       },
       "MapNetwork": {
@@ -19002,10 +19080,10 @@
         ]
       }
     },
-    "/api/v1/demo": {
+    "/api/v1/demo/days": {
       "get": {
         "description": "Empty for whoever may not see the interventions of 112, of which such a day is made.",
-        "operationId": "demo_days_api_v1_demo_get",
+        "operationId": "demo_days_api_v1_demo_days_get",
         "responses": {
           "200": {
             "content": {
@@ -19054,17 +19132,18 @@
         ]
       }
     },
-    "/api/v1/demo/{code}": {
+    "/api/v1/demo/days/{day}": {
       "get": {
-        "description": "Interventions by municipality and ten minutes, rain by half hours, and the rivers above a high-water level by the\nmean of the day. Not live, and nothing in it is an alert: no alert is written and nobody is told.",
-        "operationId": "demo_day_api_v1_demo__code__get",
+        "description": "The events that the board draws and the gauges above a high-water level by the mean of the day. Not live, and\nnothing in it is an alert: no alert is written and nobody is told.",
+        "operationId": "demo_day_api_v1_demo_days__day__get",
         "parameters": [
           {
             "in": "path",
-            "name": "code",
+            "name": "day",
             "required": true,
             "schema": {
-              "title": "Code",
+              "format": "date",
+              "title": "Day",
               "type": "string"
             }
           }
@@ -19074,7 +19153,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DemoDayDetail"
+                  "$ref": "#/components/schemas/DemoDay"
                 }
               }
             },
@@ -21939,7 +22018,7 @@
     },
     "/api/v1/map/base": {
       "get": {
-        "description": "Outlines for a map of Slovenia drawn without tiles: the country, the 212 municipalities and\nthe watercourses longer than 40 km, simplified to a few thousand points (about 300 m).",
+        "description": "Outlines for a map of Slovenia drawn without tiles: the country, the 212 municipalities and\nthe watercourses longer than 40 km with those they flow on through to the next of them,\nsimplified to a few thousand points (about 300 m).",
         "operationId": "map_base_api_v1_map_base_get",
         "responses": {
           "200": {
