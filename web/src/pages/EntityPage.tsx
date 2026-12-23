@@ -4,6 +4,7 @@ import { Fragment, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
+import { TabName } from '../components/TabName';
 import type { Schemas } from '../api/client';
 import { useEntity, useMe, useQuantities } from '../api/queries';
 import { hasRole } from '../auth';
@@ -120,6 +121,7 @@ export function EntityPage() {
           const board = data.attrs.water_today === true ? 'lake-cerknica' : data.series.map((series) => DASHBOARDS[series.source]).find(Boolean);
           return (
             <>
+              <TabName name={placeName(data.name, t)} />
               <h1>{placeName(data.name, t)}</h1>
               <OfficialWarnings at={data} />
               {board && (

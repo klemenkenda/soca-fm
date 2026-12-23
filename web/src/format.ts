@@ -102,8 +102,12 @@ export function formatSpan(seconds: number, lang: string): string {
   return [hours > 0 && say(hours, 'hour'), (rest > 0 || hours === 0) && say(rest, 'minute')].filter(Boolean).join(' ');
 }
 
+/** Units in braces that are not a plain count: without them a number says nothing. */
+const WRITTEN: Record<string, string> = { '{NTU}': 'NTU', '{CFU}/(100.mL)': 'CFU/100 mL' };
+
 /** Units as the registry writes them (UCUM in plain letters), as people write them. */
 export function formatUnit(unit: string | null | undefined): string {
+  if (unit && Object.hasOwn(WRITTEN, unit)) return WRITTEN[unit]!;
   if (!unit || unit === '1' || /^\{.*\}$/.test(unit)) return ''; // a ratio or a count has no unit to show
   return unit
     .replace(/\{[^}]*\}/g, '')

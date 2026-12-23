@@ -381,6 +381,16 @@ export function useMapGrid(on: boolean) {
   });
 }
 
+/** The supply areas of drinking water with their approximate places, asked for only when their layer is on. */
+export function useWaterAreas(on: boolean) {
+  return useQuery({
+    queryKey: ['map-water-areas'],
+    queryFn: () => unwrap(api.GET('/api/v1/map/water-areas')),
+    enabled: on,
+    staleTime: Infinity,
+  });
+}
+
 /** The newest value of a quantity at every place that measures it. */
 export function useLatest(quantity: string | undefined) {
   return useQuery({
