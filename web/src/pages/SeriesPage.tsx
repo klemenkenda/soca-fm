@@ -53,6 +53,7 @@ export function SeriesPage() {
                   <Value
                     label={t('series.latest')}
                     value={wrong ? null : data.latest?.value}
+                    remark={data.latest?.remark}
                     unit={formatUnit(data.unit)}
                     time={data.latest?.ts}
                     timeLabel={data.time_label}

@@ -892,6 +892,57 @@ def test_the_values_of_a_series_as_columns(client):
     assert client.get(f"{V1}/series/1/data", params={"resolution": "5m"}).status_code == 422
 
 
+def test_a_value_that_is_a_limit_says_so_and_an_old_remark_changes_nothing(client):
+    """D-199. While old values still have 9 ("other"), the answer is as it was: no word that nobody can vouch for."""
+    from soca_fm.store import db as store_db
+
+    params = {"start": DAY1, "end": DAY2, "resolution": "raw"}
+    address = f"{V1}/series/1/data"
+
+    def fresh():
+        return TestClient(create_app(listen=False))  # an answer is kept for a while
+
+    def flag(number, *hours):
+        with store_db.use(None) as conn:
+            for h in hours:
+                conn.execute(
+                    "UPDATE obs SET flag = %s WHERE series_id = 1 AND ts = %s::timestamptz + %s * interval '1 hour'",
+                    [number, DAY1, h],
+                )
+            conn.commit()
+
+    before = ok(fresh().get(address, params=params), models.SeriesData)
+    assert "remarks" not in before
+    flag(9, 1, 3, 7, 8)
+    assert ok(fresh().get(address, params=params), models.SeriesData) == before
+    flag(6, 1, 3)
+    flag(7, 7)
+    flag(8, 8)
+    remarks = {"below_detection": [1, 3], "fewer_than": [7], "above_range": [8]}
+    assert ok(fresh().get(address, params=params), models.SeriesData) == {**before, "remarks": remarks}
+    body = {"series": [1, 7], "start": DAY1, "end": "2026-01-01T09:00:00Z", "resolution": "raw"}
+    both = ok(fresh().post(f"{V1}/data/query", json=body), models.QueryData)["series"]
+    assert [s.get("remarks") for s in both] == [remarks, None]
+    assert "remarks" not in fresh().get(address, params={**params, "resolution": "1h"}).json()
+    lines = fresh().get(address, params={**params, "format": "csv"}).text.splitlines()
+    assert lines[:3] == ["ts,value,remark", "2026-01-01T00:00:00Z,1.0,", "2026-01-01T01:00:00Z,1.5,below_detection"]
+    assert lines[6] == "2026-01-01T05:00:00Z,,"  # hidden by its provider, without a word
+
+
+def test_the_latest_value_says_that_it_is_a_limit(client):
+    from soca_fm.store import db as store_db
+
+    def latest():
+        return ok(TestClient(create_app(listen=False)).get(f"{V1}/series/1"), models.SeriesDetail)["latest"]
+
+    before = latest()
+    for number, word in ((9, None), (7, "fewer_than")):
+        with store_db.use(None) as conn:
+            assert conn.execute("UPDATE series_latest SET flag = %s WHERE series_id = 1", [number]).rowcount == 1
+            conn.commit()
+        assert latest() == ({**before, "remark": word} if word else before)
+
+
 def test_more_than_a_million_values_are_refused(client, monkeypatch):
     from soca_fm.api.routers import data as data_router
 

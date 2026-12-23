@@ -1951,6 +1951,56 @@ test('a source kept as files by design does not look empty: its page and the cat
   await expect(page.getByRole('row', { name: /ICON-EU, made up/ }).getByRole('cell', { name: 'files', exact: true })).toBeVisible();
 });
 
+// made-up samples of a series; `remarks` as the API gives them, none while the store has only the old flag
+function samples(table: ReturnType<typeof answers>, page: Page, unit: string, value: number[], remarks?: Record<string, number[]>) {
+  const ts = value.map((_, i) => new Date(Date.UTC(2024, 1 + i * 2, 5 + ((i * 7) % 20), 11)).toISOString());
+  const word = Object.entries(remarks ?? {}).find(([, at]) => at.includes(value.length - 1))?.[0];
+  const one = table['GET /api/v1/series/2']!.body as object;
+  table['GET /api/v1/series/2'] = {
+    body: { ...one, place: 'Izmišljeni vodovod', quantity: null, variable: 'made up', unit, statistic: 'instant', period_s: null, first_ts: ts[0], last_ts: ts.at(-1), n_obs: ts.length,
+      latest: { ts: ts.at(-1), value: value.at(-1), ...(word && { remark: word }) } },
+  }; // prettier-ignore
+  table['GET /api/v1/series/2/rules'] = { body: { series_id: 2, items: [] } };
+  return page.route('**/api/v1/series/2/data?*', (route) =>
+    route.fulfill({ json: { series_id: 2, unit, start: ts[0], end: ts.at(-1), resolution: 'raw', ts, value, ...(remarks && { remarks }), attribution: [] } }),
+  );
+}
+
+test('a limit of detection is not drawn or told as if it were measured; without remarks the page is as before', async ({ page }) => {
+  const table = answers(READER);
+  await serveApi(page, table);
+  const value = [2, 2, 3.1, 2, 4.4, 5.2, 2, 2, 3.6, 2, 2, 2.8, 2, 2];
+  await samples(table, page, 'ug/L', value);
+  await page.goto('/series/2');
+  await page.getByRole('button', { name: 'All' }).click();
+  const main = page.locator('main');
+  await expect(main).toContainText('lowest 2 µg/L, highest 5.2 µg/L, last 2 µg/L');
+  await expect(main).not.toContainText('detection');
+
+  await samples(table, page, 'ug/L', value, { below_detection: [0, 1, 3, 6, 7, 9, 10, 12, 13] });
+  await page.reload();
+  await page.getByRole('button', { name: 'All' }).click();
+  await expect(main).toContainText('lowest measured 2.8 µg/L, highest measured 5.2 µg/L, last below detection (2 µg/L)');
+  await expect(main.getByRole('list', { name: 'Values that are not measured exactly' })).toContainText('Below detection (9)');
+  await expect(main.getByText('below detection (2 µg/L)', { exact: true })).toBeVisible(); // the latest value on top
+  const chart = page.locator('.uplot');
+  await expect(chart).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-lead.png` });
+
+  // bacteria, both words; and a series where nothing was measured has a picture too
+  await samples(table, page, '{CFU}/(100.mL)', [0, 0, 12, 4, 0, 100, 38, 0, 4, 0, 0, 100], { fewer_than: [3, 8], above_range: [5, 11] });
+  await page.reload();
+  await page.getByRole('button', { name: 'All' }).click();
+  await expect(main).toContainText('highest measured 38 CFU/100 mL, last more than 100 CFU/100 mL');
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-bacteria.png` });
+  await samples(table, page, 'ug/L', [2, 2, 2, 1, 1], { below_detection: [0, 1, 2, 3, 4] });
+  await page.reload();
+  await page.getByRole('button', { name: 'All' }).click();
+  await expect(main).toContainText('no value is measured exactly, last below detection (1 µg/L)');
+  await expect(chart).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-none.png` });
+});
+
 test('samples of drinking water: a layer for who may see it, off at first; a mark is approximate, several share one, the rest is in a list', async ({ page }) => {
   // names, places and numbers are made up
   const area = (entity_id: number, name: string, how: string | null, by_source: boolean, at: [number, number] | null, more: object = {}) => ({
@@ -1959,12 +2009,15 @@ test('samples of drinking water: a layer for who may see it, off at first; a mar
     counts: [
       { quantity: 'water_ecoli', days: 5, above: 0, last: { day: '2026-04-21', value: 0, unit: '{CFU}/(100.mL)', flag: null } },
       { quantity: 'water_lead', days: 3, above: 1, last: { day: '2025-03-02', value: 0.5, unit: 'ug/L', flag: 'below_detection' } },
-      { quantity: 'water_enterococci', days: 5, above: 1, last: { day: '2026-04-21', value: 10, unit: '{CFU}/(100.mL)', flag: 'not_exact' } },
+      { quantity: 'water_enterococci', days: 5, above: 1, last: { day: '2026-04-21', value: 10, unit: '{CFU}/(100.mL)', flag: 'a_new_remark' } },
       { quantity: 'turbidity', days: 5, above: null, last: { day: '2026-04-21', value: 0.2, unit: '{NTU}', flag: null } },
     ], ...more,
   }); // prettier-ignore
   const items = [
-    area(11, 'Prvi vodovod', 'source', true, [46.2, 14.2]), area(12, 'Drugi vodovod', 'name', false, [46.3, 15.1]),
+    area(11, 'Prvi vodovod', 'source', true, [46.2, 14.2], { counts: [
+      { quantity: 'water_ecoli', days: 5, above: 1, last: { day: '2026-04-21', value: 4, unit: '{CFU}/(100.mL)', flag: 'fewer_than' } },
+      { quantity: 'water_enterococci', days: 5, above: 1, last: { day: '2026-04-21', value: 100, unit: '{CFU}/(100.mL)', flag: 'above_range' } },
+    ] }), area(12, 'Drugi vodovod', 'name', false, [46.3, 15.1]),
     area(13, 'Mestni - 1', 'source', true, [46.05, 14.5]), area(14, 'Mestni - 2', 'municipality', true, [46.05, 14.5]), area(15, 'Mestni - 3', 'source', true, [46.05, 14.5]),
     area(16, 'Občinski', 'municipality', false, [45.8, 15.2]), area(17, 'Žaga brez kraja', null, false, null), area(18, 'Studenec', null, false, null, { counts: [] }),
   ];
@@ -1996,6 +2049,11 @@ test('samples of drinking water: a layer for who may see it, off at first; a mar
   await expect(page.locator('[data-water-place="46.05,14.5"]')).toHaveText('3');
   await expect(side).toContainText('it does not show a tap');
   await expect(side).toContainText('19 could be checked and 18 were right');
+
+  await page.locator('[data-water-place="46.2,14.2"]').click();
+  const first = page.getByRole('complementary', { name: 'The chosen object' });
+  await expect(first.getByRole('row', { name: /ecoli/i })).toHaveText(/fewer than 4 CFU\/100 mL21 Apr 20261 of 5/);
+  await expect(first.getByRole('row', { name: /enterococci/i })).toContainText('more than 100 CFU/100 mL');
 
   // one area: counts, how sure its place is, and that a sample is of the past
   await page.locator('[data-water-place="46.3,15.1"]').click();

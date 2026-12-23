@@ -32,8 +32,9 @@ def areas(
 ) -> list[dict[str, Any]]:
     """The areas sampled since a day, with their approximate place and, for each quantity of ``limits``, the days with
     a sample, those above the limit (None without a limit) and the newest value. A value below detection is never
-    above; "<4" bacteria are (D-186). Bacteria with "<4" or ">100" are "not_exact". Values from before
-    D-199 have 9 for every remark until ``store.loader flags`` has run: of bacteria "not_exact", else below detection."""
+    above; "<4" bacteria are (D-186). Bacteria with "<4" are "fewer_than", with ">100" "above_range". Values
+    from before D-199 have 9 for every remark until ``store.loader flags`` has run: of bacteria "not_exact", else below
+    detection."""
     query = f"""
         WITH own AS (
           SELECT s.series_id, s.entity_id, q.code AS quantity, q.unit, s.last_ts, (s.meta->'raw'->>'users')::int AS users
@@ -53,8 +54,8 @@ def areas(
                    'quantity', own.quantity, 'days', coalesce(c.days, 0),
                    'above', CASE WHEN l.value IS NOT NULL THEN coalesce(c.above, 0) END,
                    'last', jsonb_build_object('day', newest.day, 'value', newest.value, 'unit', own.unit,
-                     'flag', CASE WHEN newest.flag IN (7, 8) OR (newest.flag = 9 AND l.value = 0) THEN 'not_exact'
-                                  WHEN newest.flag IN (6, 9) THEN 'below_detection' END)
+                     'flag', CASE newest.flag WHEN 7 THEN 'fewer_than' WHEN 8 THEN 'above_range' WHEN 6 THEN 'below_detection'
+                                  WHEN 9 THEN CASE WHEN l.value = 0 THEN 'not_exact' ELSE 'below_detection' END END)
                  ) ORDER BY own.quantity) AS counts
             FROM own JOIN unnest(%(quantities)s::text[], %(limits)s::float8[]) AS l(quantity, value) USING (quantity)
             LEFT JOIN counted c USING (series_id)

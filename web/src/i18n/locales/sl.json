@@ -655,7 +655,20 @@
     "feed": "čas navaja vir",
     "fetch": "čas našega prevzema; vir ga ne navaja"
   },
+  "remark": {
+    "below_detection": "pod mejo zaznave ({{value}})",
+    "fewer_than": "manj kot {{value}}",
+    "above_range": "več kot {{value}}",
+    "not_exact": "{{value}}, ni natančno: lahko manj ali več"
+  },
   "chart": {
+    "limit": {
+      "below_detection": "Pod mejo zaznave ({{n}}): snovi je bilo manj, kot jo laboratorij lahko zazna. Trikotnik stoji pri tej najmanjši količini.",
+      "fewer_than": "Manj kot ({{n}}): nekaj jih je bilo, a manj od vrednosti, pri kateri stoji trikotnik.",
+      "above_range": "Več kot ({{n}}): bilo jih je več od vrednosti, pri kateri stoji trikotnik.",
+      "not_exact": "Ni natančno ({{n}}): lahko manj ali več od vrednosti, pri kateri stoji trikotnik."
+    },
+    "limits": "Vrednosti, ki niso natančno izmerjene",
     "leftOut": {
       "raw_one": "{{n}} vrednost zunaj možnega območja ni narisana; v datoteki je.",
       "raw_two": "{{n}} vrednosti zunaj možnega območja nista narisani; v datoteki sta.",
@@ -677,6 +690,8 @@
       "1y": "1 leto",
       "all": "Vse"
     },
+    "summaryMeasured": "Od {{from}} do {{to}}: najnižja izmerjena {{min}}, najvišja izmerjena {{max}}, zadnja {{last}}.",
+    "summaryNone": "Od {{from}} do {{to}}: nobena vrednost ni natančno izmerjena, zadnja {{last}}.",
     "summary": "Od {{from}} do {{to}}: najnižja {{min}}, najvišja {{max}}, zadnja {{last}}.",
     "resolution": {
       "1h": "Prikazana so urna povprečja s pasom od najnižje do najvišje vrednosti.",
@@ -976,10 +991,6 @@
     "above": "Dnevi nad mejo od {{year}}",
     "noLimit": "ni meje",
     "noDays": "ni vzorcev",
-    "flag": {
-      "below_detection": "pod mejo zaznave ({{value}})",
-      "not_exact": "{{value}}, ni natančno: lahko manj ali več"
-    },
     "detectionNote": "Pod mejo zaznave: snovi je bilo manj, kot jo laboratorij lahko zazna. V oklepaju je ta najmanjša količina.",
     "show": "Pokaži na zemljevidu",
     "elsewhere": "Pitna voda je na <1>zemljevidu objektov</1>."
@@ -2160,6 +2171,7 @@
     "download": "Prenesi"
   },
   "explore": {
+    "limits": "Nekatere vrednosti povedo le, da je bilo snovi ali bakterij manj ali več od neke meje. Povprečje in porazdelitev bi zato zavajala in ju ne kažemo.",
     "hint": "Izberite niz, da si ga ogledate pod seznamom.",
     "pick": "Oglej si ta niz spodaj",
     "page": "Odpri stran niza",

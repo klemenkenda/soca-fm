@@ -2396,7 +2396,8 @@ export interface paths {
          * The values of a series
          * @description Values between `start` and `end` as arrays of equal length. With a resolution of `1h` or `1d`
          *     each value is the mean of its bucket, beside the bucket's `min` and `max`. Values flagged as
-         *     invalid are null, and are left out of the buckets. At most a million values per answer.
+         *     invalid are null, and are left out of the buckets. Values as stored that are a limit and no measurement
+         *     are named in `remarks`; a mean has them mixed in. At most a million values per answer.
          */
         get: operations["series_data_api_v1_series__series_id__data_get"];
         put?: never;
@@ -4259,6 +4260,13 @@ export interface components {
              * @description With a resolution only.
              */
             min?: (number | null)[] | null;
+            /**
+             * Remarks
+             * @description Of values as stored: the positions in `value` that have a remark. The value is a limit, not a measurement. below_detection: less than `value`, the least the method can tell. fewer_than: counted, some were found, but fewer than `value`. above_range: more than `value`.
+             */
+            remarks?: {
+                [key: string]: number[];
+            } | null;
             /** Series Id */
             series_id: number;
             /**
@@ -6633,6 +6641,11 @@ export interface components {
             prev_ts?: string | null;
             /** Prev Value */
             prev_value?: number | null;
+            /**
+             * Remark
+             * @description The value is a limit, not a measurement. below_detection: less than `value`, the least the method can tell. fewer_than: counted, some were found, but fewer than `value`. above_range: more than `value`.
+             */
+            remark?: ("below_detection" | "fewer_than" | "above_range") | null;
             /**
              * Ts
              * Format: date-time
@@ -9464,6 +9477,13 @@ export interface components {
              */
             min?: (number | null)[] | null;
             /**
+             * Remarks
+             * @description Of values as stored: the positions in `value` that have a remark. The value is a limit, not a measurement. below_detection: less than `value`, the least the method can tell. fewer_than: counted, some were found, but fewer than `value`. above_range: more than `value`.
+             */
+            remarks?: {
+                [key: string]: number[];
+            } | null;
+            /**
              * Resolution
              * @description What was used: the values as stored, or buckets of an hour or a day.
              * @enum {string}
@@ -11066,9 +11086,9 @@ export interface components {
             day: string;
             /**
              * Flag
-             * @description below_detection: `value` is the limit of detection, nothing was measured. not_exact: of bacteria, fewer or more than `value`; which of the two is not kept.
+             * @description The value is a limit, not a measurement. below_detection: less than `value`, the least the method can tell. fewer_than: counted, some were found, but fewer than `value`. above_range: more than `value`. not_exact: of bacteria, fewer or more than `value`; which of the two is not known.
              */
-            flag?: ("below_detection" | "not_exact") | null;
+            flag?: ("below_detection" | "fewer_than" | "above_range") | "not_exact" | null;
             /** Unit */
             unit: string;
             /** Value */
@@ -18216,7 +18236,7 @@ export interface operations {
                 max_points?: number;
                 /** @description `auto`: the finest that stays under `max_points`; `raw`: as stored. */
                 resolution?: "auto" | "raw" | "1h" | "1d";
-                /** @description `csv`: lines of `ts,value`. */
+                /** @description `csv`: lines of `ts,value`, and `remark` where a value has one. */
                 format?: string;
             };
             header?: never;

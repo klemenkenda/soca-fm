@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import Field
 
 from .common import Credit, Model
+from .data import REMARK, Remark
 
 AccessClass = Literal["public", "restricted", "internal"]
 
@@ -201,10 +202,9 @@ class WaterValue(Model):
     day: dt.date
     value: float
     unit: str
-    flag: Literal["below_detection", "not_exact"] | None = Field(
+    flag: Remark | Literal["not_exact"] | None = Field(
         None,
-        description="below_detection: `value` is the limit of detection, nothing was measured. "
-        "not_exact: of bacteria, fewer or more than `value`; which of the two is not kept.",
+        description=f"{REMARK} not_exact: of bacteria, fewer or more than `value`; which of the two is not known.",
     )
 
 
@@ -409,6 +409,7 @@ class Series(Model):
 class Latest(Model):
     ts: dt.datetime
     value: float | None = Field(None, description="Null when the value is flagged as invalid.")
+    remark: Remark | None = Field(None, description=REMARK)
     prev_ts: dt.datetime | None = None
     prev_value: float | None = None
 

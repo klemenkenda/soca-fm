@@ -5,9 +5,11 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from soca_fm.store.flags import NOT_EXACT
+
 Row = dict[str, Any]
 
-_LATEST = ("latest_ts", "latest_value", "prev_ts", "prev_value")
+_LATEST = ("latest_ts", "latest_value", "latest_flag", "prev_ts", "prev_value")
 
 
 def series(row: Row, *, latest: bool = False) -> Row:
@@ -22,6 +24,8 @@ def series(row: Row, *, latest: bool = False) -> Row:
                 "prev_ts": row["prev_ts"],
                 "prev_value": row["prev_value"],
             }
+            if remark := NOT_EXACT.get(row["latest_flag"]):
+                out["latest"]["remark"] = remark
     return out
 
 
