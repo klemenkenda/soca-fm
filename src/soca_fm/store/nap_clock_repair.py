@@ -109,6 +109,7 @@ class Work:
     right: pd.DataFrame  # one row per series and instant, the latest poll wins
     copied_to: pd.Timestamp  # the last poll in the copy
     files: dict[str, str]
+    no_time: int  # values left as they are, for they had no time of their own
 
 
 def work(folder: Path, before: pd.Timestamp) -> Work:
@@ -136,15 +137,17 @@ def work(folder: Path, before: pd.Timestamp) -> Work:
     if polls_new.any():
         raise Refused(f"{polls_new.sum()} polls after {before} still lie ahead: is the new reader running?")
     rows = rows.assign(wrong=rows["timestamp"].where(old))
-    # a value without a time of its own got the time of the poll, which is right
-    move = old & (rows["timestamp"] != rows["fetched"])
+    # A value without a time of its own got the time of the poll, which is right. A silent station can have the time
+    # of a poll by chance, an hour after its last value: that time is in the other polls too
+    polls = rows.groupby(["series_id", "timestamp"])["fetched"].transform("nunique")
+    move = old & ((rows["timestamp"] != rows["fetched"]) | (polls > 1))
     naive = rows.loc[move, "timestamp"].dt.tz_localize(None)
     if timeutil.is_ambiguous(naive).any():
         raise Refused("times in the repeated hour of autumn: this repair cannot tell which is meant")
     rows.loc[move, "timestamp"] = timeutil.local_to_utc(naive).astype(rows["timestamp"].dtype)
     rows = rows.sort_values("fetched", kind="stable")
     right = rows.drop_duplicates(["series_id", "timestamp"], keep="last")
-    return Work(rows, right, rows["fetched"].max(), files)
+    return Work(rows, right, rows["fetched"].max(), files, int((old & ~move).sum()))
 
 
 def _content(w: Work, rel: str) -> pd.DataFrame:
@@ -269,6 +272,7 @@ def run(
         out: dict[str, Any] = {
             "applied": apply,
             "polls": int(w.rows["fetched"].nunique()),
+            "no_time": w.no_time,
             "series": len(plans),
             "stored_before": _count(c, mine),
             "flags_not_0": _flags(c, mine),
