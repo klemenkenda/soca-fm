@@ -1,4 +1,4 @@
-// One's own account: who it is for, its groups, the ways to log in, the password and the API tokens.
+// One's own account: who it is for, its groups, the ways to log in, the API tokens and the password.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -87,6 +87,7 @@ function Mine({ me }: { me: User }) {
         )}
         <Refusal error={link.error} />
       </section>
+      <Tokens me={me} />
       {(me.role === 'operator' || me.role === 'admin') && <SecondFactor on={me.has_second_factor} />}
       <section className={page.section} style={{ maxWidth: 420 }}>
         <h2>{t(me.has_password ? 'account.change' : 'account.first')}</h2>
@@ -124,7 +125,6 @@ function Mine({ me }: { me: User }) {
           }
         />
       </section>
-      <Tokens me={me} />
     </>
   );
 }
