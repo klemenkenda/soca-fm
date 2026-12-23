@@ -404,3 +404,52 @@ def test_rows_that_are_not_made_any_more_go(db, store):
     assert {k[2] for k in rows(db)} == {"restricted"} and rows(db, "month") == {}  # the old days and months as well
     count.run(db, "night", NOW)
     assert {k[2] for k in rows(db)} == {"restricted"} == {k[2] for k in rows(db, "month")}
+
+
+# ------------------------------------------------------------------ the page of missing data
+def test_the_page_counts_only_what_the_caller_may_see(db, store):
+    """One source with a public and a restricted series; only the restricted one has a gap."""
+    from soca_fm.api import missing, models
+    from soca_fm.auth import Access
+
+    everyone, visitor = Access.system(), Access.anonymous()
+
+    store("vzorec", "vzorec:open", days=range(1, 60))
+    store("vzorec", "vzorec:shut", days=[d for d in range(1, 60) if d != 5], access="restricted")
+    count.run(db, "night", NOW)
+    today = NOW.astimezone(ZONE).date()
+    for span, unit in missing.SPANS.items():
+        seen = {}
+        for who, access in (("all", everyone), ("visitor", visitor)):
+            body = missing.overview(db, access, span, NOW)
+            models.OpsMissing.model_validate(body)
+            assert body["unit"] == unit and body["starts"][-1] <= today < missing.next_cell(body["starts"][-1], unit)
+            (row,) = body["rows"]
+            assert {c["start"] for c in row["cells"]} <= set(body["starts"])
+            seen[who] = row
+        if span != "all":  # the month that runs is not in the history yet
+            assert seen["all"]["missing"] == 24 and sum(c["whole"] for c in seen["all"]["cells"]) == 0
+        assert seen["visitor"]["missing"] == 0 and seen["visitor"]["complete"]
+        assert max(c["series"] for c in seen["visitor"]["cells"]) == 1
+
+    span = ("vzorec", "", "day", today - dt.timedelta(days=10), today + dt.timedelta(days=1))
+    near = missing.detail(db, everyone, *span)
+    models.OpsMissingDetail.model_validate(near)
+    assert [(p["name"], p["missing"], [c["start"] for c in p["cells"]]) for p in near["places"]] == [
+        ("vzorec:shut", 24, [ago(5)])
+    ]
+    assert missing.detail(db, visitor, *span)["places"] == []
+    assert missing.detail(db, everyone, "no_such", *span[1:]) is None
+    db.execute("UPDATE series SET access_class = 'restricted'")
+    assert missing.detail(db, visitor, *span) is None  # as if it did not exist
+    assert missing.overview(db, visitor, "month", NOW)["rows"] == []
+
+
+def test_the_axis_has_no_holes():
+    from soca_fm.api.missing import axis
+
+    d = dt.date
+    assert axis(d(2026, 3, 28), d(2026, 3, 31), "day") == [d(2026, 3, 28), d(2026, 3, 29), d(2026, 3, 30)]
+    assert axis(d(2026, 12, 30), d(2027, 1, 5), "week") == [d(2026, 12, 28), d(2027, 1, 4)]
+    assert axis(d(2025, 11, 9), d(2026, 2, 1), "month") == [d(2025, 11, 1), d(2025, 12, 1), d(2026, 1, 1)]
+    assert len(axis(d(1500, 1, 1), d(2026, 1, 1), "year")) == 400

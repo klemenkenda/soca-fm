@@ -43,6 +43,7 @@ MAY = {
         ).split(),
         "goes from a series, an alert or a result to its place; one with new values does not end",
     ),
+    "store/queries/missing.py:places": "names the place of a series with a gap; after its end nothing is due",
     "completeness/count.py:_SERIES": "from a series to the end of its place, after which nothing is due",
     "infra/hazards.py:_EXPOSED": "``m``: the municipality asked for by its number",
     "infra/population.py:residents": "the area asked for by its number",

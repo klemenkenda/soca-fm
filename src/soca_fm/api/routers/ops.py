@@ -6,8 +6,9 @@ that scope). Nothing is cached, and nothing may be kept by a browser or a proxy.
 
 from __future__ import annotations
 
+import datetime as dt
 import time
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, Path, Query, Request
@@ -21,7 +22,7 @@ from soca_fm.store.queries import flow as flow_queries
 from soca_fm.store.queries import ingest as ingest_queries
 from soca_fm.store.queries import system
 
-from .. import cache, errors, flow, models
+from .. import cache, errors, flow, missing, models
 from ..access import Access
 from ..deps import Database, require_scope
 from ..errors import not_found
@@ -78,6 +79,45 @@ def history(access: Operator) -> Response:
     there; what it does now, why it waits and when it would end. The parts are counted every 30 minutes
     (`planned_at`). Gaps inside the files that are here are not looked for."""
     return _private(downloads.history())
+
+
+@router.get("/missing", response_model=models.OpsMissing, summary="Which data are missing, by source and time")
+def missing_data(
+    db: Database,
+    access: Operator,
+    span: Annotated[
+        Literal["month", "year", "all"], Query(description="31 days by day, 53 weeks by week, or everything by year.")
+    ] = "month",
+) -> Response:
+    """How much came against how much was due, per source and feed. Due is what a series usually brings, and only
+    once the usual delay of its provider has passed. Counted each hour for today and yesterday, each night for the
+    last 62 days, and the history by month some hours a night. Series the caller may not see are not in the sums."""
+    return _private(missing.overview(db.conn, access, span, dt.datetime.now(dt.UTC)))
+
+
+@router.get(
+    "/missing/{source}",
+    response_model=models.OpsMissingDetail,
+    summary="What is missing of one source, by place",
+    responses=NOT_FOUND,
+)
+def missing_of(
+    source: str,
+    db: Database,
+    access: Operator,
+    since: Annotated[dt.date, Query(description="The first day.")],
+    until: Annotated[dt.date, Query(description="The day after the last one.")],
+    feed: Annotated[str, Query(max_length=60)] = "",
+    unit: Annotated[Literal["day", "week", "month", "year"], Query(description="What a cell is.")] = "day",
+) -> Response:
+    """The places of a source with something missing between two days, the worst first, at most 200; each with only
+    the cells in which something is missing. At most 400 cells."""
+    if until <= since:
+        raise errors.Problem(422, "until must be after since")
+    found = missing.detail(db.conn, access, source, feed, unit, since, until)
+    if found is None:
+        raise not_found("source")
+    return _private(found)
 
 
 @router.get("/ingest", response_model=models.OpsIngest, summary="What the loader did lately")

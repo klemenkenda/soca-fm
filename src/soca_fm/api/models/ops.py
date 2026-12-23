@@ -117,6 +117,77 @@ class OpsHistory(Model):
     downloads: list[HistoryDownload] = Field(description="In the order of the queues.")
 
 
+class OpsMissingCell(Model):
+    """What came of what was due in a day, week, month or year. Counts, never values."""
+
+    start: dt.date
+    came: int
+    due: int = Field(description="0: nothing was due yet, or it cannot be told.")
+    missing: int
+    series: int = Field(description="Judged or waited for; the most on one day (month) of the cell.")
+    short: int = Field(description="Of them, those with something missing.")
+    silent: int = Field(description="Places of which nothing came in a whole day (month).")
+    untold: int = Field(description="Series too new to tell.")
+    whole: int = Field(description="Days (months) in the cell in which nothing at all came.")
+    doubtful: int = Field(description="Values marked as suspect.")
+    hidden: int = Field(description="Values marked as invalid; they are shown nowhere.")
+    fewer: bool = Field(description="The series bring clearly less than they once did, though what is due came.")
+
+
+class OpsMissingFeed(Model):
+    source: str
+    feed: str = Field(description="Where a source has several feeds that are published apart; else empty.")
+    title: str
+    first: dt.datetime
+    last: dt.datetime
+
+
+class OpsMissingRow(OpsMissingFeed):
+    live: bool = Field(description="Values of the last 90 days; else an archive.")
+    due: int
+    missing: int
+    complete: bool = Field(description="Under 2 % missing.")
+    delay_h: float | None = Field(None, description="Hours after the end of a day until its values are usually here.")
+    delay_from: Literal["published", "learned", "guess"] | None = None
+    cells: list[OpsMissingCell] = Field(description="Only the cells there is something to say about.")
+
+
+class OpsMissing(Model):
+    span: Literal["month", "year", "all"]
+    unit: Literal["day", "week", "month", "year"] = Field(description="What a cell is.")
+    starts: list[dt.date] = Field(description="The cells of the axis, the same for all rows.")
+    counted_at: dt.datetime | None = Field(None, description="When days were last counted; null: never yet.")
+    rows: list[OpsMissingRow] = Field(description="Live sources first, those with the largest share missing on top.")
+    irregular: list[OpsMissingFeed] = Field(description="Not judged by time: earthquakes, samples of water, permits.")
+
+
+class OpsMissingPart(Model):
+    start: dt.date
+    due: int
+    came: int
+    missing: int
+    whole: int = Field(description="Days (months) in the cell in which a series of it brought nothing.")
+
+
+class OpsMissingPlace(Model):
+    place: int | None = Field(None, description="The entity; null: a series without one.")
+    name: str
+    series: int = Field(description="Its series with something missing.")
+    missing: int
+    cells: list[OpsMissingPart] = Field(description="Only those with something missing.")
+
+
+class OpsMissingDetail(Model):
+    source: str
+    feed: str
+    title: str
+    unit: Literal["day", "week", "month", "year"]
+    starts: list[dt.date]
+    cells: list[OpsMissingCell]
+    n_places: int = Field(description="How many places have something missing; `places` holds the worst 200.")
+    places: list[OpsMissingPlace]
+
+
 class IngestSource(Model):
     source: str
     last_loaded: dt.datetime | None = None

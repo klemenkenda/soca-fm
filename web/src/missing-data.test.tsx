@@ -1,0 +1,99 @@
+// The page of missing data: numbers made up for the test.
+import { act, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import en from './i18n/locales/missing/en.json';
+import sl from './i18n/locales/missing/sl.json';
+import { endOf } from './pages/ops/Missing';
+import { levelOf } from './components/ops/MissingStrip';
+import { ANONYMOUS, person, renderApp, stubApi } from './test/app';
+
+const BASE = {
+  'GET /api/v1/events': { body: { items: [], next: null, attribution: [] } },
+  'GET /api/v1/forecasts/warnings': { body: { items: [], next: null, attribution: [] } },
+  'GET /api/v1/auth/me': { body: ANONYMOUS },
+  'GET /api/v1/quantities': { body: { items: [] } },
+};
+
+const cell = (start: string, came: number, due: number, more = {}) => ({
+  start, came, due, missing: Math.max(0, due - came), series: 4, short: came < due ? 2 : 0, silent: 0, untold: 0, whole: due > 0 && came === 0 ? 1 : 0, doubtful: 0, hidden: 0, fewer: false, ...more,
+});
+const starts = ['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-23'];
+const row = (source: string, title: string, cells: object[], more = {}) => ({
+  source, feed: '', title, first: '2020-01-01T00:00:00Z', last: '2026-12-22T00:00:00Z', live: true, due: 300, missing: 100, complete: false, delay_h: 5, delay_from: 'learned', cells, ...more,
+});
+
+test('the share missing decides the colour, under two per cent is complete', () => {
+  const of = (came: number, due = 100) => levelOf(cell('2026-12-20', came, due));
+  expect([100, 98, 97, 90, 70, 40, 1, 0].map((n) => of(n))).toEqual(['ok', 'ok', 'p1', 'p2', 'p3', 'p4', 'p4', 'none']);
+  expect([of(0, 0), levelOf(undefined)]).toEqual(['wait', 'off']);
+});
+
+test('a cell ends where the next one begins', () => {
+  expect([endOf('2026-12-31', 'day'), endOf('2026-12-28', 'week'), endOf('2026-12-01', 'month'), endOf('2026-01-01', 'year')]).toEqual(['2027-01-01', '2027-01-04', '2027-01-01', '2027-01-01']);
+});
+
+test('an operator sees what is missing, cell by cell, and opens a source to its places', async () => {
+  stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/ops/missing': {
+      body: {
+        span: 'month', unit: 'day', starts, counted_at: '2026-12-23T10:00:00Z',
+        rows: [
+          row('test_gaps', 'test gaps', [cell(starts[0]!, 100, 100), cell(starts[1]!, 0, 100), cell(starts[2]!, 80, 100, { silent: 1, doubtful: 3 }), cell(starts[3]!, 10, 0)]),
+          row('test_old', 'test old', [cell(starts[0]!, 50, 100)], { live: false }),
+          row('test_whole', 'test whole', [cell(starts[0]!, 100, 100)], { missing: 0, complete: true }),
+          row('test_new', 'test new', [], { due: 0, missing: 0, complete: true }),
+        ],
+        irregular: [{ source: 'test_quakes', feed: '', title: 'test quakes', first: '2020-01-01T00:00:00Z', last: '2026-12-22T00:00:00Z' }],
+      },
+    },
+    'GET /api/v1/ops/missing/test_gaps': {
+      body: {
+        source: 'test_gaps', feed: '', title: 'test gaps', unit: 'day', starts, n_places: 1,
+        cells: [cell(starts[0]!, 100, 100), cell(starts[3]!, 10, 0)],
+        places: [{ place: 7, name: 'Test place', series: 2, missing: 100, cells: [{ start: starts[1], due: 100, came: 0, missing: 100, whole: 1 }] }],
+      },
+    },
+  });
+  await renderApp('/ops/missing');
+  const live = await screen.findByRole('region', { name: 'Live sources with something missing' });
+  const strip = within(live).getByRole('slider', { name: 'test gaps, missing by time' });
+  expect(strip).toHaveAttribute('aria-valuetext', expect.stringContaining('not due yet'));
+  act(() => strip.focus());
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(strip.getAttribute('aria-valuetext')).toMatch(/22.*2026: 80 of about 100 values came, 1 place brought nothing, 3 values marked doubtful/);
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(strip.getAttribute('aria-valuetext')).toContain('0 of about 100 values came');
+  expect(within(live).queryByText('test whole')).not.toBeInTheDocument();
+  expect(within(screen.getByRole('region', { name: 'Archives with something missing' })).getByText('test old')).toBeInTheDocument();
+  expect(screen.getByText('1 source complete').closest('details')).toHaveTextContent('test whole');
+  expect(screen.getByText('Too new to tell').closest('details')).toHaveTextContent('test new');
+  expect(screen.getByText('Not judged by time').closest('details')).toHaveTextContent('test quakes');
+
+  await userEvent.click(within(live).getByRole('button', { name: 'test gaps' }));
+  expect(await within(live).findByRole('link', { name: 'Test place' })).toHaveAttribute('href', '/entities/7');
+  expect(live).toHaveTextContent('usually come about 5 h after the end of a day');
+  const place = within(live).getByRole('slider', { name: 'Test place, missing by time' });
+  act(() => place.focus());
+  await userEvent.keyboard('{Home}');
+  expect(place).toHaveAttribute('aria-valuetext', expect.stringContaining('nothing missing'));
+  await userEvent.keyboard('{End}');
+  expect(place).toHaveAttribute('aria-valuetext', expect.stringContaining('not due yet')); // no claim where the source itself waits
+});
+
+test('before the first count the page says so', async () => {
+  stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/ops/missing': { body: { span: 'month', unit: 'day', starts, counted_at: null, rows: [], irregular: [] } },
+  });
+  await renderApp('/ops/missing');
+  expect(await screen.findByText(/Nothing has been counted yet/)).toBeInTheDocument();
+});
+
+test('every source has a name in both languages', () => {
+  const names = (words: object): string[] => Object.entries(words).flatMap(([k, v]) => (typeof v === 'string' ? [k] : names(v as object).map((x) => `${k}.${x}`)));
+  expect(names(sl.source)).toEqual(names(en.source));
+});

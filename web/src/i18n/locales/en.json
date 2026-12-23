@@ -1296,7 +1296,8 @@
       "jobs": "Jobs and logs",
       "loader": "Loader",
       "flow": "Data flow",
-      "history": "History"
+      "history": "History",
+      "missing": "Missing data"
     },
     "machines": "Machines",
     "levels": {
