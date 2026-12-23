@@ -400,21 +400,37 @@ export function useEventTypes(lang: string) {
   });
 }
 
-/** The events of some types that began in a time, one by one, newest first; `least` severity for each group of types. */
+const PAGE = 1000; // what the API gives at once as JSON
+const PAGES = 6; // the busiest day so far, 4 August 2023, had 5,793 events of all kinds
+
+/** The events of some types that began in a time, one by one, newest first; `least` severity for each group of types.
+ * `more`: there were still others, and the oldest are missing. */
 export function useEventsBetween(groups: { types: string[]; least?: number }[], start: string, end: string) {
   return useQueries({
     queries: groups.map(({ types, least }) => ({
       queryKey: ['events-between', types.join(), least, start, end],
-      queryFn: () =>
-        unwrap(
-          api.GET('/api/v1/events', { params: { query: { type: types, start, end, min_severity: least, limit: 2000 } } }),
-        ) as Promise<Schemas['EventPage']>,
+      queryFn: async () => {
+        const items: Schemas['Event'][] = [];
+        const attribution: Schemas['EventPage']['attribution'] = [];
+        let cursor: string | undefined;
+        for (let page = 0; page < PAGES; page++) {
+          const got = (await unwrap(
+            api.GET('/api/v1/events', { params: { query: { type: types, start, end, min_severity: least, limit: PAGE, cursor } } }),
+          )) as Schemas['EventPage'];
+          items.push(...got.items);
+          attribution.push(...got.attribution);
+          cursor = got.next ?? undefined;
+          if (!cursor) break;
+        }
+        return { items, attribution, more: cursor !== undefined };
+      },
       refetchInterval: 120_000,
       placeholderData: <T,>(before: T | undefined) => before,
     })),
     combine: (answers) => ({
       items: answers.flatMap((a) => a.data?.items ?? []),
       attribution: answers.flatMap((a) => a.data?.attribution ?? []),
+      more: answers.some((a) => a.data?.more),
       isPending: answers.some((a) => a.isPending),
       isError: answers.some((a) => a.isError),
     }),
