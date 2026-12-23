@@ -101,7 +101,8 @@ function Area({ area, since }: { area: WaterArea; since: number }) {
   const nameOf = (code: string) => quantities.data?.get(code)?.name ?? plainCode(code);
   const valueOf = (last: WaterCount['last']) => {
     const value = `${formatNumber(last.value, lang, 3)} ${formatUnit(last.unit)}`.trim();
-    return last.flag === 'below_detection' || last.flag === 'not_exact' ? t(`waterAreas.flag.${last.flag}`, { value }) : value;
+    // a remark that this page does not know yet: never shown as if the value were exact
+    return last.flag ? t([`waterAreas.flag.${last.flag}`, 'waterAreas.flag.not_exact'], { value }) : value;
   };
   const url = linkOf(area.source_url);
   return (

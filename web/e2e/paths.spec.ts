@@ -1959,7 +1959,7 @@ test('samples of drinking water: a layer for who may see it, off at first; a mar
     counts: [
       { quantity: 'water_ecoli', days: 5, above: 0, last: { day: '2026-04-21', value: 0, unit: '{CFU}/(100.mL)', flag: null } },
       { quantity: 'water_lead', days: 3, above: 1, last: { day: '2025-03-02', value: 0.5, unit: 'ug/L', flag: 'below_detection' } },
-      { quantity: 'water_enterococci', days: 5, above: 1, last: { day: '2026-04-21', value: 10, unit: '{CFU}/(100.mL)', flag: 'not_exact' } },
+      { quantity: 'water_enterococci', days: 5, above: 1, last: { day: '2026-04-21', value: 10, unit: '{CFU}/(100.mL)', flag: 'a_new_remark' } },
       { quantity: 'turbidity', days: 5, above: null, last: { day: '2026-04-21', value: 0.2, unit: '{NTU}', flag: null } },
     ], ...more,
   }); // prettier-ignore
