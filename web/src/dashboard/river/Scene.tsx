@@ -51,11 +51,12 @@ export function Scene({ river }: { river: River }) {
               <div className={css.picture} style={{ height }}>
                 <svg className={css.land} viewBox={`${LEFT} 0 ${WIDE} ${HIGH}`} preserveAspectRatio="xMidYMid slice" role="img" aria-label={t('town.pictureLabel')}>
                   <image href={town} width="1800" height="900" />
+                  {/* the card lies over the northern bridge's sky: its sign hangs below it */}
                   {!narrow &&
-                    BRIDGES.map(([x, y]) => (
+                    BRIDGES.map(([x, y], south) => (
                       <g key={x} className={own.sign}>
-                        <path d={`M${x} ${y - 6}v-34`} />
-                        <text x={x} y={y - 48} textAnchor="middle">
+                        <path d={south ? `M${x} ${y - 6}v-34` : `M${x} ${y + 8}v30`} />
+                        <text x={x} y={south ? y - 48 : y + 58} textAnchor="middle">
                           {t('town.bridge')}
                         </text>
                       </g>
