@@ -1719,6 +1719,10 @@ test('Slovenia now on a busy evening: the column stays as short as the map besid
     await expect(events.getByText('Fog, reduced visibility')).toBeVisible();
     await expect(events.getByText(/^25 planned power cuts, Elektro/)).toHaveCount(1);
     await expect(events).not.toContainText(/roadworks: |technical help$|earthquake/i);
+    // the week by hour has the weak earthquake too, in the colour of its magnitude
+    const week = page.getByRole('region', { name: 'Important events by hour, last 7 days' });
+    await expect(week.locator('svg text', { hasText: /^Earthquake$/ })).toHaveCount(1);
+    await expect(week.locator('svg rect[fill="var(--quake-2)"]')).toHaveCount(1);
     const seen = await page.evaluate(() => {
       const day = document.getElementById('day-title')!.closest('section')!;
       const column = day.parentElement!;
