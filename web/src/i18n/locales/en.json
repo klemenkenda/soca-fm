@@ -104,6 +104,14 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "gridBattery": {
+    "view": {
+      "money": "What it brings",
+      "day": "A day of the battery",
+      "months": "Income by month",
+      "basis": "How it is worked out"
+    }
+  },
   "networkCharge": {
     "view": {
       "clock": "The clock of the network charge",
@@ -552,6 +560,18 @@
     "legend": "Fields by colour"
   },
   "source": {
+    "without": {
+      "events": "This source gives events, not series. They are shown on the maps or among the alerts.",
+      "register": "This source is a register or a map with the state on a certain day, so it has no series. Objects, areas and the basis of calculations come from it.",
+      "files": "The forecasts of this source are kept as files, for comparison with other forecasts. They are not drawn on the pages.",
+      "unknown": "This source has no series that could be shown."
+    },
+    "withoutShort": {
+      "events": "events",
+      "register": "register or map",
+      "files": "files",
+      "unknown": "no series"
+    },
     "title": "Source",
     "domain": "Field",
     "coverage": "From – to",
@@ -2220,7 +2240,7 @@
     "title": "Dashboards",
     "lead": "Pages put together from maps, charts and lists, for a place, a river or a duty. The pictures are examples, not today's values.",
     "example": "example",
-    "credits": "Data in the pictures: ARSO; Surveying and Mapping Authority of the Republic of Slovenia, Register of Spatial Units, Real estate cadastre, Cadastre of public infrastructure and Real estate sales register, December 2026; Direkcija Republike Slovenije za vode, Hidrografija; Energy-Charts.info, Fraunhofer ISE; prices of electricity: Bundesnetzagentur | SMARD.de; all CC BY 4.0. Lake Cerknica: contains modified Copernicus Sentinel data 2018–2026. Ridge of Nanos: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+    "credits": "Data in the pictures: ARSO; Surveying and Mapping Authority of the Republic of Slovenia, Register of Spatial Units, Real estate cadastre and Cadastre of public infrastructure, December 2026; Direkcija Republike Slovenije za vode, Hidrografija; Energy-Charts.info, Fraunhofer ISE; all CC BY 4.0. Lake Cerknica: contains modified Copernicus Sentinel data 2018–2026. Ridge of Nanos: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
     "warnings": "Warnings, open and expected",
     "none": "There are no other dashboards you may see. Some are shown only after you log in.",
     "new": "New dashboard",
@@ -2268,6 +2288,7 @@
       "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
       "power_grid": "Electricity on the grid",
+      "battery": "A battery at the grid",
       "network_charge": "Time blocks of the network charge",
       "sun_price": "Sun, water and price",
       "basin": "Ljubljana under an inversion",
@@ -2426,6 +2447,7 @@
       "registry": "Register of series and stations",
       "events": "Counting events",
       "cerknica": "Lake Cerknica",
+      "battery": "Battery at the grid",
       "scenarios": "What-if scenarios",
       "rules": "Rules",
       "forecast": "Computing forecasts",
@@ -2449,6 +2471,7 @@
       "registry": "Keeps the list of series, stations and sources in line with what is collected.",
       "events": "Counts events per day and municipality, as series.",
       "cerknica": "Calculates the area of the lake from the level of its gauge, every half hour.",
+      "battery": "Works out every evening what a battery at the grid earns with the day-ahead price.",
       "scenarios": "Computes the scenarios somebody asked for: what lies inside a flood zone or a drawn area.",
       "rules": "Compare every new value with thresholds and with what is usual, and open or close alerts.",
       "forecast": "Computes the forecasts and compares older ones with what was then measured.",
@@ -2480,6 +2503,7 @@
       "registry": "Update of the register",
       "event_counts": "Daily counts",
       "cerknica": "Lake Cerknica",
+      "battery": "Battery at the grid",
       "scenarios": "Computing scenarios",
       "rules": "Checking the thresholds",
       "notify": "Sending messages",
@@ -2994,6 +3018,40 @@
         "how": "An estimate: the 2021 census per square kilometre, spread over the homes there by floor area."
       }
     }
+  },
+  "missing": {
+    "source": "{{source}}: {{silent}} of {{stations}} {{kind}} without data",
+    "series": "{{source}}: {{silent}} of {{live}} measurements without data",
+    "name": {
+      "arso_live": "ARSO",
+      "arso_hydro": "ARSO, waters",
+      "arso_meteo": "ARSO, weather archive",
+      "geosphere": "GeoSphere Austria",
+      "radioaktivnost": "Natural radiation",
+      "plants_live": "Power plants"
+    },
+    "stations": {
+      "meteo": "weather stations",
+      "hydro": "river gauges",
+      "air_quality": "air quality stations",
+      "groundwater": "groundwater stations",
+      "sea": "sea stations",
+      "radiation": "radiation stations",
+      "other": "stations"
+    },
+    "lastAt": "last values {{time}}",
+    "lastBetween": "last values between {{from}} and {{to}}",
+    "whole": "{{place}}: no data",
+    "part_one": "{{place}}: {{count}} measurement without new values",
+    "part_other": "{{place}}: {{count}} measurements without new values",
+    "gap_one": "{{place}}: many values missing in {{count}} measurement",
+    "gap_other": "{{place}}: many values missing in {{count}} measurements",
+    "measurements_one": "{{count}} measurement",
+    "measurements_other": "{{count}} measurements",
+    "back_one": "{{count}} is back",
+    "back_other": "{{count}} are back",
+    "why": "So many at once: the cause is probably at the source or in its collection, not at each station.",
+    "inside": "Measurements that do not come"
   },
   "faults": {
     "count_one": "{{count}} alert on sensors or sources",

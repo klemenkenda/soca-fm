@@ -7,8 +7,9 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-23: Which state roads matter most, D-196 (code)
 
 - A new job `road_breaks` (`python -m soca_fm.scenarios breaks`) closes every state road at one place at a time and lists the places that leave the most residents without a way to a hospital or a fire station, or make it at least 10 minutes longer; once for summer and once with the winter closures. It computes only when something changed.
-- `GET /scenario-breaks` gives the lists to people with internal data. No page yet.
-- To deploy, after D-187: pull; the migration 0027; `jobs restart api`; the scheduler takes up the new job when it is restarted. The first run takes about three minutes.
+- `GET /scenario-breaks` gives the lists to people with internal data; nobody else learns that they exist.
+- The page `/scenarios/roads` shows them on a map and as a list, by summer or winter, hospital or fire station. The link to it appears only for whom the API answers. Each row names the winter closure that makes the difference, and says where the result is not firm.
+- To deploy, after D-187: pull; the migration 0030; `jobs restart api`; the scheduler takes up the new job when it is restarted. The first run takes about three minutes.
 
 ## 2026-12-23: What a closed road does, D-187 (code)
 
@@ -16,6 +17,90 @@ Times are local (CET) unless marked UTC.
 - A motorway is always closed in both directions. A road that does not exist or is not connected is an error.
 - `GET /scenario-roads` finds roads, bridges and tunnels by name.
 - To deploy: pull; `jobs restart scenarios`, then `jobs restart api`; `python scripts/web_deploy.py`. No migration, no import.
+
+## 2026-12-23: A battery at the grid: what it earns, and whether it pays itself back (code, D-200)
+
+- New dashboard `battery` (draft): the reader sets a battery with sliders and number fields, or types in a written quote. The result is always a range over 70 to 100 % of the income of the last 365 days, every estimate says so, and it is no financial advice. No seller is named.
+- One day of the battery beside a transformer station, by the hour; the income by month; what the calculation stands on and what it does not know. All parts answer for the same battery.
+- The money over the years is worked out in the browser. With the inputs of the prototype it gives the prototype's numbers (test).
+- New widget type `battery`. The browser test of the Mura no longer depends on how fast the computer is.
+- To deploy: the steps of the entry on the calculation (D-200, below), with the package and the restart of the supervisor; after `python scripts/web_deploy.py` sync the dashboard `battery`.
+
+## 2026-12-23: Four archives are kept up to date, D-188 (code)
+
+- New jobs for the open parts of archives that stood still at 17 and 18 December: `eea_aq_recent` (Thursday 03:10), `gee_recent` (Friday 03:10), `cmems_recent` (Sunday 03:10), `eo_sites_recent` (the 3rd of a month, 13:00). They ask only for what changed or is new. How every archive is refreshed stands in D-135.
+- `gee`, `cmems` and `eo_sites` without a product no longer refresh their open parts; `gee recent` and so on do.
+- To deploy, after D-192: pull, then restart the supervisor. Nothing starts at once: the jobs page shows the first run of each. No migration, no web build.
+
+## 2026-12-23: New places have the class of their source, D-195 (code)
+
+- A place that the loader or the registry makes for series takes the class of their source. It is public only when a public source has series there or when it is a municipality, a country or the like. Until now it was public unless the code said otherwise.
+- The places that exist keep their class, except six that hang on internal sources only: the first sync makes them internal.
+- To deploy: pull, restart the supervisor and the loader with it: a loader that still runs the older code makes public places as before. No migration, no web build.
+
+## 2026-12-23: Energy-Charts' day-ahead prices come for tomorrow (code)
+
+- The prices of Slovenia, Austria, Hungary and northern Italy are asked to the end of tomorrow; load, generation and flows still end with yesterday. The same one try a day and not a request more.
+- The job runs at 15:00, as the prices are settled about noon; until now it kept the hour of its first run. After no answer it is left alone for 24 hours, not 20, or each bad day would move the try four hours towards the morning. A connector can state such an hour (`Product.at`).
+- The pages on sun and price and on the network charge take their last day from the load, so they show the same days as before.
+- To deploy, after the try of 23 December at about 18:00 has ended: pull, then the supervisor has to take in the new hour of the job. No migration. Look at the first run: how the API answers to an end ahead of what it has is not known.
+
+## 2026-12-23: Four more tools at /mcp: counts of events, forecasts, dashboards, the system (code)
+
+- `event_counts`: how many events, by type, day or hour, or of one type over a longer time with the places where most happened. `forecast`: the groups, a group in short, or the curve of a series with its band and accuracy. `dashboards`: what the dashboards show, and the indicators with their definitions and values. `system`: what is not well; with the scope `ops` also jobs, logs, the loader, archives and machines.
+- `GET /events/summary` now names the sources of its counts in `attribution`, which was always empty.
+- To deploy: pull, `jobs restart api`. No migration, no web build.
+
+## 2026-12-23: Road weather of DRSI stored an hour late, D-201 (code)
+
+- The NAP feed `weather_drsi2` (146 stations) writes local time and marks it as UTC, so its values were stored one hour late since 18 December. The reader now takes them as local time, and sees by itself when the provider repairs the mark.
+- To deploy: pull, restart the poller `nap`, on atena too, and note the time in UTC. No migration.
+- The stored values are not changed by this. Their repair is `python -m soca_fm.store.nap_clock_repair`: `copy` on the evening of the restart, before midnight UTC; `check`, which writes nothing; `apply` only with the owner's yes.
+
+## 2026-12-23: Missing data are told by station, not by measurement, D-198 (code)
+
+- Alerts page, Operations, the map and the number in the menu: one line per station and cause, with its measurements inside. A source that lost five or more stations of one kind is one line with its stations inside. The 109 alerts of 23 December are 7 lines.
+- One acknowledgement is for the whole group.
+- New: `GET /api/v1/alerts/missing` and `POST /api/v1/alerts/ack`. `/alerts` is as before.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration. No alert is changed, closed or opened, so no message goes out.
+
+## 2026-12-23: A tile shows the price that holds now (code)
+
+- `/series/latest`, which fills the tiles of the dashboards, gives of a series that reaches into the future the value of now, not the newest: the day-ahead price would else be that of tomorrow night. Curves still show all there is.
+- To deploy: pull, `jobs restart api`. No migration.
+
+## 2026-12-23: A picture of its own on the card of every dashboard (code)
+
+- Every dashboard of ours has a picture that says what it is about: its scene without the words on it, or one motif painted by `scripts/build_card_pictures.py`, without a photograph. The drawings of grey bars are gone. The situation board, the page behind it and "Situation of the day" show an invented example, and say so.
+- A dashboard that somebody makes gets the picture of the field most of its widgets show: water, air, weather, energy, traffic, people, safety, radiation, or a general one.
+- API: a dashboard in `/dashboards` has `quantities`, what its widgets show, in place of `tiles`. The quantity of a series that the reader may not see is left out.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration, no sync.
+
+## 2026-12-23: Sources without series say what they are (code)
+
+- The page of a source that has no series by design says in a sentence what it is: events, a register or map, or forecasts kept as files (ICON-EU, D-178). Before, it showed 0 series and "no data", as if it were empty. The list of the catalogue has a short word there.
+- To deploy: pull, `python scripts/web_deploy.py`. No restart.
+
+## 2026-12-23: ENTSO-E's day-ahead prices and forecasts come for tomorrow (code)
+
+- The daily run asked everything only up to yesterday, so the price reached the end of today at best, though tomorrow's is out since about noon. The prices of all zones and the day-ahead forecasts of load, sun and wind, and generation are now asked to the end of tomorrow; what is measured still ends with yesterday. The number of requests stays the same, but for 31 December, when the files of the new year begin.
+- The map of the newest values shows the price of now, not tomorrow's last, and a forecast only where nothing was measured in the day before it.
+- The pages on sun and price and on the network charge read the price of Energy-Charts, not this one: for them nothing changes.
+- To deploy: pull, `jobs restart api`; the next daily run of `entsoe` does the rest. No migration.
+
+## 2026-12-23: Large supply areas of drinking water are no longer placed by their name alone (correction to D-197)
+
+- The number of users was read from the wrong place, so the rule for areas of 2,000 users and more never applied and the box showed no number. 11 areas had a place they should not have (Lesce, Fram, Pijava Gorica, Šmarje Sap, Kostanjevica, Smlednik, Krmelj, Kamniška Bistrica - Godič, Kropa - Kamna Gorica, Osek - Vitovlje, Trebija - Todraž). The import now stops when no area has a number of users.
+- To deploy: pull, once `python -m soca_fm.infra water-places`, then `jobs restart api`. Expected of the 793 areas shown: 454 with a place, 339 without. No migration.
+
+## 2026-12-23: What a battery at the grid earns: calculation, job and API, D-200 (code)
+
+- New daily job `battery` (20:45): the plans of a battery for the last 365 days of day-ahead prices, for 1, 2 and 4 hours and four kinds of connection, by the rules of the network charge that hold today. `python -m soca_fm.battery`; `--force` also when nothing is new.
+- API: `GET /battery` (sums for each kWh, defaults with their basis) and `GET /battery/days` (the plan of each day). 404 until the job has run. The page follows.
+- The prices of the network charge for user groups 1 and 2 stand beside those of households.
+- New package `highspy` 1.16.1 (HiGHS, MIT, needs only numpy), in the extra `battery`. Only the job needs it. No advisories were found on 23 December 2026 (PyPI, OSV, GitHub).
+- New table `battery_result`, migration 0029.
+- To deploy: pull, `uv pip install --python .venv highspy==1.16.1`, `alembic upgrade head`, `jobs restart api`, restart the supervisor for the new job, then once `python -m soca_fm.battery` (about five minutes and 300 MB on a laptop; not from 19:35 to 20:15 nor beside `stale_means`), `python scripts/web_deploy.py` for the name of the job on the page of the system. Way back: revert; the table may stay.
 
 ## 2026-12-23: News say what they are about: an icon and a colour (code, D-190)
 

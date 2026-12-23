@@ -1,7 +1,7 @@
 """Names of road sections as people write them.
 
-The cadastre writes them in capitals and shortens them each in its own way: ``KR.GORA-ERIKA`` is
-Kranjska Gora, a dash, Erika. ``section_names.csv`` holds the shortened names of all state roads and the few that the
+The cadastre writes them in capitals and shortens them each in its own way: ``KR.GORA-IG`` is
+Kranjska Gora, a dash, Ig. ``section_names.csv`` holds the shortened names of all state roads and the few that the
 rule gets wrong; the rest is a rule: a capital for every word but the small ones. What is shortened and not
 in the table stays as it is.
 """

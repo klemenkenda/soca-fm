@@ -148,7 +148,7 @@ def sync(
         out["added"] = added.sync(c, raw)
         out["quantities"] = quantities.sync(c)
         out["entity_types"] = entities.sync_types(c)
-        out["entities"] = entities.apply(c, groups)
+        out["entities"] = entities.apply(c, groups, whole=True)
         out["sections"] = sections.place(c, raw)
         out["regions"] = entities.sync_regions(c)
         if dry_run:  # the series need the entities of this transaction

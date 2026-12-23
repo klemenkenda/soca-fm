@@ -1,6 +1,6 @@
 """The state roads on which one break does the most (plan 14, D-196).
 
-Revision 0029, after 0028. The lists of the last computation, whole; an older one is deleted with it.
+Revision 0030, after 0029. The lists of the last computation, whole; an older one is deleted with it.
 
 Not for the public: whoever serves them asks for class ``internal``.
 """
@@ -9,8 +9,8 @@ from alembic import op
 
 from soca_fm.store import grants
 
-revision = "0029"
-down_revision = "0028"
+revision = "0030"
+down_revision = "0029"
 branch_labels = None
 depends_on = None
 

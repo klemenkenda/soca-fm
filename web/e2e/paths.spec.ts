@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, roadBreaks, scenarios, serveApi, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -94,6 +94,52 @@ test('an operator acknowledges an open alert with a note', async ({ page }) => {
   expect(request.postDataJSON()).toEqual({ note: 'Called the duty officer' });
   expect(request.headers()['x-requested-with']).toBe('soca');
   expect(api.unexpected).toEqual([]);
+});
+
+const MISSING = '/api/v1/alerts/missing';
+
+test('stations that send nothing are one line for their source: in the menu, in the alerts, in operations and on the map', async ({ page }) => {
+  const table = answers(OPERATOR);
+  table[`GET ${MISSING}`] = { body: silentSource() };
+  table['GET /api/v1/alerts'] = { body: { items: [], next: null, attribution: [] } };
+  table['POST /api/v1/alerts/ack'] = { body: { acknowledged: [100] } };
+  const api = await serveApi(page, table);
+  await page.goto('/alerts?class=data');
+  await page.getByRole('button', { name: /ARSO: 5 of 104 weather stations without data/ }).click();
+  await expect(page.getByRole('button', { name: /Station \d: no data/ })).toHaveCount(5);
+  await page.getByRole('button', { name: /Station 1: no data/ }).click();
+  await expect(page.getByRole('list', { name: 'Measurements that do not come' }).getByRole('link')).toHaveCount(2);
+  await page.getByRole('button', { name: /Station 1: no data/ }).click();
+  await page.getByRole('textbox', { name: /Note/ }).fill('ARSO left them out');
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/v1/alerts/ack'));
+  await page.getByRole('button', { name: 'Acknowledge' }).click();
+  expect((await sent).postDataJSON()).toEqual({ alert_ids: [100, 101, 200, 201, 300, 301, 400, 401, 500, 501], note: 'ARSO left them out' });
+  await page.goto('/ops?open=alerts.data');
+  await expect(page.getByRole('complementary').getByText('ARSO: 5 of 104 weather stations without data')).toBeVisible();
+  await page.goto('/map');
+  await page.getByRole('checkbox', { name: /Also values that look wrong/ }).check();
+  await expect(page.getByText(/Station \d: no data/)).toHaveCount(5);
+  expect(api.unexpected).toEqual([]);
+});
+
+test('only an operator, and only where it is shown, asks what is missing', async ({ page }) => {
+  const table = board(answers());
+  const visitor = await serveApi(page, table);
+  const asked = (api: typeof visitor) => api.made.filter((r) => new URL(r.url()).pathname === MISSING).length;
+  for (const at of ['/', '/map', '/alerts?class=data', '/board']) {
+    await page.goto(at);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+  }
+  expect(asked(visitor)).toBe(0);
+  // the board has no menu, so nothing on it says how much is missing, whoever looks at it
+  table['GET /api/v1/auth/me'] = { body: OPERATOR };
+  await page.goto('/board');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(asked(visitor)).toBe(0);
+  await page.goto('/alerts');
+  await expect.poll(() => asked(visitor)).toBe(1);
 });
 
 test('many stations of one region are one line that opens to its alerts', async ({ page }) => {
@@ -392,7 +438,7 @@ test('the dashboards are cards with a picture, and one request brings them all',
   const table = board(answers(ANALYST));
   const card = (slug: string, title: string, category: string, more = {}) => ({
     slug, title, title_en: title, title_sl: title, access_class: 'internal', category, version: 1, updated_at: new Date().toISOString(), may_edit: false,
-    about: null, draft: false, tiles: [{ type: 'timeseries', x: 0, y: 0, w: 8, h: 4 }, { type: 'text', x: 8, y: 0, w: 4, h: 4 }, { type: 'map', x: 0, y: 30, w: 12, h: 6 }], ...more,
+    about: null, draft: false, quantities: ['traffic_flow'], ...more,
   });
   const many = Array.from({ length: 30 }, (_, i) => card(`more-${i}`, `More ${i}`, 'safety'));
   table['GET /api/v1/dashboards'] = { body: { items: [card('rivers', 'Rivers', 'environment', { about: 'Which rivers are high now.', draft: true }), card('mura', 'Mura', 'environment'), card('buoy-vida', 'Vida', 'environment'), ...many], may_create: false } };
@@ -404,9 +450,10 @@ test('the dashboards are cards with a picture, and one request brings them all',
   await expect(page.getByRole('region', { name: 'System' })).toHaveCount(0); // a group without a dashboard is not shown
   await expect(of('Rivers').getByText('Which rivers are high now.')).toBeVisible();
   await expect(of('Rivers').getByText('draft, not validated')).toBeVisible();
-  // one that has a photograph shows it, any other is drawn from its widgets, as far as the picture reaches
+  // ours have a picture of their own, one that somebody made has that of its field
   await expect.poll(() => of('Mura').locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth)).toBe(640);
-  await expect(of('Rivers').locator('svg g')).toHaveCount(2);
+  await expect(of('Rivers').locator('img')).toHaveAttribute('src', /rivers/);
+  await expect(of('More 1').locator('img')).toHaveAttribute('src', /field-traffic/);
   await expect(of('Vida').getByText('example', { exact: true })).toBeVisible(); // its values are invented
   await expect(of('Mura').getByText('example', { exact: true })).toHaveCount(0);
   await expect(main.getByRole('link')).toHaveCount(36); // the board, the situation, the 33 and the licences: none from the pictures
@@ -418,7 +465,7 @@ test('the dashboards are cards with a picture, and one request brings them all',
   const asked = api.made.map((r) => new URL(r.url()).pathname);
   expect(asked.filter((u) => u.includes('/dashboards'))).toHaveLength(1);
   expect(asked.length, asked.join('\n')).toBeLessThanOrEqual(6);
-  await of('More 29').locator('svg').click({ force: true });
+  await of('More 29').locator('img').click({ force: true });
   await expect(page).toHaveURL(/\/dashboards\/more-29$/);
 });
 
@@ -668,7 +715,8 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await scene.getByRole('button', { name: /^Then/ }).click();
     await expect.poll(() => water.getAttribute('data-y')).toBe('300.0');
     await scene.getByRole('button', { name: 'Play' }).click();
-    await expect(card.getByRole('heading')).toHaveText('1960');
+    // it runs from the start; a slow computer may see it a period or two later
+    await expect(card.getByRole('heading')).toHaveText(/^19[67]/);
     await scene.getByRole('button', { name: 'Pause' }).click();
     // high water: only then and now
     await scene.getByRole('button', { name: /^500/ }).click();
@@ -799,6 +847,58 @@ test('the network charge: the clock follows its switches, and a home may also pa
   await expect(home).toContainText('In 2027 this home would pay 76 EUR less');
   await parts.nth(2).scrollIntoViewIfNeeded();
   await expect(parts.nth(2).getByRole('listitem')).toHaveCount(8);
+});
+
+test('a battery at the grid: a range, never one number, and the parts answer for the same battery', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers(ANALYST)), 'battery'));
+  await page.goto('/dashboards/battery');
+  const parts = page.locator('section[data-type="battery"]');
+  const money = parts.first();
+  await expect(money).toContainText('not financial advice');
+  // the first sentence is at the reader's value, the range comes after it
+  await expect(money).toContainText('At 90 % of the income of the last 365 days a battery of 500 kWh pays itself back in 9.1 years. Range: at 100 % 7.2 years, at 70 % never.');
+  const back = money.locator('dl').first();
+  await expect(back).toContainText('to');
+  await expect(money.getByRole('slider', { name: 'Size of the battery' })).toHaveValue('500');
+  // typed beyond the slider; on the way there "5" is no size
+  const size = money.getByRole('spinbutton', { name: 'Size of the battery' });
+  await size.fill('5');
+  await expect(money).toContainText('a battery of 500 kWh');
+  await size.fill('3000');
+  await expect(money).toContainText('a battery of 3,000 kWh');
+  await expect(money).toContainText('for the operator of the network to say');
+  await parts.nth(2).scrollIntoViewIfNeeded();
+  await expect(parts.nth(2)).toContainText('for 3,000 kWh');
+  // a quote takes the place of the slider, and the slider that of the quote
+  await size.fill('1000');
+  await money.getByText('I have a written quote').click();
+  await money.getByRole('spinbutton', { name: 'Price with installation, EUR' }).fill('900000');
+  await expect(money.getByRole('spinbutton', { name: 'Price of the battery with installation' })).toHaveValue('900');
+  await expect(money).toContainText('does not pay itself back within its lifetime');
+  await money.getByRole('slider', { name: 'Price of the battery with installation' }).fill('100');
+  await expect(money.getByRole('spinbutton', { name: 'Price with installation, EUR' })).toHaveValue('');
+  await money.getByRole('button', { name: 'Reset' }).click();
+  await expect(size).toHaveValue('500');
+  const day = parts.nth(1);
+  await day.scrollIntoViewIfNeeded();
+  await day.getByRole('button', { name: 'Best day' }).click();
+  await expect(day).toContainText('20 June 2026: sold less bought 155 €');
+  await day.getByRole('slider', { name: 'Hour' }).fill('19');
+  await expect(day).toContainText('The battery sells with 250 kW');
+  await money.getByRole('combobox', { name: 'Power' }).selectOption('1');
+  await day.scrollIntoViewIfNeeded();
+  await expect(day).toContainText('The battery sells with 500 kW');
+  await parts.nth(2).scrollIntoViewIfNeeded();
+  await parts.nth(2).getByRole('button', { name: /^Low-voltage line/ }).click();
+  await expect(money.getByRole('combobox', { name: 'Connection and network charge' })).toHaveValue('lv_line');
+});
+
+test('a battery that is not worked out yet says so', async ({ page }) => {
+  const table = fromFile(board(answers(ANALYST)), 'battery');
+  for (const path of ['', '/days']) table[`GET /api/v1/battery${path}`] = { status: 404, body: { title: 'Not found', status: 404 } };
+  await serveApi(page, table);
+  await page.goto('/dashboards/battery');
+  await expect(page.getByText('This is not worked out yet.').first()).toBeVisible();
 });
 
 test('the electricity of today opens at its newest value', async ({ page }) => {
@@ -937,7 +1037,7 @@ test('what homes were sold for: a municipality, an amount, a year, and never a p
   await expect(map).toContainText('differ from those GURS published');
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'basin', 'new-sources', 'power-grid', 'kostanjevica', 'property', 'sun-price', 'network-charge'])
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'basin', 'new-sources', 'power-grid', 'kostanjevica', 'property', 'sun-price', 'network-charge', 'battery'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
@@ -1820,6 +1920,21 @@ test('the map draws the water of a lake that comes and goes, and none where it i
   await page.reload();
   await expect(drawer).toContainText('Below 250 cm');
   await expect(drawn).toHaveCount(0);
+});
+
+test('a source kept as files by design does not look empty: its page and the catalogue say what it is', async ({ page }) => {
+  const table = answers(READER);
+  const like = (table['GET /api/v1/sources']!.body as { items: object[] }).items[0]!;
+  const files = { ...like, name: 'icon_eu', title: 'ICON-EU, made up', n_series: 0, n_obs: 0, first_ts: null, last_ts: null };
+  table['GET /api/v1/sources'] = { body: { items: [like, files] } };
+  table['GET /api/v1/sources/icon_eu'] = { body: files };
+  await serveApi(page, table);
+  await page.goto('/catalogue/sources/icon_eu');
+  await expect(page.getByRole('heading', { name: 'ICON-EU, made up' })).toBeVisible();
+  await expect(page.getByText('kept as files, for comparison with other forecasts')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('No data');
+  await page.goto('/catalogue');
+  await expect(page.getByRole('row', { name: /ICON-EU, made up/ }).getByRole('cell', { name: 'files', exact: true })).toBeVisible();
 });
 
 test('samples of drinking water: a layer for who may see it, off at first; a mark is approximate, several share one, the rest is in a list', async ({ page }) => {

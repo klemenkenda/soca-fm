@@ -130,7 +130,8 @@ def series_latest(
     id: Annotated[list[int], Query(min_length=1, max_length=100, description="Series ids, one parameter for each.")],
 ) -> Response:
     """For the numbers of a dashboard, in one call. A series that does not exist, or is not the
-    caller's to see, is left out."""
+    caller's to see, is left out. Of a series that reaches into the future, such as tomorrow's price, the
+    value that holds now."""
 
     def build() -> tuple[Any, set[int]]:
         rows = registry.series_with_latest(db.conn, access, sorted(set(id)))

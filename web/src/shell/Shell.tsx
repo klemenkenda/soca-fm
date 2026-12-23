@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
-import { useAlerts, useExpected, useLogout, useMe, useStatus } from '../api/queries';
+import { useAlerts, useExpected, useLogout, useMe, useMissing, useStatus } from '../api/queries';
 import { useWaiting } from '../api/refused';
 import { codePath, hasRole } from '../auth';
 import { useOfficial } from '../components/alerts/useOfficial';
@@ -304,7 +304,9 @@ function TroubleCount({ mini }: { mini: boolean }) {
   const silent = status.isError;
   // the rules' alerts on sensors and sources, as the status page lists them: about the data, so here and not
   // beside Alerts, and apart from the parts of the system in trouble
-  const faults = useAlerts(['data', 'system'], i18n.language).data?.items.length ?? 0;
+  // what is missing counts by station or source, not by measurement
+  const system = useAlerts(['system'], i18n.language).data?.items.length ?? 0;
+  const faults = system + (useMissing(i18n.language).data?.count ?? 0);
   if (!silent && count === 0 && faults === 0) return null;
   const short = (n: number) => (n > 99 ? '99+' : n);
   const trouble = silent ? t('status.silent') : count > 0 ? t('status.attention', { count }) : null;

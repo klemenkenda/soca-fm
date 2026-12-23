@@ -25,7 +25,7 @@ from .common import parse_date, setup_logging
 from .contract import Connector, Options
 
 # modules of the package that are not sources
-HELPERS = frozenset({"cli", "common", "geo", "http", "timeutil", "textutil", "chunks", "meta", "contract", "poller", "updates"})
+HELPERS = frozenset({"cli", "common", "geo", "http", "timeutil", "textutil", "chunks", "meta", "contract", "poller", "recent", "updates"})
 log = logging.getLogger("soca_fm.ingest")
 
 

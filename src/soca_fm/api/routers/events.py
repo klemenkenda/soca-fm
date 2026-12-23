@@ -175,9 +175,11 @@ def event_summary(
     end = dt.datetime.now(dt.UTC).replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
     start = end - dt.timedelta(days=days)
 
-    def build() -> tuple[Any, list[int]]:
+    def build() -> tuple[Any, set[int]]:
         found = queries.summary(db.conn, access, start=start, end=end)
-        return {"start": start, "end": end, "cell_deg": queries.CELL_DEG, **found}, []
+        sources = found.pop("sources")
+        body = {"start": start, "end": end, "cell_deg": queries.CELL_DEG, **found}
+        return {**body, "attribution": credits(request, db, sources)}, sources
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, extra=(days,))
 

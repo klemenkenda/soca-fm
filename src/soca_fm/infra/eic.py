@@ -25,9 +25,9 @@ from soca_fm.events import outages
 SCHEME = "eic"
 Conn = psycopg.Connection[Any]
 _PLANT = """
-INSERT INTO entity (type, name, parent_id, attrs)
+INSERT INTO entity (type, name, parent_id, access_class, attrs)
 SELECT 'power_plant', %(name)s, (SELECT entity_id FROM entity WHERE type = 'municipality' AND name = %(place)s ORDER BY 1 LIMIT 1),
-       jsonb_build_object('origin', 'eic:' || %(eic)s::text)
+       'public', jsonb_build_object('origin', 'eic:' || %(eic)s::text)
  WHERE NOT EXISTS (SELECT 1 FROM entity WHERE type = 'power_plant' AND attrs->>'origin' = 'eic:' || %(eic)s::text)
 """
 _LINE = """

@@ -9,7 +9,7 @@ from soca_fm.infra.section_names import readable
 @pytest.mark.parametrize(
     ("cadastre", "name"),
     [
-        ("KR.GORA-ERIKA", "Kranjska Gora–Erika"),
+        ("KR.GORA-IG", "Kranjska Gora–Ig"),
         ("ZG. KUNGOTA - ŠENTILJ", "Zgornja Kungota–Šentilj"),
         ("SL.BISTRICA-SL.GRADEC", "Slovenska Bistrica–Slovenj Gradec"),
         ("LJ (KOZARJE)-BREZOVICA", "Ljubljana (Kozarje)–Brezovica"),

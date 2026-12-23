@@ -66,8 +66,8 @@ SELECT code, entity_id, CASE WHEN kind = 'dam' THEN 'dam' ELSE 'reservoir' END A
 """
 _CREATE = f"""
 WITH made AS (
-  INSERT INTO entity (type, name, geom, geom_quality, attrs)
-  SELECT type, name, geom, 'exact', jsonb_build_object('origin', '{SOURCE}:' || code, 'register', register)
+  INSERT INTO entity (type, name, geom, geom_quality, access_class, attrs)
+  SELECT type, name, geom, 'exact', 'public', jsonb_build_object('origin', '{SOURCE}:' || code, 'register', register)
     FROM _new WHERE entity_id IS NULL ORDER BY code
   RETURNING entity_id, attrs->>'origin' AS origin
 )
