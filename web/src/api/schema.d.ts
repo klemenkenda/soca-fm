@@ -1322,7 +1322,8 @@ export interface paths {
         /**
          * The country, its municipalities and larger rivers
          * @description Outlines for a map of Slovenia drawn without tiles: the country, the 212 municipalities and
-         *     the watercourses longer than 40 km, simplified to a few thousand points (about 300 m).
+         *     the watercourses longer than 40 km with those they flow on through to the next of them,
+         *     simplified to a few thousand points (about 300 m).
          */
         get: operations["map_base_api_v1_map_base_get"];
         put?: never;
@@ -5335,7 +5336,7 @@ export interface components {
             municipalities: components["schemas"]["MapMunicipality"][];
             /**
              * Rivers
-             * @description Watercourses longer than 40 km.
+             * @description Watercourses longer than 40 km, and those that take their water on.
              */
             rivers: components["schemas"]["MapShape"][];
         };

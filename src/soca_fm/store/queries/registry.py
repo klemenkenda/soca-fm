@@ -391,7 +391,9 @@ VEIL_KM = (10, 13, 17, 22, 28, 35, 44, 55, 70)
 def map_base(conn: Conn, access: Access, *, tolerance: float = 0.003) -> dict[str, Any]:
     """What the overview map draws beneath the data, simplified to a few thousand points: the
     country's outline (the union of the municipalities), the municipalities and the larger rivers
-    (over 40 km). Geometries as GeoJSON text with five decimals (about a metre)."""
+    (over 40 km), each drawn on to where its water goes: the Poljanska Sora is long enough and the
+    Sora, its last 10 km to the Sava, is a watercourse of its own. Geometries as GeoJSON text with
+    five decimals (about a metre)."""
     clause = access.clause("e.access_class")
     country = _rows(
         conn,
@@ -416,9 +418,17 @@ def map_base(conn: Conn, access: Access, *, tolerance: float = 0.003) -> dict[st
     rivers = _rows(
         conn,
         f"""
+        WITH RECURSIVE drawn AS (
+            SELECT e.entity_id FROM entity e
+            WHERE e.type = 'watercourse' AND {clause} AND ST_Length(e.geom::geography) > 40000
+            UNION
+            SELECT e.entity_id FROM drawn d
+            JOIN relation r ON r.src_id = d.entity_id AND r.type = 'upstream_of' AND r.source = 'derived:river_network'
+            JOIN entity e ON e.entity_id = r.dst_id
+            WHERE e.type = 'watercourse' AND {clause} AND {access.clause("r.access_class")}
+        )
         SELECT e.entity_id, e.name, ST_AsGeoJSON(ST_Simplify(e.geom, %(tol)s), 5) AS geometry
-        FROM entity e WHERE e.type = 'watercourse' AND {clause} AND ST_Length(e.geom::geography) > 40000
-        ORDER BY e.entity_id
+        FROM drawn JOIN entity e USING (entity_id) ORDER BY e.entity_id
         """,
         {"tol": tolerance},
     )

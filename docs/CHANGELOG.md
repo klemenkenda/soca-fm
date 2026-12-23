@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Rivers on the maps of the country are drawn to where they end (code)
+
+- The situation board, its demonstration and the overview draw watercourses over 40 km. The Poljanska Sora stopped at Škofja Loka, as the Sora itself is a watercourse of 10 km. Now every river drawn is followed downstream to the next one drawn: added are the Sora, and the last 2 km of the Ledava to the Mura, which the register calls Krka.
+- The other 19 already end in a river that is drawn, at the border, or, the Reka, in Škocjan. None has a gap along its way. The limit of 40 km stays: the Selška Sora (33.9 km) is not drawn.
+- To deploy: pull, `jobs restart api`. No migration, no web build. A browser may keep the old lines for up to 6 hours, and a page that stays open until it is loaded again.
+
 ## 2026-12-23: The situation board colours the municipalities by interventions per inhabitant, D-170 (code)
 
 - The interventions of 112 in the last 24 hours per 1,000 inhabitants, from three on, in four fixed steps. A quiet day stays without colour. A click on a municipality gives its numbers.
