@@ -18,7 +18,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from soca_fm import semantics
-from soca_fm.events import outages
 from soca_fm.ingest import meta as ingest_meta
 
 # ------------------------------------------------------------------ names of the same concept
@@ -740,6 +739,8 @@ def _with_unit_name(source: str, m: dict[str, Any]) -> dict[str, Any]:
     calls the whole of Krško "NE Krško SLO" (D-166). A unit without a name keeps its code."""
     if source != "entsoe" or not m.get("unit_eic"):
         return m
+    from soca_fm.events import outages  # events import the registry: not at the top
+
     eic = str(m["unit_eic"])
     return {**m, "unit_name": outages.codes().get(eic, {}).get("name") or m.get("unit_name") or eic}
 

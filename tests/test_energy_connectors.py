@@ -2,6 +2,7 @@
 import datetime as dt
 import logging
 
+import pandas as pd
 import pytest
 
 from soca_fm.ingest import common, entsoe, entsog, gie, jao
@@ -102,3 +103,138 @@ def test_entsog_plans_on_29_february():
     assert plan[0].start == dt.date(2023, 3, 3) and plan[-1].end == dt.date(2028, 2, 29)
     plan = entsog.plan("flows", default_options(entsog.SPEC, today=dt.date(2026, 12, 20)))
     assert plan[0].start == dt.date(2021, 12, 22)                 # any other day: as before
+
+
+# ------------------------------------------------------------------ ENTSO-E every hour (D-177); made-up values
+def curve(tag, start, values, minutes=60):
+    a = dt.datetime.fromisoformat(start)
+    b = a + dt.timedelta(minutes=minutes * len(values))
+    pts = "".join(f"<Point><position>{i}</position><quantity>{v}</quantity></Point>" for i, v in enumerate(values, 1))
+    return (f"<TimeSeries>{tag}<Period><timeInterval><start>{a:%Y-%m-%dT%H:%MZ}</start><end>{b:%Y-%m-%dT%H:%MZ}</end></timeInterval>"
+            f"<resolution>PT{minutes}M</resolution>{pts}</Period></TimeSeries>")
+
+
+def document(*series):
+    text = '<GL_MarketDocument xmlns="urn:x">' + "".join(series) + "</GL_MarketDocument>"
+    return Resp(text=text, content=text.encode())
+
+
+def line_out(end, status="A05"):
+    text = (f'<Unavailability_MarketDocument xmlns="urn:x"><docStatus><value>{status}</value></docStatus><TimeSeries><businessType>A53</businessType>'
+            "<start_DateAndOrTime.date>2026-12-22</start_DateAndOrTime.date><start_DateAndOrTime.time>08:00:00Z</start_DateAndOrTime.time>"
+            f"<end_DateAndOrTime.date>{end[:10]}</end_DateAndOrTime.date><end_DateAndOrTime.time>{end[11:]}</end_DateAndOrTime.time>"
+            "<Asset_RegisteredResource><mRID>L1</mRID><name>Line 1</name></Asset_RegisteredResource></TimeSeries></Unavailability_MarketDocument>")
+    return Resp(text=text, content=text.encode())
+
+
+NOTHING = Resp(400, text="No matching data found")
+
+
+@pytest.fixture
+def hour(monkeypatch, tmp_path):
+    """Run the hourly product at a given time against given answers; returns what was asked for."""
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(entsoe, "get_secret", lambda name: "TOKEN123")
+    monkeypatch.setattr(entsoe, "RateLimiter", lambda seconds: None)
+    real = entsoe.http.fetch
+    monkeypatch.setattr(entsoe.http, "fetch", lambda *a, **k: real(*a, **{**k, "sleep": lambda s: None}))
+
+    def go(now, query, *answers):
+        fake = Fake(*answers)
+        monkeypatch.setattr(entsoe, "get_session", lambda: fake)
+        monkeypatch.setattr(entsoe, "_utcnow", lambda: pd.Timestamp(now, tz="UTC"))
+        written = entsoe.run("hourly", opts(entsoe, only=(query,)))
+        return written, [(kw["params"]["periodStart"], kw["params"]["periodEnd"]) for _, kw in fake.calls]
+
+    return go
+
+
+def table(name):
+    d = pd.read_parquet(common.out_path("entsoe", name))
+    return {(s.split(":", 2)[2], f"{t:%dT%H:%M}"): v for s, t, v in zip(d["series_id"], d["timestamp"], d["value"], strict=True)}
+
+
+def daily(name, rows):
+    d = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
+    common.save_frame(d, "entsoe", name)
+
+
+def test_the_hourly_job_stands_beside_the_daily_one():
+    from soca_fm.ingest import cli
+
+    assert cli.parse_command(entsoe, ["--queries", "all"])[0] == ["queries"]
+    assert cli.parse_command(entsoe, ["hourly"])[0] == ["hourly"]
+    assert entsoe.plan("hourly", opts(entsoe)) == []
+    o = opts(entsoe)
+    o.dry_run = True
+    names = entsoe.run("hourly", o)
+    assert len(names) == 12 and {"load_actual_recent", "generation_recent", "flow_HU_to_si_recent", "outage_line_recent"} <= set(names)
+    with pytest.raises(SystemExit, match="gen_units"):
+        entsoe.run("hourly", opts(entsoe, only=("gen_units",)))
+
+
+def test_an_hour_asks_only_for_what_is_newer(hour):
+    sid = "entsoe:si:load_actual"
+    daily("load_actual_2026", [(sid, "2026-12-21T22:00Z", 1.0), (sid, "2026-12-21T23:00Z", 2.0)])
+    written, asked = hour("2026-12-22 03:20", "load_actual", document(curve("", "2026-12-21T23:00", [9, 3, 4])))
+    assert written == ["load_actual_recent"] and asked == [("202612220000", "202612220315")]
+    assert table("load_actual_recent") == {("load_actual", "22T00:00"): 3, ("load_actual", "22T01:00"): 4}   # 23:00 is the daily run's
+    before = common.out_path("entsoe", "load_actual_recent").stat().st_mtime_ns
+    assert hour("2026-12-22 04:20", "load_actual", NOTHING) == ([], [("202612220200", "202612220415")])
+    assert common.out_path("entsoe", "load_actual_recent").stat().st_mtime_ns == before
+    # all there is, is here: nothing is asked
+    assert hour("2026-12-22 02:05", "load_actual", NOTHING) == ([], [])
+
+
+def test_the_older_value_does_not_come_back_over_the_corrected_one(hour):
+    sid = "entsoe:si:load_actual"
+    hour("2026-12-22 23:30", "load_actual", document(curve("", "2026-12-22T21:00", [5, 6])))
+    daily("load_actual_2026", [(sid, "2026-12-22T21:00Z", 50.0), (sid, "2026-12-22T22:00Z", 60.0)])
+    hour("2026-12-23 00:30", "load_actual", document(curve("", "2026-12-22T23:00", [7])))
+    assert table("load_actual_recent") == {("load_actual", "22T23:00"): 7}
+
+
+def test_a_kind_that_lags_is_asked_again_and_one_that_ended_is_not(hour):
+    kind = lambda k: f"<MktPSRType><psrType>{k}</psrType></MktPSRType>"
+    sid = "entsoe:si:generation:"
+    daily("generation_2026", [(sid + s, t, 1.0) for s, t in [
+        ("nuclear", "2026-12-21T22:00Z"), ("nuclear", "2026-12-21T23:00Z"), ("solar", "2026-12-21T20:00Z"), ("solar", "2026-12-21T21:00Z"),
+        ("oil", "2026-12-15T00:00Z"), ("oil", "2026-12-15T01:00Z")]])
+    _, asked = hour("2026-12-22 02:00", "generation", document(curve(kind("B14"), "2026-12-21T23:00", [8, 9]), curve(kind("B16"), "2026-12-21T22:00", [1])))
+    assert asked == [("202612212200", "202612220200")]
+    assert table("generation_recent") == {("generation:nuclear", "22T00:00"): 9, ("generation:solar", "21T22:00"): 1}
+
+
+def test_a_failed_hour_leaves_what_is_stored_and_never_shows_the_token(hour, caplog):
+    caplog.set_level(logging.DEBUG)
+    hour("2026-12-22 03:20", "load_actual", document(curve("", "2026-12-22T01:00", [3])))
+    with pytest.raises(RuntimeError, match="all 1 queries"):
+        hour("2026-12-22 04:20", "load_actual", Resp(503))
+    with pytest.raises(RuntimeError, match="authentication"):
+        hour("2026-12-22 04:20", "load_actual", Resp(401, text="Unauthorized"))
+    assert table("load_actual_recent") == {("load_actual", "22T01:00"): 3} and "TOKEN123" not in caplog.text
+
+
+def test_an_outage_going_on_ends_when_announced_and_a_withdrawn_one_goes(hour):
+    from soca_fm.events import outages
+
+    sid = "entsoe:si:outage_line:L1:planned"
+    daily("outage_line_2026", [(sid, f"2026-12-21T{h:02d}:00Z", 0.0) for h in range(24)])
+    path = lambda n: common.out_path("entsoe", n)
+    _, asked = hour("2026-12-22 10:20", "outages", NOTHING, line_out("2026-12-24T14:30:00Z"), NOTHING)
+    # units, of which the daily run has nothing, then the line over four borders
+    assert asked == [("202612120000", "202612221100")] + [("202612210000", "202612221100")] * 4
+    got = table("outage_line_recent")
+    assert len(got) == 35 and got[("outage_line:L1:planned", "22T07:00")] == 0 and got[("outage_line:L1:planned", "22T10:00")] == 1
+    (e,) = outages.parse([path("outage_line_2026"), path("outage_line_recent")]).rows.itertuples()
+    assert (e.t_start, e.t_end) == (pd.Timestamp("2026-12-22 08:00", tz="UTC"), pd.Timestamp("2026-12-24 15:00", tz="UTC"))
+    # the daily run has the day meanwhile, the last hours are still in the recent table: one outage
+    daily("outage_line_2026", [(sid, f"2026-12-22T{h:02d}:00Z", float(h >= 8)) for h in range(24)])
+    _, asked = hour("2026-12-23 01:20", "outages", NOTHING, line_out("2026-12-23T00:10:00Z"), NOTHING)
+    (e,) = outages.parse([path("outage_line_2026"), path("outage_line_recent")]).rows.itertuples()
+    assert (e.t_start.day, e.t_end) == (22, pd.Timestamp("2026-12-23 01:00", tz="UTC"))              # ended: no announced end
+    # withdrawn: zeros over its hours, once
+    hour("2026-12-23 02:20", "outages", NOTHING, line_out("2026-12-23T00:10:00Z", status="A09"), NOTHING)
+    assert set(table("outage_line_recent").values()) == {0.0}
+    assert outages.parse([path("outage_line_2026"), path("outage_line_recent")]).rows.empty
+    assert hour("2026-12-23 03:20", "outages", NOTHING)[0] == []

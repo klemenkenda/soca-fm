@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: ENTSO-E every hour, D-177 (code)
+
+- A new job `entsoe_hourly` brings today: load, generation by kind, the flows over the four borders and what is out of service. It asks for what is newer than what we hold. The daily job `entsoe` stays as it is and brings the corrections.
+- An outage that is still going on ends when ENTSO-E announces it, no longer with yesterday.
+- Not tried against ENTSO-E before the deployment (the token is only on the server): look at the first run.
+- To deploy: pull, `jobs restart loader` (it reads the new outage tables), `python -m soca_fm.ingest entsoe hourly` once and a look at it, then `jobs reload` (a new job). No migration, no web build.
+
 ## 2026-12-23: The list of new sources is in the reader's language (code)
 
 - `GET /arrivals` kept one answer for both languages, so for up to five minutes everybody with the same rights read it in the language of whoever asked first.

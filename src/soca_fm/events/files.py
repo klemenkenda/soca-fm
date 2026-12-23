@@ -63,7 +63,7 @@ KINDS = [
          road.parse, after=road.close, seen=lambda p: road.poll_time(p)[1]),
     Kind("interventions", "sos112", re.compile(r"^raw/sos112/files/interventions_\d{4}\.json\.gz$"), interventions.parse_archive),
     Kind("interventions", "sos112", re.compile(r"^raw/sos112/files/live_events\.parquet$"), interventions.parse_live),
-    Kind("outages", "entsoe", re.compile(r"^raw/entsoe/outage_[a-z]+_\d{4}(?:_\d{2})?\.parquet$"),
+    Kind("outages", "entsoe", re.compile(r"^raw/entsoe/outage_[a-z]+_(?:\d{4}(?:_\d{2})?|recent)\.parquet$"),
          together=outages.parse, after=_names),
     Kind("warnings", "meteoalarm", re.compile(r"^raw/meteoalarm/files/\d{8}/warnings_\d{8}T\d{6}\.json\.gz$"),
          warnings.parse, after=warnings.close, seen=warnings.poll_time),

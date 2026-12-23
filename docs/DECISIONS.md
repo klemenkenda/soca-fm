@@ -2518,6 +2518,19 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 
 **Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.
 
+## D-177: ENTSO-E is asked every hour for today, and once a day for the corrections (2026-12-23)
+
+**Context.** ENTSO-E came once a day and ended with yesterday, so border flows and outages were 19 to 43 hours old and no outage that goes on now could be shown.
+
+**Decision.**
+
+- **An hourly job for four things**: load, generation by kind, border flows, outages. At most 15 requests, one a second at most, so that with the daily run it stays under ENTSO-E's 400 a minute. Generation by unit stays with the daily run: ENTSO-E publishes it days late.
+- **Only what is newer is asked for**: from the last value of the series that is furthest behind. A series two days behind the others has ended and is not waited for. The job looks back ten days at most.
+- **The daily run has the last word.** The hourly values stand in tables of their own (`<query>_recent`) and leave out what the yearly file has, so that no older value is loaded over a corrected one.
+- **Outages are asked whole for yesterday and today**, since they are revised. Their hours go up to the one that is running, not into the future. The announced end is kept beside them and becomes the end of the event. A withdrawn outage is set to zero.
+
+**Consequences.** An outage that is announced but has not begun is still not shown. How late ENTSO-E has each of the four is known only after the first days.
+
 ## D-175: What is measured at a unit belongs to its plant, and a plant without measurements says so (2026-12-23)
 
 **Context.** The user opened a wind turbine of 15 kW and found no series, though its power was shown. It has none, but ENTSO-E's series of single units (8 of production, 16 of outages) did hang on Slovenia instead of their plants, as "electricity market value".
