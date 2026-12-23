@@ -29,6 +29,7 @@ TABLES = {
     "assessment", "problem_case", "assistant_replay",
     "completeness", "completeness_gap", "completeness_series", "completeness_feed",
     "completeness_history", "completeness_part", "completeness_check", "completeness_runs",
+    "completeness_hour", "completeness_hour_gap", "completeness_behind",
 }  # fmt: skip
 
 

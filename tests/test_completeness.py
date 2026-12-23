@@ -598,8 +598,11 @@ def test_a_place_tells_what_is_missing_of_its_series(db, store):
     day = ago(3)
     whole = [d for d in range(1, 40) if d != 3]
     good, bad = store("vzorec", "vzorec:good", days=range(1, 40)), store("vzorec", "vzorec:bad", days=whole)
+    db.execute(
+        "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('t', 't', 't', 'point') ON CONFLICT DO NOTHING"
+    )
     place = db.execute(
-        "INSERT INTO entity (type, name, access_class) VALUES ('station', 'Vzorec', 'public') RETURNING entity_id"
+        "INSERT INTO entity (type, name, access_class) VALUES ('t', 'Vzorec', 'public') RETURNING entity_id"
     ).fetchone()[0]
     db.execute("UPDATE series SET entity_id = %s WHERE series_id = ANY(%s)", [place, [good, bad]])
     assert count.run(db, "night", NOW)["failed"] == []

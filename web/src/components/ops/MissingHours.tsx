@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 
 import { useOpsMissingHours, useOpsMissingHoursOf } from '../../api/queries';
 import { formatNumber } from '../../format';
+import page from '../../pages/page.module.css';
 import { Answer } from '../states';
 import css from './missing.module.css';
 import { Axis, Share, useSourceName } from './MissingRows';
@@ -22,7 +23,7 @@ export function MissingHours() {
         const complete = data.rows.filter((r) => r.complete);
         return (
           <>
-            <p className={css.note}>{t('opsMissing.hoursLead')}</p>
+            <p className={page.hint}>{t('opsMissing.hoursLead')}</p>
             {data.rows.length === 0 && <p>{t('opsMissing.hoursNotYet')}</p>}
             {data.rows.length > 0 && (
               <ul className={css.legend}>
