@@ -8,7 +8,7 @@ Times are local (CET) unless marked UTC.
 
 - The number of unread news stands at the person's icon, also with the menu folded; a click opens the menu with the newest three on top and the older ones below. On a phone the icon is in the bar and opens the list over the whole width.
 - Opening the list marks all as read. The number comes with `GET /auth/me` (`news_unread`), which every page asks for anyway; the list is asked for when it is opened.
-- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, after the change with the table (migration 0026) is live.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. **Migration 0026 must be live before this API starts**: `GET /auth/me` asks its table.
 
 ## 2026-12-23: News for people who are logged in: the table and the command (code, D-190)
 
