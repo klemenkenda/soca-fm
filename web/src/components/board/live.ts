@@ -18,6 +18,7 @@ import { useNow } from '../../hooks';
 import { glyphOf } from '../alerts/kinds';
 import { START } from '../exposure/choice';
 import { inBox } from '../overview/geo';
+import { loadOf } from './load';
 import { centreOf, kindOf, SHOWN_TYPES, within, type Kind } from './marks';
 import { officialOf } from './official';
 import { EXTENT, mostAtRisk, RISKS, risksNow, strengths, type RowsOf } from './risks';
@@ -130,6 +131,9 @@ export function useBoard({ now, base, alerts: opened, expected: awaited, officia
     [told, centres, minute],
   );
 
+  /** municipality -> its interventions of the last 24 hours, by its size */
+  const loads = useMemo(() => loadOf(events, municipalities, minute), [events, municipalities, minute]);
+
   const strong = useMemo(
     () => strengths(centres, official, [...alerts, ...expected].map((a) => a.alert), municipalityAt),
     [centres, official, alerts, expected, municipalityAt],
@@ -157,6 +161,7 @@ export function useBoard({ now, base, alerts: opened, expected: awaited, officia
     expected,
     official,
     events,
+    loads,
     /** the standing risks, whatever goes on */
     risks,
     /** those that something going on makes matter */

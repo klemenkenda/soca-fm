@@ -2420,6 +2420,21 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 
 The day also showed what the live board does in a great flood: with 45 gauges in alarm their names lay on each other, and interventions covered the triangles. Now a warning always lies over the events, an alarm over the warnings, and an alarm always keeps its name. A warning without room shows only the name of its gauge, or only its mark.
 
+## D-170: The situation board colours the municipalities by the interventions of the last 24 hours per inhabitant (2026-12-23)
+
+**Context.** The marks say where something happens, but not how hard a place is hit for its size. The user liked this colouring in the first version of the demonstration and asked for it on the normal board, perhaps by the number of inhabitants.
+
+**Decision.**
+
+- **The interventions of 112 that the board shows, of the last 24 hours, per 1,000 inhabitants.** Not since midnight, or the map would be empty every night. Closures, earthquakes and accidents told by others are not counted: the same accident often comes from 112 too.
+- **From three events on.** One event in a municipality of a few hundred people would otherwise shine brightest. It is a plain rule that can be said in a line; since 2018 one municipality in the country reaches it on the middle day.
+- **The steps are fixed: 0.5, 1, 3 and 10 per 1,000.** From the store: an ordinary day (15 events in the whole country) colours nothing. On the stormy 27 March 2026 it was 56 municipalities, 27 of them between 1 and 3, 16 between 3 and 10 and two above. On 4 August 2023 the hardest hit had about 30.
+- **Below everything else.** The tint of an alarm replaces it. The key stands only on a day with a colour, so a quiet board looks as before. A click on a municipality gives its numbers, and a screen reader gets them as a list.
+- **The inhabitants** are those of the 1 km grid of the Census 2021 that we hold, by area, now part of `GET /map/base`. An estimate, good for a rate.
+- **Access**: worked out in the browser from the events that the caller may see. Without interventions there is no colour.
+
+**Consequences.** The board read at most the newest 1,000 events of 24 hours, which was too few on the worst days (4,674 on 4 August 2023), so older marks would have been missing. It now reads all pages, up to 10,000 events. The demonstration has the colouring by itself, since it is the same board.
+
 ## D-162: The tables of the statistical office and of Eurostat are asked for once a week, only those updated (2026-12-23)
 
 **Context.** `sistat` was a download: a table on disk is not asked for again, so prices, tourism, employment and the rest would have stayed at 18 December 2026. The office's public list gives the time of the last update of every table in one answer.

@@ -2441,6 +2441,12 @@
     }
   },
   "board": {
+    "load": {
+      "title": "112 interventions in 24 hours per 1,000 inhabitants, from 3 on",
+      "count_one": "{{n}} intervention",
+      "count_other": "{{n}} interventions",
+      "rate": "{{rate}} per 1,000 inhabitants"
+    },
     "demo": {
       "start": "Demo",
       "hint": "Plays a busy day of the past: the floods of August 2023",

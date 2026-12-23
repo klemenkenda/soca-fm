@@ -2545,6 +2545,14 @@
     }
   },
   "board": {
+    "load": {
+      "title": "Posredovanja 112 v 24 urah na 1000 prebivalcev, od 3 naprej",
+      "count_one": "{{n}} posredovanje",
+      "count_two": "{{n}} posredovanji",
+      "count_few": "{{n}} posredovanja",
+      "count_other": "{{n}} posredovanj",
+      "rate": "{{rate}} na 1000 prebivalcev"
+    },
     "demo": {
       "start": "Demo",
       "hint": "Predvaja naporen dan iz preteklosti: poplave avgusta 2023",

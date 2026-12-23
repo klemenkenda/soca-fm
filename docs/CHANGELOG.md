@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The situation board colours the municipalities by interventions per inhabitant, D-170 (code)
+
+- The interventions of 112 in the last 24 hours per 1,000 inhabitants, from three on, in four fixed steps. A quiet day stays without colour. A click on a municipality gives its numbers.
+- The board now reads all events of the last 24 hours; before, at most the newest 1,000.
+- The API: `GET /map/base` gives the inhabitants of every municipality.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
 ## 2026-12-23: The demonstration is the real situation board, fed with 4 August 2023, D-165 (code)
 
 - The day plays on the board itself, with its own marks, colours and rules; only the data and the clock are those of that day. The gauges are in alarm by the mean of the day, and say so. Four warnings that our model would have given are marked as the model's.

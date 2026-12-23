@@ -5332,7 +5332,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             /** Municipalities */
-            municipalities: components["schemas"]["MapShape"][];
+            municipalities: components["schemas"]["MapMunicipality"][];
             /**
              * Rivers
              * @description Watercourses longer than 40 km.
@@ -5430,6 +5430,25 @@ export interface components {
             n: number;
             /** Source */
             source: string;
+        };
+        /** MapMunicipality */
+        MapMunicipality: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Geometry
+             * @description GeoJSON geometry, simplified.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /**
+             * Residents
+             * @description Inhabitants, estimated from the 1 km grid of the Census 2021. null: not known.
+             */
+            residents?: number | null;
         };
         /** MapNetwork */
         MapNetwork: {

@@ -827,14 +827,28 @@ export function usePowerCuts(on: boolean) {
   });
 }
 
-/** The events of some types since a time, for the board. */
+const PAGES = 10;
+
+/** The events of some types since a time, for the board: all of them, page by page. One page is enough on nearly every
+ * day; on 4 August 2023 it would have held only the last hours. */
 export function useBoardEvents(types: string[], start: string) {
   return useQuery({
     queryKey: ['board-events', types.join(), start],
-    queryFn: () =>
-      unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, limit: 1000 } } })) as Promise<
-        Schemas['EventPage']
-      >,
+    queryFn: async () => {
+      const page = (cursor?: string) =>
+        unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, limit: 1000, cursor } } })) as Promise<
+          Schemas['EventPage']
+        >;
+      const first = await page();
+      const items = [...first.items];
+      let next = first.next;
+      for (let i = 1; next && i < PAGES; i++) {
+        const more = await page(next);
+        items.push(...more.items);
+        next = more.next;
+      }
+      return { ...first, items, next };
+    },
     refetchInterval: 60_000,
     placeholderData: (before) => before, // the next quarter of an hour must not empty the board
   });

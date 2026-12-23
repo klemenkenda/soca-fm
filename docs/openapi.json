@@ -7844,7 +7844,7 @@
           },
           "municipalities": {
             "items": {
-              "$ref": "#/components/schemas/MapShape"
+              "$ref": "#/components/schemas/MapMunicipality"
             },
             "title": "Municipalities",
             "type": "array"
@@ -8078,6 +8078,44 @@
           "n"
         ],
         "title": "MapGroup",
+        "type": "object"
+      },
+      "MapMunicipality": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "description": "GeoJSON geometry, simplified.",
+            "title": "Geometry",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "residents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inhabitants, estimated from the 1 km grid of the Census 2021. null: not known.",
+            "title": "Residents"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "geometry"
+        ],
+        "title": "MapMunicipality",
         "type": "object"
       },
       "MapNetwork": {

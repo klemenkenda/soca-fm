@@ -103,6 +103,12 @@ class MapShape(Model):
     geometry: dict[str, Any] = Field(description="GeoJSON geometry, simplified.")
 
 
+class MapMunicipality(MapShape):
+    residents: int | None = Field(
+        None, description="Inhabitants, estimated from the 1 km grid of the Census 2021. null: not known."
+    )
+
+
 class MapBand(Model):
     km: int
     geometry: dict[str, Any]
@@ -110,7 +116,7 @@ class MapBand(Model):
 
 class MapBase(Model):
     country: dict[str, Any] | None = Field(None, description="The outline of the country, GeoJSON, simplified.")
-    municipalities: list[MapShape]
+    municipalities: list[MapMunicipality]
     rivers: list[MapShape] = Field(description="Watercourses longer than 40 km.")
     bands: list[MapBand] = Field([], description="Rounded buffers around the country, for a veil that fades outward.")
 

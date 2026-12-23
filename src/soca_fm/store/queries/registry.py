@@ -398,7 +398,11 @@ def map_base(conn: Conn, access: Access, *, tolerance: float = 0.003) -> dict[st
     municipalities = _rows(
         conn,
         f"""
-        SELECT e.entity_id, e.name, ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, %(tol)s), 5) AS geometry
+        SELECT e.entity_id, e.name, ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, %(tol)s), 5) AS geometry,
+               (SELECT round(sum(g.total * CASE WHEN ST_Within(g.geom, e.geom) THEN 1
+                                    ELSE ST_Area(ST_Intersection(g.geom, e.geom)) / ST_Area(g.geom) END))::int
+                  FROM pop_grid g WHERE g.geom && e.geom AND ST_Intersects(g.geom, e.geom)
+                   AND g.year = (SELECT max(year) FROM pop_grid)) AS residents
         FROM entity e WHERE e.type = 'municipality' AND {clause} ORDER BY e.entity_id
         """,
         {"tol": tolerance},
