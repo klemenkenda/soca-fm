@@ -289,6 +289,23 @@ Fixed before any run. Two cases, because they test different things.
 
 **Output.** `docs/validation/closure-<name>.md` and `docs/validation/access-2023-meza.md`.
 
+### 7.6 Which roads matter most (D-196)
+
+Not a scenario somebody asks for, but a list computed beforehand (`scenarios/breaks.py`, `python -m soca_fm.scenarios breaks`, job `road_breaks`). Every state road (up to class 8) is closed at one place at a time, from junction to junction, with the graph, homes, speeds and facilities of §7.2. For hospitals and for fire stations there are two lists of 20, each with the worst place of a section:
+
+| List | Ordered by |
+|---|---|
+| `none` | residents left without a way on public roads in Slovenia |
+| `longer` | residents whose way takes at least 10 minutes longer |
+
+- **Single places, not whole sections.** A section can be 28 km long; closed whole it cuts off every side street along it.
+- **Two readings.** `winter` has the roads closed that the road events mark as closed for the winter, each at the one place the event names. Passes that are open with snow chains on some days carry that mark too: they count as closed and are flagged (`chains`). An event that fits no state road is listed (`winter_unmatched`). Without any such event there is no winter reading.
+- **The same break in the other reading** stands in every row (`other`).
+- **How firm a row is.** All speeds a tenth lower or higher is the same as a limit of 9 or 11 minutes: `at` has the residents for each. A row that keeps less than half of them at 11 is `shaky`. That tests the level of the speeds, not one class of road against another.
+- **Words.** "Without a way on public roads in Slovenia", never "cut off": `perhaps` says where most of them might have a way abroad or over forest roads.
+- **Small numbers** as in §7.3. **Who sees it:** people with internal data, as it is a list of weak points.
+- A result of the model, not a warning: it does not say how likely a break is.
+
 ## 8. Type 3: asset outage → cascade
 
 The rules, effects, wording, limits and checks are in [DEPENDENCY-MODEL.md](DEPENDENCY-MODEL.md) and are not repeated. After its review, this section gets the `spec` (failed entities, start, duration, resources) and the mapping of the cascade's rows to `assets_affected`, `people_in_area` and `people_behind_asset`. Already fixed here:

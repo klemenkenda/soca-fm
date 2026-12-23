@@ -145,6 +145,10 @@ from .registry import (
     WaterNow,
 )
 from .scenarios import (
+    BreakEffect,
+    BreakSettlement,
+    RoadBreak,
+    RoadBreaks,
     Scenario,
     ScenarioComparison,
     ScenarioDifference,
@@ -167,6 +171,7 @@ from .scenarios import (
     ScenarioRunNew,
     ScenarioSummary,
     ScenarioTotal,
+    WinterRoad,
 )
 from .sun_price import SunPriceDay, SunPriceSun, SunPriceYears
 
@@ -181,6 +186,8 @@ __all__ = [
     "Arrivals",
     "AuditEvent",
     "AuditPage",
+    "BreakEffect",
+    "BreakSettlement",
     "BurjaCourse",
     "BurjaStorms",
     "Catalogue",
@@ -293,6 +300,8 @@ __all__ = [
     "RadiationSnow",
     "RadiationStations",
     "Ready",
+    "RoadBreak",
+    "RoadBreaks",
     "Scenario",
     "ScenarioComparison",
     "ScenarioDifference",
@@ -355,5 +364,6 @@ __all__ = [
     "WaterForecast",
     "WaterHistory",
     "WaterNow",
+    "WinterRoad",
     "inlined",
 ]

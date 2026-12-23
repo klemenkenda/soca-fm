@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import AwareDatetime, Field, model_validator
 
@@ -68,6 +68,68 @@ class ScenarioRoad(Model):
 
 class ScenarioRoads(Model):
     items: list[ScenarioRoad]
+    attribution: list[Credit] = []
+
+
+class BreakEffect(Model):
+    """Residents to the nearest ten; null: fewer than ten."""
+
+    none: int | None = Field(description="Without a way on public roads in Slovenia.")
+    longer: int | None = Field(description="With a way at least `limit_min` minutes longer.")
+    at: dict[str, int | None] = Field(description="The same for other limits, in minutes.")
+    minutes: int | None = Field(None, description="Half of those with a longer way have at least this much more.")
+
+
+class BreakSettlement(Model):
+    entity_id: int
+    name: str
+    people: int
+
+
+class RoadBreak(Model):
+    rank: int
+    name: str = Field(description="The section of the road.")
+    sections: list[str]
+    class_: int = Field(alias="class")
+    km: float = Field(description="Length of the closed place, from junction to junction.")
+    people: int = Field(description="Residents to the nearest ten; the lists are ordered by it.")
+    here: BreakEffect
+    other: dict[str, BreakEffect] = Field(description="The same break in the other reading.")
+    settlements: list[BreakSettlement] = Field(description="Those with the most residents concerned.")
+    perhaps: list[Literal["abroad", "forest_road"]] = Field(description="Where most of them might have a way.")
+    facilities_apart: list[str] = Field(description="Facilities that the break itself takes off the network.")
+    shaky: bool = Field(description="With all speeds a tenth higher less than half of the residents remain.")
+    geometry: dict[str, Any] | None = Field(None, description="GeoJSON geometry.")
+
+
+class WinterRoad(Model):
+    section: str
+    name: str
+    chains: bool = Field(description="Open with snow chains on some days; counted as closed.")
+
+
+class RoadBreaks(Model):
+    ABOUT: ClassVar[tuple[str, ...]] = (
+        "limit_min", "places", "places_left_out", "readings", "winter_roads", "winter_unmatched", "speeds_kmh",
+        "registers",
+    )  # fmt: skip
+
+    computed_at: dt.datetime
+    reading: Literal["summer", "winter"]
+    facility: Literal["hospital", "fire_station"]
+    none: list[RoadBreak] = Field(
+        description="Breaks that leave residents without a way, the worst place of a section."
+    )
+    longer: list[RoadBreak] = Field(description="Breaks that make the way longer, the worst place of a section.")
+    limit_min: float
+    places: int = Field(description="How many places were closed, one at a time.")
+    places_left_out: int = Field(description="Of roads with two carriageways, where the other one was not found.")
+    readings: list[str] = Field(description="Without winter closures in the road events there is no winter reading.")
+    winter_roads: list[WinterRoad]
+    winter_unmatched: list[str] = Field(description="Winter closures that fit no state road, by the name of the event.")
+    speeds_kmh: dict[str, float]
+    registers: list[dict[str, Any]]
+    no_way_before: int | None = Field(description="Residents without a known way already before any break.")
     attribution: list[Credit] = []
 
 

@@ -1190,6 +1190,94 @@
         "title": "BarWidget",
         "type": "object"
       },
+      "BreakEffect": {
+        "additionalProperties": false,
+        "description": "Residents to the nearest ten; null: fewer than ten.",
+        "properties": {
+          "at": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "The same for other limits, in minutes.",
+            "title": "At",
+            "type": "object"
+          },
+          "longer": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With a way at least `limit_min` minutes longer.",
+            "title": "Longer"
+          },
+          "minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Half of those with a longer way have at least this much more.",
+            "title": "Minutes"
+          },
+          "none": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Without a way on public roads in Slovenia.",
+            "title": "None"
+          }
+        },
+        "required": [
+          "none",
+          "longer",
+          "at"
+        ],
+        "title": "BreakEffect",
+        "type": "object"
+      },
+      "BreakSettlement": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "people"
+        ],
+        "title": "BreakSettlement",
+        "type": "object"
+      },
       "BufferFootprint": {
         "additionalProperties": false,
         "description": "Everything within a distance of an entity, at most 2000 km2.",
@@ -12804,6 +12892,246 @@
         "title": "RiverTownWidget",
         "type": "object"
       },
+      "RoadBreak": {
+        "additionalProperties": false,
+        "properties": {
+          "class": {
+            "title": "Class",
+            "type": "integer"
+          },
+          "facilities_apart": {
+            "description": "Facilities that the break itself takes off the network.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Facilities Apart",
+            "type": "array"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "GeoJSON geometry.",
+            "title": "Geometry"
+          },
+          "here": {
+            "$ref": "#/components/schemas/BreakEffect"
+          },
+          "km": {
+            "description": "Length of the closed place, from junction to junction.",
+            "title": "Km",
+            "type": "number"
+          },
+          "name": {
+            "description": "The section of the road.",
+            "title": "Name",
+            "type": "string"
+          },
+          "other": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BreakEffect"
+            },
+            "description": "The same break in the other reading.",
+            "title": "Other",
+            "type": "object"
+          },
+          "people": {
+            "description": "Residents to the nearest ten; the lists are ordered by it.",
+            "title": "People",
+            "type": "integer"
+          },
+          "perhaps": {
+            "description": "Where most of them might have a way.",
+            "items": {
+              "enum": [
+                "abroad",
+                "forest_road"
+              ],
+              "type": "string"
+            },
+            "title": "Perhaps",
+            "type": "array"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "sections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "settlements": {
+            "description": "Those with the most residents concerned.",
+            "items": {
+              "$ref": "#/components/schemas/BreakSettlement"
+            },
+            "title": "Settlements",
+            "type": "array"
+          },
+          "shaky": {
+            "description": "With all speeds a tenth higher less than half of the residents remain.",
+            "title": "Shaky",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rank",
+          "name",
+          "sections",
+          "class",
+          "km",
+          "people",
+          "here",
+          "other",
+          "settlements",
+          "perhaps",
+          "facilities_apart",
+          "shaky"
+        ],
+        "title": "RoadBreak",
+        "type": "object"
+      },
+      "RoadBreaks": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "facility": {
+            "enum": [
+              "hospital",
+              "fire_station"
+            ],
+            "title": "Facility",
+            "type": "string"
+          },
+          "limit_min": {
+            "title": "Limit Min",
+            "type": "number"
+          },
+          "longer": {
+            "description": "Breaks that make the way longer, the worst place of a section.",
+            "items": {
+              "$ref": "#/components/schemas/RoadBreak"
+            },
+            "title": "Longer",
+            "type": "array"
+          },
+          "no_way_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Residents without a known way already before any break.",
+            "title": "No Way Before"
+          },
+          "none": {
+            "description": "Breaks that leave residents without a way, the worst place of a section.",
+            "items": {
+              "$ref": "#/components/schemas/RoadBreak"
+            },
+            "title": "None",
+            "type": "array"
+          },
+          "places": {
+            "description": "How many places were closed, one at a time.",
+            "title": "Places",
+            "type": "integer"
+          },
+          "places_left_out": {
+            "description": "Of roads with two carriageways, where the other one was not found.",
+            "title": "Places Left Out",
+            "type": "integer"
+          },
+          "reading": {
+            "enum": [
+              "summer",
+              "winter"
+            ],
+            "title": "Reading",
+            "type": "string"
+          },
+          "readings": {
+            "description": "Without winter closures in the road events there is no winter reading.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Readings",
+            "type": "array"
+          },
+          "registers": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Registers",
+            "type": "array"
+          },
+          "speeds_kmh": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Speeds Kmh",
+            "type": "object"
+          },
+          "winter_roads": {
+            "items": {
+              "$ref": "#/components/schemas/WinterRoad"
+            },
+            "title": "Winter Roads",
+            "type": "array"
+          },
+          "winter_unmatched": {
+            "description": "Winter closures that fit no state road, by the name of the event.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Winter Unmatched",
+            "type": "array"
+          }
+        },
+        "required": [
+          "computed_at",
+          "reading",
+          "facility",
+          "none",
+          "longer",
+          "limit_min",
+          "places",
+          "places_left_out",
+          "readings",
+          "winter_roads",
+          "winter_unmatched",
+          "speeds_kmh",
+          "registers",
+          "no_way_before"
+        ],
+        "title": "RoadBreaks",
+        "type": "object"
+      },
       "RoadClosureSpec": {
         "additionalProperties": false,
         "description": "The assumptions of the type `road_closure`: which roads are closed, for everybody and in both directions.",
@@ -17921,6 +18249,31 @@
           "images"
         ],
         "title": "WaterNow",
+        "type": "object"
+      },
+      "WinterRoad": {
+        "additionalProperties": false,
+        "properties": {
+          "chains": {
+            "description": "Open with snow chains on some days; counted as closed.",
+            "title": "Chains",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "section": {
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "section",
+          "name",
+          "chains"
+        ],
+        "title": "WinterRoad",
         "type": "object"
       },
       "Xref": {
@@ -26130,6 +26483,110 @@
         "summary": "The database answers; how far behind the loader is",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/scenario-breaks": {
+      "get": {
+        "description": "A result of our model, not a warning: it does not say how likely a break is. Computed when the roads,\nthe places or the winter closures change. For people with internal data.",
+        "operationId": "road_breaks_api_v1_scenario_breaks_get",
+        "parameters": [
+          {
+            "description": "`winter`: with the winter closures.",
+            "in": "query",
+            "name": "reading",
+            "required": false,
+            "schema": {
+              "default": "summer",
+              "description": "`winter`: with the winter closures.",
+              "enum": [
+                "summer",
+                "winter"
+              ],
+              "title": "Reading",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "facility",
+            "required": false,
+            "schema": {
+              "default": "hospital",
+              "enum": [
+                "hospital",
+                "fire_station"
+              ],
+              "title": "Facility",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadBreaks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The caller may not do this."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "State roads on which one break does the most",
+        "tags": [
+          "scenarios"
         ]
       }
     },

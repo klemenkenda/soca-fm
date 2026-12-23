@@ -3,6 +3,7 @@
     base.py        what a scenario type is, what it writes, the list of indicators, the limits all share
     exposure.py    type 1: what lies inside a footprint
     closure.py     type 2: closed roads, and the ways to hospitals and fire stations
+    breaks.py      the state roads on which one break does the most, computed after each import (not a type)
     worker.py      the service: runs what the queue ``scenario`` holds
 
 A type is a class in ``TYPES``. ``scenario.type`` names it, ``scenario.spec`` holds its assumptions.

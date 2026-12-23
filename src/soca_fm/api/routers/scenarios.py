@@ -114,6 +114,43 @@ def roads(
     )
 
 
+@router.get(
+    "/scenario-breaks", response_model=models.RoadBreaks, summary="State roads on which one break does the most"
+)
+def road_breaks(
+    request: Request,
+    db: Database,
+    access: Reader,
+    reading: Annotated[
+        Literal["summer", "winter"], Query(description="`winter`: with the winter closures.")
+    ] = "summer",
+    facility: Literal["hospital", "fire_station"] = "hospital",
+) -> Response:
+    """A result of our model, not a warning: it does not say how likely a break is. Computed when the roads,
+    the places or the winter closures change. For people with internal data."""
+    found = queries.road_breaks(db.conn, reading, facility) if access.may_see(queries.ACCESS_CLASS) else None
+    # the winter closures come from road events that not everybody may see
+    if found is None or not queries.sees_all(db.conn, access, found[0]["inputs"]["sources"]):
+        raise not_found("list of roads")
+    run, rows = found
+    about = run["inputs"]
+    items: dict[str, list[dict[str, Any]]] = {"none": [], "longer": []}
+    for r in rows:
+        which, attrs = r.pop("list"), r.pop("attrs")
+        items[which].append({**r, **attrs})
+    return _send(
+        {
+            "computed_at": run["computed_at"],
+            "reading": reading,
+            "facility": facility,
+            **items,
+            **{k: about[k] for k in models.RoadBreaks.ABOUT},
+            "no_way_before": about["no_way_before"].get(reading, {}).get(facility),
+            "attribution": credits(request, db, queries.source_ids(db.conn, access, about["sources"])),
+        }
+    )
+
+
 @router.get("/scenarios", response_model=models.ScenarioPage, summary="Saved scenarios, the newest first")
 def scenarios(db: Database, access: Reader, page: Paging) -> Response:
     """Each with the state of its newest run."""

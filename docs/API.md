@@ -97,6 +97,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 | `GET /forecasts/models/{model}` | A forecasting model: for each group it forecasts, what it is given and how often it runs, its accuracy in the back-tests beside the other models and by quantity, its newest runs (D-100) |
 | `GET /map/traffic` | Traffic now: each direction of a road counter with its speed against the usual one, and the jams reported and still open (D-099). Both sources are restricted: empty for who may not see them |
 | `GET /scenario-types` | What-if computations: each type with the schema of its assumptions and its indicators (D-098). Everything about scenarios needs a login, and the right to see internal data. |
+| `GET /scenario-breaks` | State roads on which one break does the most (`reading`: summer or winter; `facility`: hospital or fire_station), for people with internal data (D-196). |
 | `GET /scenario-roads` | Roads, bridges and tunnels by a part of their name (`q`), to be closed in a scenario of the type `road_closure` (D-187). |
 | `GET /scenarios`, `POST /scenarios`, `GET /scenarios/{id}` | Saved assumptions, the newest first; saving one needs the scope `write:scenarios`. A saved scenario is not changed. |
 | `POST /scenarios/{id}/runs`, `GET /scenario-runs/{id}` | Ask for a run (409 while one is under way), then ask for it until `status` is `done` or `failed`. A done run has a `summary`: assumptions, method, totals and `limits`, which are shown wherever a number is. |

@@ -420,6 +420,7 @@ EVENT_READERS = {
     "store/queries/registry.py": "the number of all events, for the front page",
     "registry/inventory.py": "a table for the repository: numbers per source",
     "infra/eic.py": "links ENTSO-E's outages to plants",
+    "scenarios/breaks.py": "roads closed for the winter: served only to who sees internal data and the source of the events",
     "rules/alerts.py": "writes the events of its own alerts",
     "rules/replay.py": "rules tried on the past: a temporary table of its own",
 }

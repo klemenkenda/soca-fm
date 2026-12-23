@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Which state roads matter most, D-196 (code)
+
+- A new job `road_breaks` (`python -m soca_fm.scenarios breaks`) closes every state road at one place at a time and lists the places that leave the most residents without a way to a hospital or a fire station, or make it at least 10 minutes longer; once for summer and once with the winter closures. It computes only when something changed.
+- `GET /scenario-breaks` gives the lists to people with internal data. No page yet.
+- To deploy, after D-187: pull; the migration 0027; `jobs restart api`; the scheduler takes up the new job when it is restarted. The first run takes about three minutes.
+
 ## 2026-12-23: What a closed road does, D-187 (code)
 
 - A second type of what-if, `road_closure`: closed roads, bridges or tunnels go in; out come the residents of each settlement who lose the way to a hospital or a fire station, and how much longer it gets for others. *Experimental*, with a login only, and without a page of its own yet: scenarios are saved over the API, and the present page shows their totals and limits.
