@@ -26,6 +26,8 @@ Array = np.ndarray[Any, np.dtype[np.float64]]
 # inputs of the river gauges (forecast/runoff.py): read only by the models that name them
 RIVER = ("runoff", "upstream")
 CATCHMENT = ("catchment_rain", "catchment_temp", "catchment_snow")
+# the same with the rain of the stations behind the issue time (forecast/station_rain.py)
+STATIONS = tuple(f"{k}_stations" for k in ("runoff", *CATCHMENT))
 
 
 @dataclasses.dataclass(frozen=True)

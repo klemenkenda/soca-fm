@@ -1,0 +1,40 @@
+{
+  "title_en": "Electricity: plants, grid and borders",
+  "title_sl": "Elektrika: elektrarne, omrežje in meje",
+  "access_class": "restricted",
+  "spec": {
+    "category": "infrastructure",
+    "about_en": "One day of electricity in Slovenia: what the plants give, how much is used and what crosses the borders.",
+    "about_sl": "En dan elektrike v Sloveniji: koliko dajejo elektrarne, koliko je porabimo in koliko je teče čez meje.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "day",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 16
+      },
+      {
+        "id": "archive",
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 12
+      }
+    ],
+    "widgets": {
+      "day": {
+        "type": "power_grid",
+        "view": "day"
+      },
+      "archive": {
+        "type": "power_grid",
+        "view": "archive"
+      }
+    },
+    "filters": {
+      "period": "7d"
+    }
+  }
+}

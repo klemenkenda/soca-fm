@@ -1,0 +1,12 @@
+lat,lon,radius_km,kind,name_sl,name_en,days,years,night
+46.0690,13.6270,1.5,cement_works,cementarna v Anhovem,the cement works at Anhovo,1791,14,1.00
+46.4216,14.0977,1.5,steelworks,jeklarna na Jesenicah,the steelworks at Jesenice,509,14,0.98
+45.5494,13.7391,1.0,reflection,Koper,Koper,37,14,0.00
+46.2251,14.1748,1.0,reflection,Železniki,Železniki,26,12,0.00
+46.3960,15.5533,1.0,reflection,Slovenska Bistrica,Slovenska Bistrica,23,8,0.00
+46.3190,14.9455,1.0,reflection,Nazarje,Nazarje,13,8,0.08
+46.6337,16.2844,1.0,reflection,Renkovci,Renkovci,12,7,0.00
+46.5414,15.6482,1.0,reflection,Maribor Tabor,Maribor Tabor,11,9,0.17
+46.2423,14.3751,1.0,reflection,Kranj Primskovo,Kranj Primskovo,10,8,0.00
+45.8187,15.1341,1.0,reflection,Novo mesto,Novo mesto,10,8,0.10
+46.1668,14.6539,1.0,reflection,Lukovica,Lukovica,10,10,0.00

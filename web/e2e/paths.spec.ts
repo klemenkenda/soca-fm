@@ -16,6 +16,7 @@ import {
   fromFile, indicator,
   officialWarning,
   people,
+  power,
   scenarios,
   serveApi,
   radiation,
@@ -389,32 +390,36 @@ test('operations, the overview: what works and what does not, and the details be
   expect(api.unexpected.filter((u: string) => !u.includes('eurostat'))).toEqual([]);
 });
 
-test('the dashboards are cards, each with a picture of itself that nobody can click into', async ({ page }) => {
+test('the dashboards are cards with a picture, and one request brings them all', async ({ page }) => {
   const table = board(answers(ANALYST));
-  const spec = {
-    about_en: 'Which rivers are high now.', draft: true, filters: { period: '7d' },
-    layout: [{ id: 'a', x: 0, y: 0, w: 12, h: 4 }, { id: 'b', x: 0, y: 30, w: 12, h: 4 }],
-    widgets: { a: { type: 'text', md_en: 'In the picture', md_sl: '' }, b: { type: 'text', md_en: 'Far below', md_sl: '' } },
-  };
-  const rivers = { slug: 'rivers', title: 'Rivers', title_en: 'Rivers', title_sl: 'Reke', access_class: 'internal', category: 'environment', version: 1, updated_at: new Date().toISOString(), may_edit: false };
-  table['GET /api/v1/dashboards'] = { body: { items: [rivers], may_create: false } };
-  table['GET /api/v1/dashboards/rivers'] = { body: { ...rivers, spec } };
-  await serveApi(page, table);
+  const card = (slug: string, title: string, category: string, more = {}) => ({
+    slug, title, title_en: title, title_sl: title, access_class: 'internal', category, version: 1, updated_at: new Date().toISOString(), may_edit: false,
+    about: null, draft: false, tiles: [{ type: 'timeseries', x: 0, y: 0, w: 8, h: 4 }, { type: 'text', x: 8, y: 0, w: 4, h: 4 }, { type: 'map', x: 0, y: 30, w: 12, h: 6 }], ...more,
+  });
+  const many = Array.from({ length: 30 }, (_, i) => card(`more-${i}`, `More ${i}`, 'safety'));
+  table['GET /api/v1/dashboards'] = { body: { items: [card('rivers', 'Rivers', 'environment', { about: 'Which rivers are high now.', draft: true }), card('mura', 'Mura', 'environment'), card('buoy-vida', 'Vida', 'environment'), ...many], may_create: false } };
+  const api = await serveApi(page, table);
   await page.goto('/dashboards');
-  const card = page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Rivers', exact: true }) });
+  const main = page.getByRole('main');
+  const of = (name: string) => main.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
   await expect(page.getByRole('region', { name: 'Environment' }).getByRole('link', { name: 'Rivers', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'System' })).toHaveCount(0); // a group without a dashboard is not shown
-  await expect(card.getByText('Which rivers are high now.')).toBeVisible();
-  await expect(card.getByText('draft, not validated')).toBeVisible();
-  await expect(card.getByText('In the picture')).toBeVisible();
-  await expect(page.getByText('Far below')).toHaveCount(0); // what the picture has no room for is not asked for
-  await expect(page.getByRole('main').getByRole('link')).toHaveCount(3); // the board, the situation, Rivers: none from the pictures
-  await card.locator('[inert]').click({ force: true });
-  await expect(page).toHaveURL(/\/dashboards\/rivers$/);
-  await expect(page.getByText('In the picture')).toBeVisible();
-  await expect(page.getByText('Far below')).toHaveCount(0); // not yet in view
-  await page.locator('section').last().scrollIntoViewIfNeeded();
-  await expect(page.getByText('Far below')).toBeVisible();
+  await expect(of('Rivers').getByText('Which rivers are high now.')).toBeVisible();
+  await expect(of('Rivers').getByText('draft, not validated')).toBeVisible();
+  // one that has a photograph shows it, any other is drawn from its widgets, as far as the picture reaches
+  await expect.poll(() => of('Mura').locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth)).toBe(640);
+  await expect(of('Rivers').locator('svg g')).toHaveCount(2);
+  await expect(of('Vida').getByText('example', { exact: true })).toBeVisible(); // its values are invented
+  await expect(of('Mura').getByText('example', { exact: true })).toHaveCount(0);
+  await expect(main.getByRole('link')).toHaveCount(35); // the board, the situation and the 33: none from the pictures
+  // however many there are and however far one scrolls, the page itself asks once
+  await of('More 29').scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+  const asked = api.made.map((r) => new URL(r.url()).pathname);
+  expect(asked.filter((u) => u.includes('/dashboards'))).toHaveLength(1);
+  expect(asked.length, asked.join('\n')).toBeLessThanOrEqual(6);
+  await of('More 29').locator('svg').click({ force: true });
+  await expect(page).toHaveURL(/\/dashboards\/more-29$/);
 });
 
 for (const motion of ['no-preference', 'reduce'] as const)
@@ -502,18 +507,38 @@ for (const motion of ['no-preference', 'reduce'] as const)
     // the first weeks of a winter are bare: at this pace they are soon over
     await snow.getByRole('button', { name: '4 months/s' }).click();
     await snow.getByRole('button', { name: 'Play', exact: true }).click();
-    // so fast, some days are drawn together: close to the day, and exact as soon as it stops
-    await page.waitForTimeout(600);
-    const seen = new Set<number>();
-    for (let k = 0; k < 25; k++) {
-      const [said, drawn] = await both();
-      expect(Math.abs(said - drawn)).toBeLessThanOrEqual(60);
-      seen.add(drawn);
-      await page.waitForTimeout(60);
+    // The picture glides after the words, and a slow device changes the words less often. At any pace it lies among the
+    // depths just said, and it is exact as soon as it stops.
+    for (let round = 0; round < 3; round++) {
+      if (round > 0) await snow.getByRole('button', { name: 'Play', exact: true }).click();
+      const play = await snow.evaluate(
+        (el) =>
+          new Promise<{ depths: number; beside: number }>((done) => {
+            const said: { at: number; word: number }[] = [];
+            const depths = new Set<number>();
+            let beside = 0;
+            const look = () => {
+              const word = Number(/(\d+) cm of snow/.exec(el.querySelector('[role=slider]')!.getAttribute('aria-valuetext')!)?.[1] ?? 0);
+              const drawn = (-Number(/translate\(0 (-?[\d.]+)\)/.exec(el.querySelector('[data-stands]')!.getAttribute('transform')!)![1]) / 21.3) * 100;
+              const at = performance.now();
+              said.push({ at, word });
+              // it is there after some 70 ms, so what was said earlier than this no longer shows; five frames at least
+              const lately = said.filter((x, k) => x.at > at - 350 || k >= said.length - 5).map((x) => x.word);
+              if (lately.length < said.length) {
+                beside = Math.max(beside, drawn - Math.max(...lately), Math.min(...lately) - drawn);
+                depths.add(Math.round(drawn));
+              }
+              if (depths.size > 25) done({ depths: depths.size, beside });
+              else requestAnimationFrame(look);
+            };
+            look();
+          }),
+      );
+      // days drawn together are an average of their neighbours: at most a little beside them
+      expect(play.beside).toBeLessThanOrEqual(10);
+      await snow.getByRole('button', { name: 'Pause' }).click();
+      await expect.poll(async () => { const [said, drawn] = await both(); return Math.abs(said - drawn); }).toBeLessThanOrEqual(1);
     }
-    expect(seen.size).toBeGreaterThan(5);
-    await snow.getByRole('button', { name: 'Pause' }).click();
-    await expect.poll(async () => { const [said, drawn] = await both(); return Math.abs(said - drawn); }).toBeLessThanOrEqual(1);
   });
 
 for (const motion of ['no-preference', 'reduce'] as const)
@@ -681,6 +706,62 @@ test('the Krka at Podbočje: a day of the past, a question, and never a map of w
   await expect(card).toContainText('450 cm');
 });
 
+for (const motion of ['no-preference', 'reduce'] as const)
+  test(`the electricity of a day agrees with its borders, and says where it is calculated, motion: ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await serveApi(page, fromFile(board(answers(ANALYST)), 'power-grid'));
+    await page.goto('/dashboards/power-grid');
+    const day = page.locator('section[data-type="power_grid"]').first();
+    const card = day.locator('section[aria-live]');
+    const slider = day.getByRole('slider');
+    const net = async () => {
+      let sum = 0;
+      for (const gate of await day.locator('[data-at]').allTextContents()) sum += Number(/([\d,]+)\sMW/.exec(gate)![1]!.replace(',', '')) * (gate.includes('out of') ? 1 : -1);
+      return sum;
+    };
+    await expect(card).toContainText('measured on all four borders');
+    const said = await card.getByRole('heading').textContent();
+    expect((await net()) * (said!.includes('exports') ? 1 : -1)).toBe(Number(/([\d,]+)\sMW/.exec(said!)![1]!.replace(',', '')));
+    // the borders end at 18:00: from there the exchange is calculated, and no border has a number
+    await slider.focus();
+    await slider.press('End');
+    await expect(card).toContainText('calculated: production minus use and pumping');
+    await expect(day.locator('[data-at="AT"]')).toHaveText(/no value/);
+    await expect(day.getByText(/known until 17:45/)).toBeVisible();
+    // at night Avče pumps
+    await slider.press('Home');
+    for (let k = 0; k < 3; k++) await slider.press('PageUp');
+    await expect(card).toContainText('Pumping at Avče');
+    await day.getByRole('button', { name: 'Play' }).click();
+    await expect.poll(() => slider.getAttribute('aria-valuenow')).not.toBe('12');
+    await day.getByRole('button', { name: 'Pause' }).click();
+  });
+
+test('the electricity of today opens at its newest value', async ({ page }) => {
+  const table = fromFile(board(answers(ANALYST)), 'power-grid');
+  const day = table['GET /api/v1/power-grid/day']!.body as { date: string; today: string };
+  day.date = day.today;
+  await serveApi(page, table);
+  await page.goto('/dashboards/power-grid');
+  const first = page.locator('section[data-type="power_grid"]').first();
+  await expect(first.getByRole('slider')).toHaveAttribute('aria-valuenow', '87'); // production ends at 22:00
+  await expect(first.getByRole('button', { name: 'The next day' })).toBeDisabled();
+});
+
+test('without access to the electricity there is a sentence and no number', async ({ page }) => {
+  const table = fromFile(board(answers(ANALYST)), 'power-grid');
+  power(table, false);
+  await serveApi(page, table);
+  await page.goto('/dashboards/power-grid');
+  const parts = page.locator('section[data-type="power_grid"]');
+  await expect(parts).toHaveCount(2);
+  for (const part of await parts.all()) {
+    await part.scrollIntoViewIfNeeded(); // a part asks for its data when it comes into sight
+    await expect(part).toContainText('This page is for people who have been given access');
+    await expect(part).not.toContainText('MW');
+  }
+});
+
 test('the sources on the line of time and in the table are one choice', async ({ page }) => {
   await serveApi(page, fromFile(board(answers(ANALYST)), 'new-sources'));
   await page.goto('/dashboards/new-sources');
@@ -728,7 +809,7 @@ test('the sources on the line of time and in the table are one choice', async ({
   await expect(count).toHaveText('40');
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'kostanjevica'])
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'power-grid', 'kostanjevica'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);

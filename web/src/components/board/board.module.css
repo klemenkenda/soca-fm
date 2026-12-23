@@ -1,7 +1,7 @@
 /* The board fills the screen and shows nothing else. --u is one unit of the map (1000 wide): icons and names are
    measured in it, so they keep their proportion to the map on every screen, and `place` can keep them apart. */
 .board {
-  --vw: var(--screen-w, 1vw); --vh: var(--screen-h, 1vh); /* a miniature of the board gives the size of its own screen */
+  --vw: var(--screen-w, 1vw); --vh: var(--screen-h, 1vh); /* a board that is not the whole screen gives its own size */
   --w: min(calc(var(--vw) * 100), calc(calc(var(--vh) * 100) * var(--ratio))); --u: calc(var(--w) / 1000);
   --risk-flood: var(--field-water); --risk-landslide: #96622c; --risk-wildfire: #c9541a;
   position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; overflow: hidden; background: var(--bg); color: var(--fg);

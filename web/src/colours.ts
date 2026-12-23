@@ -17,6 +17,8 @@ const EVENTS: Record<string, string> = {
   grid_outage: 'var(--ev-outage)',
   power_cut: 'var(--ev-power-cut)',
   threshold_exceedance: 'var(--ev-threshold)',
+  satellite_hotspot: 'var(--ev-hotspot)',
+  satellite_heat_known: 'var(--ev-heat-known)',
   fire: 'var(--ev-fire)',
   nature: 'var(--ev-nature)',
   crash: 'var(--ev-road)',

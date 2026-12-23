@@ -128,6 +128,17 @@ def test_arrivals_show_only_what_the_reader_may_see(people, used):  # noqa: F811
     assert all(i["added_at"] is None for i in admin[-1:])
 
 
+def test_each_reader_gets_the_arrivals_in_their_own_language(people, used):  # noqa: F811
+    """A browser says its language in a header, not in the address: the kept answer of one is not for the other."""
+
+    def titles(lang):
+        items = people["admin"].get(f"{V1}/arrivals", headers={"Accept-Language": lang}).json()["items"]
+        return next([d["title"] for d in i["dashboards"]] for i in items if i["name"] == used[1])
+
+    assert titles("sl") == ["sl for-all", "sl secret-board"]
+    assert titles("en") != titles("sl") and not any(t.startswith("sl ") for t in titles("en"))
+
+
 def test_a_source_whose_past_values_stand_in_is_named_so(people, used, monkeypatch):  # noqa: F811
     from types import SimpleNamespace
 

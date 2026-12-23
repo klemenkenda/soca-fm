@@ -74,6 +74,8 @@ UNIT_SPELLINGS = {
     "people/day": "{persons}/d",
     "incidents/day": "{incidents}/d",
     "incidents/h": "{incidents}/h",
+    "samples/week": "{samples}/wk",
+    "consultations per 100000 people per week": "{consultations}/(100000.wk)",
     "accidents/day": "{accidents}/d",
     "interventions/day": "{interventions}/d",
     "flashes/10min": "{flashes}/(10.min)",
@@ -193,6 +195,7 @@ LOCAL_DAY = frozenset(
         "published",
         "sistat",
         "eurostat",
+        "erviss",
     }
 )
 # The feed has no time of its own: the collecting machine's clock is the time stamp (8.4).
@@ -741,6 +744,17 @@ def backend(source: str, m: dict[str, Any]) -> str:
     return "lake" if source in LAKE else "db"
 
 
+def _with_unit_name(source: str, m: dict[str, Any]) -> dict[str, Any]:
+    """The record with a readable name of the unit of a power plant. That of ``events/eic.csv`` goes first: ENTSO-E
+    calls the whole of Krško "NE Krško SLO" (D-166). A unit without a name keeps its code."""
+    if source != "entsoe" or not m.get("unit_eic"):
+        return m
+    from soca_fm.events import outages  # events import the registry: not at the top
+
+    eic = str(m["unit_eic"])
+    return {**m, "unit_name": outages.codes().get(eic, {}).get("name") or m.get("unit_name") or eic}
+
+
 def normalise(source: str, record: dict[str, Any], table: Any = None) -> NormalRecord:
     """Fixed fields of one ``series.jsonl`` record of ``source``.
 
@@ -754,7 +768,7 @@ def normalise(source: str, record: dict[str, Any], table: Any = None) -> NormalR
         # hourly files written before the connector was corrected hold the level relative to the
         # surface in cm under the name of the level above the sea (CURRENT_ARCHITECTURE 8.6)
         lookup_meta = {**m, "variable": "gw_level_rel_surface_cm", "unit": "cm"}
-    sem = semantics.lookup(source, lookup_meta, table)
+    sem = semantics.lookup(source, _with_unit_name(source, lookup_meta), table)
     variable = semantics.variable_of(m)
     place, problem = place_of(source, m)
     if problem:

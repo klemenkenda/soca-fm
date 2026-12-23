@@ -52,7 +52,8 @@ def test_a_visitor_is_sent_to_log_in(client, said):  # noqa: F811
 
 def test_every_job_of_the_system_has_its_place():
     placed = {j for _, jobs in status.COMPONENTS.values() for j in jobs}
-    assert placed == {s.name for s in services.SYSTEM}
+    assert placed | set(status.ON_TRIAL) == {s.name for s in services.SYSTEM}
+    assert not placed & set(status.ON_TRIAL)  # only the operators' page of jobs names those
 
 
 def test_all_is_well(reader, said):  # noqa: F811

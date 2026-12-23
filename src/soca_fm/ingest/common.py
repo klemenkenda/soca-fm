@@ -393,6 +393,7 @@ EVENT_FILES = re.compile(
     r"|police_accidents/files/pn\d{4}\.zip|nap/files/\d{8}/(?:events_tisa|events|roadworks)_\d{8}T\d{6}\.gz"
     r"|sos112/files/interventions_\d{4}\.json\.gz|sos112/files/live_events\.parquet"
     r"|meteoalarm/files/\d{8}/warnings_\d{8}T\d{6}\.json\.gz"
+    r"|firms/files/hotspots\.csv"
     r"|power_cuts/files/\d{8}/(?:maribor|gorenjska|primorska)_\d{8}T\d{6}\.json\.gz)$"
 )
 

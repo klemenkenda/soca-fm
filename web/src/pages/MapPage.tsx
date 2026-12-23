@@ -94,6 +94,7 @@ const EVENT_LAYERS = [
   'road_event',
   'traffic_accident',
   'earthquake',
+  'satellite_hotspot',
   'official_warning',
   'roadworks',
   'grid_outage',
@@ -955,6 +956,7 @@ export function MapPage() {
                   </>
                 )}
                 {g === 'earthquake' && heat.has(g) && <QuakeLegend />}
+                {g === 'satellite_hotspot' && heat.has(g) && <p className={css.hint}>{t('map.hotspots')}</p>}
                 {g === 'power_cut' && liveCuts && cutsOn && (
                   <>
                     <ul className={cutCss.legend}>

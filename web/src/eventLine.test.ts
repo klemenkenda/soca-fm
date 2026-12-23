@@ -18,6 +18,8 @@ const NAMES: Record<string, string> = {
   intervention_fire: 'Požar ali eksplozija',
   traffic_accident: 'Prometna nesreča',
   lightning: 'Strela',
+  satellite_hotspot: 'Toplotna točka s satelita',
+  satellite_heat_known: 'Znan vir toplote s satelita',
 };
 let readers: Record<string, Reader>;
 beforeAll(async () => {
@@ -126,4 +128,16 @@ test('a short list: announced cuts are one line, an outage that nobody planned h
   const third = cut('power_cut_unplanned', '2026-12-23T02:30:00Z');
   expect(fold([begun, again, third, ...two], readers.sl!, true).map((f) => f.events.length)).toEqual([1, 1, 1, 2]);
   expect(fold([begun, again, third, ...two], readers.sl!).map((f) => f.events.length)).toEqual([3, 1, 1]);
+});
+
+test('a hot spot is never told as a fire, and a known source of heat says what it is', () => {
+  const seen = { satellite: 'NOAA-20', confidence: 'nominal' };
+  const plain = event('satellite_hotspot', '2026-12-23T00:30:00Z', null, seen, { entity_id: 7, source: 'firms' });
+  expect(say(plain)).toBe('Toplotna točka s satelita: Celje · danes 01:30 · ni poročilo o požaru · NOAA-20 · NASA FIRMS');
+  const works = { ...seen, heat: 'cement_works', place: 'cementarna v Anhovem', place_en: 'the cement works at Anhovo' };
+  const known = event('satellite_heat_known', '2026-12-23T00:30:00Z', null, works, { entity_id: 7, source: 'firms' });
+  expect(say(known)).toBe('Znan vir toplote s satelita: cementarna v Anhovem · danes 01:30 · stalen vir toplote; pravi požar na istem mestu bi bil videti enako · NOAA-20 · NASA FIRMS');
+  expect(say(known, 'en')).toContain('the cement works at Anhovo');
+  const roof = event('satellite_heat_known', '2026-07-23T11:30:00Z', null, { ...seen, confidence: 'low', heat: 'reflection', place: 'Nazarje' }, { source: 'firms' });
+  expect(say(roof)).toContain('verjetno odsev sonca s strehe; pravi požar na istem mestu bi bil videti enako · nezanesljivo zaznana');
 });

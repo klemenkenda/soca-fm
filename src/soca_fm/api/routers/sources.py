@@ -44,7 +44,7 @@ def arrivals(request: Request, db: Database, access: Caller, lang: Lang) -> Resp
     def build() -> tuple[Any, list[int]]:
         return uses.arrivals(db.conn, access, lang), []
 
-    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, extra=(lang,))
 
 
 GROWTH_DAYS = 8

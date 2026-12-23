@@ -87,6 +87,12 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "power": {
+    "view": {
+      "day": "One day of electricity",
+      "archive": "2015 to 2016: measured flows on lines"
+    }
+  },
   "burja": {
     "view": {
       "scene": "One storm under Nanos",
@@ -420,6 +426,8 @@
     "ended": "NIB has sent no values since {{day}}."
   },
   "sourceNote": {
+    "firms": "Hot places that satellites see as they pass, a few times a day, two to three hours late. A hot spot is not a report of a fire: factories, burning in the open and the sun on roofs give the same sign, and nothing is seen below clouds. Three of four points since 2012 are at Anhovo and Jesenice; these and places of frequent reflections are among the known sources of heat. Between the end of the last yearly archive and the start of our downloads the data are incomplete.",
+    "erviss": "Weekly figures of Slovenia's network of sentinel practices, collected by ECDC. They come from a small sample and are not all the sick or all the tests in the country. In summer few samples are tested, so the share of positive ones jumps. ECDC corrects recent weeks. The date of a value is the Monday of its week.",
     "radioaktivnost": "Until 2 September 2018 the source stamped its readings one hour late: shown for precipitation from 2006 on, very likely for the dose rate too. The values are kept as published. The older instruments also gave a new dose rate only every 60 to 90 minutes, until 2022 to 2024 depending on the station, so its rises after rain show up to about an hour late.",
     "eea_aq": "Hourly values of 2001 to 2004 are probably stamped one hour late, and ozone of 2000 has no usable course of the day; the reason is not known. The daily means and all later years are not affected.",
     "bike_share": "Bikes and free docks every 10 minutes, as the systems publish them. Bikes and docks that are out of order are not counted, so the two need not add up to the number of docks, and at some stations more bikes stand than there are docks. A station may be closed, for example for the winter, and still show bikes. For Ljubljana there are also values from January to October 2014, with nothing in between.",
@@ -657,6 +665,7 @@
     "market": "Market",
     "seismic": "Earthquakes",
     "public safety": "Safety",
+    "public health": "Health",
     "street lighting": "Street lighting",
     "calendar": "Calendar",
     "other": "Other"
@@ -727,6 +736,16 @@
     "relations": "Tied to",
     "series": "Measured here",
     "noSeries": "No series you may see are tied to this place.",
+    "plant": {
+      "none": "We have no measurements of the production of this plant.",
+      "noneSeen": "Among the data you may see there are no measurements of this plant's production. Where we have them, only users with access see them.",
+      "river": "River flow at the plant",
+      "country": {
+        "solar": "Solar production in all Slovenia",
+        "wind": "Wind production in all Slovenia",
+        "hydro": "Run-of-river hydro production in all Slovenia"
+      }
+    },
     "chart": "Chart",
     "nearby": "Latest events nearby"
   },
@@ -851,7 +870,7 @@
       "kind": "Kind",
       "address": "Address",
       "operator": "Operator",
-      "power": "Power",
+      "power": "Installed power",
       "certainty": "Certainty",
       "publisher": "Data of",
       "voltage": "Voltage",
@@ -994,6 +1013,10 @@
     "felt": "felt by people",
     "megawatts": "up to {{v}} MW not available",
     "peak": "highest {{v}}",
+    "notFire": "not a report of a fire",
+    "factory": "permanent source of heat; a real fire at this very place would look the same",
+    "reflection": "probably the sun reflected by a roof; a real fire at this very place would look the same",
+    "unsure": "seen with low confidence",
     "threshold": "threshold {{v}}",
     "reason": "reason given by the distributor: {{v}}",
     "early": "ended before the time announced",
@@ -1532,6 +1555,7 @@
       "plants_live": "Power plants now",
       "sunseed": "Smart meters (SUNSEED)",
       "arso_potresi": "Earthquakes (ARSO)",
+      "firms": "Hot spots seen by satellites (NASA)",
       "seismic": "Earthquakes (EMSC)",
       "arso_hydro": "Rivers and groundwater (ARSO)",
       "cmems": "Adriatic Sea (Copernicus)",
@@ -1553,6 +1577,7 @@
       "ecmwf_opendata": "Weather forecast (ECMWF)",
       "gurs_etn": "Property sales (GURS)",
       "lpt_parking": "Car parks of Ljubljana (LPT)",
+      "erviss": "Flu and respiratory viruses (ECDC)",
       "power_cuts": "Power cuts (distributors)",
       "sos112": "Emergency interventions (112)",
       "cdse_stats": "Satellites by region (Copernicus)",
@@ -1608,6 +1633,7 @@
     "cutNoEnd": "end not known",
     "cutsHidden": "Power cuts are shown only to signed-in people with access to them. That nothing is drawn does not mean that there are no cuts.",
     "cutsMissing": "Cuts that last or are announced, from Elektro Maribor, Gorenjska and Primorska. The areas of Elektro Ljubljana and Elektro Celje are missing: an empty map there does not mean that there are no cuts.",
+    "hotspots": "Where a satellite saw a hot place as it passed, to about 400 m. These are not reports of fires: a bonfire, a factory or a roof in the sun can be hot too, and a satellite sees nothing below clouds. The cement works at Anhovo, the steelworks at Jesenice and nine places of frequent reflections are not drawn.",
     "policeUntil": "Police accidents from {{from}} to {{to}}: the police publish them months later.",
     "eventsUnplaced": "{{n}} of them have no place and are not on the map.",
     "fields": "Over the whole country",
@@ -1960,7 +1986,8 @@
   },
   "dashboard": {
     "title": "Dashboards",
-    "lead": "Pages put together from maps, charts and lists, for a place, a river or a duty.",
+    "lead": "Pages put together from maps, charts and lists, for a place, a river or a duty. The pictures are examples, not today's values.",
+    "example": "example",
     "warnings": "Warnings, open and expected",
     "none": "There are no other dashboards you may see. Some are shown only after you log in.",
     "new": "New dashboard",
@@ -2006,6 +2033,7 @@
       "river_town": "Kostanjevica na Krki",
       "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
+      "power_grid": "Electricity on the grid",
       "burja": "Burja at Podnanos",
       "radiation": "Natural radiation"
     },

@@ -42,6 +42,7 @@ import { placeName } from '../placeName';
 const Buoy = lazy(() => import('./buoy/Buoy'));
 const Lake = lazy(() => import('./lake/Lake'));
 const Burja = lazy(() => import('./burja/Burja'));
+const Power = lazy(() => import('./power/Power'));
 const Radiation = lazy(() => import('./radiation/Radiation'));
 const Snow = lazy(() => import('./snow/Snow'));
 const RiverBed = lazy(() => import('./bed/Bed'));
@@ -119,6 +120,16 @@ export function Widget({ widget: w, filters, numbers }: {
         <Frame widget={w} title={t(`burja.view.${view}`)}>
           <Suspense fallback={<Loading />}>
             <Burja view={view} />
+          </Suspense>
+        </Frame>
+      );
+    }
+    case 'power_grid': {
+      const view = w.view ?? 'day';
+      return (
+        <Frame widget={w} title={t(`power.view.${view}`)}>
+          <Suspense fallback={<Loading />}>
+            <Power view={view} />
           </Suspense>
         </Frame>
       );

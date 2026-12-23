@@ -7,7 +7,7 @@ import pytest
 from soca_fm.events import links, outages
 from soca_fm.events import store as event_store
 from soca_fm.infra import eic
-from soca_fm.registry import entities, sources
+from soca_fm.registry import entities, normalise, series, sources
 
 
 def test_the_table_is_whole():
@@ -58,3 +58,59 @@ def test_outages_find_their_plant_and_line(grid):
     ).fetchone()
     assert plant == ("Šoštanj", None)
     assert eic.check(db) == {"outages_of_known_codes": 3, "linked": 3}
+
+
+def test_the_series_of_a_unit_belong_to_its_plant_and_carry_its_name(grid):
+    """D-175. A unit nobody names, and what is of the whole country, stay with the country."""
+    db = grid
+    country = db.execute(
+        "INSERT INTO entity (type, name) VALUES ('country', 'Slovenia') RETURNING entity_id"
+    ).fetchone()[0]
+    db.execute("INSERT INTO entity_xref (entity_id, scheme, code) VALUES (%s, 'iso3166', 'SI')", [country])
+
+    def record(dataset, tail, **more):
+        return {"series_id": f"entsoe:si:{dataset}:{tail}", "dataset": dataset, "unit": "MW", "region": "SI", **more}
+
+    normals = series.normalised(
+        "entsoe",
+        [
+            record("gen_units", "28W-G-000000055L", unit_eic="28W-G-000000055L", unit_name="TE Šoštanj 5"),
+            record("gen_units", "28W-G-000000041W", unit_eic="28W-G-000000041W", unit_name="NE Krško SLO"),
+            record("gen_units", "28W-G-000000061Q", unit_eic="28W-G-000000061Q", unit_name=None),
+            record(
+                "outage_generation", "28W-G-000000121Y:forced", unit_eic="28W-G-000000121Y", unit_name="TE Šoštanj 6"
+            ),
+            record("generation", "lignite"),
+            record("installed_capacity", "lignite"),
+        ],
+    )
+    series.sync(db, "entsoe", normals)  # the codes are not known yet: all are the country's, as before
+    assert {r[0] for r in db.execute("SELECT DISTINCT entity_id FROM series").fetchall()} == {country}
+    eic.run(db)
+    assert series.sync(db, "entsoe", normals) == 3 and series.sync(db, "entsoe", normals) == 0
+    got = db.execute(
+        "SELECT s.meta->>'name', e.name, q.code FROM series s JOIN entity e USING (entity_id) LEFT JOIN quantity q USING (quantity_id) ORDER BY s.key"
+    ).fetchall()
+    assert [r[:2] for r in got] == [
+        ("Generation, NE Krško unit", "NEK"),
+        ("Generation, TE Šoštanj 5", "TE Šoštanj"),
+        ("Generation, 28W-G-000000061Q", "Slovenia"),
+        ("Generation per type (lignite)", "Slovenia"),
+        ("Installed capacity per type (lignite)", "Slovenia"),
+        ("Unavailable capacity of TE Šoštanj 6 (forced)", "TE Šoštanj"),
+    ]
+
+
+def test_megawatts_of_entsoe_are_no_market_value():
+    def quantity(dataset, variable, unit="MW"):
+        key = f"entsoe:si:{dataset}:{variable}"
+        n = normalise.normalise("entsoe", {"series_id": key, "dataset": dataset, "unit": unit, "region": "SI"})
+        return n.quantity_code, n.unit, n.kind
+
+    assert quantity("generation", "solar") == ("electric_generation", "MW", "measured")
+    assert quantity("generation", "solar_consumption") == ("electric_load", "MW", "measured")
+    assert quantity("installed_capacity", "solar") == ("installed_capacity", "MW", "measured")
+    assert quantity("load_actual", "load_actual") == ("electric_load", "MW", "measured")
+    assert quantity("wind_solar_forecast_da", "solar") == ("electric_generation", "MW", "forecast")
+    assert quantity("afrr_price", "down", "EUR/MWh") == ("electricity_price", "EUR/MWh", "measured")
+    assert quantity("imbalance_volume", "up", "MWh")[0] == "electricity_market_value"
