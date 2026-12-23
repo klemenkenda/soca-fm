@@ -650,6 +650,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/basin/winter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of these winters by the hour
+         * @description Hourly means at three heights, wind, rain and dust from 1 November. An hour without a value is null, not filled.
+         *
+         *     Up to 2025 the dust is known by the day only: its hours are null, and the days are in `/basin/winters`.
+         *     `forecast_of` is the series whose forecast goes on where the dust ends.
+         */
+        get: operations["winter_api_v1_basin_winter_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/basin/winters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Temperature inversions and dust in Ljubljana
+         * @description Every day from November to February since 2023. An inversion is a day with `mountain` above `city`.
+         */
+        get: operations["winters_api_v1_basin_winters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/burja/storm": {
         parameters: {
             query?: never;
@@ -1514,6 +1557,26 @@ export interface paths {
          *     road operators report. Between the counters nothing is known. Empty for who may not see the sources.
          */
         get: operations["map_traffic_api_v1_map_traffic_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/network-charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Time blocks and tariffs, against load and price
+         * @description The hours of the blocks in three versions, what a household is billed, and the usual day of each year.
+         */
+        get: operations["network_charge_api_v1_network_charge_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2819,6 +2882,161 @@ export interface components {
              */
             type: "bar";
         };
+        /** BasinDays */
+        BasinDays: {
+            /**
+             * City
+             * @description Temperature in Bežigrad, 299 m, °C.
+             */
+            city: (number | null)[];
+            /**
+             * First
+             * Format: date
+             * @description The day of the first values; the others follow day by day.
+             */
+            first: string;
+            /**
+             * Hill
+             * @description Temperature at Topol, 692 m, °C.
+             */
+            hill: (number | null)[];
+            /**
+             * Mountain
+             * @description Temperature on Krvavec, 1742 m, °C.
+             */
+            mountain: (number | null)[];
+            /**
+             * Pm10
+             * @description PM10 in Bežigrad, µg/m³.
+             */
+            pm10: (number | null)[];
+            /**
+             * Rain
+             * @description Rain or melted snow in Bežigrad, mm.
+             */
+            rain: (number | null)[];
+            /**
+             * Wind
+             * @description Mean wind in Bežigrad, m/s.
+             */
+            wind: (number | null)[];
+            /**
+             * Year
+             * @description The winter begins in November of this year.
+             */
+            year: number;
+        };
+        /**
+         * BasinUsual
+         * @description The daily mean of PM10 from November to February: the middle, and where 8 of 10 days lie.
+         */
+        BasinUsual: {
+            /**
+             * First
+             * @description The year in which the first winter of these begins.
+             */
+            first: number;
+            /** High */
+            high: number;
+            /**
+             * Last
+             * @description The year in which the last one ends.
+             */
+            last: number;
+            /** Low */
+            low: number;
+            /** Middle */
+            middle: number;
+        };
+        /**
+         * BasinWidget
+         * @description The Ljubljana basin under a temperature inversion: a winter as a scene, or the days compared.
+         */
+        BasinWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "basin";
+            /**
+             * View
+             * @default scene
+             * @enum {string}
+             */
+            view: "scene" | "why" | "days";
+        };
+        /** BasinWinter */
+        BasinWinter: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * City
+             * @description Temperature in Bežigrad, 299 m, °C.
+             */
+            city: (number | null)[];
+            /**
+             * First
+             * Format: date-time
+             * @description The hour of the first values; the others follow hour by hour.
+             */
+            first: string;
+            /**
+             * Forecast Of
+             * @description The series that `/series/{series_id}/forecast` goes on with; None for a winter that is over.
+             */
+            forecast_of: number | null;
+            /**
+             * Hill
+             * @description Temperature at Topol, 692 m, °C.
+             */
+            hill: (number | null)[];
+            /**
+             * Mountain
+             * @description Temperature on Krvavec, 1742 m, °C.
+             */
+            mountain: (number | null)[];
+            /**
+             * Pm10
+             * @description PM10 in Bežigrad, µg/m³.
+             */
+            pm10: (number | null)[];
+            /**
+             * Rain
+             * @description Rain or melted snow in Bežigrad, mm.
+             */
+            rain: (number | null)[];
+            /**
+             * Wind
+             * @description Mean wind in Bežigrad, m/s.
+             */
+            wind: (number | null)[];
+            /** Year */
+            year: number;
+        };
+        /** BasinWinters */
+        BasinWinters: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            usual: components["schemas"]["BasinUsual"] | null;
+            /**
+             * Winters
+             * @description November to February, by the day in Slovenia; the oldest first.
+             */
+            winters: components["schemas"]["BasinDays"][];
+        };
         /**
          * BufferFootprint
          * @description Everything within a distance of an entity, at most 2000 km2.
@@ -3082,6 +3300,129 @@ export interface components {
              */
             variable: string;
         };
+        /**
+         * ChargeBefore
+         * @description The tariff of January to September 2024.
+         */
+        ChargeBefore: {
+            /** Day */
+            day: number;
+            /** Kw */
+            kw: number;
+            /** Night */
+            night: number;
+        };
+        /** ChargeBilled */
+        ChargeBilled: {
+            /** Months */
+            months: components["schemas"]["ChargeMonth"][];
+            /**
+             * Rules
+             * @enum {string}
+             */
+            rules: "before" | "2024" | "2027";
+            /** Year */
+            year: number;
+        };
+        /**
+         * ChargeDay
+         * @description The usual day of a kind in one year: the middle value of each hour, 0 to 23 by the clock in Slovenia.
+         */
+        ChargeDay: {
+            /**
+             * Grid
+             * @description Load less sun and wind: what the grid has to bring in.
+             */
+            grid: (number | null)[];
+            /**
+             * Kind
+             * @description Winter is November to February; `off` are weekends and days free of work.
+             * @enum {string}
+             */
+            kind: "winter_work" | "winter_off" | "summer_work" | "summer_off";
+            /**
+             * Price
+             * @description The day-ahead price.
+             */
+            price: (number | null)[];
+            /**
+             * Use
+             * @description Load. Not to be compared over 1 September 2025: since then more sun is counted.
+             */
+            use: (number | null)[];
+        };
+        /** ChargeHits */
+        ChargeHits: {
+            /**
+             * Grid
+             * @description By rules: of the highest hours of what the grid brings in, those in block 1.
+             */
+            grid: {
+                [key: string]: number;
+            };
+            /**
+             * Use
+             * @description The same of what people use.
+             */
+            use: {
+                [key: string]: number;
+            };
+        };
+        /** ChargeMonth */
+        ChargeMonth: {
+            /**
+             * Off
+             * @description Days off.
+             */
+            off: number;
+            /**
+             * Prices
+             * @description Of blocks 1 to 5, as billed to a household.
+             */
+            prices: components["schemas"]["ChargePrice"][];
+            /**
+             * Work
+             * @description Working days.
+             */
+            work: number;
+        };
+        /** ChargePrice */
+        ChargePrice: {
+            /**
+             * Kw
+             * @description EUR for a kW of agreed power in a month.
+             */
+            kw: number;
+            /** Kwh */
+            kwh: number;
+        };
+        /** ChargeRules */
+        ChargeRules: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "before" | "2024" | "2027";
+            /** First */
+            first: string | null;
+            /**
+             * Hours
+             * @description The block of each hour; under the rules `before`, 1 is the higher daily tariff and 2 the lower.
+             */
+            hours: {
+                [key: string]: number[];
+            };
+            /** Last */
+            last: string | null;
+        };
+        /** ChargeYear */
+        ChargeYear: {
+            /** Days */
+            days: components["schemas"]["ChargeDay"][];
+            hits: components["schemas"]["ChargeHits"];
+            /** Year */
+            year: number;
+        };
         /** Citation */
         Citation: {
             /**
@@ -3291,7 +3632,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["BasinWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["NetworkChargeWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -6424,6 +6765,55 @@ export interface components {
              * @default false
              */
             truncated: boolean;
+        };
+        /** NetworkCharge */
+        NetworkCharge: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            before: components["schemas"]["ChargeBefore"];
+            /**
+             * Billed
+             * @description Without VAT and levies.
+             */
+            billed: components["schemas"]["ChargeBilled"][];
+            /** Last Day */
+            last_day: string | null;
+            /** Rules */
+            rules: components["schemas"]["ChargeRules"][];
+            /**
+             * Top
+             * @description How many highest hours of a year are looked at.
+             */
+            top: number;
+            /** Years */
+            years: components["schemas"]["ChargeYear"][];
+        };
+        /**
+         * NetworkChargeWidget
+         * @description The time blocks of the network charge: a clock of the day, the bill of a household, or what holds and what does not.
+         */
+        NetworkChargeWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "network_charge";
+            /**
+             * View
+             * @default clock
+             * @enum {string}
+             */
+            view: "clock" | "household" | "claims";
         };
         /** NetworkStation */
         NetworkStation: {
@@ -11808,6 +12198,103 @@ export interface operations {
             };
         };
     };
+    winter_api_v1_basin_winter_get: {
+        parameters: {
+            query: {
+                /** @description The year in which the winter begins. */
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasinWinter"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    winters_api_v1_basin_winters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasinWinters"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     storm_api_v1_burja_storm_get: {
         parameters: {
             query: {
@@ -14234,6 +14721,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapTraffic"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    network_charge_api_v1_network_charge_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkCharge"];
                 };
             };
             /** @description An argument cannot be used. */

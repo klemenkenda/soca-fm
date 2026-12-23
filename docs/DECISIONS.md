@@ -3032,3 +3032,47 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **Restricted**, like the rest of the source.
 
 **Consequences.** Each operator reports its load in its own way (losses, own use, small solar plants). Changes within a country can be compared, levels between countries cannot. No request had been made when this was written: whether all four zones have all the years shows at the first run.
+
+## D-189: The Ljubljana basin under an inversion: what counts as one, and what is only drawn (2026-12-23)
+
+**Context.** The owner wants a dashboard on why dust gathers over Ljubljana in winter. ARSO measures the temperature in Bežigrad (299 m), at Topol (692 m) and on Krvavec (1742 m), and PM10 in Bežigrad.
+
+**Decision.**
+
+- **A day has an inversion when its mean temperature on Krvavec is above that in Bežigrad.** The rule is ours and the page says so. It is strict: the stations are 1,440 m apart, so weak inversions and those of a night alone do not count.
+- **Days are those of Slovenia, from November to February**, and need 18 hours with values. The usual range of the dust is that of the daily means in these months, 8 of 10 days.
+- **Like is compared with like**: dry days with hardly any wind (below 1.2 m/s, less than 1 mm) with an inversion and without. Every mean stands with its number of days, and all are counted from the data at each request; no number is written into the text.
+- **The inversion is not called the cause of the dust.** It keeps in what heating and traffic give. The effect of the cold itself is not separated, and the page says that too.
+- **The archive first, the live observations of the same station after it.** Hours without a value stay empty. Dust is known by the day up to 2025 and by the hour from 2026.
+- **Live rain comes from the running total** (`tp_12h_acc`), not from `rr_val`: that is the rain of 10 minutes read every
+  30. On 22 December 2026 from 06 to 18 UTC the total was 2.64 mm and the readings of `rr_val` added up to 0.80.
+- **The height of the haze is drawn, not measured.** It follows the three thermometers; its density follows the dust and is stronger than the eye would see. No fog is shown.
+- **Only the dust is forecast.** Whether the inversion can be forecast has not been studied, so no lid is drawn in the days to come, and there is no "what if there were wind".
+- **The shape of the land is computed** from the Copernicus DEM (GLO-30), as with the burja (D-150). Woods, houses and fields are painted by slope, height and distance from the centre and are no map.
+
+## D-191: The time blocks of the network charge are judged by what the grid brings in, claim by claim (2026-12-23)
+
+**Context.** The owner asked whether the five time blocks of the network charge, in force since 1 October 2024, make economic sense or only earn money. The page "network-charge" gives an answer per claim, not one verdict. The study was made before the page.
+
+**What is measured.** The network charge pays for lines, so an hour is loaded when the grid has to bring in much: load less sun and wind (`ec:si:public_power:load`, `solar`, `wind_onshore`). Load alone tells another story, as at noon in summer people use much and the sun covers a large part. The reader can switch between the two. Load alone may not be compared over 1 September 2025 (D-156); less sun and wind it may.
+
+**Everything is public.** Load and price are from Energy-Charts, CC BY 4.0. Series that are not public were used only to check that the open ones give the same answers; none of their values is on the page or here. Tariffs and hours are facts from published price lists of SODO and acts of the regulator, credited with links; no text is copied, as neither site states an open licence.
+
+**Results** (hours by the clock in Slovenia; days off by our calendar of days free of work, as the act's own list could not be read).
+
+| Claim | Says | Why |
+|---|---|---|
+| Dear in winter when the grid is most loaded | holds | 91 to 97 of the 100 highest hours of each year 2019-2026 are in block 1, a tenth of all hours |
+| The same in summer, until the end of 2026 | does not hold | working days, 10-14 h against 0-5 h, middle values: 137 % in 2019, 118 in 2023, 85 in 2026, yet these hours are in the dearest summer block |
+| The hours from 2027 are better | in part | rank correlation of block and load in 2025: 0.66 against 0.48; but only 75 to 91 of the 100 highest hours |
+| Dear when energy is dear | in part | block 1 is 41 to 56 % above the mean price of the year in 2023-2026; not the aim of a network charge |
+| People moved their use because of it | cannot be told | see below |
+| Some pay less, others more | holds | the calculator, and the regulator's typical customers |
+| The blocks brought in more money | does not hold for 2025 | 329.7 million EUR billed, 391.8 planned; in 2024 401.1 and 391.0 |
+| The sum itself is justified | cannot be told | it includes a regulated return; not checked here |
+
+**Did people move?** For each winter working day (without 24 December to 5 January) the logarithm of load at 17-20 h over load at 20-22 h, corrected for temperature and sunshine in Ljubljana, season and weekday, with a level for each winter. The first winter of the blocks is 3.0 % below the one before; from one earlier winter to the next it changed by 0.7 % (standard deviation). But load moved also between hours of the same block, and the daily peak in block 1, corrected in the same way, did not fall (+1.6 %, usual change 4.0 %). Heat pumps, cars and batteries may explain it, and block 1 was at a reduced price most of the time. The regulator's 47 MW is the difference of two winters and by its own words no proof. A comparison with neighbouring countries follows when their load is in the store.
+
+**The calculator** uses what is billed, not what a list shows: in January and February 2025 households paid the price of block 2 for the power in block 1, by law; block 1 is phased in at 50 % (November 2025 to February 2026), 70 % (November 2026 to February 2027) and 90 % (November and December 2027). Power is paid for the blocks that occur in the month. For the usual house it gives 194 EUR in 2027 against 193 published. The homes, their power and the course of a day are invented and listed on the page. Exceeding the agreed power is left out: the factor was not found. Household prices of power before 2019 jump in the source and are not used.
+
+**What cannot be said.** The load of single transformers and local lines is not in our data. It may be the better reason for blocks, and at noon the sun can load such a line in the other direction.

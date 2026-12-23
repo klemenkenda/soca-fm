@@ -41,6 +41,7 @@ from .auth import (
     UserCreated,
     UserList,
 )
+from .basin import BasinWinter, BasinWinters
 from .burja import BurjaCourse, BurjaStorms
 from .chart import SeriesChart
 from .common import (
@@ -100,6 +101,7 @@ from .forecasts import (
 )
 from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
 from .market import Property
+from .network_charge import NetworkCharge
 from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .power_grid import PowerDay, PowerLines
 from .radiation import RadiationNights, RadiationRain, RadiationRules, RadiationSnow, RadiationStations
@@ -179,6 +181,8 @@ __all__ = [
     "Arrivals",
     "AuditEvent",
     "AuditPage",
+    "BasinWinter",
+    "BasinWinters",
     "BurjaCourse",
     "BurjaStorms",
     "Catalogue",
@@ -266,6 +270,7 @@ __all__ = [
     "MapTraffic",
     "Me",
     "Neighbourhood",
+    "NetworkCharge",
     "NewToken",
     "NewUser",
     "OpenInvitation",

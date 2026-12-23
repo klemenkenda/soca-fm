@@ -51,6 +51,7 @@
 .panel h2 { margin: 0 0 16px; font-size: 16px; font-weight: 650; }
 .panel .head h2 { margin: 0; }
 .head h2 { margin: 0 0 6px; font-size: 17px; font-weight: 650; }
+.anchor { scroll-margin-top: 20px; }
 .made { border-color: var(--accent); }
 .made h3 { margin: 0 0 6px; font-size: 16px; font-weight: 650; }
 .made p { max-width: 75ch; margin: 0 0 10px; font-size: 14px; }

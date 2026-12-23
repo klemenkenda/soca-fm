@@ -3,6 +3,7 @@
 from . import (
     alerts,
     auth,
+    basin,
     burja,
     catalogue,
     chart,
@@ -18,6 +19,7 @@ from . import (
     latest,
     maps,
     market,
+    network_charge,
     ops,
     power_grid,
     quantities,
@@ -51,9 +53,11 @@ ALL = [
     scenarios.router,
     radiation.router,
     burja.router,
+    basin.router,
     market.router,
     power_grid.router,
     sun_price.router,
+    network_charge.router,
     auth.router,
     ops.router,
 ]
