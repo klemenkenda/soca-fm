@@ -11,6 +11,7 @@ import { Answer } from '../states';
 import { WaterOnMap } from '../WaterToday';
 import { placeName } from '../../placeName';
 import own from './entityMap.module.css';
+import { betweenOf } from './grid';
 import css from './map.module.css';
 import { PlantProduction } from './PlantProduction';
 import { TypeWord } from './PlantSign';
@@ -28,7 +29,7 @@ function Facts({ data }: { data: Detail }) {
   const add = (key: string, value: unknown, unit = '', digits = 1) => {
     if (typeof value === 'number' && value > 0) facts.push([key, `${formatNumber(value, lang, digits)}${unit}`]);
     else if (typeof value === 'string' && value) facts.push([key, value]);
-    else if (Array.isArray(value) && value.length > 0) facts.push([key, value.join(', ')]);
+    else if (Array.isArray(value) && value.length > 0) facts.push([key, `${value.join(', ')}${unit}`]);
   };
   if (typeof register.kind === 'string' && register.kind !== 'lake' && !data.plant_kind) // which is what it is called above
     add('kind', t(`entityMap.kind.${register.kind}`, { defaultValue: plainCode(register.kind) }));
@@ -41,6 +42,7 @@ function Facts({ data }: { data: Detail }) {
     add('power', whose ? `${power} (${whose})` : power);
   }
   add('voltage', register.voltage_kv, ' kV', 0);
+  if (register.likely === true) add('certainty', t('entityMap.likely'));
   add('length', register.length_km ?? attrs.length_km, ' km');
   add('area', register.area_km2, ' km²');
   if (typeof register.area_m2 === 'number' && register.area_m2 > 0) add('area', formatArea(register.area_m2, lang));
@@ -107,6 +109,7 @@ export function EntityDrawer({ id, onClose, nameOf, onPick }: Choice & { id: num
             <p className={css.drawerSub}>
               <TypeWord type={data.type} kind={data.plant_kind} nameOf={nameOf} />. <Link to={`/entities/${data.entity_id}`}>{t('entityMap.open')}</Link>
             </p>
+            {betweenOf(data).length === 2 && <p className={css.hint}>{t('grid.runs', { a: betweenOf(data)[0], b: betweenOf(data)[1] })}</p>}
             {data.lat == null && <p className={css.hint}>{t('entityMap.noPlace')}</p>}
             <Facts data={data} />
             <PlantProduction data={data} />

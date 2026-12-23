@@ -124,12 +124,14 @@ def test_the_table_is_whole():
     assert len({r["name"] for r in rows}) == len(rows)
     for r in rows:
         assert 13.3 < float(r["lon"]) < 16.7 and 45.4 < float(r["lat"]) < 46.9
-        assert r["source"] in ("", *plants.PUBLISHERS) and r["position"] in ("seng", "wikidata", "plants_live")
+        assert r["source"] in ("", *plants.PUBLISHERS) and r["position"] in ("seng", "wikidata", "plants_live", "osm")
+        assert (r["type"] == "substation") == (r["position"] == "osm") == bool(r["osm"]) == bool(r["voltage_kv"])
         if r["type"] == "small_power_plant":
             assert not r["power_mw"] or float(r["power_mw"]) < plants.LARGE
         elif r["source"]:
             assert float(r["power_mw"]) >= plants.LARGE
-    assert {r["type"] for r in rows} == {"power_plant", "small_power_plant", "airport"}
+    assert {r["type"] for r in rows} == {"power_plant", "small_power_plant", "airport", "substation"}
+    assert [r["name"] for r in rows if r["likely"]] == ["RTP Kobarid"]
 
 
 def solar(i, lon, lat, **tags):
@@ -354,3 +356,29 @@ def test_what_others_wrote_survives_the_update_of_the_registry(db, key):
     entities.apply(db, entities.clusters([dataclasses.replace(place, name="HE Fala 2")]))  # something else changed
     got = db.execute("SELECT name, attrs->%s, attrs->>'origin' FROM entity WHERE type = 'power_plant'", [key]).fetchall()
     assert got == [("HE Fala 2", said, "plants_live:he_fala")]
+
+
+def test_a_substation_of_the_table_is_tied_to_the_lines_of_its_voltage(land):
+    """The yard of HE Formin: a line of 400 kV passes 150 m from it and does not end there (D-147)."""
+    row = dict.fromkeys(OWN[0], "") | {"type": "substation", "name": "RP A", "lon": "14.5", "lat": "46.0"}
+    row |= {"position": "osm", "voltage_kv": "110", "likely": "", "osm": "w7"}
+    for name, kv, lat in (("A-B", 110, 46.0005), ("C-D", 400, 46.001), ("E-F", 110, 46.01)):
+        land.execute(
+            "INSERT INTO entity (type, name, geom, attrs) VALUES ('power_line', %s, "
+            "ST_SetSRID(ST_MakeLine(ST_MakePoint(14.4, %s), ST_MakePoint(14.6, %s)), 4326), %s)",
+            [name, lat, lat, json.dumps({"register": {"voltage_kv": kv}})],
+        )
+    # a station of the cadastre says nothing of its voltages: as before, every line near it counts
+    land.execute(
+        "INSERT INTO entity (type, name, geom, attrs) VALUES ('substation', 'RTP K', "
+        "ST_SetSRID(ST_MakePoint(14.45, 46.0), 4326), '{\"register\": {}}')"
+    )
+    assert plants.owners(land, [row])["new"] == 1 and utilities.connect(land) == 3
+    ties = land.execute(
+        "SELECT s.name, l.name FROM relation r JOIN entity l ON l.entity_id = r.src_id JOIN entity s ON s.entity_id = r.dst_id "
+        "WHERE r.type = 'connects' ORDER BY 1, 2"
+    ).fetchall()
+    assert ties == [("RP A", "A-B"), ("RTP K", "A-B"), ("RTP K", "C-D")]
+    got = land.execute("SELECT attrs FROM entity WHERE name = 'RP A'").fetchone()[0]
+    assert got["origin"] == "osm:w7" and got["register"]["voltage_kv"] == [110] and "likely" not in got["register"]
+    assert plants.owners(land, [row])["changed"] == 0 and utilities.connect(land) == 0

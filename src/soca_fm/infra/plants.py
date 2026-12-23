@@ -1,4 +1,4 @@
-"""Power plants and airfields that the cadastre lacks (D-144): their owners' lists first, then OpenStreetMap.
+"""Power plants, airfields and substations that the cadastre lacks (D-144, D-147): a table first, then OpenStreetMap.
 
 ``places.csv``
     a table kept by hand. ``source`` says whose facts the name and the power are: ``seng`` (Soške elektrarne Nova
@@ -6,6 +6,8 @@
     neither states a licence, so only facts are taken: name, kind, power, position. ``entsoe``: the power is the sum of the
     units that produce, as ENTSO-E's outages give it (D-166). ``position`` is ``seng``, ``wikidata`` (CC0) or
     ``plants_live`` (the place of the plant's own feed). ``entity`` is the ``attrs.origin`` of a place that is here already and lacks only a position.
+    The substations are of OpenStreetMap (``osm``, position ``osm``: ODbL), so their origin is ``osm:<id>`` as below.
+    ``voltage_kv`` decides which lines are tied to them; ``likely`` is one at which the cadastre has no line.
 ``raw/osm/files/power_<yyyymmdd>.jsonl``
     what volunteers drew (connector ``osm``, product ``power``): ``ODbL``, so everything made of it has the origin
     ``osm:<id>`` and can be left out. Taken are plants of the ``KINDS``, whatever their size, and airfields, in Slovenia;
@@ -40,6 +42,8 @@ from typing import Any
 
 import psycopg
 from psycopg.types.json import Jsonb
+
+from . import utilities
 
 Conn = psycopg.Connection[Any]
 log = logging.getLogger(__name__)
@@ -146,7 +150,14 @@ def owners(conn: Conn, rows: list[dict[str, str]] | None = None) -> dict[str, in
         if r["source"] in PUBLISHERS:
             register["publisher"], register["url"] = PUBLISHERS[r["source"]]
         attrs: dict[str, Any] = {"register": register}
-        if not r["entity"]:
+        if r.get("voltage_kv"):
+            register["voltage_kv"] = [int(v) for v in r["voltage_kv"].split()]
+        if r.get("likely"):
+            register["likely"] = True
+        if r.get("osm"):
+            register["code"] = r["osm"]
+            attrs["origin"] = f"osm:{r['osm']}"
+        elif not r["entity"]:
             attrs["origin"] = f"places:{r['name']}"
         p = {
             "type": r["type"],
@@ -371,4 +382,4 @@ def run(conn: Conn, data_dir: Path, again: bool = False) -> dict[str, Any]:
     if not files:
         raise FileNotFoundError("no power file of osm on disk: run `python -m soca_fm.ingest osm power` first")
     with conn.transaction():
-        return {"owners": owners(conn), "osm": load(conn, files[-1], again)}
+        return {"owners": owners(conn), "connects": utilities.connect(conn), "osm": load(conn, files[-1], again)}
