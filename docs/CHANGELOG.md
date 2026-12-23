@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: ENTSO-E every hour, D-177 (code)
+
+- A new job `entsoe_hourly` brings today: load, generation by kind, the flows over the four borders and what is out of service. It asks for what is newer than what we hold. The daily job `entsoe` stays as it is and brings the corrections.
+- An outage that is still going on ends when ENTSO-E announces it, no longer with yesterday.
+- Not tried against ENTSO-E before the deployment (the token is only on the server): look at the first run.
+- To deploy: pull, restart the scheduler (a new job) and the loader (it reads the new outage tables). Then `python -m soca_fm.ingest entsoe hourly` once and `jobs status`. No migration, no web build.
+
 ## 2026-12-23: A dashboard on the sinking bed of the Mura, D-160 (code)
 
 - "The Mura is sinking into its bed": a bank cut open at Petanjci, with a person for the scale. The visitor moves the year and the water at the same flow sinks, by 75 cm from 1957 to 1966 to 2015 to 2024. Below: both gauges year by year, and then and now at three flows.

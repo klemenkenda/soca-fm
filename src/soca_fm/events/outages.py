@@ -8,6 +8,10 @@ the run. So times are to the hour, and two outages of one unit that touch become
 
 Runs cross the yearly files, so all outage tables are read together, and what they give is
 everything the source has: an outage that a later download no longer shows is deleted.
+
+``outage_<asset>_recent`` comes every hour and ends with the hour that is running (D-177). Where it has a
+series, its hours count and not those of the yearly file. An outage that is still going on ends where ENTSO-E
+announces it (column ``until``), not with the last hour of the table.
 """
 
 from __future__ import annotations
@@ -32,15 +36,38 @@ def codes() -> dict[str, dict[str, str]]:
         return {r["eic"]: r for r in csv.DictReader(f)}
 
 
+def _read(paths: list[Path]) -> list[pd.DataFrame]:
+    """The tables, those of the last days last, without what they replace in the yearly ones."""
+    frames: list[pd.DataFrame] = []
+    late: list[pd.DataFrame] = []
+    for p in paths:
+        recent = p.stem.endswith("_recent")
+        d = pd.read_parquet(p) if recent else pd.read_parquet(p, columns=["series_id", "timestamp", "value"])
+        d["timestamp"] = pd.to_datetime(d["timestamp"], utc=True)
+        if "until" not in d:
+            d["until"] = pd.Series(pd.NaT, index=d.index, dtype="datetime64[us, UTC]")
+        (late if recent else frames).append(d[["series_id", "timestamp", "value", "until"]])
+    for r in late:
+        if r.empty:
+            continue
+        first, last, keys = r["timestamp"].min(), r["timestamp"].max(), set(r["series_id"])
+        frames = [
+            d[~(d["timestamp"].between(first, last) & d["series_id"].isin(keys))]
+            if d["timestamp"].max() >= first
+            else d
+            for d in frames
+        ]
+    return frames + late
+
+
 def parse(paths: list[Path]) -> Parsed:
     """``raw/entsoe/outage_*.parquet``, all of them."""
-    frames = [pd.read_parquet(p, columns=["series_id", "timestamp", "value"]) for p in paths]
+    frames = _read(paths)
     columns = ["type", "ext_id", "t_start", "t_end", "geom_quality", "severity", "magnitude", "attrs"]
     if not frames:
         return Parsed(pd.DataFrame(columns=columns), whole=True)
     d = pd.concat(frames, ignore_index=True)
     read = len(d)
-    d["timestamp"] = pd.to_datetime(d["timestamp"], utc=True)
     d = (
         d[d["value"] > 0]
         .drop_duplicates(["series_id", "timestamp"], keep="last")
@@ -53,7 +80,9 @@ def parse(paths: list[Path]) -> Parsed:
         d.assign(run=fresh.cumsum())
         .groupby("run")
         .agg(key=("series_id", "first"), start=("timestamp", "min"), last=("timestamp", "max"), top=("value", "max"))
+        .join(d.assign(run=fresh.cumsum()).drop_duplicates("run", keep="last").set_index("run")["until"])
     )
+    end = (runs["last"] + HOUR).where(runs["until"].isna() | (runs["until"] <= runs["last"] + HOUR), runs["until"])
     part = runs["key"].str.split(":", expand=True)  # entsoe : si : outage_<asset> : <EIC> : <planned|forced>
     asset, eic, why = part[2].str.replace("outage_", "", regex=False), part[3], part[4]
     unit = asset == "generation"
@@ -62,7 +91,7 @@ def parse(paths: list[Path]) -> Parsed:
             "type": ("grid_outage_" + why).where(why.isin(["planned", "forced"]), "grid_outage").to_numpy(),
             "ext_id": (runs["key"] + "|" + runs["start"].dt.strftime("%Y-%m-%dT%H:%MZ")).to_numpy(),
             "t_start": runs["start"].to_numpy(),
-            "t_end": (runs["last"] + HOUR).to_numpy(),
+            "t_end": end.to_numpy(),
             "geom_quality": "unknown",
             "severity": [band(v, MW) if u else None for v, u in zip(runs["top"], unit, strict=True)],
             "magnitude": runs["top"].where(unit).to_numpy(),

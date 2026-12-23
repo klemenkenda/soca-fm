@@ -2488,3 +2488,16 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **Without access to the source nothing is asked for**, so no number or gap can tell of it.
 
 **Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.
+
+## D-177: ENTSO-E is asked every hour for today, and once a day for the corrections (2026-12-23)
+
+**Context.** ENTSO-E came once a day and ended with yesterday, so border flows and outages were 19 to 43 hours old and no outage that goes on now could be shown.
+
+**Decision.**
+
+- **An hourly job for four things**: load, generation by kind, border flows, outages. At most 15 requests, one a second at most, so that with the daily run it stays under ENTSO-E's 400 a minute. Generation by unit stays with the daily run: ENTSO-E publishes it days late.
+- **Only what is newer is asked for**: from the last value of the series that is furthest behind. A series two days behind the others has ended and is not waited for. The job looks back ten days at most.
+- **The daily run has the last word.** The hourly values stand in tables of their own (`<query>_recent`) and leave out what the yearly file has, so that no older value is loaded over a corrected one.
+- **Outages are asked whole for yesterday and today**, since they are revised. Their hours go up to the one that is running, not into the future. The announced end is kept beside them and becomes the end of the event. A withdrawn outage is set to zero.
+
+**Consequences.** An outage that is announced but has not begun is still not shown. How late ENTSO-E has each of the four is known only after the first days.
