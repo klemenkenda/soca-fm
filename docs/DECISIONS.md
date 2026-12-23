@@ -2336,6 +2336,22 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 
 **If the feed is ever corrected**, its values become 3.6 times larger from one day to the next, and the label has to change from that day on. The valid range of m/s (75 and 90) catches only the strongest of them.
 
+## D-150: The burja at Podnanos, one storm at a time, with a rule of our own for what a storm is (2026-12-23)
+
+**Context.** The owner wants dashboards that show one thing well. ARSO's station at Podnanos has the wind every ten minutes since July 2015, in public data.
+
+**Decision.**
+
+- **What one storm is, is our rule, and the page says so:** gusts of at least 72 km/h (20 m/s) from between 20 and 110 degrees, in at least 6 readings of ten minutes; it is over after 6 hours without one. Another rule gives another number of storms, so the answer of the API carries the rule. No official warning levels are named on the page.
+- **Storms are found in the store at each request**, never kept in a file: `/api/v1/burja/storms` and `/api/v1/burja/storm`. All of it is public (ARSO, CC BY 4.0).
+- **The series of the archive only.** The live observations of the same station are another series with other steps; they are not joined, so the newest storm is as new as the archive.
+- **The outline of Nanos is the true one**, as seen from the station, computed from the Copernicus DEM (GLO-30) that we hold as part of the source `static`. No photograph is used. `scripts/build_burja_scene.py` paints the picture; woods, rock and fields follow slope and height, so they are no map.
+- **Measured and drawn are kept apart.** The wind sock, the trees and the grass follow the readings. The cloud on the ridge, the swell between two readings, the leaves, the lorry and the village are drawn, and the page says so.
+- **The force on a person, an umbrella and a lorry is calculated** by one formula with rounded values that the page lists. It does not say whether a lorry would tip over.
+- **Storms by month are averages a year**, as the station has measured some months in more years than others.
+
+**Not shown.** Whether a road was closed, and any forecast.
+
 ## D-155: Natural radiation on a dashboard one can play with, for people with access only (2026-12-23)
 
 **Context.** The owner wants the effects of D-154 to be seen and tried out: rain, snow, still nights and height, with a what-if. The network behind `radioaktivnost` states no licence, so its values may not be shown to everybody.

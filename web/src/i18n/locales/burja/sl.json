@@ -45,6 +45,7 @@
   "rule": "Kaj šteje za en vihar, je naše pravilo in ne pravilo ARSO: sunki vsaj {{gust}} km/h iz smeri med {{from}}° in {{to}}°, in sicer v vsaj {{least}} desetminutnih meritvah. Vihar se konča po {{pause}} urah brez takega sunka. Po drugem pravilu bi bilo število viharjev drugačno.",
   "since": "Meritve od {{first}} do {{last}}.",
   "drawn": "Narisano in ne izmerjeno: oblak na grebenu, ki burjo pogosto spremlja, nihanje vetra med dvema meritvama, listje, tovornjak in vas. Iz meritev ni razvidno, ali je bila katera cesta zaprta.",
+  "terrainNotice": "Obris grebena: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
   "force": {
     "lead": "Dvakrat hitrejši veter potiska štirikrat močneje. Premaknite drsnik in poglejte, koliko je to.",
     "wind": "Hitrost vetra",

@@ -50,6 +50,7 @@ function Among({ all, usual }: { all: Storms; usual: Usual }) {
           <p>{t('burja.rule', { gust: num(kmh(rule.gust)), from: num(rule.from_deg), to: num(rule.to_deg), least: num(rule.readings), pause: num(rule.pause_h) })}</p>
           <p>{all.first && all.last && t('burja.since', { first: date(Date.parse(all.first)), last: date(Date.parse(all.last)) })}</p>
           <p>{t('burja.drawn')}</p>
+          <p>{t('burja.terrainNotice')}</p>
         </details>
       </div>
       <Attribution credits={all.attribution} />

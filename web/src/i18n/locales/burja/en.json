@@ -45,6 +45,7 @@
   "rule": "What counts as one storm is our own rule, not ARSO's: gusts of at least {{gust}} km/h from between {{from}}° and {{to}}°, in at least {{least}} ten-minute readings. The storm is over after {{pause}} hours without such a gust. Another rule would give another number of storms.",
   "since": "Readings from {{first}} to {{last}}.",
   "drawn": "Drawn, not measured: the cloud on the ridge, which often comes with the burja, the swell between two readings, the leaves, the lorry and the village. The readings do not tell whether a road was closed.",
+  "terrainNotice": "The outline of the ridge: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
   "force": {
     "lead": "Twice the wind pushes four times as hard. Move the slider and see how much that is.",
     "wind": "Wind speed",

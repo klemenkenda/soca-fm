@@ -31,13 +31,14 @@ export function grow(seed: number, height: number, levels = 6): Branch[] {
 /** Where each branch ends in a wind of `push` (0 calm, 1 a storm) that blows towards `side` (-1 left, 1 right). */
 export function stand(tree: readonly Branch[], push: number, side: number, shake: (i: number) => number, into: Float64Array): Float64Array {
   // x, y and direction of the end of every branch, one after the other
+  // the push grows faster than the speed, as the force does
   for (let i = 0; i < tree.length; i++) {
     const b = tree[i]!;
     const at = b.parent * 3;
     const [x, y, way] = b.parent < 0 ? [0, 0, 0] : [into[at]!, into[at + 1]!, into[at + 2]!];
     let angle = way + b.turn;
     // each branch turns towards where the wind goes, the thin ones more, and never beyond it
-    const give = Math.min(0.6, push * (0.09 + 0.085 * b.level));
+    const give = Math.min(0.7, push ** 1.6 * (0.13 + 0.11 * b.level));
     angle += (side * 1.5 - angle) * give * Math.abs(side) + shake(i) * push * 0.035 * b.level;
     into[i * 3] = x + Math.sin(angle) * b.length;
     into[i * 3 + 1] = y - Math.cos(angle) * b.length;
