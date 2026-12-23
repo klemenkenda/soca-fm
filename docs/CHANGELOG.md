@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: How much of the data came against how much was due is counted, D-204, first part (code)
+
+- New jobs `completeness` (each hour: today and yesterday) and `completeness_night` (03:30: the last 62 days, what is usual, how late each feed is, then up to 40 minutes of the history by month). They read raw values and write counts only.
+- New tables `completeness`, `completeness_gap`, `completeness_series`, `completeness_feed`, migration 0033. No page and no API yet; the alerts are as before.
+- To deploy, with the page: pull, migration 0033, once `python -m soca_fm.completeness night --days 400` at night, then restart the supervisor. Its time on sentinel is not measured yet.
+
 ## 2026-12-23: The comparison of models shows and keeps every answer, D-203 (code)
 
 - `python -m soca_fm.assist compare` gives each answer beside what really happened, and says which past cases a model made up. Each answer is added to `data/jobs/assist_compare.jsonl` as it comes, before anything is printed.

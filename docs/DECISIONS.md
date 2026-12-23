@@ -3389,3 +3389,21 @@ A process that still runs older code is not held back by this: after a deploy th
 - **Mails that atena sends itself go without an assessment**, and so does a mail when the database is down. The supervisor gets no key.
 
 **Consequences.** The past is thin: on 23 December 21 closed problems of the scheduler, 46 failed runs and 962 closed alerts, about a week, and no operator had ever written a note. The first answers rest mostly on the lessons, and every answer says on how many earlier problems it rests. Kept: who asked and judged 90 days, assessments a year, cases two years (DATA-PROTECTION.md §2).
+
+## D-204: What is due follows from what a series usually brings, and missing data are counted by it (2026-12-23)
+
+**Context.** The owner wants to see at a glance which data are missing. The period of a series cannot say it: the traffic counters state 5 minutes and are fetched every 15, so by it two thirds would be missing for ever. Many series state none.
+
+**Decision.** One definition, in `soca_fm.completeness`, without a database in it.
+
+- **Due** on a day is the upper quarter of the values of the 28 days before that had any, at most what the period allows. An outage of some days so does not become normal. A slower series is due again after one and a half of its usual steps, once per step.
+- **Nothing is due** before the first value, after the end of a place (D-194), in a season in which the series was silent in both years before, or while the feed's usual delay has not passed.
+- **The delay is learned** from days the hourly job saw from their beginning. Until there are seven of them it is a long guess: how late the values are now, the interval of our own job and an hour. A day inside it waits; it is not missing. A delay the provider publishes can be written into `feeds.csv`.
+- **After 90 silent days** a series is no longer due, but what it once brought stays in `once`, so that a feed that lost its stations for good does not look whole.
+- **Under 2 % missing counts as complete.**
+- **Not judged by time**, by the list in `feeds.csv`: earthquakes, permits, samples of water, sales, accidents, counts of road events. The travel times of NAP, whose sections come and go, are judged by the hours in which any came.
+- **History** is counted by month, with what was usual within a year of it. A hole inside a series is missing; whether the provider ever had those values cannot be told from them.
+- **Counts by feed, day and class of access.** A public source can hold restricted series; their state must not show in the public sum. Per series only the days with something missing are kept, days for 400 days, months for good. Larger units are sums.
+- **Read from raw values**, since older means may be missing (D-192).
+
+**Consequences.** The alerts keep their own rules for now; bringing them to this definition is a step of its own, with a before and after. A slow decay lowers what is due, and only `once` tells it. In the first weeks most delays are guesses, so real gaps of the last days of slow feeds show late rather than early.
