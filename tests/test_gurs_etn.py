@@ -11,7 +11,7 @@ import pytest
 from soca_fm import semantics
 from soca_fm.ingest import common, gurs_etn, jgp
 from soca_fm.ingest.contract import default_options
-from soca_fm.registry import normalise
+from soca_fm.registry import entities, normalise
 
 DEAL = "ID_POSLA,VRSTA_KUPOPRODAJNEGA_POSLA,DATUM_SKLENITVE_POGODBE,POGODBENA_CENA_ODSKODNINA,TRZNOST_POSLA"
 PART = "ID_POSLA,OBCINA,VRSTA_DELA_STAVBE,NOVOGRADNJA,PRODANI_DELEZ_DELA_STAVBE,UPORABNA_POVRSINA,ULICA"
@@ -132,6 +132,13 @@ def test_older_names_and_younger_municipalities(tmp_path):
     today, since, strange = gurs_etn._places(files)
     assert set(today) == {"zalec", "ankaran", "bled", "sveta_trojica_v_slovenskih_goricah"}
     assert since == {"ankaran": 2015} and strange == {"nekje"}
+    # the names are in capitals: another source's name for the same municipality is the one shown, in any order
+    meta = gurs_etn._meta(["gurs_etn:zalec:flat_sales_12m"], today, since, "2026-11-21")[0]
+    raw = {"series_id": meta.series_id, "region": "obcina:zalec", "region_name": "ŽALEC"}
+    ours, _ = normalise.place_of("gurs_etn", raw)
+    theirs, _ = normalise.place_of("sos112", {**raw, "region_name": "Žalec (municipality)"})
+    for order in ([ours, theirs], [theirs, ours]):
+        assert [c.head.name for c in entities.clusters(order)] == ["Žalec"]
     assert "sveta_trojica_v_slovenskih_goricah" in set(gurs_etn.singles(files[2010][1])["place"])
 
 

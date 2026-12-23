@@ -101,7 +101,9 @@ RENAMED = {
     "sv_trojica_v_slov_goricah": "sveta_trojica_v_slovenskih_goricah",
     "sveti_jurij_v_slov_goricah": "sveti_jurij_v_slovenskih_goricah",
 }
-YOUNGER = ("ankaran", "mirna")  # split off since the register began: nothing before the first file that names them
+# split off since the register began, with their first whole year in the files; Ankaran is in single rows of older ones,
+# while its other sales of those years are still under Koper
+YOUNGER = {"ankaran": 2015, "mirna": 2012}
 _FILE = re.compile(r"^sales_(\d{4})_(\d{8})\.zip$")
 log = logging.getLogger(__name__)
 
@@ -208,7 +210,7 @@ def monthly(
     deals: pd.DataFrame, months: pd.PeriodIndex, places: Iterable[str], since: dict[str, int] | None = None
 ) -> pd.DataFrame:
     """``timestamp, series_id, value``. ``places``: the municipalities, which get a zero for a year in which nothing was
-    sold, from the year ``since`` on. A sale in another place counts for the country."""
+    sold; one of ``since`` has no value that looks at an earlier year. A sale in another place counts for the country."""
     if months.empty:
         return pd.DataFrame(columns=["timestamp", "series_id", "value"])
     deals = deals[deals["month"].isin(months)]
@@ -243,6 +245,7 @@ def monthly(
             sold.index = pd.MultiIndex.from_product([sold.index, [pd.Period(f"{y}-12", "M")]], names=["place", "month"])
             add(f"{word}_sales_12m", sold.astype(float))
         year = median(wide[wide["month"].isin(whole)].groupby(["place", "month"]), kind)
+        year = year[[(m - WINDOW + 1).year >= (since or {}).get(p, 0) for p, m in year.index]]
         keep = [
             (p, m) for p, s in year.groupby(level="place") for m in apart(sales[p], s.index.get_level_values("month"))
         ]
@@ -285,7 +288,7 @@ def _places(files: dict[int, tuple[pd.Timestamp, Path]]) -> tuple[dict[str, str]
         with zipfile.ZipFile(p) as z:
             named[y] = {slug(n): n for n in _table(z, "DELISTAVB", ["OBCINA"])["OBCINA"].dropna().unique()}
     today = {k: n for y in sorted(files)[-2:] for k, n in named[y].items() if k not in RENAMED}
-    since = {k: min(y for y in named if k in named[y]) for k in YOUNGER if k in today}
+    since = {k: y for k, y in YOUNGER.items() if k in today}
     return today, since, {k for found in named.values() for k in found} - today.keys() - RENAMED.keys()
 
 

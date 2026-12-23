@@ -53,13 +53,14 @@ def test_whole_years_of_a_municipality(twin, access):  # noqa: F811
             entity("municipality", "Nova"),
         )
         for what in ("flat_sales_12m", "house_sales_12m"):
-            write(land, "SI", what, {(2024, 12): 90, (2025, 12): 80}, '{"database": "2026-11-21"}')
+            write(land, "SI", what, {(2024, 12): 90, (2025, 12): 80}, '{"raw": {"database": "2026-11-21"}}')
         write(land, "SI", "flat_sales", {(2025, 12): 7})  # of a month: not asked for
         write(place, "izmisljena", "flat_sales_12m", {(2025, 12): 24})
         write(place, "izmisljena", "house_sales_12m", {(2024, 12): 0, (2025, 12): 0})
         # the window that ends in November is not the year's, nor is that of the running year
         write(place, "izmisljena", "flat_price_m2_12m", {(2024, 11): 1500, (2025, 12): 1700, (2026, 2): 1900})
-        write(young, "nova", "flat_sales_12m", {}, '{"since": 2025}')
+        write(young, "nova", "flat_sales_12m", {(2024, 12): 0}, '{"raw": {"since": 2025}}')
+        write(young, "nova", "flat_price_m2_12m", {(2024, 12): 1500})
         conn.commit()
     body = ok(TestClient(create_app(listen=False)).get(f"{V1}/property"), models.Property)
     if access == "restricted":
@@ -73,5 +74,6 @@ def test_whole_years_of_a_municipality(twin, access):  # noqa: F811
     assert one["flat_price"] == [None, 1700] and one["house_price"] == [None, None]
     assert one["flat_sales"] == ["<5", 24] and one["house_sales"] == [0, 0]
     assert new["flat_sales"] == [None, "<5"]  # it was no municipality in 2024
+    assert new["flat_price"] == [None, None]
     assert "1500" not in str(body) and "1900" not in str(body)
     assert [c["source"] for c in body["attribution"]] == ["gurs_etn"]

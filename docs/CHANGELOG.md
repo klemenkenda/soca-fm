@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Names of the municipalities, and three repairs of the property data (code)
+
+- Since the first sync of `gurs_etn` all municipalities were named in capitals, on the whole site. That source now names none that another source names.
+- `/property` gives the date of GURS's database again, and nothing for Mirna before 2012 and Ankaran before 2015, when their sales were still under Trebnje and Koper.
+- To deploy: pull. `jobs restart gurs_etn` makes its table anew; no file is fetched unless GURS has a newer one. When it is loaded, `jobs restart registry`: the changed rules start a full sync, which brings the names back. Then `jobs restart api`. No web build, no migration.
+
 ## 2026-12-23: Prices and number of flats and houses sold, per municipality, D-159 (code)
 
 - New source `gurs_etn`: monthly from 2008, from GURS's register of property sales. Only counts and medians from at least 5 sales; no single deals, and 1 to 4 sales are said as "fewer than 5". A month appears about four months after its end.
