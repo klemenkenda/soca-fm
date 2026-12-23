@@ -1794,6 +1794,94 @@
     "invalidHere": "The newest value is marked as not usable: the sensor has failed, or it cannot measure in these conditions. It is not shown here or in the chart; the files keep it as it came from the source.",
     "here": "The newest value is outside the range that is possible for this quantity. It is not shown here or in the chart; the files keep it as it came from the source."
   },
+  "roadBreaks": {
+    "title": "Which roads matter most",
+    "short": "Where a break of a road would affect the most residents",
+    "lead": "What happens when a state road breaks at one single place? For each road the page shows the place where a break would affect the most residents. This is a calculation, not a warning.",
+    "notThere": "This list does not exist, or you may not see it.",
+    "pick": {
+      "reading": "Season",
+      "facility": "Way to",
+      "list": "Effect of the break"
+    },
+    "reading": {
+      "summer": "Summer",
+      "winter": "Winter"
+    },
+    "in": {
+      "summer": "in summer",
+      "winter": "in winter"
+    },
+    "facility": {
+      "hospital": "Way to a hospital",
+      "fire_station": "Way to a fire station"
+    },
+    "list": {
+      "none": "No way",
+      "longer": "Longer way"
+    },
+    "head": {
+      "none": "Residents without a way on public roads in Slovenia",
+      "longer": "Residents with a way at least {{min}} minutes longer"
+    },
+    "to": {
+      "hospital": "To the nearest general hospital, rounded to 10",
+      "fire_station": "To the nearest fire station, rounded to 10"
+    },
+    "empty": "No break has such an effect.",
+    "all": "Show all {{n}}",
+    "shaky": "uncertain",
+    "other": {
+      "same": "{{when}} the same",
+      "none": "{{when}} {{n}} without a way",
+      "longer": "{{when}} {{n}} with a longer way",
+      "few": "{{when}} fewer than 10",
+      "closed": "{{when}} closed already"
+    },
+    "maybe": {
+      "abroad": "perhaps a way abroad",
+      "forest_road": "perhaps forest roads"
+    },
+    "perhaps": {
+      "abroad": "Perhaps through a neighbouring country.",
+      "forest_road": "Perhaps over forest roads."
+    },
+    "oneBreak": "One break, from junction to junction ({{km}} km)",
+    "without": "residents without a way on public roads in Slovenia",
+    "further": "residents with a way at least {{min}} minutes longer.",
+    "half": "For half of them it is {{minutes}} minutes longer or more.",
+    "few": "Fewer than 10 residents are affected.",
+    "underTen": "fewer than 10",
+    "closedAlready": "This road is closed already at that time.",
+    "why": "Difference in winter",
+    "because": "Because of the winter closure: {{roads}}",
+    "firm": "How firm the number is",
+    "atLeast": "at least {{min}} min: {{n}}",
+    "shakyWhy": "Speeds only 10 % higher would reduce the number by more than half.",
+    "settlements": "Settlements",
+    "way": "Another way",
+    "apart": "Facilities without a connection",
+    "map": "Map of the most important roads",
+    "mark": "{{rank}}, {{name}}: {{n}} residents",
+    "nearer": "Zoom to place {{rank}}",
+    "whole": "All of Slovenia",
+    "limits": "What the list does not say",
+    "limit": {
+      "likely": "How likely a break is.",
+      "minutes": "The minutes are approximate and rest on assumed speeds.",
+      "register": "Roads that are not in the register are unknown to the calculation.",
+      "winter": "In winter all roads marked with a winter closure count as closed, also those that are open with snow chains at times.",
+      "noWinter": "There are no winter closures in the data now, so there is no reading for winter.",
+      "before": "Even without a break the calculation finds no way for this many residents: {{n}}.",
+      "leftOut": "Places left out on roads with separate carriageways, where the other one was not found: {{n}}."
+    },
+    "winterRoads": "Roads closed in winter",
+    "chains": "Of these, open with snow chains at times",
+    "unmatched": "Winter closures for which we found no road",
+    "computed": "Computed",
+    "computedAt": "{{time}}, for {{n}} places, one at a time",
+    "speeds": "Assumed speeds, km/h"
+  },
   "scenario": {
     "title": "What-if scenarios",
     "lead": "Choose a flood zone or draw an area and see who and what lies inside it: residents, buildings, facilities and roads. A computation on stated assumptions, not a forecast.",

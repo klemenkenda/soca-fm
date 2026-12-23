@@ -35,6 +35,9 @@
 .sides > section { margin: 0 !important; } /* beside each other, not under each other as cards else are */
 .new { display: inline-flex; align-items: center; height: 40px; padding: 0 18px; font-weight: 600; color: var(--on-accent); background: var(--accent); border-radius: var(--radius-s); }
 .new:hover { background: var(--accent-strong); }
+.roads { display: grid; gap: 2px; max-width: 620px; margin: 0 0 22px; padding: 14px 18px; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--seq-5); border-radius: var(--radius-s); }
+.roads:hover { color: var(--fg); text-decoration: none; background: var(--panel-2); }
+.roads span { font-size: 13.5px; color: var(--muted); }
 .percent { margin-left: 8px; color: var(--muted); font-size: 12.5px; }
 .tiles dt { font-size: 13px; color: var(--muted); }
 .tiles dd { order: -1; margin: 0; font-size: 28px; font-weight: 650; line-height: 1.15; font-variant-numeric: tabular-nums; }

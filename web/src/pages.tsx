@@ -37,6 +37,7 @@ const PeoplePage = lazy(() => import('./pages/PeoplePage').then((m) => ({ defaul
 // scenarios are for those who are logged in
 const ScenariosPage = lazy(() => import('./pages/ScenariosPage').then((m) => ({ default: m.ScenariosPage })));
 const ScenarioNewPage = lazy(() => import('./pages/ScenarioNewPage').then((m) => ({ default: m.ScenarioNewPage })));
+const RoadBreaksPage = lazy(() => import('./pages/RoadBreaksPage').then((m) => ({ default: m.RoadBreaksPage })));
 const ScenarioPage = lazy(() => import('./pages/ScenarioPage').then((m) => ({ default: m.ScenarioPage })));
 const ScenarioComparePage = lazy(() =>
   import('./pages/ScenarioComparePage').then((m) => ({ default: m.ScenarioComparePage })),
@@ -105,6 +106,16 @@ export const PAGES: Page[] = [
     element: (
       <Suspense fallback={<Loading />}>
         <ScenarioNewPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: 'scenarios/roads',
+    tab: 'roadBreaks.title',
+    least: 'viewer',
+    element: (
+      <Suspense fallback={<Loading />}>
+        <RoadBreaksPage />
       </Suspense>
     ),
   },

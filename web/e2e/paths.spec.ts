@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, scenarios, serveApi, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, roadBreaks, scenarios, serveApi, sunPrice } from './api';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -1610,6 +1610,65 @@ test('an impossible value is no alert on the map, and a notice says at how many 
   await expect(page.getByText('impossible price')).toHaveCount(0);
   await expect(page.getByRole('note').getByRole('link')).toHaveAttribute('href', '/alerts?class=values');
   await expect(page.locator('.leaflet-alerts-pane [class*="alertMark"]')).toHaveCount(2); // the river, and what is expected
+});
+
+for (const colorScheme of ['light', 'dark'] as const)
+  test(`the most important roads: every number on the map has its row, ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    const api = await serveApi(page, roadBreaks(scenarios(answers(ANALYST))));
+    await page.goto('/scenarios');
+    await page.getByRole('link', { name: /Which roads matter most/ }).click();
+    await expect(page).toHaveURL(/\/scenarios\/roads$/);
+    const map = page.getByRole('region', { name: 'Map of the most important roads' });
+    const list = page.getByRole('list').filter({ has: page.getByRole('button', { name: /^1 Zgornji/ }) });
+    await expect(map.getByRole('button', { name: /residents$/ })).toHaveCount(20);
+    await expect(list.getByRole('button')).toHaveCount(10);
+    // a choice on the map is a choice in the list, also of one that was not shown
+    await map.getByRole('button', { name: /^14, / }).click();
+    await expect(page).toHaveURL(/place=14/);
+    await expect(list.getByRole('button')).toHaveCount(20);
+    await expect(list.getByRole('button', { pressed: true })).toHaveText(/^14/);
+    // and the other way round, by keyboard
+    await list.getByRole('button', { name: /^1 Zgornji/ }).focus();
+    await page.keyboard.press('Enter');
+    await expect(map.getByRole('button', { pressed: true })).toHaveAccessibleName(/^1, /);
+    const chosen = page.getByRole('region', { name: /^1 · / });
+    await expect(chosen).toContainText('Because of the winter closure: Visoki Izmislek–Sedlo');
+    await expect(chosen).toContainText('For half of them it is 86 minutes longer');
+    await map.getByRole('button', { name: /^3, / }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('region', { name: /^3 · / })).toContainText('closed already');
+    // no mark lies on another
+    const boxes = await map.getByRole('button', { name: /residents$/ }).evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((b) => [b.x + b.width / 2, b.y + b.height / 2, b.width / 2]));
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!)).toBeGreaterThan(a[2]! + b[2]! - 1);
+    await page.getByRole('button', { name: 'Longer way', exact: true }).click();
+    await expect(page).toHaveURL(/list=longer&place=1/);
+    await expect(map.getByRole('button', { name: /residents$/ })).toHaveCount(4);
+    await list.getByRole('button', { name: /^2 Zgornji/ }).click();
+    await expect(page.getByRole('region', { name: /^2 · / })).toContainText('Speeds only 10 % higher');
+    await page.getByRole('button', { name: 'Way to a fire station', exact: true }).click();
+    await expect.poll(() => api.made.some((r) => r.url().includes('facility=fire_station'))).toBe(true);
+    await expect(page.getByText('How likely a break is.')).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(api.unexpected).toEqual([]);
+  });
+
+test('the most important roads: no winter closures, and nothing for those who may not see it', async ({ page }) => {
+  const table = roadBreaks(scenarios(answers(ANALYST)));
+  const body = table['GET /api/v1/scenario-breaks']!.body as object;
+  table['GET /api/v1/scenario-breaks'] = { body: { ...body, readings: ['summer'], winter_roads: [], winter_unmatched: [] } };
+  await serveApi(page, table);
+  await page.goto('/scenarios/roads?reading=winter');
+  await expect(page.getByText(/no reading for winter/).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Winter' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Summer' })).toHaveAttribute('aria-pressed', 'true');
+  table['GET /api/v1/scenario-breaks'] = { status: 404, body: { title: 'Not found', status: 404 } };
+  await page.goto('/scenarios');
+  await expect(page.getByRole('link', { name: 'New scenario' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Which roads matter most/ })).toHaveCount(0);
+  await page.goto('/scenarios/roads');
+  await expect(page.getByText('This list does not exist, or you may not see it.')).toBeVisible();
 });
 
 test('a scenario is saved and run, its result opens with its limits, and is held against another', async ({ page }) => {

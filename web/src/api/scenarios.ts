@@ -14,6 +14,8 @@ export type ScenarioRunItem = Schemas['ScenarioRunItem'];
 export type ScenarioTotal = Schemas['ScenarioTotal'];
 export type ScenarioResults = Schemas['ScenarioResults'];
 export type ResultRow = Schemas['ScenarioResultRow'];
+export type RoadBreaks = Schemas['RoadBreaks'];
+export type RoadBreak = Schemas['RoadBreak'];
 
 const POLL_MS = 2_000;
 
@@ -41,6 +43,17 @@ export function useRoadName(section: string) {
     queryFn: () => unwrap(api.GET('/api/v1/scenario-roads', { params: { query: { q: section } } })),
     staleTime: Infinity,
     select: (roads) => roads.items.find((r) => r.section === section)?.name,
+  });
+}
+
+/** The state roads on which one break does the most. "Not found" for those who may not see it, and before the first list. */
+export function useRoadBreaks(reading: RoadBreaks['reading'], facility: RoadBreaks['facility']) {
+  return useQuery({
+    queryKey: ['scenario-breaks', reading, facility],
+    queryFn: () => unwrap(api.GET('/api/v1/scenario-breaks', { params: { query: { reading, facility } } })),
+    staleTime: 3_600_000, // computed once a day at the most
+    placeholderData: (before) => before, // the map stays while the next view loads
+    refetchOnWindowFocus: false,
   });
 }
 
