@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 import {
   ALERT,
   ANALYST,
+  ANONYMOUS,
   OPERATOR,
   READER,
   answers,
@@ -17,6 +18,7 @@ import {
   people,
   scenarios,
   serveApi,
+  radiation,
 } from './api';
 
 test('the situation: a station opens its chart, with the thresholds', async ({ page }) => {
@@ -420,6 +422,44 @@ for (const motion of ['no-preference', 'reduce'] as const)
   });
 
 for (const motion of ['no-preference', 'reduce'] as const)
+  test(`a rain is guessed first and then seen, and the what-if answers to its controls, motion: ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await serveApi(page, fromFile(board(answers(ANALYST)), 'radioactivity'));
+    await page.goto('/dashboards/radioactivity');
+    const parts = page.locator('section[data-type="radiation"]');
+    const rain = parts.nth(0);
+    // before the guess nothing gives the answer away
+    await expect(rain.getByText('How high will the level go in this rain?')).toBeVisible();
+    await expect(rain).not.toContainText('160');
+    await rain.getByRole('button', { name: 'See what happened' }).click();
+    await expect(rain.getByText(/It went up to 160 nSv\/h, 60 more than before the rain, after 16 mm/)).toBeVisible({ timeout: 25_000 });
+    const play = parts.nth(1);
+    const course = play.getByRole('slider', { name: /^Time in the calculated day/ });
+    const level = async () => Number(/(\d+) nSv/.exec((await course.getAttribute('aria-valuetext'))!)![1]);
+    await play.getByRole('button', { name: 'A metre of snow' }).click();
+    await expect.poll(level).toBeLessThan(70);
+    await play.getByRole('button', { name: 'An ordinary day' }).click();
+    await expect.poll(level).toBe(100);
+    await play.getByRole('slider', { name: /^Rain/ }).fill('40');
+    await play.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect.poll(level).toBeGreaterThan(130);
+  });
+
+test('who may open the page but has no grant sees no number', async ({ page }) => {
+  await serveApi(page, radiation(fromFile(board(answers(ANONYMOUS)), 'radioactivity'), false));
+  await page.goto('/dashboards/radioactivity');
+  const parts = page.locator('section[data-type="radiation"]');
+  await expect(parts.first()).toContainText('only for people with access');
+  await expect(parts.first().getByRole('link', { name: 'Log in' })).toBeVisible();
+  for (const part of await parts.all()) {
+    await part.scrollIntoViewIfNeeded();
+    await expect(part).toContainText('people with access');
+    await expect(part.locator('svg, canvas')).toHaveCount(0);
+    await expect(part).not.toContainText('nSv');
+  }
+});
+
+for (const motion of ['no-preference', 'reduce'] as const)
   test(`the coming days of the lake play one a second, with both shores, motion: ${motion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: motion });
     const table = fromFile(board(answers(ANALYST)), 'lake-cerknica');
@@ -487,7 +527,7 @@ test('without a forecast there is no play of the coming days', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Play the coming days' })).toHaveCount(0);
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica'])
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);

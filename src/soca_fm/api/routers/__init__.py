@@ -17,6 +17,7 @@ from . import (
     maps,
     ops,
     quantities,
+    radiation,
     scenarios,
     series,
     sources,
@@ -42,6 +43,7 @@ ALL = [
     dashboards.router,
     indicators.router,
     scenarios.router,
+    radiation.router,
     auth.router,
     ops.router,
 ]
