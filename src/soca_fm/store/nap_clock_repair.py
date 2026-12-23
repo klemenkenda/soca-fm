@@ -129,6 +129,10 @@ def work(folder: Path, before: pd.Timestamp) -> Work:
     polls_new = ahead[ahead.index >= before]
     if polls_old.empty or polls_old.mean() < 0.95:
         raise Refused(f"only {polls_old.sum()} of {len(polls_old)} polls before {before} lie ahead of their time")
+    if not polls_old.iloc[-1]:  # noted too late: a poll of the new reader, right already, would be moved
+        raise Refused(
+            f"the last poll before {before} ({polls_old.index[-1]}) does not lie ahead: give the time of the restart"
+        )
     if polls_new.any():
         raise Refused(f"{polls_new.sum()} polls after {before} still lie ahead: is the new reader running?")
     rows = rows.assign(wrong=rows["timestamp"].where(old))

@@ -230,3 +230,16 @@ def test_an_open_alert_stays_one_alert_and_ends_by_a_good_value(stored, tmp_path
     for n in range(5):
         look(at + n * 15 * MIN)
     assert [(a[0], a[1]) for a in alerts()] == [(opened[0][0], "closed")]
+
+
+@pytest.mark.parametrize("late", [16, 31])
+def test_a_restart_noted_too_late_is_refused(stored, tmp_path, late):
+    """One poll of the new reader before ``--before`` among hundreds of old ones: its right times must not be moved."""
+    folder = tmp_path / "copy"
+    for n in range(1, 60):  # so many old polls that a share of them says nothing
+        at = START - n * 15 * MIN
+        nap.Nap(session=object())._stage(repair.FEED, poll(at, {}), at)
+    repair.copy(folder)
+    with pytest.raises(repair.Refused, match="last poll before"):
+        repair.work(folder, RESTART + late * MIN)
+    assert len(repair.work(folder, RESTART).rows)
