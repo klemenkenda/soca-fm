@@ -746,6 +746,7 @@
     "other": "Other"
   },
   "entity": {
+    "gone": "No longer in the register since {{date}}.",
     "folded_one": "{{count}} series.",
     "folded_other": "{{count}} series.",
     "foldedLast": "The newest value is of {{time}}.",

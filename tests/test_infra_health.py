@@ -199,7 +199,7 @@ def test_the_entities_are_written_with_their_point_parent_and_access(db, files):
     assert db.execute("SELECT count(*) FROM entity WHERE name LIKE 'ZAVOD RS ZA TRANSFUZIJSKO%'").fetchone()[0] == 0
 
 
-def test_a_second_run_writes_nothing_and_a_newer_register_keeps_old_entities(db, files):
+def test_a_second_run_writes_nothing_and_a_newer_register_ends_what_it_lacks(db, files):
     entities.sync_types(db)
     municipalities(db)
     health.run(db, files)
@@ -209,8 +209,25 @@ def test_a_second_run_writes_nothing_and_a_newer_register_keeps_old_entities(db,
     newer = files / "raw/zzzs_rizddz/files/rizddz_20261227.zip"
     newer.write_bytes(register_zip([p for p in PROVIDERS if p[0] != "900"]))
     res = health.run(db, files)
-    assert (res["care_home"], res["created"], res["missing"]) == (1, 0, 1)
-    assert db.execute("SELECT count(*) FROM entity WHERE type = 'care_home'").fetchone()[0] == 2
+    assert (res["care_home"], res["created"], res["missing"], res["ended"]) == (1, 0, 1, 1)
+    homes = "SELECT valid_to::text FROM entity WHERE type = 'care_home' ORDER BY 1"
+    assert db.execute(homes).fetchall() == [("2026-12-27",), (None,)]  # kept, with the date of the file
+    assert health.check(db)["care_homes"] == 1
+    (files / "raw/zzzs_rizddz/files/rizddz_20270127.zip").write_bytes(register_zip())
+    assert health.run(db, files)["back"] == 1 and db.execute(homes).fetchall() == [(None,), (None,)]
+
+
+def test_a_register_that_lost_many_places_is_refused(db, files, monkeypatch):
+    entities.sync_types(db)
+    municipalities(db)
+    health.run(db, files)
+    db.execute(
+        """WITH e AS (INSERT INTO entity (type, name) SELECT 'pharmacy', 'L' || i FROM generate_series(1, 9) i RETURNING entity_id)
+           INSERT INTO entity_xref (entity_id, scheme, code) SELECT entity_id, 'rizddz', 'x' || entity_id FROM e"""
+    )
+    with pytest.raises(ValueError, match="lacks 9 of the 16"):
+        health.run(db, files, again=True)
+    assert db.execute("SELECT count(*) FROM entity WHERE valid_to IS NOT NULL").fetchone() == (0,)
 
 
 def test_the_numbers_of_the_check(db, files):

@@ -18,6 +18,7 @@ from typing import Any
 import psycopg
 
 from soca_fm.store import db
+from soca_fm.store.existing import existing
 
 from .hazards import polygons_wkb
 from .shapefile import read_polygons
@@ -50,7 +51,7 @@ _PLACES = f"""
 CREATE TEMP TABLE _place ON COMMIT DROP AS
 SELECT e.entity_id, m.entity_id AS municipality_id, ST_Transform(
        CASE WHEN GeometryType(e.geom) = 'POINT' THEN e.geom ELSE ST_Intersection(e.geom, m.geom) END, {SRID}) AS geom
-  FROM entity e JOIN entity_type t ON t.code = e.type AND t.critical
+  FROM entity e JOIN entity_type t ON t.code = e.type AND t.critical AND {existing("e")}
   JOIN entity m ON m.type = 'municipality' AND ST_Intersects(m.geom, e.geom);
 ANALYZE _place
 """

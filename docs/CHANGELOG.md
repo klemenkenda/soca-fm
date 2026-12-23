@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Places that a register no longer has are ended, not deleted, D-194 (code)
+
+- The imports of the health register, of the fire and police stations and of the plants of OpenStreetMap set an end date in place of deleting, or of leaving a place as if it existed. For OpenStreetMap only after two files in a row. Such places are no longer listed, searched, drawn or counted; their page stays and says since when.
+- Each import logs by name what it ended, what is missing for the first time and what exists again.
+- The scenarios on closed roads and the list of road breaks (D-187, D-196) do not send anybody to a hospital or fire station that has ended; the list is computed again when one ends.
+- To deploy: pull, `jobs restart scenarios`, `jobs restart api`, `python scripts/web_deploy.py`. No migration. Nothing is ended until one of the three imports reads a newer file.
+
 ## 2026-12-23: Which state roads matter most, D-196 (code)
 
 - A new job `road_breaks` (`python -m soca_fm.scenarios breaks`) closes every state road at one place at a time and lists the places that leave the most residents without a way to a hospital or a fire station, or make it at least 10 minutes longer; once for summer and once with the winter closures. It computes only when something changed.

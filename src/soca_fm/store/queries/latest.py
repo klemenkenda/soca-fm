@@ -11,6 +11,8 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from soca_fm.store.existing import existing
+
 from .access import Access
 from .registry import _POINT, Box
 
@@ -46,6 +48,7 @@ def latest(
         "s.quantity_id = %(quantity)s",
         access.clause("s.access_class", "s.source_id"),
         access.clause("e.access_class"),
+        existing("e"),
     ]
     params: dict[str, Any] = {"quantity": quantity_id, "limit": limit, "levels": list(LEVELS)}
     if bbox is not None:

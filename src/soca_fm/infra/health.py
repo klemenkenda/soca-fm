@@ -34,6 +34,9 @@ middle of the settlement's addresses (``settlement``), and without that there is
 Who may see these entities follows the source's access class (``registry.sources.ACCESS``): the
 licence of the electronic publication is not stated.
 
+A place that a newer file no longer has is ended with the date of that file, not deleted, and comes back when it is
+listed again (``store.existing``, D-194). A file that lacks more than ``LOST`` of all is refused.
+
 Idempotent: a second run over the same files writes nothing.
 """
 
@@ -57,6 +60,7 @@ from psycopg.types.json import Jsonb
 from soca_fm.ingest.xmlsafe import fromstring
 from soca_fm.registry.sources import ACCESS
 from soca_fm.store import db
+from soca_fm.store.existing import day_of, existing, settle
 
 log = logging.getLogger(__name__)
 SOURCE = "zzzs_rizddz"
@@ -315,8 +319,10 @@ _XREF = f"""
 INSERT INTO entity_xref (entity_id, scheme, code) SELECT entity_id, '{SCHEME}', code FROM _place
 ON CONFLICT (scheme, code) DO NOTHING
 """
-_MISSING = f"""
-SELECT count(*) FROM entity_xref x WHERE x.scheme = '{SCHEME}' AND NOT EXISTS (SELECT 1 FROM _place p WHERE p.code = x.code)
+LOST = 0.1
+_HELD = f"""
+SELECT x.entity_id, {existing("e")}, EXISTS (SELECT 1 FROM _place p WHERE p.code = x.code)
+  FROM entity_xref x JOIN entity e USING (entity_id) WHERE x.scheme = '{SCHEME}'
 """
 _NOTE = """
 INSERT INTO register_import (register, file, rows) VALUES (%s, %s, %s)
@@ -344,20 +350,22 @@ def load(conn: Conn, register: Path, addresses: Path, again: bool = False) -> di
     conn.execute(_STAGE)
     db.copy_rows(conn, "_place", ["code", "type", "name", "register", "e", "n", "quality", "municipality"], staged)
     conn.execute(_RESOLVE)
+    known = conn.execute(_HELD).fetchall()
+    before, lost = sum(e for _, e, _ in known), {i for i, _, here in known if not here}
+    now_lost = sum(e and not here for _, e, here in known)
+    if now_lost > max(5, LOST * before):
+        raise ValueError(f"{register.name} lacks {now_lost} of the {before} places held: not imported")
     created = conn.execute(_CREATE, [access]).rowcount
     updated = conn.execute(_UPDATE, [access, access]).rowcount  # an entity made just now is equal already
     conn.execute(_XREF)
-    row = conn.execute(_MISSING).fetchone()
-    missing = int(row[0]) if row else 0
-    if missing:
-        log.warning("[health] %d providers of an earlier file are not in this one; their entities are left", missing)
+    changes = settle(conn, log, day_of(register.name), {i for i, _, here in known if here}, lost)
     kinds = dict(conn.execute("SELECT type, count(*) FROM _place GROUP BY 1").fetchall())
     no_parent = conn.execute("SELECT count(*) FROM _place WHERE parent_id IS NULL").fetchone()
     conn.execute(_NOTE, [REGISTER, pair, len(staged)])
     conn.execute("DROP TABLE _place")
     return {"file": pair, **{t: kinds.get(t, 0) for t in ("hospital", "health_centre", "pharmacy", "care_home")},
             "placed": dict(quality), "without_municipality": no_parent[0] if no_parent else 0,
-            "created": created, "updated": updated, "missing": missing}  # fmt: skip
+            "created": created, "updated": updated, "missing": len(lost), **changes}  # fmt: skip
 
 
 def run(conn: Conn, data_dir: Path, again: bool = False) -> dict[str, Any]:
@@ -379,7 +387,8 @@ def check(conn: Conn) -> dict[str, Any]:
                   count(*) FILTER (WHERE type = 'health_centre'), count(*) FILTER (WHERE type = 'pharmacy'),
                   count(*) FILTER (WHERE type = 'care_home'), count(*) FILTER (WHERE geom_quality = 'exact'),
                   count(*) FILTER (WHERE geom IS NULL), count(*)
-             FROM entity WHERE attrs->'register'->>'source' = %s""",
+             FROM entity e WHERE attrs->'register'->>'source' = %s AND """
+        + existing("e"),
         [REGISTER, SOURCE],
     ).fetchone()
     assert r is not None

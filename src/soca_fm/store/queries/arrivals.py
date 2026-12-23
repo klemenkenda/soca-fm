@@ -8,6 +8,8 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from soca_fm.store.existing import existing
+
 from .access import Access
 
 Conn = psycopg.Connection[Any]
@@ -32,7 +34,7 @@ def since(conn: Conn, access: Access) -> dict[int, Row]:
           LEFT JOIN (SELECT split_part(register, ':', 1) AS name, sum(rows)::bigint AS n
                        FROM register_import GROUP BY 1) r ON r.name = so.name
           LEFT JOIN (SELECT en.attrs->'register'->>'source' AS name, count(*) AS n FROM entity en
-                      WHERE en.attrs ? 'register' AND {access.clause("en.access_class")} GROUP BY 1) p ON p.name = so.name
+                      WHERE en.attrs ? 'register' AND {existing("en")} AND {access.clause("en.access_class")} GROUP BY 1) p ON p.name = so.name
          WHERE so.publisher IS NOT NULL
     """
     return {r["source_id"]: r for r in _rows(conn, query)}

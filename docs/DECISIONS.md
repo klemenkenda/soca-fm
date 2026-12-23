@@ -3039,6 +3039,24 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 **Consequences.** Flags of providers (provisional, estimated) are not given, as the API does not give them. A token used from changing addresses, as by an assistant on the web, writes a `token.new_ip` row into the audit log at each change; to be judged when it is seen. OAuth, which some clients want, is not built: Anthropic's documentation lets a fixed request header be entered instead, not tried yet.
 
+## D-194: A place its register no longer has is ended, not deleted
+
+**Date.** 2026-12-23. **Status.** accepted.
+
+**Context.** The archives are to be kept up to date (D-135, D-188), also the registers behind places: health care (RIZDDZ, 728 places) and OpenStreetMap (1,023 fire and police stations, 840 plants and airfields). A new file lacks some of the old places. Until now the health import left them as if they existed, and the two imports of OpenStreetMap deleted them. The database refuses to delete a place that an event, an alert, a series or a scenario result points to, and then the whole import fails. The column `valid_to` was there from the beginning, but nothing set it and only two queries looked at it.
+
+**Decision.**
+
+- **Nothing is deleted.** A place that is gone gets `valid_to`, the date of the first file without it. When a later file has it again, the date is taken away.
+- **OpenStreetMap: only after two files in a row.** Much is lost there by mistake and put back. The first file without a place leaves a note on it (`attrs.missing_since`). The health register counts at once. A place for which another entity now stands (a better source, a neighbour within the same few metres) is ended at once too.
+- **Measurements go before the register.** A place with a measured value of the last 60 days is not ended, or is brought back, and the log names it.
+- **A suspect file is refused** when it lacks more than a tenth of the places held (at least six): now for the health register too.
+- **One condition, in one place:** `store.existing.existing(alias)`, beside `access.clause`. Lists, search, map, tiles, counts, places with series, relations, hazards, new scenario runs (also on closed roads), road breaks, road access, supply areas and failure chains take it, and so do `/mcp` and the search. A test reads every query of the package on `entity` and fails for one without it, unless it is in a list with a reason, or its types never end.
+- **The page of the place stays**, by its number, with "No longer in the register since …". Old events, alerts and scenario results keep pointing to it.
+- **Every run logs by name** what it ended, what is missing for the first time, what exists again and what stays because it measures.
+
+**Consequences.** The numbers in the hazard views (`exposure_static`), the road access and the supply areas are tables of their own: they change when they are next computed. The types that can end are listed in `ENDING`: an importer that begins to end others adds its types there, and the test then finds the queries concerned. Municipalities, rivers and the works of the cadastre are left as they are when a file lacks them, as before.
+
 ## D-187: What a closed road does: ways to hospitals and fire stations, with both carriageways closed (2026-12-23)
 
 **Context.** Type 2 of the scenarios (plan 14 part C) was specified before the road graph existed (D-044). The graph has it all but for 0.08 % of the residents. The proposals below are used until the owner decides otherwise; each is one line or one file.
