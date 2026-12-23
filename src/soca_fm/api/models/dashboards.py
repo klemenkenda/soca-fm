@@ -196,6 +196,13 @@ class BurjaWidget(Widget):
     view: Literal["scene", "force", "year"] = "scene"
 
 
+class BasinWidget(Widget):
+    """The Ljubljana basin under a temperature inversion: a winter as a scene, or the days compared."""
+
+    type: Literal["basin"]
+    view: Literal["scene", "why", "days"] = "scene"
+
+
 class PowerGridWidget(Widget):
     """The electricity of one day on a map of the grid, or the measured flows on lines of 2015 and 2016."""
 
@@ -255,6 +262,7 @@ AnyWidget = Annotated[
     | PropertyMarketWidget
     | RadiationWidget
     | BurjaWidget
+    | BasinWidget
     | PowerGridWidget
     | SunPriceWidget
     | NetworkChargeWidget

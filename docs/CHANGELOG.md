@@ -11,6 +11,28 @@ Times are local (CET) unless marked UTC.
 - The year slider on "sun-price" has a name for screen readers.
 - To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only after the web build has succeeded the sync of the dashboards. No migration, no new series.
 
+## 2026-12-23: The API tokens stand higher on the page of one's own account (code)
+
+- The section follows the person's facts, before the second factor and the password; it was the last and was not found. `/account#tokens` leads to it, also through a login.
+- Who owes the code of the second factor cannot make a token: the refusal now links to the page for the code, which leads back.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
+## 2026-12-23: Ljubljana under a temperature inversion, a dashboard (code)
+
+- `/dashboards/basin`: the Ljubljana basin from above, painted from terrain heights. The haze in it follows the dust and three thermometers, hour by hour through a winter, and the dust three days ahead.
+- Days with an inversion and without, compared in the same weather and winter by winter, always with the number of days.
+- `/api/v1/basin/winters` and `/api/v1/basin/winter`; all public (D-189).
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, then the sync of the dashboards. No migration.
+
+## 2026-12-23: The household price of electricity split into energy, network and levies (code)
+
+- One more Eurostat table, `nrg_pc_204_c`, by year since 2017. The weekly job `eurostat_refresh` fetches it by itself at its next run (one request); to have it at once: `eurostat --datasets nrg_pc_204_c`.
+
+## 2026-12-23: Drinking water by supply area, D-186 (code)
+
+- New source `drinking_water`: samples of the national monitoring since 2013, ten parameters by supply area, and yearly shares above the limit for the country. Addresses and positions of the taps are never stored. With a login only. No page yet.
+- To deploy: pull; check that `python-calamine` 0.11.0 is there (it was installed together with `mcp`) before the supervisor starts the job `drinking_water` (15 requests, 13 MB, then one a month). After its first good run and the loader's: `jobs restart registry`, then `jobs restart api`; `python scripts/web_deploy.py` for the name of the new kind of place. No migration.
+
 ## 2026-12-23: API tokens on the page of one's own account (code)
 
 - "My account" lists one's API tokens, makes a new one and revokes it. The token is shown once, with the finished line for Claude Code. It lasts 90 days unless another end is chosen (30, 180 or 365 days). It also reads the data opened to its owner, unless that is unticked; Operations are offered to operators and administrators only, and are off.

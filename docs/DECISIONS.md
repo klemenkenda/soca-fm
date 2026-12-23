@@ -2979,6 +2979,8 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 **Checked on the file of 20 December 2026.** Of 161,366 permits 22 lie in no municipality (they count for the country) and about 180 within some 10 m of a border. 2025: 5,025 permits in the country, 5,024 in municipalities. Left out for impossible dates: 53 days of finality, 95 of starts.
 
+**The user confirmed on 23 December 2026 that the numbers stay limited to people with access.** Any page made from them is for those people only.
+
 **To be looked at again in March 2027.** How late acts are entered is not known: one file cannot tell it. The country's counts of each week are kept as made (`files/counts_<date>.csv`), and will say whether two months are right.
 
 ## D-185: Assistants ask the API at `/mcp`, with the API's tokens (2026-12-23)
@@ -2996,6 +2998,44 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **The web site before the API** passes on only POST, up to 256 KB, and answers 405 to the rest. Under `/.well-known/` it now answers 404 for what it does not know, in place of the application's page: a client that looks for a login there would read that page as an answer. Certificate challenges are served as before.
 
 **Consequences.** Flags of providers (provisional, estimated) are not given, as the API does not give them. A token used from changing addresses, as by an assistant on the web, writes a `token.new_ip` row into the audit log at each change; to be judged when it is seen. OAuth, which some clients want, is not built: Anthropic's documentation lets a fixed request header be entered instead, not tried yet.
+
+## D-186: Drinking water is kept by supply area, without the place of the tap (2026-12-23)
+
+**Context.** The user asked for water quality, also of drinking water. The national monitoring (mpv.si) publishes a table a year since 2013, a row per sample, about 45,000 samples in all. Most are taken in homes, and the tables give their address and position.
+
+**Decision.** Connector `drinking_water`:
+
+- **Never stored:** address, name of the point, position, notes, number of the sample, and the tables themselves. Kept are the supply area, its number of users, the day, all parameters and their values.
+- **Areas with fewer than 50 users** are not kept as areas; their samples count for the country. The programme itself is for areas of 50 and more.
+- **Ten parameters have series**, a value per day of sampling, where an area has at least 5 such days: E. coli, enterococci, turbidity, nitrate, lead, arsenic, iron, manganese, trihalomethanes and the sum of pesticides. Hardness is not in the tables. The other parameters are on disk and can be added without a new request.
+- **Below detection** is the limit of detection with the flag `below_detection`, never 0. Of several samples of a day the highest measured value is kept.
+- **Bacteria are counted, and "<4" does not mean none.** E. coli and enterococci have "<4", "<10" or "<100" 67 times, and all 49 of them that have a verdict in the tables (since 2019) are non-compliant. They are kept as that number with the flag `fewer_than` and count as above the limit. Only "<1" would be 0; it does not occur.
+- **Where most values are below detection the curve shows the laboratory, not the water:** its steps are often changes of the method. That is so in 269 of 309 areas for arsenic, 338 of 438 for lead, 306 of 309 for iron, 267 of 309 for manganese, 111 of 297 for trihalomethanes and 21 of 54 for pesticides. A page must draw these differently, not as a line of measured values.
+- **Units** are written in the code. The row of units in the tables is shifted by a column in several years.
+- **For the country by year:** the number of samples, and the share above the limit in force on the day of the sample. The limits are those that the monitoring's yearly reports and tables quote from annex I of the rules (Uradni list RS 19/04, then 61/23): E. coli and enterococci 0, nitrate 50 mg/l, lead 25 and since 1 November 2013 10 µg/l, arsenic 10, iron 200, manganese 50, trihalomethanes 100 and pesticides together 0.5 µg/l. Turbidity has none in numbers. The Official Gazette itself could not be opened (its certificate had expired).
+- **2013 and 2014** have only names of areas: joined to the number where one area has that name.
+- **A page that shows these data must say that a sample is of the past and does not tell whether the water is safe today;** for that people ask their supplier.
+- **Restricted:** no terms are published on mpv.si, and NLZOH, which runs it, allows only non-commercial use of its own site.
+- **One look a month** at the page; a table is fetched only when its name or size there is new.
+
+**Checked.** The yearly reports name 3 samples above the limit for lead and 1 for iron in 2023, and highest values of 51 (2022), 21 (2023) and 16 µg/l (2025) for lead: the same as ours. For 2025 the report has one sample above the limit for lead, we have two, both of one day.
+
+## D-189: The Ljubljana basin under an inversion: what counts as one, and what is only drawn (2026-12-23)
+
+**Context.** The owner wants a dashboard on why dust gathers over Ljubljana in winter. ARSO measures the temperature in Bežigrad (299 m), at Topol (692 m) and on Krvavec (1742 m), and PM10 in Bežigrad.
+
+**Decision.**
+
+- **A day has an inversion when its mean temperature on Krvavec is above that in Bežigrad.** The rule is ours and the page says so. It is strict: the stations are 1,440 m apart, so weak inversions and those of a night alone do not count.
+- **Days are those of Slovenia, from November to February**, and need 18 hours with values. The usual range of the dust is that of the daily means in these months, 8 of 10 days.
+- **Like is compared with like**: dry days with hardly any wind (below 1.2 m/s, less than 1 mm) with an inversion and without. Every mean stands with its number of days, and all are counted from the data at each request; no number is written into the text.
+- **The inversion is not called the cause of the dust.** It keeps in what heating and traffic give. The effect of the cold itself is not separated, and the page says that too.
+- **The archive first, the live observations of the same station after it.** Hours without a value stay empty. Dust is known by the day up to 2025 and by the hour from 2026.
+- **Live rain comes from the running total** (`tp_12h_acc`), not from `rr_val`: that is the rain of 10 minutes read every
+  30. On 22 December 2026 from 06 to 18 UTC the total was 2.64 mm and the readings of `rr_val` added up to 0.80.
+- **The height of the haze is drawn, not measured.** It follows the three thermometers; its density follows the dust and is stronger than the eye would see. No fog is shown.
+- **Only the dust is forecast.** Whether the inversion can be forecast has not been studied, so no lid is drawn in the days to come, and there is no "what if there were wind".
+- **The shape of the land is computed** from the Copernicus DEM (GLO-30), as with the burja (D-150). Woods, houses and fields are painted by slope, height and distance from the centre and are no map.
 
 ## D-191: The time blocks of the network charge are judged by what the grid brings in, claim by claim (2026-12-23)
 

@@ -109,6 +109,13 @@
       "archive": "2015–2016: izmerjeni pretoki na daljnovodih"
     }
   },
+  "basin": {
+    "view": {
+      "scene": "Zima nad kotlino",
+      "why": "Zakaj je več prahu?",
+      "days": "Zima za zimo"
+    }
+  },
   "burja": {
     "view": {
       "scene": "Vihar pod Nanosom",
@@ -719,6 +726,7 @@
     "seismic": "Potresi",
     "public safety": "Varnost",
     "public health": "Zdravje",
+    "drinking water": "Pitna voda",
     "street lighting": "Javna razsvetljava",
     "calendar": "Koledar",
     "other": "Drugo"
@@ -1013,6 +1021,7 @@
     "grid_point": "točka modela",
     "land_patch": "zaplata rabe tal",
     "admin_unit": "upravna enota",
+    "drinking_water_area": "oskrbovalno območje s pitno vodo",
     "statistical_region": "statistična regija",
     "country": "država",
     "bidding_zone": "trgovalno območje",
@@ -2163,6 +2172,7 @@
       "power_grid": "Elektrika v omrežju",
       "network_charge": "Časovni bloki omrežnine",
       "sun_price": "Sonce, voda in cena",
+      "basin": "Ljubljana ob temperaturnem obratu",
       "burja": "Burja v Podnanosu",
       "radiation": "Naravno sevanje"
     },

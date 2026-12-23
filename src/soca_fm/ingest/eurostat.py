@@ -87,6 +87,7 @@ DEFAULT_DATASETS = {
     "tour_occ_nim": "tourist nights, monthly",
     "prc_hicp_minr": "HICP index (ECOICOP 2), monthly",
     "nrg_pc_204": "household electricity prices by consumption band and tax level, semi-annual (2007S2→)",
+    "nrg_pc_204_c": "household electricity price split into energy, network and levies, annual (2017→)",
     "nrg_pc_202": "household gas prices by consumption band and tax level, semi-annual (2007S2→)",
     "nrg_pc_205": "non-household electricity prices by consumption band and tax level, semi-annual (2007S2→)",
     "nrg_pc_203": "non-household gas prices by consumption band and tax level, semi-annual (2007S2→)",

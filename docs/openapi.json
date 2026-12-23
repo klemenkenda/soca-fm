@@ -1190,6 +1190,387 @@
         "title": "BarWidget",
         "type": "object"
       },
+      "BasinDays": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "description": "Temperature in Bežigrad, 299 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "City",
+            "type": "array"
+          },
+          "first": {
+            "description": "The day of the first values; the others follow day by day.",
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "hill": {
+            "description": "Temperature at Topol, 692 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Hill",
+            "type": "array"
+          },
+          "mountain": {
+            "description": "Temperature on Krvavec, 1742 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mountain",
+            "type": "array"
+          },
+          "pm10": {
+            "description": "PM10 in Bežigrad, µg/m³.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Pm10",
+            "type": "array"
+          },
+          "rain": {
+            "description": "Rain or melted snow in Bežigrad, mm.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Rain",
+            "type": "array"
+          },
+          "wind": {
+            "description": "Mean wind in Bežigrad, m/s.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Wind",
+            "type": "array"
+          },
+          "year": {
+            "description": "The winter begins in November of this year.",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "city",
+          "hill",
+          "mountain",
+          "wind",
+          "rain",
+          "pm10",
+          "year",
+          "first"
+        ],
+        "title": "BasinDays",
+        "type": "object"
+      },
+      "BasinUsual": {
+        "additionalProperties": false,
+        "description": "The daily mean of PM10 from November to February: the middle, and where 8 of 10 days lie.",
+        "properties": {
+          "first": {
+            "description": "The year in which the first winter of these begins.",
+            "title": "First",
+            "type": "integer"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "last": {
+            "description": "The year in which the last one ends.",
+            "title": "Last",
+            "type": "integer"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "middle": {
+            "title": "Middle",
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "middle",
+          "high",
+          "first",
+          "last"
+        ],
+        "title": "BasinUsual",
+        "type": "object"
+      },
+      "BasinWidget": {
+        "additionalProperties": false,
+        "description": "The Ljubljana basin under a temperature inversion: a winter as a scene, or the days compared.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "basin",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "scene",
+            "enum": [
+              "scene",
+              "why",
+              "days"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "BasinWidget",
+        "type": "object"
+      },
+      "BasinWinter": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "city": {
+            "description": "Temperature in Bežigrad, 299 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "City",
+            "type": "array"
+          },
+          "first": {
+            "description": "The hour of the first values; the others follow hour by hour.",
+            "format": "date-time",
+            "title": "First",
+            "type": "string"
+          },
+          "forecast_of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The series that `/series/{series_id}/forecast` goes on with; None for a winter that is over.",
+            "title": "Forecast Of"
+          },
+          "hill": {
+            "description": "Temperature at Topol, 692 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Hill",
+            "type": "array"
+          },
+          "mountain": {
+            "description": "Temperature on Krvavec, 1742 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mountain",
+            "type": "array"
+          },
+          "pm10": {
+            "description": "PM10 in Bežigrad, µg/m³.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Pm10",
+            "type": "array"
+          },
+          "rain": {
+            "description": "Rain or melted snow in Bežigrad, mm.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Rain",
+            "type": "array"
+          },
+          "wind": {
+            "description": "Mean wind in Bežigrad, m/s.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Wind",
+            "type": "array"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "city",
+          "hill",
+          "mountain",
+          "wind",
+          "rain",
+          "pm10",
+          "year",
+          "first",
+          "forecast_of"
+        ],
+        "title": "BasinWinter",
+        "type": "object"
+      },
+      "BasinWinters": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BasinUsual"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "winters": {
+            "description": "November to February, by the day in Slovenia; the oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/BasinDays"
+            },
+            "title": "Winters",
+            "type": "array"
+          }
+        },
+        "required": [
+          "usual",
+          "winters"
+        ],
+        "title": "BasinWinters",
+        "type": "object"
+      },
       "BufferFootprint": {
         "additionalProperties": false,
         "description": "Everything within a distance of an entity, at most 2000 km2.",
@@ -2569,6 +2950,7 @@
                   "mapping": {
                     "alert_list": "#/components/schemas/AlertListWidget",
                     "bar": "#/components/schemas/BarWidget",
+                    "basin": "#/components/schemas/BasinWidget",
                     "buoy": "#/components/schemas/BuoyWidget",
                     "burja": "#/components/schemas/BurjaWidget",
                     "exposure_buildings": "#/components/schemas/ExposureBuildingsWidget",
@@ -2663,6 +3045,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/BurjaWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BasinWidget"
                   },
                   {
                     "$ref": "#/components/schemas/PowerGridWidget"
@@ -21149,6 +21534,123 @@
         "summary": "Forget a person's second factor",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/basin/winter": {
+      "get": {
+        "description": "Hourly means at three heights, wind, rain and dust from 1 November. An hour without a value is null, not filled.\n\nUp to 2025 the dust is known by the day only: its hours are null, and the days are in `/basin/winters`.\n`forecast_of` is the series whose forecast goes on where the dust ends.",
+        "operationId": "winter_api_v1_basin_winter_get",
+        "parameters": [
+          {
+            "description": "The year in which the winter begins.",
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "description": "The year in which the winter begins.",
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasinWinter"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One of these winters by the hour",
+        "tags": [
+          "basin"
+        ]
+      }
+    },
+    "/api/v1/basin/winters": {
+      "get": {
+        "description": "Every day from November to February since 2023. An inversion is a day with `mountain` above `city`.",
+        "operationId": "winters_api_v1_basin_winters_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasinWinters"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Temperature inversions and dust in Ljubljana",
+        "tags": [
+          "basin"
         ]
       }
     },
