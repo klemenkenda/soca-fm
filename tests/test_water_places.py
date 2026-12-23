@@ -150,7 +150,7 @@ def test_places_and_days(placed):
     assert (one["lon"], one["lat"], one["source_url"]) == (14.65, 46.05, "https://example.org/a")
     assert one["last_sample"] == dt.date(2026, 3, 2) and one["users"] == 140
     assert one["counts"] == [
-        # the first of January counts; "<4" is above, and that it is "fewer than" is not kept
+        # the first of January counts; "<4" is above; with the old flag it is not known that it is "fewer than"
         {"quantity": "water_ecoli", "days": 3, "above": 2, "last": {"day": "2026-03-01", "value": 4, "unit": "{CFU}/(100.mL)", "flag": "not_exact"}},
         {"quantity": "water_lead", "days": 2, "above": 1, "last": {"day": "2026-03-02", "value": 12, "unit": "ug/L", "flag": None}},
     ]  # fmt: skip
@@ -176,17 +176,30 @@ def test_places_and_days(placed):
     ).fetchone() == (0,)
 
 
-def test_the_answer_is_the_same_before_during_and_after_the_new_flags(placed):
+def test_the_new_flags_change_the_words_and_nothing_else(placed):
+    """The old flag 9 and the new ones stand beside each other for some days (D-199)."""
     db, _, _ = placed
     w.run(db)
-    before = _areas(db, Access.system())
-    assert "not_exact" in str(before) and "below_detection" in str(before)
+
+    def told():
+        """The answer without its words, and the words by quantity."""
+        got, words = _areas(db, Access.system()), {}
+        for area in got:
+            for c in area["counts"]:
+                if word := c["last"].pop("flag"):
+                    words[c["quantity"]] = word
+        return got, words
+
+    before, words = told()
+    assert words == {"water_ecoli": "not_exact", "turbidity": "below_detection"}
     bacteria = "series_id IN (SELECT series_id FROM series JOIN quantity USING (quantity_id) WHERE code = 'water_ecoli')"
-    for step in (f"UPDATE obs SET flag = 7 WHERE flag = 9 AND {bacteria}", "UPDATE obs SET flag = 6 WHERE flag = 9"):
+    for step, ecoli in (
+        (f"UPDATE obs SET flag = 7 WHERE flag = 9 AND {bacteria}", "fewer_than"),
+        ("UPDATE obs SET flag = 6 WHERE flag = 9", "fewer_than"),
+        ("UPDATE obs SET flag = 8 WHERE flag = 7", "above_range"),
+    ):
         assert db.execute(step).rowcount > 0
-        assert _areas(db, Access.system()) == before
-    db.execute("UPDATE obs SET flag = 8 WHERE flag = 7")
-    assert _areas(db, Access.system()) == before
+        assert told() == (before, {"water_ecoli": ecoli, "turbidity": "below_detection"})
 
 
 def test_nothing_without_the_grant(placed):

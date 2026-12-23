@@ -62,6 +62,7 @@ import css from '../components/map/map.module.css';
 import { TypeWord } from '../components/map/PlantSign';
 import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
 import { impossible, insteadOf, LeftOut } from '../components/possible';
+import { told } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import {
@@ -204,7 +205,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
                           {impossible(s.latest?.value, s.unit, quantities.data?.get(s.quantity ?? ''))
                             ? t(insteadOf(s.quantity))
                             : s.latest?.value != null
-                              ? `${formatNumber(s.latest.value, lang)} ${unit}`
+                              ? told(t, `${formatNumber(s.latest.value, lang)} ${unit}`, s.latest.remark)
                               : ''}
                         </span>
                         <span className={css.seriesMeta}>

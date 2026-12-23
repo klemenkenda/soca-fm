@@ -18,6 +18,7 @@ import { formatInstant, formatNumber, formatUnit } from '../format';
 import { Attribution } from './Attribution';
 import { Download } from './Download';
 import { withoutImpossible } from './possible';
+import { apart, told } from './remarks';
 import { toneOf } from '../colours';
 import css from './SeriesChart.module.css';
 import { Answer, Loading } from './states';
@@ -162,6 +163,7 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
     () => withoutImpossible(stored, series.unit, quantity),
     [stored, series.unit, quantity],
   );
+  const { measured, limits } = useMemo(() => apart(answer), [answer]);
   const thresholds = sameValueOnce(rules);
   const lines = thresholds.map((x) => ({
     value: x.value,
@@ -185,10 +187,10 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
     </p>
   );
   const present = answer.value
-    .map((v, i) => ({ v, ts: answer.ts[i]! }))
-    .filter((point): point is { v: number; ts: string } => point.v != null);
-  const lows = (answer.min ?? answer.value).filter((v): v is number => v != null);
-  const highs = (answer.max ?? answer.value).filter((v): v is number => v != null);
+    .map((v, i) => ({ v, ts: answer.ts[i]!, remark: limits?.word[i] }))
+    .filter((point): point is { v: number; ts: string; remark: string | undefined } => point.v != null);
+  const lows = (answer.min ?? measured).filter((v): v is number => v != null);
+  const highs = (answer.max ?? measured).filter((v): v is number => v != null);
   const last = present.at(-1);
   const number = (v: number) => `${formatNumber(v, lang, 3)}${unit ? ` ${unit}` : ''}`;
   const peak = inDashboard ? highestAhead(forecast, last_ts) : undefined;
@@ -218,7 +220,8 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
         <div style={toneOf(series.quantity)}>
           <TimeChart
             ts={answer.ts}
-            value={answer.value}
+            value={measured}
+            limits={limits}
             min={answer.min}
             max={answer.max}
             unit={unit}
@@ -250,6 +253,18 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
           })}
         </p>
       )}
+      {limits && (
+        <ul className={css.lines} style={toneOf(series.quantity)} aria-label={t('chart.limits')}>
+          {Object.entries(limits.count).map(([word, n]) => (
+            <li key={word}>
+              <svg className={css.limitKey} viewBox="0 0 12 12" aria-hidden="true">
+                <path d={word === 'above_range' ? 'M1.5 10h9L6 2z' : 'M1.5 2h9L6 10z'} />
+              </svg>
+              {t([`chart.limit.${word}`, 'chart.limit.not_exact'], { n: formatNumber(n, lang, 0) })}
+            </li>
+          ))}
+        </ul>
+      )}
       {lines.length > 0 && (
         <ul className={css.lines} aria-label={t('chart.thresholds')}>
           {thresholds.map((x) => (
@@ -270,12 +285,12 @@ export function Curve({ series, label, stored, start, end, rules, run, weatherKm
         </ul>
       )}
       <p className={css.summary}>
-        {t('chart.summary', {
+        {t(!limits ? 'chart.summary' : lows.length ? 'chart.summaryMeasured' : 'chart.summaryNone', {
           from: formatInstant(answer.ts[0]!, lang, series.time_label),
           to: formatInstant(last.ts, lang, series.time_label),
-          min: number(Math.min(...lows)),
-          max: number(Math.max(...highs)),
-          last: number(last.v),
+          min: lows.length ? number(Math.min(...lows)) : '',
+          max: highs.length ? number(Math.max(...highs)) : '',
+          last: told(t, number(last.v), last.remark),
         })}
         {answer.resolution !== 'raw' && ` ${t(`chart.resolution.${answer.resolution}`)}`}
       </p>

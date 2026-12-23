@@ -317,7 +317,7 @@ _PLACE = """,
            (SELECT e.name FROM entity e WHERE e.entity_id = s.entity_id AND {seen}) AS place"""
 # the latest value of a series; a value whose flag masks is left out, its time stays
 _LATEST_COLUMNS = """,
-           l.ts AS latest_ts, CASE WHEN f.masks THEN NULL ELSE l.value END AS latest_value,
+           l.ts AS latest_ts, CASE WHEN f.masks THEN NULL ELSE l.value END AS latest_value, l.flag AS latest_flag,
            l.prev_ts, l.prev_value"""
 _LATEST_JOINS = """
     LEFT JOIN series_latest l ON l.series_id = s.series_id LEFT JOIN flag f ON f.flag_id = l.flag"""
@@ -636,7 +636,7 @@ def series_one(conn: Conn, access: Access, *, series_id: int | None = None, key:
 # of a series that reaches into the future, such as tomorrow's price: the last two values of the past week, the newer one
 # holds now. A time stamp may be the end of its period, so up to an hour ahead is still now
 _OF_NOW = """
-    SELECT l.series_id, o.ts, CASE WHEN f.masks THEN NULL ELSE o.value END AS value FROM series_latest l
+    SELECT l.series_id, o.ts, CASE WHEN f.masks THEN NULL ELSE o.value END AS value, o.flag FROM series_latest l
      CROSS JOIN LATERAL (SELECT ts, value, flag FROM obs WHERE series_id = l.series_id AND value IS NOT NULL
                             AND ts <= now() AND ts > now() - interval '7 days' ORDER BY ts DESC LIMIT 2) o
       LEFT JOIN flag f ON f.flag_id = o.flag
@@ -667,6 +667,7 @@ def series_with_latest(conn: Conn, access: Access, series_ids: Sequence[int]) ->
             row |= {
                 "latest_ts": of[0]["ts"],
                 "latest_value": of[0]["value"],
+                "latest_flag": of[0]["flag"],
                 "prev_ts": before["ts"],
                 "prev_value": before["value"],
             }

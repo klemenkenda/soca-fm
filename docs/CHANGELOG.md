@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Values below detection are told and drawn as such, D-199, the reader's part (code)
+
+- "Below detection (2 µg/L)", "fewer than 4", "more than 100" in words: in the box of a supply area, on the page of a series and of a place, on the map, in a dashboard's number, in the CSV and in `/mcp`. A chart draws such a value as an open triangle at its limit, not on the curve.
+- Values that still have the old flag look as before.
+- To deploy: with or after the store's part (migration 0031, below): pull, `jobs restart api`, `python scripts/web_deploy.py`. The command `store.loader flags` may run before or after.
+
 ## 2026-12-23: Four more archives are kept up to date, D-188 (code)
 
 - New monthly jobs: `nasa_power_recent` (5th), `open_meteo_recent` (7th), `cdse_stats_recent` (9th), `copernicus_points_recent` (11th), each at 13:00. They ask for the new days and the last months before them; the files with the histories since 1940, 1950, 1981 and 2004 are not fetched again.

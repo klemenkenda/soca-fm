@@ -7,11 +7,13 @@ import hashlib
 from collections.abc import Iterator
 from typing import Annotated, Any
 
+import numpy as np
 import pandas as pd
 from fastapi import APIRouter, Query, Request
 from starlette.responses import Response, StreamingResponse
 
 from soca_fm.store import read
+from soca_fm.store.flags import NOT_EXACT
 from soca_fm.store.queries import registry
 
 from .. import cache, models
@@ -67,7 +69,7 @@ def _read(
     used = None if used == "raw" else used
     if used is None and sum(_expected_rows(r, lo, hi) for r in visible) > MAX_ROWS:
         raise Problem(422, f"More than {MAX_ROWS} values: ask for a shorter range or for resolution 1h or 1d.")
-    frame = read.read_series(ids, lo, last, access=access, resolution=used, conn=db.conn)
+    frame = read.read_series(ids, lo, last, access=access, resolution=used, flags=used is None, conn=db.conn)
     return visible, frame, used or "raw"
 
 
@@ -75,11 +77,25 @@ def _columns(frame: pd.DataFrame, bucketed: bool) -> dict[str, Any]:
     out = {"ts": frame["ts"].dt.tz_localize(None).to_numpy(), "value": frame["value"].to_numpy()}
     if bucketed:
         out["min"], out["max"] = frame["min"].to_numpy(), frame["max"].to_numpy()
+    elif remarks := _remarks(frame):
+        out["remarks"] = remarks
     return out
+
+
+def _remarks(frame: pd.DataFrame) -> dict[str, list[int]]:
+    """{word: positions} of the values that are a limit and no measurement (D-199); empty for nearly every series."""
+    flags = frame["flag"].to_numpy()
+    if not np.isin(flags, list(NOT_EXACT)).any():
+        return {}
+    there = frame["value"].notna().to_numpy()
+    return {word: at.tolist() for f, word in NOT_EXACT.items() if len(at := np.flatnonzero((flags == f) & there))}
 
 
 def _csv(frame: pd.DataFrame, bucketed: bool) -> Iterator[bytes]:
     columns = ["ts", "value", "min", "max"] if bucketed else ["ts", "value"]
+    if not bucketed and _remarks(frame):
+        frame = frame.assign(remark=frame["flag"].map(NOT_EXACT).where(frame["value"].notna()))
+        columns.append("remark")
     yield (",".join(columns) + "\n").encode()
     for at in range(0, len(frame), _CSV_ROWS):
         piece = frame.iloc[at : at + _CSV_ROWS][columns]
@@ -128,11 +144,15 @@ def series_data(
     resolution: Annotated[
         Resolution, Query(description="`auto`: the finest that stays under `max_points`; `raw`: as stored.")
     ] = "auto",
-    format: Annotated[str, Query(pattern="^(json|csv)$", description="`csv`: lines of `ts,value`.")] = "json",
+    format: Annotated[
+        str,
+        Query(pattern="^(json|csv)$", description="`csv`: lines of `ts,value`, and `remark` where a value has one."),
+    ] = "json",
 ) -> Response:
     """Values between `start` and `end` as arrays of equal length. With a resolution of `1h` or `1d`
     each value is the mean of its bucket, beside the bucket's `min` and `max`. Values flagged as
-    invalid are null, and are left out of the buckets. At most a million values per answer."""
+    invalid are null, and are left out of the buckets. Values as stored that are a limit and no measurement
+    are named in `remarks`; a mean has them mixed in. At most a million values per answer."""
     lo, hi, is_open = _window(start, end)
     if format == "csv":
         _, frame, used = _read(db, access, [series_id], lo, hi, resolution, max_points)

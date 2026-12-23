@@ -7,6 +7,7 @@ import uPlot from 'uplot';
 import { axisLabel, formatNumber, locale, withGaps } from '../format';
 import { temperatureColour } from '../colours';
 import { useTheme } from '../hooks';
+import type { Limits } from './remarks';
 
 export interface TimeChartProps {
   /** ISO instants. */
@@ -25,6 +26,8 @@ export interface TimeChartProps {
   lines?: { value: number; level: string; label: string }[];
   /** Drawn on from the data: dashed, with its band, and a line where the measured values end. */
   forecast?: Forecast;
+  /** Values that are a limit and no measurement: open triangles at the limit, off the curve (`value` has holes there). */
+  limits?: Limits;
 }
 
 export interface Forecast {
@@ -44,7 +47,7 @@ const REACH = 1.5;
 const ZONE = 'Europe/Ljubljana';
 
 export default function TimeChart(props: TimeChartProps) {
-  const { ts, value, min, max, unit, localDay, periodS, lang, label, lines, forecast } = props;
+  const { ts, value, min, max, unit, localDay, periodS, lang, label, lines, forecast, limits } = props;
   const host = useRef<HTMLDivElement>(null);
   const [theme] = useTheme();
 
@@ -53,7 +56,11 @@ export default function TimeChart(props: TimeChartProps) {
     if (!el) return;
     const seconds = ts.map((t) => Date.parse(t) / 1000);
     const band = !!(min && max);
-    const gapped = withGaps(seconds, band ? [value, min!, max!] : [value], periodS);
+    const gapped = withGaps(
+      seconds,
+      [value, ...(band ? [min!, max!] : []), ...(limits ? [limits.value] : [])],
+      periodS,
+    );
     const css = getComputedStyle(el);
     const ink = (name: string) => css.getPropertyValue(name).trim();
     // a dashboard gives every series a colour of its own (`--tone`)
@@ -89,14 +96,16 @@ export default function TimeChart(props: TimeChartProps) {
         stroke,
         width: degrees ? 2.4 : tone ? 2 : 1.6,
         spanGaps: false,
-        points: { show: gapped.ts.length < 80 },
-        ...(tone && !degrees && { fill: `${tone}1f`, fillTo: (u: uPlot) => u.scales.y?.min ?? 0 }),
+        points: { show: gapped.ts.length < 80 || !!limits }, // between two limits a value has no line
+        ...(tone && !degrees && !limits && { fill: `${tone}1f`, fillTo: (u: uPlot) => u.scales.y?.min ?? 0 }),
       },
     ];
     if (band) {
       const faint = { stroke: 'transparent', points: { show: false }, spanGaps: false };
       series.push({ ...faint, label: 'min' }, { ...faint, label: 'max' });
     }
+    // not drawn as a series, but the scale reaches to it
+    if (limits) series.push({ label: 'limit', stroke: 'transparent', points: { show: false } });
     let columns = [gapped.ts, ...gapped.columns] as uPlot.AlignedData;
     const bands: uPlot.Band[] = band ? [{ series: [3, 2], fill: bandFill }] : [];
     if (forecast) {
@@ -122,7 +131,7 @@ export default function TimeChart(props: TimeChartProps) {
       ]);
     }
     // the y scale reaches to the thresholds near the data, so a coming warning is in sight
-    const known = [...value, ...(min ?? []), ...(max ?? []), ...(forecast?.min ?? []), ...(forecast?.max ?? [])].filter(
+    const known = [...value, ...(limits?.value ?? []), ...(min ?? []), ...(max ?? []), ...(forecast?.min ?? []), ...(forecast?.max ?? [])].filter(
       (v): v is number => v != null,
     );
     const lo = Math.min(...known);
@@ -131,7 +140,8 @@ export default function TimeChart(props: TimeChartProps) {
     const drawn = (lines ?? []).filter((l) => l.value <= hi + REACH * span && l.value >= lo - REACH * span);
     const yRange = (_u: uPlot, a: number, b: number): uPlot.Range.MinMax => {
       const top = Math.max(b, ...drawn.map((l) => l.value));
-      const bottom = Math.min(a, ...drawn.map((l) => l.value));
+      // below a limit the value may be anything down to nothing: the picture shows that room
+      const bottom = Math.min(limits && a > 0 ? 0 : a, ...drawn.map((l) => l.value));
       const pad = (top - bottom) * 0.06 || 1;
       return [bottom - pad, top + pad];
     };
@@ -157,6 +167,21 @@ export default function TimeChart(props: TimeChartProps) {
         ctx.fillStyle = colour;
         ctx.fillText(l.label, u.bbox.left + u.bbox.width - 4 * ratio, y - 4 * ratio);
       }
+      limits?.value.forEach((v, i) => {
+        if (v == null) return;
+        const word = limits.word[i];
+        const [x, y] = [u.valToPos(seconds[i]!, 'x', true), u.valToPos(v, 'y', true)];
+        const [half, tall] = [4.5 * ratio, (word === 'above_range' ? -8 : 8) * ratio];
+        ctx.setLineDash([]);
+        ctx.lineWidth = 1.5 * ratio;
+        ctx.strokeStyle = line;
+        ctx.beginPath();
+        ctx.moveTo(x - half, y);
+        ctx.lineTo(x + half, y);
+        ctx.lineTo(x, y + tall);
+        ctx.closePath();
+        ctx.stroke();
+      });
       if (forecast) {
         const x = Math.round(u.valToPos(Date.parse(forecast.from) / 1000, 'x', true)) + 0.5;
         ctx.strokeStyle = ink('--muted');
@@ -202,7 +227,7 @@ export default function TimeChart(props: TimeChartProps) {
       watch.disconnect();
       plot.destroy();
     };
-  }, [ts, value, min, max, unit, localDay, periodS, lang, label, lines, forecast, theme]);
+  }, [ts, value, min, max, unit, localDay, periodS, lang, label, lines, forecast, limits, theme]);
 
   return <div ref={host} role="img" aria-label={label} />;
 }

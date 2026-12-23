@@ -17,7 +17,7 @@ datetime64[us, UTC], ``value`` float64, sorted by (series_id, ts); with a resolu
 mean of the bucket, beside ``min``, ``max`` and ``n`` (values in the bucket), as in ``obs_1h``.
 
 Flags that mask (``flag.masks``) hide the value: the row stays with an empty value, and a bucket is
-made without it. Buckets are whole: every bucket that ``start`` or ``end`` falls into is computed
+made without it. With ``flags`` the rows as stored have a column ``flag`` too. Buckets are whole: every bucket that ``start`` or ``end`` falls into is computed
 from all its rows. An id that the registry does not know gives no rows.
 
 ``access`` says who is asking (``soca_fm.auth.Access``, plan 17) and has no default: a request
@@ -64,16 +64,16 @@ def _floor(t: dt.datetime, width: dt.timedelta) -> dt.datetime:
     return t - (t - _EPOCH) % width
 
 
-def _frame(frames: Iterable[pd.DataFrame], bucketed: bool) -> pd.DataFrame:
+def _frame(frames: Iterable[pd.DataFrame], bucketed: bool, flags: bool = False) -> pd.DataFrame:
     """The parts of the answer as the one frame every backend gives."""
-    columns = BUCKET_COLUMNS if bucketed else RAW_COLUMNS
+    columns = BUCKET_COLUMNS if bucketed else [*RAW_COLUMNS, "flag"] if flags else RAW_COLUMNS
     parts = [f for f in frames if len(f)]
     out = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=columns)
     out = out[columns]
     out["series_id"] = out["series_id"].astype("int64")
     out["ts"] = pd.to_datetime(out["ts"], utc=True).astype("datetime64[us, UTC]")
     for c in columns[2:]:
-        out[c] = pd.to_numeric(out[c]).astype("int64" if c == "n" else "float64")
+        out[c] = pd.to_numeric(out[c]).astype("int64" if c in ("n", "flag") else "float64")
     return out.sort_values(["series_id", "ts"], kind="stable", ignore_index=True)
 
 
@@ -82,7 +82,7 @@ def _wrap(rows: str, bucket: str | None, masking: bool, masked: str) -> str:
     ``bucket``: the expression of the bucket's start; ``masked``: the test for a masking flag."""
     if bucket is None:
         value = f"CASE WHEN {masked} THEN NULL ELSE value END" if masking else "value"
-        return f"SELECT series_id, ts, {value} AS value FROM ({rows}) r"
+        return f"SELECT series_id, ts, {value} AS value, flag FROM ({rows}) r"
     where = f"WHERE NOT ({masked})" if masking else ""
     return (
         f"SELECT series_id, {bucket} AS ts, avg(value) AS value, min(value) AS min, max(value) AS max, count(value) AS n "
@@ -189,16 +189,19 @@ def read_series(
     resolution: str | None = None,
     mask_flags: bool = True,
     run_id: int | None = None,
+    flags: bool = False,
     conn: psycopg.Connection[Any] | None = None,
 ) -> pd.DataFrame:
-    """The values of some series, ``start <= ts <= end``. Columns: series_id, ts, value[, min, max, n].
+    """The values of some series, ``start <= ts <= end``. Columns: series_id, ts, value[, min, max, n][, flag].
 
     ``access``: who is asking; series the caller may not see give no rows.
     ``resolution``: None for the rows as stored, ``"1h"`` or ``"1d"`` for buckets (UTC).
     ``mask_flags``: hide values whose flag masks. ``run_id``: for forecast series, this run instead
-    of the latest. ``conn``: the caller's connection, else one from the pool."""
+    of the latest. ``flags``: with the flag of each value; not with a resolution. ``conn``: the caller's connection, else one from the pool."""
     if resolution is not None and resolution not in RESOLUTIONS:
         raise ValueError(f"resolution must be one of {sorted(RESOLUTIONS)} or None, not {resolution!r}")
+    if flags and resolution:
+        raise ValueError("a mean has no flag")
     ids = sorted({int(i) for i in series_ids})
     lo, hi = _utc(start), _utc(end)
     if resolution:
@@ -207,7 +210,7 @@ def read_series(
         hi = _floor(hi, width) + width - _US if hi else None
     frames: list[pd.DataFrame] = []
     if not ids:
-        return _frame(frames, bool(resolution))
+        return _frame(frames, bool(resolution), flags)
     lake_keys: dict[str, dict[int, str]] = {}
     with db.use(conn) as c:
         found = c.execute(
@@ -231,7 +234,7 @@ def read_series(
         got = _read_lake(source, keys, lo, hi, resolution, masked)
         if got is not None:
             frames.append(got)
-    return _frame(frames, bool(resolution))
+    return _frame(frames, bool(resolution), flags)
 
 
 # ------------------------------------------------------------------ which resolution
