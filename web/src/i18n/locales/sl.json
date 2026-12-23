@@ -712,6 +712,7 @@
     "seismic": "Potresi",
     "public safety": "Varnost",
     "public health": "Zdravje",
+    "drinking water": "Pitna voda",
     "street lighting": "Javna razsvetljava",
     "calendar": "Koledar",
     "other": "Drugo"
@@ -1006,6 +1007,7 @@
     "grid_point": "točka modela",
     "land_patch": "zaplata rabe tal",
     "admin_unit": "upravna enota",
+    "drinking_water_area": "oskrbovalno območje s pitno vodo",
     "statistical_region": "statistična regija",
     "country": "država",
     "bidding_zone": "trgovalno območje",

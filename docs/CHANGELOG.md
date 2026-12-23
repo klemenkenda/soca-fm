@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The household price of electricity split into energy, network and levies (code)
+
+- One more Eurostat table, `nrg_pc_204_c`, by year since 2017. The weekly job `eurostat_refresh` fetches it by itself at its next run (one request); to have it at once: `eurostat --datasets nrg_pc_204_c`.
+
+## 2026-12-23: Drinking water by supply area, D-186 (code)
+
+- New source `drinking_water`: samples of the national monitoring since 2013, ten parameters by supply area, and yearly shares above the limit for the country. Addresses and positions of the taps are never stored. With a login only. No page yet.
+- To deploy: pull; check that `python-calamine` 0.11.0 is there (it was installed together with `mcp`) before the supervisor starts the job `drinking_water` (15 requests, 13 MB, then one a month). After its first good run and the loader's: `jobs restart registry`, then `jobs restart api`; `python scripts/web_deploy.py` for the name of the new kind of place. No migration.
+
 ## 2026-12-23: API tokens on the page of one's own account (code)
 
 - "My account" lists one's API tokens, makes a new one and revokes it. The token is shown once, with the finished line for Claude Code. It lasts 90 days unless another end is chosen (30, 180 or 365 days). It also reads the data opened to its owner, unless that is unticked; Operations are offered to operators and administrators only, and are off.

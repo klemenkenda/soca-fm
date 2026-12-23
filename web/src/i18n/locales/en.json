@@ -688,6 +688,7 @@
     "seismic": "Earthquakes",
     "public safety": "Safety",
     "public health": "Health",
+    "drinking water": "Drinking water",
     "street lighting": "Street lighting",
     "calendar": "Calendar",
     "other": "Other"
@@ -978,6 +979,7 @@
     "grid_point": "model point",
     "land_patch": "land-use patch",
     "admin_unit": "administrative unit",
+    "drinking_water_area": "drinking water supply area",
     "statistical_region": "statistical region",
     "country": "country",
     "bidding_zone": "bidding zone",

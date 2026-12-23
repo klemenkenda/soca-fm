@@ -91,6 +91,8 @@ UNIT_SPELLINGS = {
     "ML": "{ML}",
     "PSU": "{PSU}",
     "NTU": "{NTU}",
+    "CFU/100mL": "{CFU}/(100.mL)",
+    "samples": "{samples}",
 }
 _PLAIN = [
     "1",
@@ -113,6 +115,7 @@ _PLAIN = [
     "g/m3",
     "mg/m3",
     "mg/L",
+    "ug/L",
     "hPa",
     "Pa",
     "kPa",
@@ -672,6 +675,14 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         if r.startswith("obcina:"):  # the register writes names in capitals: any other source's name is better
             name = m.get("region_name") or r
             return Place("municipality", "obcina", r.split(":", 1)[1], name, nameless=True), problem
+        return country("SI"), problem
+    if source == "drinking_water":
+        r = str(m.get("region") or "")
+        if r.startswith("supply_area:"):  # not public: how the water of a few houses is, by the name of the place
+            code_ = r.split(":", 1)[1]
+            return Place(
+                "drinking_water_area", "mpv_area", code_, m.get("region_name") or code_, access_class="restricted"
+            ), problem
         return country("SI"), problem
     if source == "sistat":
         return None, problem  # table cells: a place is one of the dimensions, not the series' own
