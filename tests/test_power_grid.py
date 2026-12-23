@@ -143,9 +143,28 @@ def test_a_zero_that_the_balance_contradicts_is_a_gap():
     frame[power_grid.USE], frame[power_grid.PUMPING] = [900.0, 900.0, 900.0, None], 100.0
     frame[power_grid.FLOW + "si_to_IT_NORD"] = [400.0, 0.0, 0.0, 0.0]
     frame[power_grid.FLOW + "si_to_HR"] = 100.0
-    found = {c: power_grid._list(v) for c, v in power_grid._borders(frame).items()}
+    found = {c: power_grid._list(v) for c, v in power_grid._borders(frame, []).items()}
     assert found["IT"] == [400.0, 0.0, None, 0.0]
     assert found["HR"] == [100.0] * 4  # a border with a flow keeps it
+    # the mark of the store counts only where the balance cannot say: not at the true 0, and never against a flow
+    marks = [(power_grid.FLOW + f"{way}", at) for way in ("si_to_IT_NORD", "si_to_HR") for at in range(4)]
+    found = {c: power_grid._list(v) for c, v in power_grid._borders(frame, marks).items()}
+    assert found["IT"] == [400.0, 0.0, None, None]
+    assert found["HR"] == [100.0] * 4
+
+
+def test_the_mark_of_the_store_is_read(market, monkeypatch, twin):  # noqa: F811
+    at = power_grid.bounds(DAY)[0] + dt.timedelta(hours=3)
+    with twin.connect() as conn:
+        flag = conn.execute("SELECT flag_id FROM flag WHERE code = 'suspect'").fetchone()[0]
+        conn.execute(
+            "UPDATE obs o SET value = 0, flag = %s FROM series s WHERE o.series_id = s.series_id AND s.key = ANY(%s) AND o.ts = %s",
+            [flag, ["entsoe:si:flow_si_to_AT", "entsoe:si:flow_AT_to_si"], at],
+        )
+        conn.commit()
+    client = as_(monkeypatch, granted(*market.values()))
+    day = ok(client.get(f"{V1}/power-grid/day?date={DAY}"), models.PowerDay)
+    assert day["borders"]["AT"] == [-120.0] * 12 + [None] + [-120.0] * 82 + [None]
 
 
 def test_with_one_grant_only_that_part_comes(market, monkeypatch):

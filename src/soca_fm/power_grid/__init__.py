@@ -132,17 +132,21 @@ def keys(view: str) -> list[str]:
     return sorted({*(PRODUCTION + k for k in KINDS), USE, PUMPING, *units, *flows})
 
 
-def _borders(frame: pd.DataFrame) -> dict[str, pd.Series]:
+def _borders(frame: pd.DataFrame, doubted: list[tuple[str, dt.datetime]]) -> dict[str, pd.Series]:
     """The flow over each border, plus is out of Slovenia. ENTSO-E sometimes has 0 both ways where a value is missing:
-    where the balance of the country contradicts such a 0, it is left out."""
+    where the balance of the country contradicts such a 0, it is left out. Where the balance is not known, the mark
+    `suspect` in the store decides (``doubted``: series and time)."""
     pairs = {c: (f"{FLOW}si_to_{z}", f"{FLOW}{z}_to_si") for c, z in BORDERS.items()}
     net = {c: frame[a] - frame[b] for c, (a, b) in pairs.items() if a in frame and b in frame}
     made = _sum(frame, tuple(PRODUCTION + k for k in KINDS))
-    if len(net) < len(BORDERS) or made is None or USE not in frame or PUMPING not in frame:
-        return net  # nothing to compare with
-    balance = made - frame[USE] - frame[PUMPING]
-    wrong = (balance - sum(net.values())).abs() > MISFIT
-    return {c: v.mask(wrong & (frame[pairs[c][0]] == 0) & (frame[pairs[c][1]] == 0)) for c, v in net.items()}
+    misfit = pd.Series(float("nan"), index=frame.index)
+    if len(net) == len(BORDERS) and made is not None and USE in frame and PUMPING in frame:
+        misfit = (made - frame[USE] - frame[PUMPING] - sum(net.values())).abs()
+    for c, flow in net.items():
+        zero = (frame[pairs[c][0]] == 0) & (frame[pairs[c][1]] == 0)
+        mark = frame.index.isin([at for key, at in doubted if key in pairs[c]])
+        net[c] = flow.mask(zero & ((misfit > MISFIT) | (misfit.isna() & mark)))
+    return net
 
 
 def day(conn: Any, access: Any, on: dt.date | None, now: dt.datetime) -> Answer:
@@ -169,7 +173,8 @@ def day(conn: Any, access: Any, on: dt.date | None, now: dt.datetime) -> Answer:
         body[name] = _list(frame[key]) if key in frame else []
     if USE in frame:
         body["until"]["production"] = _last(frame[USE])
-    for country, flow in _borders(frame).items():
+    doubted = registry.marked(conn, access, [k for k in found if k.startswith(FLOW)], "suspect", *bounds(on))
+    for country, flow in _borders(frame, doubted).items():
         body["borders"][country] = _list(flow)
         ends = [t for t in (_last(flow), body["until"].get("borders")) if t is not None]
         body["until"]["borders"] = min(ends, default=None)
