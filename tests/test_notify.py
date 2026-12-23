@@ -9,6 +9,7 @@ import http.server
 import json
 import threading
 
+import psycopg
 import pytest
 from test_rules import MIN, T0, Store
 
@@ -319,6 +320,62 @@ def test_a_message_goes_without_an_assessment_when_none_comes(assisted, monkeypa
     notify._queue(store.conn, "w", waiting)
     assert "dosežena je meja stroškov" in [b for to, _, b, _ in out.sent if to == "team@example.org"][-1]
     assert asked(store)[0] == 1
+
+
+def tell(store, alert, what):
+    jobs.enqueue(notify.QUEUE, f"alert_{what}", {"alert_id": alert, "what": what}, conn=store.conn)
+
+
+def test_the_end_does_not_overtake_the_beginning(assisted):
+    store, out = assisted
+    alert, other = silent(store, "t:1"), silent(store, "t:2")
+    notify._queue(store.conn, "w", waiting := [])
+    assert len(waiting) == 2 and not out.sent
+    store.conn.execute("UPDATE alert SET state = 'closed', closed_at = now() WHERE alert_id = %s", [alert])
+    tell(store, alert, "closed")
+    notify._queue(store.conn, "w", waiting)
+    got = [(payload["what"], body) for to, _, body, payload in out.sent if to == "team@example.org"]
+    assert [what for what, _ in got] == ["opened", "closed"] and "odgovora ni bilo pravočasno" in got[0][1]
+    assert [w.job["payload"]["alert_id"] for w in waiting] == [other]  # the other one still waits
+
+
+def test_a_higher_level_does_not_overtake_the_lower_one(assisted):
+    store, out = assisted
+    notify.subscribe(store.conn, "system@example.org", classes=("system",), team=True)
+    low, high = (
+        store.conn.execute(
+            "INSERT INTO alert (rule_id, class, level, subject, opened_at, title) SELECT rule_id, class, level, "
+            "'scheduler:stale:x', now(), code FROM rule WHERE code = %s RETURNING alert_id",
+            [code],
+        ).fetchone()[0]
+        for code in ("scheduler_warning", "scheduler_alarm")
+    )
+    tell(store, high, "escalated")
+    low_job = {"job_id": 0, "kind": "alert_opened", "payload": {"alert_id": low, "what": "opened"}}
+    notify._queue(store.conn, "w", waiting := [notify.Waiting(low_job, 999, float("inf"))])
+    assert [payload["alert"]["alert_id"] for *_, payload in out.sent] == [low, high] and not waiting
+
+
+def test_a_slow_query_of_the_assistant_does_not_stop_the_worker(assisted, monkeypatch):
+    store, out = assisted
+
+    def slow(conn, _):
+        raise psycopg.errors.QueryCanceled("statement timeout")
+
+    monkeypatch.setattr(notify.message, "ready", slow)
+    silent(store, "t:1")
+    notify._queue(store.conn, "w", waiting := [])
+    assert len(out.sent) == 4 and not waiting
+
+    def lost(conn, _):
+        conn.close()
+        raise psycopg.OperationalError("gone")
+
+    monkeypatch.setattr(notify.message, "ready", lost)
+    silent(store, "t:2")
+    with pytest.raises(psycopg.OperationalError):  # then the worker connects anew and takes the job up again
+        notify._queue(store.conn, "w", waiting)
+    assert len(out.sent) == 4
 
 
 @pytest.mark.parametrize("broken", ["begin", "ready", "text"])

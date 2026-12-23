@@ -530,13 +530,28 @@ def _waited(conn: Conn, w: Waiting) -> bool:
         if row is None and time.monotonic() < w.until:
             return False
         said = {lang: message.text(row, lang) for lang in message.WORDS}
-    except psycopg.OperationalError:
-        raise  # the job goes back to the queue with the new connection
-    except Exception:
+    except Exception:  # also a query that took too long: only a lost connection is a reason to stop
+        if conn.closed:
+            raise  # the job goes back to the queue with the new connection
         log.exception("the assistant")
         said = {}
     _do(conn, w.job, said.__getitem__ if said else None)
     return True
+
+
+_SAME = "SELECT alert_id FROM alert WHERE subject = (SELECT subject FROM alert WHERE alert_id = %s)"
+
+
+def _in_order(conn: Conn, job: dict[str, Any], waiting: list[Waiting]) -> None:
+    """What waits about the same thing goes first, with its assessment or without: "ended" must not come before "opened".
+    The same thing and not the same alert, as a higher level is an alert of its own."""
+    if not waiting:
+        return
+    same = {i for (i,) in conn.execute(_SAME, [job["payload"]["alert_id"]]).fetchall()}
+    for w in [w for w in waiting if w.job["payload"]["alert_id"] in same]:
+        w.until = 0.0
+        _waited(conn, w)
+        waiting.remove(w)
 
 
 def _queue(conn: Conn, worker: str, waiting: list[Waiting]) -> int:
@@ -544,6 +559,7 @@ def _queue(conn: Conn, worker: str, waiting: list[Waiting]) -> int:
     n = 0
     while (job := jobs.claim(QUEUE, worker, conn=conn)) is not None:
         n += 1
+        _in_order(conn, job, waiting)
         asked = ask_first(conn, job)
         if asked is None:
             _do(conn, job)
