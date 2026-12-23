@@ -37,7 +37,7 @@ Times are local (CET) unless marked UTC.
 - API: `GET /chat`, `GET`, `POST` and `DELETE /chat/questions`, `GET /chat/questions/{id}` and `GET .../sent`, which shows exactly what left. Only in the application, not with a token.
 - New job `chat`, new tables `chat_turn` and `chat_use`. Questions and answers are deleted after 7 days, or at once by the person.
 - It shares the limits of the assistant for problems (0.50 USD a day, 5 USD a month) and may use 40 % of them; 20 questions a day for a person.
-- To deploy: pull, `db upgrade` (0036), `jobs restart assist`, `jobs restart api`, the web; the supervisor starts `chat`. It stays off until `SOCA_FM_CHAT_ON=1`, which waits for the owner's yes to what leaves the server.
+- To deploy: pull, `db upgrade` (0036), `jobs restart assist`, `jobs restart api`, the web; the supervisor starts `chat`. It stays off until `SOCA_FM_CHAT_ON=1`. The owner agreed on 24 December to what leaves the server; first come the 15 questions of the trial, `python -m soca_fm.chat trial --send` (at most 0.10 USD).
 
 ## 2026-12-24: Mails to the team about alerts carry an assessment, D-203 (code)
 
