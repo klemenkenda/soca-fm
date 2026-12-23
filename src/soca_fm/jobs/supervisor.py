@@ -179,8 +179,9 @@ def next_due(s: Service, j: dict, now: float) -> float:
     if j.get("fails"):
         wait = min(s.every, RETRY_MIN[min(j["fails"], len(RETRY_MIN)) - 1])
         return (j.get("last_end") or j["last_start"]) + wait * 60
-    if s.at:  # half a period on: a run that came late, or by hand, does not bring the next one the same night
-        return next_slot(s.at, j["last_start"] + s.every * 30)
+    if s.at:  # half a period on: a run that came late, or by hand, does not bring the next one the same night;
+        # of a period of several months all but 15 days, as its day comes every month
+        return next_slot(s.at, j["last_start"] + max(s.every * 30, s.every * 60 - 15 * 86400))
     return j["last_start"] + s.every * 60
 
 

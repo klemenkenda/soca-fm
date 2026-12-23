@@ -9,6 +9,8 @@
     python -m soca_fm.infra health [--again]                     RIZDDZ -> hospitals, health centres, pharmacies, care homes
     python -m soca_fm.infra stations [--again]                   OpenStreetMap -> fire and police stations
     python -m soca_fm.infra plants [--again]                     owners' lists, OpenStreetMap -> plants, airfields
+    python -m soca_fm.infra again REGISTER                       fetch and import health, stations or plants anew, then
+                                                                 count what hangs on the places (jobs, D-194)
     python -m soca_fm.infra floods [--layers L,..] [--again]     DRSV flood hazard map -> hazard_zone
     python -m soca_fm.infra exposed MUNICIPALITY [--scenario Q100]  critical entities in the flood zones
     python -m soca_fm.infra population [--again]                 Census 2021 grid of 1 km -> pop_grid
@@ -56,6 +58,7 @@ from . import (
     maptiles,
     plants,
     population,
+    registers,
     reservoirs,
     rivers,
     road_access,
@@ -121,10 +124,15 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("cascade", help="what could be affected when these entities are out of service")
     p.add_argument("failed", type=int, nargs="+", help="entity ids")
     p.add_argument("--hours", type=float, default=24)
+    p = sub.add_parser("again", help="fetch and import a register, and count again what hangs on its places")
+    p.add_argument("register", choices=list(registers.REGISTERS))
     sub.add_parser("check", help="the numbers of the acceptance checks")
     a = ap.parse_args(argv)
     if not logging.getLogger().handlers:
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
+    if a.cmd == "again":  # several transactions, each with a connection of its own
+        print(json.dumps(registers.again(a.register, get_settings().data_dir), ensure_ascii=False, default=str))
+        return 0
     with db.connect() as conn:
         if a.cmd == "units":
             entities.sync_types(conn)
