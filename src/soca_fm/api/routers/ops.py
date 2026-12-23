@@ -199,6 +199,8 @@ def assess(db: Database, access: OperatorChanging, body: models.AssessmentReques
     except ask.Unknown:
         raise not_found("open problem") from None
     except ask.LeftOut:
+        if not access.everything:  # that there is such a problem is for admins only
+            raise not_found("open problem") from None
         raise errors.Problem(409, "Nothing about this problem may leave the server.") from None
     return _assessment(db, made)
 

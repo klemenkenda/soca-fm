@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The assistant and sources for admins only, D-203 (code)
+
+- A problem that only names such a source, in its title, text or last error, is left out as well. Assessments made before a source became one lose their words and keep their cost. An operator who is no admin gets the same answer for such a problem as for one that does not exist.
+- To deploy: pull, `jobs restart assist`, `jobs restart api`. No migration.
+
 ## 2026-12-23: Power cuts of Elektro Celje, for admins only, D-202 (code)
 
 - New source `celje_cuts`: announced cuts by area, asked once an hour. Only an admin who is logged in sees them; no grant and no token opens them. The company has not given permission yet.
