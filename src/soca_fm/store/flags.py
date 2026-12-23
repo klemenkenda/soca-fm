@@ -36,6 +36,8 @@ _BY_SOURCE: dict[str, dict[str, int]] = {
     # Borzen's balance settlement: the first is replaced by the second, which is final
     "borzen": {"bo1": PROVISIONAL, "1": PROVISIONAL, "bo2": OK, "2": OK},
     "bike_share": {"closed": OTHER},  # the station does not rent; the counts hold
+    # "<2" is kept as 2 and ">100" as 100, each with its flag: neither is a measured number
+    "drinking_water": {"below_detection": OTHER, "above_range": OTHER},
     # JSON-stat / Eurostat observation status
     "eurostat": {"p": PROVISIONAL, "e": ESTIMATED, "f": ESTIMATED, "s": ESTIMATED},
     "sistat": {"p": PROVISIONAL, "e": ESTIMATED, "f": ESTIMATED, "s": ESTIMATED},

@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Drinking water by supply area, D-186 (code)
+
+- New source `drinking_water`: samples of the national monitoring since 2013, ten parameters by supply area, and yearly shares above the limit for the country. Addresses and positions of the taps are never stored. With a login only. No page yet.
+- To deploy: pull; install the packages again (new: `python-calamine`) before the supervisor starts the job `drinking_water` (15 requests, 13 MB, then one a month). After its first good run and the loader's: `jobs restart registry`, then `jobs restart api`; `python scripts/web_deploy.py` for the name of the new kind of place. No migration.
+
 ## 2026-12-23: The road feeds of NAP are asked in one round again (code)
 
 - Each of the 15 feeds was due at its own second, so a quarter of an hour was written as about ten rounds. When one is due, those due within a minute are now asked with it (`Poller.slack`); a feed that failed waits its whole period. For `nap` only: every other poller, `arso_live` among them, asks at the same times as before.

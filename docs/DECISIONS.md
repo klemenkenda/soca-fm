@@ -2979,4 +2979,25 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 **Checked on the file of 20 December 2026.** Of 161,366 permits 22 lie in no municipality (they count for the country) and about 180 within some 10 m of a border. 2025: 5,025 permits in the country, 5,024 in municipalities. Left out for impossible dates: 53 days of finality, 95 of starts.
 
+**The user confirmed on 23 December 2026 that the numbers stay limited to people with access.** Any page made from them is for those people only.
+
 **To be looked at again in March 2027.** How late acts are entered is not known: one file cannot tell it. The country's counts of each week are kept as made (`files/counts_<date>.csv`), and will say whether two months are right.
+
+## D-186: Drinking water is kept by supply area, without the place of the tap (2026-12-23)
+
+**Context.** The user asked for water quality, also of drinking water. The national monitoring (mpv.si) publishes a table a year since 2013, a row per sample, about 45,000 samples in all. Most are taken in homes, and the tables give their address and position.
+
+**Decision.** Connector `drinking_water`:
+
+- **Never stored:** address, name of the point, position, notes, number of the sample, and the tables themselves. Kept are the supply area, its number of users, the day, all parameters and their values.
+- **Areas with fewer than 50 users** are not kept as areas; their samples count for the country. The programme itself is for areas of 50 and more.
+- **Ten parameters have series**, a value per day of sampling, where an area has at least 5 such days: E. coli, enterococci, turbidity, nitrate, lead, arsenic, iron, manganese, trihalomethanes and the sum of pesticides. Hardness is not in the tables. The other parameters are on disk and can be added without a new request.
+- **Below detection** is the limit of detection with the flag `below_detection`, never 0. Of several samples of a day the highest measured value is kept.
+- **Units** are written in the code. The row of units in the tables is shifted by a column in several years.
+- **For the country by year:** the number of samples, and the share above the limit in force on the day of the sample. The limits are those that the monitoring's yearly reports and tables quote from annex I of the rules (Uradni list RS 19/04, then 61/23): E. coli and enterococci 0, nitrate 50 mg/l, lead 25 and since 1 November 2013 10 µg/l, arsenic 10, iron 200, manganese 50, trihalomethanes 100 and pesticides together 0.5 µg/l. Turbidity has none in numbers. The Official Gazette itself could not be opened (its certificate had expired).
+- **2013 and 2014** have only names of areas: joined to the number where one area has that name.
+- **A page that shows these data must say that a sample is of the past and does not tell whether the water is safe today;** for that people ask their supplier.
+- **Restricted:** no terms are published on mpv.si, and NLZOH, which runs it, allows only non-commercial use of its own site.
+- **One look a month** at the page; a table is fetched only when its name or size there is new.
+
+**Checked.** The yearly reports name 3 samples above the limit for lead and 1 for iron in 2023, and highest values of 51 (2022), 21 (2023) and 16 µg/l (2025) for lead: the same as ours. For 2025 the report has one sample above the limit for lead, we have two, both of one day.
