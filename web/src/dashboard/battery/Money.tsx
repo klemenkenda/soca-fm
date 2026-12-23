@@ -20,7 +20,8 @@ function Calculator({ battery }: { battery: Battery }) {
   const [low, mid, high] = [future.low, s.future_income, future.high].map((income) => result(battery.cases, choice, s, income)) as [Result, Result, Result];
   const eur = (v: number) => t('gridBattery.eur', { v: num(v) });
   const back = (r: Result) => (r.payback === null ? t('gridBattery.never') : t('gridBattery.years', { v: num(r.payback, 1) }));
-  const verdict = high.payback === null ? 'verdictNever' : low.payback === null ? 'verdictMaybe' : 'verdictBack';
+  // the first sentence is at the reader's own value, never the best end of the range
+  const verdict = high.payback === null ? 'verdictNever' : mid.payback === null ? 'verdictNot' : 'verdict';
   const prices = [future.low, s.future_income, future.high].map((income) => dearest(battery.cases, choice, { ...s, future_income: income }));
   const each = (v: number | null) => (v === null ? t('gridBattery.none') : eur(v));
   const rate = (r: Result) => (r.rate === null ? t('gridBattery.none') : t('gridBattery.percent', { v: num(r.rate, 1) }));
@@ -77,7 +78,8 @@ function Calculator({ battery }: { battery: Battery }) {
       </form>
       <div>
         <p className={css.verdict} aria-live="polite">
-          {t(`gridBattery.${verdict}`, { kwh: num(s.size), a: num(high.payback ?? 0, 1), b: num(low.payback ?? 0, 1), low: future.low, high: future.high })}
+          {t(`gridBattery.${verdict}`, { kwh: num(s.size), v: back(mid), income: num(s.future_income) })}{' '}
+          {high.payback !== null && t('gridBattery.verdictRange', { best: back(high), worst: back(low), low: future.low, high: future.high })}
         </p>
         <dl className={css.tiles}>
           {tiles.map(([key, from, to, at]) => (

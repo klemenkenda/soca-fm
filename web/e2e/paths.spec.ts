@@ -809,16 +809,17 @@ test('a battery at the grid: a range, never one number, and the parts answer for
   const parts = page.locator('section[data-type="battery"]');
   const money = parts.first();
   await expect(money).toContainText('not financial advice');
-  await expect(money).toContainText('A battery of 500 kWh pays itself back in');
+  // the first sentence is at the reader's value, the range comes after it
+  await expect(money).toContainText('At 90 % of the income of the last 365 days a battery of 500 kWh pays itself back in 9.1 years. Range: at 100 % 7.2 years, at 70 % never.');
   const back = money.locator('dl').first();
   await expect(back).toContainText('to');
   await expect(money.getByRole('slider', { name: 'Size of the battery' })).toHaveValue('500');
   // typed beyond the slider; on the way there "5" is no size
   const size = money.getByRole('spinbutton', { name: 'Size of the battery' });
   await size.fill('5');
-  await expect(money).toContainText('A battery of 500 kWh');
+  await expect(money).toContainText('a battery of 500 kWh');
   await size.fill('3000');
-  await expect(money).toContainText('A battery of 3,000 kWh');
+  await expect(money).toContainText('a battery of 3,000 kWh');
   await expect(money).toContainText('for the operator of the network to say');
   await parts.nth(2).scrollIntoViewIfNeeded();
   await expect(parts.nth(2)).toContainText('for 3,000 kWh');
@@ -841,6 +842,9 @@ test('a battery at the grid: a range, never one number, and the parts answer for
   await money.getByRole('combobox', { name: 'Power' }).selectOption('1');
   await day.scrollIntoViewIfNeeded();
   await expect(day).toContainText('The battery sells with 500 kW');
+  await parts.nth(2).scrollIntoViewIfNeeded();
+  await parts.nth(2).getByRole('button', { name: /^Low-voltage line/ }).click();
+  await expect(money.getByRole('combobox', { name: 'Connection and network charge' })).toHaveValue('lv_line');
 });
 
 test('a battery that is not worked out yet says so', async ({ page }) => {
