@@ -197,6 +197,40 @@ class MapGrid(Model):
     attribution: list[Credit]
 
 
+class WaterCount(Model):
+    quantity: str = Field(examples=["water_ecoli"])
+    days: int = Field(description="Days with a sample since `since`.")
+    above: int = Field(description="Those of them with a value above the limit.")
+
+
+class WaterArea(Model):
+    entity_id: int
+    code: str = Field(description="The number of the supply area in the national monitoring.")
+    name: str
+    users: int | None = None
+    last_sample: dt.date
+    counts: list[WaterCount] = Field(description="Only quantities with a limit and at least one day.")
+    how: Literal["source", "middle", "municipality", "name"] | None = Field(
+        None,
+        description="How the place was found: the main settlement served, shown by a source; the middle of the settlements "
+        "served; only the municipality is known; the settlement of that name, not checked. None: no place is known.",
+    )
+    by_source: bool | None = Field(None, description="False: by the name of the area alone, not checked.")
+    lat: float | None = Field(None, description="Approximate: of `place`, never of a tap or a water source.")
+    lon: float | None = None
+    place: str | None = Field(None, description="The settlement or municipality; none for `middle`.")
+    municipality: str | None = Field(None, description="None also where the area lies in several.")
+    source_url: str | None = None
+    source_day: dt.date | None = Field(None, description="The day on which the source was read.")
+
+
+class MapWaterAreas(Model):
+    since: int = Field(description="The year from which days are counted.")
+    sampled_since: int = Field(description="Areas without a sample since the beginning of this year are left out.")
+    items: list[WaterArea] = Field(description="With and without a place.")
+    attribution: list[Credit]
+
+
 class MapGroup(Model):
     kind: str = Field(
         description="measured, forecast, model, satellite, statistic, derived, metadata or reading (single readings)."

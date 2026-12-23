@@ -1565,6 +1565,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/map/water-areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Supply areas of drinking water, with an approximate place
+         * @description For those who may see the samples of drinking water; everybody else gets 401 or 403. The samples are of the
+         *     past and do not say whether the water is safe today. The places are approximate (D-197).
+         */
+        get: operations["map_water_areas_api_v1_map_water_areas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/network-charge": {
         parameters: {
             query?: never;
@@ -6562,6 +6583,26 @@ export interface components {
              */
             time?: string | null;
         };
+        /** MapWaterAreas */
+        MapWaterAreas: {
+            /** Attribution */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Items
+             * @description With and without a place.
+             */
+            items: components["schemas"]["WaterArea"][];
+            /**
+             * Sampled Since
+             * @description Areas without a sample since the beginning of this year are left out.
+             */
+            sampled_since: number;
+            /**
+             * Since
+             * @description The year from which days are counted.
+             */
+            since: number;
+        };
         /**
          * MapWidget
          * @description The newest value of a quantity at every place.
@@ -9947,6 +9988,82 @@ export interface components {
                 number,
                 number
             ];
+        };
+        /** WaterArea */
+        WaterArea: {
+            /**
+             * By Source
+             * @description False: by the name of the area alone, not checked.
+             */
+            by_source?: boolean | null;
+            /**
+             * Code
+             * @description The number of the supply area in the national monitoring.
+             */
+            code: string;
+            /**
+             * Counts
+             * @description Only quantities with a limit and at least one day.
+             */
+            counts: components["schemas"]["WaterCount"][];
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * How
+             * @description How the place was found: the main settlement served, shown by a source; the middle of the settlements served; only the municipality is known; the settlement of that name, not checked. None: no place is known.
+             */
+            how?: ("source" | "middle" | "municipality" | "name") | null;
+            /**
+             * Last Sample
+             * Format: date
+             */
+            last_sample: string;
+            /**
+             * Lat
+             * @description Approximate: of `place`, never of a tap or a water source.
+             */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /**
+             * Municipality
+             * @description None also where the area lies in several.
+             */
+            municipality?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Place
+             * @description The settlement or municipality; none for `middle`.
+             */
+            place?: string | null;
+            /**
+             * Source Day
+             * @description The day on which the source was read.
+             */
+            source_day?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /** Users */
+            users?: number | null;
+        };
+        /** WaterCount */
+        WaterCount: {
+            /**
+             * Above
+             * @description Those of them with a value above the limit.
+             */
+            above: number;
+            /**
+             * Days
+             * @description Days with a sample since `since`.
+             */
+            days: number;
+            /**
+             * Quantity
+             * @example water_ecoli
+             */
+            quantity: string;
         };
         /**
          * WaterCourse
@@ -14814,6 +14931,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapTraffic"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map_water_areas_api_v1_map_water_areas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapWaterAreas"];
                 };
             };
             /** @description An argument cannot be used. */
