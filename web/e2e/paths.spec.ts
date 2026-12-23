@@ -19,6 +19,7 @@ import {
   power,
   scenarios,
   serveApi,
+  sunPrice,
   radiation,
   refusedOn,
 } from './api';
@@ -739,6 +740,45 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await day.getByRole('button', { name: 'Pause' }).click();
   });
 
+test('sun, water and price: the day plays, and what is not known yet is not on the page', async ({ page }) => {
+  const table = fromFile(board(answers(ANALYST)), 'sun-price');
+  const api = await serveApi(page, table);
+  await page.goto('/dashboards/sun-price');
+  const parts = page.locator('section[data-type="sun_price"]');
+  const day = parts.first();
+  const card = day.locator('section[aria-live]');
+  const slider = day.getByRole('slider', { name: 'Time of the day' });
+  await expect(card.getByRole('heading')).toHaveText('13:00'); // it opens about noon
+  await expect(day.locator('figcaption')).toContainText('-120');
+  await expect(day.locator('figcaption')).toContainText('Below zero');
+  await expect(card).toContainText('Export 695 MW');
+  await slider.focus();
+  await slider.press('Home');
+  await expect(card.getByRole('heading')).toHaveText('00:00');
+  await expect(card).toContainText('Import 200 MW');
+  await day.getByRole('button', { name: 'Play' }).click();
+  await expect.poll(() => slider.getAttribute('aria-valuenow')).not.toBe('0');
+  await day.getByRole('button', { name: 'Pause' }).click();
+  const stopped = await slider.getAttribute('aria-valuenow');
+  await page.waitForTimeout(400);
+  await expect(slider).toHaveAttribute('aria-valuenow', stopped!);
+  await day.getByRole('button', { name: '5 June 2026' }).click();
+  await expect.poll(() => api.made.some((r) => r.url().endsWith('/sun-price/day?date=2026-06-05'))).toBe(true);
+  // the years: the newest first, and any other by the slider
+  await parts.nth(1).scrollIntoViewIfNeeded();
+  await expect(parts.nth(1)).toContainText('In the summer of 2026 the price at 13:00 was 30 %');
+  await parts.nth(1).getByRole('slider').press('Home');
+  await expect(parts.nth(1)).toContainText('In the summer of 2018 the price at 13:00 was 90 %');
+  await parts.nth(3).scrollIntoViewIfNeeded();
+  await expect(parts.nth(3).getByRole('img')).toHaveCount(1); // the prices of the neighbours are not in the store
+  await expect(parts.nth(3)).not.toContainText('neighbouring');
+  sunPrice(table, true);
+  await page.reload();
+  await parts.nth(3).scrollIntoViewIfNeeded();
+  await expect(parts.nth(3).getByRole('img')).toHaveCount(2);
+  await expect(parts.nth(3)).toContainText('Italy North');
+});
+
 test('the electricity of today opens at its newest value', async ({ page }) => {
   const table = fromFile(board(answers(ANALYST)), 'power-grid');
   const day = table['GET /api/v1/power-grid/day']!.body as { date: string; today: string };
@@ -853,7 +893,7 @@ test('what homes were sold for: a municipality, an amount, a year, and never a p
   await expect(map).toContainText('differ from those GURS published');
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'power-grid', 'kostanjevica', 'property'])
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'power-grid', 'kostanjevica', 'property', 'sun-price'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
@@ -1701,6 +1741,8 @@ test('Slovenia now on a busy evening: the column stays as short as the map besid
   const coming = many(50, (i) => event('power_cut_planned', 20 + i / 10, 26, { station: `TP ${i}`, distributor: 'Elektro Primorska' }));
   const over = [...many(8, (i) => event(i % 2 ? 'intervention_fire' : 'intervention_transport', -8, null, { municipality: 'Primer', subtype_name: long })), event('earthquake', -5, null, { place: 'PRIMER' }, { magnitude: 1.1 })];
   const table = answers(OPERATOR);
+  const hour = Math.ceil(Date.now() / 3_600_000) * 3_600_000; // the week by hour ends now
+  table['GET /api/v1/events/summary'] = { body: { start: new Date(hour - 168 * 3_600_000).toISOString(), end: new Date(hour).toISOString(), cell_deg: 0.05, by_hour: [], cells: [], attribution: [] } };
   const credit = (i: number) => ({ source: `s${i}`, title: `Source ${i}`, publisher: `Publisher ${'of long names '.repeat(5)}${i}`, attribution: null, licence: 'CC BY 4.0', licence_url: null });
   const attribution = many(12, credit);
   table['GET /api/v1/alerts'] = { body: { items: many(25, (i) => ({ ...ALERT, alert_id: i, title: `${ALERT.title} ${'and again '.repeat(i)}` })), next: null, attribution } };
@@ -1719,6 +1761,10 @@ test('Slovenia now on a busy evening: the column stays as short as the map besid
     await expect(events.getByText('Fog, reduced visibility')).toBeVisible();
     await expect(events.getByText(/^25 planned power cuts, Elektro/)).toHaveCount(1);
     await expect(events).not.toContainText(/roadworks: |technical help$|earthquake/i);
+    // the week by hour has the weak earthquake too, in the colour of its magnitude
+    const week = page.getByRole('region', { name: 'Important events by hour, last 7 days' });
+    await expect(week.locator('svg text', { hasText: /^Earthquake$/ })).toHaveCount(1);
+    await expect(week.locator('svg rect[fill="var(--quake-2)"]')).toHaveCount(1);
     const seen = await page.evaluate(() => {
       const day = document.getElementById('day-title')!.closest('section')!;
       const column = day.parentElement!;
