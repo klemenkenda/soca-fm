@@ -805,6 +805,27 @@ def test_several_series_with_their_latest_values(client):
     assert client.get(f"{V1}/series/latest").status_code == 422
 
 
+def test_of_a_series_that_reaches_into_the_future_the_value_of_now(client, twin):
+    """The price of tomorrow is known at noon today: a tile shows what holds now, and the series still ends tomorrow."""
+    with twin.connect() as conn:
+        conn.execute("DELETE FROM obs WHERE series_id IN (1, 2)")
+        conn.execute(
+            "INSERT INTO obs (series_id, ts, value) SELECT 1, now() + h * interval '1 hour' - interval '10 minutes', 100 + h "
+            "FROM generate_series(-30, 30) h UNION ALL SELECT 2, now() + d * interval '1 day', d FROM generate_series(20, 21) d"
+        )
+        conn.execute("DELETE FROM series_latest WHERE series_id IN (1, 2)")
+        conn.execute(
+            "INSERT INTO series_latest (series_id, ts, value) "
+            "SELECT DISTINCT ON (series_id) series_id, ts, value FROM obs WHERE series_id IN (1, 2) ORDER BY series_id, ts DESC"
+        )
+        conn.commit()
+    price, far, other = ok(client.get(f"{V1}/series/latest", params={"id": [1, 2, 7]}))["items"]
+    assert (price["latest"]["value"], price["latest"]["prev_value"]) == (100, 99)
+    assert price["last_ts"] > price["latest"]["ts"]
+    assert far["latest"]["value"] == 21  # nothing in the past week: the newest there is
+    assert other["latest"] == ok(client.get(f"{V1}/series/7"))["latest"]
+
+
 def test_a_chart_is_the_other_answers_in_one(client):
     def chart(series, **params):
         return ok(client.get(f"{V1}/series/{series}/chart", params=params), models.SeriesChart)

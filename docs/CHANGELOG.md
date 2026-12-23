@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A tile shows the price that holds now (code)
+
+- `/series/latest`, which fills the tiles of the dashboards, gives of a series that reaches into the future the value of now, not the newest: the day-ahead price would else be that of tomorrow night. Curves still show all there is.
+- To deploy: pull, `jobs restart api`. No migration.
+
 ## 2026-12-23: A picture of its own on the card of every dashboard (code)
 
 - Every dashboard of ours has a picture that says what it is about: its scene without the words on it, or one motif painted by `scripts/build_card_pictures.py`, without a photograph. The drawings of grey bars are gone. The situation board, the page behind it and "Situation of the day" show an invented example, and say so.

@@ -2204,7 +2204,8 @@ export interface paths {
         /**
          * Several series with their latest values
          * @description For the numbers of a dashboard, in one call. A series that does not exist, or is not the
-         *     caller's to see, is left out.
+         *     caller's to see, is left out. Of a series that reaches into the future, such as tomorrow's price, the
+         *     value that holds now.
          */
         get: operations["series_latest_api_v1_series_latest_get"];
         put?: never;

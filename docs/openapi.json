@@ -28690,7 +28690,7 @@
     },
     "/api/v1/series/latest": {
       "get": {
-        "description": "For the numbers of a dashboard, in one call. A series that does not exist, or is not the\ncaller's to see, is left out.",
+        "description": "For the numbers of a dashboard, in one call. A series that does not exist, or is not the\ncaller's to see, is left out. Of a series that reaches into the future, such as tomorrow's price, the\nvalue that holds now.",
         "operationId": "series_latest_api_v1_series_latest_get",
         "parameters": [
           {
