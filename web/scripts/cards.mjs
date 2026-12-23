@@ -6,7 +6,7 @@
 // Pillow: Image.open(png).convert("RGB").resize((640, 400)).save("burja.webp", quality=80, method=6).
 // A dashboard that is not public is photographed with the invented values of e2e/api.ts, never with real ones: the
 // pictures are open to everybody, as is this repository. Add it to INVENTED in Picture.tsx, which writes "example" on it.
-// No photograph of a dashboard whose scene needs a credit (radioactivity, CC BY-SA): nobody could read it on a card.
+// No photograph of a dashboard whose scene needs a credit (radioactivity, CC BY-SA; any map with tiles): nobody could read it on a card.
 import { mkdirSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
