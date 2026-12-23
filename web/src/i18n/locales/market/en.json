@@ -30,6 +30,8 @@
   "beyond": "the median house costs more",
   "fewSales": "fewer than 5 sales",
   "noSales": "none sold",
+  "unknown": "no price known",
+  "whyUnknown": "We have no price for this year. That does not mean that nothing was sold.",
   "noPrice": "No price",
   "flatMedian": "median price of used flats sold in {{year}}",
   "houseMedian": "median price of used houses sold in {{year}}, with their land",
@@ -53,7 +55,7 @@
     "house": "Median price of a used house with its land, by the year of the contract"
   },
   "soldShort": "sold: {{n}}",
-  "gap": "A gap means fewer than 5 sales in that year.",
+  "gap": "A gap is a year without sales, with fewer than 5, or without data.",
   "changed": "Between 2013 and 2015 GURS changed how sales are reported; compare across those years with care.",
   "changedShort": "GURS changed the reporting",
   "counted": "Counted are used flats and houses sold whole and singly on the free market. For flats that is about two thirds of all recorded sales since 2014.",

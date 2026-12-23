@@ -8,7 +8,8 @@ Times are local (CET) unless marked UTC.
 
 - "What homes are sold for": Slovenia by municipality, flats or houses, by price or by what an amount buys; the years to play, a municipality beside the country, and all of them as a table.
 - A new kind of widget, `property_market`. It needs the data of the entry below.
-- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
+- `gurs_etn`: municipalities have prices of whole calendar years only. The 12-month windows in between had pushed out the price of one year in nine, though 5 or more homes were sold; those years have it now, and the windows are taken back.
+- To deploy: pull. `jobs restart gurs_etn` makes the table anew; no file is fetched unless GURS has a newer one. When it is loaded, `jobs restart registry` and `jobs restart api`. `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
 
 ## 2026-12-23: The numbers of flats and houses sold were wrong for some years (code)
 

@@ -817,6 +817,13 @@ test('what homes were sold for: a municipality, an amount, a year, and never a p
   const map = page.locator('section[data-type="property_market"]').first();
   const panel = map.locator('section');
   await expect(panel).toContainText('€1,600 per m²');
+  // sales without a price, whatever the reason, are not "none sold"; that is only a number of 0
+  await expect(map).toContainText('no price known');
+  await expect(map.locator('path[data-place="Tretja"]')).toHaveAttribute('fill', 'url(#market-unknown)');
+  await expect(map.locator('path[data-place="Druga"]')).toHaveAttribute('fill', 'url(#market-few)');
+  await map.locator('path[data-place="Tretja"]').click();
+  await expect(panel).toContainText('Flats sold: 89');
+  await expect(panel).toContainText('That does not mean that nothing was sold.');
   await map.locator('path[data-place="Prva"]').click();
   await expect(panel).toContainText('€2,500 per m²');
   await expect(panel).toContainText('Flats sold: 50');

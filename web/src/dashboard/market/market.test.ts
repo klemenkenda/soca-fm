@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { AREAS, areaFor, classOf, EDGES, indexOf, type Property } from './data';
+import { AREAS, areaFor, classOf, EDGES, indexOf, whyNone, type Property } from './data';
 import { about, linesOf, topOf } from './Pictures';
 
 test('a price on an edge belongs to the class above it, and there is a colour for every class', () => {
@@ -16,6 +16,11 @@ test('a price from five to nine sales is called rough', () => {
   const write = (s: number | '<5' | null) => about(2000, s, String);
   expect([5, 9, 10].map(write)).toEqual(['≈ 2000', '≈ 2000', '2000']);
   expect(about(null, '<5', String)).toBe('–');
+});
+
+test('nothing is called "none sold" but a number of 0', () => {
+  expect([0, '<5', 89, null, undefined].map((s) => whyNone(null, s as 0))).toEqual(['none', 'few', 'unknown', 'unknown', 'unknown']);
+  expect(whyNone(2000, 5)).toBeNull();
 });
 
 test('a year without a price breaks the line', () => {

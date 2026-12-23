@@ -17,6 +17,7 @@
 .legend > span { display: inline-flex; gap: 7px; align-items: center; }
 .legend > span i { width: 20px; height: 13px; border-radius: 3px; }
 .legend .hatch { background: repeating-linear-gradient(135deg, var(--line-strong) 0 2px, var(--chip) 2px 6px); }
+.legend .unknown { background: radial-gradient(circle, var(--dim) 1.4px, transparent 1.6px) 0 0 / 6px 6px var(--panel-solid); box-shadow: inset 0 0 0 1px var(--line); }
 .legend .none { background: var(--chip); box-shadow: inset 0 0 0 1px var(--line); }
 .scale p { margin: 0 0 3px; color: var(--muted); }
 .scale div { display: flex; }

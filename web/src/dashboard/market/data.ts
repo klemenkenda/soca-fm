@@ -37,6 +37,10 @@ export const areaFor = (amount: number, price: number) => amount / price;
 export const ROUGH = 10;
 export const isRough = (s: Sold | undefined) => typeof s === 'number' && s > 0 && s < ROUGH;
 
+/** Why a place has no price in a year: too few sales, none at all, or something else, which must never be called "none sold". */
+export const whyNone = (price: number | null | undefined, sales: Sold | undefined) =>
+  price != null ? null : sales === '<5' ? 'few' : sales === 0 ? 'none' : 'unknown';
+
 /** GURS changed how sales are reported in the second half of 2013 and the first half of 2015. */
 export const CHANGED = [2013, 2015] as const;
 

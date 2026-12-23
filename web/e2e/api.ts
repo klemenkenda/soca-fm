@@ -1014,7 +1014,7 @@ function krka(table: Record<string, Answer>) {
 /** Two municipalities, made up, and what was sold in them through four years: one has a year without a price. */
 function property(table: Record<string, Answer>) {
   const square = (w: number) => ({ type: 'Polygon', coordinates: [[[w, 45.8], [w + 0.6, 45.8], [w + 0.6, 46.3], [w, 46.3], [w, 45.8]]] });
-  const municipalities = [{ entity_id: 11, name: 'Prva', geometry: square(14), residents: 1000 }, { entity_id: 12, name: 'Druga', geometry: square(15), residents: 1000 }];
+  const municipalities = [{ entity_id: 11, name: 'Prva', geometry: square(14), residents: 1000 }, { entity_id: 12, name: 'Druga', geometry: square(15), residents: 1000 }, { entity_id: 13, name: 'Tretja', geometry: square(16), residents: 1000 }];
   table['GET /api/v1/map/base'] = { body: { country: SI, municipalities, rivers: [], bands: [] } };
   table['GET /api/v1/property'] = {
     body: {
@@ -1023,6 +1023,7 @@ function property(table: Record<string, Answer>) {
       places: [
         { entity_id: 12, name: 'Druga', flat_price: [null, null, null, null], house_price: [60000, null, 65000, 70000], flat_sales: [0, 0, 0, '<5'], house_sales: [9, '<5', 8, 12] },
         { entity_id: 11, name: 'Prva', flat_price: [2000, null, 2200, 2500], house_price: [null, null, null, 200000], flat_sales: [30, '<5', 40, 50], house_sales: [0, 0, '<5', 6] },
+        { entity_id: 13, name: 'Tretja', flat_price: [null, 1800, 1900, null], house_price: [null, 90000, 90000, 90000], flat_sales: [null, 20, 20, 89], house_sales: [null, 20, 20, 20] },
       ],
     },
   };

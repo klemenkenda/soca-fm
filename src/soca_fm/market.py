@@ -2,7 +2,7 @@
 
 The values are those the connector ``gurs_etn`` wrote for December, that is for the whole calendar year, and nothing is
 worked out from them. No other median, count or difference may be made here, as two that differ by one sale would
-give its price away (``gurs_etn.apart``). A number of sales from 1 to 4 is not in the store at all: a municipality without a
+give its price away. A number of sales from 1 to 4 is not in the store at all: a municipality without a
 number in a year that the country has one for had so few, unless it is younger (``since`` in the metadata).
 """
 

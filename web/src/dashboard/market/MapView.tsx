@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMapBase } from '../../api/queries';
 import { HEIGHT, pathOf, WIDTH } from '../../components/overview/geo';
 import board from '../dashboard.module.css';
-import { AREAS, areaFor, choose, classOf, EDGES, indexOf, isRough, pricesOf, salesOf, useChoice, type Kind, type Property } from './data';
+import { AREAS, areaFor, choose, classOf, EDGES, indexOf, isRough, pricesOf, salesOf, useChoice, whyNone, type Kind, type Property } from './data';
 import css from './market.module.css';
 import { useWords } from './words';
 
@@ -70,14 +70,16 @@ export function MapView({ property }: { property: Property }) {
 
   const fill = (id: number) => {
     const p = byId.get(id);
-    if (!p) return 'var(--chip)';
+    if (!p) return 'url(#market-unknown)';
     const v = pricesOf(p, kind)[index];
-    if (v == null) return salesOf(p, kind)[index] === '<5' ? 'url(#market-few)' : 'var(--chip)';
+    const why = whyNone(v, salesOf(p, kind)[index]);
+    if (v == null) return why === 'none' ? 'var(--chip)' : `url(#market-${why})`;
     if (amount === null) return colour(classOf(v, EDGES[kind]));
     if (kind === 'flat') return colour(classOf(areaFor(amount, v), AREAS));
     return colour(v <= amount ? 4 : 0);
   };
 
+  const unknown = property.places.some((p) => whyNone(pricesOf(p, kind)[index], salesOf(p, kind)[index]) === 'unknown');
   const here = place === null ? null : byId.get(place);
   const shown = here ?? property.country;
   const value = shown && pricesOf(shown, kind)[index];
@@ -136,6 +138,10 @@ export function MapView({ property }: { property: Property }) {
                 <rect width="9" height="9" fill="var(--chip)" />
                 <rect width="2.6" height="9" fill="var(--line-strong)" />
               </pattern>
+              <pattern id="market-unknown" width="8" height="8" patternUnits="userSpaceOnUse">
+                <rect width="8" height="8" fill="var(--panel-solid)" />
+                <circle cx="4" cy="4" r="1.5" fill="var(--dim)" />
+              </pattern>
             </defs>
             {outlines.map((m) => (
               <path key={m.id} d={m.d} data-place={m.name} fill={fill(m.id)} onMouseEnter={() => setOver(m.id)} onClick={() => choose({ place: m.id === place ? null : m.id })} />
@@ -165,6 +171,7 @@ export function MapView({ property }: { property: Property }) {
             )}
             <span><i className={css.hatch} />{t('market.fewSales')}</span>
             <span><i className={css.none} />{t('market.noSales')}</span>
+            {unknown && <span><i className={css.unknown} />{t('market.unknown')}</span>}
           </div>
         </div>
         <section className={css.panel} aria-live="polite">
@@ -176,6 +183,7 @@ export function MapView({ property }: { property: Property }) {
           </p>
           {value != null && isRough(count ?? undefined) && <p className={css.rough}>{t('market.rough')}</p>}
           {value == null && count === '<5' && <p>{t('market.whyFew', { n: property.fewest })}</p>}
+          {whyNone(value, count ?? undefined) === 'unknown' && <p>{t('market.whyUnknown')}</p>}
           {here && value != null && whole != null && <p>{t('market.beside', { v: price(whole, kind) })}</p>}
           {amount !== null && value != null && (
             <p className={css.buys}>

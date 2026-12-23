@@ -30,6 +30,8 @@
   "beyond": "mediana cene hiše je višja",
   "fewSales": "manj kot 5 prodaj",
   "noSales": "brez prodaj",
+  "unknown": "ni podatka o ceni",
+  "whyUnknown": "Za to leto nimamo podatka o ceni. To ne pomeni, da ni bilo prodaj.",
   "noPrice": "Brez cene",
   "flatMedian": "mediana cene rabljenih stanovanj, prodanih leta {{year}}",
   "houseMedian": "mediana cene rabljenih hiš z zemljiščem, prodanih leta {{year}}",
@@ -53,7 +55,7 @@
     "house": "Mediana cene rabljene hiše z zemljiščem po letu pogodbe"
   },
   "soldShort": "prodanih: {{n}}",
-  "gap": "Vrzel pomeni, da je bilo v tistem letu manj kot 5 prodaj.",
+  "gap": "Vrzel pomeni leto brez prodaj, z manj kot 5 prodajami ali brez podatka.",
   "changed": "Med letoma 2013 in 2015 je GURS spremenil način poročanja, zato je primerjava čez ta leta manj zanesljiva.",
   "changedShort": "GURS je spremenil poročanje",
   "counted": "Štejejo rabljena stanovanja in hiše, ki so bili na prostem trgu prodani v celoti in posamično. Pri stanovanjih je to od leta 2014 približno dve tretjini vseh evidentiranih prodaj.",

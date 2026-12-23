@@ -14,14 +14,15 @@ is written is one table, ``monthly``, made anew from all files at every run, for
     gurs_etn:SI:flat_sales                 used flats sold in the month; for the country only
     gurs_etn:<obcina>:flat_sales_12m       used flats sold in the calendar year, in December; no row for 1 to 4
     gurs_etn:SI:flat_price_m2              median price per m2 of usable area, EUR; for the country only
-    gurs_etn:<obcina>:flat_price_m2_12m    the same for the twelve months that end with this one
+    gurs_etn:<obcina>:flat_price_m2_12m    the same for the calendar year, in December; for the country every month,
+                                           for the twelve months that end with it
     gurs_etn:SI:house_sales                used houses sold in the month; for the country only
     gurs_etn:<obcina>:house_sales_12m      used houses sold in the calendar year, in December; no row for 1 to 4
-    gurs_etn:<obcina>:house_price_12m      median price of a house with its land, twelve months, EUR
+    gurs_etn:<obcina>:house_price_12m      median price of a house with its land, EUR; years as for flats
 
-A median needs ``FEWEST`` sales, is rounded (``ROUND``), and is written only where no two of them give a single
-deal away (``apart``): a small municipality has one value a year, in December. A municipality's count is given for whole calendar years, and
-one below ``FEWEST`` is nowhere written: a missing year means 1 to 4 (from the year ``since`` in the series' metadata,
+A median needs ``FEWEST`` sales, and is rounded (``ROUND``). A municipality has prices and counts of whole calendar
+years only: two years share no sale, while two windows that overlap can differ by one and give its price away. So every
+year with ``FEWEST`` sales or more has its price. A count below ``FEWEST`` is nowhere written: a missing year means 1 to 4 (from the year ``since`` in the series' metadata,
 as two municipalities are younger than the register). Which deals count (``singles``): sold on the free market or at a voluntary auction,
 not marked by GURS as another kind of deal; the whole of one flat or one house, with
 nothing but parking spaces, garages, side rooms or land beside it, since a price for several things cannot be
@@ -211,28 +212,6 @@ def complete(files: dict[int, pd.Timestamp]) -> pd.PeriodIndex:
     return pd.PeriodIndex(out, freq="M")
 
 
-def apart(sales: pd.Series, windows: Iterable[pd.Period]) -> list[pd.Period]:
-    """The windows that may be written for one place. Two windows that differ by one sale give its price away, so
-    ``FEWEST`` sales must have come in, and as many dropped out, since the one written before. The window of a
-    calendar year is what places are compared by: another is written only if enough drops out between it and
-    December. Only months up to the window's own are looked at, so what is written does not change with time."""
-
-    def sold(first: pd.Period, last: pd.Period) -> int:
-        return int(sales[(sales.index >= first) & (sales.index <= last)].sum())
-
-    out: list[pd.Period] = []
-    for m in sorted(windows):
-        december = pd.Period(year=m.year, month=12, freq="M")
-        if m != december and sold(m - WINDOW + 1, december - WINDOW) < FEWEST:
-            continue
-        if out and (m - out[-1]).n < WINDOW:
-            before = out[-1]
-            if min(sold(before + 1, m), sold(before - WINDOW + 1, m - WINDOW)) < FEWEST:
-                continue
-        out.append(m)
-    return out
-
-
 def monthly(
     deals: pd.DataFrame, months: pd.PeriodIndex, places: Iterable[str], since: dict[str, int] | None = None
 ) -> pd.DataFrame:
@@ -273,17 +252,15 @@ def monthly(
             add(f"{word}_sales_12m", sold.astype(float))
         year = median(wide[wide["month"].isin(whole)].groupby(["place", "month"]), kind)
         year = year[[(m - WINDOW + 1).year >= (since or {}).get(p, 0) for p, m in year.index]]
-        keep = [
-            (p, m) for p, s in year.groupby(level="place") for m in apart(sales[p], s.index.get_level_values("month"))
-        ]
-        add(name, year[year.index.isin(keep)])
+        # overlapping windows only for the country, where hundreds of sales lie between two of them
+        add(name, year[[p == COUNTRY or m.month == 12 for p, m in year.index]])
     return pd.concat(out, ignore_index=True).sort_values(["series_id", "timestamp"], ignore_index=True)
 
 
 def taken_back(df: pd.DataFrame, before: pd.DataFrame, since: dict[str, int]) -> pd.DataFrame:
-    """``df`` with a row without a value for everything that ``before`` had and it has not. A late sale can change which
-    windows may be written, and the store keeps what no file takes back: an old window beside the new ones could differ
-    from one of them by a single sale. ``since``: also every year before it, written until 23 Dec 2026."""
+    """``df`` with a row without a value for everything that ``before`` had and it has not. GURS corrects old
+    deals, so a year can fall below ``FEWEST``, and the store keeps what no file takes back; also the windows between
+    the calendar years, which municipalities had until 23 Dec 2026. ``since``: also every year before it, written until 23 Dec 2026."""
     had = before[["series_id", "timestamp"]].copy()
     had["timestamp"] = pd.to_datetime(had["timestamp"], utc=True).dt.tz_localize(None)
     old = [
@@ -319,7 +296,7 @@ def _meta(series: Iterable[str], names: dict[str, str], since: dict[str, int], d
                 domain=DOMAIN,
                 variable=variable,
                 unit=unit,
-                period="1 year" if variable in YEARLY else "1 month",
+                period="1 year" if variable in YEARLY or place != COUNTRY else "1 month",
                 statistic=statistic,
                 time_label="local_day",
                 time_source="feed",
