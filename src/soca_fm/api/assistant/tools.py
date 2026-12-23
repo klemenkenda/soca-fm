@@ -756,8 +756,9 @@ async def event_counts(api: Api, args: EventCounts) -> dict[str, Any]:
     rows: list[dict[str, Any]] = [{**dict(zip(names, k, strict=True)), "n": n} for k, n in sorted(counts.items())]
     if args.by == "type":
         rows.sort(key=lambda r: -r["n"])
-    hint = "The API does not name the sources of these counts: events of a type do."
-    return _cut(rows, args, len(rows) or 1, start=found["start"], end=found["end"], n=sum(counts.values()), credit=hint)
+    beside = {"start": found["start"], "end": found["end"], "n": sum(counts.values())}
+    beside["attribution"] = await api.credited(found["attribution"])  # of every type, also with ``types``
+    return _cut(rows, args, len(rows) or 1, **beside)
 
 
 # ------------------------------------------------------------------ 11 forecast

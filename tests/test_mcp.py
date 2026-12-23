@@ -358,15 +358,24 @@ def test_without_grants_no_tool_gives_anything_hidden(world):
 
 
 def test_counts_are_of_what_the_caller_may_see(world):
-    client, *_, tokens = world
+    client, _, _, connect, *_, tokens = world
     asked = {"types": ["test_secret"], "period": "all"}
     n = {
         who: ok(client, tokens[who], "event_counts", **asked)["n"] for who in ("root", "nobody", "root_public", "root")
     }
     assert n == {"root": 3, "nobody": 1, "root_public": 1}
-    for by in ("type", "day", "hour"):
-        body = ok(client, tokens["root"], "event_counts", days=31, by=by)
-        assert body["n"] == sum(r["n"] for r in body["items"])
+    with connect() as conn:  # one of today for everybody, one for those with a grant
+        conn.execute(
+            "INSERT INTO event (type, source_id, ext_id, t_start, access_class) VALUES "
+            "('test_secret', 1, 'today-open', now(), 'public'), ('test_secret', 3, 'today-hidden', now(), 'internal')"
+        )
+    for who, n, sources in (("root", 2, ["arso_live", "sunseed"]), ("nobody", 1, ["arso_live"]), ("root", 2, None)):
+        for by in ("type", "day", "hour"):
+            body = ok(client, tokens[who], "event_counts", types=["test_secret"], by=by)
+            assert body["n"] == n == sum(r["n"] for r in body["items"])
+            named = [c["source"] for c in body["attribution"]]
+            assert sources is None or set(sources) <= set(named), (who, named)
+            assert ("sunseed" in named) is (who == "root")
 
 
 def test_operation_only_with_the_scope_ops(world, monkeypatch):
