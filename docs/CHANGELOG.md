@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The hover of the week by hour is whole (code)
+
+- On Slovenia now the box that tells an hour of the chart was cut off at the top when the chart had few rows, and at its sides.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
 ## 2026-12-23: All earthquakes again in the week by hour of Slovenia now (code)
 
 - The row "earthquake" is back in the chart of the last seven days, with every one of them, coloured by magnitude. It had shown only those from magnitude 2, and there was none for ten days. One that both ARSO and EMSC have counts once. The rest of the page and the situation board are as before.

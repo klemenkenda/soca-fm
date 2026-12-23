@@ -1724,7 +1724,11 @@ test('Slovenia now on a busy evening: the column stays as short as the map besid
     // the week by hour has the weak earthquake too, in the colour of its magnitude
     const week = page.getByRole('region', { name: 'Important events by hour, last 7 days' });
     await expect(week.locator('svg text', { hasText: /^Earthquake$/ })).toHaveCount(1);
-    await expect(week.locator('svg rect[fill="var(--quake-2)"]')).toHaveCount(1);
+    const weak = week.locator('svg rect[fill="var(--quake-2)"]');
+    await expect(weak).toHaveCount(1);
+    await weak.hover();
+    await expect(week.getByRole('status')).toBeInViewport({ ratio: 1 }); // whole, though there is one row above which it stands
+    await page.mouse.move(0, 0);
     const seen = await page.evaluate(() => {
       const day = document.getElementById('day-title')!.closest('section')!;
       const column = day.parentElement!;

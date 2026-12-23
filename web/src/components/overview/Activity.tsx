@@ -108,61 +108,63 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
 
   return (
     <div className={css.activity}>
-      <svg
-        width={width}
-        height={height}
-        role="img"
-        aria-label={t('overview.activity')}
-        onMouseLeave={() => setHot(null)}
-      >
-        {days.map((col, i) => (
-          <g key={col}>
-            <line
-              className={css.dayLine}
-              x1={left + col * cw}
-              x2={left + col * cw}
-              y1={over ? height - AXIS - 4 : 0} // else it would strike through the names
-              y2={height - AXIS + 6}
-            />
-            {i % every === 0 && (
-              <text className={css.axis} x={left + col * cw + 4} y={height - 8}>
-                {dayFormat.format(start + col * 3_600_000)}
+      <div className={css.scroll}>
+        <svg
+          width={width}
+          height={height}
+          role="img"
+          aria-label={t('overview.activity')}
+          onMouseLeave={() => setHot(null)}
+        >
+          {days.map((col, i) => (
+            <g key={col}>
+              <line
+                className={css.dayLine}
+                x1={left + col * cw}
+                x2={left + col * cw}
+                y1={over ? height - AXIS - 4 : 0} // else it would strike through the names
+                y2={height - AXIS + 6}
+              />
+              {i % every === 0 && (
+                <text className={css.axis} x={left + col * cw + 4} y={height - 8}>
+                  {dayFormat.format(start + col * 3_600_000)}
+                </text>
+              )}
+            </g>
+          ))}
+          {rows.map((row, r) => (
+            <g key={row.group} transform={`translate(0, ${r * rowH})`}>
+              <circle className={css.rowDot} cx={5} cy={over ? 9 : ROW_H / 2} r={4.5} fill={eventColour(row.group)} />
+              <text className={css.rowLabel} x={LABEL_X} y={over ? 13 : ROW_H / 2 + 4}>
+                {nameOf(row.group)}
               </text>
-            )}
-          </g>
-        ))}
-        {rows.map((row, r) => (
-          <g key={row.group} transform={`translate(0, ${r * rowH})`}>
-            <circle className={css.rowDot} cx={5} cy={over ? 9 : ROW_H / 2} r={4.5} fill={eventColour(row.group)} />
-            <text className={css.rowLabel} x={LABEL_X} y={over ? 13 : ROW_H / 2 + 4}>
-              {nameOf(row.group)}
-            </text>
-            <text className={css.rowTotal} x={width - 4} y={over ? 13 : ROW_H / 2 + 4} textAnchor="end">
-              {formatNumber(row.total, lang)}
-            </text>
-            <rect className={css.track} x={left} y={above} width={plotW} height={ROW_H} rx={3} />
-            {row.counts.map((n, col) =>
-              n > 0 ? (
-                <rect
-                  key={col}
-                  x={left + col * cw + 0.5}
-                  y={above}
-                  width={Math.max(1, cw - 1)}
-                  height={ROW_H}
-                  rx={1.5}
-                  fill={
-                    row.magnitudes ? quakeColour(row.magnitudes.get(col)) : shade(eventColour(row.group), heatClass(n))
-                  }
-                  data-hot={hot?.row === r && hot.col === col ? true : undefined}
-                  onMouseEnter={() => setHot({ row: r, col })}
-                />
-              ) : null,
-            )}
-          </g>
-        ))}
-      </svg>
+              <text className={css.rowTotal} x={width - 4} y={over ? 13 : ROW_H / 2 + 4} textAnchor="end">
+                {formatNumber(row.total, lang)}
+              </text>
+              <rect className={css.track} x={left} y={above} width={plotW} height={ROW_H} rx={3} />
+              {row.counts.map((n, col) =>
+                n > 0 ? (
+                  <rect
+                    key={col}
+                    x={left + col * cw + 0.5}
+                    y={above}
+                    width={Math.max(1, cw - 1)}
+                    height={ROW_H}
+                    rx={1.5}
+                    fill={
+                      row.magnitudes ? quakeColour(row.magnitudes.get(col)) : shade(eventColour(row.group), heatClass(n))
+                    }
+                    data-hot={hot?.row === r && hot.col === col ? true : undefined}
+                    onMouseEnter={() => setHot({ row: r, col })}
+                  />
+                ) : null,
+              )}
+            </g>
+          ))}
+        </svg>
+      </div>
       {hot && cell && (
-        <div className={css.tip} role="status" style={{ left: left + hot.col * cw, top: hot.row * rowH + above }}>
+        <div className={css.tip} role="status" style={{ left: `clamp(130px, ${left + hot.col * cw}px, 100% - 130px)`, top: hot.row * rowH + above }}>
           <b>{nameOf(cell.group)}</b>
           <span>{hourFormat.format(start + hot.col * 3_600_000)}</span>
           <span>
