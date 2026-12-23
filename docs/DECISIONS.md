@@ -3345,12 +3345,14 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **Context.** The user asked for water quality. Slovenia reports it to the European Environment Agency (Waterbase), whose service answered 503 on 23 December. GRQA 1.4 (Zenodo, CC BY 4.0) holds a copy of a part of Waterbase.
 
-**Decision.** Data set `grqa_rivers` in `published`: seven quantities at 24 stations, 162 series, 17,557 samples from 1995 to 2021. Public, with credit.
+**Decision.** A source of its own, `river_quality`: seven quantities at 24 stations, 162 series, 17,557 samples from 1995 to 2021. Public, with credit to GRQA and to the EEA.
 
-- **Read in parts.** The zip has 1.8 GB. Only its list of files and seven tables are asked for, 10 seconds apart as Zenodo's robots.txt wants, and only the rows for Slovenia are kept. The checksum of each table is verified.
+- **In the database, not in the lake.** First it was a data set of `published`, a source of the lake; there the page of a station has "No data" in place of a last value.
+
+- **Read in parts.** The zip has 1.8 GB. Only its list of files and seven tables are asked for, 10 seconds apart as Zenodo's robots.txt wants, and only the rows for Slovenia are kept. The checksum of each table is verified, and noted with that of our part of it. Asked again (`--force`), a table is fetched only when the list or our file differs from the note. The zip's address and size are fixed in the code, so the record itself is not asked: the robots.txt of Zenodo closes that part of its API.
 - **As Slovenia reported them:** nitrate as NO3 and ammonium as NH4, not as nitrogen, as GRQA converts them. So nitrate has the unit of the limit for drinking water.
 - **Below detection** is the limit of detection with the flag 6, `below_detection` (D-199), from the start: 2,812 of the values, about a quarter for phosphorus, BOD5, ammonium and suspended solids. The limit changed over the years, so a step in a low curve can be the laboratory.
 - **Nitrite and COD are left out:** they begin only in 2020.
 - **Stations are places of their own**, kind `water_quality`, not merged with the gauges of ARSO. Names are written with č, š and ž by hand.
 
-**Consequences.** `published` is a source of the lake: the page of a station lists the series, but shows no last value for them, as for all series of the lake. These are single samples of the past, 2 to 26 a year, the newest of December 2021. A page must give the day of the sample and must not show the last value as the state of now. When the EEA answers, its table replaces this one or continues it, after a check on the same samples.
+**Consequences.** These are single samples of the past, 2 to 26 a year, the newest of December 2021. A page gives the day of the sample and its age ("last sample"), never the value as the state of now. No rule watches these series: the rules of silence name their sources, the others look at values of the last day. When the EEA answers, its table replaces this one or continues it, after a check on the same samples.

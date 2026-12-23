@@ -102,6 +102,7 @@
   },
   "value": {
     "asOf": "{{time}} ({{age}})",
+    "lastSample": "last sample {{time}} ({{age}})",
     "of": "of {{total}}"
   },
   "gridBattery": {
@@ -479,7 +480,17 @@
     "newest": "Newest",
     "ended": "NIB has sent no values since {{day}}."
   },
+  "riverQuality": {
+    "nitrate": "Nitrate, as NO₃",
+    "ammonium": "Ammonium, as NH₄",
+    "total_nitrogen": "Total nitrogen, as N",
+    "total_phosphorus": "Total phosphorus, as P",
+    "bod5": "Biochemical oxygen demand in 5 days, as O₂",
+    "organic_carbon": "Total organic carbon, as C",
+    "suspended_solids": "Suspended solids"
+  },
   "sourceNote": {
+    "river_quality": "Samples taken on that day in the past, 2 to 26 a year at a station; the last ones are of 2021 or before. They do not tell what the river is like today. Nitrate is given as NO3 and ammonium as NH4, as Slovenia reported them. Where a substance was too little to measure, the value is the smallest amount the laboratory could detect, so steps in a curve are often a change of the method and not of the water.",
     "drinking_water": "Each value is from a sample taken on that day in the past. It does not tell whether the water is safe today: ask your water supplier. Where a substance was too little to measure, the value is the smallest amount the laboratory could detect, so steps in a curve are often a change of the method and not of the water. Of several samples of one day the highest value is kept.",
     "pis_permits": "Permits are counted by the day they became final, without changes, extensions and legalisations. The days to a permit are the median from application to finality, from at least 5 permits; permits still waited for are not in it. The latest two months can still change. Municipalities have yearly numbers only, and none for 1 to 4 permits.",
     "firms": "Hot places that satellites see as they pass, a few times a day, two to three hours late. A hot spot is not a report of a fire: factories, burning in the open and the sun on roofs give the same sign, and nothing is seen below clouds. Three of four points since 2012 are at Anhovo and Jesenice; these and places of frequent reflections are among the known sources of heat. Between the end of the last yearly archive and the start of our downloads the data are incomplete.",
@@ -623,6 +634,7 @@
     "max": "maximum",
     "sum": "sum",
     "instant": "instantaneous",
+    "sample": "single sample",
     "last": "last value",
     "median": "median",
     "count": "count"
@@ -1732,6 +1744,7 @@
       "gurs_etn": "Property sales (GURS)",
       "pis_permits": "Building permits (PIS)",
       "drinking_water": "Drinking water (monitoring)",
+      "river_quality": "Water quality of rivers",
       "lpt_parking": "Car parks of Ljubljana (LPT)",
       "erviss": "Flu and respiratory viruses (ECDC)",
       "power_cuts": "Power cuts (distributors)",

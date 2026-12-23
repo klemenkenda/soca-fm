@@ -6,8 +6,9 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-23: Water quality of rivers 1995 to 2021, D-182 (code)
 
-- New data set `grqa_rivers` in the source `published`: nitrate, ammonium, nitrogen, phosphorus, BOD5, organic carbon and suspended solids at 24 river stations. History only; no page yet.
-- To deploy: pull; the download queue has two new commands, `published --datasets grqa_rivers` (9 requests 10 seconds apart, at most 120 MB read, 4 MB kept) and `published --convert --datasets grqa_rivers`. The source is one of the lake, not of the loader: after the next run of `registry`, once `python -m soca_fm.store.lake build --source published --force`, or the series have no first and last day for up to a week; then `jobs restart api`. No migration.
+- New source `river_quality`: nitrate, ammonium, nitrogen, phosphorus, BOD5, organic carbon and suspended solids at 24 river stations, 162 series. History only; public, CC BY 4.0. The page of a station says "last sample" with its day and age.
+- Pages: the newest value of a source of single samples (drinking water, rivers) is "last sample ...", its chart opens on all years, and an age of two years or more is told in years, everywhere.
+- To deploy: pull, `jobs restart api`, the web. The download queue has a new command, `river_quality archive`: 8 requests 10 seconds apart, at most 120 MB read, 4 MB kept. The loader and the registry do the rest. No migration; the way back of 0031 now covers this source too.
 
 ## 2026-12-23: Values below detection are told and drawn as such, D-199, the reader's part (code)
 

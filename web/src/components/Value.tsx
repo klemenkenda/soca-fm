@@ -17,6 +17,7 @@ export function Value({
   timeLabel,
   of,
   remark,
+  sample,
 }: {
   label: string;
   value: number | null | undefined;
@@ -35,6 +36,8 @@ export function Value({
   of?: number | null;
   /** The value is a limit and no measurement: it is written in words. */
   remark?: string | null;
+  /** The value is of a sample taken now and then: said with its time. */
+  sample?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
@@ -72,7 +75,7 @@ export function Value({
         <time className={css.time} dateTime={new Date(time).toISOString()}>
           {stale
             ? t('state.stale', { age: formatAge(ageS, lang) })
-            : t('value.asOf', { time: formatInstant(time, lang, timeLabel), age: formatAge(ageS, lang) })}
+            : t(sample ? 'value.lastSample' : 'value.asOf', { time: formatInstant(time, lang, timeLabel), age: formatAge(ageS, lang) })}
         </time>
       )}
     </div>

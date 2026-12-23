@@ -32,6 +32,8 @@ test('Slovenian ages use the four plural forms', () => {
   expect(formatAge(3 * 3600, 'sl')).toBe('pred 3 urami');
   expect(formatAge(5 * 60, 'sl')).toBe('pred 5 minutami');
   expect(formatAge(5 * 60, 'en')).toBe('5 minutes ago');
+  expect(formatAge(400 * 86400, 'en')).toBe('400 days ago');
+  expect(formatAge(1892 * 86400, 'sl')).toBe('pred 5 leti');
 });
 
 import { formatPeriod, formatUnit, withGaps } from './format';
