@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { Schemas } from '../../api/client';
-import { KEYS, River } from './data';
+import { KEYS, REPORTED, River, SEEN } from './data';
 
 // every number here is invented
 const river = (first: string, daily: (number | null)[], hourly: (number | null)[] = [], live: (number | null)[] = []) =>
@@ -37,4 +37,14 @@ test('years before 1959 are shown, but not ranked nor counted', () => {
   expect(r.asHigh(260)).toEqual({ days: 2, years: 1, last: 3 });
   expect(r.byMonth(280)[0]).toBeCloseTo(1 / 3);
   expect(r.byMonth(280)[11]).toBeNull();
+});
+
+test('what newspapers reported has a source and a date, and rises with the harm', () => {
+  for (const r of REPORTED) expect(r.by.length).toBeGreaterThan(0);
+  for (const p of [...REPORTED.flatMap((r) => [...r.by]), ...SEEN.map((s) => s.by)]) {
+    expect(p.url).toMatch(/^https:/);
+    expect(p.day).toMatch(/^\d{4}-\d\d-\d\d$/);
+  }
+  const ends = REPORTED.flatMap((r) => [r.low, r.high]);
+  expect(ends).toEqual([...ends].sort((a, b) => a - b));
 });

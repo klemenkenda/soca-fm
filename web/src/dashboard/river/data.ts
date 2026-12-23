@@ -1,5 +1,5 @@
 // The Krka at Podbočje day by day since 1947, a few kilometres below Kostanjevica na Krki, whose old town is an island (D-157).
-// What a level means in the town is told only by newspapers, so it stands here with its source and is no warning level.
+// What a level means in the town is told only by newspapers, so it stands here with its sources and is no warning level.
 import { useQuery } from '@tanstack/react-query';
 
 import { api, unwrap, type Schemas } from '../../api/client';
@@ -10,20 +10,24 @@ const KEY = 'arso:hydro:surface:7160:water_level_cm:';
 /** The checked means of the days, and where they end the readings: the first that has a day gives its value. */
 export const KEYS = [`${KEY}daily`, `${KEY}hourly`, `${KEY}live`] as const;
 
-/** Levels at Podbočje that a newspaper tied to the town, in cm. Not thresholds of ARSO, and never to be drawn as those. */
-export const REPORTED = {
-  levels: [
-    { level: 360, what: 'island' }, // the river reaches the island
-    { level: 420, what: 'houses' }, // it could flood about half of the houses
-  ],
-  paper: 'Žurnal24',
-  day: '2014-02-12',
-  url: 'https://www.zurnal24.si/slovenija/cakajo-najhujse-clanek-223232',
+const PRESS = {
+  zurnal: { paper: 'Žurnal24', day: '2014-02-12', url: 'https://www.zurnal24.si/slovenija/cakajo-najhujse-clanek-223232' },
+  obzornik: { paper: 'Posavski obzornik', day: '2024-10-03', url: 'https://www.posavskiobzornik.si/novice/krka-v-kostanjeviski-obcini-ze-poplavlja-in-se-narasca-104846' },
+  rtv: { paper: 'RTV Slovenija', day: '2014-09-13', url: 'https://www.rtvslo.si/okolje/vzhod-slovenije-pod-vodo-poplave-zahtevale-prvo-zrtev/346245' },
+  streets: { paper: 'Žurnal24', day: '2015-10-16', url: 'https://www.zurnal24.si/slovenija/kostanjevica-na-krki-pod-vodo-258307' },
 } as const;
-/** What was seen in the town, on the day of the report: on 13 September 2014 the river was still rising. */
+/** Levels at Podbočje that newspapers tied to the town, from the lowest to the highest that was named, in cm. No authority has
+ * published such levels: these are no thresholds of ARSO, and never to be drawn as those, nor as sharp lines. */
+export const REPORTED = [
+  { what: 'island', low: 350, high: 360, by: [PRESS.obzornik, PRESS.zurnal] }, // the river reaches the island
+  { what: 'exposed', low: 380, high: 380, by: [PRESS.obzornik] }, // the most exposed houses are at risk
+  { what: 'half', low: 420, high: 420, by: [PRESS.zurnal] }, // it could flood about half of the houses
+] as const;
+/** What was seen in the town, on the day of the report: on 13 September 2014 and 3 October 2024 the river was still rising. */
 export const SEEN = [
-  { day: '2014-09-13', what: 'under', paper: 'RTV Slovenija', url: 'https://www.rtvslo.si/okolje/vzhod-slovenije-pod-vodo-poplave-zahtevale-prvo-zrtev/346245' },
-  { day: '2015-10-16', what: 'streets', paper: 'Žurnal24', url: 'https://www.zurnal24.si/slovenija/kostanjevica-na-krki-pod-vodo-258307' },
+  { what: 'under', by: PRESS.rtv }, // the whole island
+  { what: 'streets', by: PRESS.streets },
+  { what: 'road', by: PRESS.obzornik }, // the road by the parish house
 ] as const;
 /** Before this year the same flow stood up to 20 cm lower or higher at the gauge than today: not to be ranked with later ones. */
 export const COMPARABLE = 1959;
