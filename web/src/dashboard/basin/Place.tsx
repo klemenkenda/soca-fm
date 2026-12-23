@@ -1,7 +1,7 @@
-// The basin from above Golovec. The painted land is still; haze, light, rain, smoke and lamps follow the measurements.
+// The basin from above Golovec. The painted land is still; haze, light, rain and lamps follow the measurements.
 import { useEffect, useRef } from 'react';
 
-import { puff, sky } from '../burja/land';
+import { sky } from '../burja/land';
 import { clamp, daylight, sunAt } from '../radiation/air';
 import css from './basin.module.css';
 import depthPicture from './depth.png';
@@ -17,9 +17,6 @@ export function frameOf(width: number, height: number) {
   return { scale, left: Math.min(WIDTH - width / scale, Math.max(0, 790 - width / scale / 2)), top: Math.min(HEIGHT - height / scale, 60) };
 }
 const random = (i: number, k: number) => Math.abs(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
-// chimneys: where they stand, how far they are in metres, and their size
-const SMOKE = [{ x: 1190, y: 452, away: 5400, big: 1.25 }, { x: 420, y: 512, away: 4600, big: 0.6 }, { x: 860, y: 430, away: 6600, big: 0.55 }];
-const FOCUS = 1840; // of the painted picture, in its points
 
 export function Place({ weather, still, width, height }: { weather: Weather; still: boolean; width: number; height: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -41,7 +38,6 @@ export function Place({ weather, still, width, height }: { weather: Weather; sti
     const picture = new Image();
     const deep = new Image();
     const small = document.createElement('canvas');
-    const sprite = puff();
     const [shadow, glow] = [document.createElement('canvas'), document.createElement('canvas')];
     let depth: Depth | null = null;
     let haze: ImageData | null = null;
@@ -134,22 +130,6 @@ export function Place({ weather, still, width, height }: { weather: Weather; sti
           g.fillRect(l.x, l.y, size, size);
         }
         g.globalAlpha = 1;
-      }
-      // smoke rises until the lid stops it, and then spreads under it
-      const held = lid(w);
-      for (const c of SMOKE) {
-        if (c.x < left - 80 || c.x > right + 80) continue;
-        const metre = FOCUS / c.away;
-        const rise = (110 + (layer - 300) * 0.55) * metre;
-        for (let i = 0; i < 26; i++) {
-          const age = (i / 26 + t * 0.045) % 1;
-          const up = held > 0.35 ? Math.min(1, age * 2.6) : age;
-          const lean = (age * (14 + 46 * w.wind) + (held > 0.35 ? Math.max(0, age - 0.38) * 90 : 0)) * metre * 3;
-          const size = c.big * (3 + 22 * age) * (1 + 0.6 * held * age);
-          g.globalAlpha = 0.42 * (1 - age) * Math.min(1, age * 12) * (0.12 + 0.88 * day) * (1 - 0.6 * wet);
-          const [wide, tall] = [size * (1.5 + held * age), size * (1.5 - 0.6 * held * age)];
-          g.drawImage(sprite, c.x + lean - wide, c.y - rise * (up - 0.22 * up * up) - tall, 2 * wide, 2 * tall);
-        }
       }
       g.globalAlpha = 1;
       if (w.rain > 0.1) {

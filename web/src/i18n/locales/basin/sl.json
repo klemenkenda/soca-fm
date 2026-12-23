@@ -69,7 +69,7 @@
   },
   "wintersSay": "Povprečje prahu PM10 za Bežigradom v dneh, ko poznamo prah in obe temperaturi. Kjer meritev manjka, zima ni cela, zato je ob vsakem stolpcu število dni.",
   "measured": "Kaj je izmerjeno:",
-  "drawn": "temperature na treh višinah, veter, padavine in prah. Meglica je narisana: gostota sledi prahu in obratu, višina pa trem termometrom. V resnici bi bila za oko redkejša. Tudi dim, luči, hiše in polja so narisani.",
+  "drawn": "temperature na treh višinah, veter, padavine in prah. Meglica je narisana: gostota sledi prahu in obratu, višina pa trem termometrom. V resnici bi bila za oko redkejša. Tudi luči, hiše in polja so narisani.",
   "more": "Več o podatkih",
   "how": "Pogled je z višine 1000 m nad Golovcem proti severu; oblika gora in hribov je izračunana iz višin. Topol leži zunaj slike, na levi. Temperature, veter in padavine meri ARSO: najprej arhiv, zadnje dni pa sprotne meritve iste postaje. Manjkajoče ure ostanejo prazne. Megle ne kažemo, ker je nihče od teh podatkov ne pove.",
   "dustHow": "Prah PM10 poznamo do konca leta 2025 po dnevih, od leta 2026 pa po urah, zato se v starejših zimah spremeni le enkrat na dan. Običajni razpon je iz dnevnih povprečij od novembra do februarja v zimah od {{first}} do {{last}}: v njem je 8 od 10 dni. Napoved prahu za tri dni je naša.",

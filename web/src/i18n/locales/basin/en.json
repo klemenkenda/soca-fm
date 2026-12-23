@@ -67,7 +67,7 @@
   },
   "wintersSay": "Mean PM10 dust in Bežigrad on the days for which the dust and both temperatures are known. Where measurements are missing the winter is not complete, so every bar has its number of days.",
   "measured": "What is measured:",
-  "drawn": "temperatures at three heights, wind, rain and dust. The haze is drawn: its density follows the dust and the inversion, its height the three thermometers. In truth it would look thinner. Smoke, lights, houses and fields are drawn too.",
+  "drawn": "temperatures at three heights, wind, rain and dust. The haze is drawn: its density follows the dust and the inversion, its height the three thermometers. In truth it would look thinner. Lights, houses and fields are drawn too.",
   "more": "More about the data",
   "how": "The view is from 1000 m above the sea over Golovec, to the north; the shape of the mountains and hills is computed from their heights. Topol lies outside the picture, to the left. ARSO measures temperatures, wind and rain: its archive comes first, and for the last days the live observations of the same station. Missing hours stay empty. We show no fog, as none of these data tells of it.",
   "dustHow": "Up to the end of 2025 PM10 is known by the day, and from 2026 by the hour, so in older winters it changes only once a day. The usual range is that of the daily means from November to February in the winters from {{first}} to {{last}}: 8 of 10 days lie in it. The forecast of the dust for three days is ours.",

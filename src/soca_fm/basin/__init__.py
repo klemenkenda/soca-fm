@@ -28,9 +28,10 @@ SERIES: dict[str, tuple[str, str]] = {
     "hill": ("arso:meteo:halfhourly:2842:t2m", "arso:obs:TOPOL:t"),
     "mountain": ("arso:meteo:halfhourly:2210:t2m", "arso:obs:KRVAVEC:t"),
     "wind": ("arso:meteo:halfhourly:1828:veter_hitrost", "arso:obs:LJUBL-ANA_BEZIGRAD:ffavg_val"),
-    "rain": ("arso:meteo:halfhourly:1828:padavine", "arso:obs:LJUBL-ANA_BEZIGRAD:rr_val"),
+    "rain": ("arso:meteo:halfhourly:1828:padavine", "arso:obs:LJUBL-ANA_BEZIGRAD:tp_12h_acc"),
     "pm10": ("eea:aq:SPO-SI0003A_00005_101:PM10:hour", "arso:aq:E403:pm10:1h"),
 }
+RUNNING = SERIES["rain"][1]  # a total that runs for 12 hours, not amounts
 PM10_DAY = "eea:aq:SPO-SI0003A_00005_100:PM10:day"
 FIRST = dt.date(2023, 1, 1)  # Bežigrad has temperatures from here on
 MONTHS = (11, 12, 1, 2)
@@ -58,6 +59,20 @@ def winter_of(day: dt.date) -> int:
     return day.year if day.month >= MONTHS[0] else day.year - 1
 
 
+def amounts(total: pd.Series) -> pd.Series:
+    """The rain of each hour, from readings of ARSO's running total: it begins anew after 06 and after 18 UTC.
+
+    ``rr_val`` will not do: it is the rain of 10 minutes, read every 30. What fell in a gap within the same 12 hours
+    is counted at the reading after it; after a longer gap nothing is known."""
+    total = total.dropna().sort_index()
+    at = pd.DatetimeIndex(total.index)
+    began = (at - pd.Timedelta(hours=6, microseconds=1)).floor("12h")  # the reading at 06 or 18 closes the 12 hours
+    same = pd.Series(began, total.index) == pd.Series(began, total.index).shift()
+    near = pd.Series(at, total.index).diff() <= pd.Timedelta(minutes=90)
+    fell = total.diff().clip(lower=0).where(same, total.where(near))
+    return fell.groupby(at.floor("h")).sum(min_count=1)
+
+
 def _hours(conn: Any, access: Any, found: dict[str, Any], first: dt.date, end: dt.date) -> pd.DataFrame:
     """A row for every hour, a column for each of ``SERIES``: means, and of the rain the sum."""
     index = pd.date_range(_midnight(first), _midnight(end), freq=HOUR, inclusive="left")
@@ -71,7 +86,12 @@ def _hours(conn: Any, access: Any, found: dict[str, Any], first: dt.date, end: d
         for key in pair:
             if frame is None or key not in found:
                 continue
-            one = frame[frame["series_id"] == int(found[key]["series_id"])].set_index("ts")
+            number = int(found[key]["series_id"])
+            if key == RUNNING:
+                raw = read.read_series([number], index[0], index[-1] + HOUR, access=access, conn=conn)
+                column = column.fillna(amounts(raw.set_index("ts")["value"]).reindex(index))
+                continue
+            one = frame[frame["series_id"] == number].set_index("ts")
             column = column.fillna((one["value"] * one["n"] if name == "rain" else one["value"]).reindex(index))
         out[name] = column
     return out
