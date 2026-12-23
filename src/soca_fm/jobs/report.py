@@ -147,7 +147,7 @@ def snapshot() -> dict:
         },
         "alerts": alerts(),
         "runs": runs(),
-        "solved": [{k: x.get(k) for k in ("title", "text", "level", "since", "until")} for x in closed[::-1]],
+        "solved": [{k: x.get(k) for k in ("key", "job", "title", "text", "level", "since", "until")} for x in closed[::-1]],
     }
 
 
@@ -211,4 +211,5 @@ def _machine(snap: dict, record: dict | None, *, here: bool, answered: float | N
         "jobs": snap.get("jobs"),
         "alerts": (snap.get("alerts") or {}).get("open") or [],
         "runs": snap.get("runs") or {},
+        "solved": snap.get("solved") or [],
     }

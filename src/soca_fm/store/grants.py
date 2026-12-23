@@ -33,6 +33,8 @@ PRIVATE = (
     "road_break",  # a list of weak points
     "news",  # some of it is about things that are not public
     "news_seen",
+    "assessment",  # words of operators, and who asked
+    "problem_case",
 )
 # written by the owner alone, on the machine itself: the application cannot send a message to everybody
 OWNERS = ("news",)

@@ -298,6 +298,7 @@ class OpsMachine(Model):
     jobs: dict[str, Any] | None = None
     alerts: list[dict[str, Any]]
     runs: dict[str, list[list[Any]]]
+    solved: list[dict[str, Any]] = Field([], description="Problems that closed lately, the newest first.")
 
 
 class OpsDatabase(Model):
@@ -315,3 +316,165 @@ class OpsMachines(Model):
     now: float
     machines: list[OpsMachine]
     database: OpsDatabase | None = Field(None, description="Null when the database does not answer.")
+
+
+# ------------------------------------------------------------------ the assistant (D-203)
+Failure = Literal[
+    "off",
+    "no_key",
+    "limit_day",
+    "limit_month",
+    "timeout",
+    "no_provider",
+    "refused",
+    "provider",
+    "bad_answer",
+    "withheld",
+    "failed",
+]
+
+
+class AssistCost(Model):
+    day: float
+    day_limit: float
+    month: float
+    month_limit: float
+    currency: Literal["USD"]
+    calls_today: int
+
+
+class AssistJudged(Model):
+    n: int = Field(description="Answers an operator judged.")
+    right: int
+
+
+class AssistReplay(Model):
+    """Past problems with a known end, asked about as if they had just begun: over within 6 hours or not?"""
+
+    n: int
+    right: int
+    simple_rule_right: int = Field(description="Of the same, by what was most often so before.")
+    enough: bool = Field(description="False: too few to give a share.")
+
+
+class Assist(Model):
+    ready: bool
+    why: Literal["off", "no_key", "limit_day", "limit_month"] | None = Field(
+        None, description="Why nothing is asked now."
+    )
+    opens_at: dt.datetime | None = Field(None, description="When a limit ends.")
+    cost: AssistCost
+    judged: AssistJudged
+    replay: AssistReplay | None = None
+    cases: int = Field(description="Past cases and lessons in the store.")
+
+
+class InBoth(Model):
+    sl: str
+    en: str
+
+
+class AssistCommand(Model):
+    id: str
+    text: str = Field(description="From our own list; the model only chose it.")
+
+
+class AssistCase(Model):
+    id: int
+    origin: Literal["scheduler", "run", "alert", "lesson"]
+    title: str
+    date: dt.date
+    ended: Literal["by_itself", "by_hand", "unknown"]
+    lasted_s: float | None = Field(None, description="Null: it was still open, or it is a lesson.")
+    really: str | None = Field(None, description="The cause, as a lesson or an operator says it.")
+    decision: str | None = Field(None, examples=["D-123"])
+    assessment_id: int | None = None
+
+
+class AssistAnswer(Model):
+    """Written by a language model. It can be wrong."""
+
+    what: InBoth
+    cause: InBoth | None = Field(None, description="Null: not known.")
+    sure: Literal["low", "medium", "high", "unknown"]
+    urgency: Literal["nothing", "watch", "today", "now"]
+    passes: Literal["yes", "no", "unknown"] = Field(description="Over within 6 hours by itself?")
+    next: InBoth
+    command: AssistCommand | None = None
+    cases: list[AssistCase]
+
+
+class AssistPast(Model):
+    """How such problems went before."""
+
+    kind: str
+    job: str | None = None
+    of: Literal["same_kind_and_job", "same_kind_other_jobs"] = Field(
+        description="What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs."
+    )
+    n: int
+    over_within_6h: int = Field(description="Over, by itself or by somebody's work: the record does not say which.")
+    median_min: float | None = Field(None, description="How long they lasted, of those that are over.")
+
+
+class Covered(Model):
+    machine: str
+    key: str
+    title: str
+
+
+class Verdict(Model):
+    verdict: Literal["right", "wrong"]
+    really: str | None = None
+    by: str | None = Field(None, description="Null after 90 days.")
+    at: dt.datetime
+
+
+class Assessment(Model):
+    id: int
+    about: Literal["problem", "state"]
+    machine: str | None = None
+    key: str | None = None
+    since: dt.datetime | None = None
+    state: Literal["queued", "thinking", "done", "failed"]
+    asked_at: dt.datetime
+    made_at: dt.datetime | None = None
+    model: str | None = None
+    outdated: bool = Field(description="Something has changed since; nothing is asked again by itself.")
+    over: bool = Field(description="The problem is no longer open.")
+    answer: AssistAnswer | None = None
+    past: AssistPast | None = None
+    error: Failure | None = None
+    covers: list[Covered]
+    verdict: Verdict | None = None
+
+
+class Assessments(Model):
+    items: list[Assessment]
+
+
+class AssessmentRequest(Model):
+    about: Literal["problem", "state"]
+    machine: Literal["sentinel", "atena"] | None = None
+    key: str | None = Field(None, max_length=300)
+
+
+class VerdictRequest(Model):
+    verdict: Literal["right", "wrong"]
+    really: str = Field(
+        "", max_length=300, description="What it really was: one line, no names of people and no values."
+    )
+
+
+class TakenOut(Model):
+    kind: str = Field(examples=["address", "path", "machine", "mail", "account", "secret", "restricted"])
+    n: int
+
+
+class AssessmentSent(Model):
+    text: str | None = Field(None, description="Exactly what left the server; null: nothing did.")
+    sent_at: dt.datetime | None = None
+    taken_out: list[TakenOut] = Field(description="What the cleaning of error texts took out before.")
+    tokens_in: int | None = None
+    tokens_out: int | None = None
+    cost: float = Field(description="USD; the most it can have been where the provider did not say.")
