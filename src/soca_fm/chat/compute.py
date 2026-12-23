@@ -144,7 +144,7 @@ def trend(frame: pd.DataFrame) -> Numbers:
 
 def _regular(frame: pd.DataFrame, step: str) -> pd.Series:
     f = clean(frame)
-    return pd.Series(f["value"].to_numpy(float), index=pd.DatetimeIndex(f["ts"])).resample(step).mean()
+    return pd.Series(f["value"].to_numpy(float), index=pd.DatetimeIndex(f["ts"]).tz_convert(ZONE)).resample(step).mean()
 
 
 def correlation(a: pd.DataFrame, b: pd.DataFrame, step: str, most: int) -> Numbers:

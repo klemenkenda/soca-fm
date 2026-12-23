@@ -1,0 +1,176 @@
+"""The tools of the helper (D-205) on the small twin: what the model is told, and what only the person sees."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("psycopg")
+
+from soca_fm.auth.access import Access
+from soca_fm.chat import tools, words
+from soca_fm.chat.tools import Desk
+
+TWIN = Path(__file__).parent / "fixtures" / "twin_small.sql"
+NOW = dt.datetime(2026, 1, 3, tzinfo=dt.UTC)
+DAYS = {"first_day": "2026-01-01", "last_day": "2026-01-03"}
+PERSON = Access(user_id=1, role="viewer", via="session")
+GRANTED = Access(
+    classes=frozenset({"public", "restricted", "internal"}),
+    user_id=2,
+    role="viewer",
+    via="session",
+    internal_sources=frozenset({3}),
+    restricted_sources=frozenset({3}),
+)
+ALL = frozenset({"public", "restricted", "internal"})
+ADMIN = Access(user_id=3, role="admin", via="session", everything=True, classes=ALL)
+
+
+@pytest.fixture
+def twin(db):
+    db.execute(TWIN.read_text(encoding="utf-8"))
+    return db
+
+
+def desk(conn, access=PERSON, lang="en"):
+    return Desk(conn, access, lang, now=NOW)
+
+
+def analyse(d, kind, ids, **more):
+    return d.run("analyse", {"kind": kind, "series_ids": ids, **DAYS, **more})
+
+
+def test_find_pages_places_and_quantities(twin):
+    d = desk(twin)
+    assert "/licences" in [p["path"] for p in d.run("find", {"text": "licence"})["pages"]]
+    got = d.run("find", {"text": "Station 3"})
+    assert got["places"][0]["place"] == 3 and d.links["/entities/3"] == "Station 3"
+    assert desk(twin, lang="sl").run("find", {"text": "pretok"})["quantities"] == [
+        {"code": "discharge", "name": "Pretok"}
+    ]
+    assert "nothing" in d.run("find", {"text": "qqqq"})
+    ops = {"text": "machines"}
+    assert "pages" not in d.run("find", ops) and "/ops" in [
+        p["path"] for p in desk(twin, ADMIN).run("find", ops)["pages"]
+    ]
+
+
+def test_series_of_a_place_and_around_it(twin):
+    d = desk(twin)
+    got = d.run("series_of", {"place": 1, "quantity": "discharge"})["series"]
+    assert [(s["series_id"], s["unit"], s["what"]) for s in got] == [(7, "m³/s", "Discharge, Station 1")]
+    near = d.run("series_of", {"near": 3, "quantity": "pm10", "km": 12})["series"]
+    assert near[0]["series_id"] == 15 and {s["series_id"] for s in near} == {14, 15, 16}  # the nearest first
+    assert "error" in d.run("series_of", {"quantity": "pm10"})
+
+
+def test_a_summary_leaves_out_what_is_marked_wrong(twin):
+    d = desk(twin)
+    got = analyse(d, "summary", [1])["results"][0]
+    assert got["values"]["n"] == 47 and got["values"]["max"] == "24.5 °C"  # not 999
+    kinds = [b["type"] for b in d.blocks]
+    assert kinds == ["chart", "method"]
+    points = d.blocks[0]["series"][0]["points"]
+    assert len(points) == 48 and points[5][1] is None and points[0][0] == "2026-01-01T01:00:00+01:00"
+    item = d.blocks[1]["items"][0]
+    assert item["publisher"] == "ARSO" and item["n"] == 47 and item["unit"] == "Cel"
+    said = words.fill("Highest {r1.max}.", d.results, "?", d.names, "en")
+    assert said == "Highest 24.5 °C."
+
+
+def test_a_long_minute_series_becomes_a_chart_that_can_be_drawn(twin):
+    d = desk(twin)
+    assert analyse(d, "summary", [7])["results"][0]["values"]["n"] == 2880
+    assert len(d.blocks[0]["series"][0]["points"]) <= tools.POINTS
+
+
+@pytest.mark.parametrize(
+    ("kind", "ids", "more", "values"),
+    [
+        ("compare", [1, 2], {}, {"first_minus_second", "first_higher_share", "pairs"}),
+        ("by", [1], {"period": "hour"}, {"highest", "highest_value", "lowest", "lowest_value", "left_out"}),
+        ("trend", [1], {}, set()),  # two days are no trend
+        ("correlation", [1, 2], {}, {"r", "lag", "pairs", "r_at_once", "lag_at_the_edge"}),
+        ("extremes", [2], {}, {"top1", "top1_at", "top2", "top2_at", "top3", "top3_at"}),
+        ("gaps", [2], {}, {"count", "missing_share"}),
+    ],
+)
+def test_every_analysis_gives_a_result_and_something_to_show(twin, kind, ids, more, values):
+    d = desk(twin)
+    got = analyse(d, kind, ids, **more)
+    assert set(got["results"][-1]["values"]) >= values
+    assert d.blocks[-1]["type"] == "method" and d.blocks[-2]["type"] in ("chart", "table")
+    json.dumps(d.blocks), json.dumps(got)  # both can be sent and stored
+
+
+@pytest.mark.parametrize("access", [GRANTED, ADMIN])
+@pytest.mark.parametrize("kind", ["summary", "by", "trend", "extremes", "gaps"])
+def test_values_of_a_closed_source_are_shown_but_never_told(twin, access, kind):
+    d = desk(twin, access)
+    listed = d.run("series_of", {"source": "sunseed"})
+    assert listed["series"][0] == {
+        "series_id": 25, "quantity": "active_power", "source": "sunseed", "not_public": True, "path": "/series/25",
+    }  # fmt: skip
+    got = analyse(d, kind, [25])
+    assert set(got["results"][0]) == {"id", "values_not_shown_to_you"}
+    assert "Meter" not in json.dumps([listed, got]) and "Meter" not in " ".join(d.names)
+    assert d.results["r1"].hidden and "Meter 1" in d.results["r1"].title
+    if kind == "summary":
+        assert words.own(d.results, "en").startswith("Active power, Meter 1: number of values: 48; mean: 36.8 kW")
+        latest = d.run("latest", {"series_ids": [25]})
+        assert "48.5" not in json.dumps(latest) and d.blocks[-2]["rows"][0][1] == 48.5
+
+
+def test_a_result_of_an_open_and_a_closed_series_is_closed(twin):
+    d = desk(twin, GRANTED)
+    for kind in ("compare", "correlation"):
+        got = analyse(d, kind, [1, 25])
+        assert "values" not in got["results"][-1]
+
+
+def test_without_a_grant_a_closed_series_is_as_if_it_were_not_there(twin):
+    d = desk(twin)
+    assert analyse(d, "summary", [25])["error"] == "series 25 is not there"
+    assert analyse(d, "summary", [9999])["error"] == "series 9999 is not there"
+    assert d.run("series_of", {"source": "sunseed"}) == d.run("series_of", {"source": "nowhere"})
+    assert "nothing" in d.run("find", {"text": "sunseed"}) and "nothing" in d.run("find", {"text": "Meter 1"})
+    assert not d.blocks and "/series/25" not in d.links
+
+
+def test_a_source_for_admins_only_is_not_there_for_admins_either(twin):
+    twin.execute("UPDATE source SET name = 'celje_cuts' WHERE source_id = 3")
+    d = desk(twin, ADMIN)
+    assert analyse(d, "summary", [25])["error"] == "series 25 is not there"
+    assert "error" in d.run("series_of", {"source": "celje_cuts"}) and "nothing" in d.run("find", {"text": "celje"})
+
+
+def test_events_are_counted_by_type_and_only_public_ones(twin):
+    twin.execute("INSERT INTO event_type (code, name_en) VALUES ('test_a', 'Test A'), ('test_b', 'Test B')")
+    twin.execute(
+        "INSERT INTO event (source_id, ext_id, type, t_start, access_class) VALUES (1, 'x1', 'test_a', '2026-01-01T10:00Z', 'public'), "
+        "(1, 'x2', 'test_a', '2026-01-02T10:00Z', 'public'), (3, 'x3', 'test_b', '2026-01-02T10:00Z', 'internal')"
+    )
+    d = desk(twin, ADMIN)
+    got = d.run("events", {**DAYS, "type": "test_a"})
+    assert [r["values"]["n"] for r in got["results"]] == [2, 2] and d.blocks[0]["rows"] == [["Test A", 2]]
+    assert d.run("events", {**DAYS, "type": "test_b"})["results"][0]["values"]["n"] == 0
+    assert "test_a" in d.run("events", {"type": "nothing"})["error"]
+
+
+def test_directions_have_no_mean_and_wrong_calls_are_answers(twin):
+    twin.execute("INSERT INTO quantity (code, name_en, unit) VALUES ('wind_direction', 'Wind direction', 'deg')")
+    twin.execute("UPDATE series SET quantity_id = (SELECT max(quantity_id) FROM quantity) WHERE series_id = 2")
+    d = desk(twin)
+    assert "direction" in analyse(d, "summary", [2])["error"]
+    assert "error" in d.run("drop", {}) and "error" in d.run("find", {"text": "x", "sql": "SELECT 1"})
+    assert "error" in analyse(d, "correlation", [1]) and "error" in analyse(d, "summary", ["1; DROP TABLE series"])
+    assert "error" in d.run("analyse", {"kind": "summary", "series_ids": [1], "first_day": "2030-01-01"})
+
+
+def test_units_as_people_write_them():
+    given = ("Cel", "m3/s", "ug/m3", "{count}", "1", None, "km2")
+    assert [tools.unit(u) for u in given] == ["°C", "m³/s", "µg/m³", "", "", "", "km²"]
