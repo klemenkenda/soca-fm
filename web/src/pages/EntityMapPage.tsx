@@ -7,11 +7,13 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { Schemas } from '../api/client';
-import { useEntity, useEntitySearch, useEntityTypes, useMapBase, useWaterNow } from '../api/queries';
+import { useEntity, useEntitySearch, useEntityTypes, useMapBase, useMapGrid, useWaterNow } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { EntityDrawer } from '../components/map/EntityDrawer';
 import { corners, FIRST, GROUPS, lookOf, SECTIONS_FROM, type Look } from '../components/map/entityKinds';
 import { glyphOf, type Glyph } from '../components/map/glyphs';
+import { GRID_TYPES } from '../components/map/grid';
+import { GridPanel } from '../components/map/GridPanel';
 import { GlyphPath, PlantSign, TypeWord } from '../components/map/PlantSign';
 import { PLANT_KINDS, PLANT_TYPES, typeWord, type PlantKind } from '../components/map/plants';
 import own from '../components/map/entityMap.module.css';
@@ -19,6 +21,7 @@ import { FLOODS_FROM, floodTiles, type Flood } from '../components/map/floodZone
 import { BASEMAPS, LeafletMap, resolve, tipOf, type Basemap } from '../components/map/Leaflet';
 import css from '../components/map/map.module.css';
 import { useEntityLayer } from '../components/map/useEntityLayer';
+import { useGridLayer } from '../components/map/useGridLayer';
 import { VectorTiles } from '../components/map/vectorTiles';
 import { Answer } from '../components/states';
 import { formatCount, formatNumber, plainCode } from '../format';
@@ -132,6 +135,9 @@ export function EntityMapPage() {
   const dark = theme === 'dark';
   const [params, setParams] = useSearchParams();
   const selected = params.get('entity') ? Number(params.get('entity')) : null;
+  // the electricity grid by itself, a view of its own with an address of its own
+  const grid = params.get('view') === 'grid';
+  const gridData = useMapGrid(grid);
   const types = useEntityTypes(lang);
   const base = useMapBase();
 
@@ -217,8 +223,8 @@ export function EntityMapPage() {
   // areas in a layer of their own, under the rest: they are heavy, and need not be asked for again
   // when another type is switched on
   const list = (areas: boolean) => shown.filter((c) => (lookOf(c).group === 'areas') === areas).join(',');
-  const areas = useEntityLayer(map, list(true), { dark, chosen: selected, zIndex: 3 });
-  const things = useEntityLayer(map, list(false), { dark, chosen: selected, zIndex: 4, plantsOff: off });
+  const areas = useEntityLayer(map, grid ? '' : list(true), { dark, chosen: selected, zIndex: 3 });
+  const things = useEntityLayer(map, grid ? '' : list(false), { dark, chosen: selected, zIndex: 4, plantsOff: off });
   const thingAt = useCallback(
     (m: L.Map, where: L.LatLng) => things.layer.current?.at(m, where) ?? areas.layer.current?.at(m, where) ?? null,
     [things.layer, areas.layer],
@@ -226,7 +232,7 @@ export function EntityMapPage() {
 
   // the theme decides what the colours are, so the layers are made again with it
   useEffect(() => {
-    if (!map) return;
+    if (!map || grid) return;
     const el = map.getContainer();
     const halo = dark ? '#131e27' : '#ffffff';
     const layers: L.Layer[] = [];
@@ -253,14 +259,18 @@ export function EntityMapPage() {
     }
     layers.forEach((l) => l.addTo(map));
     return () => layers.forEach((l) => l.remove());
-  }, [map, networks, flood, dark]);
+  }, [map, networks, flood, dark, grid]);
 
-  const pick = useCallback((id: number) => setParams({ entity: String(id) }, { replace: true }), [setParams]);
-  const close = () => setParams({}, { replace: true });
+  const pick = useCallback(
+    (id: number) => setParams({ ...(grid && { view: 'grid' }), entity: String(id) }, { replace: true }),
+    [setParams, grid],
+  );
+  const close = () => setParams(grid ? { view: 'grid' } : {}, { replace: true });
+  useGridLayer(map, grid ? gridData.data : undefined, { dark, chosen: selected, onPick: pick });
 
   // what is under the pointer
   useEffect(() => {
-    if (!map) return;
+    if (!map || grid) return;
     const tip = L.tooltip({ direction: 'top', offset: [0, -8], className: css.leafTip });
     let frame = 0;
     const over = ({ latlng }: L.LeafletMouseEvent) => {
@@ -289,17 +299,22 @@ export function EntityMapPage() {
       map.off('mousemove', over).off('mouseout movestart', out).off('click', click);
       out();
     };
-  }, [map, nameOf, pick, thingAt, t, lang]);
+  }, [map, nameOf, pick, thingAt, t, lang, grid]);
 
   // a chosen object is brought into view, and its type is shown while it is chosen
   const entity = useEntity(selected ?? 0, lang, selected != null);
   const { lat, lon, type, plant_kind: kind } = entity.data ?? {};
   const comesAndGoes = entity.data?.attrs.water_today === true;
   useEffect(() => {
+    if (grid) {
+      // what is not part of the grid is shown among all objects
+      if (selected != null && type && !GRID_TYPES.includes(type)) setParams({ entity: String(selected) }, { replace: true });
+      return;
+    }
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the type is known only once the answer is here
     if (selected != null && type) setOn((o) => (o.has(type) ? o : changed(o, PLANT_TYPES.includes(type) ? PLANT_TYPES : [type], true)));
     if (selected != null && kind) setPlantsOff((o) => (o.has(kind) ? changed(o, [kind], false) : o));
-  }, [type, kind, selected]);
+  }, [type, kind, selected, grid, setParams]);
   useEffect(() => {
     if (!map || lat == null || lon == null) return;
     // the water of such a lake is to be seen, not only where the lake is
@@ -348,6 +363,14 @@ export function EntityMapPage() {
       <aside className={css.side} aria-label={t('entityMap.title')}>
         <h1 className={css.title}>{t('entityMap.title')}</h1>
         <p className={css.hint}>{t('entityMap.about')}</p>
+        <div className={own.views} role="group" aria-label={t('grid.views')}>
+          <button type="button" aria-pressed={!grid} onClick={() => setParams({}, { replace: true })}>
+            {t('grid.allObjects')}
+          </button>
+          <button type="button" aria-pressed={grid} onClick={() => setParams({ view: 'grid' }, { replace: true })}>
+            {t('grid.title')}
+          </button>
+        </div>
         <input
           type="search"
           className={css.search}
@@ -371,6 +394,9 @@ export function EntityMapPage() {
             {found.data.items.length === 0 && <li className={css.hint}>{t('entityMap.notFound')}</li>}
           </ul>
         )}
+        {grid ? (
+          <GridPanel chosen={selected} onPick={pick} />
+        ) : (
         <Answer query={types}>
           {() => (
             <>
@@ -545,6 +571,7 @@ export function EntityMapPage() {
             </>
           )}
         </Answer>
+        )}
       </aside>
 
       <div className={css.mapArea}>
@@ -578,7 +605,7 @@ export function EntityMapPage() {
             </button>
           ))}
         </div>
-        {(areas.busy || things.busy) && (
+        {(areas.busy || things.busy || (grid && gridData.isPending)) && (
           <p className={css.wait} role="status">
             {t('state.loading')}
           </p>

@@ -475,6 +475,50 @@ def map_roads(conn: Conn, *, tolerance: float = 0.002) -> list[Row]:
     )
 
 
+def map_grid(conn: Conn, access: Access, *, tolerance: float = 0.0005) -> dict[str, list[Row]]:
+    """The transmission grid for a map of its own: the lines with their voltage, the substations and the
+    large plants. A line without a name says between which two substations it runs, where its ties give
+    exactly two; with one or with three nothing is said. ``source``: the names of those to credit."""
+    seen = access.clause("e.access_class")
+    source = "array_remove(ARRAY[split_part(e.attrs->>'origin', ':', 1), e.attrs->'register'->>'source', e.attrs->'power'->>'source'], NULL) AS source"
+    lines = _rows(
+        conn,
+        f"""
+        SELECT e.entity_id, e.name, coalesce(e.attrs->'register' ? 'unnamed', false) AS unnamed,
+               (e.attrs->'register'->>'voltage_kv')::int AS voltage_kv,
+               CASE WHEN e.attrs->'register' ? 'unnamed' AND cardinality(ties.names) = 2 AND ties.names[1] <> ties.names[2] THEN ties.names ELSE '{{}}' END AS between,
+               ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, %(tol)s), 4) AS geometry, {source}
+        FROM entity e
+        CROSS JOIN LATERAL (
+            SELECT coalesce(array_agg(s.name ORDER BY s.name, s.entity_id), '{{}}') AS names
+            FROM entity s
+            WHERE s.type = 'substation' AND {access.clause("s.access_class")}
+              AND s.entity_id IN (SELECT dst_id FROM relation WHERE type = 'connects' AND src_id = e.entity_id
+                                  UNION SELECT src_id FROM relation WHERE type = 'connects' AND dst_id = e.entity_id)
+        ) ties
+        WHERE e.type = 'power_line' AND e.geom IS NOT NULL AND {seen}
+        ORDER BY voltage_kv NULLS FIRST, e.entity_id
+        """,
+        {"tol": tolerance},
+    )
+    places = _rows(
+        conn,
+        f"""
+        SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
+               {plants.kind()} AS plant_kind, {plants.power()} AS power_mw, {plants.power_source()} AS power_source, {source}
+        FROM entity e CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
+        WHERE e.type IN ('substation', 'power_plant') AND e.geom IS NOT NULL AND {seen}
+        ORDER BY e.entity_id
+        """,
+        {},
+    )
+    return {
+        "lines": lines,
+        "substations": [r for r in places if r["type"] == "substation"],
+        "plants": [r for r in places if r["type"] == "power_plant"],
+    }
+
+
 # a hundred thousand road stretches: too many to list; those that are a point (travel times) stay
 STRETCHES = ("road_segment",)
 UNPLACED_MAX = 5000

@@ -17,6 +17,13 @@ Times are local (CET) unless marked UTC.
 - The dashboard "Rain, snow and natural radiation" is confirmed: it is no longer marked as a draft. It stays for those who may see its source.
 - To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync` (it brings the Mura and the confirmed radioactivity; nobody had edited that one, so no `--force`). No migration.
 
+## 2026-12-23: The electricity grid as a view of the map of objects, D-172 (code)
+
+- "Električno omrežje" above the list of objects shows only the lines of 110, 220 and 400 kV by voltage, the large substations and the large plants, whose sign grows with their power. A click says what it is, with the source. The address `/objects?view=grid` leads there.
+- A line that the register has no name for says between which two substations it runs, where its ties give exactly two.
+- The API: `GET /map/grid`, asked for only when the view is chosen.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
 ## 2026-12-23: The power of the large power plants, D-166 (code)
 
 - 26 of the 32 large plants show their power instead of 10: 14 from OpenStreetMap, Krško (696 MW) and Šoštanj (844 MW) from ENTSO-E. The page and the popup name the source; API: `power_source`.

@@ -2504,3 +2504,18 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **Without access to the source nothing is asked for**, so no number or gap can tell of it.
 
 **Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.
+
+## D-172: The electricity grid is a view of its own on the map of objects, without flows (2026-12-23)
+
+**Context.** The owner asked to visualise the grid for the power of the plants. We hold 206 lines, the large substations and 32 large plants. The flows on single lines that we hold (ELES) are a closed archive, January 2015 to 16 January 2017, and ELES does not document their sign.
+
+**Decision.**
+
+- **A view, not a layer:** it shows the grid and nothing else, since among all objects the lines are lost. Lines differ by colour and by width; the colours are neither the blue of water nor those of a warning.
+- **The sign of a plant grows with its power**, the area beyond the smallest sign in proportion. A plant whose power no source gives has the smallest sign with a broken edge and says so. The small plants are left out: we hold one in many.
+- **No flow on single lines**: an archive of ten years ago is not shown on a map that reads as now.
+- **Names:** 84 lines have none in the register. Such a line says between which two substations it runs when exactly two are tied to it (18 of the 84); with one or with three nothing is said.
+- **The key does not count lines**: the register has some only in pieces of a few hundred metres, others once for each circuit, so a number would say nothing. The page says that a line which breaks off is not whole in the cadastre.
+- **One answer, `GET /map/grid`**, lines simplified to about 50 m, asked for only when the view is chosen.
+
+**Consequences.** The map says that it is from open data and does not know what is switched on. Flows at the borders and outages of now need ENTSO-E's data more often than once a day; until then they are not shown.
