@@ -6,9 +6,9 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-23: Prices and number of flats and houses sold, per municipality, D-159 (code)
 
-- New source `gurs_etn`: monthly from 2008, from GURS's register of property sales. Only counts and medians from at least 5 sales; no single deals. A month appears about four months after its end.
+- New source `gurs_etn`: monthly from 2008, from GURS's register of property sales. Only counts and medians from at least 5 sales; no single deals, and 1 to 4 sales are said as "fewer than 5". A month appears about four months after its end.
 - New: `GET /api/v1/property`, for each municipality the median prices and the number of sales of every whole calendar year.
-- To deploy: pull, `registry sync`, restart the jobs. The new job `gurs_etn` fetches the files of 2007 to 2026 at its first run, about 60 MB, then two files a month. `jobs restart api`, web build. No migration.
+- To deploy: pull, `registry sync`, restart the jobs. The new job `gurs_etn` fetches the files of 2007 to 2026 at its first run, about 60 MB, then looks once a week and fetches only a file with a new date. `jobs restart api`, web build. No migration.
 
 ## 2026-12-23: A dashboard of Kostanjevica na Krki, D-157 (code)
 

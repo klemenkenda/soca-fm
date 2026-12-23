@@ -6755,6 +6755,16 @@ export interface components {
             attribution: components["schemas"]["Credit"][];
             country: components["schemas"]["PropertyYears"] | null;
             /**
+             * Database
+             * @description The date of GURS's database that the values were made from.
+             */
+            database: string | null;
+            /**
+             * Fewest
+             * @description A price needs so many sales, and so does an exact number of them.
+             */
+            fewest: number;
+            /**
              * Places
              * @description The municipalities, by name.
              */
@@ -6776,9 +6786,9 @@ export interface components {
             flat_price: (number | null)[];
             /**
              * Flat Sales
-             * @description Used flats sold, each alone and on the free market.
+             * @description Used flats sold, each alone and on the free market. `<5`: from 1 to 4, never given exactly.
              */
-            flat_sales: (number | null)[];
+            flat_sales: (number | "<5" | null)[];
             /**
              * House Price
              * @description Median price of a used house with its land, EUR; from at least 5 sales, rounded to 5,000.
@@ -6786,15 +6796,16 @@ export interface components {
             house_price: (number | null)[];
             /**
              * House Sales
-             * @description Used houses sold, each alone and on the free market.
+             * @description Used houses sold, likewise.
              */
-            house_sales: (number | null)[];
+            house_sales: (number | "<5" | null)[];
             /** Name */
             name: string;
         };
         /**
          * PropertyYears
-         * @description One value for each of `years`, None where there is none.
+         * @description One value for each of `years`, None where there is none. A price is the median of what was sold, not the value
+         *     of any home.
          */
         PropertyYears: {
             /**
@@ -6804,9 +6815,9 @@ export interface components {
             flat_price: (number | null)[];
             /**
              * Flat Sales
-             * @description Used flats sold, each alone and on the free market.
+             * @description Used flats sold, each alone and on the free market. `<5`: from 1 to 4, never given exactly.
              */
-            flat_sales: (number | null)[];
+            flat_sales: (number | "<5" | null)[];
             /**
              * House Price
              * @description Median price of a used house with its land, EUR; from at least 5 sales, rounded to 5,000.
@@ -6814,9 +6825,9 @@ export interface components {
             house_price: (number | null)[];
             /**
              * House Sales
-             * @description Used houses sold, each alone and on the free market.
+             * @description Used houses sold, likewise.
              */
-            house_sales: (number | null)[];
+            house_sales: (number | "<5" | null)[];
         };
         /** Providers */
         Providers: {

@@ -86,14 +86,53 @@ def test_a_median_needs_five_sales_and_a_window_all_its_months():
     months = pd.period_range("2024-01", "2025-03", freq="M")
     df = gurs_etn.monthly(pd.concat([deals(4), deals(1, "2024-12", 9000.0)]), months, ["zalec", "bled"])
     got = {k: g.set_index("timestamp")["value"] for k, g in df.groupby("series_id")}
-    sales = got["gurs_etn:zalec:flat_sales"]
+    sales = got["gurs_etn:SI:flat_sales"]
     assert len(sales) == 15 and sales["2024-03-01"] == 4 and sales["2024-04-01"] == 0
-    assert got["gurs_etn:bled:flat_sales"].sum() == 0 and got["gurs_etn:SI:flat_sales"].sum() == 5
+    assert got["gurs_etn:bled:flat_sales_12m"].to_dict() == {pd.Timestamp("2024-12-01"): 0}
+    assert got["gurs_etn:zalec:flat_sales_12m"].to_dict() == {pd.Timestamp("2024-12-01"): 5}
     assert "gurs_etn:zalec:flat_price_m2" not in got  # four sales, and one
     year = got["gurs_etn:zalec:flat_price_m2_12m"]
     assert year.to_dict() == {pd.Timestamp("2024-12-01"): 2000}  # January and February differ from it by no sale
     # with only eleven months no window is whole
     assert not any("12m" in k for k in gurs_etn.monthly(deals(9), months[:11], ["zalec"])["series_id"])
+
+
+def test_one_to_four_sales_are_nowhere_written():
+    months = pd.period_range("2023-01", "2025-03", freq="M")
+    sold = [deals(n, f"2024-{n + 1:02d}", place=f"p{n}") for n in range(1, 8)] + [deals(3, "2025-02", place="p6")]
+    sold.append(deals(9, "2024-03", place="no_such_place"))
+    df = gurs_etn.monthly(pd.concat(sold), months, [f"p{n}" for n in range(8)], since={"p0": 2024})
+    here = df[~df["series_id"].str.contains(":SI:")]
+    counts = here[here["series_id"].str.endswith("sales_12m")]
+    assert set(here["series_id"].str.split(":").str[2]) == {"flat_sales_12m", "house_sales_12m", "flat_price_m2_12m"}
+    assert set(counts["timestamp"].dt.month) == {12}  # no other window, from which a month could be taken away
+    flats = counts[counts["series_id"].str.contains("flat") & (counts["timestamp"] == "2024-12-01")]
+    assert dict(zip(flats["series_id"].str.split(":").str[1], flats["value"], strict=True)) == {
+        "p0": 0, "p5": 5, "p6": 6, "p7": 7
+    }  # fmt: skip
+    before = counts[counts["timestamp"] == "2023-12-01"]["series_id"]
+    assert "gurs_etn:p1:flat_sales_12m" in set(before) and "gurs_etn:p0:flat_sales_12m" not in set(before)
+    si = df[df["series_id"] == "gurs_etn:SI:flat_sales_12m"].set_index("timestamp")["value"]
+    assert si["2024-12-01"] == 28 + 9  # a sale in a place unknown today counts for the country
+
+
+def test_older_names_and_younger_municipalities(tmp_path):
+    def file(year, *names):
+        rows_ = [flat(i, day=f"05.03.{year}", place=n) for i, n in enumerate(names)]
+        p = tmp_path / f"sales_{year}.zip"
+        p.write_bytes(zipped([d for d, _ in rows_], [q for _, q in rows_]))
+        return pd.Timestamp("2026-11-21"), p
+
+    files = {
+        2010: file(2010, "ŽALEC", "SV. TROJICA V SLOV. GORICAH", "NEKJE"),
+        2015: file(2015, "ŽALEC", "ANKARAN"),
+        2025: file(2025, "ŽALEC", "ANKARAN", "SVETA TROJICA V SLOVENSKIH GORICAH"),
+        2026: file(2026, "ŽALEC", "BLED"),
+    }
+    today, since, strange = gurs_etn._places(files)
+    assert set(today) == {"zalec", "ankaran", "bled", "sveta_trojica_v_slovenskih_goricah"}
+    assert since == {"ankaran": 2015} and strange == {"nekje"}
+    assert "sveta_trojica_v_slovenskih_goricah" in set(gurs_etn.singles(files[2010][1])["place"])
 
 
 def test_no_two_windows_differ_by_a_few_sales():
@@ -114,12 +153,15 @@ def test_no_two_windows_differ_by_a_few_sales():
         assert gurs_etn.apart(sales[:-3], months[11:-3]) == [m for m in got if m <= months[-4]]
 
 
-def overlapping(table):
-    """Pairs of written 12-month medians that share months, with the sales that the written counts show between them."""
+def overlapping(table, sold):
+    """Pairs of written 12-month medians that share months, with the sales between them."""
     t = {k: g.set_index(g["timestamp"].dt.to_period("M"))["value"] for k, g in table.groupby("series_id")}
     for key, medians in t.items():
-        if key.endswith("_12m"):
-            counts = t[key.rsplit(":", 1)[0] + (":flat_sales" if "flat" in key else ":house_sales")]
+        if key.endswith("_12m") and "price" in key:
+            _, place, what = key.split(":")
+            here = sold[sold["kind"] == (gurs_etn.FLAT if "flat" in what else gurs_etn.HOUSE)]
+            here = here if place == "SI" else here[here["place"] == place]
+            counts = here.groupby("month").size().reindex(pd.period_range("2023-01", "2026-12", freq="M"), fill_value=0)
             for a, b in ((a, b) for a in medians.index for b in medians.index if a < b and (b - a).n < 12):
                 yield key, a, b, counts[a + 1 : b].sum(), counts[a - 11 : b - 12].sum()
 
@@ -131,13 +173,15 @@ def test_counts_beside_medians_give_no_single_sale_away():
     got = gurs_etn.monthly(one_more, months, ["zalec"])
     here = got[got["series_id"] == "gurs_etn:zalec:flat_price_m2_12m"]
     assert [str(x)[:7] for x in here["timestamp"]] == ["2024-12"]
-    assert got[got["series_id"] == "gurs_etn:zalec:flat_sales"].set_index("timestamp")["value"]["2025-03-01"] == 1
+    counts = got[got["series_id"] == "gurs_etn:zalec:flat_sales_12m"]
+    assert counts["value"].to_list() == [5]  # that there was one in 2025 is not written
     # places of all sizes, both kinds: judged by what a reader sees
     many = [
         deals((i * size + size) % (size + 2), str(m), 1000.0 + 37 * i, f"p{size}", kind)
         for size in range(1, 12) for i, m in enumerate(months) for kind in (gurs_etn.FLAT, gurs_etn.HOUSE)
     ]  # fmt: skip
-    pairs = list(overlapping(gurs_etn.monthly(pd.concat(many), months, [f"p{s}" for s in range(1, 12)])))
+    many = pd.concat(many)
+    pairs = list(overlapping(gurs_etn.monthly(many, months, [f"p{s}" for s in range(1, 12)]), many))
     assert len(pairs) > 50 and all(came >= 5 and went >= 5 for *_, came, went in pairs)
 
 
@@ -214,6 +258,7 @@ def test_a_run_writes_one_table_and_no_single_deal(jgp_answers):
     assert "Izmišljena" not in json.dumps(metas, ensure_ascii=False)
     # nothing finer than the municipality in a key or beside it
     assert {k.split(":")[1] for k in df["series_id"]} == {"SI", "zalec"}
+    assert {m["database"] for m in metas if ":SI:" in m["series_id"]} == {"2026-01-03"}
     assert all(set(m) & {"address", "street", "settlement"} == set() and m.get("lat") is None for m in metas)
     n = {m["series_id"]: normalise.normalise("gurs_etn", m, semantics.rows()) for m in metas}
     one, si = n["gurs_etn:zalec:flat_price_m2_12m"], n["gurs_etn:SI:flat_sales"]

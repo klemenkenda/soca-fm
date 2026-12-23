@@ -6,19 +6,23 @@ sales    "Kupoprodajni posli za območje Slovenije po letih"  1-4 MB a year  a z
 
 GURS prepares the files through its download application JGP (``jgp.py``), by its own words weekly. A file
 is kept under its year and the date in its name, ``raw/gurs_etn/files/sales_<yyyy>_<yyyymmdd>.zip``. This year's
-and last year's are asked for once a month and fetched when their date is new; an older year is fetched once.
+and last year's are asked for once a week and fetched when their date is new; an older year is fetched once.
 
 **No single deal leaves the raw files.** A deal has an address and a price, which can point to a person. What
 is written is one table, ``monthly``, made anew from all files at every run, for every municipality and the country:
 
-    gurs_etn:<obcina>:flat_sales           used flats sold in the month
+    gurs_etn:SI:flat_sales                 used flats sold in the month; for the country only
+    gurs_etn:<obcina>:flat_sales_12m       used flats sold in the calendar year, in December; no row for 1 to 4
     gurs_etn:SI:flat_price_m2              median price per m2 of usable area, EUR; for the country only
     gurs_etn:<obcina>:flat_price_m2_12m    the same for the twelve months that end with this one
-    gurs_etn:<obcina>:house_sales          used houses sold in the month
+    gurs_etn:SI:house_sales                used houses sold in the month; for the country only
+    gurs_etn:<obcina>:house_sales_12m      used houses sold in the calendar year, in December; no row for 1 to 4
     gurs_etn:<obcina>:house_price_12m      median price of a house with its land, twelve months, EUR
 
 A median needs ``FEWEST`` sales, is rounded (``ROUND``), and is written only where no two of them give a single
-deal away (``apart``): a small municipality has one value a year, in December. Which deals count (``singles``): sold on the free market or at a voluntary auction,
+deal away (``apart``): a small municipality has one value a year, in December. A municipality's count is given for whole calendar years, and
+one below ``FEWEST`` is nowhere written: a missing year means 1 to 4 (from the year ``since`` in the series' metadata,
+as two municipalities are younger than the register). Which deals count (``singles``): sold on the free market or at a voluntary auction,
 not marked by GURS as another kind of deal or as having unsuitable data; the whole of one flat or one house, with
 nothing but parking spaces, garages, side rooms or land beside it, since a price for several things cannot be
 divided; not newly built; within ``BOUNDS``. The price is the one in the contract, with VAT where there is any. GURS gives
@@ -86,9 +90,18 @@ VARIABLES = {
     "flat_sales": ("Used flats sold", "sales", "sum"),
     "flat_price_m2": ("Price of used flats, median of the month", "EUR/m2", "median"),
     "flat_price_m2_12m": ("Price of used flats, median of the last 12 months", "EUR/m2", "median"),
+    "flat_sales_12m": ("Used flats sold in the last 12 months", "sales", "sum"),
     "house_sales": ("Used houses sold", "sales", "sum"),
+    "house_sales_12m": ("Used houses sold in the last 12 months", "sales", "sum"),
     "house_price_12m": ("Price of a used house, median of the last 12 months", "EUR", "median"),
 }
+YEARLY = ("flat_sales_12m", "house_sales_12m")  # what every municipality has, also without any row
+# names of older files -> today's; a name that is neither here nor in the newest files belongs to no municipality
+RENAMED = {
+    "sv_trojica_v_slov_goricah": "sveta_trojica_v_slovenskih_goricah",
+    "sveti_jurij_v_slov_goricah": "sveti_jurij_v_slovenskih_goricah",
+}
+YOUNGER = ("ankaran", "mirna")  # split off since the register began: nothing before the first file that names them
 _FILE = re.compile(r"^sales_(\d{4})_(\d{8})\.zip$")
 log = logging.getLogger(__name__)
 
@@ -102,9 +115,9 @@ SPEC = Connector(
         Product(
             "sales",
             mode="periodic",
-            every=dt.timedelta(days=30),
+            every=dt.timedelta(days=7),
             job="gurs_etn",
-            title="Property sales (GURS), monthly",
+            title="Property sales (GURS), weekly look",
             timeout=dt.timedelta(minutes=60),
             chunked=False,
         )
@@ -151,7 +164,7 @@ def singles(path: Path) -> pd.DataFrame:
     d = d.assign(
         price=price.where(~flat, (price / area).where(area >= SMALLEST)),
         month=pd.to_datetime(d["DATUM_SKLENITVE_POGODBE"], format="%d.%m.%Y", errors="coerce").dt.to_period("M"),
-        place=d["OBCINA"].map(slug),
+        place=d["OBCINA"].map(slug).replace(RENAMED),
     )
     low, high = (d["kind"].map({k: b[i] for k, b in BOUNDS.items()}) for i in (0, 1))
     d = d[d["price"].between(low, high) & d["month"].notna()]
@@ -191,13 +204,16 @@ def apart(sales: pd.Series, windows: Iterable[pd.Period]) -> list[pd.Period]:
     return out
 
 
-def monthly(deals: pd.DataFrame, months: pd.PeriodIndex, places: Iterable[str]) -> pd.DataFrame:
-    """``timestamp, series_id, value``. ``places``: the municipalities that get a zero where nothing was sold."""
+def monthly(
+    deals: pd.DataFrame, months: pd.PeriodIndex, places: Iterable[str], since: dict[str, int] | None = None
+) -> pd.DataFrame:
+    """``timestamp, series_id, value``. ``places``: the municipalities, which get a zero for a year in which nothing was
+    sold, from the year ``since`` on. A sale in another place counts for the country."""
     if months.empty:
         return pd.DataFrame(columns=["timestamp", "series_id", "value"])
     deals = deals[deals["month"].isin(months)]
-    both = pd.concat([deals, deals.assign(place=COUNTRY)])
     every = [*sorted(places), COUNTRY]
+    both = pd.concat([deals[deals["place"].isin(every)], deals.assign(place=COUNTRY)])
     out = []
 
     def add(variable: str, s: pd.Series) -> None:
@@ -213,13 +229,19 @@ def monthly(deals: pd.DataFrame, months: pd.PeriodIndex, places: Iterable[str]) 
     for kind, word in ((FLAT, "flat"), (HOUSE, "house")):
         d = both[both["kind"] == kind]
         sales = d.groupby(["place", "month"]).size().reindex(grid, fill_value=0)
-        add(f"{word}_sales", sales.astype(float))
+        add(f"{word}_sales", sales[sales.index.get_level_values("place") == COUNTRY].astype(float))
         if kind == FLAT:  # for the country only: beside a year of six sales, the median of five gives away the sixth
             add("flat_price_m2", median(d[d["place"] == COUNTRY].groupby(["place", "month"]), kind))
         # a deal counts in its own month and the eleven after it; a window needs all its months
         wide = pd.concat([d.assign(month=d["month"] + i) for i in range(WINDOW)])
         whole = [m for m in months if all(m - i in months for i in range(WINDOW))]
         name = "flat_price_m2_12m" if kind == FLAT else "house_price_12m"
+        for y in sorted({m.year for m in whole if m.month == 12}):
+            sold = sales[sales.index.get_level_values("month").year == y].groupby("place").sum()
+            sold = sold[[y >= (since or {}).get(p, y) for p in sold.index]]
+            sold = sold[(sold == 0) | (sold >= FEWEST)]
+            sold.index = pd.MultiIndex.from_product([sold.index, [pd.Period(f"{y}-12", "M")]], names=["place", "month"])
+            add(f"{word}_sales_12m", sold.astype(float))
         year = median(wide[wide["month"].isin(whole)].groupby(["place", "month"]), kind)
         keep = [
             (p, m) for p, s in year.groupby(level="place") for m in apart(sales[p], s.index.get_level_values("month"))
@@ -228,20 +250,24 @@ def monthly(deals: pd.DataFrame, months: pd.PeriodIndex, places: Iterable[str]) 
     return pd.concat(out, ignore_index=True).sort_values(["series_id", "timestamp"], ignore_index=True)
 
 
-def _meta(series: Iterable[str], names: dict[str, str]) -> list[SeriesMeta]:
+def _meta(series: Iterable[str], names: dict[str, str], since: dict[str, int], database: str) -> list[SeriesMeta]:
     out = []
     for sid in series:
         _, place, variable = sid.split(":")
         title, unit, statistic = VARIABLES[variable]
         region = {"region": COUNTRY} if place == COUNTRY else {"region": f"obcina:{place}", "region_name": names[place]}
-        window = {"window": f"{WINDOW} months"} if variable.endswith("_12m") else {}
+        window: dict[str, object] = {"window": f"{WINDOW} months"} if variable.endswith("_12m") else {}
+        if variable in YEARLY and place in since:
+            window["since"] = since[place]
+        if place == COUNTRY:
+            window["database"] = database
         out.append(
             SeriesMeta(
                 sid,
                 domain=DOMAIN,
                 variable=variable,
                 unit=unit,
-                period="1 month",
+                period="1 year" if variable in YEARLY else "1 month",
                 statistic=statistic,
                 time_label="local_day",
                 time_source="feed",
@@ -249,6 +275,18 @@ def _meta(series: Iterable[str], names: dict[str, str]) -> list[SeriesMeta]:
             )
         )
     return out
+
+
+def _places(files: dict[int, tuple[pd.Timestamp, Path]]) -> tuple[dict[str, str], dict[str, int], set[str]]:
+    """The municipalities of today, which are those of the two newest years, by the slug of their name; the first
+    year of the younger ones; the names of older files that are none of them."""
+    named: dict[int, dict[str, str]] = {}
+    for y, (_, p) in files.items():
+        with zipfile.ZipFile(p) as z:
+            named[y] = {slug(n): n for n in _table(z, "DELISTAVB", ["OBCINA"])["OBCINA"].dropna().unique()}
+    today = {k: n for y in sorted(files)[-2:] for k, n in named[y].items() if k not in RENAMED}
+    since = {k: min(y for y in named if k in named[y]) for k in YOUNGER if k in today}
+    return today, since, {k for found in named.values() for k in found} - today.keys() - RENAMED.keys()
 
 
 def build() -> list[str]:
@@ -259,14 +297,13 @@ def build() -> list[str]:
         log.warning("[%s] no month is complete with the files on disk (%s)", NAME, sorted(files))
         return []
     deals = pd.concat([singles(p) for _, p in files.values()]).drop_duplicates("deal", keep="last")
-    names: dict[str, str] = {}
-    for _, p in files.values():
-        with zipfile.ZipFile(p) as z:
-            for n in _table(z, "DELISTAVB", ["OBCINA"])["OBCINA"].dropna().unique():
-                names[slug(n)] = n
-    df = monthly(deals, months, names)
+    names, since, strange = _places(files)
+    if strange:
+        log.warning("[%s] in no municipality of today, counted for the country only: %s", NAME, sorted(strange))
+    df = monthly(deals, months, names, since)
     save_frame(df, NAME, "monthly")
-    write_series_meta(NAME, _meta(df["series_id"].unique(), names))
+    every = {*df["series_id"], *(f"{NAME}:{p}:{v}" for p in names for v in YEARLY)}
+    write_series_meta(NAME, _meta(sorted(every), names, since, f"{max(day for day, _ in files.values()):%Y-%m-%d}"))
     log.info("[%s] %d sales, %s to %s, %d municipalities", NAME, len(deals), months[0], months[-1], len(names))
     return ["monthly"]
 
