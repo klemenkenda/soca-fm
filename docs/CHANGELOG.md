@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Elektro Gorenjska without a notice is an empty list, not an error (code)
+
+- Since midnight Elektro Gorenjska answers `"data": null`, and the job `power_cuts` failed for it every quarter of an hour. Maribor and Primorska were read as before.
+- An empty list of any distributor counts only when the next answer is empty as well, as already at Elektro Celje, because it ends all announced cuts.
+- The rules for connectors say it now: read robots.txt and the terms before the first request.
+- To deploy: pull. No restart, no migration.
+
 ## 2026-12-24: The assistant at the alerts (D-203)
 
 - An operator who opens a line on /alerts about missing data, unusual values or the system can ask the assistant about the whole line: one question, one payment. Hazards have no button. A sentence says that the assistant gets no names of stations and no values, so it speaks of the rule and the source.
