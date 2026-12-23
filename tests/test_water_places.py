@@ -176,6 +176,19 @@ def test_places_and_days(placed):
     ).fetchone() == (0,)
 
 
+def test_the_answer_is_the_same_before_during_and_after_the_new_flags(placed):
+    db, _, _ = placed
+    w.run(db)
+    before = _areas(db, Access.system())
+    assert "not_exact" in str(before) and "below_detection" in str(before)
+    bacteria = "series_id IN (SELECT series_id FROM series JOIN quantity USING (quantity_id) WHERE code = 'water_ecoli')"
+    for step in (f"UPDATE obs SET flag = 7 WHERE flag = 9 AND {bacteria}", "UPDATE obs SET flag = 6 WHERE flag = 9"):
+        assert db.execute(step).rowcount > 0
+        assert _areas(db, Access.system()) == before
+    db.execute("UPDATE obs SET flag = 8 WHERE flag = 7")
+    assert _areas(db, Access.system()) == before
+
+
 def test_nothing_without_the_grant(placed):
     db, _, source = placed
     w.run(db)

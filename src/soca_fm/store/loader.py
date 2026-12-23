@@ -36,6 +36,7 @@ import dataclasses
 import datetime as dt
 import hashlib
 import io
+import itertools
 import json
 import logging
 import math
@@ -307,8 +308,11 @@ touched AS (
   RETURNING 1)
 SELECT coalesce(sum(added), 0)::bigint, coalesce(sum(written), 0)::bigint FROM n
 """
+# A 9 that got a name later (6, 7, 8: D-199) is left to ``set_flags``: a table of many years would name all its values
+# in one transaction, and the means of all series over all these years would be made again.
 _OVERWRITE = """UPDATE SET value = EXCLUDED.value, flag = EXCLUDED.flag
-     WHERE obs.value IS DISTINCT FROM EXCLUDED.value OR obs.flag <> EXCLUDED.flag"""
+     WHERE obs.value IS DISTINCT FROM EXCLUDED.value
+        OR (obs.flag <> EXCLUDED.flag AND NOT (obs.flag = 9 AND EXCLUDED.flag IN (6, 7, 8)))"""
 # The newest row with a value per series; the one before it becomes prev_*. Written only when it
 # is newer than what is there, or the same instant with another value. A newest value whose flag
 # hides it does not become the one before: that keeps the last one a reader may see.
@@ -920,6 +924,72 @@ def backfill(source: str, workers: int = 1, limit: int | None = None, min_free_g
     return out
 
 
+_FLAGS_DIFFER = """
+CREATE TEMP TABLE _flags ON COMMIT DROP AS
+SELECT n.series_id, n.ts, n.value, n.flag FROM _obs n JOIN obs o USING (series_id, ts)
+ WHERE o.flag <> n.flag AND o.value IS NOT DISTINCT FROM n.value
+"""
+# ON CONFLICT and not UPDATE ... FROM: into a compressed chunk it unpacks only the rows of these series
+_FLAGS_SET = """
+INSERT INTO obs AS o (series_id, ts, value, flag)
+SELECT * FROM unnest(%s::int[], %s::timestamptz[], %s::float8[], %s::smallint[])
+ON CONFLICT (series_id, ts) DO UPDATE SET flag = EXCLUDED.flag
+ WHERE o.flag <> EXCLUDED.flag AND o.value IS NOT DISTINCT FROM EXCLUDED.value
+"""
+_FLAGS_LATEST = """
+UPDATE series_latest l SET flag = n.flag, updated_at = now() FROM _obs n
+ WHERE (l.series_id, l.ts) = (n.series_id, n.ts) AND l.flag <> n.flag AND l.value IS NOT DISTINCT FROM n.value
+"""
+
+
+def set_flags(path: Path | str) -> dict[str, Any]:
+    """Give the values of a loaded table the flags that ``flags.py`` knows today; safe to repeat. A loaded file is
+    never loaded again, so a remark that gets a flag of its own reaches the old values only this way. No value
+    changes; where the store holds another value than the file, nothing is done.
+
+    Every instant is a transaction of its own: TimescaleDB notes the first and the last instant that a transaction
+    writes, and the means of all series between them are made again at night (``stale.py``)."""
+    rel = relative(path)
+    m = TABLE.match(rel)
+    if not m or rel in WORKING:
+        raise SystemExit(f"{rel} is not a table of the store")
+    source = rel.split("/")[1]
+    data = (data_dir() / rel).read_bytes()
+    sha = hashlib.sha256(data).hexdigest()
+    parsed = parse(data, source)
+    if parsed.forecast or parsed.table is None or is_lake(source):
+        raise SystemExit(f"{rel} holds no observations of the store")
+    t0 = time.monotonic()
+    with db.connect() as c:
+        with c.transaction():
+            if not c.execute(
+                "SELECT 1 FROM ingest_file WHERE path = %s AND sha256 = %s AND status = ANY(%s)", [rel, sha, list(_OK)]
+            ).fetchone():
+                raise SystemExit(f"{rel} is not loaded as it is now: the loader comes first")
+            ids = {
+                k: (int(i), str(b))
+                for k, i, b in c.execute(
+                    "SELECT key, series_id, backend FROM series WHERE key = ANY(%s)", [parsed.keys]
+                )
+            }
+            c.execute(_STAGE_OBS)
+            _copy(c, "_obs", _resolved(parsed, ids).select(["series_id", "ts", "value", "flag"]))
+            c.execute("ANALYZE _obs")
+            c.execute(_FLAGS_DIFFER)
+            rows = c.execute("SELECT ts, series_id, value, flag FROM _flags ORDER BY ts, series_id").fetchall()
+            latest = c.execute(_FLAGS_LATEST).rowcount
+        done = 0
+        for ts, group in itertools.groupby(rows, key=lambda r: r[0]):
+            part = list(group)
+            with c.transaction():
+                done += c.execute(
+                    _FLAGS_SET,
+                    [[r[1] for r in part], [ts] * len(part), [r[2] for r in part], [r[3] for r in part]],
+                ).rowcount
+    days = len({r[0] for r in rows})
+    return {"file": rel, "values": done, "instants": days, "latest": latest, "seconds": round(time.monotonic() - t0, 1)}
+
+
 def mark_backfilled(source: str, conn: Conn | None = None) -> None:
     """Write down that the history of a source has been loaded (``source.meta.loader.backfilled``,
     the time of the first complete backfill). Only then does ``reconcile`` look after the source."""
@@ -1085,6 +1155,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--workers", type=int, default=1, help="connections for one large table (at most 8)")
     p.add_argument("--limit", type=int, help="stop after this many files (to measure)")
     p.add_argument("--min-free-gb", type=float, default=MIN_FREE_GB, help="stop when the data disk has less free")
+    p = sub.add_parser("flags", help="give the values of a loaded table the flags that are known today")
+    p.add_argument("--file", required=True, action="append", help="as raw/drinking_water/samples.parquet")
     p = sub.add_parser("reconcile", help="files against the ledger, then exact counts")
     p.add_argument("--source", action="append")
     p = sub.add_parser("verify", help="compare random series with the files")
@@ -1104,6 +1176,10 @@ def main(argv: list[str] | None = None) -> int:
                 log.info("[%s] backfill: %s", source, res)
                 exact_counts(source)
                 print(json.dumps(res))
+            return 0
+        if a.cmd == "flags":
+            for file in a.file:
+                print(json.dumps(set_flags(file)))
             return 0
         if a.cmd == "reconcile":
             rec = reconcile(a.source)

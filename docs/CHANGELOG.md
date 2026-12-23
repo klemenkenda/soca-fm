@@ -19,6 +19,13 @@ Times are local (CET) unless marked UTC.
 - All eight jobs: a run that failed, or was stopped at its time limit, is tried again the next day and not before the hour at which it began. Until now that was soon after midnight, or within minutes after a stop. `eo_sites_recent` is stopped after 5 hours, not 12.
 - To deploy, after the first four: pull, then restart the supervisor. Nothing starts at once. No migration, no web build.
 
+## 2026-12-23: Flags for values below detection, "fewer than" and "more than", D-199 (code, the store's part)
+
+- To deploy, with any deployment: pull, `alembic upgrade head` (revision 0031), `jobs restart loader`, `jobs restart api`. The pages show the same with old and new flags, and values loaded from now on get the new ones.
+- Later, once the run of the old averages has ended: `python -m soca_fm.store.loader flags --file raw/drinking_water/samples.parquet`. Expected on the file of 23 December: 25,400 values, 2,073 instants, 1,659 newest values; a second run changes 0. Not beside the backup, the nightly check of the loader or `stale_means`. Until then the old values keep 9, also when a newer table of the monitoring is loaded.
+- To undo: back to the code before it and, before that code starts, `alembic downgrade 0030`: it sets the three flags back to 9 and takes them away. Not the code alone: the old answer on water areas would take a limit of detection for a measured value.
+- Nothing changes on the pages yet.
+
 ## 2026-12-23: Places that a register no longer has are ended, not deleted, D-194 (code)
 
 - The imports of the health register, of the fire and police stations and of the plants of OpenStreetMap set an end date in place of deleting, or of leaving a place as if it existed. For OpenStreetMap only after two files in a row. Such places are no longer listed, searched, drawn or counted; their page stays and says since when.
