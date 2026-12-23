@@ -505,6 +505,60 @@ def test_the_roads_of_the_country_come_as_lines_by_kind(client):
         assert road["kind"] in {"motorway", "main"} and road["geometry"]["type"].endswith("LineString")
 
 
+def test_the_grid_has_voltages_powers_and_names_the_ends_of_a_line_without_a_name(client, twin):
+    from psycopg.types.json import Jsonb
+
+    from soca_fm.api.access import Access
+    from soca_fm.store.queries import registry
+
+    def of(kv, **more):
+        return {"origin": "gurs_kgi:1", "register": {"source": "gurs_kgi", "voltage_kv": kv, **more}}
+
+    places = [
+        ("power_line", "Vod 110 kV", "LINESTRING(14 46, 14.1 46.1)", of(110, unnamed=True), "public"),
+        ("power_line", "Vod 220 kV", "LINESTRING(14 46, 14.2 46.1)", of(220, unnamed=True), "public"),
+        ("power_line", "Ena-Dva", "LINESTRING(14 46, 14.3 46.1)", of(400), "public"),
+        ("power_line", "Hidden line", "LINESTRING(14 46, 14.4 46.1)", of(400), "internal"),
+        ("substation", "Test RTP A", "POINT(14 46)", of(110), "public"),
+        ("substation", "Test RTP B", "POINT(14.1 46.1)", of(110), "public"),
+        ("substation", "Test RTP C", "POINT(14.2 46.1)", of(110), "public"),
+        ("power_plant", "Test HE", "POINT(14.1 46.2)", {"register": {"kind": "hydro", "power_mw": 21}}, "public"),
+        ("power_plant", "Test HE bare", "POINT(14.1 46.3)", {"register": {"kind": "hydro"}}, "public"),
+        ("small_power_plant", "Test small", "POINT(14.1 46.4)", {"register": {"kind": "solar", "power_mw": 1}}, "public"),
+    ]  # fmt: skip
+    with twin.connect() as conn:
+        conn.execute(
+            "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('power_line', 'a', 'a', 'line'), "
+            "('substation', 'b', 'b', 'point'), ('power_plant', 'c', 'c', 'point'), ('small_power_plant', 'd', 'd', 'point') "
+            "ON CONFLICT DO NOTHING"
+        )
+        ids = {
+            name: conn.execute(
+                "INSERT INTO entity (type, name, geom, attrs, access_class) VALUES (%s, %s, ST_GeomFromText(%s, 4326), %s, %s) RETURNING entity_id",
+                [kind, name, wkt, Jsonb(attrs), seen],
+            ).fetchone()[0]
+            for kind, name, wkt, attrs, seen in places
+        }
+        ties = [("Vod 110 kV", "A"), ("Vod 110 kV", "B"), ("Ena-Dva", "A"), ("Ena-Dva", "B")]
+        for line, end in ties + [("Vod 220 kV", x) for x in "ABC"]:
+            conn.execute(
+                "INSERT INTO relation (src_id, dst_id, type, source) VALUES (%s, %s, 'connects', 'test')",
+                [ids[line], ids[f"Test RTP {end}"]],
+            )
+        grid = registry.map_grid(conn, Access())
+        conn.rollback()
+    lines = {r["name"]: r for r in grid["lines"] if r["entity_id"] in ids.values()}
+    assert {n: (r["voltage_kv"], r["unnamed"], r["between"]) for n, r in lines.items()} == {
+        "Vod 110 kV": (110, True, ["Test RTP A", "Test RTP B"]),
+        "Vod 220 kV": (220, True, []),  # three stations on it: between which two is not known
+        "Ena-Dva": (400, False, []),  # its name says it
+    }
+    powers = {r["name"]: r["power_mw"] for r in grid["plants"] if r["entity_id"] in ids.values()}
+    assert powers == {"Test HE": 21, "Test HE bare": None}  # no small ones, and no power is not a zero
+    assert sum(r["entity_id"] in ids.values() for r in grid["substations"]) == 3
+    ok(client.get(f"{V1}/map/grid"), models.MapGrid)
+
+
 def test_exposure_answers_by_category_and_by_municipality(client):
     body = ok(client.get(f"{V1}/exposure"), models.Exposure)
     assert body["scenario"] == "Q100" and body["people_are"] == "estimate"

@@ -212,6 +212,7 @@ def _asks(widget, quantity):
         "indicator": [f"/indicators/{widget.get('code')}"],
         "lake": ["/lakes/cerknica/history"],
         "snow": [f"/series/days?key={SNOW}sneg_skupni&key={SNOW}sneg_novi&key={SNOW}t2m_klima"],
+        "burja": ["/burja/storms"],
         "river_bed": [
             "/series/days?"
             + "&".join(f"key={MURA}{g}:{q}:daily" for g in (1070, 1060) for q in ("water_level_cm", "discharge_m3s"))

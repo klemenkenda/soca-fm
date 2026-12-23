@@ -176,6 +176,7 @@ REQUIRED = {
     "type": "test_secret",
     "a": "hidden_run",
     "b": "hidden_run",
+    "start": "2020-01-03T02:00:00Z",  # of a storm of burja: public, and none begins then
 }
 # Arguments that point an endpoint at hidden things; each is tried on its own.
 PROBES = {

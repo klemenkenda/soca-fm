@@ -61,7 +61,13 @@ _NOW = """e.t_start <= %(now)s AND CASE
     OR (e.last_seen > %(seen)s AND (e.attrs @> '{"open": true}' OR (e.t_end IS NULL AND NOT e.attrs @> '{"open": false}')))
   WHEN e.type = ANY(%(brief)s) THEN e.t_end IS NULL AND e.t_start > %(brief_since)s
   ELSE false END"""
-_PHASE = {"now": _NOW, "coming": "e.t_start > %(now)s", "over": f"e.t_start <= %(now)s AND ({_NOW}) IS NOT TRUE"}
+# The same as a list of its own, made before anything is sorted. In one statement with the order and the limit, a caller
+# who may see little of it made the planner walk through all events by their start.
+_LIVE = f"""WITH live AS MATERIALIZED (
+  SELECT e.* FROM event e WHERE e.type = ANY(%(lasting)s) AND {_NOW}
+  UNION ALL
+  SELECT e.* FROM event e WHERE e.type = ANY(%(brief)s) AND e.t_start > %(brief_since)s AND {_NOW})"""
+_PHASE = {"coming": "e.t_start > %(now)s", "over": f"e.t_start <= %(now)s AND ({_NOW}) IS NOT TRUE"}
 
 
 def events(
@@ -121,7 +127,8 @@ def events(
         at = now or dt.datetime.now(dt.UTC)
         roots = "SELECT array_agg(code) FROM event_type WHERE coalesce(parent, code) = ANY(%s)"
         lasting, brief = (conn.execute(roots, [r]).fetchone()[0] or [] for r in (list(LASTING), ["intervention"]))  # type: ignore[index]
-        where.append(f"({_PHASE[phase]})")
+        if phase != "now":
+            where.append(f"({_PHASE[phase]})")
         params |= {
             "now": at,
             "seen": at - SEEN,
@@ -129,16 +136,14 @@ def events(
             "brief": brief,
             "brief_since": at - INTERVENTION_FOR,
         }
-        if phase == "now":  # by the index of types: millions of flashes and accidents are not looked through
-            params["types"] = [c for c in [*lasting, *brief] if types is None or c in types]
-            if types is None:
-                where.append("e.type = ANY(%(types)s)")
     if before is not None:
         where.append(f"(e.t_start, e.event_id) {'<' if down else '>'} (%(before_t)s, %(before_id)s)")
         params["before_t"], params["before_id"] = before
+    live = phase == "now"
     query = f"""
+        {_LIVE if live else ""}
         SELECT {_COLUMNS}{", ST_AsGeoJSON(e.geom, 6) AS geometry" if geometry else ""}
-        {_FROM}
+        {_FROM.replace("FROM event e", "FROM live e") if live else _FROM}
         WHERE {" AND ".join(where)}
         ORDER BY e.t_start {"DESC" if down else "ASC"}, e.event_id {"DESC" if down else "ASC"} LIMIT %(limit)s
     """

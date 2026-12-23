@@ -175,6 +175,13 @@ class RadiationWidget(Widget):
     view: Literal["rain", "whatif", "snow", "night", "front", "height"] = "rain"
 
 
+class BurjaWidget(Widget):
+    """The burja at Podnanos: one storm in the valley under Nanos, or one of the pictures that go with it."""
+
+    type: Literal["burja"]
+    view: Literal["scene", "force", "year"] = "scene"
+
+
 class SourceArrivalsWidget(Widget):
     """The sources of data in the order they came: a line of time to zoom and play, or the table that goes with it."""
 
@@ -210,6 +217,7 @@ AnyWidget = Annotated[
     | SnowWidget
     | RiverBedWidget
     | RadiationWidget
+    | BurjaWidget
     | SourceArrivalsWidget
     | TextWidget,
     Field(discriminator="type"),

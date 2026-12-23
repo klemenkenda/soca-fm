@@ -41,6 +41,7 @@ from .auth import (
     UserCreated,
     UserList,
 )
+from .burja import BurjaCourse, BurjaStorms
 from .chart import SeriesChart
 from .common import (
     Credit,
@@ -113,6 +114,7 @@ from .registry import (
     MapField,
     MapFieldItem,
     MapFieldList,
+    MapGrid,
     MapRoad,
     MapRoads,
     MapSites,
@@ -171,6 +173,8 @@ __all__ = [
     "Arrivals",
     "AuditEvent",
     "AuditPage",
+    "BurjaCourse",
+    "BurjaStorms",
     "Catalogue",
     "Citation",
     "Credit",
@@ -246,6 +250,7 @@ __all__ = [
     "MapField",
     "MapFieldItem",
     "MapFieldList",
+    "MapGrid",
     "MapRoad",
     "MapRoads",
     "MapSites",

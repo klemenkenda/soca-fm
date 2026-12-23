@@ -19,3 +19,20 @@
 .ties { margin-bottom: 16px; }
 .ties h3 { margin: 0 0 4px; font-size: 14px; font-weight: 650; }
 .ties h3::first-letter { text-transform: uppercase; }
+/* the electricity grid as a view of its own */
+.views { display: flex; gap: 6px; margin: 10px 0; }
+.views button { flex: 1; min-height: 34px; padding: 4px 10px; font: inherit; font-size: 13px; color: var(--fg); background: var(--chip); border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+.views button[aria-pressed='true'] { background: var(--panel-solid); border-color: var(--fg); font-weight: 650; }
+
+.gridAbout { margin-top: 12px; }
+.gridKey { list-style: none; margin: 0; padding: 0; font-size: 13.5px; }
+.gridKey li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+.gridKey li > svg { flex: none; width: 30px; }
+.gridSizes { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; margin: 10px 0; font-size: 12.5px; }
+.gridSizes span { display: grid; justify-items: center; gap: 4px; }
+.gridSizes i, .gridPlant { display: block; box-sizing: border-box; background: var(--panel-solid); border: 1.5px solid var(--dim); border-radius: 50%; }
+.gridPlant { width: 100%; height: 100%; }
+.gridPlant svg { display: block; width: 100%; height: 100%; }
+.gridSizes i[data-unknown='1'], .gridPlant[data-unknown='1'] { border-style: dashed; }
+.gridMark { cursor: pointer; }
+.gridMark[data-chosen] .gridPlant { border: 3px solid var(--fg); }

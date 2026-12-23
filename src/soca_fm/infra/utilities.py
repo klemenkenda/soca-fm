@@ -25,8 +25,8 @@ than ``Rule.near`` are one entity; it carries the code ``gurs_gji_obj:<EID>`` of
 which the next import finds it again. A plant or gas station another source already brought is
 not made twice (``Rule.adopt``): it keeps its name and gets the register's codes.
 
-``connects`` relations go from a line to the substations within ``END`` metres of it, ``attrs.confidence =
-'derived'``: the cadastre does not say what a line is connected to, its geometry does. The network is
+``connects`` relations go from a line to the substations within ``END`` metres of it (of a substation whose voltages are
+known, ``infra.plants``, only the lines of these), ``attrs.confidence = 'derived'``: the cadastre does not say what a line is connected to, its geometry does. The network is
 the transmission grid from open data, not an operator's model.
 
 Idempotent: a layer whose file is imported already is skipped; a second run over the same file
@@ -362,6 +362,7 @@ SELECT l.entity_id, s.entity_id, 'connects',
        '{"confidence": "derived", "completeness": "transmission only, from open data"}', %(source)s
   FROM entity l JOIN entity s ON s.type = 'substation' AND s.attrs ? 'register' AND s.geom && ST_Expand(l.geom, 0.01)
        AND ST_DWithin(l.geom::geography, s.geom::geography, %(end)s)
+       AND (NOT s.attrs->'register' ? 'voltage_kv' OR (s.attrs->'register'->'voltage_kv') @> (l.attrs->'register'->'voltage_kv'))
  WHERE l.type = 'power_line' AND l.attrs ? 'register'
 ON CONFLICT (src_id, dst_id, type) DO NOTHING
 """
@@ -461,7 +462,7 @@ def load(conn: Conn, path: Path, layer: str, again: bool = False) -> dict[str, A
     conn.execute(_XREF)
     if layer == "power":
         conn.execute("DELETE FROM relation WHERE source = %s", [RELATIONS])
-        out["connects"] = conn.execute(_CONNECT, {"source": RELATIONS, "end": END}).rowcount
+        out["connects"] = connect(conn)
         out["eles_lines"] = match_eles(conn)
     conn.execute(_NOTE, [register, path.name, n])
     conn.execute("DROP TABLE _obj, _new")
@@ -472,6 +473,11 @@ def _one(conn: Conn, query: str, params: Any = None) -> int:
     row = conn.execute(query, params).fetchone()
     assert row is not None
     return int(row[0])
+
+
+def connect(conn: Conn) -> int:
+    """Add the ties of lines to substations that are missing; those that are there stay. Returns how many."""
+    return conn.execute(_CONNECT, {"source": RELATIONS, "end": END}).rowcount
 
 
 def match_eles(conn: Conn) -> int:

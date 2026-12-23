@@ -1274,6 +1274,343 @@
         "title": "BuoyWidget",
         "type": "object"
       },
+      "BurjaCourse": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "direction": {
+            "description": "Degrees the wind comes from.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Direction",
+            "type": "array"
+          },
+          "first": {
+            "description": "The time of the first value of each list, some hours before the storm.",
+            "format": "date-time",
+            "title": "First",
+            "type": "string"
+          },
+          "gust": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Gust",
+            "type": "array"
+          },
+          "mean": {
+            "description": "The mean wind; None where there is no reading.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mean",
+            "type": "array"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "integer"
+          },
+          "storm": {
+            "$ref": "#/components/schemas/BurjaStorm"
+          },
+          "temperature": {
+            "description": "°C",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Temperature",
+            "type": "array"
+          }
+        },
+        "required": [
+          "storm",
+          "first",
+          "step_s",
+          "mean",
+          "gust",
+          "direction",
+          "temperature"
+        ],
+        "title": "BurjaCourse",
+        "type": "object"
+      },
+      "BurjaRule": {
+        "additionalProperties": false,
+        "description": "What we count as one storm; our own rule, not ARSO's.",
+        "properties": {
+          "from_deg": {
+            "title": "From Deg",
+            "type": "number"
+          },
+          "gust": {
+            "description": "The least gust that counts.",
+            "title": "Gust",
+            "type": "number"
+          },
+          "pause_h": {
+            "description": "A storm is over after so many hours without such a gust.",
+            "title": "Pause H",
+            "type": "number"
+          },
+          "readings": {
+            "description": "At least so many readings of ten minutes.",
+            "title": "Readings",
+            "type": "integer"
+          },
+          "to_deg": {
+            "description": "The wind comes from between these two directions.",
+            "title": "To Deg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "gust",
+          "from_deg",
+          "to_deg",
+          "readings",
+          "pause_h"
+        ],
+        "title": "BurjaRule",
+        "type": "object"
+      },
+      "BurjaStorm": {
+        "additionalProperties": false,
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "gust": {
+            "description": "The strongest.",
+            "title": "Gust",
+            "type": "number"
+          },
+          "gust_at": {
+            "format": "date-time",
+            "title": "Gust At",
+            "type": "string"
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "number"
+          },
+          "readings": {
+            "description": "How many readings of ten minutes had such a gust.",
+            "title": "Readings",
+            "type": "integer"
+          },
+          "start": {
+            "description": "The first reading that counts; names the storm in `/burja/storm`.",
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "hours",
+          "readings",
+          "gust",
+          "gust_at"
+        ],
+        "title": "BurjaStorm",
+        "type": "object"
+      },
+      "BurjaStorms": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The station; None when it is not in the store.",
+            "title": "Entity Id"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest reading: a storm after it is not counted yet.",
+            "title": "Last"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/BurjaRule"
+          },
+          "storms": {
+            "description": "The oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/BurjaStorm"
+            },
+            "title": "Storms",
+            "type": "array"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BurjaUsual"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "rule",
+          "entity_id",
+          "first",
+          "last",
+          "usual",
+          "storms"
+        ],
+        "title": "BurjaStorms",
+        "type": "object"
+      },
+      "BurjaUsual": {
+        "additionalProperties": false,
+        "description": "The strongest gust of each ten minutes, over all years: the middle, and where 8 of 10 lie.",
+        "properties": {
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "middle": {
+            "title": "Middle",
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "middle",
+          "high"
+        ],
+        "title": "BurjaUsual",
+        "type": "object"
+      },
+      "BurjaWidget": {
+        "additionalProperties": false,
+        "description": "The burja at Podnanos: one storm in the valley under Nanos, or one of the pictures that go with it.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "burja",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "scene",
+            "enum": [
+              "scene",
+              "force",
+              "year"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "BurjaWidget",
+        "type": "object"
+      },
       "Catalogue": {
         "additionalProperties": false,
         "properties": {
@@ -1911,6 +2248,7 @@
                     "alert_list": "#/components/schemas/AlertListWidget",
                     "bar": "#/components/schemas/BarWidget",
                     "buoy": "#/components/schemas/BuoyWidget",
+                    "burja": "#/components/schemas/BurjaWidget",
                     "exposure_buildings": "#/components/schemas/ExposureBuildingsWidget",
                     "exposure_map": "#/components/schemas/ExposureMapWidget",
                     "exposure_ranking": "#/components/schemas/ExposureRankingWidget",
@@ -1989,6 +2327,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/RadiationWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BurjaWidget"
                   },
                   {
                     "$ref": "#/components/schemas/SourceArrivalsWidget"
@@ -6096,6 +6437,151 @@
         "title": "GrantList",
         "type": "object"
       },
+      "GridLine": {
+        "additionalProperties": false,
+        "properties": {
+          "between": {
+            "description": "Of an unnamed line tied to exactly two substations: their names.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Between",
+            "type": "array"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "description": "GeoJSON, simplified.",
+            "title": "Geometry",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "unnamed": {
+            "description": "The register has no name for it; `name` is only its voltage.",
+            "title": "Unnamed",
+            "type": "boolean"
+          },
+          "voltage_kv": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voltage Kv"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "unnamed",
+          "between",
+          "geometry"
+        ],
+        "title": "GridLine",
+        "type": "object"
+      },
+      "GridPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat"
+        ],
+        "title": "GridPlace",
+        "type": "object"
+      },
+      "GridPlant": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "plant_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plant Kind"
+          },
+          "power_mw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty where no source we hold has it.",
+            "title": "Power Mw"
+          },
+          "power_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose number `power_mw` is.",
+            "title": "Power Source"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat"
+        ],
+        "title": "GridPlant",
+        "type": "object"
+      },
       "Group": {
         "additionalProperties": false,
         "properties": {
@@ -8246,6 +8732,48 @@
           "items"
         ],
         "title": "MapFieldList",
+        "type": "object"
+      },
+      "MapGrid": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/GridLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "plants": {
+            "description": "The large ones only.",
+            "items": {
+              "$ref": "#/components/schemas/GridPlant"
+            },
+            "title": "Plants",
+            "type": "array"
+          },
+          "substations": {
+            "items": {
+              "$ref": "#/components/schemas/GridPlace"
+            },
+            "title": "Substations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "substations",
+          "plants",
+          "attribution"
+        ],
+        "title": "MapGrid",
         "type": "object"
       },
       "MapGroup": {
@@ -18876,6 +19404,124 @@
         ]
       }
     },
+    "/api/v1/burja/storm": {
+      "get": {
+        "description": "Wind, gusts, direction and temperature every ten minutes, with some hours before and after.",
+        "operationId": "storm_api_v1_burja_storm_get",
+        "parameters": [
+          {
+            "description": "The `start` of a storm in `/burja/storms`.",
+            "in": "query",
+            "name": "start",
+            "required": true,
+            "schema": {
+              "description": "The `start` of a storm in `/burja/storms`.",
+              "format": "date-time",
+              "title": "Start",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BurjaCourse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The course of one storm",
+        "tags": [
+          "burja"
+        ]
+      }
+    },
+    "/api/v1/burja/storms": {
+      "get": {
+        "description": "Counted by our own rule, which the answer carries: with another rule there are more or fewer.",
+        "operationId": "storms_api_v1_burja_storms_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BurjaStorms"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Every storm of burja at Podnanos",
+        "tags": [
+          "burja"
+        ]
+      }
+    },
     "/api/v1/cap/{alert_id}": {
       "get": {
         "description": "The alert as a Common Alerting Protocol 1.2 message, in Slovenian and English: hazard alerts\nof level warning and above. `status` is `Test` until the project's alerts are approved for people\noutside the team.",
@@ -22637,6 +23283,58 @@
           }
         },
         "summary": "A quantity on a grid of the country",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/api/v1/map/grid": {
+      "get": {
+        "description": "The lines of 110, 220 and 400 kV simplified to about 50 m, the substations and the large power\nplants with their power. From open data; it is no operator's model and says nothing about switching.",
+        "operationId": "map_grid_api_v1_map_grid_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapGrid"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The transmission grid, for a map of its own",
         "tags": [
           "map"
         ]

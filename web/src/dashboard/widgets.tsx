@@ -41,6 +41,7 @@ import { placeName } from '../placeName';
 /** Drawings that only one dashboard has: loaded by who opens it. */
 const Buoy = lazy(() => import('./buoy/Buoy'));
 const Lake = lazy(() => import('./lake/Lake'));
+const Burja = lazy(() => import('./burja/Burja'));
 const Radiation = lazy(() => import('./radiation/Radiation'));
 const Snow = lazy(() => import('./snow/Snow'));
 const RiverBed = lazy(() => import('./bed/Bed'));
@@ -107,6 +108,16 @@ export function Widget({ widget: w, filters, numbers }: {
         <Frame widget={w} title={t(`lake.view.${view}`)}>
           <Suspense fallback={<Loading />}>
             <Lake view={view} />
+          </Suspense>
+        </Frame>
+      );
+    }
+    case 'burja': {
+      const view = w.view ?? 'scene';
+      return (
+        <Frame widget={w} title={t(`burja.view.${view}`)}>
+          <Suspense fallback={<Loading />}>
+            <Burja view={view} />
           </Suspense>
         </Frame>
       );
