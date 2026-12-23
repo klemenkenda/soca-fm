@@ -1,31 +1,40 @@
-"""Fraunhofer ISE energy-charts.info API — Slovenia, no token.
+"""Fraunhofer ISE energy-charts.info API — Slovenia, and the day-ahead price of three neighbours; no token.
 
 Endpoints (https://api.energy-charts.info):
   public_power?country=si   hourly generation per type + Load + Residual load (2015→)
   price?bzn=SI              day-ahead price EUR/MWh (hourly ≤2025-09, 15-min after)
   cbpf?country=si           cross-border physical flows AT/HR/HU/IT + sum (GW)
+  price?bzn=AT|HU|IT-North  the same price of the neighbours, from September 2025 (D-179)
 
 ``start``/``end`` are local dates; returned timestamps are UTC unix seconds.
-Price license: CC BY 4.0 (Bundesnetzagentur | SMARD.de); others: check site terms.
+Price license: CC BY 4.0 (Bundesnetzagentur | SMARD.de) for the zones the API names, SI, AT, HU and
+IT-North among them. Every other zone, HR too, is "for private and internal use only", also in derived
+form: never add one. Each answer states its licence, and a price under another one is not stored.
+
+The API allows 2 requests a minute per endpoint, so each endpoint has a pace of its own here.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import json
 import logging
 
 import pandas as pd
+import requests
 
+from . import http, updates
 from .chunks import Chunk, plan_days, run_chunks
-from .common import RateLimiter, get_session, parse_date, write_series_meta
-from .contract import Alias, Connector, Download, Opt, Options, Product
+from .common import RateLimiter, get_session, parse_date, source_dir, write_series_meta
+from .contract import Alias, Connector, Opt, Options, Product
 from .meta import SeriesMeta
 from .textutil import slug
 
 NAME = "energy_charts"
 DOMAIN = "energy"
 DESCRIPTION = (
-    "Slovenian electricity load, generation per type, day-ahead price, cross-border flows (energy-charts.info)"
+    "Slovenian electricity load, generation per type, cross-border flows, day-ahead price also of AT, HU and IT-North "
+    "(energy-charts.info)"
 )
 AUTH = None
 PROVENANCE = dict(
@@ -36,8 +45,8 @@ PROVENANCE = dict(
     licence="CC BY 4.0 unless stated otherwise for a series",
     licence_short="CC BY 4.0",
     licence_url="https://api.energy-charts.info/",
-    attribution="Energy-Charts.info, Fraunhofer ISE (CC BY 4.0)",
-    checked="2026-12-19",
+    attribution="Energy-Charts.info, Fraunhofer ISE (CC BY 4.0); prices: Bundesnetzagentur | SMARD.de (CC BY 4.0)",
+    checked="2026-12-23",
 )
 
 BASE = "https://api.energy-charts.info"
@@ -45,7 +54,13 @@ ENDPOINTS = {
     "public_power": ("public_power", {"country": "si"}, "MW"),
     "price": ("price", {"bzn": "SI"}, "EUR/MWh"),
     "cbpf": ("cbpf", {"country": "si"}, "GW"),
+    "price_at": ("price", {"bzn": "AT"}, "EUR/MWh"),
+    "price_hu": ("price", {"bzn": "HU"}, "EUR/MWh"),
+    "price_it_north": ("price", {"bzn": "IT-North"}, "EUR/MWh"),
 }
+REGIONS = {"price_at": "AT", "price_hu": "HU", "price_it_north": "IT_NORD"}  # whose series it is; else SI
+NEIGHBOURS_FROM = dt.date(2025, 9, 1)  # all that is needed of them (D-179)
+PACE = 31.0  # seconds between two requests to one endpoint: 2 a minute are allowed
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
@@ -54,24 +69,33 @@ SPEC = Connector(
     title=DESCRIPTION,
     auth=AUTH,
     provenance=PROVENANCE,
-    products=[Product("archive", mode="backfill")],
+    products=[
+        Product(
+            "archive",
+            mode="periodic",
+            every=dt.timedelta(days=1),
+            job="energy_charts",
+            title="Energy-Charts: load, generation, flows and day-ahead prices up to yesterday",
+            timeout=dt.timedelta(minutes=90),  # the first run has about 50 requests at 2 a minute
+            late=dt.timedelta(days=3),
+        )
+    ],
     options=[Opt("--chunk-days", type=int, default=31, help="days per request")],
     aliases=[Alias("--kinds", to="only")],
-    # the commands of the scheduler's download queue
-    downloads=[
-        Download("", queue="noauth:stats_energy"),
-    ],
+    # no command in a download queue: beside the daily job it would double the requests
 )
 START = dt.date(2015, 1, 1)
 REFRESH_OPEN = dt.timedelta(hours=20)  # the running chunk is asked again once a day
+LEAVE_ALONE = dt.timedelta(hours=20)  # after no answer or a refusal: one try a day, however often the job starts
 
 
 def parse(kind: str, js: dict) -> pd.DataFrame:
     ts = pd.to_datetime(js.get("unix_seconds", []), unit="s", utc=True)
     frames = []
-    if kind == "price":
+    if kind.startswith("price"):
+        zone = kind.removeprefix("price").strip("_") or "si"
         frames.append(
-            pd.DataFrame({"series_id": "ec:si:price_day_ahead", "timestamp": ts, "value": js.get("price", [])})
+            pd.DataFrame({"series_id": f"ec:{zone}:price_day_ahead", "timestamp": ts, "value": js.get("price", [])})
         )
     else:
         key = "production_types" if kind == "public_power" else "countries"
@@ -91,7 +115,7 @@ def plan(product: str, opts: Options) -> list[Chunk]:
         if kind not in ENDPOINTS:
             raise SystemExit(f"energy_charts: unknown kind {kind!r} (known: {', '.join(ENDPOINTS)})")
         for c in plan_days(
-            start,
+            max(start, NEIGHBOURS_FROM) if kind in REGIONS else start,
             end,
             days,
             today=opts.today,
@@ -117,21 +141,72 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     return out
 
 
+def _told_to_wait(r: requests.Response) -> float | None:
+    """Seconds to wait after a 429, as the API says; a minute when it does not."""
+    if r.status_code != 429:
+        return None
+    after = r.headers.get("Retry-After", "")
+    return max(float(after), 1.0) if after.isdigit() else 60.0
+
+
+def _no_answer_file():
+    return source_dir(NAME) / "_asked" / "no_answer.json"
+
+
+def _left_alone() -> str:
+    """Why the API is not to be asked now; empty when it may be."""
+    try:
+        last = json.loads(_no_answer_file().read_text("utf-8"))
+        at = dt.datetime.fromisoformat(last["at"])
+    except (OSError, ValueError, KeyError):
+        return ""
+    if dt.datetime.now(dt.UTC) - at >= LEAVE_ALONE:
+        return ""
+    return f"{last['why']} at {at:%Y-%m-%d %H:%M} UTC, one try a day"
+
+
+def _note_no_answer(why: str) -> None:
+    updates._save_state(_no_answer_file(), {"at": dt.datetime.now(dt.UTC).isoformat(), "why": why})
+
+
 def run(product: str, opts: Options) -> list[str]:
-    sess, lim = get_session(), RateLimiter(1.0)
+    sess = get_session(retries=0)  # the quick retries of a session would not keep the pace
+    lims = {path: RateLimiter(PACE) for path, _, _ in ENDPOINTS.values()}
     meta: dict[str, SeriesMeta] = {}
+    silent = "" if opts.force else _left_alone()  # why the API is not asked (again)
 
     def fetch_one(c: Chunk):
+        nonlocal silent
+        if silent:
+            raise http.FetchError(f"not asked: {silent}")
         path, params, _ = ENDPOINTS[c.item]
-        with lim:
-            r = sess.get(
-                f"{BASE}/{path}", params={**params, "start": c.start.isoformat(), "end": c.end.isoformat()}, timeout=120
+        try:
+            r = http.fetch(
+                sess,
+                f"{BASE}/{path}",
+                params={**params, "start": c.start.isoformat(), "end": c.end.isoformat()},
+                limiter=lims[path],
+                quota_wait=_told_to_wait,
+                max_quota_waits=5,
+                attempts=1,
             )
+        except http.FetchError as e:
+            silent = str(e)
+            _note_no_answer(silent)
+            raise
+        if r.status_code in (403, 429):
+            silent = f"HTTP {r.status_code}"
+            _note_no_answer(silent)
         if r.status_code == 404:
             log.warning("%s %s: 404 (no data)", c.item, c.start)
             return None
         r.raise_for_status()
-        return parse(c.item, r.json())
+        js = r.json()
+        if path == "price" and "CC BY 4.0" not in str(js.get("license_info")):
+            raise ValueError(
+                f"the price is not under CC BY 4.0 any more, not stored: {str(js.get('license_info'))[:200]}"
+            )
+        return parse(c.item, js)
 
     def after(c: Chunk, df):
         unit = ENDPOINTS[c.item][2]
@@ -142,7 +217,7 @@ def run(product: str, opts: Options) -> list[str]:
                 unit=unit,
                 variable=sid.split(":")[-1],
                 time_source="feed",
-                extra={"region": "SI", "covariate_type": "target_or_past"},
+                extra={"region": REGIONS.get(c.item, "SI"), "covariate_type": "target_or_past"},
             )
 
     try:
