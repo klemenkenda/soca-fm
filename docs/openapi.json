@@ -850,6 +850,176 @@
         "title": "AlertPage",
         "type": "object"
       },
+      "Arrival": {
+        "additionalProperties": false,
+        "properties": {
+          "access_class": {
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "added_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the first data of the source were in the system.",
+            "title": "Added At"
+          },
+          "brings": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it brings, in half a sentence.",
+            "title": "Brings"
+          },
+          "dashboards": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UsedDashboard"
+            },
+            "title": "Dashboards",
+            "type": "array"
+          },
+          "domain": {
+            "examples": [
+              "hydro"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a file of it was last fetched, where the loader keeps that.",
+            "title": "Fetched At"
+          },
+          "first_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earliest value or event.",
+            "title": "First Ts"
+          },
+          "forecasts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UsedForecast"
+            },
+            "title": "Forecasts",
+            "type": "array"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest value or event; it may lie ahead.",
+            "title": "Last Ts"
+          },
+          "n_events": {
+            "default": 0,
+            "title": "N Events",
+            "type": "integer"
+          },
+          "n_records": {
+            "default": 0,
+            "description": "Records of a register: buildings, roads, health care providers.",
+            "title": "N Records",
+            "type": "integer"
+          },
+          "n_series": {
+            "description": "Series the caller may see, road sections included.",
+            "title": "N Series",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The identifier of the source.",
+            "examples": [
+              "arso_live"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "title": {
+            "description": "Its name in plain words.",
+            "examples": [
+              "ARSO, live measurements"
+            ],
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "domain",
+          "access_class",
+          "n_series"
+        ],
+        "title": "Arrival",
+        "type": "object"
+      },
+      "Arrivals": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Arrival"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Arrivals",
+        "type": "object"
+      },
       "AuditEvent": {
         "additionalProperties": false,
         "properties": {
@@ -1754,6 +1924,7 @@
                     "ranking": "#/components/schemas/RankingWidget",
                     "river_bed": "#/components/schemas/RiverBedWidget",
                     "snow": "#/components/schemas/SnowWidget",
+                    "source_arrivals": "#/components/schemas/SourceArrivalsWidget",
                     "stat": "#/components/schemas/StatWidget",
                     "table": "#/components/schemas/TableWidget",
                     "text": "#/components/schemas/TextWidget",
@@ -1818,6 +1989,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/RadiationWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SourceArrivalsWidget"
                   },
                   {
                     "$ref": "#/components/schemas/TextWidget"
@@ -13579,6 +13753,56 @@
         "title": "Source",
         "type": "object"
       },
+      "SourceArrivalsWidget": {
+        "additionalProperties": false,
+        "description": "The sources of data in the order they came: a line of time to zoom and play, or the table that goes with it.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "source_arrivals",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "timeline",
+            "enum": [
+              "timeline",
+              "table"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "SourceArrivalsWidget",
+        "type": "object"
+      },
       "SourceDetail": {
         "additionalProperties": false,
         "properties": {
@@ -14808,6 +15032,61 @@
           "start"
         ],
         "title": "TrafficJam",
+        "type": "object"
+      },
+      "UsedDashboard": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "examples": [
+              "rivers"
+            ],
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title"
+        ],
+        "title": "UsedDashboard",
+        "type": "object"
+      },
+      "UsedForecast": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "description": "A group of `/forecasts`.",
+            "examples": [
+              "rivers"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "role": {
+            "description": "`target`: series of this source are forecast. `input`: the forecast reads it.",
+            "enum": [
+              "target",
+              "input"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group",
+          "title",
+          "role"
+        ],
+        "title": "UsedForecast",
         "type": "object"
       },
       "User": {
@@ -16188,6 +16467,82 @@
         "summary": "Say that somebody has seen an alert",
         "tags": [
           "alerts"
+        ]
+      }
+    },
+    "/api/v1/arrivals": {
+      "get": {
+        "description": "The sources the caller may see, the newest first, each with the moment its first data were in the\nsystem (the time of the oldest file kept of it), what it brings in plain words, how much there is of it, and what\nis made with it: the forecasts of its series, those that read it, and the dashboards that show it. Of these too\nonly what the caller may see. A source whose first data have not been found yet comes last, without a time.",
+        "operationId": "arrivals_api_v1_arrivals_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Arrivals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "When each source came, and what it is used for",
+        "tags": [
+          "sources"
         ]
       }
     },

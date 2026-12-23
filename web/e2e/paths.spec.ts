@@ -651,7 +651,54 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await expect(card.getByRole('heading')).toHaveText('2015–2024');
   });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura'])
+test('the sources on the line of time and in the table are one choice', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers(ANALYST)), 'new-sources'));
+  await page.goto('/dashboards/new-sources');
+  const line = page.locator('section[data-type="source_arrivals"]').first();
+  const table = page.locator('section[data-type="source_arrivals"]').last();
+  const count = line.getByTestId('count');
+  await expect(count).toHaveText('40');
+  const mark = (n: number) => line.getByRole('button', { name: new RegExp(`^Source ${n},`) });
+
+  // a mark chooses its row, a row its mark
+  await table.scrollIntoViewIfNeeded(); // it is made only when seen
+  await expect(table.locator('tbody tr')).toHaveCount(12);
+  await mark(3).click();
+  await expect(line.getByRole('heading', { name: 'Source 3', exact: true })).toBeVisible();
+  await expect(table.locator('tr[aria-current]')).toContainText('Source 3');
+  await table.locator('tbody tr').nth(1).getByRole('button').click();
+  await expect(mark(39)).toHaveAttribute('aria-pressed', 'true');
+
+  // the keyboard goes from one to the next, zooms and comes back
+  await line.getByRole('group', { name: /^Line of time/ }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(mark(38)).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('+');
+  await expect(mark(3)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(mark(3)).toBeVisible();
+
+  // a row outside the part shown brings the line to it
+  await line.getByRole('button', { name: 'Day', exact: true }).click();
+  await expect(mark(0)).toHaveCount(0);
+  await table.getByRole('button', { name: 'Show all 40' }).click();
+  await table.locator('tbody tr').last().getByRole('button').click();
+  await expect(mark(0)).toHaveAttribute('aria-pressed', 'true');
+
+  // the filters are for both
+  await line.getByRole('button', { name: 'behind a forecast' }).click();
+  await expect(count).toHaveText('10');
+  await expect(table.locator('tbody tr')).toHaveCount(10);
+  await line.getByRole('button', { name: 'Show all', exact: true }).click();
+
+  // Play begins with none and ends with all
+  await line.getByRole('button', { name: 'Play' }).click();
+  await expect.poll(async () => Number(await count.textContent())).toBeLessThan(20);
+  await line.getByRole('button', { name: 'Stop' }).click();
+  await expect(count).toHaveText('40');
+});
+
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'new-sources'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
@@ -683,7 +730,8 @@ for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'ener
       expect(Math.max(...over.flat()), `${await widget.getAttribute('data-type')} overflows`).toBeLessThanOrEqual(1);
     }
     await expect(widgets.locator('[data-credits]')).toHaveCount(0);
-    await expect(page.locator('main [data-credits]')).toHaveCount(1);
+    // a page about the sources names the publisher in every row instead
+    await expect(page.locator('main [data-credits]')).toHaveCount(slug === 'new-sources' ? 0 : 1);
     await expect(page.getByText(/as CSV/)).toHaveCount(0);
     if (process.env.SHOT) await page.screenshot({ path: `test-results/${slug}.png`, fullPage: true });
     const calls = api.made.map((r) => r.url().replace(/^.*\/api\/v1/, ''));

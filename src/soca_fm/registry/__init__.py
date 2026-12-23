@@ -27,7 +27,7 @@ import psycopg
 from soca_fm import semantics
 from soca_fm.store import db
 
-from . import entities, quantities, sections, series, sources
+from . import added, entities, quantities, sections, series, sources
 from .normalise import NormalRecord
 
 log = logging.getLogger(__name__)
@@ -131,6 +131,7 @@ def sync(
     if not (changed or only or force or dry_run):
         with _transaction(conn, False) as c:  # a file without series may be new: its date is in the credit
             sources.sync(c, modules, raw)
+            added.sync(c, raw)
         return {
             "dry_run": False,
             "unchanged": True,
@@ -144,6 +145,7 @@ def sync(
     out: dict[str, Any] = {"dry_run": dry_run, "series": {}}
     with _transaction(conn, dry_run) as c:
         out["sources"] = sources.sync(c, modules, raw)
+        out["added"] = added.sync(c, raw)
         out["quantities"] = quantities.sync(c)
         out["entity_types"] = entities.sync_types(c)
         out["entities"] = entities.apply(c, groups)

@@ -960,6 +960,29 @@ function buoy(table: Record<string, Answer>) {
   };
 }
 
+/** Made up: 40 sources within five days, 30 of them within an hour, the last ones just now. */
+function arrivals(table: Record<string, Answer>) {
+  const now = Date.now();
+  const items = Array.from({ length: 40 }, (_, i) => ({
+    name: `source_${i}`,
+    title: `Source ${i}`,
+    brings: 'numbers made up for this test',
+    domain: ['hydro', 'energy', 'static', 'nwp'][i % 4],
+    publisher: 'Nobody',
+    access_class: 'public',
+    added_at: new Date(i < 30 ? now - 5 * 86_400_000 + i * 90_000 : now - (40 - i) * 7_200_000).toISOString(),
+    fetched_at: null,
+    n_series: i,
+    n_events: 0,
+    n_records: 0,
+    first_ts: '2020-01-01T00:00:00Z',
+    last_ts: new Date(now - 60_000).toISOString(),
+    forecasts: i % 4 === 3 ? [{ group: 'rivers', title: 'Rivers', role: 'input' }] : [],
+    dashboards: i % 4 === 0 ? [{ slug: 'rivers', title: 'Rivers' }] : [],
+  }));
+  table['GET /api/v1/arrivals'] = { body: { items: items.reverse() } };
+}
+
 export function fromFile(table: Record<string, Answer>, slug: string): Record<string, Answer> {
   const file = JSON.parse(readFileSync(new URL(`../dashboards/${slug}.json`, import.meta.url), 'utf8')) as {
     title_en: string;
@@ -970,6 +993,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'lake-cerknica') lake(table);
   if (slug === 'kredarica') snow(table);
   if (slug === 'mura') mura(table);
+  if (slug === 'new-sources') arrivals(table);
   if (slug === 'radioactivity') radiation(table);
   for (const widget of Object.values(file.spec.widgets)) {
     if (widget.code) table[`GET /api/v1/indicators/${widget.code}`] = { body: indicator(widget.code) };

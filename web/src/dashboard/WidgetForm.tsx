@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuantities, useSeries, useSeriesList, type DashboardWidget } from '../api/queries';
 import { plainCode, seriesLabel } from '../format';
 import css from './dashboard.module.css';
-import { BED_VIEWS, BUOY_VIEWS, LAKE_VIEWS, RADIATION_VIEWS, SNOW_VIEWS, INDICATORS, PERIODS, type Of, type Period } from './spec';
+import { ARRIVALS_VIEWS, BED_VIEWS, BUOY_VIEWS, LAKE_VIEWS, RADIATION_VIEWS, SNOW_VIEWS, INDICATORS, PERIODS, type Of, type Period } from './spec';
 
 interface Props<W extends DashboardWidget> {
   widget: W;
@@ -300,6 +300,15 @@ function Fields({ widget: w, onChange, hasFilter }: Props<DashboardWidget> & { h
           label={t('dashboardEditor.view')}
           value={w.view ?? 'scene'}
           options={BED_VIEWS.map((v) => [v, t(`bed.view.${v}`)])}
+          onChange={(view) => onChange({ ...w, view })}
+        />
+      );
+    case 'source_arrivals':
+      return (
+        <Select
+          label={t('dashboardEditor.view')}
+          value={w.view ?? 'timeline'}
+          options={ARRIVALS_VIEWS.map((v) => [v, t(`arrivals.view.${v}`)])}
           onChange={(view) => onChange({ ...w, view })}
         />
       );

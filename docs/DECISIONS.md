@@ -2488,3 +2488,17 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **Without access to the source nothing is asked for**, so no number or gap can tell of it.
 
 **Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.
+
+## D-174: A source is added when its first file was in the system (2026-12-23)
+
+**Context.** The user asked for a dashboard of the recently added sources, with the time each was added. Nothing recorded it: the ledger's load times are mostly those of the move to the present store on 20 December.
+
+**Decision.**
+
+- **Added = the time of the oldest file kept of the source**, for all of them alike, and the page says so. The registry sync writes it once into `source.meta.added`; no request reads the disk, and a new source gets it by itself. A time before the project began is not believed.
+- **Forecasts** are read from the newest run of each model: its targets, and the inputs it names. Series used only to train a model are not counted.
+- **Dashboards** are found by asking what their widgets ask for, among values of the last 30 days, not from a list kept by hand.
+- **Nobody learns of what they may not see**: the sources, the forecasts and the dashboards are filtered by the access of the reader, the counts too.
+- **Nothing is fixed to the first five days.** The units of the axis, the steps of the zoom, what counts as new (24 hours, later 7 or 30 days) and the busiest day, week or month follow the length of the story. Marks that find no place are joined into one with their number.
+
+**Consequences.** The plain name and the half sentence of a source stand in `registry/plain.csv`; a source without a line there shows its title from the registry.

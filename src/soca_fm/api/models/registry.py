@@ -44,6 +44,43 @@ class Source(Model):
     last_ts: dt.datetime | None = Field(None, description="The latest value of those series.")
 
 
+class UsedForecast(Model):
+    group: str = Field(description="A group of `/forecasts`.", examples=["rivers"])
+    title: str
+    role: Literal["target", "input"] = Field(
+        description="`target`: series of this source are forecast. `input`: the forecast reads it."
+    )
+
+
+class UsedDashboard(Model):
+    slug: str = Field(examples=["rivers"])
+    title: str
+
+
+class Arrival(Model):
+    name: str = Field(description="The identifier of the source.", examples=["arso_live"])
+    title: str = Field(description="Its name in plain words.", examples=["ARSO, live measurements"])
+    brings: str | None = Field(None, description="What it brings, in half a sentence.")
+    domain: str = Field(examples=["hydro"])
+    publisher: str | None = None
+    access_class: AccessClass
+    added_at: dt.datetime | None = Field(None, description="When the first data of the source were in the system.")
+    fetched_at: dt.datetime | None = Field(
+        None, description="When a file of it was last fetched, where the loader keeps that."
+    )
+    n_series: int = Field(description="Series the caller may see, road sections included.")
+    n_events: int = 0
+    n_records: int = Field(0, description="Records of a register: buildings, roads, health care providers.")
+    first_ts: dt.datetime | None = Field(None, description="The earliest value or event.")
+    last_ts: dt.datetime | None = Field(None, description="The latest value or event; it may lie ahead.")
+    forecasts: list[UsedForecast] = []
+    dashboards: list[UsedDashboard] = []
+
+
+class Arrivals(Model):
+    items: list[Arrival]
+
+
 class Totals(Model):
     sources: int = Field(description="Sources in the registry, of every class.", examples=[43])
     series: int = Field(description="Series in the registry, of every class.", examples=[83000])

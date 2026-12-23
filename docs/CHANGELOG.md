@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A dashboard of the sources in the order they came, D-174 (code)
+
+- "New sources of data": a line of time with one mark per source, at the moment its first data were in the system, and below it the same sources as a table. Each names the forecasts and the dashboards made with it. To filter, zoom, drag and play; the line and the table are one choice.
+- New: `GET /api/v1/arrivals`, a kind of widget `source_arrivals`, and `source.meta.added`, written once per source by the registry sync. Everybody sees only the sources, forecasts and dashboards open to them.
+- To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync`, `jobs restart registry`. The next registry sync (every 30 minutes) fills the times; until then the line is empty. No migration.
+
 ## 2026-12-23: A dashboard on the sinking bed of the Mura, D-160 (code)
 
 - "The Mura is sinking into its bed": a bank cut open at Petanjci, with a person for the scale. The visitor moves the year and the water at the same flow sinks, by 75 cm from 1957 to 1966 to 2015 to 2024. Below: both gauges year by year, and then and now at three flows.
