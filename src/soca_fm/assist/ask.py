@@ -267,7 +267,7 @@ def _view(
         out["outdated"], out["over"] = same and print_ != row["fingerprint"], not same
     if out["answer"]:
         out["answer"] = {**out["answer"], "cases": row["cases"]}
-    out["covers"] = [{k: c[k] for k in ("machine", "key", "title")} for c in row["covers"]]
+    out["covers"] = [{k: c.get(k) for k in ("machine", "key", "title", "title_sl")} for c in row["covers"]]
     out["verdict"] = (
         {"verdict": row["verdict"], "really": row["really"], "by": row["judged_by"], "at": row["judged_at"]}
         if row["verdict"]

@@ -59,6 +59,12 @@ def rows(conn: Conn, ids: list[int]) -> dict[int, dict[str, Any]]:
         return {r["alert_id"]: r for r in cur.execute(_ROWS, [ids]).fetchall()}
 
 
+def labels(conn: Conn) -> dict[str, tuple[str, str]]:
+    """What people call each rule: {code: (English, Slovenian)}."""
+    found = conn.execute("SELECT code, label_en, label_sl FROM rule").fetchall()
+    return {code: (en or sl or code, sl or en or code) for code, en, sl in found}
+
+
 def visible(conn: Conn, access: Access, ids: list[int]) -> bool:
     return queries.seen(conn, access, ids) == set(ids)
 
@@ -119,7 +125,7 @@ def facts(
         source = bundle.source_of(key, None) if key else r["source"]
         if not bundle.hidden(source, r["subject"], r["code"]):
             groups.setdefault((r["code"], r["level"], source, key), []).append(r)
-    out, covers = [], []
+    out, covers, called = [], [], labels(conn)
     for (code, level, source, key), found in sorted(groups.items(), key=lambda g: -len(g[1]))[:GROUPS_MAX]:
         first = min(r["opened_at"] for r in found)
         fact: dict[str, Any] = {
@@ -158,6 +164,11 @@ def facts(
                 "jobs": _jobs(source, now, names),
             }
         out.append({k: v for k, v in fact.items() if v not in (None, "", {}, [])})
-        title = f"{code}: {source or key or 'our own system'} ({len(found)})"
-        covers.append({"machine": None, "key": code, "title": title, "since": first.timestamp()})
+        en, sl = called.get(code, (code, code))
+        n = f" ({len(found)})" if len(found) > 1 else ""
+        covers.append(
+            {"machine": None, "key": code, "since": first.timestamp(),
+             "title": f"{en}: {source or key or 'our own system'}{n}",
+             "title_sl": f"{sl}: {source or key or 'naš sistem'}{n}"}
+        )  # fmt: skip
     return out, covers

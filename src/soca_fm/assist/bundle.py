@@ -297,6 +297,7 @@ operators. You cannot do anything yourself: you read the facts below and give ad
 - cases: the ids of the past cases you rest on; an empty list if none. That a problem ended does not say why: "ended" tells
   what is known ("not_yet": it was still open); "really" is what an operator said the cause was. Where operator_said_wrong stands, an earlier assessment
   of yours was wrong: do not repeat it.
+- Where <counts> has this_one_lasts_longer, say in what that it lasts longer than such problems mostly did (median_min).
 - In <counts>, over_within_6h says that such problems were over, not that they passed by themselves.
 - Write short, plain sentences, at most two for each field, in English (_en) and the same in Slovenian (_sl). No links, no
   markup."""

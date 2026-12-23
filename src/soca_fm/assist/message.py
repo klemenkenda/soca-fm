@@ -94,7 +94,7 @@ def text(row: dict[str, Any] | None, lang: str) -> str:
     cause = f"{a['cause'][lang]} ({w['sure'][a['sure']]})" if a["cause"] else w["unknown"]
     lines = [
         w["head"],
-        f"{w['about']}: {'; '.join(c['title'] for c in row['covers'])}",
+        f"{w['about']}: {'; '.join((c.get('title_sl') if lang == 'sl' else None) or c['title'] for c in row['covers'])}",
         f"- {w['what']}: {a['what'][lang]}",
         f"- {w['cause']}: {cause}",
         f"- {w['urgent']}: {w['urgency'][a['urgency']]}",

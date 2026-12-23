@@ -1704,6 +1704,18 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: there is only `title`.",
+            "title": "Title Sl"
           }
         },
         "required": [
@@ -1846,6 +1858,12 @@
             "description": "Over, by itself or by somebody's work: the record does not say which.",
             "title": "Over Within 6H",
             "type": "integer"
+          },
+          "this_one_lasts_longer": {
+            "default": false,
+            "description": "Longer than twice the median, and than 15 minutes.",
+            "title": "This One Lasts Longer",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4769,6 +4787,18 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: there is only `title`.",
+            "title": "Title Sl"
           }
         },
         "required": [

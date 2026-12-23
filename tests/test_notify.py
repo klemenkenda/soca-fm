@@ -283,7 +283,8 @@ def test_the_mail_to_the_team_carries_the_assessment(assisted):
     body = {to: text for to, _, text, _ in out.sent}
     assert len(out.sent) == 4 and not waiting and asked(store) == (1, True)
     assert "Senzorji molčijo." in body["team@example.org"] and "Počakajte eno uro." in body["team@example.org"]
-    assert "Wait an hour." in body["english@example.org"] and "stale: arso_live (1)" in body["english@example.org"]
+    assert "Wait an hour." in body["english@example.org"] and "no new values: arso_live" in body["english@example.org"]
+    assert "ni novih vrednosti: arso_live" in body["team@example.org"]
     for other in ("outside@example.org", "https://hook.example"):  # the assessment is for the team, in mails
         assert "pomočnik" not in body[other] and "assistant" not in body[other]
     assert store.conn.execute("SELECT status FROM job").fetchall() == [("done",)]

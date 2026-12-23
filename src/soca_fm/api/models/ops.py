@@ -545,6 +545,7 @@ class AssistCase(Model):
     id: int
     origin: Literal["scheduler", "run", "alert", "lesson"]
     title: str
+    title_sl: str | None = Field(None, description="Null: there is only `title`.")
     date: dt.date
     ended: Literal["by_itself", "by_hand", "unknown"]
     lasted_s: float | None = Field(None, description="Null: it was still open, or it is a lesson.")
@@ -571,6 +572,7 @@ class AssistPast(Model):
 
     kind: str
     job: str | None = None
+    this_one_lasts_longer: bool = Field(False, description="Longer than twice the median, and than 15 minutes.")
     of: Literal["same_kind_and_job", "same_kind_other_jobs", "same_kind_and_source", "same_kind_other_sources"] = Field(
         description="What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs. "
         "For alerts: of the same rule and source, or of other sources; `job` is then the source."
@@ -584,6 +586,7 @@ class Covered(Model):
     machine: str | None = Field(None, description="Null: alerts of a rule; `key` is then its code.")
     key: str
     title: str
+    title_sl: str | None = Field(None, description="Null: there is only `title`.")
 
 
 class Verdict(Model):
