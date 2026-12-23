@@ -189,7 +189,8 @@ def entity_types(conn: Conn, access: Access) -> list[Row]:
         FROM entity_type t
         LEFT JOIN (SELECT e.type, count(*) AS n, count(e.geom) AS n_placed,
                           array_remove(array_agg(DISTINCT split_part(e.attrs->>'origin', ':', 1))
-                                       || array_agg(DISTINCT e.attrs->'register'->>'source'), NULL) AS origins
+                                       || array_agg(DISTINCT e.attrs->'register'->>'source')
+                                       || array_agg(DISTINCT e.attrs->'power'->>'source'), NULL) AS origins
                    FROM entity e WHERE {access.clause("e.access_class")} GROUP BY e.type) n ON n.type = t.code
         LEFT JOIN (SELECT type, jsonb_agg(jsonb_build_object('code', kind, 'n', n, 'n_placed', n_placed)
                                           ORDER BY n DESC, kind) AS kinds
@@ -212,12 +213,12 @@ def source_ids(conn: Conn, access: Access, names: Sequence[str]) -> dict[str, in
 
 
 def origin_ids(conn: Conn, access: Access, attrs: Row | None) -> set[int]:
-    """The source of the register an entity was made from (``attrs.origin``, "<source>:<code>"), to credit it."""
-    name = str((attrs or {}).get("origin") or "").partition(":")[0]
-    query = (
-        f"SELECT so.source_id FROM source so WHERE so.name = %s AND {access.clause('so.access_class', 'so.source_id')}"
-    )
-    return {int(i) for (i,) in conn.execute(query, [name]).fetchall()}
+    """The sources to credit for an entity: of the register it was made from (``attrs.origin``, "<source>:<code>")
+    and of its power (``attrs.power``)."""
+    attrs = attrs or {}
+    names = [str(attrs.get("origin") or "").partition(":")[0], str((attrs.get("power") or {}).get("source") or "")]
+    query = f"SELECT so.source_id FROM source so WHERE so.name = ANY(%s) AND {access.clause('so.access_class', 'so.source_id')}"
+    return {int(i) for (i,) in conn.execute(query, [names]).fetchall()}
 
 
 def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
@@ -227,7 +228,7 @@ def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
         f"""
         SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, e.geom_quality, e.elevation_m,
                e.parent_id, e.valid_from, e.valid_to, e.access_class, e.attrs, ST_AsGeoJSON(e.geom, 6) AS geometry,
-               {plants.kind()} AS plant_kind, {plants.power()} AS power_mw
+               {plants.kind()} AS plant_kind, {plants.power()} AS power_mw, {plants.power_source()} AS power_source
         FROM entity e CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
         WHERE e.entity_id = %(id)s AND {access.clause("e.access_class")}
         """,

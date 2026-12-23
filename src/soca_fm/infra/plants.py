@@ -3,8 +3,9 @@
 ``places.csv``
     a table kept by hand. ``source`` says whose facts the name and the power are: ``seng`` (Soške elektrarne Nova
     Gorica, https://www.seng.si) and ``sel`` (Savske elektrarne Ljubljana, https://www.sel.si), both read on 2026-12-22;
-    neither states a licence, so only facts are taken: name, kind, power, position. ``position`` is ``seng`` or
-    ``wikidata`` (CC0). ``entity`` is the ``attrs.origin`` of a place that is here already and lacks only a position.
+    neither states a licence, so only facts are taken: name, kind, power, position. ``entsoe``: the power is the sum of the
+    units that produce, as ENTSO-E's outages give it (D-166). ``position`` is ``seng``, ``wikidata`` (CC0) or
+    ``plants_live`` (the place of the plant's own feed). ``entity`` is the ``attrs.origin`` of a place that is here already and lacks only a position.
 ``raw/osm/files/power_<yyyymmdd>.jsonl``
     what volunteers drew (connector ``osm``, product ``power``): ``ODbL``, so everything made of it has the origin
     ``osm:<id>`` and can be left out. Taken are plants of the ``KINDS``, whatever their size, and airfields, in Slovenia;
@@ -16,6 +17,9 @@ neither is critical, or a thousand roofs would drown the counts of critical plac
 
 **One plant.** Objects of one kind closer than ``JOIN`` metres are one plant (the roofs of a farm, the turbines of a park).
 What lies within ``NEAR`` metres of a plant of the same kind from a better source is that plant.
+
+**Power (D-166).** Such a plant gets the power that OpenStreetMap has for it as ``attrs.power`` = {mw, source, code}, beside
+its register and not in it: the import of a register writes that anew. The register's own power goes before it, always.
 
 **Names.** One without a name is called after its settlement, with a number when there are several; an existing one keeps its
 name. A small hydropower plant is often called after the family that owns it: its name is kept only when it begins with
@@ -65,6 +69,7 @@ NEAR_OTHER = 1000  # a boiler house of a large thermal plant
 PUBLISHERS = {
     "seng": ("Soške elektrarne Nova Gorica", "https://www.seng.si"),
     "sel": ("Savske elektrarne Ljubljana", "https://www.sel.si"),
+    "entsoe": ("ENTSO-E Transparency Platform", "https://transparency.entsoe.eu"),
 }
 _TRADER = re.compile(r"\bs\.\s?p\b", re.I)
 _PREFIX = re.compile(r"^(m\.?\s?he|m?he|m?ve|se|sfve|(mala )?hidroelektrarna|(sončna|vetrna) elektrarna)\b\.?\s*", re.I)
@@ -217,6 +222,28 @@ SELECT DISTINCT p.grp FROM _pl p JOIN entity e ON e.geom IS NOT NULL AND e.attrs
    AND ST_DWithin(ST_Transform(e.geom, {SRID}), p.area, %(m)s)
  WHERE p.kind = %(kind)s
 """
+# the power of a plant drawn as a whole for the plant of a better source, when each is the other's nearest of its kind
+_POWER = f"""
+WITH near AS (
+  SELECT e.entity_id, p.code, p.power_mw, e.attrs->'register' ? 'power_mw' AS own,
+         ST_Distance(ST_Transform(e.geom, {SRID}), ST_Transform(p.pt, {SRID})) AS d
+    FROM entity e JOIN _pl p ON p.plant AND p.kind = e.attrs->'register'->>'kind'
+     AND ST_DWithin(ST_Transform(e.geom, {SRID}), p.area, coalesce((%(near)s::jsonb->>p.kind)::float8, %(other)s))
+   WHERE e.type IN ('power_plant', 'small_power_plant') AND e.attrs->>'origin' NOT LIKE 'osm:%%'),
+ranked AS (
+  SELECT *, row_number() OVER (PARTITION BY entity_id ORDER BY d, code) AS a,
+            row_number() OVER (PARTITION BY code ORDER BY d, entity_id) AS b FROM near),
+want AS (
+  SELECT e.entity_id, r.entity_id IS NOT NULL AS has,
+         jsonb_build_object('mw', r.power_mw, 'source', 'osm', 'code', r.code) AS power
+    FROM entity e LEFT JOIN ranked r ON r.entity_id = e.entity_id AND r.a = 1 AND r.b = 1
+     AND r.power_mw IS NOT NULL AND NOT r.own
+   WHERE e.type IN ('power_plant', 'small_power_plant') AND e.attrs->>'origin' NOT LIKE 'osm:%%')
+UPDATE entity e SET attrs = CASE WHEN w.has THEN e.attrs || jsonb_build_object('power', w.power) ELSE e.attrs - 'power' END
+  FROM want w
+ WHERE w.entity_id = e.entity_id AND NOT coalesce((e.attrs->>'locked')::boolean, false)
+   AND e.attrs->'power' IS DISTINCT FROM CASE WHEN w.has THEN w.power END
+"""
 
 
 def read(path: Path) -> list[tuple[Any, ...]]:
@@ -254,6 +281,8 @@ def load(conn: Conn, path: Path, again: bool = False) -> dict[str, Any]:
         kinds = [what] if what in ("solar", "hydro", "wind") else [what, "thermal"]
         near = {"kind": what, "kinds": kinds, "m": NEAR.get(what, NEAR_OTHER)}
         better |= {g for (g,) in conn.execute(_BETTER, near)}
+    counts: Counter[str] = Counter()
+    counts["power_passed_on"] = conn.execute(_POWER, {"near": json.dumps(NEAR), "other": NEAR_OTHER}).rowcount
     known = {
         bare(n): (x, y)
         for n, x, y in conn.execute(
@@ -288,7 +317,6 @@ def load(conn: Conn, path: Path, again: bool = False) -> dict[str, Any]:
     # of several with one name each has a number; a plant that was here keeps its own
     used = {names[p[-1]] for p in plants if p[-1] is not None}
     several = Counter(p[3] for p in plants)
-    counts: Counter[str] = Counter()
     for code, what, members, base, named, power, lon, lat, parent, eid in plants:
         old = names.get(eid)
         if old is not None and re.fullmatch(re.escape(base) + r"( \d+)?", old):

@@ -258,6 +258,58 @@ def respond(
     return send(request, access, made, "miss")
 
 
+# ------------------------------------------------------------------ an answer made ahead
+class Kept(threading.Thread):
+    """One slow answer that is the same for everybody, made before anybody asks for it.
+
+    Started, it makes the answer at once and again ``ahead`` seconds before it runs out; while that
+    goes on the old one is given. When there is none, or without the thread (tests), the first who asks
+    makes it and the others wait for that one. ``build`` may only read what everybody may see."""
+
+    def __init__(
+        self, name: str, ttl: float, build: Callable[[], Any], *, ahead: float = 600.0, retry_s: float = 60.0
+    ) -> None:
+        super().__init__(name=f"api-kept-{name}", daemon=True)
+        self.what, self.ttl, self.build, self.ahead, self.retry_s = name, ttl, build, ahead, retry_s
+        self._entry: Entry | None = None
+        self._making = threading.Lock()
+        self._halt = threading.Event()
+
+    def _current(self) -> Entry | None:
+        found = self._entry
+        return found if found is not None and found.expires > time.monotonic() else None
+
+    def _make(self) -> Entry:
+        self._entry = made = entry(dumps(self.build()), self.ttl)
+        return made
+
+    def get(self) -> tuple[Entry, str]:
+        """The answer, and whether it was there (``hit``) or was made for this call (``miss``)."""
+        found = self._current()
+        if found is not None:
+            return found, "hit"
+        with self._making:
+            found = self._current()  # made while this call waited
+            return (found, "hit") if found is not None else (self._make(), "miss")
+
+    def stop(self) -> None:
+        self._halt.set()
+
+    def run(self) -> None:
+        while not self._halt.is_set():
+            wait = max(self.ttl - self.ahead, 0.0)
+            try:
+                started = time.perf_counter()
+                with self._making:
+                    self._make()
+                log.info("%s made ahead in %.1f s", self.what, time.perf_counter() - started)
+            except Exception as exc:  # whatever it was, the next who asks makes it, or sees the error
+                wait = self.retry_s
+                if not self._halt.is_set():
+                    log.warning("%s: %s; trying again in %.0f s", self.what, type(exc).__name__, wait)
+            self._halt.wait(wait)
+
+
 # ------------------------------------------------------------------ the loader's message
 class Listener(threading.Thread):
     """Waits for ``NOTIFY obs_loaded, '<source name>'`` and drops that source's live entries.
