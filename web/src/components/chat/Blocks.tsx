@@ -4,7 +4,7 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { formatDay, formatNumber, formatUnit } from '../../format';
+import { formatLocalDay, formatNumber, formatUnit } from '../../format';
 import { Loading } from '../states';
 import words from '../../i18n/locales/chat/en.json';
 import css from './chat.module.css';
@@ -29,9 +29,9 @@ export function BlockView({ block: b }: { block: Block }): ReactNode {
       );
     case 'chart':
       // one below the other, each with its own unit: never two axes in one picture
-      return b.series.map((s) => (b.kind === 'bars' ? <Bars key={s.name} s={s} /> : <Line key={s.name} s={s} />));
+      return b.series.map((s) => (b.kind === 'bars' ? <Bars key={s.name} s={s} shorten={b.category === 'month' || b.category === 'weekday' || b.category === 'each_month'} /> : <Line key={s.name} s={s} />));
     case 'table':
-      return <Rows t={b} />;
+      return b.rows.length > 0 ? <Rows t={b} /> : null;
     case 'method':
       return <How m={b} />;
   }
@@ -44,6 +44,10 @@ function Caption({ s }: { s: ChartSeries }) {
 
 function Line({ s }: { s: ChartSeries }) {
   const { i18n } = useTranslation();
+  const known = s.points.map((p) => p[1]).filter((v) => v != null);
+  if (known.length === 0) return null;
+  if (known.length === 1) // no line goes through one value
+    return <figure className={css.figure}><Caption s={{ ...s, unit: null }} /><b>{formatNumber(known[0]!, i18n.language, 1)} {formatUnit(s.unit)}</b></figure>;
   return (
     <figure className={css.figure}>
       <Caption s={s} />
@@ -55,7 +59,10 @@ function Line({ s }: { s: ChartSeries }) {
 }
 
 const TALL = 130;
-function Bars({ s }: { s: ChartSeries }) {
+/** "januar 2026" is "jan 2026", "ponedeljek" is "pon": the whole name is in the title of the bar. */
+const short = (name: string) => name.replace(/^(\p{L}{3})\p{L}+/u, '$1');
+
+function Bars({ s, shorten }: { s: ChartSeries; shorten: boolean }) {
   const { t, i18n } = useTranslation();
   const known = s.points.map((p) => p[1]).filter((v): v is number => v != null);
   if (known.length === 0) return null;
@@ -67,7 +74,7 @@ function Bars({ s }: { s: ChartSeries }) {
   const ranked = s.points.filter(([name]) => !few.has(name)).map((p) => p[1]).filter((v): v is number => v != null);
   const most = ranked.length > 0 ? Math.max(...ranked) : null;
   // where there are many bars their names thin out, longer names more
-  const fit = s.points.length > 12 && s.points.some(([name]) => name.length > 2) ? 6 : 12;
+  const fit = s.points.length > 12 && s.points.some(([name]) => name.length > 2) ? 5 : 12;
   const every = Math.ceil(s.points.length / fit);
   return (
     <figure className={css.figure}>
@@ -78,7 +85,7 @@ function Bars({ s }: { s: ChartSeries }) {
             <span className={css.column} style={{ height: TALL + 18 }}>
               {v != null && <i style={{ top: 18 + y(Math.max(v, 0)), height: Math.max(1, Math.abs(y(v) - y(0))) }}>{v === most && !few.has(name) && <b>{formatNumber(v, i18n.language, 1)}</b>}</i>}
             </span>
-            <span>{i % every === 0 ? name : ''}</span>
+            <span>{i % every === 0 ? (shorten ? short(name) : name) : ''}</span>
           </li>
         ))}
       </ol>
@@ -106,6 +113,12 @@ function Rows({ t: table }: { t: Table }) {
   );
 }
 
+/** Both days are in it: the end the server sends is the first instant that is not. */
+function period(from: string | null | undefined, to: string | null | undefined, lang: string): string {
+  const days = [from && formatLocalDay(from, lang), to && formatLocalDay(Date.parse(to) - 1, lang)].filter(Boolean);
+  return [...new Set(days)].join(' – ');
+}
+
 function How({ m }: { m: Method }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -121,7 +134,7 @@ function How({ m }: { m: Method }) {
             {x.licence && <>, {x.licence_url && /^https:\/\//.test(x.licence_url) ? <a href={x.licence_url} target="_blank" rel="noreferrer noopener">{t('chat.licence', { name: x.licence })}</a> : t('chat.licence', { name: x.licence })}</>}
           </dd>
           <dt>{t('chat.period')}</dt>
-          <dd>{x.from && formatDay(x.from, lang)}{x.to && x.to !== x.from && ` – ${formatDay(x.to, lang)}`}</dd>
+          <dd>{period(x.from, x.to, lang)}</dd>
           <dt>{t('chat.values')}</dt>
           <dd>{formatNumber(x.n, lang, 0)}{!!x.missing && `, ${t('chat.missing', { n: formatNumber(x.missing * 100, lang, 1) })}`}</dd>
         </dl>
