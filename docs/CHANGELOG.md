@@ -8,7 +8,13 @@ Times are local (CET) unless marked UTC.
 
 - On the map, and on the map of Slovenia now under Events: a disc with a sign for fog, snow, ice, wind or water where the road operator names it, an exclamation where it does not. What goes on now is there without being asked for; a box under "road events" puts it away. A click says road, since when and what the operator writes. Both directions of a road are one mark.
 - The same sign stands before the event in the lists.
+- The situation board, the alerts page and the number in the menu take all events of the last day, up to 6,000, and not only the newest 1,000; the alerts page says so when there were more.
 - Only for those who may see the operator's data; the others' browsers do not ask for them.
+
+## 2026-12-23: Slovenia now counts the events of the day again (code)
+
+- The page asked for 2,000 events at once and the API gives 1,000, so the numbers of the day, the marks on the map and part of the week were missing. It now asks page by page, up to 6,000, and says so when there were more.
+- The made-up API of the web tests refuses what the real one refuses, by the limits in `docs/openapi.json`; the browser tests check every request.
 - To deploy: pull, web build. No migration, no restart.
 
 ## 2026-12-23: Slovenia now: a short column, and only what matters to everybody (code)

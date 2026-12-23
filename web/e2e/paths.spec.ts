@@ -19,7 +19,11 @@ import {
   scenarios,
   serveApi,
   radiation,
+  refusedOn,
 } from './api';
+
+// whatever a test answers itself: a page must not ask for what the real API refuses
+test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
 
 test('the situation: a station opens its chart, with the thresholds', async ({ page }) => {
   const api = await serveApi(page, answers());

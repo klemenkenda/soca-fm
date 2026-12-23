@@ -303,3 +303,43 @@ test('a value without a number says so; an old one is marked; credits name the s
   expect(screen.getByRole('link', { name: 'licence CC BY 4.0' })).toHaveAttribute('href', 'https://example.org/l');
   expect(screen.getAllByRole('link')).toHaveLength(1); // an address that is not of the web is no link
 });
+
+test('a day with more than a thousand events is asked for page by page, and what is still missing is said', async () => {
+  // the API gives 1,000 at once and refuses to give more
+  const fires = (n: number) => (request: Request) => {
+    const q = new URL(request.url).searchParams;
+    if (q.get('phase') || q.get('min_severity')) return { items: [], next: null, attribution: [] };
+    const [from, limit] = [Number(q.get('cursor') ?? 0), Number(q.get('limit') ?? 100)];
+    const items = Array.from({ length: Math.min(limit, n - from) }, (_, i) => ({
+      event_id: from + i, type: 'intervention_fire', source: 'sos112', t_start: HOUR.toISOString(), severity: 0, magnitude: null, lon: 14.5, lat: 46, attrs: {},
+    })); // prettier-ignore
+    return { items, next: from + limit < n ? `${from + limit}` : null, attribution: [] };
+  };
+  const day = async () => within(await screen.findByRole('region', { name: 'Important events, last 24 hours' }));
+  stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS }, 'GET /api/v1/events': { body: fires(2345) } });
+  const { unmount } = await renderApp('/');
+  expect(await (await day()).findByText('2,345')).toBeInTheDocument();
+  expect((await day()).queryByText(/Only the newest/)).not.toBeInTheDocument();
+  unmount();
+  stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS }, 'GET /api/v1/events': { body: fires(7000) } });
+  await renderApp('/');
+  expect(await (await day()).findByText('Only the newest events are counted (6,000); there were more.')).toBeInTheDocument();
+});
+
+test('the alerts page and the menu count all incidents of a day, not only the first thousand', async () => {
+  const calls = stubApi({
+    ...PUBLIC,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/alerts': { body: { items: [], next: null, attribution: [] } },
+    'GET /api/v1/events': {
+      body: (request: Request) => {
+        const from = Number(new URL(request.url).searchParams.get('cursor') ?? 0);
+        const items = Array.from({ length: Math.min(1000, 1234 - from) }, (_, i) => ({ event_id: from + i, type: 'intervention_fire', source: 'sos112', t_start: HOUR.toISOString(), severity: 0, magnitude: null, attrs: {} }));
+        return { items, next: from === 0 ? '1000' : null, attribution: [] };
+      },
+    },
+  });
+  await renderApp('/alerts');
+  expect(await screen.findByRole('heading', { level: 2, name: /1,234/ })).toBeInTheDocument();
+  expect(calls.map((c) => new URL(c.url).searchParams).filter((q) => q.get('limit') === '1000').some((q) => q.get('cursor') === '1000')).toBe(true);
+});

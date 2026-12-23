@@ -400,21 +400,41 @@ export function useEventTypes(lang: string) {
   });
 }
 
-/** The events of some types that began in a time, one by one, newest first; `least` severity for each group of types. */
+const PAGE = 1000; // what the API gives at once as JSON
+const PAGES = 6; // the busiest day so far, 4 August 2023, had 5,793 events of all kinds
+
+/** All events of a selection, page by page. `more`: there were still others, and the oldest are missing. */
+async function allEvents(query: EventFilter & { end?: string; min_severity?: number }) {
+  const items: Schemas['Event'][] = [];
+  const attribution: Schemas['EventPage']['attribution'] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < PAGES; page++) {
+    const got = (await unwrap(
+      api.GET('/api/v1/events', { params: { query: { ...query, limit: PAGE, cursor } } }),
+    )) as Schemas['EventPage'];
+    items.push(...got.items);
+    if (page === 0) attribution.push(...got.attribution);
+    else attribution.push(...got.attribution.filter((x) => !attribution.some((y) => y.source === x.source)));
+    cursor = got.next ?? undefined;
+    if (!cursor) break;
+  }
+  return { items, attribution, more: cursor !== undefined };
+}
+
+/** The events of some types that began in a time, one by one, newest first; `least` severity for each group of types.
+ * `more`: there were still others, and the oldest are missing. */
 export function useEventsBetween(groups: { types: string[]; least?: number }[], start: string, end: string) {
   return useQueries({
     queries: groups.map(({ types, least }) => ({
       queryKey: ['events-between', types.join(), least, start, end],
-      queryFn: () =>
-        unwrap(
-          api.GET('/api/v1/events', { params: { query: { type: types, start, end, min_severity: least, limit: 2000 } } }),
-        ) as Promise<Schemas['EventPage']>,
+      queryFn: () => allEvents({ type: types, start, end, min_severity: least }),
       refetchInterval: 120_000,
       placeholderData: <T,>(before: T | undefined) => before,
     })),
     combine: (answers) => ({
       items: answers.flatMap((a) => a.data?.items ?? []),
       attribution: answers.flatMap((a) => a.data?.attribution ?? []),
+      more: answers.some((a) => a.data?.more),
       isPending: answers.some((a) => a.isPending),
       isError: answers.some((a) => a.isError),
     }),
@@ -862,10 +882,7 @@ export function useEventsNow(type: string, on: boolean) {
 export function useBoardEvents(types: string[], start: string) {
   return useQuery({
     queryKey: ['board-events', types.join(), start],
-    queryFn: () =>
-      unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, limit: 1000 } } })) as Promise<
-        Schemas['EventPage']
-      >,
+    queryFn: () => allEvents({ type: types, start }),
     refetchInterval: 60_000,
     placeholderData: (before) => before, // the next quarter of an hour must not empty the board
   });

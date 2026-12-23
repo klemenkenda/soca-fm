@@ -1429,6 +1429,7 @@
     "station": "Station",
     "measured": "Measured",
     "lastDay": "Important events, last 24 hours",
+    "onlyNewest": "Only the newest events are counted ({{n}}); there were more.",
     "allEvents": "All events, also technical help and roadworks",
     "recent": "What is going on",
     "noEvents": "No important events in this time.",
