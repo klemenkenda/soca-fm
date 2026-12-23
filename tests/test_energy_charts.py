@@ -2,6 +2,8 @@
 
 import datetime as dt
 import json
+import os
+import time
 
 import pytest
 import requests
@@ -59,6 +61,32 @@ def test_neighbours_begin_in_september_2025_and_slovenia_keeps_its_names():
     assert "price_20150101_20150131" in names
     early = default_options(energy_charts.SPEC, today=dt.date(2025, 10, 20), start=dt.date(2024, 1, 1), only=("price_hu",))
     assert energy_charts.plan("archive", early)[0].start == dt.date(2025, 9, 1)
+
+
+def test_prices_reach_the_end_of_tomorrow_and_the_rest_ends_with_yesterday():
+    for today in (dt.date(2026, 12, 23), dt.date(2026, 12, 31), dt.date(2027, 3, 27), dt.date(2027, 3, 28), dt.date(2026, 10, 24)):
+        plan = energy_charts.plan("archive", default_options(energy_charts.SPEC, today=today))
+        ends = {c.item: c.end for c in plan}  # local dates, as the API takes them: a change of the clock moves nothing
+        assert {k for k, end in ends.items() if end == today + dt.timedelta(days=1)} == {k for k in ends if k.startswith("price")}
+        assert {ends["public_power"], ends["cbpf"]} == {today - dt.timedelta(days=1)}
+    named = default_options(energy_charts.SPEC, today=today, end=dt.date(2026, 10, 1))
+    assert {c.end for c in energy_charts.plan("archive", named) if c.open or c.end > dt.date(2026, 9, 25)} == {dt.date(2026, 10, 1)}
+
+
+def test_a_day_costs_one_request_and_a_new_file_one_more(api, monkeypatch):
+    """Two months, a run a day: no request more than when the prices ended with yesterday."""
+    monkeypatch.setattr(energy_charts, "REFRESH_OPEN", dt.timedelta(0))
+    first = dt.date(2026, 12, 20)
+    api(Answer(), today=first)
+    asked = []
+    for n in range(1, 63):
+        today = first + dt.timedelta(days=n)
+        written = api(Answer(), today=today)
+        asked.append(len(api.asked))
+        noon = time.mktime((today.year, today.month, today.day, 15, 0, 0, 0, 0, -1))
+        for name in written:  # as if it had been written on that day
+            os.utime(common.out_path("energy_charts", name), (noon, noon))
+    assert set(asked) == {1, 2} and asked.count(2) == 2
 
 
 def test_only_zones_named_as_open_are_asked_for():

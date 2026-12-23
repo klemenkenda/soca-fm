@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Energy-Charts' day-ahead prices come for tomorrow (code)
+
+- The prices of Slovenia, Austria, Hungary and northern Italy are asked to the end of tomorrow; load, generation and flows still end with yesterday. The same one try a day and not a request more. Whether tomorrow is in it depends on the hour of the try: the prices are settled about noon.
+- The pages on sun and price and on the network charge take their last day from the load, so they show the same days as before.
+- To deploy: pull; the next daily run of `energy_charts` does it. No migration, no restart.
+
 ## 2026-12-23: Large supply areas of drinking water are no longer placed by their name alone (correction to D-197)
 
 - The number of users was read from the wrong place, so the rule for areas of 2,000 users and more never applied and the box showed no number. 11 areas had a place they should not have (Lesce, Fram, Pijava Gorica, Šmarje Sap, Kostanjevica, Smlednik, Krmelj, Kamniška Bistrica - Godič, Kropa - Kamna Gorica, Osek - Vitovlje, Trebija - Todraž). The import now stops when no area has a number of users.
