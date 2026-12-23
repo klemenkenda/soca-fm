@@ -45,6 +45,7 @@ emergency_personnel,Emergency personnel,Intervencijsko osebje,{persons}/d,public
 energy_flux,Energy flux,Tok energije,MJ/m2/d,land surface,0,30,
 evapotranspiration,Evapotranspiration,Evapotranspiracija,kg/m2/(8.d),land surface,0,150,
 evi,Enhanced vegetation index,Izboljšani vegetacijski indeks,1,land surface,-2,2,
+flat_price,Price of flats,Cena stanovanj,EUR/m2,market,200,20000,per m2 of usable area
 fpar,Fraction of absorbed photosynthetically active radiation,Delež absorbiranega fotosintetsko aktivnega sevanja,1,land surface,0,1,
 fuel_price,Fuel price,Cena goriva,EUR/L,market,0.1,5,
 gas_energy,Gas energy,Energija plina,TWh,gas grid,0,1500,
@@ -53,6 +54,7 @@ gas_storage_fill,Gas storage fill,Napolnjenost skladišč plina,%,gas grid,0,110
 groundwater_level,Groundwater level above sea level,Gladina podzemne vode nad morjem,m,ground water,0,1500,
 groundwater_level_rel_surface,Groundwater level relative to the ground surface,Gladina podzemne vode glede na površje,cm,ground water,-20000,1000,
 hcho_column,Tropospheric formaldehyde column,Troposferski stolpec formaldehida,mol/m2,atmosphere column,-0.002,0.002,
+house_price,Price of houses,Cena hiš,EUR,market,5000,5000000,a house with its land
 ili_rate,Flu-like illness rate,Obolevnost za gripi podobno boleznijo,{consultations}/(100000.wk),public health,0,100000,
 inflow_energy,Inflow energy,Energija dotoka,MWh/d,power grid,0,10000,
 injured_rescuers,Injured rescuers,Poškodovani reševalci,{persons}/d,public safety,0,1000,
@@ -84,6 +86,7 @@ pm2_5,PM2.5 particulate matter,"Delci PM2,5",ug/m3,air,-5,1500,
 pollen,Pollen,Cvetni prah,{grains}/m3,air,0,20000,
 precipitation,Precipitation,Padavine,mm,air,-0.1,500,
 precipitation_rate,Precipitation rate,Intenziteta padavin,mm/d,air,0,500,
+property_sales,Property sales,Prodaje nepremičnin,{count},market,0,50000,
 reactive_energy,Reactive energy,Jalova energija,varh,power grid,0,1e+06,
 reactive_power,Reactive power,Jalova moč,kvar,power grid,-2000,2000,
 relative_humidity,Relative humidity,Relativna vlažnost,%,air,0,100,

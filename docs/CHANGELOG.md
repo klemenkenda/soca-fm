@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Prices and number of flats and houses sold, per municipality, D-159 (code)
+
+- New source `gurs_etn`: monthly from 2008, from GURS's register of property sales. Only counts and medians from at least 5 sales; no single deals, and 1 to 4 sales are said as "fewer than 5". A month appears about four months after its end.
+- Kostanjevica: the name of the northern bridge is no longer covered; the chart of the forecast has a title in the reader's language (`python -m soca_fm.api.dashboards sync` after the web build).
+- New: `GET /api/v1/property`, for each municipality the median prices and the number of sales of every whole calendar year.
+- To deploy: 1. `jobs pause gurs_etn`, as the supervisor would start the new job by itself after the pull. 2. pull. 3. `jobs restart loader` (it reads the new table of quantities) and `jobs restart registry`.
+- 4. `jobs resume gurs_etn`. Its first run fetches the files of 2007 to 2026 once, 20 files, 60 MB. Its log must end with "sales, 2008-01 to 2026-06, 212 municipalities". A line "in no municipality of today, counted for the country only: ..." names places of older files that we do not know. Then it looks once a week and fetches only a file with a new date.
+- 5. When the loader has taken `monthly.parquet`: `python -m soca_fm.registry sync --source gurs_etn`. 6. `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
+
 ## 2026-12-23: The river forecast with the rain of ARSO's stations, on trial and shown nowhere, D-173 (code)
 
 - A second net for the rivers, fitted on the rain that ARSO's stations measured in place of ERA5-Land's, runs beside the forecast in use as `river_mix_stations`. No page, no alert and no list of the API names it.

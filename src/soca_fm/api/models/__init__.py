@@ -97,6 +97,7 @@ from .forecasts import (
     SeriesForecast,
 )
 from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
+from .market import Property
 from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .power_grid import PowerDay, PowerLines
 from .radiation import RadiationNights, RadiationRain, RadiationRules, RadiationSnow, RadiationStations
@@ -274,6 +275,7 @@ __all__ = [
     "PowerDay",
     "PowerLines",
     "Problem",
+    "Property",
     "Providers",
     "Quantity",
     "QuantityPage",

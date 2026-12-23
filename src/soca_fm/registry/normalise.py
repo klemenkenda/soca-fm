@@ -81,6 +81,7 @@ UNIT_SPELLINGS = {
     "flashes/10min": "{flashes}/(10.min)",
     "grains/m3": "{grains}/m3",
     "events": "{events}",
+    "sales": "{sales}",
     "stations": "{stations}",
     "days": "d",
     "EUR/day": "EUR/d",
@@ -138,6 +139,7 @@ _PLAIN = [
     "mm/h",
     "EUR",
     "EUR/L",
+    "EUR/m2",
     "EUR/kg",
     "EUR/MWh",
     "EUR/MW",
@@ -663,6 +665,11 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
             return Place(
                 "admin_unit", "upravna_enota", r, r.replace("_", " ").title() + " (administrative unit)"
             ), problem
+        return country("SI"), problem
+    if source == "gurs_etn":
+        r = str(m.get("region") or "")
+        if r.startswith("obcina:"):
+            return Place("municipality", "obcina", r.split(":", 1)[1], m.get("region_name") or r), problem
         return country("SI"), problem
     if source == "sistat":
         return None, problem  # table cells: a place is one of the dimensions, not the series' own

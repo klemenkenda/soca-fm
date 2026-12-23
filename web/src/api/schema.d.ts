@@ -1696,6 +1696,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/property": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Flats and houses sold, by municipality and year
+         * @description Whole calendar years only: a month is written about four months after its end, as sales are registered late.
+         *     GURS changed how sales are reported in the second half of 2013 and the first half of 2015.
+         */
+        get: operations["property_years_api_v1_property_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quantities": {
         parameters: {
             query?: never;
@@ -6945,6 +6966,89 @@ export interface components {
             type: string;
         } & {
             [key: string]: unknown;
+        };
+        /** Property */
+        Property: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            country: components["schemas"]["PropertyYears"] | null;
+            /**
+             * Database
+             * @description The date of GURS's database that the values were made from.
+             */
+            database: string | null;
+            /**
+             * Fewest
+             * @description A price needs so many sales, and so does an exact number of them.
+             */
+            fewest: number;
+            /**
+             * Places
+             * @description The municipalities, by name.
+             */
+            places: components["schemas"]["PropertyPlace"][];
+            /**
+             * Years
+             * @description The whole calendar years, by the date of the contract.
+             */
+            years: number[];
+        };
+        /** PropertyPlace */
+        PropertyPlace: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Flat Price
+             * @description Median price of used flats, EUR per m² of usable area; from at least 5 sales, rounded to 10.
+             */
+            flat_price: (number | null)[];
+            /**
+             * Flat Sales
+             * @description Used flats sold, each alone and on the free market. `<5`: from 1 to 4, never given exactly.
+             */
+            flat_sales: (number | "<5" | null)[];
+            /**
+             * House Price
+             * @description Median price of a used house with its land, EUR; from at least 5 sales, rounded to 5,000.
+             */
+            house_price: (number | null)[];
+            /**
+             * House Sales
+             * @description Used houses sold, likewise.
+             */
+            house_sales: (number | "<5" | null)[];
+            /** Name */
+            name: string;
+        };
+        /**
+         * PropertyYears
+         * @description One value for each of `years`, None where there is none. A price is the median of what was sold, not the value
+         *     of any home.
+         */
+        PropertyYears: {
+            /**
+             * Flat Price
+             * @description Median price of used flats, EUR per m² of usable area; from at least 5 sales, rounded to 10.
+             */
+            flat_price: (number | null)[];
+            /**
+             * Flat Sales
+             * @description Used flats sold, each alone and on the free market. `<5`: from 1 to 4, never given exactly.
+             */
+            flat_sales: (number | "<5" | null)[];
+            /**
+             * House Price
+             * @description Median price of a used house with its land, EUR; from at least 5 sales, rounded to 5,000.
+             */
+            house_price: (number | null)[];
+            /**
+             * House Sales
+             * @description Used houses sold, likewise.
+             */
+            house_sales: (number | "<5" | null)[];
         };
         /** Providers */
         Providers: {
@@ -14315,6 +14419,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PowerLines"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    property_years_api_v1_property_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Property"];
                 };
             };
             /** @description An argument cannot be used. */

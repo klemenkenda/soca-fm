@@ -11409,6 +11409,245 @@
         "title": "Problem",
         "type": "object"
       },
+      "Property": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "country": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PropertyYears"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "database": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of GURS's database that the values were made from.",
+            "title": "Database"
+          },
+          "fewest": {
+            "description": "A price needs so many sales, and so does an exact number of them.",
+            "title": "Fewest",
+            "type": "integer"
+          },
+          "places": {
+            "description": "The municipalities, by name.",
+            "items": {
+              "$ref": "#/components/schemas/PropertyPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "years": {
+            "description": "The whole calendar years, by the date of the contract.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "years",
+          "database",
+          "fewest",
+          "country",
+          "places"
+        ],
+        "title": "Property",
+        "type": "object"
+      },
+      "PropertyPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "flat_price": {
+            "description": "Median price of used flats, EUR per m² of usable area; from at least 5 sales, rounded to 10.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Flat Price",
+            "type": "array"
+          },
+          "flat_sales": {
+            "description": "Used flats sold, each alone and on the free market. `<5`: from 1 to 4, never given exactly.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "const": "<5",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Flat Sales",
+            "type": "array"
+          },
+          "house_price": {
+            "description": "Median price of a used house with its land, EUR; from at least 5 sales, rounded to 5,000.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "House Price",
+            "type": "array"
+          },
+          "house_sales": {
+            "description": "Used houses sold, likewise.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "const": "<5",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "House Sales",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flat_price",
+          "house_price",
+          "flat_sales",
+          "house_sales",
+          "entity_id",
+          "name"
+        ],
+        "title": "PropertyPlace",
+        "type": "object"
+      },
+      "PropertyYears": {
+        "additionalProperties": false,
+        "description": "One value for each of `years`, None where there is none. A price is the median of what was sold, not the value\nof any home.",
+        "properties": {
+          "flat_price": {
+            "description": "Median price of used flats, EUR per m² of usable area; from at least 5 sales, rounded to 10.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Flat Price",
+            "type": "array"
+          },
+          "flat_sales": {
+            "description": "Used flats sold, each alone and on the free market. `<5`: from 1 to 4, never given exactly.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "const": "<5",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Flat Sales",
+            "type": "array"
+          },
+          "house_price": {
+            "description": "Median price of a used house with its land, EUR; from at least 5 sales, rounded to 5,000.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "House Price",
+            "type": "array"
+          },
+          "house_sales": {
+            "description": "Used houses sold, likewise.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "const": "<5",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "House Sales",
+            "type": "array"
+          }
+        },
+        "required": [
+          "flat_price",
+          "house_price",
+          "flat_sales",
+          "house_sales"
+        ],
+        "title": "PropertyYears",
+        "type": "object"
+      },
       "Providers": {
         "additionalProperties": false,
         "properties": {
@@ -24662,6 +24901,58 @@
         "summary": "Measured flows on some lines, 2015 to 2017",
         "tags": [
           "power-grid"
+        ]
+      }
+    },
+    "/api/v1/property": {
+      "get": {
+        "description": "Whole calendar years only: a month is written about four months after its end, as sales are registered late.\nGURS changed how sales are reported in the second half of 2013 and the first half of 2015.",
+        "operationId": "property_years_api_v1_property_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Property"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Flats and houses sold, by municipality and year",
+        "tags": [
+          "property"
         ]
       }
     },
