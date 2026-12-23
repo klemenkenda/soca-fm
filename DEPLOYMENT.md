@@ -578,7 +578,7 @@ Job `assist` (`python -m soca_fm.assist worker`). Without the settings it only c
 | `SOCA_FM_ASSIST_DAY_USD`, `SOCA_FM_ASSIST_MONTH_USD` | limits; default 0.5 and 5 |
 | `SOCA_FM_ASSIST_REPLAY` | `0`: it is not tried on past cases by itself |
 
-In the account at OpenRouter: "ZDR only" on, logging of prompts and use by OpenRouter off. Then `jobs restart assist` and `jobs restart api`. `python -m soca_fm.assist key` shows the limit and use of the key and sends nothing of ours. `python -m soca_fm.assist measure` counts how often the simple rule was right, without a model; `compare --models ... --most-usd 0.5` asks models about the same past cases (it needs the key, not the switch), and with `--dry` only shows the text and the highest cost.
+In the account at OpenRouter: "ZDR only" on, logging of prompts and use by OpenRouter off. Then `jobs restart assist` and `jobs restart api`. `python -m soca_fm.assist key` shows the limit and use of the key and sends nothing of ours. `python -m soca_fm.assist measure` counts how often the simple rule was right, without a model; `compare --models ... --most-usd 0.5` asks models about the same past cases (it needs the key, not the switch), and with `--dry` only shows the text and the highest cost. Each answer is added to `data/jobs/assist_compare.jsonl` as it comes, so a broken connection loses none.
 
 To turn it off: empty `SOCA_FM_ASSIST_ON`, restart both. Answers stay readable.
 

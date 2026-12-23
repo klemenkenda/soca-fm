@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The comparison of models shows and keeps every answer, D-203 (code)
+
+- `python -m soca_fm.assist compare` gives each answer beside what really happened, and says which past cases a model made up. Each answer is added to `data/jobs/assist_compare.jsonl` as it comes, before anything is printed.
+- To deploy: pull. No migration, no restart.
+
 ## 2026-12-23: An assistant that assesses problems, the core, D-203 (code)
 
 - An operator can ask a language model about one open problem of the scheduler or about all of them: what happened, the likely cause and how sure, how urgent, the next step, and the past cases it rests on. "I do not know" is an answer. The answer is kept and nothing is asked again until something changes. It only advises. The page follows.

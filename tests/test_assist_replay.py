@@ -150,3 +150,26 @@ def test_the_commands_without_a_call(record, world, db_schema, monkeypatch, caps
     assert cli.main(["compare", "--models", "a/b", "c/d", "--cases", "2", "--most-usd", "0.5", "--dry"]) == 0
     out = capsys.readouterr().out
     assert "USD" in out and "the first request, exactly" in out and "<facts>" in out
+
+
+def test_an_answer_that_was_paid_for_is_kept_when_the_window_breaks(record, monkeypatch, tmp_path):
+    import argparse
+
+    from soca_fm.assist import __main__ as cli
+
+    monkeypatch.setattr(cli.C, "JOBS", tmp_path)
+    monkeypatch.setattr(
+        replay, "call", lambda limits, text, transport: model.call(limits, text, Model(what_sl="Vir molči."))
+    )
+
+    def gone(line):
+        if line.startswith("case "):
+            raise BrokenPipeError
+
+    real = replay.compare
+    monkeypatch.setattr(replay, "compare", lambda *a, **kw: real(*a, say=gone, **kw))
+    args = argparse.Namespace(models=["a/b", "c/d"], cases=2, most_usd=1.0, dry=False)
+    with pytest.raises(BrokenPipeError):
+        cli._compare(record, args)
+    (kept,) = (tmp_path / "assist_compare.jsonl").read_text(encoding="utf-8").splitlines()
+    assert json.loads(kept)["answer"]["what_sl"] == "Vir molči." and "molči" in kept

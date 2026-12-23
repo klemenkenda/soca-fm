@@ -200,6 +200,7 @@ def compare(
     transport: Transport = None,
     say: Callable[[str], None] = print,
     dry: bool = False,
+    keep: Callable[[dict[str, Any]], None] = lambda answer: None,
 ) -> dict[str, Any]:
     """Each model about the same cases, case by case, so that a stop leaves all models with the same ones. Only cases
     that none of them was asked about before.
@@ -207,7 +208,8 @@ def compare(
     It stops before a request that could pass ``most_usd`` or the limit of the day or month; that limit counts whole
     here and not by the share of the replay, since a person starts this. A model that is refused is left out from then
     on. ``answers`` has every answer beside what happened, for a person to read: whether the cause and the next step are
-    good no count can tell. ``dry``: the cases, the text and the highest cost, no request."""
+    good no count can tell. ``keep`` gets each one as soon as it is there, before anything is said: it is paid for, and what
+    listens to ``say`` may be gone. ``dry``: the cases, the text and the highest cost, no request."""
     # a person starts this: it needs the key and good names of models, not the switch of the service
     limits, names = dataclasses.replace(setup(), on=True, model=models[0]), ask.account_names(conn)
     why_not = next((w for m in models if (w := dataclasses.replace(limits, model=m).why_not)), None)
@@ -257,6 +259,7 @@ def compare(
             out["spent_usd"] += cost
             one = _answer(row, given, name, got, cost)
             out["answers"].append(one)
+            keep(one)
             say(
                 f"case {row['case_id']}, {name}: {one.get('failed') or one['answer']['passes']}, {out['spent_usd']:.4f} USD so far"
             )
