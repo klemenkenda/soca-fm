@@ -552,6 +552,18 @@
     "legend": "Fields by colour"
   },
   "source": {
+    "without": {
+      "events": "This source gives events, not series. They are shown on the maps or among the alerts.",
+      "register": "This source is a register or a map with the state on a certain day, so it has no series. Objects, areas and the basis of calculations come from it.",
+      "files": "The forecasts of this source are kept as files, for comparison with other forecasts. They are not drawn on the pages.",
+      "unknown": "This source has no series that could be shown."
+    },
+    "withoutShort": {
+      "events": "events",
+      "register": "register or map",
+      "files": "files",
+      "unknown": "no series"
+    },
     "title": "Source",
     "domain": "Field",
     "coverage": "From – to",
