@@ -401,7 +401,7 @@ export function useEventTypes(lang: string) {
 }
 
 const PAGE = 1000; // what the API gives at once as JSON
-const PAGES = 6; // the busiest day so far, 4 August 2023, had 5,793 events of all kinds
+const PAGES = 10; // the busiest day so far, 4 August 2023, had 5,793 interventions alone
 
 /** The events of some types that began in a time, one by one, newest first; `least` severity for each group of types.
  * `more`: there were still others, and the oldest are missing. */
@@ -793,13 +793,13 @@ export function useExposures(wanted: { risk: Hazard; degree: Extent }[]) {
 
 /** The days of the past that the board can play for this caller; none for whoever may not see interventions. */
 export function useDemoDays() {
-  return useQuery({ queryKey: ['demo'], queryFn: () => unwrap(api.GET('/api/v1/demo')), staleTime: Infinity });
+  return useQuery({ queryKey: ['demo-days'], queryFn: () => unwrap(api.GET('/api/v1/demo/days')), staleTime: Infinity });
 }
 
-export function useDemoDay(code: string) {
+export function useDemoDay(day: string) {
   return useQuery({
-    queryKey: ['demo', code],
-    queryFn: () => unwrap(api.GET('/api/v1/demo/{code}', { params: { path: { code } } })),
+    queryKey: ['demo-days', day],
+    queryFn: () => unwrap(api.GET('/api/v1/demo/days/{day}', { params: { path: { day } } })),
     staleTime: Infinity,
   });
 }
@@ -863,14 +863,26 @@ export function usePowerCuts(on: boolean) {
   });
 }
 
-/** The events of some types since a time, for the board. */
+/** The events of some types since a time, for the board: all of them, page by page. One page is enough on nearly every
+ * day; on 4 August 2023 it would have held only the last hours. */
 export function useBoardEvents(types: string[], start: string) {
   return useQuery({
     queryKey: ['board-events', types.join(), start],
-    queryFn: () =>
-      unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, limit: 1000 } } })) as Promise<
-        Schemas['EventPage']
-      >,
+    queryFn: async () => {
+      const page = (cursor?: string) =>
+        unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, limit: PAGE, cursor } } })) as Promise<
+          Schemas['EventPage']
+        >;
+      const first = await page();
+      const items = [...first.items];
+      let next = first.next;
+      for (let i = 1; next && i < PAGES; i++) {
+        const more = await page(next);
+        items.push(...more.items);
+        next = more.next;
+      }
+      return { ...first, items, next };
+    },
     refetchInterval: 60_000,
     placeholderData: (before) => before, // the next quarter of an hour must not empty the board
   });

@@ -321,7 +321,7 @@ test('a day with more than a thousand events is asked for page by page, and what
   expect(await (await day()).findByText('2,345')).toBeInTheDocument();
   expect((await day()).queryByText(/Only the newest/)).not.toBeInTheDocument();
   unmount();
-  stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS }, 'GET /api/v1/events': { body: fires(7000) } });
+  stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS }, 'GET /api/v1/events': { body: fires(12_000) } });
   await renderApp('/');
-  expect(await (await day()).findByText('Only the newest events are counted (6,000); there were more.')).toBeInTheDocument();
+  expect(await (await day()).findByText('Only the newest events are counted (10,000); there were more.')).toBeInTheDocument();
 });
