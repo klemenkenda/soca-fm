@@ -8,7 +8,7 @@
 .gate small { font-size: 12px; color: #a9cde4; }
 .gate[data-at='AT'] { left: 44%; top: 2%; }
 .gate[data-at='HU'] { right: 1.5%; top: 34%; text-align: right; }
-.gate[data-at='HR'] { left: 65%; top: 82%; }
+.gate[data-at='HR'] { left: 65%; bottom: 2%; }
 .gate[data-at='IT'] { left: 1.5%; top: 76%; }
 .sign { transform: translate(var(--off), -50%); white-space: nowrap; }
 .sign[data-side] { transform: translate(calc(-100% - var(--off)), -50%); }
