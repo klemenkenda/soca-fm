@@ -460,6 +460,45 @@ def test_the_base_map_holds_outlines_only(client):
     assert body["country"] is None or body["country"]["type"] in {"Polygon", "MultiPolygon", "GeometryCollection"}
 
 
+def test_a_river_on_the_base_map_is_drawn_to_where_its_water_goes(twin):
+    """The Poljanska Sora is long enough to be drawn; the Sora, its short way on to the Sava, is one of its own."""
+    from soca_fm.store.queries import registry
+
+    lines = {  # a hundredth of a degree of longitude is here about 775 m
+        "Long": "14 46, 14.6 46",
+        "Short": "14.6 46, 14.65 46",
+        "Shorter": "14.65 46, 14.7 46",
+        "Main": "14.7 46, 15.5 46",
+        "Beyond": "15.5 46, 15.55 46",
+        "Brook": "14.6 46.1, 14.6 46",
+        "Hidden": "14.6 46, 14.6 45.9",
+        "Gauge": "14.3 46, 14.31 46",
+    }
+    flows = [("Long", "Short"), ("Short", "Shorter"), ("Shorter", "Main"), ("Main", "Beyond"), ("Brook", "Short"),
+             ("Long", "Hidden"), ("Long", "Gauge"), ("Beyond", "Main")]  # fmt: skip
+    with twin.connect() as conn:
+        conn.execute(
+            "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('watercourse', 'a', 'a', 'line'), "
+            "('monitoring_station', 'b', 'b', 'point') ON CONFLICT DO NOTHING"
+        )
+        ids = {
+            name: conn.execute(
+                "INSERT INTO entity (type, name, geom, access_class) VALUES (%s, %s, ST_GeomFromText(%s, 4326), %s) RETURNING entity_id",
+                ["monitoring_station" if name == "Gauge" else "watercourse", name, f"LINESTRING({line})",
+                 "internal" if name == "Hidden" else "public"],
+            ).fetchone()[0]
+            for name, line in lines.items()
+        }  # fmt: skip
+        for a, b in flows:
+            conn.execute(
+                "INSERT INTO relation (src_id, dst_id, type, source) VALUES (%s, %s, 'upstream_of', 'derived:river_network')",
+                [ids[a], ids[b]],
+            )
+        drawn = [r["name"] for r in registry.map_base(conn, Access())["rivers"] if r["entity_id"] in ids.values()]
+        conn.rollback()
+    assert drawn == ["Long", "Short", "Shorter", "Main", "Beyond"]  # each once, no brook, nothing hidden
+
+
 def test_the_roads_of_the_country_come_as_lines_by_kind(client):
     for road in ok(client.get(f"{V1}/map/roads"), models.MapRoads)["roads"]:
         assert road["kind"] in {"motorway", "main"} and road["geometry"]["type"].endswith("LineString")
@@ -518,6 +557,41 @@ def test_a_search_gives_what_is_called_just_so_first(client, twin):
     assert names(order="match", limit=2) == ([four, one], None)  # the best two; there is no page after them
     for wrong in ({"order": "match"}, {"order": "match", "q": "Bo", "cursor": names(limit=2)[1]}):
         assert client.get(f"{V1}/entities", params=wrong).status_code == 422
+
+
+def test_a_lake_comes_before_what_is_named_after_it(client, twin):
+    kinds = ("traffic_counter", "monitoring_station", "catchment", "water_body", "settlement")
+    with twin.connect() as conn:
+        for kind in kinds:
+            conn.execute(
+                "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES (%s, 'a', 'a', 'any') "
+                "ON CONFLICT DO NOTHING",
+                [kind],
+            )
+            conn.execute(
+                "INSERT INTO entity (type, name, geom) VALUES (%s, 'Zeleno jezero', ST_GeomFromText('POINT(14 46)', 4326))",
+                [kind],
+            )
+    found = ok(client.get(f"{V1}/entities", params={"q": "zeleno jezero", "order": "match"}), models.EntityPage)
+    got = [e["type"] for e in found["items"]]
+    assert got == ["water_body", "settlement", "traffic_counter", "monitoring_station", "catchment"]
+
+
+def test_a_whole_word_comes_before_a_part_of_a_word(client, twin):
+    names = ["Moravče", "Dravče (vas)", "ČHE Avče", "Avče"]
+    with twin.connect() as conn:
+        for name in names:
+            conn.execute(
+                "INSERT INTO entity (type, name, geom) VALUES ('station', %s, ST_GeomFromText('POINT(14 46)', 4326))",
+                [name],
+            )
+
+    def found(q):
+        answer = ok(client.get(f"{V1}/entities", params={"q": q, "order": "match"}), models.EntityPage)
+        return [e["name"] for e in answer["items"]]
+
+    assert found("avče") == ["Avče", "ČHE Avče", "Moravče", "Dravče (vas)"]
+    assert found("(vas") == ["Dravče (vas)"]  # signs in the word are only signs
 
 
 def test_quantities_in_the_language_asked_for(client):

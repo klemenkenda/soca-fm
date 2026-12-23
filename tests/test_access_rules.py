@@ -160,6 +160,7 @@ PATH_VALUES = {
     "z": [7],
     "x": [69],
     "y": [45],
+    "day": ["2023-08-04", "2023-08-05"],  # of the demonstration on the board
     "scenario_id": ["hidden_scenario"],
     "run_id": ["hidden_run"],
 }

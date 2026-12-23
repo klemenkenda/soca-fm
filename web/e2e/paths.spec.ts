@@ -19,7 +19,11 @@ import {
   scenarios,
   serveApi,
   radiation,
+  refusedOn,
 } from './api';
+
+// whatever a test answers itself: a page must not ask for what the real API refuses
+test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
 
 test('the situation: a station opens its chart, with the thresholds', async ({ page }) => {
   const api = await serveApi(page, answers());
@@ -967,7 +971,7 @@ test('logging in with a password, and people and groups from the menu of the per
 
 test('a long name among the last events breaks and leaves the column as wide as it was', async ({ page }) => {
   const table = answers(OPERATOR);
-  const type = 'road_accident_reported_by_a_road_user';
+  const type = 'reported_accident';
   table['GET /api/v1/event-types'] = {
     body: {
       items: [{ type, group: type, name: 'Nesreča po obvestilu uporabnika ceste na avtocesti proti Ljubljani' }],
@@ -975,7 +979,7 @@ test('a long name among the last events breaks and leaves the column as wide as 
   };
   table['GET /api/v1/events'] = {
     body: {
-      items: [{ event_id: 5, type, source: 'nap', ext_id: '5', t_start: new Date().toISOString(), severity: 3, attrs: {} }],
+      items: [{ event_id: 5, type, source: 'nap', ext_id: '5', t_start: new Date().toISOString(), severity: 3, attrs: { road: `A1-${'dolgoime'.repeat(20)}` } }],
       next: null,
       attribution: [],
     },
@@ -1257,4 +1261,193 @@ test('the map draws the water of a lake that comes and goes, and none where it i
   await page.reload();
   await expect(drawer).toContainText('Below 250 cm');
   await expect(drawn).toHaveCount(0);
+});
+
+test('power cuts are on the map without being asked for: full now, an outline when announced; a click says all', async ({ page }) => {
+  const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const cut = (id: number, kind: string, from: number, to: number, lon: number, station: string) => ({
+    event_id: id, type: `power_cut_${kind}`, source: 'power_cuts', ext_id: String(id), t_start: at(from), t_end: at(to), lon, lat: 46.05, geom_quality: 'exact',
+    entity_id: null, severity: null, magnitude: null, first_seen: at(-20), last_seen: at(0), attrs: { station, distributor: 'Elektro Maribor', reason: 'Revizija' },
+  }); // prettier-ignore
+  const table = answers(OPERATOR);
+  const sources = (table['GET /api/v1/sources']!.body as { items: object[] }).items;
+  table['GET /api/v1/sources'] = { body: { items: [...sources, { ...sources[0], name: 'power_cuts' }] } };
+  table['GET /api/v1/events/types'] = {
+    body: {
+      items: [
+        { code: 'power_cut', parent: null, name: 'Power cut', severity_scale: null },
+        { code: 'power_cut_planned', parent: 'power_cut', name: 'Planned power cut', severity_scale: null },
+      ],
+    },
+  };
+  await serveApi(page, table);
+  await page.route(/\/api\/v1\/events\?.*phase=/, (route) => {
+    const now = route.request().url().includes('phase=now');
+    const items = now
+      ? [cut(1, 'planned', -1, 3, 14.5, 'LIPA'), cut(2, 'planned', -1, 2, 14.501, 'HRAST')]
+      : [cut(3, 'planned', 5, 7, 15.4, 'BUKEV'), cut(4, 'planned', 90, 92, 13.9, 'JELKA')];
+    return route.fulfill({ json: { items, next: null, attribution: [] } });
+  });
+  await page.goto('/map');
+  const marks = page.locator('.leaflet-marker-icon[data-cut]');
+  await expect(marks).toHaveCount(2); // two near ones together, and not yet the one of the day after tomorrow
+  const now = page.getByRole('button', { name: 'Without power now: 2' });
+  await expect(now).toHaveAttribute('data-cut', 'planned');
+  await expect(page.getByRole('button', { name: 'Announced: 1' })).toHaveAttribute('data-cut', 'announced');
+  await now.click();
+  const popup = page.locator('.leaflet-popup-content');
+  await expect(popup).toContainText(/Planned power cut: TP Lipa.*Elektro Maribor · reason given by the distributor: revizija/);
+  await expect(popup).toContainText('TP Hrast');
+  await page.getByRole('checkbox', { name: 'also those more than 24 hours ahead' }).check();
+  await expect(marks).toHaveCount(3);
+  await page.getByRole('checkbox', { name: /^Power cut/ }).uncheck();
+  await expect(marks).toHaveCount(0);
+});
+
+test('Slovenia now on a busy evening: the column stays as short as the map beside it and the page as wide as the screen', async ({ page }) => {
+  const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  let id = 100;
+  const long = 'Popolna zapora ceste zaradi izrednega dogodka, obvoz je urejen po vzporednih regionalnih cestah, '.repeat(6);
+  const event = (type: string, from: number, to: number | null, attrs: object = {}, more: object = {}) => ({
+    event_id: ++id, type, source: 'nap', ext_id: `${id}`, t_start: at(from), t_end: to === null ? null : at(to), lon: 14 + (id % 20) / 10, lat: 45.8 + (id % 7) / 10,
+    geom_quality: 'exact', entity_id: null, severity: null, magnitude: null, first_seen: at(-1), last_seen: at(0), attrs, ...more,
+  }); // prettier-ignore
+  const many = (n: number, make: (i: number) => object) => Array.from({ length: n }, (_, i) => make(i));
+  const now = [
+    ...many(50, (i) => event('power_cut_planned', -2, 3, { station: `TP ${i}`, distributor: i % 2 ? 'Elektro Maribor' : 'Elektro Gorenjska', reason: 'Vzdrževalna dela' })),
+    event('closure', -3, null, { road: `G2-${'108'.repeat(40)}, Vzorec - Primer`, text_sl: long, open: true }),
+    event('weather_condition', -4, null, { road: 'A9, Vzorec - Primer', text_en: 'fog, reduced visibility', open: true }),
+    ...many(30, () => event('roadworks', -90, 900, { road: 'R1', text_sl: long, open: true })),
+    ...many(20, () => event('intervention_assistance', -1, null, { municipality: 'Primer' })),
+  ];
+  const coming = many(50, (i) => event('power_cut_planned', 20 + i / 10, 26, { station: `TP ${i}`, distributor: 'Elektro Primorska' }));
+  const over = [...many(8, (i) => event(i % 2 ? 'intervention_fire' : 'intervention_transport', -8, null, { municipality: 'Primer', subtype_name: long })), event('earthquake', -5, null, { place: 'PRIMER' }, { magnitude: 1.1 })];
+  const table = answers(OPERATOR);
+  const credit = (i: number) => ({ source: `s${i}`, title: `Source ${i}`, publisher: `Publisher ${'of long names '.repeat(5)}${i}`, attribution: null, licence: 'CC BY 4.0', licence_url: null });
+  const attribution = many(12, credit);
+  table['GET /api/v1/alerts'] = { body: { items: many(25, (i) => ({ ...ALERT, alert_id: i, title: `${ALERT.title} ${'and again '.repeat(i)}` })), next: null, attribution } };
+  await serveApi(page, table);
+  await page.route(/\/api\/v1\/events\?(?!.*format=geojson)/, (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    const phase = q.get('phase');
+    const all = phase === 'now' ? now : phase === 'coming' ? coming : phase === 'over' ? over : [...now, ...over];
+    const items = (all as { type: string }[]).filter((e) => q.getAll('type').some((x) => e.type.startsWith(x)));
+    return route.fulfill({ json: { items, next: phase ? 'more' : null, attribution } });
+  });
+  for (const width of [1920, 1440, 1120, 1000, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const events = page.getByRole('region', { name: 'Important events, last 24 hours' });
+    await expect(events.getByText('Fog, reduced visibility')).toBeVisible();
+    await expect(events.getByText(/^25 planned power cuts, Elektro/)).toHaveCount(1);
+    await expect(events).not.toContainText(/roadworks: |technical help$|earthquake/i);
+    const seen = await page.evaluate(() => {
+      const day = document.getElementById('day-title')!.closest('section')!;
+      const column = day.parentElement!;
+      const map = document.getElementById('map-title')!.closest('section')!;
+      return { page: document.documentElement.scrollWidth, screen: document.documentElement.clientWidth, column: column.getBoundingClientRect().height, map: map.getBoundingClientRect().height, events: day.getBoundingClientRect().height };
+    });
+    expect(seen.page, `width at ${width}`).toBeLessThanOrEqual(seen.screen);
+    if (width > 1100) expect(seen.column, `height at ${width}`).toBeLessThanOrEqual(seen.map + 1);
+    expect(seen.events, `events at ${width}`).toBeLessThan(900);
+    for (const line of await events.locator('section > ul > li').all()) expect((await line.boundingBox())!.height, `a line at ${width}`).toBeLessThan(62);
+    // a long text is cut, and whole after a click
+    const closure = events.getByRole('button', { name: /Vzorec - Primer.*Popolna zapora/s });
+    const height = async () => (await closure.boundingBox())!.height;
+    expect(await height(), `an event at ${width}`).toBeLessThan(50);
+    await closure.click();
+    await expect(closure).toHaveAttribute('aria-expanded', 'true');
+    expect(await height()).toBeGreaterThan(80);
+    await closure.click();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/now-${width}.png`, fullPage: true });
+  }
+});
+
+test('fog on the road has a mark on both maps, told once for both directions; without access it is not even asked for', async ({ page }) => {
+  const since = new Date(Date.now() - 30 * 3_600_000).toISOString(); // longer than a day: it still goes on
+  const weather = (id: number, lon: number, lat: number, text_en: string) => ({
+    event_id: id, type: 'weather_condition', source: 'nap', ext_id: String(id), t_start: since, t_end: null, lon, lat, geom_quality: 'exact',
+    entity_id: null, severity: null, magnitude: null, first_seen: since, last_seen: since, attrs: { road: `A9, Example ${id}`, text_en, open: true },
+  }); // prettier-ignore
+  const items = [weather(1, 14.6, 45.9, 'fog, reduced visibility'), weather(2, 14.601, 45.9, 'fog, reduced visibility'), weather(3, 15.6, 46.4, 'snow condition, road closed'), weather(4, 14.1, 46.3, 'smoke')];
+  let asked = 0;
+  await serveApi(page, answers());
+  await page.route(/\/api\/v1\/events\?type=weather_condition&phase=now/, (route) => {
+    asked++;
+    return route.fulfill({ json: { items, next: null, attribution: [] } });
+  });
+  await page.goto('/map');
+  await expect(page.getByRole('checkbox', { name: /^Road event|^road event|^Traffic accident/ }).first()).toBeVisible();
+  await expect(page.getByText('fog and other dangerous weather, now')).toHaveCount(0);
+  expect(asked).toBe(0);
+
+  const table = answers(OPERATOR);
+  const sources = (table['GET /api/v1/sources']!.body as { items: object[] }).items;
+  table['GET /api/v1/sources'] = { body: { items: [...sources, { ...sources[0], name: 'nap' }] } };
+  table['GET /api/v1/events/types'] = { body: { items: [{ code: 'road_event', parent: null, name: 'Road event' }, { code: 'weather_condition', parent: 'road_event', name: 'Road conditions from weather' }] } };
+  await page.unrouteAll();
+  await serveApi(page, table);
+  await page.route(/\/api\/v1\/events\?type=weather_condition&phase=now/, (route) => route.fulfill({ json: { items, next: null, attribution: [] } }));
+  await page.goto('/map');
+  const marks = page.locator('.leaflet-marker-icon[data-road]');
+  await expect(marks).toHaveCount(3);
+  await expect(page.locator('.leaflet-marker-icon[data-road="other"]')).toHaveAttribute('aria-label', /^Road conditions from weather: A9, Example 4/); // smoke is no fog
+  await page.locator('.leaflet-marker-icon[data-road="fog"]').click();
+  const popup = page.locator('.leaflet-popup-content');
+  await expect(popup).toContainText('Fog, reduced visibility: A9, Example 1');
+  await expect(popup).toContainText('Fog, reduced visibility: A9, Example 2');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/road-map.png` });
+  await page.getByRole('checkbox', { name: 'fog and other dangerous weather, now' }).uncheck();
+  await expect(marks).toHaveCount(0);
+
+  await page.goto('/?layer=events');
+  const small = page.getByRole('img', { name: 'Map of Slovenia: Events' });
+  await expect(small.locator('path[class*="sign"]')).toHaveCount(4);
+  await small.locator('g').filter({ has: page.locator('path[class*="sign"]') }).nth(2).hover();
+  await expect(page.getByRole('status').filter({ hasText: 'Snow on the road: A9, Example 3' })).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/road-now.png`, fullPage: true });
+});
+
+test('the board has power cuts and fog as calm marks, and says what is missing where the map is empty', async ({ page }) => {
+  const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const event = (id: number, type: string, source: string, lon: number, lat: number, from: number, to: number | null, attrs: object) => ({
+    event_id: id, type, source, ext_id: String(id), t_start: at(from), t_end: to === null ? null : at(to), lon, lat, geom_quality: 'exact',
+    entity_id: null, severity: null, magnitude: null, first_seen: at(-20), last_seen: at(0), attrs,
+  }); // prettier-ignore
+  const cuts = [
+    event(61, 'power_cut_unplanned', 'power_cuts', 15.9, 46.6, -2, null, {}),
+    ...Array.from({ length: 24 }, (_, i) => event(100 + i, 'power_cut_planned', 'power_cuts', 13.75 + (i % 8) * 0.32, 45.6 + Math.floor(i / 8) * 0.42, -1, 4, {})),
+  ];
+  const fog = [event(71, 'weather_condition', 'nap', 14.2, 45.8, -3, null, { road: 'A1, Example', text_en: 'fog', open: true })];
+  const table = board(answers(OPERATOR));
+  const sources = (table['GET /api/v1/sources']!.body as { items: object[] }).items;
+  const like = sources.find((s) => (s as { name: string }).name === 'nap') ?? sources[0]!;
+  table['GET /api/v1/sources'] = { body: { items: [...sources, { ...like, name: 'nap' }, { ...like, name: 'power_cuts' }] } };
+  await serveApi(page, table);
+  await page.route(/\/api\/v1\/events\?.*phase=(now|coming)/, (route) => {
+    const url = new URL(route.request().url());
+    const items = url.searchParams.get('phase') === 'coming' ? [] : url.searchParams.getAll('type').includes('weather_condition') ? fog : cuts;
+    return route.fulfill({ json: { items, next: null, attribution: [] } });
+  });
+  for (const [width, height] of [[1920, 1080], [1280, 720], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/board');
+    await expect(page.locator('a[href="/situation?event=61"]')).toContainText('power failure');
+    await expect(page.locator('li[data-rank=calm] [data-road=fog]')).toHaveCount(1);
+    await expect(page.locator('li[data-rank=calm] [data-cut=planned]').first()).toBeAttached();
+    const line = page.locator('main div').filter({ hasText: /^Power cuts: 25 now, 0 more today\s*without Elektro Ljubljana and Elektro Celje$/ });
+    await expect(line).toBeVisible();
+    const box = (await line.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    const under = await page.locator('li[data-rank] a > span:first-child').evaluateAll((all, b) => all.filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.left < b.x + b.width && b.x < r.right && r.top < b.y + b.height && b.y < r.bottom;
+    }).length, box); // prettier-ignore
+    expect(under, `marks under the line at ${width}`).toBe(0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/board-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/situation?event=71');
+  await expect(page.getByRole('heading', { name: 'Dangerous weather on the road' })).toBeVisible();
 });

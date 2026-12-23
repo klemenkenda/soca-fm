@@ -648,6 +648,36 @@
     "water": "River or water",
     "waterKind": "Kind of water",
     "areaBy": "{{area}}, by the state water cadastre",
+    "cover": {
+      "alpineGrassland": "Alpine grassland",
+      "arable": "Arable",
+      "bareOpen": "Bare open",
+      "builtUp": "Built up",
+      "dryOpen": "Dry open vegetated",
+      "broadleaf": "Forest broadleaf",
+      "conifer": "Forest conifer",
+      "mixed": "Forest mixed",
+      "hops": "Hops",
+      "marshMeadow": "Marsh meadow",
+      "meadow": "Meadow",
+      "olives": "Olive grove",
+      "orchardExtensive": "Orchard extensive",
+      "orchardIntensive": "Orchard intensive",
+      "wetland": "Other wetland",
+      "overgrown": "Overgrown",
+      "peatBog": "Peat bog",
+      "reed": "Reed",
+      "sea": "Sea",
+      "vineyard": "Vineyard",
+      "water": "Water",
+      "at": "{{cover}}, {{place}}"
+    },
+    "patch": {
+      "lakeFloor": "Cerkniško jezero, lake floor",
+      "lakeNorth": "Cerkniško jezero, north",
+      "lakePivka": "Intermittent lake near Pivka",
+      "gulf": "Sea, Gulf of Koper"
+    },
     "given": {
       "lake": "Unnamed lake",
       "oxbow": "Unnamed oxbow",
@@ -912,12 +942,14 @@
     "magnitude": "Size"
   },
   "eventLine": {
+    "weather": { "fog": "Fog, reduced visibility", "snow": "Snow on the road", "ice": "Ice on the road", "wind": "Strong wind on the road", "water": "Water on the road" },
     "noEnd": "since {{from}}, end not known",
     "depth": "{{v}} km deep",
     "felt": "felt by people",
     "megawatts": "up to {{v}} MW not available",
     "peak": "highest {{v}}",
     "threshold": "threshold {{v}}",
+    "reason": "reason given by the distributor: {{v}}",
     "early": "ended before the time announced",
     "units_one": "{{count}} unit",
     "units_other": "{{count}} units",
@@ -1392,16 +1424,18 @@
     "all": "all values",
     "below": "below {{v}}",
     "from": "{{v}} and more",
-    "eventsDay": "Where events began in the last 24 hours",
+    "eventsDay": "Where important events began in the last 24 hours",
     "stations_one": "{{n}} station, measured in the last day",
     "stations_other": "{{n}} stations, measured in the last day",
     "asTable": "Show as a table",
     "station": "Station",
     "measured": "Measured",
-    "lastDay": "Last 24 hours",
-    "recent": "Events",
-    "noEvents": "No events in this time.",
-    "activity": "Events by hour, last 7 days",
+    "lastDay": "Important events, last 24 hours",
+    "onlyNewest": "Only the newest events are counted ({{n}}); there were more.",
+    "allEvents": "All events, also technical help and roadworks",
+    "recent": "What is going on",
+    "noEvents": "No important events in this time.",
+    "activity": "Important events by hour, last 7 days",
     "eventCount_one": "{{n}} event",
     "eventCount_other": "{{n}} events",
     "severity": "severity {{n}}",
@@ -1413,6 +1447,7 @@
     "cellHint": "the paler, the fewer events in the square"
   },
   "map": {
+    "roadWeather": "fog and other dangerous weather, now",
     "title": "Map",
     "layers": "Layers",
     "search": "Search places",
@@ -1524,7 +1559,6 @@
     },
     "seriousOnly": "only with dead or badly injured",
     "cutNoEnd": "end not known",
-    "cutsMore": "and {{n}} more",
     "cutsHidden": "Power cuts are shown only to signed-in people with access to them. That nothing is drawn does not mean that there are no cuts.",
     "cutsMissing": "Cuts that last or are announced, from Elektro Maribor, Gorenjska and Primorska. The areas of Elektro Ljubljana and Elektro Celje are missing: an empty map there does not mean that there are no cuts.",
     "policeUntil": "Police accidents from {{from}} to {{to}}: the police publish them months later.",
@@ -2442,28 +2476,46 @@
       "telecom_site": "Telecommunications site"
     }
   },
+  "cuts": {
+    "outage": "power failure",
+    "cut": "planned power cut",
+    "board": "Power cuts: {{now}} now, {{today}} more today",
+    "missing": "without Elektro Ljubljana and Elektro Celje",
+    "title": "Power cuts",
+    "unplanned": "no power, unplanned",
+    "planned": "no power, planned",
+    "announced": "announced",
+    "near": "the place is known only by its settlement",
+    "nowhere": "the exact position is not known",
+    "later": "also those more than 24 hours ahead",
+    "now": "Without power now: {{n}}",
+    "coming": "Announced: {{n}}",
+    "none": "No cut is known of now."
+  },
   "board": {
+    "load": {
+      "title": "112 interventions in 24 hours per 1,000 inhabitants, from 3 on",
+      "count_one": "{{n}} intervention",
+      "count_other": "{{n}} interventions",
+      "rate": "{{rate}} per 1,000 inhabitants"
+    },
     "demo": {
       "start": "Demo",
       "hint": "Plays a busy day of the past: the floods of August 2023",
       "band": "DEMO · {{date}} · not live",
       "clock": "Time of that day",
-      "since": "interventions of 112 since midnight",
-      "middle": "An ordinary day of {{year}}: {{n}}",
+      "mean": "mean of the day",
       "pause": "Pause",
       "play": "Play",
       "time": "Time of the day",
       "back": "Back to live",
-      "end": "The day is over",
-      "rivers_one": "{{count}} gauge above a high-water level (1 to 3)",
-      "rivers_other": "{{count}} gauges above a high-water level (1 to 3)",
-      "risk": "People living where a 10-year or 100-year flood can reach, in municipalities with high rivers (today's estimate)",
-      "notHit": "Not the number of people hit that day",
-      "afterwards": "Worked out afterwards from the day's means. At what hour a river passed its level is not known.",
       "about": "What is shown",
-      "what": "Interventions of 112 stand in their municipality, by the ten minutes in which they began; the darker, the more. The rain was measured at {{stations}} stations every half hour: a drop stands for 1 mm, and nothing is drawn where nothing was measured.",
-      "levels": "The rivers come only at the end: of 2023 we keep their daily means, not their hours. The numbers of people are those of today.",
-      "missing": "We do not hold ARSO's official warnings and the lightning of that day, so they are missing here. The rain of Kredarica is left out, as its half hours do not fit its daily total."
+      "what": "The board as it would have looked that day, by the same rules as now: interventions of 112 for six hours, near ones of a kind together.",
+      "levels": "The rivers were worked out afterwards. Of 2023 we keep only the mean of a day, so their warnings stand all day: at what hour a level was passed is not known. The numbers of people at risk are today's estimate, not the number of people hit that day.",
+      "missing": "We do not hold ARSO's official warnings of that day, so they are missing here.",
+      "model_day": "our model: on {{day}}",
+      "model_level": "above {{threshold}} ({{p}} %)",
+      "model": "Our model would have missed most of this flood: a replay made afterwards warns at 4 gauges by the morning of 4 August, at 5 more a day later, and never at 47 of the 56. Neither the model nor this system was running in 2023."
     },
     "title": "SOČA-DT",
     "licences": "Data and licences",
@@ -2515,6 +2567,19 @@
     "none": "not stated",
     "terms": "terms"
   },
+  "notSeen": {
+    "public": "Among the public data",
+    "yours": "Among the data you may see,",
+    "login": "Log in to see them",
+    "who": "Interventions, road events and power cuts are shown to those logged in who have access.",
+    "none": {
+      "now": "{{among}} nothing is going on now.",
+      "coming": "{{among}} nothing is announced.",
+      "over": "{{among}} nothing has ended in this time.",
+      "important": "{{among}} there are no important events.",
+      "incidents": "{{among}} there are no incidents in the last 24 hours."
+    }
+  },
   "incidents": {
     "title": "Incidents of the last 24 hours",
     "none": "No incidents in the last 24 hours.",
@@ -2524,6 +2589,7 @@
     "count_other": "{{count}} incidents in 24 hours"
   },
   "live": {
+    "roadWeather": "Dangerous weather on the road",
     "title": "Situation in detail",
     "lead": "The warnings (ARSO's, our own and those the forecasts expect) and events of the situation board, with the data behind them, and the places with the most people at risk at any time. Events are of the last 24 hours.",
     "loggedOut": "You are not logged in, so 112 interventions and road events are missing.",
@@ -2567,6 +2633,7 @@
     }
   },
   "provenance": {
+    "cuts": "As the distributors publish the cuts on their own pages.",
     "title": "Where the data come from",
     "terms": "terms of use",
     "file": "file of {{day}}",

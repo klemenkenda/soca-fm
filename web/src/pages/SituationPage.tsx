@@ -33,6 +33,10 @@ import css from '../components/board/situation.module.css';
 import { coverOf, MAPPED_IN_PART, roundPeople, START } from '../components/exposure/choice';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer, Failed, Loading } from '../components/states';
+import { CutIcon } from '../components/cuts/CutIcon';
+import { useCutPoints } from '../components/cuts/useCutPoints';
+import { RoadIcon } from '../components/roadWeather/RoadIcon';
+import { useNothing } from '../components/events/Access';
 import { useReader } from '../components/events/EventPhases';
 import { tell, type Reader } from '../eventLine';
 import { formatInstant, formatNumber, formatUnit, plainCode } from '../format';
@@ -57,6 +61,7 @@ export function SituationPage() {
   const [theme] = useTheme();
   const [params, setParams] = useSearchParams();
   const [shown, setShown] = useState<Shown>('all');
+  const nothing = useNothing();
 
   const alertId = Number(params.get('alert')) || null;
   const eventIds = useMemo(() => idsIn(params.get('event')), [params]);
@@ -68,6 +73,12 @@ export function SituationPage() {
   const ours = useMemo(() => [...live.alerts, ...live.expected], [live.alerts, live.expected]);
   const alert = ours.find((a) => a.alert.alert_id === alertId)?.alert;
   const events = live.events.filter((e) => eventIds.includes(e.event.event_id));
+  const { power, road } = live;
+  const onRoads = road.filter((w) => eventIds.includes(w.id));
+  const cutsNow = useMemo(() => power.cuts.filter((c) => c.state !== 'announced'), [power.cuts]);
+  const { points: cutPoints, words: cutWords } = useCutPoints(cutsNow);
+  const listed = power.items.filter((c) => c.state !== 'announced');
+  const cuts = power.items.filter((c) => eventIds.includes(c.e.event_id));
   const warnings = live.official.filter((o) => warningIds.includes(o.id));
   const chosen = alertId !== null || warningIds.length > 0 || eventIds.length > 0 || (risk !== null && municipality !== null);
 
@@ -183,7 +194,20 @@ export function SituationPage() {
                 </List>
               )}
               {(shown === 'all' || shown === 'events') && (
-                <List title={t('live.shown.events')} empty={t(me.data?.anonymous ? 'incidents.loggedOut' : 'live.noEvents')} n={live.events.length}>
+                <List title={t('live.shown.events')} empty={me.data?.anonymous ? t('incidents.loggedOut') : nothing('incidents', t('live.noEvents'))} n={live.events.length + road.length}>
+                  {road.map(({ e, kind }) => {
+                    const { name, where, when, more } = tell(e, reader);
+                    return (
+                      <Row
+                        key={e.event_id}
+                        icon={<RoadIcon kind={kind} />}
+                        title={where ? `${name}: ${where}` : name}
+                        more={[when, ...more].filter(Boolean).join(' · ')}
+                        chosen={eventIds.includes(e.event_id)}
+                        onClick={() => choose({ event: String(e.event_id) })}
+                      />
+                    );
+                  })}
                   {[...live.events].sort((a, b) => Number(a.over) - Number(b.over)).map((e) => (
                     <Row
                       key={e.event.event_id}
@@ -195,6 +219,26 @@ export function SituationPage() {
                     />
                   ))}
                 </List>
+              )}
+              {(shown === 'all' || shown === 'events') && power.may && (
+                <>
+                  <List title={t('cuts.title')} empty={t('cuts.none')} n={listed.length}>
+                    {listed.map((c) => {
+                      const { name, where, when, more } = tell(c.e, reader);
+                      return (
+                        <Row
+                          key={c.e.event_id}
+                          icon={<CutIcon state={c.state} near={c.e.geom_quality !== 'exact'} />}
+                          title={where ? `${name}: ${where}` : name}
+                          more={[when, ...more].join(' · ')}
+                          chosen={eventIds.includes(c.e.event_id)}
+                          onClick={() => choose({ event: String(c.e.event_id) })}
+                        />
+                      );
+                    })}
+                  </List>
+                  <p className={css.quiet}>{t('map.cutsMissing')}</p>
+                </>
               )}
               {(shown === 'all' || shown === 'risks') && (
                 <List title={t('live.shown.risks')} empty={t('state.noData')} n={live.risks.length}>
@@ -223,6 +267,9 @@ export function SituationPage() {
                 onPickArea={(ids) => choose({ warning: ids.join(',') })}
                 dots={dots}
                 alerts={marks}
+                cuts={cutPoints}
+                cutWords={cutWords}
+                road={road}
                 cells={[]}
                 cellDeg={0.05}
                 selected={events[0]?.event.event_id ?? null}
@@ -240,7 +287,15 @@ export function SituationPage() {
             (warnings.length ? <OfficialDetail key={warningIds.join()} warnings={warnings} live={live} /> : <Gone />)}
           {eventIds.length > 0 &&
             !live.loading &&
-            (events.length ? <EventDetail key={eventIds.join()} events={events} live={live} /> : <Gone />)}
+            (events.length ? (
+              <EventDetail key={eventIds.join()} events={events} live={live} />
+            ) : cuts.length ? (
+              <Told key={eventIds.join()} title={t('cuts.title')} source="power_cuts" how={t('provenance.cuts')} events={cuts.map((c) => c.e)} at={cutsNow.find((c) => eventIds.includes(c.e.event_id))} live={live} />
+            ) : onRoads.length ? (
+              <Told key={eventIds.join()} title={t('live.roadWeather')} source="nap" how={t('provenance.eventHow')} events={onRoads.map((w) => w.e)} at={onRoads[0]} live={live} />
+            ) : (
+              !power.pending && <Gone />
+            ))}
           {risk && municipality && <RiskDetail key={`${risk}${municipality}`} first={risk} id={municipality} live={live} />}
           <Attribution credits={[...new Map(live.credits.map((c) => [c.source, c])).values()]} />
         </div>
@@ -539,6 +594,38 @@ function EventDetail({ events, live }: { events: LiveEvent[]; live: Live }) {
         );
       })}
       <Around at={first} live={live} skipEvents={events.map((e) => e.event.event_id)} />
+    </>
+  );
+}
+
+/** Events that are told in a line each: power cuts, weather on the roads. */
+function Told({ title, source, how, events, at, live }: { title: string; source: string; how: string; events: LiveEvent['event'][]; at?: At; live: Live }) {
+  const reader = useReader();
+  const { t, i18n } = useTranslation();
+  const newest = Math.max(...events.map((e) => Date.parse(e.last_seen)));
+  return (
+    <>
+      <section className={css.card}>
+        <h2>{title}</h2>
+        <ul className={css.near}>
+          {events.map((e) => {
+            const { name, where, when, more } = tell(e, reader);
+            return (
+              <li key={e.event_id}>
+                <b>{where ? `${name}: ${where}` : name}</b>{' '}
+                <span>{[when, ...more, e.geom_quality !== 'exact' && t(e.lon == null ? 'cuts.nowhere' : 'cuts.near')].filter(Boolean).join(' · ')}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <SourceProvenance
+          source={source}
+          title={t('provenance.event')}
+          how={how}
+          dates={[t('provenance.confirmed', { time: formatInstant(new Date(newest).toISOString(), i18n.language) })]}
+        />
+      </section>
+      {at && <Around at={at} live={live} />}
     </>
   );
 }

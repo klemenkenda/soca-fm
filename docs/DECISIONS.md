@@ -2420,14 +2420,33 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 **Decision.**
 
 - **The day is 4 August 2023**, the floods: by far the most interventions of 112 in the store, more than twice those of the next day.
-- **Only what we hold is shown.** Interventions by municipality and ten minutes (their only place), and the rain of 104 stations by half hours, drawn only where it was measured. ARSO's official warnings and the lightning of that day are not held; they are missing, and the page says so. Kredarica's rain is left out: its half hours do not fit its daily total.
-- **The rivers come at the end of the day.** Of 2023 we keep daily means. A mean above a high-water level says that the level was passed, not when. With them come the municipalities with the most people in reach of a flood, by the method of D-129, marked as today's estimate and not as the number of people hit.
-- **It is marked all the time**: a line "DEMO · 4 August 2023 · not live", a striped frame, another tint, and the clock named as the time of that day.
+- **It is the board itself.** `BoardPicture` gets its data and its clock from outside: from `useLive`, or from the day. The rules are the same, so whatever the board learns to show looks the same here. The first version was a picture of its own, with counts by municipality and rain; the user wanted our own board, and it was replaced on the same day.
+- **Only what we hold is shown.** Interventions stand for six hours in their municipality, near ones of a kind together, as on every day. ARSO's official warnings of that day are not held; they are missing, and the page says so.
+- **The gauges are in alarm all day, by the mean of the day**, and each says so beside its value. Of 2023 we keep daily means: a mean above a high-water level says that the level was passed, not when, and no hour is made up. The people at risk are today's estimate (D-129), not the number of people hit.
+- **Our model's warnings are those it would have given by that day** (the replay of D-104): four gauges, marked as the model's. One forecast is from the day before; the other three stand from 10:00, when the weather model's run of that night could have been there. The folded text says that the model would have missed most of this flood. The replay is no part of the store, so the four stand in the code.
+- **It is marked all the time**: a line "DEMO · 4 August 2023 · not live", a thin frame, and the clock named as the time of that day. No mark leads to a page, because the pages show the present.
 - **The live board comes first.** The demonstration ends at once when radiation is raised, when an alarm or a red warning of ARSO opens that was not there at its start, and when the connection is lost or the data are too old. It ends by itself after one run, and after ten minutes also when paused. It never starts by itself, it is not in the address, so a reload shows the live board, and a screen without mouse and touch has no button.
-- **It only reads** (`GET /demo`, `GET /demo/{code}`). High water is worked out by the query and never written as an alert, so nobody is told.
+- **It only reads** (`GET /demo/days`, `GET /demo/days/{day}`). High water is worked out by the query and never written as an alert, so nobody is told.
 - **Interventions stay restricted.** Whoever may not see them gets no day and no button. The day is worked out by the API and kept in its memory; no file of it is in the repository.
 
-**Consequences.** Another day is one line in `store/queries/demo.py`, but its rain and its texts have to be checked first: the texts say what is missing on this day.
+**Consequences.** Another day is one line in `store/queries/demo.py`, but its texts have to be checked first: they say what is missing on this day.
+
+The day also showed what the live board does in a great flood: with 45 gauges in alarm their names lay on each other, and interventions covered the triangles. Now a warning always lies over the events, an alarm over the warnings, and an alarm always keeps its name. A warning without room shows only the name of its gauge, or only its mark.
+
+## D-170: The situation board colours the municipalities by the interventions of the last 24 hours per inhabitant (2026-12-23)
+
+**Context.** The marks say where something happens, but not how hard a place is hit for its size. The user liked this colouring in the first version of the demonstration and asked for it on the normal board, perhaps by the number of inhabitants.
+
+**Decision.**
+
+- **The interventions of 112 that the board shows, of the last 24 hours, per 1,000 inhabitants.** Not since midnight, or the map would be empty every night. Closures, earthquakes and accidents told by others are not counted: the same accident often comes from 112 too.
+- **From three events on.** One event in a municipality of a few hundred people would otherwise shine brightest. It is a plain rule that can be said in a line; since 2018 one municipality in the country reaches it on the middle day.
+- **The steps are fixed: 0.5, 1, 3 and 10 per 1,000.** From the store: an ordinary day (15 events in the whole country) colours nothing. On the stormy 27 March 2026 it was 56 municipalities, 27 of them between 1 and 3, 16 between 3 and 10 and two above. On 4 August 2023 the hardest hit had about 30.
+- **Below everything else.** The tint of an alarm replaces it. The key stands only on a day with a colour, so a quiet board looks as before. A click on a municipality gives its numbers, and a screen reader gets them as a list.
+- **The inhabitants** are those of the 1 km grid of the Census 2021 that we hold, by area, now part of `GET /map/base`. An estimate, good for a rate.
+- **Access**: worked out in the browser from the events that the caller may see. Without interventions there is no colour, and a click says nothing: "0 interventions" would be untrue for whoever may not see them.
+
+**Consequences.** The board read at most the newest 1,000 events of 24 hours, which was too few on the worst days (4,674 on 4 August 2023), so older marks would have been missing. It now reads all pages, up to 10,000 events. The demonstration has the colouring by itself, since it is the same board.
 
 ## D-162: The tables of the statistical office and of Eurostat are asked for once a week, only those updated (2026-12-23)
 
@@ -2443,3 +2462,18 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **The rules stand in one place, `ingest/updates.py`**; a connector only reads the list and fetches a table.
 
 **Consequences.** New values are read at once, on top of the lake. The dates in the catalogue follow with the next build of the lake, at most about a week later.
+
+## D-167: Power cuts are drawn as marks, the planned ones quietly (2026-12-23)
+
+**Context.** The user asked for the power cuts on the situation board and on the map. The map had them as coloured squares that had to be switched on. On a working day there are many: the lists of 22 December name more than fifty of Elektro Maribor alone.
+
+**Decision.**
+
+- **A crossed-out plug, in one form everywhere.** Not a bolt, which stands for power plants and substations. Full: no power now. Black and yellow: nobody planned it. An outline: announced, also when the distributor calls it unplanned (D-164).
+- **On the map from the start**: what goes on now and what begins within 24 hours. The other events there still have to be chosen.
+- **Near ones are one mark.** It shows the most important cut and counts only those like it, so a full mark with a 2 means two without power now. The others are in the popup.
+- **A place known only by its settlement has a broken ring.** Cuts without a place are counted in words and listed, not drawn.
+- **The pages say that Elektro Ljubljana and Elektro Celje are missing**, since an empty map there would read as "no cuts".
+- **Without access to the source nothing is asked for**, so no number or gap can tell of it.
+
+**Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.

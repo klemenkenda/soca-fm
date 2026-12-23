@@ -1,6 +1,6 @@
 import type { Alert } from '../../api/queries';
 import { byUrgency, isUrgent } from './live';
-import { centreOf, isPastIntervention, place, together, within, type Mark } from './marks';
+import { centreOf, isPastIntervention, giveWay, place, together, within, type Mark } from './marks';
 
 const square = (x: number, y: number, d: number) => ({
   type: 'Polygon',
@@ -39,7 +39,10 @@ test('a name takes the side that is free; a risk gives way to what is live, a wa
   expect(side('c')).toBeUndefined();
   expect(side('d')).toBe('left'); // the edge of the map
   const crowd = Array.from({ length: 30 }, (_, i) => mark(`x${i}`, 500 + (i % 6) * 26, 300 + Math.floor(i / 6) * 26, 'alert'));
-  expect(place(crowd, 1000, 650)).toHaveLength(30);
+  const many = place([{ ...crowd[14]!, must: true }, ...crowd.filter((_, i) => i !== 14)], 1000, 650);
+  expect(many).toHaveLength(30); // in a great flood every warning keeps its mark, but not every one its name
+  expect(many[0]!.side).not.toBeNull(); // an alarm does
+  expect(many.filter((m) => m.side).length).toBeLessThan(30);
 });
 
 test('a place in an area, and the middle of the area', () => {
@@ -63,4 +66,14 @@ test('radiation comes first, then alarms, then the newest', () => {
   ];
   expect(items.sort(byUrgency).map((a) => a.alert_id)).toEqual([4, 3, 2, 5, 1]);
   expect(isUrgent(alert(6, 'dose_rate', 'info'))).toBe(false);
+});
+
+test('a calm mark gives way to icons and names, and is never lost', () => {
+  const fire = place([{ id: 'e1', x: 500, y: 300, r: 11, rank: 'event', lines: ['fire'] }], 1000, 650);
+  const calm = (id: string, x: number, y: number) => ({ id, x, y, r: 7, rank: 'calm' as const, lines: ['planned'] });
+  const [near, far] = giveWay([calm('c1', 503, 300), calm('c2', 100, 100)], fire, 1000, 650);
+  expect(Math.hypot(near!.x - 500, near!.y - 300)).toBeGreaterThanOrEqual(18); // off the icon
+  expect(near!.side).toBeNull(); // without a name
+  expect([far!.x, far!.y]).toEqual([100, 100]);
+  expect(giveWay(Array.from({ length: 40 }, (_, i) => calm(`c${i}`, 503, 300)), fire, 1000, 650)).toHaveLength(40);
 });

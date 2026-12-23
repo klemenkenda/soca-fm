@@ -3,30 +3,29 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import { person, renderApp, stubApi } from '../../../test/app';
-import { between, classOf, counted, DAY_MIN, DAY_S, labels, LIMIT_MS, minuteAt, secondAt, totalAt } from './run';
+import { DAY_MIN, DAY_S, eventsOf, expectedOf, lastDay, LIMIT_MS, minuteAt, secondAt, type DemoDay } from './run';
 
 // every number here is invented
 const empty = { body: { items: [], next: null, attribution: [] } };
-const DAY = { code: 'flood-2023', day: '2023-08-04', interventions: 9 };
+const DAY: DemoDay = {
+  day: '2023-08-04', start: '2023-08-03T22:00:00Z', end: '2023-08-04T22:00:00Z', types: ['intervention_natural', 'intervention_fire'],
+  events: { type: [0, 0, 1], minute: [-60, 300, 420], entity_id: [1, 1, null], lon: [14.5, 14.5, 15.2], lat: [46, 46, 46.2], magnitude: [null, null, null] },
+  gauges: [{ entity_id: 3, place: 'Reka', lon: 14.5, lat: 46.3, quantity: 'discharge', unit: 'm3/s', value: 250, passed: 3, level: 'alarm', threshold: 200 }],
+  expected: [{ entity_id: 4, place: 'Potok', lon: 15, lat: 45.8, quantity: 'discharge', unit: 'm3/s', minute: 600, issued: '2023-08-04', expected_day: '2023-08-05', probability: 0.6, median: 50, threshold: 40 }],
+  attribution: [],
+};
 const api = (more: object = {}) => ({
   'GET /api/v1/auth/me': { body: person('operator') },
   'GET /api/v1/ready': { body: { status: 'ok', database: true, loader_lag_s: 5, last_loaded: '2026-12-23T00:00:00Z' } },
+  'GET /api/v1/sources': { body: { items: [] } },
   'GET /api/v1/alerts': empty,
   'GET /api/v1/forecasts/warnings': empty,
   'GET /api/v1/events': { body: { ...empty.body, features: [] } },
   'GET /api/v1/exposure': { body: { items: [], attribution: [] } },
   'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [], bands: [] } },
   'GET /api/v1/map/roads': { body: { roads: [] } },
-  'GET /api/v1/demo': { body: { items: [DAY] } },
-  'GET /api/v1/demo/flood-2023': {
-    body: {
-      ...DAY, start: '2023-08-03T22:00:00Z', end: '2023-08-04T22:00:00Z', step_min: 10, middle_day: 2,
-      places: [{ municipality_id: 1, name: 'Mesto', counts: [[0, 4], [143, 5]] }],
-      rain: [{ name: 'Postaja', lon: 14.5, lat: 46, mm: Array(48).fill(1) }],
-      rivers: [{ entity_id: 3, name: 'Reka', lon: 14.5, lat: 46, quantity: 'discharge', unit: 'm3/s', value: 250, level: 2, threshold: 200 }],
-      attribution: [],
-    },
-  },
+  'GET /api/v1/demo/days': { body: { items: ['2023-08-04'] } },
+  'GET /api/v1/demo/days/2023-08-04': { body: DAY },
   ...more,
 });
 const ALARM = {
@@ -50,34 +49,37 @@ const start = async (answers = api()) => {
 };
 const gone = () => waitFor(() => expect(screen.queryByText(/^DEMO/)).not.toBeInTheDocument());
 
+test('a power cut that begins meanwhile neither shows on the day of the past nor ends it', async () => {
+  const answers: Record<string, object> = api({ 'GET /api/v1/sources': { body: { items: [{ name: 'power_cuts' }] } } });
+  const { client, calls } = await start(answers as ReturnType<typeof api>);
+  const cut = {
+    event_id: 9, type: 'power_cut_unplanned', source: 'power_cuts', ext_id: '9', t_start: new Date(Date.now() - 60_000).toISOString(), t_end: null,
+    lon: 14.5, lat: 46, geom_quality: 'exact', attrs: {}, first_seen: new Date().toISOString(), last_seen: new Date().toISOString(),
+  };
+  answers['GET /api/v1/events?phase=now'] = { body: { ...empty.body, items: [cut] } };
+  const before = calls.length;
+  await act(() => client.invalidateQueries());
+  await waitFor(() => expect(calls.slice(before).some((c) => c.url.includes('phase=now'))).toBe(true));
+  await waitFor(() => expect(client.isFetching()).toBe(0));
+  expect(screen.getByText('DEMO · 4 August 2023 · not live')).toBeInTheDocument();
+  expect(document.body.textContent).not.toMatch(/power failure|Power cuts/);
+});
+
 test('the time runs through the whole day, slower at its peak, and back', () => {
   expect([minuteAt(0), minuteAt(DAY_S), minuteAt(DAY_S + 9)]).toEqual([0, DAY_MIN, DAY_MIN]);
   for (const m of [0, 95, 420, 700, 1439]) expect(minuteAt(secondAt(m))).toBeCloseTo(m, 6);
   expect(secondAt(480) - secondAt(420)).toBeGreaterThan(1.5 * (secondAt(1080) - secondAt(1020)));
 });
 
-test('the counter ends at what was counted, and never runs ahead of it', () => {
-  const { total, of } = counted({ step_min: 10, places: [{ municipality_id: 1, name: 'A', counts: [[0, 4], [2, 1]] }, { municipality_id: null, name: null, counts: [[143, 5]] }] });
-  expect([total[0], total[1], total[2], total[143]]).toEqual([4, 4, 5, 10]);
-  expect(of.get(1)![143]).toBe(5);
-  expect([0, 5, 10, 15, DAY_MIN - 0.01, DAY_MIN].map((m) => totalAt(total, m, 10))).toEqual([0, 2, 4, 4, 9, 10]);
-  expect([0, 1, 5, 150].map(classOf)).toEqual([0, 1, 2, 5]);
-});
-
-test('numbers do not lie on each other; the largest keeps its name', () => {
-  const got = labels([{ id: 1, name: 'Small', n: 30, x: 105, y: 100 }, { id: 2, name: 'Large', n: 300, x: 100, y: 100 }, { id: 3, name: 'Few', n: 2, x: 500, y: 100 }]);
-  expect(got).toEqual([{ id: 2, name: 'Large', x: 100, y: 100, named: true }]);
-});
-
-test('at the end a name moves aside for a gauge, and is left out where there is no room', () => {
-  const town = { name: 'Mesto', n: 9, x: 100, y: 100 };
-  expect(between([town], [])).toEqual([town]);
-  expect(between([town], [[100, 100, 0]])[0]!.y).not.toBe(100);
-  expect(between([town], [60, 80, 100, 120, 140].map((y) => [100, y, 3]))).toEqual([]);
+test('the board gets the events of the 24 hours before, the newest first, and a forecast only once it could be known', () => {
+  const at = (minute: number) => lastDay(eventsOf(DAY), Date.parse(DAY.start) + minute * 60_000).map((e) => e.type);
+  expect([at(0), at(419), at(420)].map((e) => e.length)).toEqual([1, 2, 3]);
+  expect(at(420)[0]).toBe('intervention_fire');
+  expect([0, 599, 600].map((m) => expectedOf(DAY, m).length)).toEqual([0, 0, 1]);
 });
 
 test('whoever has no day to play sees no button; nor does anybody while radiation is raised', async () => {
-  stubApi(api({ 'GET /api/v1/demo': { body: { items: [] } } }));
+  stubApi(api({ 'GET /api/v1/demo/days': { body: { items: [] } } }));
   const first = await renderApp('/board');
   await screen.findByRole('link', { name: 'Data and licences' });
   await waitFor(() => expect(first.client.isFetching()).toBe(0));
@@ -90,21 +92,32 @@ test('whoever has no day to play sees no button; nor does anybody while radiatio
   expect(screen.queryByRole('button', { name: 'Demo' })).not.toBeInTheDocument();
 });
 
-test('it says all the time that it is not live, shows the end as worked out afterwards, and only reads', async () => {
-  const { calls } = await start();
+test('it is the board itself with the data of that day, says so all the time, and only reads', async () => {
+  const { calls } = await start(api(alarms({ ...ALARM, place: 'Zdaj' })));
   const bar = await screen.findByRole('slider', { name: 'Time of the day' });
   await userEvent.click(screen.getByRole('button', { name: 'Pause' }));
-  act(() => {
-    (bar as HTMLInputElement).value = String(DAY_MIN);
-    bar.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  expect(await screen.findByText(/^Worked out afterwards from the day's means/)).toBeInTheDocument();
-  expect(screen.getByText('An ordinary day of 2023: 2')).toBeInTheDocument();
-  expect(screen.getByTestId('demo-total')).toHaveTextContent('9');
-  expect(screen.getByText('1 gauge above a high-water level (1 to 3)')).toBeInTheDocument();
+  const to = (minute: number) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(bar, String(minute));
+      bar.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  to(420);
+  expect(screen.getByText('07:00')).toBeInTheDocument();
+  expect(screen.getByText(/^Friday,? 4 August/)).toBeInTheDocument();
+  // an alarm on its gauge from the start, by the mean of the day
+  expect(screen.getByText('Reka')).toBeInTheDocument();
+  expect(screen.getByText('250 m³/s')).toBeInTheDocument();
+  expect(screen.getByText('mean of the day')).toBeInTheDocument();
+  expect(screen.queryByText('Zdaj')).not.toBeInTheDocument(); // nothing of the present among it
+  expect(screen.queryByText('Potok')).not.toBeInTheDocument();
+  to(600);
+  expect(screen.getByText('our model: on Sat')).toBeInTheDocument();
+  expect(screen.getByText('above 40 m³/s (60 %)')).toBeInTheDocument();
   expect(screen.getByText('DEMO · 4 August 2023 · not live')).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Reka/ })).not.toBeInTheDocument(); // no mark leads to the data of the present
   await userEvent.click(screen.getByRole('button', { name: 'Back to live' }));
   await gone();
+  expect(await screen.findByText('Zdaj')).toBeInTheDocument();
   expect(calls.every((c) => c.method === 'GET')).toBe(true);
 });
 
@@ -138,7 +151,7 @@ test('a lost connection ends it, and the live board says so', async () => {
 });
 
 test('a day that cannot be loaded leaves the live board', async () => {
-  stubApi(api({ 'GET /api/v1/demo/flood-2023': { status: 404, body: { title: 'Not Found' } } }));
+  stubApi(api({ 'GET /api/v1/demo/days/2023-08-04': { status: 404, body: { title: 'Not Found' } } }));
   await renderApp('/board');
   await userEvent.click(await screen.findByRole('button', { name: 'Demo' }));
   await gone();

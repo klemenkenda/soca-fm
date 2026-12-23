@@ -65,7 +65,7 @@ from .dashboards import (
     Slug,
 )
 from .data import DataQuery, DataSeries, DaysSeries, LatestItem, LatestPage, QueryData, SeriesData, SeriesDays
-from .demo import DemoDay, DemoDayDetail, DemoDays
+from .demo import DemoDay, DemoDays
 from .events import (
     DensityCell,
     Event,
@@ -179,7 +179,6 @@ __all__ = [
     "DataSeries",
     "DaysSeries",
     "DemoDay",
-    "DemoDayDetail",
     "DemoDays",
     "DensityCell",
     "Done",

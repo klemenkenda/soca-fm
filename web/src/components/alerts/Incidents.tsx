@@ -4,13 +4,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useMe } from '../../api/queries';
 import { eventColour, quakeColour } from '../../colours';
 import { tell } from '../../eventLine';
 import { formatNumber } from '../../format';
 import { Attribution } from '../Attribution';
 import { GLYPHS } from '../board/marks';
 import { useIncidents } from '../board/useIncidents';
+import { AccessNote, useNothing } from '../events/Access';
 import { useReader } from '../events/EventPhases';
 import css from './Incidents.module.css';
 
@@ -19,7 +19,7 @@ const FIRST = 12;
 export function Incidents() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const me = useMe();
+  const nothing = useNothing();
   const reader = useReader();
   const { events, items } = useIncidents();
   const [all, setAll] = useState(false);
@@ -29,14 +29,13 @@ export function Incidents() {
       <h2 id="incidents-title">
         {t('incidents.title')} {items.length > 0 && <span className={css.n}>{formatNumber(items.length, lang)}</span>}
       </h2>
-      {me.data?.anonymous && <p className={css.quiet}>{t('incidents.loggedOut')}</p>}
+      <AccessNote />
       {events.isPending ? (
         <p className={css.quiet}>{t('state.loading')}</p>
       ) : events.isError ? (
         <p className={css.quiet}>{t('state.failed')}</p>
       ) : items.length === 0 ? (
-        // to a visitor "none" would be untrue: most are only shown after login
-        !me.data?.anonymous && <p className={css.quiet}>{t('incidents.none')}</p>
+        <p className={css.quiet}>{nothing('incidents', t('incidents.none'))}</p>
       ) : (
         <>
           <ul className={css.list}>
@@ -62,6 +61,7 @@ export function Incidents() {
               {t('incidents.all', { n: formatNumber(items.length, lang) })}
             </button>
           )}
+          {events.data.next && <p className={css.quiet}>{t('overview.onlyNewest', { n: formatNumber(events.data.items.length, lang) })}</p>}
           <Attribution credits={events.data.attribution} />
         </>
       )}

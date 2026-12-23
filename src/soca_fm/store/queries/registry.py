@@ -7,6 +7,7 @@ A row that the caller may not see and a row that does not exist give the same an
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -114,6 +115,10 @@ def quantity_id(conn: Conn, code: str) -> int | None:
 
 
 # ------------------------------------------------------------------ entities
+# kinds of things that carry the name of what they measure or belong to
+_NAMED_AFTER = ("monitoring_station", "traffic_counter", "grid_point", "catchment", "land_patch")
+
+
 def entities(
     conn: Conn,
     access: Access,
@@ -130,7 +135,8 @@ def entities(
 ) -> list[Row]:
     """Entities by type, place, name and what is measured at them. ``within``: those that touch the
     geometry of that entity. ``geometry``: also the geometry as GeoJSON text. ``best``: those that are called
-    just as ``q`` first, and what has a place before what has none; else in the order of their id."""
+    just as ``q`` first, what has a place before what has none, and a lake or a town before what is only named
+    after it (``_NAMED_AFTER``), and ``q`` as a whole word before a part of a word; else in the order of their id."""
     where = [access.clause("e.access_class"), "e.entity_id > %(after)s"]
     params: dict[str, Any] = {"after": after, "limit": limit}
     if type is not None:
@@ -157,8 +163,8 @@ def entities(
         params["has_quantity"] = has_quantity
     order = "e.entity_id"
     if best and q:
-        order = "lower(e.name) <> lower(%(word)s), e.geom IS NULL, e.entity_id"
-        params["word"] = q.strip()
+        order = "lower(e.name) <> lower(%(word)s), e.geom IS NULL, e.type = ANY(%(after_it)s), e.name !~* %(whole)s, e.entity_id"
+        params |= {"word": q.strip(), "after_it": list(_NAMED_AFTER), "whole": rf"\m{re.escape(q.strip())}\M"}
     query = f"""
         SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, e.geom_quality,
                e.elevation_m, e.parent_id, {plants.kind()} AS plant_kind,
@@ -385,7 +391,9 @@ VEIL_KM = (10, 13, 17, 22, 28, 35, 44, 55, 70)
 def map_base(conn: Conn, access: Access, *, tolerance: float = 0.003) -> dict[str, Any]:
     """What the overview map draws beneath the data, simplified to a few thousand points: the
     country's outline (the union of the municipalities), the municipalities and the larger rivers
-    (over 40 km). Geometries as GeoJSON text with five decimals (about a metre)."""
+    (over 40 km), each drawn on to where its water goes: the Poljanska Sora is long enough and the
+    Sora, its last 10 km to the Sava, is a watercourse of its own. Geometries as GeoJSON text with
+    five decimals (about a metre)."""
     clause = access.clause("e.access_class")
     country = _rows(
         conn,
@@ -398,7 +406,11 @@ def map_base(conn: Conn, access: Access, *, tolerance: float = 0.003) -> dict[st
     municipalities = _rows(
         conn,
         f"""
-        SELECT e.entity_id, e.name, ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, %(tol)s), 5) AS geometry
+        SELECT e.entity_id, e.name, ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, %(tol)s), 5) AS geometry,
+               (SELECT round(sum(g.total * CASE WHEN ST_Within(g.geom, e.geom) THEN 1
+                                    ELSE ST_Area(ST_Intersection(g.geom, e.geom)) / ST_Area(g.geom) END))::int
+                  FROM pop_grid g WHERE g.geom && e.geom AND ST_Intersects(g.geom, e.geom)
+                   AND g.year = (SELECT max(year) FROM pop_grid)) AS residents
         FROM entity e WHERE e.type = 'municipality' AND {clause} ORDER BY e.entity_id
         """,
         {"tol": tolerance},
@@ -406,9 +418,17 @@ def map_base(conn: Conn, access: Access, *, tolerance: float = 0.003) -> dict[st
     rivers = _rows(
         conn,
         f"""
+        WITH RECURSIVE drawn AS (
+            SELECT e.entity_id FROM entity e
+            WHERE e.type = 'watercourse' AND {clause} AND ST_Length(e.geom::geography) > 40000
+            UNION
+            SELECT e.entity_id FROM drawn d
+            JOIN relation r ON r.src_id = d.entity_id AND r.type = 'upstream_of' AND r.source = 'derived:river_network'
+            JOIN entity e ON e.entity_id = r.dst_id
+            WHERE e.type = 'watercourse' AND {clause} AND {access.clause("r.access_class")}
+        )
         SELECT e.entity_id, e.name, ST_AsGeoJSON(ST_Simplify(e.geom, %(tol)s), 5) AS geometry
-        FROM entity e WHERE e.type = 'watercourse' AND {clause} AND ST_Length(e.geom::geography) > 40000
-        ORDER BY e.entity_id
+        FROM drawn JOIN entity e USING (entity_id) ORDER BY e.entity_id
         """,
         {"tol": tolerance},
     )
