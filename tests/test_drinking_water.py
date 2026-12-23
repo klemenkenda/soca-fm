@@ -12,7 +12,7 @@ from soca_fm import semantics
 from soca_fm.ingest import common
 from soca_fm.ingest import drinking_water as dw
 from soca_fm.ingest.contract import default_options
-from soca_fm.registry import normalise, sources
+from soca_fm.registry import names, normalise, sources
 from soca_fm.store.flags import flag_of
 
 HEAD = ["Vzorec", "Skladnost", "Vzorčenje", "Regija", "Upravljavec", "Vodovod", "OO ID", "Območje", "Uporabnikov", "Ime mesta",
@@ -237,3 +237,27 @@ def test_every_series_finds_its_place_and_meaning_and_needs_a_login(site):
     p = n["drinking_water:7:nitrate"].place
     assert (p.type, p.scheme, p.code, p.name, p.access_class, p.lat) == ("drinking_water_area", "mpv_area", "7", "Izmišljeno", "restricted", None)
     assert n["drinking_water:7:nitrate"].unit == "mg/L" and sources.ACCESS["drinking_water"][0] == "restricted"
+
+
+@pytest.mark.parametrize(
+    ("written", "read"),
+    [
+        ("BREZJE PRI TREBELNEM", "Brezje pri Trebelnem"),
+        ("IŠKA VAS", "Iška vas"),
+        ("NOVO MESTO - STOPIČE", "Novo mesto - Stopiče"),
+        ("TRAVA - VAS", "Trava - Vas"),
+        ("KLEČE/HRASTJE - 1", "Kleče/Hrastje - 1"),
+        ("SELO 1 PRI ŽIREH", "Selo 1 pri Žireh"),
+        ("ZG. RADOVNA", "Zg. Radovna"),
+        ("SV. FLORIJAN", "Sv. Florijan"),
+        ("MIRNA VAS - V. STRMICA", "Mirna vas - V. Strmica"),
+        ("GABERNIK II", "Gabernik II"),
+        ("TKK SRPENICA", "TKK Srpenica"),
+        ("KRSINJI VRH", "Krsinji Vrh"),
+        ("Osrednji del VS Postojna-Pivka", "Osrednji del VS Postojna-Pivka"),
+        ("1002", "1002"),
+        ("", ""),
+    ],
+)
+def test_names_in_capitals_are_written_as_slovenian_writes_them(written, read):
+    assert names.spelled(written) == read

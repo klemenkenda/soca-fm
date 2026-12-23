@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Drinking water and building permits on the pages (code)
+
+- Names of water supply areas that the register writes in capitals only are written as Slovenian writes the names of settlements ("Brezje pri Trebelnem"): 808 of 972. `registry/names.py`.
+- The units of bacteria and turbidity are shown (CFU/100 mL, NTU); before, one was cut to "/(100.mL)" and the other missing.
+- Both sources have a short name and a note on how to read them; for drinking water that a sample is of the past and does not say whether the water is safe today (D-186).
+- To deploy: pull, `python scripts/web_deploy.py`, `jobs restart registry`. The names change with its next run over the source. No migration, no restart of the API.
+
 ## 2026-12-23: The electricity load of Austria, Hungary, Croatia and northern Italy, D-193 (code)
 
 - The daily job `entsoe` also asks for the load of the four neighbouring zones, from 2022: 20 requests at its first run (some 5 minutes more), then 4 a day. Restricted, like all of ENTSO-E.

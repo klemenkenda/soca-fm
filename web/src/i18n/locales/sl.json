@@ -478,6 +478,8 @@
     "ended": "NIB od {{day}} ni poslal nobene vrednosti."
   },
   "sourceNote": {
+    "drinking_water": "Vsaka vrednost je iz vzorca, vzetega na tisti dan v preteklosti. Ne pove, ali je voda danes varna: to vprašajte svojega dobavitelja vode. Kjer je bilo snovi premalo za meritev, je vpisana najmanjša količina, ki jo je laboratorij še lahko zaznal, zato so skoki v krivulji pogosto sprememba metode in ne vode. Če je bilo v dnevu več vzorcev, velja najvišja vrednost.",
+    "pis_permits": "Dovoljenja so šteta po dnevu pravnomočnosti, brez sprememb, podaljšanj in legalizacij. Dnevi do dovoljenja so mediana od vloge do pravnomočnosti, iz vsaj 5 dovoljenj; tistih, na katera se še čaka, v njej ni. Zadnja dva meseca se lahko še spremenita. Občine imajo samo letna števila, za 1 do 4 dovoljenja pa števila ni.",
     "firms": "Vroča mesta, ki jih sateliti vidijo ob preletu nekajkrat na dan, z zamudo dveh do treh ur. Toplotna točka ni poročilo o požaru: enak znak dajo tovarne, kurjenje na prostem in sonce na strehah, pod oblaki pa satelit ne vidi ničesar. Tri od štirih točk od leta 2012 so v Anhovem in na Jesenicah; te in kraji s pogostimi odsevi so med znanimi viri toplote. Med koncem zadnjega celoletnega arhiva in začetkom naših prevzemov so podatki nepopolni.",
     "erviss": "Tedenski podatki slovenske mreže izbranih ambulant, ki jih zbira ECDC. Izhajajo iz majhnega vzorca in niso vsi oboleli ali vsi testi v državi. Poleti je testiranih malo vzorcev, zato delež pozitivnih skače. ECDC zadnje tedne še popravlja. Datum vrednosti je ponedeljek tistega tedna.",
     "radioaktivnost": "Do 2. septembra 2018 je vir meritvam pripisoval za eno uro prepozen čas: za padavine je to potrjeno od leta 2006, za hitrost doze pa zelo verjetno. Vrednosti hranimo, kot so objavljene. Starejši merilniki so poleg tega novo hitrost doze dali le vsakih 60 do 90 minut, odvisno od postaje do let 2022 do 2024, zato se porast po dežju pokaže do približno eno uro pozneje.",
@@ -1698,6 +1700,8 @@
       "copernicus_cds": "Reanaliza in poplave (Copernicus)",
       "ecmwf_opendata": "Vremenska napoved (ECMWF)",
       "gurs_etn": "Prodaje nepremičnin (GURS)",
+      "pis_permits": "Gradbena dovoljenja (PIS)",
+      "drinking_water": "Pitna voda (monitoring)",
       "lpt_parking": "Parkirišča v Ljubljani (LPT)",
       "erviss": "Gripa in okužbe dihal (ECDC)",
       "power_cuts": "Izklopi elektrike (distributerji)",

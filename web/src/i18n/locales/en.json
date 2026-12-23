@@ -466,6 +466,8 @@
     "ended": "NIB has sent no values since {{day}}."
   },
   "sourceNote": {
+    "drinking_water": "Each value is from a sample taken on that day in the past. It does not tell whether the water is safe today: ask your water supplier. Where a substance was too little to measure, the value is the smallest amount the laboratory could detect, so steps in a curve are often a change of the method and not of the water. Of several samples of one day the highest value is kept.",
+    "pis_permits": "Permits are counted by the day they became final, without changes, extensions and legalisations. The days to a permit are the median from application to finality, from at least 5 permits; permits still waited for are not in it. The latest two months can still change. Municipalities have yearly numbers only, and none for 1 to 4 permits.",
     "firms": "Hot places that satellites see as they pass, a few times a day, two to three hours late. A hot spot is not a report of a fire: factories, burning in the open and the sun on roofs give the same sign, and nothing is seen below clouds. Three of four points since 2012 are at Anhovo and Jesenice; these and places of frequent reflections are among the known sources of heat. Between the end of the last yearly archive and the start of our downloads the data are incomplete.",
     "erviss": "Weekly figures of Slovenia's network of sentinel practices, collected by ECDC. They come from a small sample and are not all the sick or all the tests in the country. In summer few samples are tested, so the share of positive ones jumps. ECDC corrects recent weeks. The date of a value is the Monday of its week.",
     "radioaktivnost": "Until 2 September 2018 the source stamped its readings one hour late: shown for precipitation from 2006 on, very likely for the dose rate too. The values are kept as published. The older instruments also gave a new dose rate only every 60 to 90 minutes, until 2022 to 2024 depending on the station, so its rises after rain show up to about an hour late.",
@@ -1632,6 +1634,8 @@
       "copernicus_cds": "Reanalysis and floods (Copernicus)",
       "ecmwf_opendata": "Weather forecast (ECMWF)",
       "gurs_etn": "Property sales (GURS)",
+      "pis_permits": "Building permits (PIS)",
+      "drinking_water": "Drinking water (monitoring)",
       "lpt_parking": "Car parks of Ljubljana (LPT)",
       "erviss": "Flu and respiratory viruses (ECDC)",
       "power_cuts": "Power cuts (distributors)",
