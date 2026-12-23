@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: What goes on now is found quickly for a visitor too (code)
+
+- `/events?phase=now` took about a second without a login: almost nothing matched, so the database walked through all events by their start. It now collects what goes on by the index of types first. Measured on a test copy with 1.8 million made-up events: 0.03 s instead of 0.41 s. The answers are the same.
+- To deploy: pull, `jobs restart api`. No migration, no new index.
+
 ## 2026-12-23: Nine large substations that were missing, D-147 (code)
 
 - The yards of HE Mavčiče, HE Solkan, HE Doblar and HE Formin, RP Hudo, RTP Slovenska Bistrica, RTP Ruše (industrial zone), RTP Šoštanj, and as likely RTP Kobarid. `infra plants` now also adds the ties of lines to substations that are missing; it removes none.
