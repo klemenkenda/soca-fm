@@ -17,6 +17,7 @@ from soca_fm.store.queries import dashboards as queries  # noqa: E402
 
 CSRF = {"x-requested-with": "soca"}
 SNOW = "arso:meteo:daily:1890:"  # Kredarica
+MURA = "arso:hydro:surface:"
 
 
 def spec(**more):
@@ -147,7 +148,28 @@ def test_dashboards_from_files_do_not_overwrite_what_somebody_saved(app, twin, p
     assert people["analyst"].put(V1 + "/dashboards/flood", json=body(2)).status_code == 200
     with twin.connect() as conn:
         assert files.sync(conn, tmp_path) == {"flood": "edited by somebody, left"}
-        assert files.sync(conn, tmp_path, force=True) == {"flood": "changed"}
+        # force is for one dashboard that is named, and leaves the others alone
+        (tmp_path / "other.json").write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+        with pytest.raises(ValueError, match="one dashboard"):
+            files.sync(conn, tmp_path, force=True)
+        with pytest.raises(ValueError, match="no file"):
+            files.sync(conn, tmp_path, force=True, only="flod")
+        assert files.sync(conn, tmp_path, force=True, only="other") == {"other": "made"}
+        assert files.sync(conn, tmp_path) == {"flood": "edited by somebody, left", "other": "same"}
+        assert files.sync(conn, tmp_path, only="flood") == {"flood": "edited by somebody, left"}
+        assert files.sync(conn, tmp_path, force=True, only="flood") == {"flood": "changed"}
+        # what somebody saved stays among the versions
+        assert "analyst" in " ".join(str(v["saved_by"]) for v in queries.versions(conn, Access.system(), "flood")[1:])
+
+
+def test_force_without_a_name_is_refused_on_the_command_line(monkeypatch, capsys):
+    from soca_fm.api import dashboards as files
+
+    monkeypatch.setattr("sys.argv", ["dashboards", "sync", "--force"])
+    monkeypatch.setattr(files.db, "connect", lambda: pytest.fail("it must not reach the database"))
+    with pytest.raises(SystemExit):
+        files.main()
+    assert "--only" in capsys.readouterr().err
 
 
 def test_a_file_names_its_series_by_key(twin, tmp_path):  # noqa: F811
@@ -190,6 +212,10 @@ def _asks(widget, quantity):
         "indicator": [f"/indicators/{widget.get('code')}"],
         "lake": ["/lakes/cerknica/history"],
         "snow": [f"/series/days?key={SNOW}sneg_skupni&key={SNOW}sneg_novi&key={SNOW}t2m_klima"],
+        "river_bed": [
+            "/series/days?"
+            + "&".join(f"key={MURA}{g}:{q}:daily" for g in (1070, 1060) for q in ("water_level_cm", "discharge_m3s"))
+        ],
         "text": [],
     }[widget["type"]]
 
@@ -230,6 +256,15 @@ def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, 
                 "WITH s AS (INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, %s) RETURNING series_id) "
                 "INSERT INTO obs (series_id, ts, value) SELECT series_id, now() - interval '1 day', %s FROM s",
                 [SNOW + part, opened, place, access, value],
+            )
+        for part, access, value in (
+            ("1070:water_level_cm", "public", 139),
+            ("1070:discharge_m3s", "restricted", 987654),
+        ):
+            conn.execute(
+                "WITH s AS (INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, %s) RETURNING series_id) "
+                "INSERT INTO obs (series_id, ts, value) SELECT series_id, now() - interval '1 day', %s FROM s",
+                [f"{MURA}{part}:daily", opened, place, access, value],
             )
         for document in public.values():
             spec = document["spec"]

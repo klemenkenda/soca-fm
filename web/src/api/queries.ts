@@ -863,6 +863,17 @@ export function usePowerCuts(on: boolean) {
   });
 }
 
+/** What of one type goes on now. */
+export function useEventsNow(type: string, on: boolean) {
+  return useQuery({
+    queryKey: ['events-now', type],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/events', { params: { query: { type: [type], phase: 'now', limit: 500 } } })) as Promise<Schemas['EventPage']>,
+    enabled: on,
+    refetchInterval: 60_000,
+  });
+}
+
 /** The events of some types since a time, for the board: all of them, page by page. One page is enough on nearly every
  * day; on 4 August 2023 it would have held only the last hours. */
 export function useBoardEvents(types: string[], start: string) {

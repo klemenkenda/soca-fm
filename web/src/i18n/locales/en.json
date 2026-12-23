@@ -97,6 +97,13 @@
       "height": "Does height matter?"
     }
   },
+  "bed": {
+    "view": {
+      "scene": "The same flow, ever lower water",
+      "years": "Both gauges, year by year",
+      "periods": "Then and now at every flow"
+    }
+  },
   "snow": {
     "about": "How it is measured and what is drawn",
     "view": {
@@ -1445,6 +1452,7 @@
     "cellHint": "the paler, the fewer events in the square"
   },
   "map": {
+    "roadWeather": "fog and other dangerous weather, now",
     "title": "Map",
     "layers": "Layers",
     "search": "Search places",
@@ -1952,6 +1960,7 @@
       "exposure_buildings": "Single buildings",
       "lake": "Lake Cerknica",
       "snow": "Snow on Kredarica",
+      "river_bed": "The Mura's sinking bed",
       "buoy": "Buoy Vida",
       "radiation": "Natural radiation"
     },
@@ -2474,6 +2483,10 @@
     }
   },
   "cuts": {
+    "outage": "power failure",
+    "cut": "planned power cut",
+    "board": "Power cuts: {{now}} now, {{today}} more today",
+    "missing": "without Elektro Ljubljana and Elektro Celje",
     "title": "Power cuts",
     "unplanned": "no power, unplanned",
     "planned": "no power, planned",
@@ -2560,6 +2573,19 @@
     "none": "not stated",
     "terms": "terms"
   },
+  "notSeen": {
+    "public": "Among the public data",
+    "yours": "Among the data you may see,",
+    "login": "Log in to see them",
+    "who": "Interventions, road events and power cuts are shown to those logged in who have access.",
+    "none": {
+      "now": "{{among}} nothing is going on now.",
+      "coming": "{{among}} nothing is announced.",
+      "over": "{{among}} nothing has ended in this time.",
+      "important": "{{among}} there are no important events.",
+      "incidents": "{{among}} there are no incidents in the last 24 hours."
+    }
+  },
   "incidents": {
     "title": "Incidents of the last 24 hours",
     "none": "No incidents in the last 24 hours.",
@@ -2569,6 +2595,7 @@
     "count_other": "{{count}} incidents in 24 hours"
   },
   "live": {
+    "roadWeather": "Dangerous weather on the road",
     "title": "Situation in detail",
     "lead": "The warnings (ARSO's, our own and those the forecasts expect) and events of the situation board, with the data behind them, and the places with the most people at risk at any time. Events are of the last 24 hours.",
     "loggedOut": "You are not logged in, so 112 interventions and road events are missing.",

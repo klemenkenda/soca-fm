@@ -10,7 +10,7 @@ import { useOfficial } from '../components/alerts/useOfficial';
 import { useIncidents } from '../components/board/useIncidents';
 import { troubleOf } from '../components/status/trouble';
 import { useNarrow, useTheme } from '../hooks';
-import { LANGUAGE_NAMES, LANGUAGES } from '../i18n';
+import { LANGUAGE_NAMES, LANGUAGES, switchLanguage } from '../i18n';
 import type { Page } from '../pages';
 import { Icon } from './icons';
 import css from './Shell.module.css';
@@ -99,7 +99,7 @@ function Account() {
                   type="button"
                   lang={lang}
                   aria-pressed={i18n.language === lang}
-                  onClick={() => void i18n.changeLanguage(lang)}
+                  onClick={() => void switchLanguage(lang)}
                 >
                   {LANGUAGE_NAMES[lang]}
                 </button>

@@ -150,9 +150,11 @@ function moreOf(e: EventItem, { t, lang }: Reader): string[] {
 /** A cut that its distributor calls unplanned but that lies ahead: "unplanned" would contradict itself (D-164). */
 const unexplained = (e: EventItem, now: number) => e.type === 'power_cut_unplanned' && Date.parse(e.t_start) > now;
 
+export type RoadWeather = 'fog' | 'snow' | 'ice' | 'wind' | 'water';
+
 /** What the weather on a road is, in the words of its operator; null when they do not tell it. Fog is only what they
  * call fog: smoke and dust lessen the view as well. */
-export function roadWeather(e: Pick<EventItem, 'type' | 'attrs'>): 'fog' | 'snow' | 'ice' | 'wind' | 'water' | null {
+export function roadWeather(e: Pick<EventItem, 'type' | 'attrs'>): RoadWeather | null {
   if (e.type !== 'weather_condition') return null;
   const said = `${text(e.attrs.text_sl)} ${text(e.attrs.text_en)}`.toLowerCase();
   if (/megl|\bfog/.test(said)) return 'fog';

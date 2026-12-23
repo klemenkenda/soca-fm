@@ -6,9 +6,22 @@
     <meta name="color-scheme" content="dark light" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>SOCA-DT</title>
+    <style>
+      /* Seen only when the application does not start: at once when its texts are missing, else after 20 seconds. */
+      .wait { visibility: hidden; animation: wait 0s 20s forwards; max-width: 34rem; margin: 20vh auto; padding: 0 1.5rem; font: 1.05rem/1.5 system-ui, sans-serif; text-align: center; }
+      .failed .wait { animation-delay: 0s; }
+      .wait a { display: inline-block; margin-top: 0.75rem; padding: 0.6rem 1.4rem; border-radius: 999px; background: #007a70; color: #fff; text-decoration: none; }
+      @keyframes wait { to { visibility: visible; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="wait">
+        <p lang="sl">Stran se posodablja ali pa je povezava počasna. Poskusite znova.</p>
+        <p lang="en">The page is being updated, or the connection is slow. Try again.</p>
+        <a href=""><span lang="sl">Poskusi znova</span> / <span lang="en">Try again</span></a>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

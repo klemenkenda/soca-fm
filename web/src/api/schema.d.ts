@@ -1322,7 +1322,8 @@ export interface paths {
         /**
          * The country, its municipalities and larger rivers
          * @description Outlines for a map of Slovenia drawn without tiles: the country, the 212 municipalities and
-         *     the watercourses longer than 40 km, simplified to a few thousand points (about 300 m).
+         *     the watercourses longer than 40 km with those they flow on through to the next of them,
+         *     simplified to a few thousand points (about 300 m).
          */
         get: operations["map_base_api_v1_map_base_get"];
         put?: never;
@@ -2829,7 +2830,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -5335,7 +5336,7 @@ export interface components {
             municipalities: components["schemas"]["MapMunicipality"][];
             /**
              * Rivers
-             * @description Watercourses longer than 40 km.
+             * @description Watercourses longer than 40 km, and those that take their water on.
              */
             rivers: components["schemas"]["MapShape"][];
         };
@@ -6661,6 +6662,30 @@ export interface components {
             type: string;
             /** Weight */
             weight?: number | null;
+        };
+        /**
+         * RiverBedWidget
+         * @description The sinking bed of the Mura: how high the water stands at the same flow since 1956, or the numbers behind it.
+         */
+        RiverBedWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "river_bed";
+            /**
+             * View
+             * @default scene
+             * @enum {string}
+             */
+            view: "scene" | "years" | "periods";
         };
         /** Scenario */
         Scenario: {

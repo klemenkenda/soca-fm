@@ -223,6 +223,97 @@ test('the language switches every label, number and date', async ({ page }) => {
   await expect(page.getByText(/21\. dec\. 2026/).first()).toBeVisible(); // dates in Slovenian
 });
 
+for (const [lang, other, home] of [['sl', 'en', 'Zemljevid'], ['en', 'sl', 'Map']] as const)
+  test(`only the texts of the language in use are loaded, before the first picture: ${lang}`, async ({ page }) => {
+    const files: string[] = [];
+    page.on('request', (r) => {
+      const name = /\/assets\/(sl|en)-[\w-]+\.js$/.exec(r.url())?.[1];
+      if (name) files.push(name);
+    });
+    // the file comes late, and every text the page ever shows is looked at
+    await page.route(/\/assets\/(sl|en)-[\w-]+\.js$/, async (route) => {
+      await new Promise((done) => setTimeout(done, 400));
+      await route.continue();
+    });
+    await page.addInitScript((l) => {
+      if (!localStorage.getItem('soca-dt.lang')) localStorage.setItem('soca-dt.lang', l);
+      const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+      new MutationObserver(() => seen.push(document.querySelector('nav')?.textContent ?? '')).observe(document, { childList: true, subtree: true, characterData: true });
+    }, lang);
+    await serveApi(page, answers());
+    await page.goto('/series/2');
+    const menu = page.getByRole('navigation');
+    await expect(menu.getByRole('link', { name: home, exact: true })).toBeVisible();
+    expect(files).toEqual([lang]);
+    const seen = (await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).filter(Boolean);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const text of seen) {
+      expect(text).toContain(home);
+      expect(text).not.toMatch(/\bnav\.\w/);
+    }
+
+    await page.evaluate(() => ((window as unknown as { same: boolean }).same = true));
+    await page.locator('header, aside').getByRole('button', { name: /Language and theme|Jezik in/ }).first().click();
+    await page.locator(`button[lang="${other}"]`).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', other);
+    await expect(menu.getByRole('link', { name: other === 'sl' ? 'Zemljevid' : 'Map', exact: true })).toBeVisible();
+    expect(files).toEqual([lang, other]);
+    expect(await page.evaluate(() => (window as unknown as { same?: boolean }).same)).toBe(true); // the same page, not loaded again
+  });
+
+test('a page from before an update, whose language files are gone, loads again once: at the start and when switching', async ({ page }) => {
+  let gone = true;
+  let loads = 0;
+  page.on('request', (r) => {
+    if (r.isNavigationRequest()) loads += 1;
+  });
+  await page.route(/\/assets\/(sl|en)-[\w-]+\.js$/, (route) => (gone ? route.fulfill({ status: 404, body: 'not found' }) : route.continue()));
+  // the page that comes after the reload is the new one, and its files are there
+  page.on('framenavigated', () => {
+    if (loads === 2) gone = false;
+  });
+  await serveApi(page, answers());
+  await page.goto('/series/2').catch(() => undefined); // the reload may interrupt the first visit
+  const menu = page.getByRole('navigation');
+  await expect(menu.getByRole('link', { name: 'Map', exact: true })).toBeVisible();
+  expect(loads).toBe(2);
+
+  await page.evaluate(() => sessionStorage.clear()); // as if the last reload was long ago
+  loads = 1;
+  gone = true;
+  await page.getByRole('button', { name: 'Language and theme' }).click();
+  await page.getByRole('button', { name: 'Slovensko' }).click();
+  await expect(menu.getByRole('link', { name: 'Zemljevid', exact: true })).toBeVisible(); // in the language that was chosen
+  expect(loads).toBe(2);
+});
+
+for (const missing of ['the texts', 'the first script'])
+  test(`without ${missing} the page says so in both languages, and its button tries again`, async ({ page }) => {
+    let gone = true;
+    const files = missing === 'the texts' ? /\/assets\/(sl|en)-[\w-]+\.js$/ : /\/assets\/index-[\w-]+\.js$/;
+    await page.route(files, (route) => (gone ? route.fulfill({ status: 404, body: 'not found' }) : route.continue()));
+    await page.clock.install();
+    await serveApi(page, answers());
+    await page.goto('/series/2').catch(() => undefined);
+    const line = page.getByText('The page is being updated');
+    await expect(line).toBeAttached();
+    if (missing === 'the texts') {
+      await expect(async () => {
+        await page.clock.runFor(1100);
+        await expect(line).toBeVisible({ timeout: 200 });
+      }).toPass();
+    } else {
+      await expect(line).toBeHidden(); // a slow start does not flash it
+      await page.evaluate(() => document.getAnimations().forEach((a) => a.finish())); // 20 seconds later
+      await expect(line).toBeVisible();
+    }
+    await expect(page.getByText('Stran se posodablja')).toBeVisible();
+    gone = false;
+    await page.getByRole('link', { name: /Try again/ }).click();
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Map', exact: true })).toBeVisible();
+    await expect(line).toHaveCount(0);
+  });
+
 test('an analyst builds a dashboard with five widgets in the editor; it is there after a reload', async ({ page }) => {
   const api = await serveApi(page, board(dashboards(answers(ANALYST))));
   await page.goto('/dashboards');
@@ -531,7 +622,36 @@ test('without a forecast there is no play of the coming days', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Play the coming days' })).toHaveCount(0);
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity'])
+for (const motion of ['no-preference', 'reduce'] as const)
+  test(`the Mura sinks beside the person as far as the card says, motion: ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await serveApi(page, fromFile(board(answers(ANALYST)), 'mura'));
+    await page.goto('/dashboards/mura');
+    const scene = page.locator('section[data-type="river_bed"]').first();
+    const water = scene.locator('svg[data-y]');
+    const card = scene.locator('section');
+    // a centimetre is 1.25 points of the picture, and the first period stands at 300
+    const agrees = async () => {
+      const lower = parseInt((await card.getByText(/cm lower$/).textContent())!, 10);
+      return Math.abs(300 + lower * 1.25 - Number(await water.getAttribute('data-y'))) < 1.5;
+    };
+    await expect(card).toContainText('cm lower');
+    await expect.poll(agrees).toBe(true);
+    await scene.getByRole('slider').fill('1990');
+    await expect(card.getByRole('heading')).toHaveText('1990');
+    await expect.poll(agrees).toBe(true);
+    await scene.getByRole('button', { name: /^Then/ }).click();
+    await expect.poll(() => water.getAttribute('data-y')).toBe('300.0');
+    await scene.getByRole('button', { name: 'Play' }).click();
+    await expect(card.getByRole('heading')).toHaveText('1960');
+    await scene.getByRole('button', { name: 'Pause' }).click();
+    // high water: only then and now
+    await scene.getByRole('button', { name: /^500/ }).click();
+    await expect(scene.getByRole('slider')).toHaveCount(0);
+    await expect(card.getByRole('heading')).toHaveText('2015–2024');
+  });
+
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
@@ -1361,4 +1481,93 @@ test('Slovenia now on a busy evening: the column stays as short as the map besid
     await closure.click();
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/now-${width}.png`, fullPage: true });
   }
+});
+
+test('fog on the road has a mark on both maps, told once for both directions; without access it is not even asked for', async ({ page }) => {
+  const since = new Date(Date.now() - 30 * 3_600_000).toISOString(); // longer than a day: it still goes on
+  const weather = (id: number, lon: number, lat: number, text_en: string) => ({
+    event_id: id, type: 'weather_condition', source: 'nap', ext_id: String(id), t_start: since, t_end: null, lon, lat, geom_quality: 'exact',
+    entity_id: null, severity: null, magnitude: null, first_seen: since, last_seen: since, attrs: { road: `A9, Example ${id}`, text_en, open: true },
+  }); // prettier-ignore
+  const items = [weather(1, 14.6, 45.9, 'fog, reduced visibility'), weather(2, 14.601, 45.9, 'fog, reduced visibility'), weather(3, 15.6, 46.4, 'snow condition, road closed'), weather(4, 14.1, 46.3, 'smoke')];
+  let asked = 0;
+  await serveApi(page, answers());
+  await page.route(/\/api\/v1\/events\?type=weather_condition&phase=now/, (route) => {
+    asked++;
+    return route.fulfill({ json: { items, next: null, attribution: [] } });
+  });
+  await page.goto('/map');
+  await expect(page.getByRole('checkbox', { name: /^Road event|^road event|^Traffic accident/ }).first()).toBeVisible();
+  await expect(page.getByText('fog and other dangerous weather, now')).toHaveCount(0);
+  expect(asked).toBe(0);
+
+  const table = answers(OPERATOR);
+  const sources = (table['GET /api/v1/sources']!.body as { items: object[] }).items;
+  table['GET /api/v1/sources'] = { body: { items: [...sources, { ...sources[0], name: 'nap' }] } };
+  table['GET /api/v1/events/types'] = { body: { items: [{ code: 'road_event', parent: null, name: 'Road event' }, { code: 'weather_condition', parent: 'road_event', name: 'Road conditions from weather' }] } };
+  await page.unrouteAll();
+  await serveApi(page, table);
+  await page.route(/\/api\/v1\/events\?type=weather_condition&phase=now/, (route) => route.fulfill({ json: { items, next: null, attribution: [] } }));
+  await page.goto('/map');
+  const marks = page.locator('.leaflet-marker-icon[data-road]');
+  await expect(marks).toHaveCount(3);
+  await expect(page.locator('.leaflet-marker-icon[data-road="other"]')).toHaveAttribute('aria-label', /^Road conditions from weather: A9, Example 4/); // smoke is no fog
+  await page.locator('.leaflet-marker-icon[data-road="fog"]').click();
+  const popup = page.locator('.leaflet-popup-content');
+  await expect(popup).toContainText('Fog, reduced visibility: A9, Example 1');
+  await expect(popup).toContainText('Fog, reduced visibility: A9, Example 2');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/road-map.png` });
+  await page.getByRole('checkbox', { name: 'fog and other dangerous weather, now' }).uncheck();
+  await expect(marks).toHaveCount(0);
+
+  await page.goto('/?layer=events');
+  const small = page.getByRole('img', { name: 'Map of Slovenia: Events' });
+  await expect(small.locator('path[class*="sign"]')).toHaveCount(4);
+  await small.locator('g').filter({ has: page.locator('path[class*="sign"]') }).nth(2).hover();
+  await expect(page.getByRole('status').filter({ hasText: 'Snow on the road: A9, Example 3' })).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/road-now.png`, fullPage: true });
+});
+
+test('the board has power cuts and fog as calm marks, and says what is missing where the map is empty', async ({ page }) => {
+  const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const event = (id: number, type: string, source: string, lon: number, lat: number, from: number, to: number | null, attrs: object) => ({
+    event_id: id, type, source, ext_id: String(id), t_start: at(from), t_end: to === null ? null : at(to), lon, lat, geom_quality: 'exact',
+    entity_id: null, severity: null, magnitude: null, first_seen: at(-20), last_seen: at(0), attrs,
+  }); // prettier-ignore
+  const cuts = [
+    event(61, 'power_cut_unplanned', 'power_cuts', 15.9, 46.6, -2, null, {}),
+    ...Array.from({ length: 24 }, (_, i) => event(100 + i, 'power_cut_planned', 'power_cuts', 13.75 + (i % 8) * 0.32, 45.6 + Math.floor(i / 8) * 0.42, -1, 4, {})),
+  ];
+  const fog = [event(71, 'weather_condition', 'nap', 14.2, 45.8, -3, null, { road: 'A1, Example', text_en: 'fog', open: true })];
+  const table = board(answers(OPERATOR));
+  const sources = (table['GET /api/v1/sources']!.body as { items: object[] }).items;
+  const like = sources.find((s) => (s as { name: string }).name === 'nap') ?? sources[0]!;
+  table['GET /api/v1/sources'] = { body: { items: [...sources, { ...like, name: 'nap' }, { ...like, name: 'power_cuts' }] } };
+  await serveApi(page, table);
+  await page.route(/\/api\/v1\/events\?.*phase=(now|coming)/, (route) => {
+    const url = new URL(route.request().url());
+    const items = url.searchParams.get('phase') === 'coming' ? [] : url.searchParams.getAll('type').includes('weather_condition') ? fog : cuts;
+    return route.fulfill({ json: { items, next: null, attribution: [] } });
+  });
+  for (const [width, height] of [[1920, 1080], [1280, 720], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/board');
+    await expect(page.locator('a[href="/situation?event=61"]')).toContainText('power failure');
+    await expect(page.locator('li[data-rank=calm] [data-road=fog]')).toHaveCount(1);
+    await expect(page.locator('li[data-rank=calm] [data-cut=planned]').first()).toBeAttached();
+    const line = page.locator('main div').filter({ hasText: /^Power cuts: 25 now, 0 more today\s*without Elektro Ljubljana and Elektro Celje$/ });
+    await expect(line).toBeVisible();
+    const box = (await line.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    const under = await page.locator('li[data-rank] a > span:first-child').evaluateAll((all, b) => all.filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.left < b.x + b.width && b.x < r.right && r.top < b.y + b.height && b.y < r.bottom;
+    }).length, box); // prettier-ignore
+    expect(under, `marks under the line at ${width}`).toBe(0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/board-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/situation?event=71');
+  await expect(page.getByRole('heading', { name: 'Dangerous weather on the road' })).toBeVisible();
 });

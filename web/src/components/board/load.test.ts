@@ -1,11 +1,13 @@
-import { screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createElement } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 
 import type { MapBase } from '../../api/queries';
 import { person, renderApp, stubApi } from '../../test/app';
 import type { LiveEvent } from './live';
 import { loadOf } from './load';
+import { LoadKey } from './LoadKey';
 
 type Municipality = MapBase['municipalities'][number];
 const NOW = Date.parse('2026-12-23T12:00:00Z');
@@ -64,4 +66,13 @@ test('the board reads every page of events, colours by all of them, and tells th
   await userEvent.click(area);
   expect(screen.getByRole('status')).toHaveTextContent('Mesto: 4 interventions, 1 per 1,000 inhabitants');
   expect(calls.every((c) => c.method === 'GET')).toBe(true);
+});
+
+test('who may not see interventions is not told that there were none', async () => {
+  const quiet = { id: 7, name: 'Mesto', n: 0, rate: null, step: 0 };
+  const { container, rerender } = render(createElement(LoadKey, { loads: new Map(), chosen: quiet }));
+  expect(container).toBeEmptyDOMElement();
+  // among the interventions of others, none is a true answer
+  rerender(createElement(LoadKey, { loads: new Map([[8, { id: 8, name: 'Kraj', n: 1, rate: 0.1, step: 0 }]]), chosen: quiet }));
+  expect(screen.getByRole('status')).toHaveTextContent('Mesto: 0 interventions');
 });
