@@ -7,7 +7,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-23: A visitor loads the texts of one language, not of both (code)
 
 - The first load falls from 293 to 256 of 300 kB. The page is drawn when its texts are there; the other language comes when it is chosen, without loading the page again.
-- If the file of a language does not come, the page stays as it is; at the start the other language is shown and the choice is kept.
+- If the file of a language is gone after an update of the site, the page loads again once, in the chosen language. Without a connection it stays as it is; at the start the other language is shown and the choice is kept.
 - The budget of the first load now counts the larger of the two languages and fails if both are loaded at once. There is no silent English for a missing Slovenian text any more: a test compares the two files.
 - To deploy: pull, web build. No restart, no migration.
 

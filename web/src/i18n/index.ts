@@ -84,12 +84,13 @@ let wanted: Language | undefined;
 /** The page stays as it is until the texts are there. Of several choices the last one counts. */
 export async function switchLanguage(lang: Language): Promise<void> {
   wanted = lang;
-  keep(lang); // before the file is asked for: after an update of the site it is gone, and the page loads again (reload.ts)
+  // kept before the file is asked for, and whatever comes of it: after an update of the site the file is gone, and
+  // the page loads again (reload.ts), then in this language
+  keep(lang);
   try {
     await load(lang);
   } catch {
-    if (wanted === lang) keep(i18n.language); // no connection: what is shown stays the choice
-    return;
+    return; // no connection: the page stays in the language it is in
   }
   if (wanted === lang) await i18n.changeLanguage(lang);
 }

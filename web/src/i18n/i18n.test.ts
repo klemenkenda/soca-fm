@@ -56,7 +56,7 @@ test('a file that does not come leaves the page as it is; at the start the other
   files.en.mockRejectedValue(new Error('offline'));
   await one.switchLanguage('en');
   expect(one.default.t('hello')).toBe('dober dan');
-  expect(localStorage.getItem('soca-dt.lang')).toBe('sl');
+  expect(localStorage.getItem('soca-dt.lang')).toBe('en'); // a reload after an update comes in the chosen language
 
   const two = await visit('en');
   await two.firstLanguage();

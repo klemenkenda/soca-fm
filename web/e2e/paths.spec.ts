@@ -257,6 +257,32 @@ for (const [lang, other, home] of [['sl', 'en', 'Zemljevid'], ['en', 'sl', 'Map'
     expect(await page.evaluate(() => (window as unknown as { same?: boolean }).same)).toBe(true); // the same page, not loaded again
   });
 
+test('a page from before an update, whose language files are gone, loads again once: at the start and when switching', async ({ page }) => {
+  let gone = true;
+  let loads = 0;
+  page.on('request', (r) => {
+    if (r.isNavigationRequest()) loads += 1;
+  });
+  await page.route(/\/assets\/(sl|en)-[\w-]+\.js$/, (route) => (gone ? route.fulfill({ status: 404, body: 'not found' }) : route.continue()));
+  // the page that comes after the reload is the new one, and its files are there
+  page.on('framenavigated', () => {
+    if (loads === 2) gone = false;
+  });
+  await serveApi(page, answers());
+  await page.goto('/series/2').catch(() => undefined); // the reload may interrupt the first visit
+  const menu = page.getByRole('navigation');
+  await expect(menu.getByRole('link', { name: 'Map', exact: true })).toBeVisible();
+  expect(loads).toBe(2);
+
+  await page.evaluate(() => sessionStorage.clear()); // as if the last reload was long ago
+  loads = 1;
+  gone = true;
+  await page.getByRole('button', { name: 'Language and theme' }).click();
+  await page.getByRole('button', { name: 'Slovensko' }).click();
+  await expect(menu.getByRole('link', { name: 'Zemljevid', exact: true })).toBeVisible(); // in the language that was chosen
+  expect(loads).toBe(2);
+});
+
 test('an analyst builds a dashboard with five widgets in the editor; it is there after a reload', async ({ page }) => {
   const api = await serveApi(page, board(dashboards(answers(ANALYST))));
   await page.goto('/dashboards');
