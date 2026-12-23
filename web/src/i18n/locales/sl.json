@@ -116,6 +116,13 @@
       "table": "Preglednica virov"
     }
   },
+  "town": {
+    "view": {
+      "scene": "Mesto na otoku in Krka",
+      "floods": "Najvišje poplave",
+      "months": "Kdaj je Krka visoka"
+    }
+  },
   "bed": {
     "view": {
       "scene": "Enak pretok, vedno nižja voda",
@@ -2109,6 +2116,7 @@
       "lake": "Cerkniško jezero",
       "snow": "Sneg na Kredarici",
       "river_bed": "Mura, ki se poglablja",
+      "river_town": "Kostanjevica na Krki",
       "source_arrivals": "Novi viri podatkov",
       "buoy": "Boja Vida",
       "power_grid": "Elektrika v omrežju",

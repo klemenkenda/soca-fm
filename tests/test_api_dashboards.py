@@ -231,6 +231,10 @@ def _asks(widget, quantity):
             "/series/days?"
             + "&".join(f"key={MURA}{g}:{q}:daily" for g in (1070, 1060) for q in ("water_level_cm", "discharge_m3s"))
         ],
+        "river_town": [
+            "/series/days?"
+            + "&".join(f"key=arso:hydro:surface:7160:water_level_cm:{k}" for k in ("daily", "hourly", "live"))
+        ],
         "source_arrivals": ["/arrivals"],
         "text": [],
     }[widget["type"]]
@@ -281,6 +285,12 @@ def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, 
                 "WITH s AS (INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, %s) RETURNING series_id) "
                 "INSERT INTO obs (series_id, ts, value) SELECT series_id, now() - interval '1 day', %s FROM s",
                 [f"{MURA}{part}:daily", opened, place, access, value],
+            )
+        for part, access, value in (("daily", "public", 113), ("hourly", "restricted", 987654)):  # the Krka
+            conn.execute(
+                "WITH s AS (INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, %s) RETURNING series_id) "
+                "INSERT INTO obs (series_id, ts, value) SELECT series_id, now() - interval '1 day', %s FROM s",
+                [f"arso:hydro:surface:7160:water_level_cm:{part}", opened, place, access, value],
             )
         for document in public.values():
             spec = document["spec"]

@@ -2289,6 +2289,7 @@
                     "radiation": "#/components/schemas/RadiationWidget",
                     "ranking": "#/components/schemas/RankingWidget",
                     "river_bed": "#/components/schemas/RiverBedWidget",
+                    "river_town": "#/components/schemas/RiverTownWidget",
                     "snow": "#/components/schemas/SnowWidget",
                     "source_arrivals": "#/components/schemas/SourceArrivalsWidget",
                     "stat": "#/components/schemas/StatWidget",
@@ -2352,6 +2353,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/RiverBedWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RiverTownWidget"
                   },
                   {
                     "$ref": "#/components/schemas/RadiationWidget"
@@ -12239,6 +12243,57 @@
           "type"
         ],
         "title": "RiverBedWidget",
+        "type": "object"
+      },
+      "RiverTownWidget": {
+        "additionalProperties": false,
+        "description": "Kostanjevica na Krki on its island and the level of the Krka at Podbočje, or the numbers behind it.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "river_town",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "scene",
+            "enum": [
+              "scene",
+              "floods",
+              "months"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "RiverTownWidget",
         "type": "object"
       },
       "Scenario": {

@@ -152,3 +152,32 @@ def test_a_source_whose_past_values_stand_in_is_named_so(people, used, monkeypat
     assert [f["role"] for f in admin[opened]["forecasts"]] == ["target"]
     assert [f["role"] for f in admin[closed]["forecasts"]] == ["history"]
     assert closed not in people["nobody"].get(f"{V1}/arrivals").text
+
+
+def test_the_register_of_addresses_is_counted_once_per_file(twin, tmp_path):  # noqa: F811
+    import zipfile
+
+    from soca_fm.registry import added
+
+    folder = tmp_path / "gurs_rn" / "files"
+    folder.mkdir(parents=True)
+
+    def write(name, rows):
+        with zipfile.ZipFile(folder / name, "w") as z:
+            z.writestr("a.csv", "\ufeffEID_HISNA_STEVILKA,STANOVANJE\n" + rows)
+
+    def kept(conn):
+        return conn.execute("SELECT meta->'in_file' FROM source WHERE name = 'gurs_rn'").fetchone()[0]
+
+    with twin.connect() as conn:
+        conn.execute(
+            "INSERT INTO source (name, title, domain, access_class) VALUES ('gurs_rn', 'a', 'static', 'public') ON CONFLICT (name) DO NOTHING"
+        )
+        assert added.count_files(conn, tmp_path) == 0  # no file yet
+        write("addresses_20261221.zip", "1,1\n1,2\n2,\n")  # two flats at one address
+        assert added.count_files(conn, tmp_path) == 1
+        assert kept(conn) == {"file": "addresses_20261221.zip", "n": 2}
+        assert added.count_files(conn, tmp_path) == 0
+        write("addresses_20270101.zip", "1,\n2,\n3,\n")
+        added.sync(conn, tmp_path)
+        assert kept(conn)["n"] == 3

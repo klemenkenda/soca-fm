@@ -1,0 +1,42 @@
+/* Kostanjevica na Krki. The picture keeps its own colours in both themes; the staff beside it is a chart and follows them. */
+.scene { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; }
+.scene[data-narrow] { grid-template-columns: minmax(0, 1fr); }
+.sign path { stroke: #fff; stroke-width: 2.5; filter: drop-shadow(0 0 1.5px rgb(10 30 40 / 0.9)); }
+.sign text { font: 700 21px var(--sans); fill: #fff; paint-order: stroke; stroke: rgb(12 32 40 / 0.72); stroke-width: 5px; stroke-linejoin: round; }
+.drawn { position: absolute; right: 12px; bottom: 10px; margin: 0; padding: 3px 10px; font-size: 12.5px; font-weight: 650; color: #fff; background: rgb(12 32 40 / 0.72); border-radius: 6px; }
+.gauge { min-width: 0; margin: 0; }
+.gauge figcaption { display: grid; height: 74px; align-content: start; gap: 2px; font-size: 14px; line-height: 1.35; }
+.gauge figcaption span { font-size: 12.5px; color: var(--muted); }
+.staff { display: block; }
+.staff text { font: 600 13px var(--sans); fill: var(--fg); font-variant-numeric: tabular-nums; }
+.plate { fill: #fbfaf5; stroke: #aab4b8; }
+.staff .figure { font-size: 11.5px; font-weight: 700; fill: #17303f; }
+.mark { stroke: #17303f; stroke-width: 1.6; }
+.water rect { fill: #2f7fb8; fill-opacity: 0.42; }
+.water path { stroke: #2f7fb8; stroke-width: 3; }
+.official { stroke: var(--fg); stroke-width: 2.4; }
+.said { fill: var(--muted); }
+.link { fill: none; stroke: var(--line-strong); }
+.staff .report text { font-size: 12px; font-weight: 500; }
+.staff .report .quiet { fill: var(--muted); font-size: 11.5px; }
+.staff .report[data-reached] text:first-of-type { font-weight: 750; }
+.ask { display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: center; margin: 14px 0 6px; }
+.level { flex: 1 1 300px; display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; font-size: 13.5px; }
+.level input { width: 100%; height: 28px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.reports { margin-top: 12px; padding: 10px 16px; background: var(--panel-2); border-radius: 8px; }
+.reports h3 { margin: 0 0 4px; font-size: 14px; }
+.reports ul { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
+.floods { margin: 0; padding: 0; list-style: none; }
+.floods button { display: grid; grid-template-columns: 148px minmax(0, 1fr) 62px 84px; gap: 10px; align-items: center; width: 100%; padding: 6px 8px; font: inherit; font-size: 13.5px; color: var(--fg); text-align: left; background: none; border: 0; border-radius: 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.floods button:hover, .floods button[aria-pressed='true'] { background: var(--accent-wash); }
+.floods i { height: 12px; background: var(--field-water); border-radius: 0 3px 3px 0; }
+.floods strong { text-align: right; }
+.floods small { font-size: 12.5px; color: var(--muted); }
+.bar { fill: var(--field-water); }
+.bar[data-on] { fill: var(--accent-strong); }
+@media (prefers-reduced-motion: no-preference) { .water { transition: transform 600ms ease-out; } }
+@media (max-width: 760px) {
+  .gauge figcaption { height: auto; margin-bottom: 6px; }
+  .floods button { grid-template-columns: 122px minmax(0, 1fr) 56px; }
+  .floods small { grid-column: 1 / -1; margin-top: -6px; }
+}

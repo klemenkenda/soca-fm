@@ -116,6 +116,13 @@
       "table": "Table of the sources"
     }
   },
+  "town": {
+    "view": {
+      "scene": "The town on its island, and the Krka",
+      "floods": "The highest floods",
+      "months": "When the Krka stands high"
+    }
+  },
   "bed": {
     "view": {
       "scene": "The same flow, ever lower water",
@@ -2021,6 +2028,7 @@
       "lake": "Lake Cerknica",
       "snow": "Snow on Kredarica",
       "river_bed": "The Mura's sinking bed",
+      "river_town": "Kostanjevica na Krki",
       "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
       "power_grid": "Electricity on the grid",
