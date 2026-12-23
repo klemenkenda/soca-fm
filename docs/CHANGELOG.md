@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A visitor loads the texts of one language, not of both (code)
+
+- The first load falls by about 37 kB, to 262 of 300 kB. The page is drawn when its texts are there; the other language comes when it is chosen, without loading the page again.
+- If the file of a language is gone after an update of the site, the page loads again once, in the chosen language. Without a connection it stays as it is; at the start the other language is shown and the choice is kept. When the application cannot start at all, the page says so in both languages, with a button to try again.
+- The budget of the first load now counts the larger of the two languages and fails if both are loaded at once. There is no silent English for a missing Slovenian text any more: a test compares the two files.
+- To deploy: pull, web build. No restart, no migration.
+
 ## 2026-12-23: Power cuts and fog on the situation board, D-167 (code)
 
 - A cut that nobody planned stands among the events, with its name, and glows in its first hour. Planned cuts and dangerous weather on the roads are small marks without a name; they give way to everything else.
