@@ -169,7 +169,8 @@ def aq_exceedance_days(conn: Conn, access: Access) -> Row:
 # ------------------------------------------------------------------ what arrives
 def _live(conn: Conn, access: Access) -> list[Row]:
     """The series of the sources that the rules of kind ``stale`` watch, with the age of the newest value and the age
-    from which it is late."""
+    from which it is late: by the pace of the series, as the rules judge it (``rules.engine``). A well that is read
+    once a day says so in ``meta.silent_after_h``."""
     return _rows(
         conn,
         f"""
@@ -178,7 +179,8 @@ def _live(conn: Conn, access: Access) -> list[Row]:
                    now() - l.ts - CASE WHEN s.time_label IN ('period_start', 'local_day')
                                        THEN coalesce(s.period, interval '0') ELSE interval '0' END AS age,
                    greatest((r.params->>'value')::float8 * coalesce(s.period, interval '0'),
-                            (r.params->>'max_age')::interval) AS late
+                            (r.params->>'max_age')::interval,
+                            coalesce((s.meta->>'silent_after_h')::float8, 0) * interval '1 hour') AS late
             FROM rule r JOIN source so ON r.selector->'sources' ? so.name JOIN series s ON s.source_id = so.source_id
             JOIN series_latest l USING (series_id) LEFT JOIN entity e USING (entity_id) LEFT JOIN quantity q USING (quantity_id)
             WHERE r.kind = 'stale' AND r.enabled AND s.kind = 'measured' AND l.ts > now() - interval '30 days'

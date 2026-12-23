@@ -2478,3 +2478,11 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **Without access to the source nothing is asked for**, so no number or gap can tell of it.
 
 **Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.
+
+## D-168: A series is late by its own pace, on the overview as in the alerts (2026-12-23)
+
+**Context.** A third of the wells report once a day. The rule `stale` waits 36 hours for them (`meta.silent_after_h`), but the overview's "Series that deliver" and "Silent the longest" waited only 6. On 23 December they counted 65 series of `arso_live` as late; 48 of them were wells on time.
+
+**Decision.** Both indicators wait as long as the rule does: three periods of the series, the least time of the rule, or the series' own `silent_after_h`, whichever is longest. Official daily values were already given three days by their period.
+
+**Consequences.** 17 series of `arso_live` stay late, and those really are: nine of Kredarica, which ARSO's answer has not had since 18 December, and eight single ones. Alerts do not change.
