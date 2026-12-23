@@ -159,6 +159,7 @@ PATH_VALUES = {
     "id": ["air_temperature", "pm10", "temperature_climate"],  # a field of the map
     "user_id": [1],
     "token_id": [1],
+    "assessment_id": [1],
     # a vector tile: the tile of zoom 7 with Ljubljana, where the hidden things of this test are
     "layer": ["entities", "events", "roads", "rivers", "floods"],
     "z": [7],

@@ -216,6 +216,16 @@ SYSTEM = [
         group="system",
         feeds={"heartbeat": 10},
     ),
+    # the assistant that assesses problems (D-203): answers when somebody asked; without a key it only keeps the past cases
+    Service(
+        "assist",
+        "soca_fm.assist worker",
+        1,
+        kind="loop",
+        title="Assistant: assesses problems when asked",
+        group="system",
+        feeds={"heartbeat": 10},
+    ),
     # the state roads on which one break does the most (D-196): computes only when a register or the winter closures changed
     Service(
         "road_breaks",

@@ -9,15 +9,19 @@ from __future__ import annotations
 import time
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query
+import psycopg
+from fastapi import APIRouter, Depends, Path, Query, Request
 from starlette.responses import Response
 
+import soca_fm.assist
+from soca_fm import auth
+from soca_fm.assist import ask
 from soca_fm.jobs import downloads, report
 from soca_fm.store.queries import flow as flow_queries
 from soca_fm.store.queries import ingest as ingest_queries
 from soca_fm.store.queries import system
 
-from .. import cache, flow, models
+from .. import cache, errors, flow, models
 from ..access import Access
 from ..deps import Database, require_scope
 from ..errors import not_found
@@ -133,3 +137,118 @@ def machines(db: Database, access: Operator) -> Response:
     except Exception:  # the page is most needed when something is down
         database = None
     return _private({"now": time.time(), "machines": report.machines(), "database": database})
+
+
+# ------------------------------------------------------------------ the assistant (D-203)
+def _operator_changing(request: Request, access: Operator) -> Access:
+    """An operator who is logged in, with the proof that our own page sent the request: it costs money."""
+    if access.via != "session":
+        raise errors.Problem(403, "The assistant is asked and judged in the application, not with a token.")
+    if not auth.csrf_ok(request.method, request.headers, access):
+        raise errors.Problem(403, f"Send the header {auth.CSRF_HEADER}: {auth.CSRF_VALUE} with this request.")
+    return access
+
+
+OperatorChanging = Annotated[Access, Depends(_operator_changing)]
+AssessmentId = Annotated[int, Path(ge=1, le=2**62)]
+
+
+def _assessment(db: Database, assessment_id: int) -> Response:
+    found = ask.one(db.conn, assessment_id)
+    if found is None:
+        raise not_found("assessment")
+    db.conn.commit()
+    return _private(found)
+
+
+@router.get(
+    "/assist",
+    response_model=models.Assist,
+    summary="The assistant: whether it answers, its cost, how often it is right",
+)
+def assist(db: Database, access: Operator) -> Response:
+    """`ready` closes the start only: older answers stay readable and can be judged. The limits are in USD."""
+    return _private(ask.ready(db.conn, soca_fm.assist.setup()))
+
+
+@router.post(
+    "/assessments",
+    response_model=models.Assessment,
+    summary="Ask the assistant about an open problem, or about all of them",
+    responses={
+        **NOT_FOUND,
+        409: {"model": Problem, "description": "The assistant is off, a limit is reached, or nothing may be sent."},
+    },
+)
+def assess(db: Database, access: OperatorChanging, body: models.AssessmentRequest) -> Response:
+    """Facts about the problem (names of jobs and sources, times, counts, cleaned error texts) go to a language model
+    at OpenRouter. If nothing has changed since the last answer, that one is given and nothing is asked. Ask again for
+    the answer with its `id` while `state` is queued or thinking."""
+    if {body.machine is not None, body.key is not None} != {body.about == "problem"}:
+        raise errors.Problem(422, "A problem is named by its machine and key; the state by neither.")
+    now = soca_fm.assist.setup()
+    if now.why_not:
+        raise errors.Problem(409, "The assistant is not set up.")
+    try:
+        made = ask.request(db.conn, body.about, body.machine, body.key, access.user_id)
+    except ask.Unknown:
+        raise not_found("open problem") from None
+    except ask.LeftOut:
+        raise errors.Problem(409, "Nothing about this problem may leave the server.") from None
+    return _assessment(db, made)
+
+
+@router.get("/assessments", response_model=models.Assessments, summary="What the assistant said, the newest first")
+def assessments(
+    db: Database,
+    access: Operator,
+    open: Annotated[
+        bool, Query(description="Only of what is open now: one of each problem and one of the state.")
+    ] = False,
+) -> Response:
+    """At most the last 100. An answer is kept for a year, also when its problem is over."""
+    items = ask.newest(db.conn, open)
+    db.conn.commit()
+    return _private({"items": items})
+
+
+@router.get(
+    "/assessments/{assessment_id}", response_model=models.Assessment, summary="One assessment", responses=NOT_FOUND
+)
+def assessment(assessment_id: AssessmentId, db: Database, access: Operator) -> Response:
+    """It stays readable after the problem is over, and when a limit is reached."""
+    return _assessment(db, assessment_id)
+
+
+@router.put(
+    "/assessments/{assessment_id}/verdict",
+    response_model=models.Assessment,
+    summary="Say whether the assistant was right",
+    responses={**NOT_FOUND, 409: {"model": Problem, "description": "There is a newer answer to the same."}},
+)
+def verdict(
+    assessment_id: AssessmentId, db: Database, access: OperatorChanging, body: models.VerdictRequest
+) -> Response:
+    """Counts from the next assessment on: similar cases carry it. `really` is cleaned and sent with them."""
+    try:
+        if not ask.judge(db.conn, assessment_id, body.verdict, body.really.strip(), access.user_id):
+            raise not_found("answer")
+    except psycopg.errors.UniqueViolation:
+        raise errors.Problem(409, "It was asked again after it was called wrong; judge the newer answer.") from None
+    auth.audit.write(db.conn, access, "assessment.verdict", f"assessment:{assessment_id}", {"verdict": body.verdict})
+    return _assessment(db, assessment_id)
+
+
+@router.get(
+    "/assessments/{assessment_id}/sent",
+    response_model=models.AssessmentSent,
+    summary="Exactly what left the server for an assessment",
+    responses=NOT_FOUND,
+)
+def assessment_sent(assessment_id: AssessmentId, db: Database, access: Operator) -> Response:
+    """The text of the request as OpenRouter and the provider of the model got it, its tokens and its cost; also for a
+    call that failed."""
+    found = ask.sent(db.conn, assessment_id)
+    if found is None:
+        raise not_found("assessment")
+    return _private(found)

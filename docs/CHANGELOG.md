@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: An assistant that assesses problems, the core, D-203 (code)
+
+- An operator can ask a language model about one open problem of the scheduler or about all of them: what happened, the likely cause and how sure, how urgent, the next step, and the past cases it rests on. "I do not know" is an answer. The answer is kept and nothing is asked again until something changes. It only advises. The page follows.
+- New job `assist`, new tables `problem_case`, `assessment` and `assistant_replay`. Every closed problem, failed run and closed alert becomes a case by itself. An operator's "wrong, it was ..." goes along with similar cases.
+- API: `GET /ops/assist`, `POST` and `GET /ops/assessments`, `GET /ops/assessments/{id}`, `PUT .../verdict`, and `GET .../sent`, which shows exactly what left the server.
+- Limits: 0.50 USD a day and 5 USD a month.
+- To deploy: pull, migration 0032, `jobs restart api`, the web; the supervisor starts `assist`; on atena pull too, so that its closed problems become cases. The assistant stays off until `SOCA_FM_ASSIST_ON=1` and `SOCA_FM_ASSIST_MODEL` are set beside the key (DEPLOYMENT.md §3.17).
+
 ## 2026-12-23: The daily run of ENTSO-E marks doubtful zeros too, D-177 (code)
 
 - A 0 in both directions of a border between large flows is `suspect` in the yearly files as in the hourly ones, by one function. No value changes. With the next daily run about 46 quarters of 2026 get the mark, 44 of them at the border with Italy.

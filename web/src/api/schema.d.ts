@@ -1731,6 +1731,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ops/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the assistant said, the newest first
+         * @description At most the last 100. An answer is kept for a year, also when its problem is over.
+         */
+        get: operations["assessments_api_v1_ops_assessments_get"];
+        put?: never;
+        /**
+         * Ask the assistant about an open problem, or about all of them
+         * @description Facts about the problem (names of jobs and sources, times, counts, cleaned error texts) go to a language model
+         *     at OpenRouter. If nothing has changed since the last answer, that one is given and nothing is asked. Ask again for
+         *     the answer with its `id` while `state` is queued or thinking.
+         */
+        post: operations["assess_api_v1_ops_assessments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/assessments/{assessment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One assessment
+         * @description It stays readable after the problem is over, and when a limit is reached.
+         */
+        get: operations["assessment_api_v1_ops_assessments__assessment_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/assessments/{assessment_id}/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exactly what left the server for an assessment
+         * @description The text of the request as OpenRouter and the provider of the model got it, its tokens and its cost; also for a
+         *     call that failed.
+         */
+        get: operations["assessment_sent_api_v1_ops_assessments__assessment_id__sent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/assessments/{assessment_id}/verdict": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say whether the assistant was right
+         * @description Counts from the next assessment on: similar cases carry it. `really` is cleaned and sent with them.
+         */
+        put: operations["verdict_api_v1_ops_assessments__assessment_id__verdict_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ops/assist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The assistant: whether it answers, its cost, how often it is right
+         * @description `ready` closes the start only: older answers stay readable and can be judged. The limits are in USD.
+         */
+        get: operations["assist_api_v1_ops_assist_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ops/flow": {
         parameters: {
             query?: never;
@@ -3049,6 +3156,271 @@ export interface components {
             /** Items */
             items: components["schemas"]["Arrival"][];
         };
+        /** Assessment */
+        Assessment: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "problem" | "state";
+            answer?: components["schemas"]["AssistAnswer"] | null;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Covers */
+            covers: components["schemas"]["Covered"][];
+            /** Error */
+            error?: ("off" | "no_key" | "limit_day" | "limit_month" | "timeout" | "no_provider" | "refused" | "provider" | "bad_answer" | "withheld" | "failed") | null;
+            /** Id */
+            id: number;
+            /** Key */
+            key?: string | null;
+            /** Machine */
+            machine?: string | null;
+            /** Made At */
+            made_at?: string | null;
+            /** Model */
+            model?: string | null;
+            /**
+             * Outdated
+             * @description Something has changed since; nothing is asked again by itself.
+             */
+            outdated: boolean;
+            /**
+             * Over
+             * @description The problem is no longer open.
+             */
+            over: boolean;
+            past?: components["schemas"]["AssistPast"] | null;
+            /** Since */
+            since?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "thinking" | "done" | "failed";
+            verdict?: components["schemas"]["Verdict"] | null;
+        };
+        /** AssessmentRequest */
+        AssessmentRequest: {
+            /**
+             * About
+             * @enum {string}
+             */
+            about: "problem" | "state";
+            /** Key */
+            key?: string | null;
+            /** Machine */
+            machine?: ("sentinel" | "atena") | null;
+        };
+        /** AssessmentSent */
+        AssessmentSent: {
+            /**
+             * Cost
+             * @description USD; the most it can have been where the provider did not say.
+             */
+            cost: number;
+            /** Sent At */
+            sent_at?: string | null;
+            /**
+             * Taken Out
+             * @description What the cleaning of error texts took out before.
+             */
+            taken_out: components["schemas"]["TakenOut"][];
+            /**
+             * Text
+             * @description Exactly what left the server; null: nothing did.
+             */
+            text?: string | null;
+            /** Tokens In */
+            tokens_in?: number | null;
+            /** Tokens Out */
+            tokens_out?: number | null;
+        };
+        /** Assessments */
+        Assessments: {
+            /** Items */
+            items: components["schemas"]["Assessment"][];
+        };
+        /** Assist */
+        Assist: {
+            /**
+             * Cases
+             * @description Past cases and lessons in the store.
+             */
+            cases: number;
+            cost: components["schemas"]["AssistCost"];
+            judged: components["schemas"]["AssistJudged"];
+            /**
+             * Opens At
+             * @description When a limit ends.
+             */
+            opens_at?: string | null;
+            /** Ready */
+            ready: boolean;
+            replay?: components["schemas"]["AssistReplay"] | null;
+            /**
+             * Why
+             * @description Why nothing is asked now.
+             */
+            why?: ("off" | "no_key" | "limit_day" | "limit_month") | null;
+        };
+        /**
+         * AssistAnswer
+         * @description Written by a language model. It can be wrong.
+         */
+        AssistAnswer: {
+            /** Cases */
+            cases: components["schemas"]["AssistCase"][];
+            /** @description Null: not known. */
+            cause?: components["schemas"]["InBoth"] | null;
+            command?: components["schemas"]["AssistCommand"] | null;
+            next: components["schemas"]["InBoth"];
+            /**
+             * Passes
+             * @description Over within 6 hours by itself?
+             * @enum {string}
+             */
+            passes: "yes" | "no" | "unknown";
+            /**
+             * Sure
+             * @enum {string}
+             */
+            sure: "low" | "medium" | "high" | "unknown";
+            /**
+             * Urgency
+             * @enum {string}
+             */
+            urgency: "nothing" | "watch" | "today" | "now";
+            what: components["schemas"]["InBoth"];
+        };
+        /** AssistCase */
+        AssistCase: {
+            /** Assessment Id */
+            assessment_id?: number | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Decision
+             * @example D-123
+             */
+            decision?: string | null;
+            /**
+             * Ended
+             * @enum {string}
+             */
+            ended: "by_itself" | "by_hand" | "unknown";
+            /** Id */
+            id: number;
+            /**
+             * Lasted S
+             * @description Null: it was still open, or it is a lesson.
+             */
+            lasted_s?: number | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "scheduler" | "run" | "alert" | "lesson";
+            /**
+             * Really
+             * @description The cause, as a lesson or an operator says it.
+             */
+            really?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** AssistCommand */
+        AssistCommand: {
+            /** Id */
+            id: string;
+            /**
+             * Text
+             * @description From our own list; the model only chose it.
+             */
+            text: string;
+        };
+        /** AssistCost */
+        AssistCost: {
+            /** Calls Today */
+            calls_today: number;
+            /**
+             * Currency
+             * @constant
+             */
+            currency: "USD";
+            /** Day */
+            day: number;
+            /** Day Limit */
+            day_limit: number;
+            /** Month */
+            month: number;
+            /** Month Limit */
+            month_limit: number;
+        };
+        /** AssistJudged */
+        AssistJudged: {
+            /**
+             * N
+             * @description Answers an operator judged.
+             */
+            n: number;
+            /** Right */
+            right: number;
+        };
+        /**
+         * AssistPast
+         * @description How such problems went before.
+         */
+        AssistPast: {
+            /** Job */
+            job?: string | null;
+            /** Kind */
+            kind: string;
+            /**
+             * Median Min
+             * @description How long they lasted, of those that are over.
+             */
+            median_min?: number | null;
+            /** N */
+            n: number;
+            /**
+             * Of
+             * @description What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs.
+             * @enum {string}
+             */
+            of: "same_kind_and_job" | "same_kind_other_jobs";
+            /**
+             * Over Within 6H
+             * @description Over, by itself or by somebody's work: the record does not say which.
+             */
+            over_within_6h: number;
+        };
+        /**
+         * AssistReplay
+         * @description Past problems with a known end, asked about as if they had just begun: over within 6 hours or not?
+         */
+        AssistReplay: {
+            /**
+             * Enough
+             * @description False: too few to give a share.
+             */
+            enough: boolean;
+            /** N */
+            n: number;
+            /** Right */
+            right: number;
+            /**
+             * Simple Rule Right
+             * @description Of the same, by what was most often so before.
+             */
+            simple_rule_right: number;
+        };
         /** AuditEvent */
         AuditEvent: {
             /**
@@ -3990,6 +4362,15 @@ export interface components {
              * @example 1028
              */
             section: string;
+        };
+        /** Covered */
+        Covered: {
+            /** Key */
+            key: string;
+            /** Machine */
+            machine: string;
+            /** Title */
+            title: string;
         };
         /**
          * Credit
@@ -6316,6 +6697,13 @@ export interface components {
             /** Year */
             year: number;
         };
+        /** InBoth */
+        InBoth: {
+            /** En */
+            en: string;
+            /** Sl */
+            sl: string;
+        };
         /** Indicator */
         Indicator: {
             /** Attribution */
@@ -7953,6 +8341,14 @@ export interface components {
             services?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Solved
+             * @description Problems that closed lately, the newest first.
+             * @default []
+             */
+            solved: {
+                [key: string]: unknown;
+            }[];
             /**
              * Started
              * @description When the supervisor started.
@@ -10446,6 +10842,22 @@ export interface components {
              */
             type: "table";
         };
+        /** TakenOut */
+        TakenOut: {
+            /**
+             * Kind
+             * @example address
+             * @example path
+             * @example machine
+             * @example mail
+             * @example account
+             * @example secret
+             * @example restricted
+             */
+            kind: string;
+            /** N */
+            n: number;
+        };
         /**
          * TextWidget
          * @description Words: paragraphs, headings, lists, bold and links in Markdown; never HTML.
@@ -10782,6 +11194,40 @@ export interface components {
             low: number;
             /** Middle */
             middle: number;
+        };
+        /** Verdict */
+        Verdict: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * By
+             * @description Null after 90 days.
+             */
+            by?: string | null;
+            /** Really */
+            really?: string | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "right" | "wrong";
+        };
+        /** VerdictRequest */
+        VerdictRequest: {
+            /**
+             * Really
+             * @description What it really was: one line, no names of people and no values.
+             * @default
+             */
+            really: string;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "right" | "wrong";
         };
         /**
          * WaterAhead
@@ -16202,6 +16648,467 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    assessments_api_v1_ops_assessments_get: {
+        parameters: {
+            query?: {
+                /** @description Only of what is open now: one of each problem and one of the state. */
+                open?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assessments"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    assess_api_v1_ops_assessments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assessment"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The assistant is off, a limit is reached, or nothing may be sent. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    assessment_api_v1_ops_assessments__assessment_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assessment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assessment"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    assessment_sent_api_v1_ops_assessments__assessment_id__sent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assessment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssessmentSent"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    verdict_api_v1_ops_assessments__assessment_id__verdict_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assessment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerdictRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assessment"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is a newer answer to the same. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    assist_api_v1_ops_assist_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assist"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description An argument cannot be used. */

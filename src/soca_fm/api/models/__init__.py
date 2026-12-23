@@ -118,7 +118,20 @@ from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
 from .market import Property
 from .network_charge import NetworkCharge
 from .news import News, NewsItem, NewsSeen
-from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
+from .ops import (
+    Assessment,
+    AssessmentRequest,
+    Assessments,
+    AssessmentSent,
+    Assist,
+    OpsFlow,
+    OpsHistory,
+    OpsIngest,
+    OpsJobs,
+    OpsLog,
+    OpsMachines,
+    VerdictRequest,
+)
 from .power_grid import PowerDay, PowerLines
 from .radiation import RadiationNights, RadiationRain, RadiationRules, RadiationSnow, RadiationStations
 from .registry import (
@@ -206,6 +219,11 @@ __all__ = [
     "AlertsMissing",
     "Arrival",
     "Arrivals",
+    "Assessment",
+    "AssessmentRequest",
+    "AssessmentSent",
+    "Assessments",
+    "Assist",
     "AuditEvent",
     "AuditPage",
     "BasinWinter",
@@ -392,6 +410,7 @@ __all__ = [
     "UserChange",
     "UserCreated",
     "UserList",
+    "VerdictRequest",
     "WaterAhead",
     "WaterCourse",
     "WaterForecast",

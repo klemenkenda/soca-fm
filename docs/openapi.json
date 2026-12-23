@@ -1133,6 +1133,724 @@
         "title": "Arrivals",
         "type": "object"
       },
+      "Assessment": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "enum": [
+              "problem",
+              "state"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssistAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "covers": {
+            "items": {
+              "$ref": "#/components/schemas/Covered"
+            },
+            "title": "Covers",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "no_key",
+                  "limit_day",
+                  "limit_month",
+                  "timeout",
+                  "no_provider",
+                  "refused",
+                  "provider",
+                  "bad_answer",
+                  "withheld",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "machine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine"
+          },
+          "made_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made At"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "outdated": {
+            "description": "Something has changed since; nothing is asked again by itself.",
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "over": {
+            "description": "The problem is no longer open.",
+            "title": "Over",
+            "type": "boolean"
+          },
+          "past": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssistPast"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "thinking",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Verdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "about",
+          "state",
+          "asked_at",
+          "outdated",
+          "over",
+          "covers"
+        ],
+        "title": "Assessment",
+        "type": "object"
+      },
+      "AssessmentRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "enum": [
+              "problem",
+              "state"
+            ],
+            "title": "About",
+            "type": "string"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "machine": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sentinel",
+                  "atena"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine"
+          }
+        },
+        "required": [
+          "about"
+        ],
+        "title": "AssessmentRequest",
+        "type": "object"
+      },
+      "AssessmentSent": {
+        "additionalProperties": false,
+        "properties": {
+          "cost": {
+            "description": "USD; the most it can have been where the provider did not say.",
+            "title": "Cost",
+            "type": "number"
+          },
+          "sent_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent At"
+          },
+          "taken_out": {
+            "description": "What the cleaning of error texts took out before.",
+            "items": {
+              "$ref": "#/components/schemas/TakenOut"
+            },
+            "title": "Taken Out",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exactly what left the server; null: nothing did.",
+            "title": "Text"
+          },
+          "tokens_in": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens In"
+          },
+          "tokens_out": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Out"
+          }
+        },
+        "required": [
+          "taken_out",
+          "cost"
+        ],
+        "title": "AssessmentSent",
+        "type": "object"
+      },
+      "Assessments": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Assessment"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "Assessments",
+        "type": "object"
+      },
+      "Assist": {
+        "additionalProperties": false,
+        "properties": {
+          "cases": {
+            "description": "Past cases and lessons in the store.",
+            "title": "Cases",
+            "type": "integer"
+          },
+          "cost": {
+            "$ref": "#/components/schemas/AssistCost"
+          },
+          "judged": {
+            "$ref": "#/components/schemas/AssistJudged"
+          },
+          "opens_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a limit ends.",
+            "title": "Opens At"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "replay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssistReplay"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "why": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "no_key",
+                  "limit_day",
+                  "limit_month"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why nothing is asked now.",
+            "title": "Why"
+          }
+        },
+        "required": [
+          "ready",
+          "cost",
+          "judged",
+          "cases"
+        ],
+        "title": "Assist",
+        "type": "object"
+      },
+      "AssistAnswer": {
+        "additionalProperties": false,
+        "description": "Written by a language model. It can be wrong.",
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/AssistCase"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "cause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InBoth"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: not known."
+          },
+          "command": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssistCommand"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next": {
+            "$ref": "#/components/schemas/InBoth"
+          },
+          "passes": {
+            "description": "Over within 6 hours by itself?",
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ],
+            "title": "Passes",
+            "type": "string"
+          },
+          "sure": {
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "unknown"
+            ],
+            "title": "Sure",
+            "type": "string"
+          },
+          "urgency": {
+            "enum": [
+              "nothing",
+              "watch",
+              "today",
+              "now"
+            ],
+            "title": "Urgency",
+            "type": "string"
+          },
+          "what": {
+            "$ref": "#/components/schemas/InBoth"
+          }
+        },
+        "required": [
+          "what",
+          "sure",
+          "urgency",
+          "passes",
+          "next",
+          "cases"
+        ],
+        "title": "AssistAnswer",
+        "type": "object"
+      },
+      "AssistCase": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessment Id"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "D-123"
+            ],
+            "title": "Decision"
+          },
+          "ended": {
+            "enum": [
+              "by_itself",
+              "by_hand",
+              "unknown"
+            ],
+            "title": "Ended",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "lasted_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: it was still open, or it is a lesson.",
+            "title": "Lasted S"
+          },
+          "origin": {
+            "enum": [
+              "scheduler",
+              "run",
+              "alert",
+              "lesson"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "really": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The cause, as a lesson or an operator says it.",
+            "title": "Really"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "origin",
+          "title",
+          "date",
+          "ended"
+        ],
+        "title": "AssistCase",
+        "type": "object"
+      },
+      "AssistCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "description": "From our own list; the model only chose it.",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "AssistCommand",
+        "type": "object"
+      },
+      "AssistCost": {
+        "additionalProperties": false,
+        "properties": {
+          "calls_today": {
+            "title": "Calls Today",
+            "type": "integer"
+          },
+          "currency": {
+            "const": "USD",
+            "title": "Currency",
+            "type": "string"
+          },
+          "day": {
+            "title": "Day",
+            "type": "number"
+          },
+          "day_limit": {
+            "title": "Day Limit",
+            "type": "number"
+          },
+          "month": {
+            "title": "Month",
+            "type": "number"
+          },
+          "month_limit": {
+            "title": "Month Limit",
+            "type": "number"
+          }
+        },
+        "required": [
+          "day",
+          "day_limit",
+          "month",
+          "month_limit",
+          "currency",
+          "calls_today"
+        ],
+        "title": "AssistCost",
+        "type": "object"
+      },
+      "AssistJudged": {
+        "additionalProperties": false,
+        "properties": {
+          "n": {
+            "description": "Answers an operator judged.",
+            "title": "N",
+            "type": "integer"
+          },
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "right"
+        ],
+        "title": "AssistJudged",
+        "type": "object"
+      },
+      "AssistPast": {
+        "additionalProperties": false,
+        "description": "How such problems went before.",
+        "properties": {
+          "job": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "median_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How long they lasted, of those that are over.",
+            "title": "Median Min"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "of": {
+            "description": "What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs.",
+            "enum": [
+              "same_kind_and_job",
+              "same_kind_other_jobs"
+            ],
+            "title": "Of",
+            "type": "string"
+          },
+          "over_within_6h": {
+            "description": "Over, by itself or by somebody's work: the record does not say which.",
+            "title": "Over Within 6H",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "of",
+          "n",
+          "over_within_6h"
+        ],
+        "title": "AssistPast",
+        "type": "object"
+      },
+      "AssistReplay": {
+        "additionalProperties": false,
+        "description": "Past problems with a known end, asked about as if they had just begun: over within 6 hours or not?",
+        "properties": {
+          "enough": {
+            "description": "False: too few to give a share.",
+            "title": "Enough",
+            "type": "boolean"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "right": {
+            "title": "Right",
+            "type": "integer"
+          },
+          "simple_rule_right": {
+            "description": "Of the same, by what was most often so before.",
+            "title": "Simple Rule Right",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "right",
+          "simple_rule_right",
+          "enough"
+        ],
+        "title": "AssistReplay",
+        "type": "object"
+      },
       "AuditEvent": {
         "additionalProperties": false,
         "properties": {
@@ -3198,6 +3916,30 @@
           "section"
         ],
         "title": "ClosedSection",
+        "type": "object"
+      },
+      "Covered": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "machine": {
+            "title": "Machine",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "machine",
+          "key",
+          "title"
+        ],
+        "title": "Covered",
         "type": "object"
       },
       "Credit": {
@@ -8823,6 +9565,25 @@
         "title": "HistoryYear",
         "type": "object"
       },
+      "InBoth": {
+        "additionalProperties": false,
+        "properties": {
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "sl": {
+            "title": "Sl",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sl",
+          "en"
+        ],
+        "title": "InBoth",
+        "type": "object"
+      },
       "Indicator": {
         "additionalProperties": false,
         "properties": {
@@ -12793,6 +13554,16 @@
               }
             ],
             "title": "Services"
+          },
+          "solved": {
+            "default": [],
+            "description": "Problems that closed lately, the newest first.",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Solved",
+            "type": "array"
           },
           "started": {
             "anyOf": [
@@ -18791,6 +19562,34 @@
         "title": "TableWidget",
         "type": "object"
       },
+      "TakenOut": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "examples": [
+              "address",
+              "path",
+              "machine",
+              "mail",
+              "account",
+              "secret",
+              "restricted"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "n"
+        ],
+        "title": "TakenOut",
+        "type": "object"
+      },
       "TextWidget": {
         "additionalProperties": false,
         "description": "Words: paragraphs, headings, lists, bold and links in Markdown; never HTML.",
@@ -19625,6 +20424,78 @@
           "high"
         ],
         "title": "UsualLevel",
+        "type": "object"
+      },
+      "Verdict": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null after 90 days.",
+            "title": "By"
+          },
+          "really": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Really"
+          },
+          "verdict": {
+            "enum": [
+              "right",
+              "wrong"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "at"
+        ],
+        "title": "Verdict",
+        "type": "object"
+      },
+      "VerdictRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "really": {
+            "default": "",
+            "description": "What it really was: one line, no names of people and no values.",
+            "maxLength": 300,
+            "title": "Really",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "right",
+              "wrong"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict"
+        ],
+        "title": "VerdictRequest",
         "type": "object"
       },
       "WaterAhead": {
@@ -28160,6 +29031,569 @@
         "summary": "Read up to a message",
         "tags": [
           "news"
+        ]
+      }
+    },
+    "/api/v1/ops/assessments": {
+      "get": {
+        "description": "At most the last 100. An answer is kept for a year, also when its problem is over.",
+        "operationId": "assessments_api_v1_ops_assessments_get",
+        "parameters": [
+          {
+            "description": "Only of what is open now: one of each problem and one of the state.",
+            "in": "query",
+            "name": "open",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only of what is open now: one of each problem and one of the state.",
+              "title": "Open",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assessments"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What the assistant said, the newest first",
+        "tags": [
+          "ops"
+        ]
+      },
+      "post": {
+        "description": "Facts about the problem (names of jobs and sources, times, counts, cleaned error texts) go to a language model\nat OpenRouter. If nothing has changed since the last answer, that one is given and nothing is asked. Ask again for\nthe answer with its `id` while `state` is queued or thinking.",
+        "operationId": "assess_api_v1_ops_assessments_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assessment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The assistant is off, a limit is reached, or nothing may be sent."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Ask the assistant about an open problem, or about all of them",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/ops/assessments/{assessment_id}": {
+      "get": {
+        "description": "It stays readable after the problem is over, and when a limit is reached.",
+        "operationId": "assessment_api_v1_ops_assessments__assessment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "maximum": 4611686018427387904,
+              "minimum": 1,
+              "title": "Assessment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assessment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One assessment",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/ops/assessments/{assessment_id}/sent": {
+      "get": {
+        "description": "The text of the request as OpenRouter and the provider of the model got it, its tokens and its cost; also for a\ncall that failed.",
+        "operationId": "assessment_sent_api_v1_ops_assessments__assessment_id__sent_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "maximum": 4611686018427387904,
+              "minimum": 1,
+              "title": "Assessment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Exactly what left the server for an assessment",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/ops/assessments/{assessment_id}/verdict": {
+      "put": {
+        "description": "Counts from the next assessment on: similar cases carry it. `really` is cleaned and sent with them.",
+        "operationId": "verdict_api_v1_ops_assessments__assessment_id__verdict_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "maximum": 4611686018427387904,
+              "minimum": 1,
+              "title": "Assessment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerdictRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assessment"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "There is a newer answer to the same."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Say whether the assistant was right",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/ops/assist": {
+      "get": {
+        "description": "`ready` closes the start only: older answers stay readable and can be judged. The limits are in USD.",
+        "operationId": "assist_api_v1_ops_assist_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assist"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The assistant: whether it answers, its cost, how often it is right",
+        "tags": [
+          "ops"
         ]
       }
     },
