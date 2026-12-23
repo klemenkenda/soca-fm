@@ -1,0 +1,123 @@
+// What an answer is made of, drawn by us from data: links, a chart, a table, and how it was computed. Nothing here is
+// markup of the model.
+import { lazy, Suspense, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+
+import { formatDay, formatNumber, formatUnit } from '../../format';
+import { Loading } from '../states';
+import css from './chat.module.css';
+import type { Block, ChartSeries, Method, Table } from './types';
+
+const TimeChart = lazy(() => import('../TimeChart'));
+
+export function BlockView({ block: b }: { block: Block }): ReactNode {
+  switch (b.type) {
+    case 'links':
+      return (
+        <ul className={css.links}>
+          {/* a path of this site only: never another address */}
+          {b.items.filter((l) => /^\/(?!\/)/.test(l.path)).map((l) => (
+            <li key={l.path}>
+              <Link to={l.path}>{l.title}</Link>
+              {l.note && <small>{l.note}</small>}
+            </li>
+          ))}
+        </ul>
+      );
+    case 'chart':
+      // one below the other, each with its own unit: never two axes in one picture
+      return b.series.map((s) => (b.kind === 'bars' ? <Bars key={s.name} s={s} /> : <Line key={s.name} s={s} />));
+    case 'table':
+      return <Rows t={b} />;
+    case 'method':
+      return <How m={b} />;
+  }
+}
+
+function Caption({ s }: { s: ChartSeries }) {
+  const unit = formatUnit(s.unit);
+  return <figcaption>{s.series_id != null ? <Link to={`/series/${s.series_id}`}>{s.name}</Link> : s.name}{unit && <small> {unit}</small>}</figcaption>;
+}
+
+function Line({ s }: { s: ChartSeries }) {
+  const { i18n } = useTranslation();
+  return (
+    <figure className={css.figure}>
+      <Caption s={s} />
+      <Suspense fallback={<Loading />}>
+        <TimeChart ts={s.points.map((p) => p[0])} value={s.points.map((p) => p[1])} unit={s.unit} localDay={false} lang={i18n.language} label={s.name} />
+      </Suspense>
+    </figure>
+  );
+}
+
+const TALL = 130;
+function Bars({ s }: { s: ChartSeries }) {
+  const { i18n } = useTranslation();
+  const known = s.points.map((p) => p[1]).filter((v): v is number => v != null);
+  if (known.length === 0) return null;
+  const [low, high] = [Math.min(0, ...known), Math.max(0, ...known)];
+  const reach = high - low || 1;
+  const y = (v: number) => ((high - v) / reach) * TALL;
+  const say = (v: number | null) => (v == null ? '' : `${formatNumber(v, i18n.language, 1)} ${formatUnit(s.unit)}`);
+  const most = Math.max(...known);
+  return (
+    <figure className={css.figure}>
+      <Caption s={s} />
+      <ol className={css.bars}>
+        {s.points.map(([name, v]) => (
+          <li key={name} title={`${name}: ${say(v)}`} data-most={v === most || undefined}>
+            <span className={css.column} style={{ height: TALL + 18 }}>
+              {v != null && <i style={{ top: 18 + y(Math.max(v, 0)), height: Math.max(1, Math.abs(y(v) - y(0))) }}>{v === most && <b>{formatNumber(v, i18n.language, 1)}</b>}</i>}
+            </span>
+            <span>{name}</span>
+          </li>
+        ))}
+      </ol>
+    </figure>
+  );
+}
+
+function Rows({ t: table }: { t: Table }) {
+  const { t, i18n } = useTranslation();
+  const n = (v: number) => formatNumber(v, i18n.language, 1);
+  const numeric = table.columns.map((_, i) => table.rows.some((r) => typeof r[i] === 'number'));
+  return (
+    <div className={css.scroll} tabIndex={0}>
+      <table>
+        <thead>
+          <tr>{table.columns.map((c, i) => <th key={c.title} scope="col" data-number={numeric[i] || undefined}>{c.title}{c.unit && <small> {formatUnit(c.unit)}</small>}</th>)}</tr>
+        </thead>
+        <tbody>
+          {table.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j} data-number={numeric[j] || undefined}>{typeof v === 'number' ? n(v) : (v ?? '')}</td>)}</tr>)}
+        </tbody>
+      </table>
+      {!!table.more && <small>{t('chat.more', { n: n(table.more) })}</small>}
+    </div>
+  );
+}
+
+function How({ m }: { m: Method }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  return (
+    <section className={css.how} aria-label={t('chat.how')}>
+      <h3>{t('chat.how')}</h3>
+      <p>{t(`chat.method.${m.how}`)}</p>
+      {m.items.map((x) => (
+        <dl key={`${x.source} ${x.from}`}>
+          <dt>{t('chat.source')}</dt>
+          <dd>
+            <Link to={`/catalogue/${x.source}`}>{x.publisher}</Link>
+            {x.licence && <>, {x.licence_url && /^https:\/\//.test(x.licence_url) ? <a href={x.licence_url} target="_blank" rel="noreferrer noopener">{t('chat.licence', { name: x.licence })}</a> : t('chat.licence', { name: x.licence })}</>}
+          </dd>
+          <dt>{t('chat.period')}</dt>
+          <dd>{formatDay(x.from, lang)}{x.to !== x.from && ` – ${formatDay(x.to, lang)}`}</dd>
+          <dt>{t('chat.values')}</dt>
+          <dd>{formatNumber(x.n, lang, 0)}{!!x.missing && `, ${t('chat.missing', { n: formatNumber(x.missing * 100, lang, 1) })}`}</dd>
+        </dl>
+      ))}
+    </section>
+  );
+}

@@ -1,0 +1,116 @@
+// The helper beside the page (D-205): a question in words, an answer in words and in blocks that we draw. A language
+// model answers and can be wrong; that is said all the time.
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { formatTime } from '../../format';
+import i18n from '../../i18n';
+import en from '../../i18n/locales/chat/en.json';
+import sl from '../../i18n/locales/chat/sl.json';
+import page from '../../pages/page.module.css';
+import { Icon } from '../../shell/icons';
+import { BlockView } from './Blocks';
+import css from './chat.module.css';
+import type { ChatState, Turn } from './types';
+import { useConversation } from './useConversation';
+
+for (const [lang, words] of [['en', en], ['sl', sl]] as const) i18n.addResourceBundle(lang, 'translation', { chat: words }, true, false);
+
+const EXAMPLES = ['find', 'show', 'analyse', 'follow'] as const;
+
+export default function Chat({ state, onClose }: { state: ChatState; onClose: () => void }) {
+  const { t, i18n: { language: lang } } = useTranslation();
+  const { turns, ask, clear } = useConversation();
+  const [text, setText] = useState('');
+  const field = useRef<HTMLTextAreaElement>(null);
+  const end = useRef<HTMLLIElement>(null);
+  const last = turns.at(-1);
+  const busy = last?.state === 'queued' || last?.state === 'working';
+  useEffect(() => field.current?.focus(), []);
+  // the newest question comes to the top of the list, and its answer grows below it; the page itself does not move
+  useEffect(() => {
+    const [list, item] = [end.current?.parentElement, end.current];
+    if (list && item) list.scrollTop = item.offsetTop - list.offsetTop - 16;
+  }, [last?.id]);
+  const put = (question: string) => {
+    if (!question.trim() || busy || !state.ready) return;
+    ask(question.trim());
+    setText('');
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    put(text);
+  };
+  return (
+    <aside className={css.panel} aria-label={t('chat.title')} onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      <header>
+        <h2>{t('chat.title')}</h2>
+        {turns.length > 0 && <button type="button" className={page.pick} onClick={clear}>{t('chat.clear')}</button>}
+        <button type="button" className={css.close} aria-label={t('chat.close')} onClick={onClose}>×</button>
+      </header>
+      <ol className={css.turns} aria-live="polite">
+        {turns.length === 0 && (
+          <li className={css.empty}>
+            <p>{t('chat.hello')}</p>
+            {state.ready && <Suggested title={t('chat.try')} items={EXAMPLES.map((k) => t(`chat.examples.${k}`))} onPick={put} />}
+          </li>
+        )}
+        {turns.map((turn, i) => (
+          <li key={turn.id} ref={i === turns.length - 1 ? end : undefined}>
+            <p className={css.question}><span>{t('chat.you')}</span>{turn.question}</p>
+            <Reply turn={turn} />
+            {turn === last && turn.state === 'done' && turn.suggestions.length > 0 && state.ready && <Suggested title={t('chat.next')} items={turn.suggestions} onPick={put} />}
+            {turn === last && turn.state === 'failed' && state.ready && <button type="button" className={page.button} onClick={() => put(turn.question)}>{t('chat.again')}</button>}
+          </li>
+        ))}
+      </ol>
+      <form onSubmit={submit}>
+        {state.ready ? (
+          <div className={css.field}>
+            <textarea
+              ref={field} rows={2} maxLength={500} value={text} aria-label={t('chat.ask')} placeholder={t('chat.ask')}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                put(text);
+              }}
+            />
+            <button type="submit" aria-label={t('chat.send')} title={t('chat.send')} disabled={busy || !text.trim()}><Icon name="send" size={18} /></button>
+          </div>
+        ) : (
+          <p className={css.closed}>{state.why && state.why !== 'off' && state.opens_at ? t(`chat.limit.${state.why}`, { time: formatTime(state.opens_at, lang) }) : t('chat.off')}</p>
+        )}
+        <small>{t('chat.always')}{state.ready && ` ${t('chat.left', { n: state.left_today })}.`}</small>
+      </form>
+    </aside>
+  );
+}
+
+function Reply({ turn }: { turn: Turn }) {
+  const { t } = useTranslation();
+  if (turn.state === 'queued' || turn.state === 'working')
+    return (
+      <div className={css.working}>
+        <p><i aria-hidden="true" />{turn.step ? t(`chat.step.${turn.step}`) : t('chat.waits')}</p>
+        <small>{t('chat.takes')}</small>
+      </div>
+    );
+  if (turn.state === 'failed') return <p className={css.failed}>{t('chat.failed')}</p>;
+  return (
+    <div className={css.reply} data-outcome={turn.outcome}>
+      <p className={css.words}>{turn.text ?? t('chat.nothing')}</p>
+      {turn.written_by === 'server' && turn.why && <p className={css.server}>{t(`chat.server.${turn.why}`)}</p>}
+      {turn.blocks.map((b, i) => <BlockView key={i} block={b} />)}
+    </div>
+  );
+}
+
+function Suggested({ title, items, onPick }: { title: string; items: string[]; onPick: (q: string) => void }) {
+  return (
+    <div className={css.suggested}>
+      <small>{title}</small>
+      {items.map((q) => <button key={q} type="button" onClick={() => onPick(q)}>{q}</button>)}
+    </div>
+  );
+}

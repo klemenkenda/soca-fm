@@ -4,6 +4,7 @@
     "tagline": "Digital twin of Slovenia"
   },
   "nav": {
+    "ask": "Ask",
     "label": "Main menu",
     "entityMap": "Map of objects",
     "toggle": "Menu",

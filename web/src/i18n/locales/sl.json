@@ -4,6 +4,7 @@
     "tagline": "Digitalni dvojček Slovenije"
   },
   "nav": {
+    "ask": "Vprašaj",
     "label": "Glavni meni",
     "entityMap": "Zemljevid objektov",
     "toggle": "Meni",
