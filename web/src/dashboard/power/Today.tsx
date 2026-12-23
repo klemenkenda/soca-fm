@@ -8,7 +8,7 @@ import shared from '../radiation/radiation.module.css';
 import { hourMarks, useWords } from '../radiation/words';
 import { Band } from './Band';
 import { at, balance, COUNTRIES, given, GROUPS, lastStep, shift, useDay, type Day } from './data';
-import { PowerMap } from './Map';
+import { PowerMap } from './PowerMap';
 import css from './power.module.css';
 
 /** The colour of a plant is that of its kind in the band. */

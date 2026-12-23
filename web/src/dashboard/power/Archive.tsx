@@ -7,7 +7,7 @@ import { usePlayer } from '../radiation/data';
 import shared from '../radiation/radiation.module.css';
 import { useWords } from '../radiation/words';
 import { at, useLines, type Country, type Lines } from './data';
-import { PowerMap } from './Map';
+import { PowerMap } from './PowerMap';
 import css from './power.module.css';
 import { Closed, Legend, Picker } from './Today';
 
