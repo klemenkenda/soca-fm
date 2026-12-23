@@ -87,6 +87,13 @@
     "asOf": "{{time}} ({{age}})",
     "of": "od {{total}}"
   },
+  "burja": {
+    "view": {
+      "scene": "Vihar pod Nanosom",
+      "force": "Kako močno potiska?",
+      "year": "Kdaj v letu?"
+    }
+  },
   "radiation": {
     "view": {
       "rain": "Dež: kako visoko gre?",
@@ -2050,6 +2057,7 @@
       "snow": "Sneg na Kredarici",
       "river_bed": "Mura, ki se poglablja",
       "buoy": "Boja Vida",
+      "burja": "Burja v Podnanosu",
       "radiation": "Naravno sevanje"
     },
     "counts": {

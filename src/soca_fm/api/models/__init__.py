@@ -41,6 +41,7 @@ from .auth import (
     UserCreated,
     UserList,
 )
+from .burja import BurjaCourse, BurjaStorms
 from .chart import SeriesChart
 from .common import (
     Credit,
@@ -165,6 +166,8 @@ __all__ = [
     "AlertPage",
     "AuditEvent",
     "AuditPage",
+    "BurjaCourse",
+    "BurjaStorms",
     "Catalogue",
     "Citation",
     "Credit",
