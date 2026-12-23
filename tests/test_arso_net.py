@@ -202,7 +202,7 @@ def test_meteo_blocks_newest_first_one_file_per_year(tmp_path, monkeypatch):
     monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "_cache")
     monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "provenance")
     monkeypatch.setattr(net, "YIELD_S", 0)
-    monkeypatch.setattr(am, "stations", lambda *a, **k: pd.DataFrame([{"id": "1"}, {"id": "2"}]))
+    monkeypatch.setattr(am, "stations", lambda *a, **k: pd.DataFrame([{"id": "1", "type": 3}, {"id": "2", "type": 2}]))
     asked = []
 
     def fake(sess, lim, dataset, vars_, sid, a, b):
@@ -239,7 +239,7 @@ def test_meteo_closed_station_is_not_asked_again_for_the_open_year(tmp_path, mon
     monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "_cache")
     monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "provenance")
     monkeypatch.setattr(net, "YIELD_S", 0)
-    monkeypatch.setattr(am, "stations", lambda *a, **k: pd.DataFrame([{"id": "1"}]))
+    monkeypatch.setattr(am, "stations", lambda *a, **k: pd.DataFrame([{"id": "1", "type": 3}]))
     monkeypatch.setattr(am, "station_ids_cached", lambda *a, **k: ["1"])
     asked = []
     monkeypatch.setattr(am, "fetch", lambda *a: asked.append(a[4:]) or ({}, pd.DataFrame()))
@@ -322,7 +322,7 @@ def test_meteo_year_that_went_on_after_it_was_fetched_gets_only_the_missing_days
     monkeypatch.setattr(common, "CACHE_DIR", tmp_path / "_cache")
     monkeypatch.setattr(common, "PROVENANCE_DIR", tmp_path / "provenance")
     monkeypatch.setattr(net, "YIELD_S", 0)
-    monkeypatch.setattr(am, "stations", lambda *a, **k: pd.DataFrame([{"id": "1"}]))
+    monkeypatch.setattr(am, "stations", lambda *a, **k: pd.DataFrame([{"id": "1", "type": 3}]))
     monkeypatch.setattr(am, "station_ids_cached", lambda *a, **k: ["1"])
     asked = []
 
@@ -436,3 +436,90 @@ def test_the_main_stations_are_asked_once_a_day_for_the_days_not_yet_whole(tmp_p
             run(day)
     with pytest.raises(RuntimeError, match="since 2027-01-10"):
         run("2027-01-13")
+
+
+@pytest.fixture
+def webmet(tmp_path, monkeypatch):
+    """ARSO's archive as it answers: stations by period, and data of the first two stations asked for, no more."""
+    import datetime as dt
+    import pandas as pd
+    from soca_fm.ingest import arso_meteo as am
+    for name, folder in (("RAW_DIR", "raw"), ("DATA_DIR", ""), ("CACHE_DIR", "_cache"), ("PROVENANCE_DIR", "provenance")):
+        monkeypatch.setattr(common, name, tmp_path / folder)
+    monkeypatch.setattr(net, "YIELD_S", 0)
+
+    class W:
+        # id: (type, first and last year listed, years with values)
+        there = {"11": (1, 1990, 2004, range(1992, 2003)), "12": (1, 1990, 2004, range(1990, 2005)),
+                 "13": (1, 2000, 2004, range(2000, 2005)), "21": (2, 1995, 2004, range(1995, 2005)),
+                 "14": (1, 1990, 1994, ())}
+        lists, asked, down = [], [], set()
+
+        def stations(self, sess, a, b, types, timeout=120):
+            self.lists.append(a.year)
+            return pd.DataFrame([{"id": i, "type": t, "name": i} for i, (t, y0, y1, _) in self.there.items()
+                                 if y0 <= b.year and y1 >= a.year])
+
+        def fetch(self, sess, lim, dataset, vars_, ids, a, b):
+            self.asked.append((ids, a.year, b.year))
+            common.note_request({"url": f"u/{ids}/{a}"})
+            if ids in self.down:
+                raise TimeoutError("502")
+            days = pd.date_range(a, b, freq="MS" if dataset == "monthly" else "D", tz="UTC")
+            parts = [pd.DataFrame({"series_id": f"arso:meteo:{dataset}:{i}:t", "value": float(i),
+                                   "timestamp": days[days.year.isin(list(self.there[i][3]))]}) for i in ids.split(",")[:2]]
+            return {"params": {"p": {"name": "t", "unit": "C"}}}, pd.concat(parts, ignore_index=True)
+
+        def run(self, product):
+            from soca_fm.ingest.contract import default_options
+            opts = default_options(am.SPEC, today=dt.date(2026, 12, 24), start=dt.date(1990, 1, 1),
+                                   end=dt.date(2004, 12, 31), extra={"pause": 0})
+            self.asked.clear()
+            return am.run(product, opts)
+
+        def years(self, name, where=""):
+            return sorted(int(f.name.split(".")[0][-4:]) for f in (tmp_path / "raw/arso_meteo" / where).glob(name + "_*"))
+    w = W()
+    w.lists, w.asked, w.down, w.root = [], [], set(), tmp_path
+    monkeypatch.setattr(am, "stations", w.stations)
+    monkeypatch.setattr(am, "fetch", w.fetch)
+    return w
+
+
+def test_meteo_asks_a_station_only_when_it_was_listed_and_small_ones_in_pairs(webmet):
+    import json
+    import pandas as pd
+    webmet.run("daily")
+    assert webmet.lists == [2000, 1995, 1990]
+    assert webmet.asked == [("11,12", 2000, 2004), ("13", 2000, 2004), ("21", 2000, 2004), ("11,12", 1995, 1999),
+                            ("21", 1995, 1999), ("11,12", 1990, 1994), ("14", 1990, 1994)]
+    assert webmet.years("daily_11") == list(range(1992, 2003)) and webmet.years("daily_12") == list(range(1990, 2005))
+    assert webmet.years("daily_11", "_empty") == [1990, 1991, 2003, 2004]
+    assert webmet.years("daily_13", "_empty") == []                       # not listed: neither asked nor marked
+    df = pd.read_parquet(common.out_path("arso_meteo", "daily_12_1996"))
+    assert set(df["value"]) == {12.0} and len(df) == 366                  # its own values, not those of the other
+    recs = [json.loads(x) for f in (webmet.root / "provenance").rglob("retrievals*") for x in f.read_text().splitlines()]
+    assert all(r["requests"] and r["kind"] != "derived" for r in recs)
+    assert webmet.run("daily") == [] and webmet.asked == [] and len(webmet.lists) == 3   # nothing twice, no list either
+
+
+def test_meteo_one_missing_in_a_joint_answer_is_asked_alone_before_it_is_marked_empty(webmet):
+    webmet.there = {"11": (1, 2000, 2004, ()), "12": (1, 2000, 2004, range(2000, 2005))}
+    webmet.run("daily")
+    assert webmet.asked == [("11,12", 2000, 2004), ("11", 2000, 2004)]
+    assert webmet.years("daily_11", "_empty") == list(range(2000, 2005)) and len(webmet.years("daily_12")) == 5
+
+
+def test_meteo_a_joint_request_that_fails_is_tried_one_by_one(webmet):
+    webmet.there = {"11": (1, 2000, 2004, range(2000, 2005)), "12": (1, 2000, 2004, range(2000, 2005))}
+    webmet.down = {"11,12", "11"}
+    webmet.run("daily")
+    assert webmet.asked == [("11,12", 2000, 2004), ("11", 2000, 2004), ("11", 2000, 2004), ("12", 2000, 2004)]
+    assert webmet.years("daily_11") == [] == webmet.years("daily_11", "_empty") and len(webmet.years("daily_12")) == 5
+
+
+def test_meteo_monthly_has_all_years_of_two_stations_in_a_request(webmet):
+    webmet.run("monthly")
+    assert len(webmet.asked) == 3 and max(len(i.split(",")) for i, _, _ in webmet.asked) == 2   # 3 for five, 14 alone
+    assert webmet.years("monthly_11") == list(range(1992, 2003)) and webmet.years("monthly_21") == list(range(1995, 2005))
+    assert webmet.years("monthly_14", "_empty") == list(range(1990, 1995))
