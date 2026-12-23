@@ -13,6 +13,20 @@ Begun; four of the six acceptance checks are met. The other two wait for types 2
 - **Not built:** types 3 and 4, chaining (F), costs (no `unit_cost` table), PDF (with the page, plan 15). For type 3 the dependency model is agreed (D-089) and the cascade runs in memory (D-091); a scenario type around it is not written. For type 4 forecasts take weather since D-088; its gate (step 26) is not passed.
 - The design is `docs/SCENARIOS.md` (D-044), still to be reviewed by the owner. Where it differs from the steps below, it holds: indicators are named by what was counted, not "affected" or "isolated"; `load_unserved_mw` is dropped; each indicator says whether its rows may be added up; both cascade answers (with and without assumed links) are always computed.
 
+### The page of D-196, planned 2026-12-23
+
+"Katere ceste so najpomembnejše" / "Which roads matter most", under the scenarios, on `GET /scenario-breaks`. With plan 15, after its cards. Place names and numbers from the lists stay out of the repository, also in tests and pictures: invented ones there.
+
+1. **Three switches:** summer or winter; hospital or fire station; without a way or at least 10 minutes longer. They stand in the address, so that a view can be passed on. It opens on the reading of the season (winter from November to March).
+2. **Map and list beside each other:** the places numbered on the map, the same numbers in the list with a bar and the residents. Ten rows, then all twenty. A choice in one is a choice in the other.
+3. **The chosen place under the map:** summer and winter beside each other, the settlements, whether there may be a way abroad or over forest roads, the facilities left without a connection. In the lists of longer ways the residents at 9, 10 and 11 minutes, and a mark "uncertain" where the row is `shaky`.
+4. **Always visible, not folded:** what the list does not say; the winter roads and those open with chains; the winter closures that fit no road; the date of the computation and the speeds.
+5. **Words:** "brez poti po javnih cestah v Sloveniji", never "odrezani".
+6. **Who sees it:** the link appears only for whom the endpoint answers; others get "not found".
+7. **States:** nothing computed yet; no winter closures, so no winter reading.
+
+Checks: both languages, 390 px, dark, by keyboard; every number on the map has its row in the list. Later, not in this step: "compute this closure" from a row, which needs the scenario form for closed roads.
+
 ## Goal
 
 A user states assumptions ("the Sava reaches its 100-year flood extent", "this bridge is closed", "this substation is out for 12 hours", "it rains twice the forecast amount"), the system computes consequences with the models it has, and stores assumptions, method, results and limits together, so that two scenarios can be compared and any result can be explained.
