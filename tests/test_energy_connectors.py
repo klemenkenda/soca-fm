@@ -176,21 +176,100 @@ def test_the_hourly_job_stands_beside_the_daily_one():
 def test_an_hour_asks_only_for_what_is_newer(hour):
     sid = "entsoe:si:load_actual"
     daily("load_actual_2026", [(sid, "2026-12-21T22:00Z", 1.0), (sid, "2026-12-21T23:00Z", 2.0)])
-    written, asked = hour("2026-12-22 03:20", "load_actual", document(curve("", "2026-12-21T23:00", [9, 3, 4])))
-    assert written == ["load_actual_recent"] and asked == [("202612220000", "202612220315")]
+    written, asked = hour("2026-12-22 03:20", "load_actual", document(curve("", "2026-12-21T23:00", [9, 3, 4, 0])))
+    assert written == ["load_actual_recent"] and asked == [("202612210000", "202612220315")]   # a day again
     assert table("load_actual_recent") == {("load_actual", "22T00:00"): 3, ("load_actual", "22T01:00"): 4}   # 23:00 is the daily run's
     before = common.out_path("entsoe", "load_actual_recent").stat().st_mtime_ns
-    assert hour("2026-12-22 04:20", "load_actual", NOTHING) == ([], [("202612220200", "202612220415")])
+    assert hour("2026-12-22 04:20", "load_actual", NOTHING) == ([], [("202612210200", "202612220415")])
     assert common.out_path("entsoe", "load_actual_recent").stat().st_mtime_ns == before
-    # all there is, is here: nothing is asked
-    assert hour("2026-12-22 02:05", "load_actual", NOTHING) == ([], [])
+
+
+def test_an_unfinished_newest_quarter_is_not_kept_and_one_that_was_is_put_right(hour):
+    """What the first run did: an unfinished 0 was stored and never asked for again. The values are made up."""
+    sid = "entsoe:si:load_actual"
+    q = lambda *v: document(curve("", "2026-12-23T02:30", v, minutes=15))
+    stored = [(sid, "2026-12-23T02:30Z", 1000.0), (sid, "2026-12-23T02:45Z", 1010.0), (sid, "2026-12-23T03:00Z", 0.0)]
+    daily("load_actual_recent", stored)
+    _, asked = hour("2026-12-23 07:31", "load_actual", q(1000, 1012, 1020, 1030, 40))
+    assert asked == [("202612220315", "202612230730")]     # however long the job was paused, from before the 0
+    assert table("load_actual_recent") == {
+        ("load_actual", "23T02:30"): 1000, ("load_actual", "23T02:45"): 1012, ("load_actual", "23T03:00"): 1020, ("load_actual", "23T03:15"): 1030}
+    # nothing later yet: the 0 is taken back, and what was settled before stays
+    daily("load_actual_recent", stored)
+    hour("2026-12-23 03:46", "load_actual", q(1000, 1010, 0))
+    assert table("load_actual_recent") == {("load_actual", "23T02:30"): 1000, ("load_actual", "23T02:45"): 1010}
+    # and never kept in the first place
+    common.out_path("entsoe", "load_actual_recent").unlink()
+    hour("2026-12-23 03:46", "load_actual", q(1000, 1010, 0))
+    assert ("load_actual", "23T03:00") not in table("load_actual_recent")
+
+
+def italy(hour, now, out, back, start="2026-12-22T12:00"):
+    names = [q for q, *_ in entsoe.jobs_for(["flows"])]
+    given = {"flow_si_to_IT_NORD": out, "flow_IT_NORD_to_si": back}
+    written, _ = hour(now, "flows", *[document(curve("", start, given[n], minutes=15)) if given.get(n) else NOTHING for n in names])
+    marks = {}
+    for n in given:
+        d = pd.read_parquet(common.out_path("entsoe", f"{n}_recent"))
+        marks[n] = [f"{t:%H:%M}" for t in d.loc[d["quality_flag"] == "suspect", "timestamp"]]
+        assert (d.loc[d["quality_flag"] == "suspect", "value"] == 0).all()
+    return written, marks["flow_si_to_IT_NORD"], marks["flow_IT_NORD_to_si"]
+
+
+def test_a_zero_both_ways_between_large_flows_is_doubtful_until_corrected(hour):
+    """ENTSO-E sends single quarters as 0 both ways. The values are made up."""
+    out, back = [700, 710, 0, 0, 730, 740], [0] * 6
+    _, a, b = italy(hour, "2026-12-22 14:00", out, back)
+    assert a == b == ["12:30", "12:45"]
+    # one direction is corrected: the other one's zeros are real then, though its own values are as before
+    out[2:4] = [715, 725]
+    written, a, b = italy(hour, "2026-12-22 15:00", out, back)
+    assert a == b == [] and set(written) == {"flow_si_to_IT_NORD_recent", "flow_IT_NORD_to_si_recent"}
+    assert italy(hour, "2026-12-22 16:00", out, back)[0] == []
+
+
+@pytest.mark.parametrize("out, back, marked", [
+    ([300, 40, 0, 0, 0, 0], [0, 0, 0, 30, 250, 300], []),          # the flow turns round: small before and after
+    ([500, 0, 0, 0, 0, 0, 480], [0] * 7, []),                      # an hour and more: the line may be out
+    ([500, 0, 0, 0, 0], [0, 0, 480, 490, 500], ["12:15"]),         # it may turn round, but not from 500 to -480 through a full 0
+    ([500, 490, 0], [0, 0, 0], ["12:30"]),                         # the newest: the flow before decides
+    ([0, 500, 490], [0, 0, 0], []),                                # nothing known before
+])  # fmt: skip
+def test_which_zeros_are_doubtful(hour, out, back, marked):
+    _, a, b = italy(hour, "2026-12-22 14:30", out, back)
+    assert a == b == marked
+
+
+def test_the_daily_run_has_the_last_word_on_a_doubtful_zero(hour):
+    italy(hour, "2026-12-22 14:00", [700, 0, 730], [0, 0, 0])
+    for n, v in (("si_to_IT_NORD", 860.0), ("IT_NORD_to_si", 0.0)):
+        daily(f"flow_{n}_2026", [(f"entsoe:si:flow_{n}", t, x) for t, x in (("2026-12-22T12:15Z", v), ("2026-12-22T23:45Z", v))])
+    _, a, b = italy(hour, "2026-12-23 01:00", [820, 810], [0, 0], start="2026-12-23T00:00")
+    assert a == b == [] and min(pd.read_parquet(common.out_path("entsoe", "flow_si_to_IT_NORD_recent"))["timestamp"]).day == 23
+
+
+def test_the_daily_run_puts_an_unfinished_quarter_right_too(hour):
+    sid = "entsoe:si:load_actual"
+    daily("load_actual_recent", [(sid, "2026-12-23T02:45Z", 1010.0), (sid, "2026-12-23T03:00Z", 0.0)])
+    daily("load_actual_2026", [(sid, "2026-12-23T03:00Z", 1020.0), (sid, "2026-12-23T23:45Z", 1100.0)])
+    hour("2026-12-24 01:30", "load_actual", document(curve("", "2026-12-24T00:00", [1090, 1080, 3], minutes=15)))
+    assert table("load_actual_recent") == {("load_actual", "24T00:00"): 1090, ("load_actual", "24T00:15"): 1080}
+
+
+def test_a_quarter_waits_for_all_kinds_but_not_for_one_that_is_hours_behind(hour):
+    kind = lambda k, start, *v: curve(f"<MktPSRType><psrType>{k}</psrType></MktPSRType>", start, v, minutes=15)
+    hour("2026-12-23 05:00", "generation", document(
+        kind("B14", "2026-12-23T04:00", 700, 701, 702, 703), kind("B16", "2026-12-23T04:00", 10, 11), kind("B06", "2026-12-23T00:30", 5, 6)))
+    # nuclear waits for solar at 04:15; oil ended hours ago
+    assert table("generation_recent") == {
+        ("generation:nuclear", "23T04:00"): 700, ("generation:solar", "23T04:00"): 10, ("generation:oil", "23T00:30"): 5}
 
 
 def test_the_older_value_does_not_come_back_over_the_corrected_one(hour):
     sid = "entsoe:si:load_actual"
-    hour("2026-12-22 23:30", "load_actual", document(curve("", "2026-12-22T21:00", [5, 6])))
+    hour("2026-12-22 23:30", "load_actual", document(curve("", "2026-12-22T21:00", [5, 6, 6])))
     daily("load_actual_2026", [(sid, "2026-12-22T21:00Z", 50.0), (sid, "2026-12-22T22:00Z", 60.0)])
-    hour("2026-12-23 00:30", "load_actual", document(curve("", "2026-12-22T23:00", [7])))
+    hour("2026-12-23 00:30", "load_actual", document(curve("", "2026-12-22T23:00", [7, 8])))
     assert table("load_actual_recent") == {("load_actual", "22T23:00"): 7}
 
 
@@ -200,14 +279,15 @@ def test_a_kind_that_lags_is_asked_again_and_one_that_ended_is_not(hour):
     daily("generation_2026", [(sid + s, t, 1.0) for s, t in [
         ("nuclear", "2026-12-21T22:00Z"), ("nuclear", "2026-12-21T23:00Z"), ("solar", "2026-12-21T20:00Z"), ("solar", "2026-12-21T21:00Z"),
         ("oil", "2026-12-15T00:00Z"), ("oil", "2026-12-15T01:00Z")]])
-    _, asked = hour("2026-12-22 02:00", "generation", document(curve(kind("B14"), "2026-12-21T23:00", [8, 9]), curve(kind("B16"), "2026-12-21T22:00", [1])))
-    assert asked == [("202612212200", "202612220200")]
-    assert table("generation_recent") == {("generation:nuclear", "22T00:00"): 9, ("generation:solar", "21T22:00"): 1}
+    _, asked = hour("2026-12-22 02:00", "generation", document(curve(kind("B14"), "2026-12-21T23:00", [8, 9, 9]), curve(kind("B16"), "2026-12-21T22:00", [1, 2, 3, 4])))
+    assert asked == [("202612202200", "202612220200")]
+    assert table("generation_recent") == {
+        ("generation:nuclear", "22T00:00"): 9, ("generation:solar", "21T22:00"): 1, ("generation:solar", "21T23:00"): 2, ("generation:solar", "22T00:00"): 3}
 
 
 def test_a_failed_hour_leaves_what_is_stored_and_never_shows_the_token(hour, caplog):
     caplog.set_level(logging.DEBUG)
-    hour("2026-12-22 03:20", "load_actual", document(curve("", "2026-12-22T01:00", [3])))
+    hour("2026-12-22 03:20", "load_actual", document(curve("", "2026-12-22T01:00", [3, 4])))
     with pytest.raises(RuntimeError, match="all 1 queries"):
         hour("2026-12-22 04:20", "load_actual", Resp(503))
     with pytest.raises(RuntimeError, match="authentication"):

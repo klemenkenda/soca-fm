@@ -159,12 +159,13 @@ def test_every_type_has_its_parent_and_every_reader_writes_known_types():
 
 
 SAMPLES = ["raw/arso_potresi/files/events.csv", "raw/seismic/files/events_2026.csv", "raw/lightning/files/flashes_2026-12.csv",
+           "raw/firms/files/hotspots.csv",
            "raw/police_accidents/files/pn2025.zip", "raw/nap/files/20261220/events_20261220T141103.gz",
            "raw/nap/files/20261220/events_tisa_20261220T141243.gz", "raw/nap/files/20261220/roadworks_20261220T141125.gz",
            "raw/sos112/files/interventions_2026.json.gz", "raw/sos112/files/live_events.parquet",
            "raw/meteoalarm/files/20261221/warnings_20261221T140000.json.gz",
            "raw/power_cuts/files/20261222/maribor_20261222T191500.json.gz"]
-OTHERS = ["raw/arso_potresi/files/coverage.json", "raw/arso_potresi/files/feed/20261220/public_20261220T130032.json.gz",
+OTHERS = ["raw/firms/files/live.csv", "raw/firms/files/viirs-snpp_2025_Slovenia.csv", "raw/arso_potresi/files/coverage.json", "raw/arso_potresi/files/feed/20261220/public_20261220T130032.json.gz",
           "raw/nap/files/20261220/fcd_20261220T141103.gz", "raw/sos112/live_202612.parquet", "raw/nap/weather_20261220.parquet"]
 
 
@@ -177,7 +178,7 @@ def test_the_connectors_and_the_readers_name_the_same_files():
     assert kind.name == "outages" and event_files.is_table(kind) and not common.EVENT_FILES.match("raw/entsoe/outage_line_2026.parquet")
     assert event_files.kind_of("raw/entsoe/outage_line_recent.parquet") is kind
     assert event_files.kind_of("raw/entsoe/load_2026.parquet") is None
-    assert event_files.NAMES == ["accidents", "earthquakes", "interventions", "lightning", "outages", "power_cuts", "road", "warnings"]
+    assert event_files.NAMES == ["accidents", "earthquakes", "hotspots", "interventions", "lightning", "outages", "power_cuts", "road", "warnings"]
 
 
 def test_a_saved_file_of_events_leaves_a_notice_and_other_raw_files_do_not(data):

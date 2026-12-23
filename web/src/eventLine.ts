@@ -100,6 +100,7 @@ export function whereOf(e: EventItem, r: Pick<Reader, 'lang' | 'municipality'>):
   }
   if (e.type.startsWith('grid_outage')) return text(a.name);
   if (e.type === 'threshold_exceedance') return text(a.title);
+  if (e.type === 'satellite_heat_known') return (r.lang === 'sl' ? '' : text(a.place_en)) || text(a.place);
   const area = r.lang === 'sl' ? text(a.area) : text(a.area_en) || text(a.area);
   const said = calm(text(a.road) || text(a.municipality) || text(a.place) || area || text(a.admin_unit));
   const where = join(said, text(a.road) ? near : undefined) || near || '';
@@ -111,6 +112,7 @@ const WHO: Record<string, string> = {
   meteoalarm: 'ARSO',
   seismic: 'EMSC',
   entsoe: 'ENTSO-E',
+  firms: 'NASA FIRMS',
 };
 
 function moreOf(e: EventItem, { t, lang }: Reader): string[] {
@@ -125,6 +127,11 @@ function moreOf(e: EventItem, { t, lang }: Reader): string[] {
     if (e.severity && e.severity <= 3) out.push(t(`arso.severity.${e.severity}`));
   } else if (root('grid_outage')) {
     if (e.magnitude != null) out.push(t('eventLine.megawatts', { v: n(e.magnitude, 0) }));
+  } else if (root('satellite_')) {
+    // a pixel that is hot, not a report of a fire
+    out.push(t(a.heat === 'reflection' ? 'eventLine.reflection' : a.heat ? 'eventLine.factory' : 'eventLine.notFire'));
+    if (a.confidence === 'low') out.push(t('eventLine.unsure'));
+    out.push(text(a.satellite));
   } else if (root('intervention')) {
     out.push(text(a.subtype_name));
     if (typeof a.units === 'number' && a.units > 0) out.push(t('eventLine.units', { count: a.units }));

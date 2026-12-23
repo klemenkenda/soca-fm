@@ -42,8 +42,11 @@ which is re-downloaded every run so recent data keeps flowing (also the previous
 10 days after it closes). That is the daily run, and it ends with yesterday.
 
 The product ``hourly`` (D-177) brings today: load, generation per type, border flows and outages, in
-``<query>_recent`` beside the yearly files. It asks for what is newer than what the files hold; corrections
-of older hours come with the daily run. Outages can be revised, so they are asked whole for the last days,
+``<query>_recent`` beside the yearly files. It asks for what is newer than what the files hold and again for
+the day before (``AGAIN``), where a later answer wins; corrections of older hours come with the daily run.
+ENTSO-E gives the newest quarter before it is complete (a load of 0), so of load and generation it
+is kept only when a later one has come (``_settled``). A short 0 in both directions of a border between large
+flows is marked ``suspect`` (``_doubtful``). A run takes about four minutes, as ENTSO-E answers slowly. Outages can be revised, so they are asked whole for the last days,
 up to the hour that is running; ``until`` in their last hour is the announced end of an outage still going on.
 A03 curves omit points that repeat the previous value; they are expanded here.
 """
@@ -560,6 +563,11 @@ REFRESH_OPEN = dt.timedelta(hours=1)  # an open chunk is asked again on every ru
 OPEN_DAYS = 10  # a chunk stays open until its last day is this old
 HOURLY = ("load_actual", "generation", "flows", "outages")
 HOURLY_BACK = dt.timedelta(days=10)  # the hourly run looks back no further; older gaps are the daily run's
+AGAIN = dt.timedelta(hours=24)  # asked again every hour: single quarters came as a false 0 even 15 hours later
+LAGS = dt.timedelta(hours=3)  # a kind of generation further behind the newest than this is not waited for
+UNFINISHED = ("load_actual", "generation")  # their newest value can be a part of the whole
+ZERO_FOR = dt.timedelta(hours=1)  # a border with no flow at all for longer than this can be out of service
+ZERO_BESIDE = 100.0  # MW: a flow that passes through 0 is smaller than this just before or after
 SILENT = dt.timedelta(days=2)  # a series this far behind the newest of its query has ended: it is not waited for
 
 
@@ -677,9 +685,65 @@ def _missing_from(held: pd.DataFrame, since: pd.Timestamp) -> pd.Timestamp:
     return min(e for e in ends if e >= max(ends) - SILENT)
 
 
+def _settled(new: pd.DataFrame, recent: pd.DataFrame, q: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Both without the values that may be unfinished: the newest of each series in the answer. A quarter of
+    generation also waits until every kind is past it, or the sum of the kinds would be too small; a kind more
+    than ``LAGS`` behind the newest is not waited for."""
+    last = new.groupby("series_id")["timestamp"].max()
+    until = last
+    if q == "generation":
+        ends = pd.concat([recent, new]).groupby("series_id")["timestamp"].max()
+        until = last.clip(upper=ends[ends >= ends.max() - LAGS].min())
+    # a newest value stored before is taken back too; an older one was settled then
+    unsure = recent["timestamp"] >= recent["series_id"].map(last)
+    return new[new["timestamp"] < new["series_id"].map(until)], recent[~unsure]
+
+
+def _doubtful(out: pd.DataFrame, back: pd.DataFrame) -> pd.DatetimeIndex:
+    """The times when both directions of a border are exactly 0 for less than an hour, with a large flow before
+    and after: ENTSO-E sends such quarters and the balance of the country contradicts them (D-177). At the end of the
+    table the flow before decides, until a later one has come."""
+    both = pd.concat(
+        [d.drop_duplicates("timestamp", keep="last").set_index("timestamp")["value"] for d in (out, back)], axis=1
+    )
+    flow = both.dropna().sort_index().max(axis=1)
+    marked = []
+    for _, run in flow.groupby((flow == 0).ne((flow == 0).shift()).cumsum()):
+        i, j = flow.index.get_loc(run.index[0]), flow.index.get_loc(run.index[-1])
+        if run.iloc[0] != 0 or i == 0 or run.index[-1] - run.index[0] >= ZERO_FOR:
+            continue
+        beside = [flow.iloc[i - 1], *flow.iloc[j + 1 : j + 2]]
+        if min(beside) >= ZERO_BESIDE:
+            marked += list(run.index)
+    return pd.DatetimeIndex(marked, tz="UTC")
+
+
+def _mark_flows(tables: dict[str, pd.DataFrame], since: pd.Timestamp, now: pd.Timestamp) -> dict[str, pd.DataFrame]:
+    """The new tables of the flows with their doubtful zeros marked, and the other direction's where its marks
+    change. The daily run's hours count as neighbours; they are never marked."""
+    done = {}
+    for cc in NEIGHBOURS:
+        pair = (f"flow_si_to_{cc}", f"flow_{cc}_to_si")
+        if not any(q in tables for q in pair):
+            continue
+        held = {q: _stored(f"{q}_recent", since) for q in pair}
+        new = {q: tables.get(q, held[q]) for q in pair}
+        when = _doubtful(*(pd.concat([_by_year(q, since, now), new[q]], ignore_index=True) for q in pair))
+        for q, d in new.items():
+            marks = d["timestamp"].isin(when)
+            old = (
+                held[q]["quality_flag"].eq("suspect")
+                if "quality_flag" in held[q]
+                else pd.Series(False, index=held[q].index)
+            )
+            if q in tables or list(marks) != list(old):
+                done[q] = d.assign(quality_flag=marks.map({True: "suspect", False: None}).astype(object))
+    return done
+
+
 def _hourly_values(ask, q: str, since: pd.Timestamp, now: pd.Timestamp) -> pd.DataFrame | None:
     """The table ``<q>_recent`` with what is new, or None when nothing is."""
-    daily, recent = _by_year(q, since, now), _stored(f"{q}_recent", since)
+    daily, recent = _by_year(q, since, now), _stored(f"{q}_recent", since)[["series_id", "timestamp", "value"]]
     # what the daily run brought meanwhile is the later word: it is not repeated from here, or the older
     # value would be loaded over the corrected one
     last = daily.groupby("series_id")["timestamp"].max()
@@ -691,9 +755,8 @@ def _hourly_values(ask, q: str, since: pd.Timestamp, now: pd.Timestamp) -> pd.Da
         return d[end.isna() | (d["timestamp"] > end)]
 
     recent = newer(recent)
-    start, stop = _missing_from(pd.concat([daily, recent], ignore_index=True), since), now.floor("15min")
-    if start >= stop:
-        return None
+    missing = _missing_from(pd.concat([daily, recent], ignore_index=True), since)
+    start, stop = max(since, missing - AGAIN), now.floor("15min")
     got = [parse_xml(doc, q) for doc in ask(start, stop)]
     got = [f for f in got if not f.empty]
     if not got:
@@ -702,9 +765,14 @@ def _hourly_values(ask, q: str, since: pd.Timestamp, now: pd.Timestamp) -> pd.Da
     new = new[(new["timestamp"] >= since) & (new["timestamp"] < now)]
     if new.empty:
         return None
+    before = recent
+    if q in UNFINISHED:
+        new, recent = _settled(new, recent, q)
     parts = [d for d in (recent, new) if not d.empty]
+    if not parts:
+        return None
     out = pd.concat(parts, ignore_index=True).drop_duplicates(["series_id", "timestamp"], keep="last")
-    if len(out) == len(recent) and len(out.merge(recent, on=["series_id", "timestamp", "value"])) == len(out):
+    if len(out) == len(before) and len(out.merge(before, on=["series_id", "timestamp", "value"])) == len(out):
         return None
     return out
 
@@ -764,7 +832,14 @@ def run_hourly(opts: Options) -> list[str]:
     sess, lim = get_session(), RateLimiter(1.0)
     now = _utcnow()
     since = (now - HOURLY_BACK).normalize()
-    written, failed = [], 0
+    written, failed, flows = [], 0, {}
+
+    def save(df: pd.DataFrame, q: str, unit: str, cov: str, zone: str, units: dict) -> None:
+        common.save_frame(df, NAME, f"{q}_recent")
+        sids = df["series_id"].unique()
+        write_series_meta(NAME, [_series_meta(sid, q, unit, cov, zone, units.get(sid, {})) for sid in sids])
+        written.append(f"{q}_recent")
+
     for q, params, unit, cov, zone, _ in jobs:
         units: dict[str, dict] = {}
 
@@ -792,10 +867,13 @@ def run_hourly(opts: Options) -> list[str]:
         if df is None:
             log.info("[%s] %s: nothing new", NAME, q)
             continue
-        common.save_frame(df, NAME, f"{q}_recent")
-        sids = df["series_id"].unique()
-        write_series_meta(NAME, [_series_meta(sid, q, unit, cov, zone, units.get(sid, {})) for sid in sids])
-        written.append(f"{q}_recent")
+        if q.startswith("flow_"):  # judged together with the other direction
+            flows[q] = df
+        else:
+            save(df, q, unit, cov, zone, units)
+    about = {q: (unit, cov, zone) for q, _, unit, cov, zone, _ in jobs}
+    for q, df in _mark_flows(flows, since, now).items():
+        save(df, q, *about[q], {})
     if failed == len(jobs):
         raise RuntimeError(f"[{NAME}] all {failed} queries of the hour failed")
     return written

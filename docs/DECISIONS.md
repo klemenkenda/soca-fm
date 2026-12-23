@@ -2553,10 +2553,13 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 
 - **An hourly job for four things**: load, generation by kind, border flows, outages. At most 15 requests, one a second at most, so that with the daily run it stays under ENTSO-E's 400 a minute. Generation by unit stays with the daily run: ENTSO-E publishes it days late.
 - **Only what is newer is asked for**: from the last value of the series that is furthest behind. A series two days behind the others has ended and is not waited for. The job looks back ten days at most.
+- **The last 24 hours are asked for again** in the same request, and a later answer wins. ENTSO-E itself sends single quarters of a border flow as 0 that the balance of the country contradicts, and had not corrected them hours later; whether it does within a day is not known yet.
+- **A 0 in both directions of a border, for less than an hour and with at least 100 MW before and after, is stored as doubtful** (`suspect`). The mark does not hide the value. It goes when a corrected value comes; what the daily run brings later counts as it is. An hour or more of 0 is not marked, as the line can be out of service.
+- **The newest quarter of load and generation is not kept until a later one has come.** ENTSO-E gives it before it is complete: the first run got a load of 0. A quarter of generation also waits for all kinds, but not for one more than three hours behind. So both are one quarter older than what ENTSO-E shows.
 - **The daily run has the last word.** The hourly values stand in tables of their own (`<query>_recent`) and leave out what the yearly file has, so that no older value is loaded over a corrected one.
 - **Outages are asked whole for yesterday and today**, since they are revised. Their hours go up to the one that is running, not into the future. The announced end is kept beside them and becomes the end of the event. A withdrawn outage is set to zero.
 
-**Consequences.** An outage that is announced but has not begun is still not shown. How late ENTSO-E has each of the four is known only after the first days.
+**Consequences.** An outage that is announced but has not begun is still not shown. At the first run ENTSO-E was about half an hour late, a quarter more for Italy.
 
 ## D-175: What is measured at a unit belongs to its plant, and a plant without measurements says so (2026-12-23)
 
@@ -2597,6 +2600,36 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **One answer, `GET /map/grid`**, lines simplified to about 50 m, asked for only when the view is chosen.
 
 **Consequences.** The map says that it is from open data and does not know what is switched on. Flows at the borders and outages of now need ENTSO-E's data more often than once a day; until then they are not shown.
+
+## D-169: Hot spots from satellites are shown as what they are, not as fires (2026-12-23)
+
+**Context.** NASA's FIRMS gives every pixel of 375 m that a satellite finds much hotter than what is around it. The files are open, without a key. From 2012 to 2025 there are 5,590 such pixels in Slovenia.
+
+**Decision.**
+
+- **The word is "toplotna točka s satelita"**, never fire, and each line says that it is no report of a fire.
+- **Known sources of heat are a type of their own.** The cement works at Anhovo and the steelworks at Jesenice make three of four points. Nine more places came back on at least ten days in at least seven years and almost only by day. Shopping centres, factories and greenhouses stand there, so it is probably the sun on a roof; the page says "probably". The list is `events/heat_places.csv`.
+- **The military ground of Poček is not in that list**: it comes back too, but what is seen there may burn.
+- **Every pixel of every pass is an event**, about 90 a year besides the known sources. They are not joined into fires, as that would claim more than is seen.
+- **Live from NOAA-20 and NOAA-21**, each file fetched only when it changed. Suomi NPP ended on 2 November 2026.
+- **The yearly file has the last word** over the live rows of its satellite, once NASA puts it out.
+- **Public**: NASA's data are open. It asks for a credit and a link to its disclaimer.
+
+**Consequences.** From January 2026 to a week before the first run there is nothing until the yearly file of 2026 is out, and of NOAA-21 nothing at all, since NASA has no yearly files of it. Clouds hide everything: no hot spot does not mean no fire.
+
+## D-171: Respiratory infections come from ECDC's weekly files, Slovenia only (2026-12-23)
+
+**Context.** The twin had nothing on illness. NIJZ publishes the week's flu report as a document; the same figures stand in ECDC's ERVISS as files, since week 25 of 2022.
+
+**Decision.**
+
+- **Two files of ECDC, public**: CC BY 4.0, the source named in ECDC's words. Only Slovenia's rows are kept.
+- **Asked once a day by their headers**, fetched only when the ETag changed. The files have no smaller part to ask for.
+- **A value given twice and differently is left out.** The release of 18 December 2026 holds the one before too, in no order that tells which copy is newer. Eight values of week 49 differ; they stay out until a release settles them.
+- **What it is, is said**: a sample of chosen practices, neither all the sick nor all the tests.
+- **Not taken**: hospital admissions (none from Slovenia), and COVID-19 hospital figures, which end in early 2025.
+
+**Consequences.** A new week comes about four days after its end. A virus type that ECDC adds is logged as an error and left out until it has a name here.
 
 ## D-174: A source is added when its first file was in the system (2026-12-23)
 
