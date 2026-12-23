@@ -2376,4 +2376,4 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **ENTSO-E's unit "NE Krško SLO" is the whole plant**, not the Slovenian half as our table said: its hourly production reaches 707.8 MW and its outages count 696 MW. Nothing calculated with a half; ELES's series of the plant are of the whole too.
 - **What is not sure stays empty**: TE-TOL (OpenStreetMap says 124 MW, ENTSO-E has two of its units), Brestanica (two of its units), HE Krško, Cerkno, Lovrenc, Predoslje.
 
-**Consequences.** 26 of the 32 have a power. The type of a plant does not change with it: Melje, Markovci and Ceršak stay `power_plant` though they are under 10 MW.
+**Consequences.** 26 of the 32 have a power. The type of a plant does not change with it: Melje, Markovci and Ceršak stay `power_plant` though they are under 10 MW. Taking them and three more small ones out would change at most six of the 10,438 critical places in the hazard views, and two of them are dams.
