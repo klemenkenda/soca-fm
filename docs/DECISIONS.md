@@ -2183,6 +2183,26 @@ The end of a download is given as a span between its speed over the last day and
 
 **Consequences.** The map says that it shows about 1 in 90 solar plants (69,641 with 1,571 MW at the end of 2025, by the ministry). The three airports the cadastre has no name for get the names people know, and a nameless hydropower plant is called MHE, not HE: "HE Cerkno" was a small one, 2 km from the plant of that name.
 
+## D-154: Why natural radiation rises and falls: what our data show (2026-12-22)
+
+**Context.** The owner wants a page where people learn why the dose rate of gamma rays outdoors rises and falls. Studied: URSJV's 73 stations since 2004, 34 of them within 250 m of a rain gauge of ARSO since 2015, in half hours. The source states no licence, so this text and `radiation/examples.yaml` hold findings and pointers, no measured values.
+
+**What holds.**
+- **Rain** (3,009 rains of 2025 and 2026, the present instruments). The level rises together with the rain. A short shower gives the highest value within about an hour of its beginning, a rain of three to five hours after about two hours (times count from the start of the half hour in which the rain begins; ARSO labels its end). When the rain has ended, 6 parts of 10 of the rise are left after half an hour, 3 after an hour, nothing after two or three. Typical highest rise: 33 % for 2 to 5 mm in three hours, 47 % for 5 to 10, 66 % for 10 to 20, 94 % above 20. On dry days at the same hours the average stays within about 1 % (26,498 beginnings of rain since 2015).
+- **Rule for rain:** 12 nSv/h times the square root of the millimetres in the first six hours, from 1 to 50 mm. Fitted on 2025; half of the 1,405 rains of 2026 lay within 9 nSv/h. Eight of ten rains lie between half and nearly twice the rule. Intensity adds hardly anything. After more than a week without rain the same rain gives about a quarter more. The rise is about a quarter less than usual on Kredarica, Krvavec and Rudno polje, about a quarter more at Maribor and Bilje.
+- **Rain on snow** at Rateče: 25 cases, no difference proven (0.87 of the rise on bare ground, between 0.75 and 1.12).
+- **Snow, at Rateče:** 10 cm take away 13 %, 30 cm 26 %, a metre 34 %. Tested on 21 winters, each left out in turn: error 9 nSv/h, without the snow 31.
+- **Still nights without rain:** the level before dawn is higher than in the afternoon, by 7 % in nights with hardly any wind and by less than 1 % in windy ones (25,847 nights); 15 % at Iskrba, 14 % at Novo mesto, nothing on the peaks. This fits radon gathering near the ground; we do not measure radon.
+- **Of rises above 30 %, 95 % or more had rain in the four hours before** (17 % of any hours have).
+
+**What does not hold.**
+- **Sun:** afternoons are the same with much and with little sun (15,188 dry days). It matters only through the still night after a clear day, and through melting.
+- **Snow on Kredarica:** no change under metres of snow. We do not know why.
+- **Height:** no line through the stations (44 of them, 2 to 2,513 m, r² below 0.01). The ground differs more. The part from space can only be shown as calculated.
+- Small and not for the page: drying soil (3 to 4 % more after ten dry days, gone after twenty), air pressure (0.1 % per hPa).
+
+**Care.** The level at most stations steps in 2010 to 2011 and in 2022 to 2024, probably with new instruments: levels are compared only within one instrument. **Time steps too** (D-158): until its change of system on 1 to 3 September 2018 the source labels its readings one hour late, dose and rain alike; whoever uses values before 3 September 2018 takes one hour off. The old instruments also gave a new dose only every 60 to 90 minutes, so rises come up to about an hour later and flatter, until the change of instrument (2022 to 2024 by station). That is no error of the clock and is not shifted. The stored values stay as they are; whatever depends on the hour here uses 2025 and 2026 only. Some days of 2025 with single high readings that do not go with rain are left out; we do not know their cause. URSJV itself writes that heavy rain can raise the readings for a few hours to at most three times the usual (gov.si, early warning network).
+
 ## D-146: The level and area of Lake Cerknica for the coming days (2026-12-22)
 
 **Context.** The owner wants to see on the lake's dashboard what may happen with it. The rain that ECMWF forecast is stored with every run since January 2023, so a forecast can be tested with what was really known.
@@ -2316,6 +2336,23 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 
 **If the feed is ever corrected**, its values become 3.6 times larger from one day to the next, and the label has to change from that day on. The valid range of m/s (75 and 90) catches only the strongest of them.
 
+## D-155: Natural radiation on a dashboard one can play with, for people with access only (2026-12-23)
+
+**Context.** The owner wants the effects of D-154 to be seen and tried out: rain, snow, still nights and height, with a what-if. The network behind `radioaktivnost` states no licence, so its values may not be shown to everybody.
+
+**Decision.**
+
+- **The page is closed, not only its values** (the owner's words: "make it closed first"). `/dashboards/radioactivity` is `restricted`, as the one of the buoy Vida: whoever may not see restricted dashboards does not find it in the list, and its address answers 404. The values are guarded a second time: the five answers under `/api/v1/radiation` give them only to who has a grant for `radioaktivnost`; everybody else gets `allowed: false` and no number. This includes the what-if: its rules and usual levels are our own findings, but they were taken from these values. Opening a part of it is a separate decision of the owner.
+- **Two rights are needed to open it and see values:** the data class of the account (at least `restricted`, for the page) and the grant for the source (for the values). One without the other gives either no page, or a page that says whom it is for.
+- **The examples are named in a file** (`src/soca_fm/radiation/examples.yaml`): which rain, winter, night and stations, with the reason for each. The values are read from the store on every request, never copied into the repository.
+- **Measured and calculated are never mixed.** Each part says which it is. The what-if is the rules of the study: the rise of a rain goes with the square root of the mm, with a course by its length; snow holds back up to a third; a still night adds a share per hour. Rain on snow is a plain sum. Still nights count only without rain and snow, as they were studied only so. They are counted from the level of the afternoons, as in the study. The rule for snow is from Rateče and says so at the other places. The curve of a rain is an average of many, so a single rain typically peaks higher than the curve: about a tenth for rains of up to 5 hours, about a third for longer ones.
+- **The sun has no control.** It has no effect of its own in the data; it works through mixing the air and melting the snow.
+- **No line for height**, and no number for the rays from space: the data show no line.
+- **The place is an illustration of the fields at Rateče** (the owner's wish), painted by `scripts/build_radiation_scene.py` from a photograph by Tiia Monto (Wikimedia Commons, CC BY-SA 3.0), in summer and under snow. The two pictures are under the same licence, and the page names author, source and licence below them. The photograph itself is not in the repository.
+- **Dots, rays and weather are drawn, and the page says so.** The number of dots on the ground follows the level; one dot is no amount.
+
+**Not shown.** Why the level at Kredarica does not fall under snow. That the rise in still nights is radon: it is likely, but radon is not measured at these stations.
+
 ## D-158: Radiation readings before September 2018 keep the source's time, one hour late (2026-12-22)
 
 **Context.** Older readings of `radioaktivnost` come late against ARSO's rain at the same place: about two hours until 2018, about one hour after that, none once the instruments were changed. There are two causes.
@@ -2348,6 +2385,20 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **Switching a kind off asks for nothing**: the tiles carry all kinds, and the map leaves out what is off.
 
 **Consequences.** Large and small plants can no longer be switched on apart from each other on this map.
+
+## D-164: Events are told in one line and stand in three phases (2026-12-23)
+
+**Context.** Lists of events showed little more than the name of the type, the furthest in the future first: eleven times "Planned power cut", without a place, a length or a distributor.
+
+**Decision.**
+
+- **One place makes the line** (`web/src/eventLine.ts`), for all types and every list: what, where, when and for how long, how strong, who says so. What the source does not say is left out. An end that is not known is said.
+- **Three phases, decided by the API** (`phase` of `/events`), so that each list has pages of its own: `now`, `coming` (the nearest first), `over` (the latest first). Without the parameter the order is as before.
+- **An intervention counts as going on for six hours.** Nobody publishes its end; the board uses the same time.
+- **An event without an end that its source has not listed for a day is over.** One that is still listed goes on, however long ago it began.
+- **An unplanned cut that lies ahead is called "power cut"**, without "unplanned", until it begins. Elektro Primorska lists such cuts (Bovec, 23 December, seen the evening before). Its page describes the kind as a failure that has happened and is being repaired, which does not explain a start in the future. The type is stored as the distributor gives it.
+
+**Consequences.** After six hours an intervention that still goes on stands under "over". Lightning is left out of the lists of the dashboard and of Slovenia now, as it comes in hundreds.
 
 ## D-162: The tables of the statistical office are asked for once a week, only those updated (2026-12-23)
 

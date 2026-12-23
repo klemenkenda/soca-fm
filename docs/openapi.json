@@ -1750,6 +1750,7 @@
                     "lake": "#/components/schemas/LakeWidget",
                     "map": "#/components/schemas/MapWidget",
                     "official_warnings": "#/components/schemas/OfficialWarningsWidget",
+                    "radiation": "#/components/schemas/RadiationWidget",
                     "ranking": "#/components/schemas/RankingWidget",
                     "snow": "#/components/schemas/SnowWidget",
                     "stat": "#/components/schemas/StatWidget",
@@ -1810,6 +1811,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/SnowWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RadiationWidget"
                   },
                   {
                     "$ref": "#/components/schemas/TextWidget"
@@ -8561,6 +8565,67 @@
         "title": "Neighbourhood",
         "type": "object"
       },
+      "NetworkStation": {
+        "additionalProperties": false,
+        "properties": {
+          "elevation_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the ARSO station at the same place, where there is one.",
+            "title": "Elevation M"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "usual": {
+            "$ref": "#/components/schemas/UsualLevel"
+          },
+          "values": {
+            "description": "Every half hour while a rain front crossed the country.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat",
+          "usual",
+          "values"
+        ],
+        "title": "NetworkStation",
+        "type": "object"
+      },
       "NewToken": {
         "additionalProperties": false,
         "properties": {
@@ -8672,6 +8737,63 @@
           "org"
         ],
         "title": "NewUser",
+        "type": "object"
+      },
+      "NightPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "dose": {
+            "description": "Every half hour.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Dose",
+            "type": "array"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "wind": {
+            "description": "m/s in each half hour, measured by ARSO at the same place.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Wind",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "start",
+          "dose",
+          "wind"
+        ],
+        "title": "NightPlace",
         "type": "object"
       },
       "Node": {
@@ -9613,6 +9735,71 @@
         "title": "PlantKindCount",
         "type": "object"
       },
+      "PlayPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "afternoon": {
+            "description": "The middle of the values from 12 to 15 UTC in the same weeks: what `still` is counted from.",
+            "title": "Afternoon",
+            "type": "number"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "factor": {
+            "description": "As in `RainCase`.",
+            "title": "Factor",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "still": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Percent above the afternoon in still nights, for each hour from 12 UTC on.",
+            "title": "Still"
+          },
+          "still_range": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where 8 of 10 such nights lie before dawn, in percent.",
+            "title": "Still Range"
+          },
+          "usual": {
+            "$ref": "#/components/schemas/UsualLevel"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "usual",
+          "afternoon",
+          "factor"
+        ],
+        "title": "PlayPlace",
+        "type": "object"
+      },
       "PolygonFootprint": {
         "additionalProperties": false,
         "description": "A shape drawn by the user, at most 2000 km2.",
@@ -9870,6 +10057,372 @@
           "series"
         ],
         "title": "QueryData",
+        "type": "object"
+      },
+      "RadiationNights": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "description": "False: the caller may not see the network of stations; all else is empty.",
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/NightPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          }
+        },
+        "required": [
+          "allowed",
+          "places"
+        ],
+        "title": "RadiationNights",
+        "type": "object"
+      },
+      "RadiationRain": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "description": "False: the caller may not see the network of stations; all else is empty.",
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/RainCase"
+            },
+            "title": "Cases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "allowed",
+          "cases"
+        ],
+        "title": "RadiationRain",
+        "type": "object"
+      },
+      "RadiationRules": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "description": "False: the caller may not see the network of stations; all else is empty.",
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "courses": {
+            "items": {
+              "$ref": "#/components/schemas/RainCourse"
+            },
+            "title": "Courses",
+            "type": "array"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/PlayPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "rain_mm": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From and to how many mm the rule for rain holds.",
+            "title": "Rain Mm"
+          },
+          "snow_cm": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From and to how many cm the rule for snow holds.",
+            "title": "Snow Cm"
+          }
+        },
+        "required": [
+          "allowed",
+          "places",
+          "courses"
+        ],
+        "title": "RadiationRules",
+        "type": "object"
+      },
+      "RadiationSnow": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "description": "False: the caller may not see the network of stations; all else is empty.",
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "winters": {
+            "items": {
+              "$ref": "#/components/schemas/SnowSeason"
+            },
+            "title": "Winters",
+            "type": "array"
+          }
+        },
+        "required": [
+          "allowed",
+          "winters"
+        ],
+        "title": "RadiationSnow",
+        "type": "object"
+      },
+      "RadiationStations": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "description": "False: the caller may not see the network of stations; all else is empty.",
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "stations": {
+            "items": {
+              "$ref": "#/components/schemas/NetworkStation"
+            },
+            "title": "Stations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "allowed",
+          "stations"
+        ],
+        "title": "RadiationStations",
+        "type": "object"
+      },
+      "RadiationWidget": {
+        "additionalProperties": false,
+        "description": "Why natural radiation rises with rain and falls under snow: a scene, or one of the pictures that go with it.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "radiation",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "rain",
+            "enum": [
+              "rain",
+              "whatif",
+              "snow",
+              "night",
+              "front",
+              "height"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "RadiationWidget",
+        "type": "object"
+      },
+      "RainCase": {
+        "additionalProperties": false,
+        "properties": {
+          "dose": {
+            "description": "Every 10 minutes; None where there is no reading.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Dose",
+            "type": "array"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "factor": {
+            "description": "The rule: this times the square root of the mm is the typical highest rise.",
+            "title": "Factor",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "rain": {
+            "description": "mm in each half hour, measured by ARSO at the same place.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Rain",
+            "type": "array"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "usual": {
+            "$ref": "#/components/schemas/UsualLevel"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "start",
+          "usual",
+          "factor",
+          "dose",
+          "rain"
+        ],
+        "title": "RainCase",
+        "type": "object"
+      },
+      "RainCourse": {
+        "additionalProperties": false,
+        "description": "The course of a rain as shares of its rule, every half hour from its beginning.",
+        "properties": {
+          "high": {
+            "items": {
+              "type": "number"
+            },
+            "title": "High",
+            "type": "array"
+          },
+          "low": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Low",
+            "type": "array"
+          },
+          "mean": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Mean",
+            "type": "array"
+          },
+          "up_to_h": {
+            "description": "For rains that last as long as this, and longer than those of the course before.",
+            "title": "Up To H",
+            "type": "number"
+          }
+        },
+        "required": [
+          "up_to_h",
+          "mean",
+          "low",
+          "high"
+        ],
+        "title": "RainCourse",
         "type": "object"
       },
       "RankingWidget": {
@@ -12316,6 +12869,75 @@
         "title": "ShapePolygon",
         "type": "object"
       },
+      "SnowSeason": {
+        "additionalProperties": false,
+        "properties": {
+          "depth": {
+            "description": "cm of snow in the morning, measured by ARSO at the same place.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Depth",
+            "type": "array"
+          },
+          "dose": {
+            "description": "The median of each day (UTC).",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Dose",
+            "type": "array"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "first": {
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "shows": {
+            "description": "Whether the level falls under snow at this place.",
+            "title": "Shows",
+            "type": "boolean"
+          },
+          "year": {
+            "description": "The year in which the winter begins.",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "shows",
+          "year",
+          "first",
+          "dose",
+          "depth"
+        ],
+        "title": "SnowSeason",
+        "type": "object"
+      },
       "SnowWidget": {
         "additionalProperties": false,
         "description": "The snow at Kredarica: growing and melting at the hut since 1955, or one of the pictures that go with it.",
@@ -14000,6 +14622,31 @@
           "items"
         ],
         "title": "UserList",
+        "type": "object"
+      },
+      "UsualLevel": {
+        "additionalProperties": false,
+        "description": "Of late summer 2026, without snow: the middle, and where 8 of 10 readings lie.",
+        "properties": {
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "middle": {
+            "title": "Middle",
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "middle",
+          "high"
+        ],
+        "title": "UsualLevel",
         "type": "object"
       },
       "WaterAhead": {
@@ -19006,7 +19653,7 @@
     },
     "/api/v1/events": {
       "get": {
-        "description": "Events in the order of their start, the newest first. An event without a place (a 112\nintervention known by municipality only, a grid outage) has no `lon` and `lat` and, as GeoJSON,\nno geometry. What a caller may not see is left out without a word.",
+        "description": "Events in the order of their start, the newest first (see `phase` for what comes, the nearest first). An event without a place (a 112\nintervention known by municipality only, a grid outage) has no `lon` and `lat` and, as GeoJSON,\nno geometry. What a caller may not see is left out without a word.",
         "operationId": "events_api_v1_events_get",
         "parameters": [
           {
@@ -19183,6 +19830,29 @@
               ],
               "description": "Road events only: still listed by the road operators (or no longer).",
               "title": "Open"
+            }
+          },
+          {
+            "description": "`now`: what is going on, the latest to begin first. `coming`: what is announced, the nearest first. `over`: what has ended, the latest to begin first. An intervention, whose end nobody states, counts as going on for six hours. Left out: all of them, by their start, the newest first.",
+            "in": "query",
+            "name": "phase",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "now",
+                    "coming",
+                    "over"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`now`: what is going on, the latest to begin first. `coming`: what is announced, the nearest first. `over`: what has ended, the latest to begin first. An intervention, whose end nobody states, counts as going on for six hours. Left out: all of them, by their start, the newest first.",
+              "title": "Phase"
             }
           },
           {
@@ -21787,6 +22457,266 @@
         "summary": "The quantities",
         "tags": [
           "quantities"
+        ]
+      }
+    },
+    "/api/v1/radiation/nights": {
+      "get": {
+        "description": "Without wind the level is higher before dawn than in the afternoon, probably from radon that gathers near the ground.",
+        "operationId": "nights_api_v1_radiation_nights_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiationNights"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Dose rate and wind in chosen still nights",
+        "tags": [
+          "radiation"
+        ]
+      }
+    },
+    "/api/v1/radiation/rain": {
+      "get": {
+        "description": "Rain washes the decay products of radon out of the air: the dose rate at the ground rises for some hours.",
+        "operationId": "rain_api_v1_radiation_rain_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiationRain"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Dose rate and rain in chosen rains",
+        "tags": [
+          "radiation"
+        ]
+      }
+    },
+    "/api/v1/radiation/rules": {
+      "get": {
+        "description": "Our own rules from the study of 2025 and 2026 (D-154), and the usual level of the places one can choose.",
+        "operationId": "rules_api_v1_radiation_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiationRules"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What the what-if on natural radiation calculates with",
+        "tags": [
+          "radiation"
+        ]
+      }
+    },
+    "/api/v1/radiation/snow": {
+      "get": {
+        "description": "Snow shields what comes from the ground. By the day, October to May, where dose rate and depth are both measured.",
+        "operationId": "snow_api_v1_radiation_snow_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiationSnow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Dose rate and snow in chosen winters",
+        "tags": [
+          "radiation"
+        ]
+      }
+    },
+    "/api/v1/radiation/stations": {
+      "get": {
+        "description": "The place, the height and the usual level of each station, and its course while a front crossed the country.",
+        "operationId": "stations_api_v1_radiation_stations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadiationStations"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Every station during one rain front",
+        "tags": [
+          "radiation"
         ]
       }
     },

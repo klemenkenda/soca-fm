@@ -4,6 +4,22 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Rain, snow and natural radiation: a dashboard to learn from and to try out, D-155 (code)
+
+- New: `/dashboards/radioactivity`, six parts: rain (first a guess, then the measured course), a what-if with rain, snow and still or windy nights, a winter under snow, still nights, the rain front of 17 September over all stations, and height.
+- Closed: the dashboard is `restricted`, so it is neither listed nor opened without that data class, and its values, the what-if included, need a grant for `radioaktivnost`. New answers under `/api/v1/radiation`.
+- The scene is an illustration of the fields at Rateče, painted by a script from a photograph by Tiia Monto (CC BY-SA 3.0, named below the picture), in summer and under snow.
+- To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync`. No migration.
+
+## 2026-12-23: Events say where, when, how long and who; what goes on now stands first, D-164 (code)
+
+- One place in the web app (`web/src/eventLine.ts`) makes the line of an event, for all types: the events dashboard, Slovenia now, the map, the page of a place, the situation page and the incidents on the alerts page. What a source does not say is left out; an end that is not known is said.
+- The lists have three headings: now, coming (the nearest first) and over. Many cuts of one distributor on one day are one line that opens. The rest is behind "Show more".
+- The API: `/events` has a new parameter `phase` (`now`, `coming`, `over`), each with its own order and pages. Without it nothing changes. An intervention, whose end nobody states, counts as going on for six hours, as on the board; a record without an end that its source has not listed for a day counts as over.
+- A cut that its distributor calls unplanned but that lies ahead is called just "power cut" until it begins.
+- Power cuts stay for those with a grant, tested for each phase.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
 ## 2026-12-23: An icon for every kind of power plant, D-163 (code)
 
 - On the map of objects the 859 power plants are told apart: 713 solar, 119 hydro, 16 wind, 3 thermal, 3 waste, 2 biogas, 1 biomass, 1 pumped storage (Avče), 1 nuclear (Krško). Each kind has an icon and a colour of its own and a switch in the list, with one switch for all.

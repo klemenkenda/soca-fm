@@ -161,6 +161,13 @@ class SnowWidget(Widget):
     view: Literal["scene", "winter", "winters", "sameday", "years"] = "scene"
 
 
+class RadiationWidget(Widget):
+    """Why natural radiation rises with rain and falls under snow: a scene, or one of the pictures that go with it."""
+
+    type: Literal["radiation"]
+    view: Literal["rain", "whatif", "snow", "night", "front", "height"] = "rain"
+
+
 class TextWidget(Widget):
     """Words: paragraphs, headings, lists, bold and links in Markdown; never HTML."""
 
@@ -187,6 +194,7 @@ AnyWidget = Annotated[
     | BuoyWidget
     | LakeWidget
     | SnowWidget
+    | RadiationWidget
     | TextWidget,
     Field(discriminator="type"),
 ]

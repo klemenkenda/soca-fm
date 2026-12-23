@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
 import type { Schemas } from '../api/client';
-import { useEntity, useEventsNear, useMe, useQuantities } from '../api/queries';
+import { useEntity, useMe, useQuantities } from '../api/queries';
 import { hasRole } from '../auth';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { Attribution } from '../components/Attribution';
+import { EventPhases } from '../components/events/EventPhases';
 import { TypeWord } from '../components/map/PlantSign';
 import { impossible, insteadOf } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
@@ -61,41 +62,13 @@ function Folded({ list, children }: { list: SeriesWithLatest[]; children: ReactN
 }
 
 function Nearby({ lon, lat }: { lon: number; lat: number }) {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language;
+  const { t } = useTranslation();
   // about 8 km each way at this latitude
   const bbox = [lon - 0.1, lat - 0.07, lon + 0.1, lat + 0.07].map((x) => x.toFixed(4)).join(',');
-  const events = useEventsNear(bbox);
   return (
     <section className={css.section}>
       <h2>{t('entity.nearby')}</h2>
-      <Answer query={events} isEmpty={(page) => page.items.length === 0}>
-        {(page) => (
-          <>
-            <div className={css.scroll}>
-              <table className={css.table}>
-                <thead>
-                  <tr>
-                    <th>{t('event.type')}</th>
-                    <th>{t('event.start')}</th>
-                    <th className={css.num}>{t('event.magnitude')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {page.items.map((event) => (
-                    <tr key={event.event_id}>
-                      <td>{t(`eventType.${event.type}`, { defaultValue: plainCode(event.type) })}</td>
-                      <td>{formatTime(event.t_start, lang)}</td>
-                      <td className={css.num}>{event.magnitude == null ? '' : formatNumber(event.magnitude, lang)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Attribution credits={page.attribution} />
-          </>
-        )}
-      </Answer>
+      <EventPhases rows={{ now: 5, coming: 5, over: 5 }} filter={{ bbox }} />
     </section>
   );
 }
