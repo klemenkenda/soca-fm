@@ -47,10 +47,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .chunks import Chunk, run_chunks
+from . import recent
+from .chunks import NEVER, Chunk, run_chunks
 from .common import chunk_dates, note_request, write_series_meta
 from .contract import Alias, Connector, Download, Options, Product
-from .gee import GaveUp, finish, init_ee_lazily, with_retries
+from .gee import GaveUp, finish, init_ee_lazily, merged, newest_of, quota_wait, with_retries
 from .geo import SI_BBOX
 from .meta import SeriesMeta
 
@@ -317,7 +318,22 @@ SPEC = Connector(
     title=DESCRIPTION,
     auth=AUTH,
     provenance=PROVENANCE,
-    products=[Product("sites", mode="backfill")],
+    products=[
+        Product("sites", mode="backfill"),
+        Product(
+            "recent",
+            mode="periodic",
+            every=dt.timedelta(days=30),
+            job="eo_sites_recent",
+            args="recent",
+            title="Earth Engine: new days at the fixed sites",
+            at="3 13:00",  # the quota shared with ``gee`` is renewed on the 1st
+            timeout=dt.timedelta(hours=12),
+            late=dt.timedelta(days=35),
+            chunked=False,
+        ),
+    ],
+    default=("sites",),
     aliases=[Alias("--products", to="only")],  # s2, s1, landsat,
     # the commands of the scheduler's download queue
     downloads=[
@@ -353,10 +369,30 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     return out
 
 
-REFRESH_OPEN = dt.timedelta(hours=20)  # an open chunk is asked again once a day at most
+REFRESH_OPEN = dt.timedelta(hours=20)  # an open chunk is asked again once a day at most, and only by ``recent``
+QUIET = 62  # days without a newer value of a product before the job reports it: two runs that brought nothing
 
 
 def run(product: str, opts: Options) -> list[str]:
+    if product != "recent":
+        return _run(plan(product, opts), opts, NEVER)
+    chunks = [c for c in plan(product, opts) if c.open]
+    items = opts.items(PRODUCTS)
+    return recent.watched(
+        NAME,
+        "eo_sites_recent",
+        opts,
+        lambda: _run(chunks, opts, REFRESH_OPEN),
+        latest=lambda: {k: newest_of(NAME, k) for k in items},
+        quiet=dict.fromkeys(items, QUIET),
+        again=28,
+    )
+
+
+def _run(chunks: list[Chunk], opts: Options, refresh: dt.timedelta) -> list[str]:
+    if not opts.dry_run and not opts.force and (why := quota_wait(opts.today)):
+        log.warning("[%s] %s", NAME, why)
+        return []
     state: dict = {}
     known: set[str] = set()
     gave_up: list[str] = []
@@ -365,22 +401,25 @@ def run(product: str, opts: Options) -> list[str]:
         ee = init_ee_lazily(state)
         if "fc" not in state:
             state["fc"] = _fc(ee)
+        have = recent.held(NAME, c, opts)
+        first = recent.since(c, have, PRODUCTS[c.item][4])  # late scenes come within so many days
         note_request(
             {
                 "api": "earthengine",
                 "url": "https://earthengine-highvolume.googleapis.com",
                 "collections": COLLECTIONS[c.item],
-                "start": str(c.start),
+                "start": str(first),
                 "end": str(c.end),
                 "zones": "eo_sites patches",
             }
         )
         try:
-            return with_retries(c.name, lambda: chunk_frame(ee, c.item, c.start, c.end, state["fc"]))
+            new = with_retries(c.name, lambda: chunk_frame(ee, c.item, first, c.end, state["fc"]))
         except GaveUp as e:
             gave_up.append(str(e))
             log.error("[%s] %s", NAME, e)
             raise
+        return merged(c, have, new, first)
 
     def after(c: Chunk, df):
         new = set(df["series_id"].unique()) - known
@@ -388,5 +427,7 @@ def run(product: str, opts: Options) -> list[str]:
             write_series_meta(NAME, series_meta(c.item, sorted(new)))
             known.update(new)
 
-    written = run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    written = run_chunks(
+        NAME, chunks, fetch_one, opts, refresh_open_after=refresh, recheck_empty_after=REFRESH_OPEN, after=after
+    )
     return finish(written, gave_up)

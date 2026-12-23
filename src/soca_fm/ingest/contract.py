@@ -55,6 +55,10 @@ class Product:
     mode: str
     every: dt.timedelta | None = None  # poll: between two polls; periodic: between two runs
     critical: bool = False  # only current data at the provider: a gap is lost for good
+    # periodic, a day or longer: the local time of the runs, as "15:00", "Thu 03:10" or, on the 3rd of every
+    # month, "3 13:00" (``jobs.services.Service.at``);
+    # without it the hour is that of the first run
+    at: str = ""
     feed_limit: dt.timedelta | None = None  # time without a write before we worry (all feeds of the product)
     feeds: Mapping[str, dt.timedelta] = field(default_factory=dict)  # the same per feed, where they differ
     job: str | None = None  # the scheduler's name of the job (default: <connector>_<product>)
@@ -71,6 +75,8 @@ class Product:
             raise ValueError(f"product {self.name}: mode {self.mode!r} not in {MODES}")
         if self.mode == "poll" and self.every is None:
             raise ValueError(f"product {self.name}: a poll product needs 'every'")
+        if self.at and (self.mode != "periodic" or self.every is None or self.every < dt.timedelta(days=1)):
+            raise ValueError(f"product {self.name}: 'at' is for periodic products of a day or longer")
 
 
 @dataclass(frozen=True)

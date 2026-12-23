@@ -238,6 +238,7 @@ def from_spec(spec, product) -> Service:
         title=product.title or spec.title,
         critical=product.critical,
         feeds={f: _minutes(t) for f, t in product.feeds.items()},
+        at=product.at,
         on=",".join(product.hosts or spec.hosts),
         **kw,
     )
