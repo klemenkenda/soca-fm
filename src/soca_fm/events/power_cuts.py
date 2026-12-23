@@ -30,8 +30,9 @@ from soca_fm.ingest import timeutil
 from .store import Parsed
 
 SOURCE = "power_cuts"
-FILE = re.compile(r"(?P<who>maribor|gorenjska|primorska)_(?P<stamp>\d{8}T\d{6})\.json\.gz$")
+FILE = re.compile(r"(?P<who>maribor|gorenjska|primorska|celje)_(?P<stamp>\d{8}T\d{6})\.json\.gz$")
 NAMES = {"maribor": "Elektro Maribor", "gorenjska": "Elektro Gorenjska", "primorska": "Elektro Primorska"}
+NAMES["celje"] = "Elektro Celje"  # of a source of its own, for admins only (``celje_cuts``)
 COLUMNS = ["type", "ext_id", "t_start", "t_end", "x", "y", "srid", "geom_quality", "attrs"]
 
 
@@ -84,6 +85,7 @@ def rows(who: str, cuts: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "station": c.get("station"),
                 "area": c.get("area"),
                 "town": c.get("town"),
+                **{k: c[k] for k in ("unit", "office") if c.get(k)},  # Elektro Celje
                 "places": places or None,
                 "reason": c.get("reason"),
                 "ended_early": False,
@@ -144,10 +146,10 @@ _MISSING = """s.source_id = e.source_id AND s.name = %(source)s AND starts_with(
   AND e.last_seen < %(at)s AND (e.t_end IS NULL OR e.t_end > %(at)s)"""
 
 
-def close(conn: psycopg.Connection[Any], path: Path) -> int:
+def close(conn: psycopg.Connection[Any], path: Path, source: str = SOURCE) -> int:
     """End what the distributor's list no longer has though its time is not over."""
     who, at = _parts(path)
-    params = {"source": SOURCE, "who": who, "at": at}
+    params = {"source": source, "who": who, "at": at}
     never = conn.execute(
         f"DELETE FROM event e USING source s WHERE {_MISSING} AND e.t_start >= %(at)s", params
     ).rowcount

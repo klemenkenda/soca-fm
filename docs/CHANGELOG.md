@@ -4,11 +4,23 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-23: How much of the data came against how much was due is counted, D-204, first part (code)
+## 2026-12-24: Which data are missing, counted and shown to operators, D-204 (code)
 
 - New jobs `completeness` (each hour: today and yesterday) and `completeness_night` (03:30: the last 62 days, what is usual, how late each feed is, then up to 40 minutes of the history by month). They read raw values and write counts only.
-- Six new tables, `completeness` and `completeness_*`, migration 0033. No page and no API yet; the alerts are as before.
-- To deploy, with the page: pull, migration 0033, once `python -m soca_fm.completeness night --days 400` at night, then restart the supervisor. Its time on sentinel is not measured yet.
+- Six new tables, `completeness` and `completeness_*`, migration 0033. The alerts are as before.
+- New page Operations, Missing data: a row per source with a cell per day, week or year, coloured by the share missing. A source opens to its places, a year to its months. API for operators: `GET /ops/missing` and `GET /ops/missing/{source}`.
+- To deploy: pull, migration 0033, `jobs restart api`, the web; once `python -m soca_fm.completeness night --days 400` at night, then restart the supervisor. Its time on sentinel is not measured yet.
+
+## 2026-12-24: The assistant and sources for admins only, D-203 (code)
+
+- A problem that only names such a source, in its title, text or last error, is left out as well. Assessments made before a source became one lose their words and keep their cost. An operator who is no admin gets the same answer for such a problem as for one that does not exist.
+- To deploy: pull, `jobs restart assist`, `jobs restart api`. No migration.
+
+## 2026-12-23: Power cuts of Elektro Celje, for admins only, D-202 (code)
+
+- New source `celje_cuts`: announced cuts by area, asked once an hour. Only an admin who is logged in sees them; no grant and no token opens them. The company has not given permission yet.
+- New: a list of sources for admins only, and `python -m soca_fm.registry remove <source>`, which shows and with `--yes` deletes all of such a source. Dumps of the database made before keep its events up to four weeks.
+- To deploy: pull; `python -m soca_fm.registry sync --source celje_cuts`; restart the scheduler, the loader and the API, the API first. No migration.
 
 ## 2026-12-23: The comparison of models shows and keeps every answer, D-203 (code)
 

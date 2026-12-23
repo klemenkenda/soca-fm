@@ -3390,6 +3390,22 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **Consequences.** The past is thin: on 23 December 21 closed problems of the scheduler, 46 failed runs and 962 closed alerts, about a week, and no operator had ever written a note. The first answers rest mostly on the lessons, and every answer says on how many earlier problems it rests. Kept: who asked and judged 90 days, assessments a year, cases two years (DATA-PROTECTION.md §2).
 
+## D-202: The power cuts of Elektro Celje are collected for admins only, before the company has given permission (2026-12-23)
+
+**Context.** Two of the five distributors were missing (D-145). Elektro Celje allows non-commercial use only, and copying or passing on only with its written permission. Elektro Ljubljana forbids spreading, and its robots.txt closes both addresses of its cuts to programs (`Disallow: /DesktopModules/`).
+
+**Decision.**
+
+- **The user's decision of 23 December 2026, knowing the notice:** the cuts of Elektro Celje are collected now, and only admins see them. Both companies were sent a letter that asks for permission. This repository is public, so everybody can read here that there is no permission yet.
+- **Elektro Ljubljana is left out** until it answers. We do not go around its robots.txt.
+- **A list in the code, `soca_fm/admins_only.py`, says which sources are for admins only.** The class `internal` alone was not enough, as a grant opens it. For these sources no grant is given, and one written past that rule opens nothing. An admin has to be logged in: no token shows them, an admin's neither, since what a token reads goes to programs and language models elsewhere.
+- **Nobody else is to learn of a cut from a number or a gap:** the source is in no total and no count per day, has no series and no places, and is not counted among the hidden feeds. Operators do not find its job, log or problems on their pages; a mail of the scheduler says only that a source for admins only has a problem.
+- **Kept of a notice:** its number, unit, office, area, begin, expected end, and the usual reason. The names of the stations are dropped before anything is stored, because many are called after a farm or a family.
+- **One request an hour** for the company's RSS, which holds all four units. It gives no ETag; a file is written only when the list changed. An empty list, which would end every announced cut, counts only when the next answer is empty too.
+- **If the company says no**, the job is paused and `python -m soca_fm.registry remove celje_cuts` shows what there is and, with `--yes`, deletes files, events, grants and the source. The files are never copied to the backup.
+
+**Consequences.** The dumps of the database hold the events up to 14 days on sentinel and four weeks on atena after a removal, since a dump leaves out whole tables only. If the disk of sentinel is lost, the history of this source is lost. Unplanned cuts are not in it: they stand on another page, which was empty on 23 December. Everybody else goes on reading that the two areas are missing.
+
 ## D-204: What is due follows from what a series usually brings, and missing data are counted by it (2026-12-23)
 
 **Context.** The owner wants to see at a glance which data are missing. The period of a series cannot say it: the traffic counters state 5 minutes and are fetched every 15, so by it two thirds would be missing for ever. Many series state none.
@@ -3404,6 +3420,7 @@ A process that still runs older code is not held back by this: after a deploy th
 - **Not judged by time**, by the list in `feeds.csv`: earthquakes, permits, samples of water, sales, accidents, counts of road events. The travel times of NAP, whose sections come and go, are judged by the hours in which any came.
 - **History** is counted by month, with what was usual within a year of it. A hole inside a series is missing; whether the provider ever had those values cannot be told from them.
 - **Counts by feed, day and class of access.** A public source can hold restricted series; their state must not show in the public sum. Per series only the days with something missing are kept, days for 400 days, months for good. Larger units are sums.
+- **An operator sees it by source, place and time** on a page in Operations: live sources before archives, the largest share missing first. Its unit follows the span shown. Sources for admins only (D-202) are in no row, sum or log line of it.
 - **Read from raw values**, since older means may be missing (D-192).
 - **The history of a source is counted in parts that stay**, and the source tried longest ago comes first, so that neither a long one nor one that fails stands in the way of the others. Nothing is shown of a source until all its parts are done.
 - **It gives way** as the refresh of old means does (D-192): not beside the backup, the loader's check or that refresh, and no longer once the API gets slow. Every query has a time limit in the database, and the hourly run does nothing while the night's is at work.

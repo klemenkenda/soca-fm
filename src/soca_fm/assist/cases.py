@@ -134,7 +134,7 @@ def refresh(conn: Conn, names: Iterable[str] = ()) -> int:
             title = n.title + (f" ({n.written_in})" if n.written_in else "")
             rows.append({**_ROW, "origin": "lesson", "ref": n.id, "kind": n.kind, "job": n.job, "source": n.source, "opened": day,
                          "title": title, "error": n.signs or None, "ended": n.ended, "really": n.really})  # fmt: skip
-    secret = [f"%{n}%" for n in getattr(bundle.sources, "ADMINS_ONLY", ())]
+    secret = [f"%{n}%" for n in bundle.secret_names()]
     good = [r for r in rows if r]
     with conn.transaction():
         # an open problem that is neither open nor closed in the record: nobody knows how it went
@@ -145,11 +145,18 @@ def refresh(conn: Conn, names: Iterable[str] = ()) -> int:
             [[n.id for n in lessons.lessons()]],
         )
         conn.cursor().executemany(_PUT, good)
-        conn.execute(_ALERTS, [list(getattr(bundle.sources, "ADMINS_ONLY", ()))])
+        conn.execute(_ALERTS, [list(bundle.secret_names())])
         if secret:  # a source that became one for admins only takes its old cases along
             conn.execute(
                 "DELETE FROM problem_case WHERE concat_ws(' ', key, kind, job, source, title, error, error_first, really) "
                 "ILIKE ANY (%s)",
+                [secret],
+            )
+            # and its assessments their words; what they cost stays, for the limits
+            conn.execute(
+                "UPDATE assessment SET state = 'failed', error = 'withheld', key = NULL, facts = '[]', covers = '[]', "
+                "sent = NULL, answer = NULL, cases = '[]', past = NULL, verdict = NULL, really = NULL, fingerprint = '' "
+                "WHERE concat_ws(' ', key, fingerprint, facts, covers, sent, answer, cases, past, really) ILIKE ANY (%s)",
                 [secret],
             )
     found = conn.execute("SELECT count(*) FROM problem_case").fetchone()

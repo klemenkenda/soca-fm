@@ -8,8 +8,7 @@ from typing import Any
 
 import psycopg
 
-from soca_fm import completeness
-from soca_fm.registry import sources
+from soca_fm import admins_only, completeness
 from soca_fm.store.queries import missing as queries
 
 from .access import Access
@@ -58,8 +57,8 @@ def _share(row: dict[str, Any]) -> float | None:
 
 
 def _hidden(access: Access) -> frozenset[str]:
-    """Sources only an admin may know of (D-202)."""
-    return frozenset() if access.everything else frozenset(getattr(sources, "ADMINS_ONLY", ()))
+    """Sources only a logged in admin may know of (D-202). The queries leave them out already; this is the second lock."""
+    return frozenset() if access.everything and access.via != "token" else admins_only.NAMES
 
 
 def _cell(row: dict[str, Any], fewer: bool) -> dict[str, Any]:

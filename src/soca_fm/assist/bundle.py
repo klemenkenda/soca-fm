@@ -121,9 +121,14 @@ def source_of(key: str, job: str | None) -> str | None:
     return None if found is not None or not job else job  # a job nobody knows: judged like a source, so closed
 
 
-def hidden(source: str | None) -> bool:
-    """For admins only: it does not leave, not even its name."""
-    return source is not None and any(n in source for n in getattr(sources, "ADMINS_ONLY", ()))
+def secret_names() -> tuple[str, ...]:
+    """Sources for admins only (D-202)."""
+    return tuple(n.lower() for n in getattr(sources, "ADMINS_ONLY", ()))
+
+
+def hidden(*texts: Any) -> bool:
+    """Whether one of them names a source for admins only: what does so does not leave at all."""
+    return any(n in str(t).lower() for t in texts if t for n in secret_names())
 
 
 def closed(source: str | None) -> bool:
@@ -133,7 +138,7 @@ def closed(source: str | None) -> bool:
 
 def private_names() -> set[str]:
     """Sources that are not public."""
-    return {n for n in sources.ACCESS if sources.access_class(n) != "public"}
+    return {n for n in sources.ACCESS if sources.access_class(n) != "public"} | set(secret_names())
 
 
 def names_private(text: str) -> bool:
@@ -152,6 +157,8 @@ def masked(text: str) -> str:
 
 def note(text: str, source: str | None, names: Iterable[str] = ()) -> str:
     """What a person wrote. Without digits if it is about a source that is not public, or names one."""
+    if hidden(text):
+        return "(left out)"
     said = clean(text, names)[0]
     return masked(said) if closed(source) or names_private(text) else said
 
@@ -184,8 +191,11 @@ def facts(p: Facts, machine: Facts, now: float, names: Iterable[str] = ()) -> tu
     key, name = str(p["key"]), p.get("job")
     kind = key.split(":", 1)[0]
     source = source_of(key, name)
-    if hidden(source) or kind not in KINDS:
-        return None
+    last = ((machine.get("jobs") or {}).get(name) or {}).get("last_error")
+    if hidden(source, key, name, p.get("title"), p.get("text"), last) or kind not in KINDS:
+        return (
+            None  # also a problem of our own whose text names such a source: its title stands on our pages and in mails
+        )
     shut = closed(source)
     job = (machine.get("jobs") or {}).get(name) or {}
     service = (machine.get("services") or {}).get(name) or {}
@@ -332,10 +342,11 @@ def check(text: str) -> None:
         for m in rule.finditer(text.replace("\\u003c", "<")):
             if not _harmless(m[0]):
                 raise NotToBeSent(kind)
-    for kind, words in (("machine", _own_machines()), ("source", set(getattr(sources, "ADMINS_ONLY", ())))):
-        for word in words:
-            if re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text, re.I):
-                raise NotToBeSent(kind)
+    if hidden(text):
+        raise NotToBeSent("source")
+    for word in _own_machines():
+        if re.search(rf"(?<!\w){re.escape(word)}(?!\w)", text, re.I):
+            raise NotToBeSent("machine")
 
 
 def _harmless(found: str) -> bool:

@@ -27,6 +27,7 @@ from typing import Any
 
 import psycopg
 
+from soca_fm import admins_only
 from soca_fm.store import db, stale
 from soca_fm.store.flags import INVALID, SUSPECT
 
@@ -542,7 +543,10 @@ class Guard:
 
 @contextlib.contextmanager
 def _source(conn: Conn, name: str, failed: list[str], limit: str, guard: Guard) -> Iterator[None]:
-    """One source, or a part of it, in a transaction of its own; a fault in one does not stop the others."""
+    """One source, or a part of it, in a transaction of its own; a fault in one does not stop the others. Operators
+    read the log of the job, so a source for admins only (D-202) has no name in it."""
+    if admins_only.named(name):
+        name = "a source for admins only"
     t0 = time.monotonic()
     try:
         with conn.transaction():
@@ -555,7 +559,7 @@ def _source(conn: Conn, name: str, failed: list[str], limit: str, guard: Guard) 
     except psycopg.Error as e:
         if conn.closed:
             raise
-        log.error("%s: %s", name, str(e).split("\n")[0])
+        log.error("%s: %s", name, type(e).__name__ if admins_only.named(str(e)) else str(e).split("\n")[0])
         failed.append(name)
         if guard.pulled.is_set() and isinstance(e, psycopg.errors.QueryCanceled):
             guard.given_up.append(name)

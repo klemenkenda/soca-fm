@@ -453,3 +453,38 @@ def test_the_axis_has_no_holes():
     assert axis(d(2026, 12, 30), d(2027, 1, 5), "week") == [d(2026, 12, 28), d(2027, 1, 4)]
     assert axis(d(2025, 11, 9), d(2026, 2, 1), "month") == [d(2025, 11, 1), d(2025, 12, 1), d(2026, 1, 1)]
     assert len(axis(d(1500, 1, 1), d(2026, 1, 1), "year")) == 400
+
+
+def test_a_source_for_admins_only_is_nowhere_for_an_operator(db, store, caplog):
+    """D-202: not in the rows, the sums, the axis, the time of the last count or the log of the job (operators read it)."""
+    from soca_fm import admins_only
+    from soca_fm.api import missing
+    from soca_fm.auth import Access
+
+    (name,) = admins_only.NAMES
+    store("vzorec", "vzorec:a", days=range(1, 60))
+    admin, operator = (
+        Access.system(),
+        Access(user_id=1, role="operator", scopes=frozenset({"read", "ops"}), via="session"),
+    )
+    today = NOW.astimezone(ZONE).date()
+    near = ("", "day", today - dt.timedelta(days=10), today)
+    count.run(db, "night", NOW)
+    before = [missing.overview(db, operator, span, NOW) for span in missing.SPANS]
+
+    store(name, f"{name}:shut", days=[d for d in range(1, 900) if d != 5], access="internal")
+    sid = db.execute("SELECT source_id FROM source WHERE name = %s", [name]).fetchone()[0]
+    db.execute("UPDATE source SET access_class = 'internal' WHERE source_id = %s", [sid])
+    with caplog.at_level("INFO"):
+        count.run(db, "night", NOW)
+    assert "a source for admins only" in caplog.text and name not in caplog.text
+    after = [missing.overview(db, operator, span, NOW) for span in missing.SPANS]
+    for a, b in zip(before, after, strict=True):
+        assert {k: v for k, v in a.items() if k != "counted_at"} == {k: v for k, v in b.items() if k != "counted_at"}
+    assert missing.detail(db, operator, name, *near) is None
+    # nor does the token of an admin show it
+    token = Access(
+        user_id=2, role="admin", via="token", classes=admin.classes, everything=True, left_out=frozenset({sid})
+    )
+    assert name not in str(missing.overview(db, token, "all", NOW)) and missing.detail(db, token, name, *near) is None
+    assert name in str(missing.overview(db, admin, "month", NOW)) and missing.detail(db, admin, name, *near)["places"]

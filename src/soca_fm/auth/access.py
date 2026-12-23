@@ -16,6 +16,8 @@ The rule (plan 17 C, D-033):
 - ``restricted`` and ``internal`` rows that belong to no source (entities, relations, scenarios,
   dashboards) are visible up to the person's own ceiling, ``app_user.data_class``.
 - An admin sees everything. A role says what one may *do*, a grant what one may *see*.
+- A source in ``soca_fm.admins_only`` is seen by an admin who is logged in and by nobody else: a grant
+  on it opens nothing, and no token shows it, not an admin's either (D-202).
 - An API token without the scope ``read:restricted`` sees public data only, whoever owns it.
 
 ``clause`` writes only integers and the three class words into the SQL, all made here, none taken
@@ -32,7 +34,7 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
-from soca_fm import config
+from soca_fm import admins_only, config
 
 from .errors import AuthError
 
@@ -79,6 +81,7 @@ class Access:
     restricted_sources: frozenset[int] = frozenset()  # source ids whose restricted rows are visible
     internal_sources: frozenset[int] = frozenset()  # source ids whose internal rows are visible
     everything: bool = False
+    left_out: frozenset[int] = frozenset()  # sources that even ``everything`` does not cover (a token of an admin)
     clear_cookie: bool = False  # the request carried a session cookie that is no longer good
     pending_role: str | None = None  # the role this session gets once the second factor is given
     session: str | None = dataclasses.field(default=None, repr=False)  # hash of the session id, to end it
@@ -119,6 +122,8 @@ class Access:
     # ------------------------------------------------------------------ what
     def may_see(self, access_class: str, source_id: int | None = None) -> bool:
         """The rule for one row whose class is already known (a lake series, a single object)."""
+        if source_id is not None and source_id in self.left_out:
+            return False
         if access_class == "public" or self.everything:
             return True
         if source_id is None:
@@ -133,7 +138,10 @@ class Access:
             if column is not None and not _COLUMN.fullmatch(column):
                 raise ValueError(f"not a column name: {column!r}")
         if self.everything:
-            return "TRUE"
+            if source_column is None or not self.left_out:
+                return "TRUE"
+            listed = ", ".join(str(int(i)) for i in sorted(self.left_out))
+            return f"({source_column} IS NULL OR {source_column} NOT IN ({listed}))"
         if source_column is None:
             words = ", ".join(f"'{c}'" for c in CLASSES if c == "public" or c in self.classes)
             return f"{class_column} IN ({words})"
@@ -148,7 +156,7 @@ class Access:
     def cache_key(self) -> str:
         """Equal for callers that see the same data, so that they may share cached answers."""
         if self.everything:
-            return "all"
+            return "all but " + ",".join(map(str, sorted(self.left_out))) if self.left_out else "all"
         if self.classes == {"public"} and not self.restricted_sources and not self.internal_sources:
             return "public"
         text = "|".join(
@@ -202,11 +210,17 @@ def for_user(
         if "read:restricted" not in held:
             return Access(**base)
         if user["role"] == "admin":
-            return Access(**base, classes=frozenset(CLASSES), everything=True)
+            left_out: frozenset[int] = frozenset()
+            if via == "token":
+                names = [list(admins_only.NAMES)]
+                found = cur.execute("SELECT source_id FROM source WHERE name = ANY(%s)", names).fetchall()
+                left_out = frozenset(r["source_id"] for r in found)
+            return Access(**base, classes=frozenset(CLASSES), everything=True, left_out=left_out)
         grants = cur.execute(
-            "SELECT source_id, access_class FROM source_grant WHERE user_id = %s OR (org IS NOT NULL AND org = %s) "
-            "OR group_id IN (SELECT group_id FROM user_group_member WHERE user_id = %s)",
-            [user_id, user["org"], user_id],
+            "SELECT g.source_id, g.access_class FROM source_grant g JOIN source s USING (source_id) "
+            "WHERE (g.user_id = %s OR (g.org IS NOT NULL AND g.org = %s) "
+            "OR g.group_id IN (SELECT group_id FROM user_group_member WHERE user_id = %s)) AND s.name <> ALL(%s)",
+            [user_id, user["org"], user_id, list(admins_only.NAMES)],
         ).fetchall()
     internal = frozenset(g["source_id"] for g in grants if g["access_class"] == "internal")
     restricted = frozenset(g["source_id"] for g in grants) | internal

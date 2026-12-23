@@ -96,6 +96,7 @@ NO_ACCESS = {
         "how many sources, series, values, events, places, buildings and road sections there are in all, numbers and no row or name: the first page says "
         "which part of the whole the caller sees (owner, 2026-12-20)"
     ),
+    "soca_fm.store.queries.registry.growth": "as totals, by day: numbers alone, and nothing of a source for admins only",
 }
 
 
