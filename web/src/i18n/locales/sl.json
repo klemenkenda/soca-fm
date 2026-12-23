@@ -568,6 +568,18 @@
     "legend": "Področja po barvah"
   },
   "source": {
+    "without": {
+      "events": "Ta vir daje dogodke in ne časovnih vrst. Prikazani so na zemljevidih ali med opozorili.",
+      "register": "Ta vir je register ali karta s stanjem na določen dan, zato nima časovnih vrst. Iz njega so objekti, območja in podlage za izračune.",
+      "files": "Napovedi tega vira hranimo kot datoteke, za primerjavo z drugimi napovedmi. Na straneh niso narisane.",
+      "unknown": "Ta vir nima časovnih vrst, ki bi jih lahko prikazali."
+    },
+    "withoutShort": {
+      "events": "dogodki",
+      "register": "register ali karta",
+      "files": "datoteke",
+      "unknown": "ni časovnih vrst"
+    },
     "title": "Vir",
     "domain": "Področje",
     "coverage": "Od – do",

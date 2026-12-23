@@ -1764,6 +1764,21 @@ test('the map draws the water of a lake that comes and goes, and none where it i
   await expect(drawn).toHaveCount(0);
 });
 
+test('a source kept as files by design does not look empty: its page and the catalogue say what it is', async ({ page }) => {
+  const table = answers(READER);
+  const like = (table['GET /api/v1/sources']!.body as { items: object[] }).items[0]!;
+  const files = { ...like, name: 'icon_eu', title: 'ICON-EU, made up', n_series: 0, n_obs: 0, first_ts: null, last_ts: null };
+  table['GET /api/v1/sources'] = { body: { items: [like, files] } };
+  table['GET /api/v1/sources/icon_eu'] = { body: files };
+  await serveApi(page, table);
+  await page.goto('/catalogue/sources/icon_eu');
+  await expect(page.getByRole('heading', { name: 'ICON-EU, made up' })).toBeVisible();
+  await expect(page.getByText('kept as files, for comparison with other forecasts')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('No data');
+  await page.goto('/catalogue');
+  await expect(page.getByRole('row', { name: /ICON-EU, made up/ }).getByRole('cell', { name: 'files', exact: true })).toBeVisible();
+});
+
 test('samples of drinking water: a layer for who may see it, off at first; a mark is approximate, several share one, the rest is in a list', async ({ page }) => {
   // names, places and numbers are made up
   const area = (entity_id: number, name: string, how: string | null, by_source: boolean, at: [number, number] | null, more: object = {}) => ({

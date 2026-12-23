@@ -16,6 +16,11 @@ Times are local (CET) unless marked UTC.
 - API: a dashboard in `/dashboards` has `quantities`, what its widgets show, in place of `tiles`. The quantity of a series that the reader may not see is left out.
 - To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration, no sync.
 
+## 2026-12-23: Sources without series say what they are (code)
+
+- The page of a source that has no series by design says in a sentence what it is: events, a register or map, or forecasts kept as files (ICON-EU, D-178). Before, it showed 0 series and "no data", as if it were empty. The list of the catalogue has a short word there.
+- To deploy: pull, `python scripts/web_deploy.py`. No restart.
+
 ## 2026-12-23: ENTSO-E's day-ahead prices and forecasts come for tomorrow (code)
 
 - The daily run asked everything only up to yesterday, so the price reached the end of today at best, though tomorrow's is out since about noon. The prices of all zones and the day-ahead forecasts of load, sun and wind, and generation are now asked to the end of tomorrow; what is measured still ends with yesterday. The number of requests stays the same, but for 31 December, when the files of the new year begin.
