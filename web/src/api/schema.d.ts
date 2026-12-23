@@ -657,7 +657,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One of these winters by the hour */
+        /**
+         * One of these winters by the hour
+         * @description Hourly means at three heights, wind, rain and dust from 1 November. An hour without a value is null, not filled.
+         *
+         *     Up to 2025 the dust is known by the day only: its hours are null, and the days are in `/basin/winters`.
+         *     `forecast_of` is the series whose forecast goes on where the dust ends.
+         */
         get: operations["winter_api_v1_basin_winter_get"];
         put?: never;
         post?: never;

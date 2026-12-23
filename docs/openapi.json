@@ -21124,6 +21124,7 @@
     },
     "/api/v1/basin/winter": {
       "get": {
+        "description": "Hourly means at three heights, wind, rain and dust from 1 November. An hour without a value is null, not filled.\n\nUp to 2025 the dust is known by the day only: its hours are null, and the days are in `/basin/winters`.\n`forecast_of` is the series whose forecast goes on where the dust ends.",
         "operationId": "winter_api_v1_basin_winter_get",
         "parameters": [
           {

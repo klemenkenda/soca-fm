@@ -36,6 +36,12 @@ def winter(
     access: Caller,
     year: Annotated[int, Query(description="The year in which the winter begins.")],
 ) -> Response:
+    """Hourly means at three heights, wind, rain and dust from 1 November. An hour without a value is null, not filled.
+
+    Up to 2025 the dust is known by the day only: its hours are null, and the days are in `/basin/winters`.
+    `forecast_of` is the series whose forecast goes on where the dust ends.
+    """
+
     def build() -> tuple[Any, set[int]]:
         found = basin.winter(db.conn, access, year, dt.datetime.now(dt.UTC))
         if found is None:
