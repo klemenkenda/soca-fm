@@ -482,6 +482,12 @@ async def values(api: Api, args: Values) -> dict[str, Any]:
         for s in found["series"]
         if s.get("remarks")
     }
+
+    def told(series_id: int, stop: str | None) -> dict[str, Any]:
+        """The remarks on the rows before ``stop``; nothing where these have none."""
+        before = {w: [t for t in at if stop is None or t < stop] for w, at in remarks.get(series_id, {}).items()}
+        return {"remarks": some} if (some := {w: at for w, at in before.items() if at}) else {}
+
     times = sorted(t for part in parts.values() for t in (r[0] for r in part))
     credit = await api.credited(found["attribution"])
     most = VALUES_MAX
@@ -515,11 +521,7 @@ async def values(api: Api, args: Values) -> dict[str, Any]:
                     "first_ts": known[i].get("first_ts"),
                     "last_ts": known[i].get("last_ts"),
                     "rows": [r for r in parts[i] if stop is None or r[0] < stop],
-                    **(
-                        {"remarks": {w: [t for t in at if stop is None or t < stop] for w, at in remarks[i].items()}}
-                        if i in remarks
-                        else {}
-                    ),
+                    **told(i, stop),
                 }
                 for i in ids
             ],
@@ -576,6 +578,9 @@ async def latest(api: Api, args: LatestArgs) -> dict[str, Any]:
     for r in rows:
         about = classes.get(r["series_id"], {})
         more = {k: about.get(k) for k in ("source", "kind", "access_class")}
+        newest = about.get("latest") or {}
+        if "remark" in newest and newest["ts"] == r["ts"]:
+            more["remark"] = newest["remark"]
         out.append({**slim(r, "age_s", "official"), "value": r["value"], "age_h": round(r["age_s"] / 3600, 1), **more})
     body = _cut(out, args, args.limit, quantity=args.quantity, attribution=await api.credited(found["attribution"]))
     if found.get("truncated"):
