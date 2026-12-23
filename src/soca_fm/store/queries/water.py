@@ -32,8 +32,8 @@ def areas(
 ) -> list[dict[str, Any]]:
     """The areas sampled since a day, with their approximate place and, for each quantity of ``limits``, the days with
     a sample, those above the limit (None without a limit) and the newest value. A value below detection is never
-    above; "<4" bacteria are (D-186). The store has one flag for every remark: for bacteria it is "<4" or ">100",
-    which cannot be told apart ("not_exact"); for all others it is a value below detection."""
+    above; "<4" bacteria are (D-186). Bacteria with "<4" or ">100" are "not_exact". Values from before
+    D-199 have 9 for every remark until ``store.loader flags`` has run: of bacteria "not_exact", else below detection."""
     query = f"""
         WITH own AS (
           SELECT s.series_id, s.entity_id, q.code AS quantity, q.unit, s.last_ts, (s.meta->>'users')::int AS users
@@ -43,7 +43,7 @@ def areas(
           SELECT entity_id, max(last_ts) AS last_ts, max(users) AS users FROM own GROUP BY 1
         ), counted AS (
           SELECT own.series_id, count(*) AS days,
-                 count(*) FILTER (WHERE o.value > l.value AND (o.flag <> 9 OR l.value = 0)) AS above
+                 count(*) FILTER (WHERE o.value > l.value AND o.flag <> 6 AND (o.flag <> 9 OR l.value = 0)) AS above
             FROM own JOIN unnest(%(quantities)s::text[], %(limits)s::float8[]) AS l(quantity, value) USING (quantity)
             JOIN obs o ON o.series_id = own.series_id
            WHERE {_DAY} >= %(since)s AND o.ts >= %(since)s::date - 1 AND o.value IS NOT NULL AND o.flag <> 4
@@ -53,7 +53,8 @@ def areas(
                    'quantity', own.quantity, 'days', coalesce(c.days, 0),
                    'above', CASE WHEN l.value IS NOT NULL THEN coalesce(c.above, 0) END,
                    'last', jsonb_build_object('day', newest.day, 'value', newest.value, 'unit', own.unit,
-                     'flag', CASE WHEN newest.flag = 9 THEN CASE WHEN l.value = 0 THEN 'not_exact' ELSE 'below_detection' END END)
+                     'flag', CASE WHEN newest.flag IN (7, 8) OR (newest.flag = 9 AND l.value = 0) THEN 'not_exact'
+                                  WHEN newest.flag IN (6, 9) THEN 'below_detection' END)
                  ) ORDER BY own.quantity) AS counts
             FROM own JOIN unnest(%(quantities)s::text[], %(limits)s::float8[]) AS l(quantity, value) USING (quantity)
             LEFT JOIN counted c USING (series_id)

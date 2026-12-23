@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Flags for values below detection, "fewer than" and "more than", D-199 (code, the store's part)
+
+- To deploy, after D-197 and in this order: pull, `alembic upgrade head` (revision 0028), `jobs restart loader`, `jobs restart api`, then once `python -m soca_fm.store.loader flags --file raw/drinking_water/samples.parquet`. Expected on the file of 23 December: 25,400 values, 2,073 instants, 1,659 newest values; a second run changes 0. Not beside the backup, the nightly check of the loader or `stale_means`.
+- Nothing changes on the pages yet.
+
 ## 2026-12-23: Approximate places for the supply areas of drinking water, D-197 (code)
 
 - New table `water_place` and the answer `/map/water-areas`, for those with the grant for `drinking_water`. The layer on the map is a change of its own.

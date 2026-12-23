@@ -456,6 +456,46 @@ def test_forecasts_are_stored_as_issued(store):
     assert obs(store) == [] and q(store, "SELECT 1 FROM series_latest") == []
 
 
+def test_values_loaded_before_get_the_flags_that_are_known_today(store, monkeypatch):
+    from soca_fm.store import loader, maintenance, stale
+
+    t = [pd.Timestamp(d, tz="UTC") for d in ("2025-03-01", "2025-03-01", "2025-05-01", "2025-05-02", "2025-05-03", "2025-05-04")]
+    key = ["drinking_water:1:lead", *["drinking_water:1:ecoli"] * 5]
+    df = pd.DataFrame({"series_id": key, "timestamp": t, "value": [2.0, 4.0, 100.0, 7.0, 1.0, 80.0],
+                       "quality_flag": ["below_detection", "fewer_than", "above_range", "above_range", None, "above_range"]})
+    now = flags._BY_SOURCE["drinking_water"]
+    path = write("drinking_water", "samples", df)
+    with pytest.raises(SystemExit, match="the loader comes first"):
+        loader.set_flags(path)
+    monkeypatch.setitem(flags._BY_SOURCE, "drinking_water", dict.fromkeys(now, flags.OTHER))   # as before D-199
+    loader.load_file(path, "drinking_water")
+    monkeypatch.setitem(flags._BY_SOURCE, "drinking_water", now)
+    assert loader.load_file(path, "drinking_water").reason == "loaded before"
+    with store.connect(autocommit=True) as conn:
+        assert maintenance.compress(pause_s=0, conn=conn)["compressed_now"] == 2
+        maintenance.aggregates(pause_s=0, conn=conn)
+        conn.execute("UPDATE obs SET value = 8 WHERE value = 7")                 # the store holds something else: left alone
+        maintenance.aggregates(pause_s=0, conn=conn)
+        means = conn.execute("SELECT * FROM obs_1d ORDER BY 1, 2").fetchall()
+        old = set(stale.stale_months(conn))                                      # of 2024: no values, no means
+        res = loader.set_flags(path)
+        assert (res["values"], res["instants"], res["latest"]) == (4, 3, 2)
+        assert [(v, f) for _, _, v, f in obs(store)] == [(4, 7), (100, 8), (8, 9), (1, 0), (80, 8), (2, 6)]
+        assert conn.execute("SELECT value, flag FROM series_latest ORDER BY 1").fetchall() == [(2, 6), (80, 8)]
+        # only the days written to are stale, not all from the first to the last
+        assert {m for _, m in set(stale.stale_months(conn)) - old} == {dt.date(2025, 3, 1), dt.date(2025, 5, 1)}
+        assert (again := loader.set_flags(path))["values"] == 0 and again["latest"] == 0
+        maintenance.aggregates(pause_s=0, conn=conn)
+        assert conn.execute("SELECT * FROM obs_1d ORDER BY 1, 2").fetchall() == means
+
+
+def test_the_table_of_flags_and_the_code_agree(store):
+    known = {"ok": 0, "provisional": 1, "suspect": 2, "gap_filled": 3, "invalid": 4, "estimated": 5, "below_detection": 6,
+             "fewer_than": 7, "above_range": 8, "other": 9}
+    assert dict(q(store, "SELECT code, flag_id FROM flag")) == known == {c: getattr(flags, c.upper()) for c in known}
+    assert [f for (f,) in q(store, "SELECT flag_id FROM flag WHERE masks")] == list(flags.MASKING)
+
+
 def test_what_is_not_a_table_is_left_alone(store, data):
     from soca_fm.store import loader
 
