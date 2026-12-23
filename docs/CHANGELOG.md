@@ -19,6 +19,11 @@ Times are local (CET) unless marked UTC.
 - 4. `jobs resume gurs_etn`. Its first run fetches the files of 2007 to 2026 once, 20 files, 60 MB. Its log must end with "sales, 2008-01 to 2026-06, 212 municipalities". A line "in no municipality of today, counted for the country only: ..." names places of older files that we do not know. Then it looks once a week and fetches only a file with a new date.
 - 5. When the loader has taken `monthly.parquet`: `python -m soca_fm.registry sync --source gurs_etn`. 6. `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
 
+## 2026-12-23: Credits below the list of dashboards (code)
+
+- The cards are too small to read a credit on: one paragraph below them names ARSO, GURS, DRSV and both notices of Copernicus, and leads to the page of licences. Kostanjevica's card has real values; the card of the situation is a drawing, as its photograph had map tiles without their credit.
+- To deploy: pull, `python scripts/web_deploy.py`. No API change, no migration.
+
 ## 2026-12-23: The river forecast with the rain of ARSO's stations, on trial and shown nowhere, D-173 (code)
 
 - A second net for the rivers, fitted on the rain that ARSO's stations measured in place of ERA5-Land's, runs beside the forecast in use as `river_mix_stations`. No page, no alert and no list of the API names it.
