@@ -47,10 +47,15 @@ def news(conn: Conn, access: Access, lang: str) -> dict[str, Any]:
             "ORDER BY n.sent_at DESC, n.news_id DESC LIMIT %(shown)s",
             {"user": access.user_id, "shown": SHOWN},
         ).fetchall()
+    return {"unread": unread(conn, access), "items": items}
+
+
+def unread(conn: Conn, access: Access) -> int:
+    """How many the caller has not read, for the number at the person's icon."""
     row = conn.execute(
         f"SELECT count(*) FROM news n WHERE {_visible(access)} AND {_UNREAD}", {"user": access.user_id}
     ).fetchone()
-    return {"unread": int(row[0]) if row else 0, "items": items}
+    return int(row[0]) if row else 0
 
 
 def mark_seen(conn: Conn, access: Access, news_id: int) -> None:

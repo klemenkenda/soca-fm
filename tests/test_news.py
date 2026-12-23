@@ -76,6 +76,7 @@ def told(client):
     answer = client.get(V1 + "/news?lang=sl")
     assert answer.status_code == 200, answer.text
     models.News.model_validate(answer.json())
+    assert client.get(V1 + "/auth/me").json()["news_unread"] == answer.json()["unread"]  # the number at the icon
     return answer.json()["unread"], [i["title"] for i in answer.json()["items"]]
 
 
@@ -140,6 +141,9 @@ def test_what_is_sent_quietly_or_before_the_account_is_not_counted(world):
 def test_only_a_person_who_is_logged_in_is_told(world):
     _, people, _ = world
     assert people["nobody"].get(V1 + "/news").status_code == 401
+    add("Novo")
+    for who in ("nobody", "viewer+token"):
+        assert people[who].get(V1 + "/auth/me").json()["news_unread"] == 0
     assert people["viewer+token"].get(V1 + "/news").status_code == 403
     assert people["viewer+token"].post(V1 + "/news/seen", json={"news_id": 1}).status_code == 403
     assert people["nobody"].post(V1 + "/news/seen", json={"news_id": 1}).status_code == 401

@@ -10062,6 +10062,12 @@
             "title": "May Download",
             "type": "boolean"
           },
+          "news_unread": {
+            "default": 0,
+            "description": "News not read yet (`/news`); 0 for a visitor or a token.",
+            "title": "News Unread",
+            "type": "integer"
+          },
           "org": {
             "anyOf": [
               {

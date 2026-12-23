@@ -6600,6 +6600,12 @@ export interface components {
              * @default false
              */
             may_download: boolean;
+            /**
+             * News Unread
+             * @description News not read yet (`/news`); 0 for a visitor or a token.
+             * @default 0
+             */
+            news_unread: number;
             /** Org */
             org?: string | null;
             /**
