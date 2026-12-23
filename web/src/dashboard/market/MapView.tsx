@@ -189,7 +189,7 @@ export function MapView({ property }: { property: Property }) {
       </div>
       <YearSlider property={property} index={index} />
       <p className={css.means}>
-        {property.database && t('market.database', { date: date(property.database) })} {t('market.late')}
+        {property.database && t('market.database', { date: date(property.database) })} {t('market.late')} {property.years.length > 1 && t('market.nominal')}
       </p>
     </>
   );

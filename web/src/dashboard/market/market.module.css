@@ -35,7 +35,7 @@
 .names i { width: 20px; border-top: 3px solid var(--dim); }
 .names i[data-own] { border-color: var(--accent); }
 .rule { stroke: var(--line); fill: none; }
-.changed { stroke: var(--line-strong); stroke-dasharray: 4 4; fill: none; }
+.changed rect { fill: var(--chip); stroke: var(--line-strong); stroke-dasharray: 4 4; }
 .line polyline { fill: none; stroke: var(--dim); stroke-width: 2; }
 .line circle { fill: var(--dim); stroke: var(--panel-solid); stroke-width: 1.5; }
 .line[data-own] polyline { stroke: var(--accent); stroke-width: 2.5; }

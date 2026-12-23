@@ -38,6 +38,8 @@ export function History({ property }: { property: Property }) {
   const here = property.places.find((p) => p.entity_id === place);
   if (!country) return null;
   const rows = [{ name: t('market.country'), of: country, own: !here }, ...(here ? [{ name: here.name, of: here, own: true }] : [])];
+  const marked = CHANGED.every((c) => years.includes(c));
+  const inChange = (k: number) => marked && years[k]! >= CHANGED[0] && years[k]! <= CHANGED[1];
   const top = topOf(rows.flatMap((r) => pricesOf(r.of, kind).filter((v) => v !== null)));
   const y = (v: number) => UP + (1 - v / top) * (HIGH - UP - DOWN);
   return (
@@ -59,7 +61,7 @@ export function History({ property }: { property: Property }) {
           <p className={lake.read}>
             {k === null
               ? t(`market.history.${kind}`)
-              : `${years[k]}: ${rows.map((r) => `${r.name} ${about(pricesOf(r.of, kind)[k], salesOf(r.of, kind)[k], (v) => price(v, kind))} (${t('market.soldShort', { n: sold(salesOf(r.of, kind)[k]) })})`).join(', ')}`}
+              : `${years[k]}: ${rows.map((r) => `${r.name} ${about(pricesOf(r.of, kind)[k], salesOf(r.of, kind)[k], (v) => price(v, kind))} (${t('market.soldShort', { n: sold(salesOf(r.of, kind)[k]) })})`).join(', ')}${inChange(k) ? `. ${t('market.changedShort')}` : ''}`}
           </p>
         )}
       >
@@ -75,7 +77,12 @@ export function History({ property }: { property: Property }) {
                   <text x={LEFT - 8} y={y((top * i) / 3) + 4} textAnchor="end">{num((top * i) / 3)}</text>
                 </g>
               ))}
-              {CHANGED.map((c) => years.includes(c) && <path key={c} d={`M${x(years.indexOf(c))} ${UP}V${HIGH - DOWN}`} className={css.changed} />)}
+              {marked && (
+                <g className={css.changed}>
+                  <rect x={x(years.indexOf(CHANGED[0]))} y={UP} width={x(years.indexOf(CHANGED[1])) - x(years.indexOf(CHANGED[0]))} height={HIGH - UP - DOWN} />
+                  <text x={(x(years.indexOf(CHANGED[0])) + x(years.indexOf(CHANGED[1]))) / 2} y={HIGH - DOWN - 8} textAnchor="middle">{t('market.changedShort')}</text>
+                </g>
+              )}
               {at !== null && <path d={`M${x(at)} ${UP}V${HIGH - DOWN}`} className={css.rule} />}
               {rows.map((r) => (
                 <g key={r.name} className={css.line} data-own={r.own || undefined}>
@@ -93,7 +100,7 @@ export function History({ property }: { property: Property }) {
         }}
       </Plot>
       <p className={css.means}>
-        {t('market.gap')} {t('market.roughSign')} {CHANGED.some((c) => years.includes(c)) && t('market.changed')}
+        {t('market.gap')} {t('market.roughSign')} {marked && t('market.changed')} {t('market.nominal')}
       </p>
       <Table
         head={[t('market.year'), ...rows.flatMap((r) => [`${r.name}, ${t(`market.unit.${kind}`)}`, `${r.name}, ${t('market.salesHead')}`])]}

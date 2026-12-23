@@ -54,7 +54,9 @@
   },
   "soldShort": "prodanih: {{n}}",
   "gap": "Vrzel pomeni, da je bilo v tistem letu manj kot 5 prodaj.",
-  "changed": "Črtkani črti: v letih 2013 in 2015 je GURS spremenil način poročanja, zato je primerjava čez ti leti manj zanesljiva.",
+  "changed": "Med letoma 2013 in 2015 je GURS spremenil način poročanja, zato je primerjava čez ta leta manj zanesljiva.",
+  "changedShort": "GURS je spremenil poročanje",
+  "nominal": "Cene so iz pogodb in niso popravljene za inflacijo.",
   "unit": {
     "flat": "€/m²",
     "house": "€ za hišo"

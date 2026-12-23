@@ -2773,4 +2773,4 @@ With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net
 - **Under five sales there is no price**, and the number is "fewer than 5"; such a municipality is hatched, one without a sale is plain. From 5 to 9 sales the price is called rough, on the map and in the table: the median of so few moves much with one sale, and of an odd number it is the rounded price of one of them. GURS itself publishes every single sale.
 - **The classes of the map are the same in every year**, so a colour means the same price when the years are played.
 - **What an amount buys** is the amount divided by the median per m²; for houses it says only whether at least half of those sold cost no more.
-- **2013 and 2015** are marked in the history, as GURS changed how sales are reported.
+- **From 2013 to 2015** the history has a band that says that GURS changed the reporting. The page also says that prices are not corrected for inflation.

@@ -54,7 +54,9 @@
   },
   "soldShort": "sold: {{n}}",
   "gap": "A gap means fewer than 5 sales in that year.",
-  "changed": "Dashed lines: in 2013 and 2015 GURS changed how sales are reported; compare across them with care.",
+  "changed": "Between 2013 and 2015 GURS changed how sales are reported; compare across those years with care.",
+  "changedShort": "GURS changed the reporting",
+  "nominal": "Prices are those in the contracts, not corrected for inflation.",
   "unit": {
     "flat": "€ per m²",
     "house": "€ for a house"
