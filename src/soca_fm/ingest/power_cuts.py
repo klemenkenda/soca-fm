@@ -205,7 +205,12 @@ def _maribor(s: requests.Session) -> list[Cut]:
 def _gorenjska(s: requests.Session) -> list[Cut]:
     ajax = {"X-Requested-With": "XMLHttpRequest"}
     text = _ask(s, "POST", GORENJSKA, data={"method": "getNotices"}, headers=ajax).text
-    return gorenjska(json.loads(text)["data"] if text.lstrip().startswith("{") else text)
+    if text.lstrip().startswith("{"):
+        answer = json.loads(text)
+        if answer["data"] is None and answer["success"] == 1:
+            return []  # no notices: {"success":1,"msg":null,"data":null}, since midnight of 24 December 2026
+        text = answer["data"] or ""
+    return gorenjska(text)
 
 
 def _primorska(s: requests.Session) -> list[Cut]:
@@ -231,6 +236,19 @@ def last_stored(distributor: str) -> bytes | None:
     return gzip.decompress(files[-1].read_bytes()) if files else None
 
 
+def empty_for_the_first_time(source: str, distributor: str, before: bytes | None, content: bytes) -> bool:
+    """An empty list ends every announced cut, and it may be a fault of the site: it counts only when the next answer
+    is empty as well."""
+    once, empty = source_dir(source) / f"empty_once_{distributor}", packed([])
+    if content != empty:
+        once.unlink(missing_ok=True)
+    elif before not in (None, empty) and not once.exists():
+        once.touch()
+        log.warning("[%s] %s: the list is empty: kept as it was until the next answer says the same", source, distributor)
+        return True
+    return False
+
+
 def run(product: str, opts: Options) -> list[str]:
     if opts.dry_run:
         return [product]
@@ -243,7 +261,8 @@ def run(product: str, opts: Options) -> list[str]:
             log.warning("[%s] %s: %s", NAME, name, e)
             failed.append(name)
             continue
-        if content == last_stored(name):
+        before = last_stored(name)
+        if empty_for_the_first_time(NAME, name, before, content) or content == before:
             continue
         save_raw(gzip.compress(content, mtime=0), NAME, f"{fetched:%Y%m%d}/{name}_{fetched:%Y%m%dT%H%M%S}.json.gz")
         stored += 1
