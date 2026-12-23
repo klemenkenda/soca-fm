@@ -46,7 +46,7 @@ def _hypertables(conn):
 def test_migrations_build_the_schema_from_nothing(db):
     assert _tables(db) == TABLES
     assert _hypertables(db) == {"obs", "forecast_value"}
-    assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0030"
+    assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0031"
     assert db.execute("SELECT array_agg(flag_id ORDER BY flag_id) FROM flag WHERE masks").fetchone()[0] == [4]
     have = {r[0] for r in db.execute("SELECT extname FROM pg_extension").fetchall()}
     assert {"timescaledb", "postgis", "pg_trgm", "btree_gist"} <= have
@@ -70,7 +70,7 @@ def test_downgrade_to_nothing_and_up_again(db_schema):
 def test_upgrade_twice_changes_nothing(db_schema):
     command.upgrade(db_schema.alembic, "head")
     with db_schema.connect() as conn:
-        assert conn.execute("SELECT count(*) FROM flag").fetchone()[0] == 7
+        assert conn.execute("SELECT count(*) FROM flag").fetchone()[0] == 10
 
 
 def _rule(conn, code="pm10_daily"):

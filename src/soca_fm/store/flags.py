@@ -4,13 +4,14 @@
     flag_of("eea_aq", "-1/1")         -> (4, True)      validity / verification
     flag_of("x", "seen by a bird")    -> (9, False)     other; the loader counts the text for review
 
-The ids are those the migration 0002 seeds. The raw file keeps the provider's text; only id 4
+The ids are those the migrations 0002 and 0031 seed. The raw file keeps the provider's text; only id 4
 (``invalid``) hides a value from readers, so a doubtful mapping errs towards showing the value.
 """
 
 from __future__ import annotations
 
 OK, PROVISIONAL, SUSPECT, GAP_FILLED, INVALID, ESTIMATED, OTHER = 0, 1, 2, 3, 4, 5, 9
+BELOW_DETECTION, FEWER_THAN, ABOVE_RANGE = 6, 7, 8  # not measured exactly (D-199)
 # Flags that hide a value. The continuous aggregates of migration 0008 carry this list as a literal
 # (they cannot ask the table): change both together, and the seed in 0002.
 MASKING = (INVALID,)
@@ -37,7 +38,7 @@ _BY_SOURCE: dict[str, dict[str, int]] = {
     "borzen": {"bo1": PROVISIONAL, "1": PROVISIONAL, "bo2": OK, "2": OK},
     "bike_share": {"closed": OTHER},  # the station does not rent; the counts hold
     # "<2" is kept as 2 and ">100" as 100, each with its flag: neither is a measured number
-    "drinking_water": {"below_detection": OTHER, "above_range": OTHER, "fewer_than": OTHER},
+    "drinking_water": {"below_detection": BELOW_DETECTION, "above_range": ABOVE_RANGE, "fewer_than": FEWER_THAN},
     # JSON-stat / Eurostat observation status
     "eurostat": {"p": PROVISIONAL, "e": ESTIMATED, "f": ESTIMATED, "s": ESTIMATED},
     "sistat": {"p": PROVISIONAL, "e": ESTIMATED, "f": ESTIMATED, "s": ESTIMATED},
