@@ -1934,6 +1934,7 @@
       "none": "{{when}} {{n}} brez poti",
       "longer": "{{when}} {{n}} z daljšo potjo",
       "few": "{{when}} manj kot 10",
+      "nobody": "{{when}} nihče",
       "closed": "{{when}} že zaprta"
     },
     "maybe": {
@@ -1949,10 +1950,12 @@
     "further": "prebivalcev z vsaj {{min}} minut daljšo potjo.",
     "half": "Za polovico od njih je daljša za {{minutes}} minut ali več.",
     "few": "Prizadetih je manj kot 10 prebivalcev.",
+    "nobody": "Ta prekinitev takrat ne prizadene nikogar.",
     "underTen": "manj kot 10",
     "closedAlready": "Ta cesta je takrat že zaprta.",
     "why": "Razlika pozimi",
     "because": "Zaradi zimske zapore: {{roads}}",
+    "noneAlone": "Nobena zimska zapora je ne pojasni sama.",
     "firm": "Kako trdno je število",
     "atLeast": "vsaj {{min}} min: {{n}}",
     "shakyWhy": "Že 10 % višje hitrosti bi število zmanjšale za več kot polovico.",

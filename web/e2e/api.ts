@@ -1296,13 +1296,14 @@ export function floodTile(): Buffer {
 
 /** The most important roads. Every name and number is invented. */
 export function roadBreaks(table: Record<string, Answer>): Record<string, Answer> {
+  // 0 is nobody and null fewer than ten, as in the real answers
   const effect = (none: number | null, longer: number | null, minutes: number | null = null) => ({ none, longer, at: { '9': longer && longer + 40, '10': longer, '11': longer && Math.round(longer / 30) * 10 }, minutes });
   const place = (rank: number, people: number, longer: boolean) => {
     const [lon, lat] = rank < 4 ? [14 + rank / 100, 46.2] : [13.9 + (rank % 6) * 0.35, 45.7 + Math.floor(rank / 6) * 0.2];
-    const here = longer ? effect(null, people, 24) : effect(people, null);
+    const here = longer ? effect(0, people, 24) : effect(people, 0);
     return {
       rank, name: `Zgornji Izmislek ${rank}–Spodnji Izmislek ${rank}`, sections: [`99${rank}`], class: 4, km: 0.15 + rank / 10, people, here,
-      other: rank === 1 ? { summer: effect(null, 610, 86) } : rank === 3 ? {} : { summer: here }, because: rank === 1 ? ['9001'] : [],
+      other: rank === 1 ? { summer: effect(0, 610, 86) } : rank === 3 ? {} : rank === 4 ? { summer: effect(0, 0) } : rank === 5 ? { summer: effect(null, 0) } : { summer: here }, because: rank === 1 ? ['9001'] : [],
       settlements: [{ entity_id: 5, name: 'Izmislek', people: people - 100 }, { entity_id: 6, name: 'Mali Izmislek', people: 100 }],
       perhaps: longer ? [] : rank % 2 ? ['abroad'] : ['abroad', 'forest_road'], facilities_apart: rank === 1 ? ['PGD Izmislek'] : [], shaky: longer && rank === 2,
       geometry: { type: 'MultiLineString', coordinates: [[[lon!, lat!], [lon! + 0.01, lat! + 0.004], [lon! + 0.02, lat!]]] },

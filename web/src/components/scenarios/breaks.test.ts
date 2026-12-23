@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { middleOf, radiusOf, seasonOf, spread, viewOf } from './breaks';
+import { middleOf, radiusOf, seasonOf, spread, viewOf, worstOf } from './breaks';
 
 const DECEMBER = new Date('2026-12-23T12:00:00Z');
 
@@ -9,6 +9,14 @@ test('the page opens on the reading of the season, by the clock in Slovenia', ()
   expect(seasonOf(new Date('2027-03-31T12:00:00Z'))).toBe('winter');
   expect(seasonOf(new Date('2027-03-31T22:30:00Z'))).toBe('summer'); // the first of April there
   expect(seasonOf(new Date('2027-10-31T23:30:00Z'))).toBe('winter');
+});
+
+test('nobody is not fewer than ten, and neither hides those who are affected', () => {
+  expect(worstOf({ none: 410, longer: 0 })).toBe('none');
+  expect(worstOf({ none: 0, longer: 610 })).toBe('longer');
+  expect(worstOf({ none: null, longer: 610 })).toBe('longer');
+  expect(worstOf({ none: null, longer: 0 })).toBe('few');
+  expect(worstOf({ none: 0, longer: 0 })).toBe('nobody');
 });
 
 test('an address says the view, and a wrong one is not followed', () => {
@@ -27,6 +35,12 @@ test('no mark lies on another, not even from the same place', () => {
   expect(spread(spots)).toEqual(out);
   const far = [{ x: 0, y: 0, r: 11 }, { x: 90, y: 0, r: 11 }];
   expect(spread(far)).toEqual(far);
+  // six on one point at the edge: all stay inside, and apart
+  const inside = spread(Array.from({ length: 6 }, () => ({ x: 2, y: 60, r: 14 })), { left: 0, top: 0, right: 300, bottom: 200 });
+  for (const [i, a] of inside.entries()) {
+    expect(a.x).toBeGreaterThanOrEqual(a.r - 0.01);
+    for (const b of inside.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(a.r + b.r);
+  }
 });
 
 test('a mark stands on the road, and grows with the residents', () => {

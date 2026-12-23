@@ -1856,6 +1856,7 @@
       "none": "{{when}} {{n}} without a way",
       "longer": "{{when}} {{n}} with a longer way",
       "few": "{{when}} fewer than 10",
+      "nobody": "{{when}} nobody",
       "closed": "{{when}} closed already"
     },
     "maybe": {
@@ -1871,10 +1872,12 @@
     "further": "residents with a way at least {{min}} minutes longer.",
     "half": "For half of them it is {{minutes}} minutes longer or more.",
     "few": "Fewer than 10 residents are affected.",
+    "nobody": "Nobody is affected by this break then.",
     "underTen": "fewer than 10",
     "closedAlready": "This road is closed already at that time.",
     "why": "Difference in winter",
     "because": "Because of the winter closure: {{roads}}",
+    "noneAlone": "No single winter closure explains it.",
     "firm": "How firm the number is",
     "atLeast": "at least {{min}} min: {{n}}",
     "shakyWhy": "Speeds only 10 % higher would reduce the number by more than half.",

@@ -95,7 +95,10 @@ export default function BreakMap({ base, places, chosen, near, nameOf, onPick, l
       marks.push({ at: L.latLng(at), r, line, marker: L.marker(at, { icon, keyboard: false, interactive: false }).addTo(group) });
     }
     const arrange = () => {
-      const spots = spread(marks.map(({ at, r }) => ({ ...m.latLngToLayerPoint(at), r })) as { x: number; y: number; r: number }[]);
+      // inside the country's frame: a mark pushed over the edge of the map could not be read
+      const [nw, se] = [m.latLngToLayerPoint(SI.getNorthWest()), m.latLngToLayerPoint(SI.getSouthEast())];
+      const frame = { left: nw.x, top: nw.y, right: se.x, bottom: se.y };
+      const spots = spread(marks.map(({ at, r }) => ({ ...m.latLngToLayerPoint(at), r })) as { x: number; y: number; r: number }[], frame);
       marks.forEach(({ at, marker, line }, i) => {
         const to = m.layerPointToLatLng([spots[i]!.x, spots[i]!.y]);
         marker.setLatLng(to);

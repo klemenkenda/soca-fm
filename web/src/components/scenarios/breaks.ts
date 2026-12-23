@@ -39,6 +39,13 @@ export function viewOf(params: URLSearchParams, now: Date): View {
 /** Whether a break does the same in both readings, as far as the list tells it. */
 export const same = (a: Effect, b: Effect) => a.none === b.none && a.longer === b.longer;
 
+/** The worst that a break does, in a word: null in the answer is fewer than ten residents, 0 is nobody. */
+export function worstOf({ none, longer }: Pick<Effect, 'none' | 'longer'>): 'none' | 'longer' | 'few' | 'nobody' {
+  if (none) return 'none';
+  if (longer) return 'longer';
+  return none === null || longer === null ? 'few' : 'nobody';
+}
+
 /** The middle of a closed place, where its mark stands: of its longest line. */
 export function middleOf(geometry: RoadBreak['geometry']): [lat: number, lon: number] | null {
   const g = geometry as { type?: string; coordinates?: unknown } | null | undefined;
@@ -54,11 +61,23 @@ export interface Spot {
   r: number;
 }
 
-/** Moves circles apart until none lies on another; the same every time for the same places. */
-export function spread(spots: Spot[], gap = 3): Spot[] {
+export interface Frame {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Moves circles apart until none lies on another, all of them inside the frame; the same every time for the same places. */
+export function spread(spots: Spot[], frame?: Frame, gap = 3): Spot[] {
   const out = spots.map((s) => ({ ...s }));
   for (let round = 0; round < 200; round++) {
     let moved = false;
+    if (frame)
+      for (const s of out) {
+        s.x = Math.min(Math.max(s.x, frame.left + s.r), frame.right - s.r);
+        s.y = Math.min(Math.max(s.y, frame.top + s.r), frame.bottom - s.r);
+      }
     for (let i = 0; i < out.length; i++)
       for (let j = i + 1; j < out.length; j++) {
         const a = out[i]!;

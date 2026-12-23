@@ -8,7 +8,7 @@ import { ApiError } from '../api/client';
 import { useMapBase } from '../api/queries';
 import { useRoadBreaks, type RoadBreak, type RoadBreaks } from '../api/scenarios';
 import { Attribution } from '../components/Attribution';
-import { FACILITIES, LISTS, READINGS, same, viewOf, type Effect, type Reading, type View } from '../components/scenarios/breaks';
+import { FACILITIES, LISTS, READINGS, same, viewOf, worstOf, type Effect, type Reading, type View } from '../components/scenarios/breaks';
 import own from '../components/scenarios/breaks.module.css';
 import shared from '../components/scenarios/scenarios.module.css';
 import { Answer, Loading } from '../components/states';
@@ -47,9 +47,9 @@ function useOther(reading: Reading) {
     const when = t(`roadBreaks.in.${other}`);
     if (!there) return t('roadBreaks.other.closed', { when });
     if (same(there, place.here)) return t('roadBreaks.other.same', { when });
-    if (there.none != null) return t('roadBreaks.other.none', { when, n: formatNumber(there.none, i18n.language, 0) });
-    if (there.longer != null) return t('roadBreaks.other.longer', { when, n: formatNumber(there.longer, i18n.language, 0) });
-    return t('roadBreaks.other.few', { when });
+    const worst = worstOf(there);
+    const n = formatNumber((worst === 'none' ? there.none : there.longer) ?? 0, i18n.language, 0);
+    return t(`roadBreaks.other.${worst}`, { when, n });
   };
 }
 
@@ -96,15 +96,16 @@ function Told({ effect, min }: { effect: Effect | undefined; min: number }) {
   const { t, i18n } = useTranslation();
   if (!effect) return <p>{t('roadBreaks.closedAlready')}</p>;
   const n = (value: number) => formatNumber(value, i18n.language, 0);
-  if (effect.none == null && effect.longer == null) return <p>{t('roadBreaks.few')}</p>;
+  const worst = worstOf(effect);
+  if (worst === 'few' || worst === 'nobody') return <p>{t(`roadBreaks.${worst}`)}</p>;
   return (
     <>
-      {effect.none != null && (
+      {!!effect.none && (
         <p>
           <strong>{n(effect.none)}</strong> {t('roadBreaks.without')}
         </p>
       )}
-      {effect.longer != null && (
+      {!!effect.longer && (
         <p>
           <strong>{n(effect.longer)}</strong> {t('roadBreaks.further', { min })}
           {effect.minutes != null && ` ${t('roadBreaks.half', { minutes: n(effect.minutes) })}`}
@@ -118,6 +119,8 @@ function Chosen({ data, view, place }: { data: RoadBreaks; view: View; place: Ro
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const n = (value: number | null | undefined) => (value == null ? t('roadBreaks.underTen') : formatNumber(value, lang, 0));
+  const there = place.other[view.reading === 'winter' ? 'summer' : 'winter'];
+  const differs = there !== undefined && !same(there, place.here);
   const roads = new Map(data.winter_roads.map((r) => [r.section, r.name]));
   const at = Object.entries<number | null | undefined>({ ...place.here.at, [data.limit_min]: place.here.longer }).sort(([a], [b]) => Number(a) - Number(b));
   return (
@@ -136,10 +139,10 @@ function Chosen({ data, view, place }: { data: RoadBreaks; view: View; place: Ro
         ))}
       </div>
       <dl className={css.facts}>
-        {place.because.length > 0 && (
+        {(place.because.length > 0 || differs) && (
           <>
             <dt>{t('roadBreaks.why')}</dt>
-            <dd>{t('roadBreaks.because', { roads: place.because.map((s) => roads.get(s) ?? s).join(', ') })}</dd>
+            <dd>{place.because.length > 0 ? t('roadBreaks.because', { roads: place.because.map((s) => roads.get(s) ?? s).join(', ') }) : t('roadBreaks.noneAlone')}</dd>
           </>
         )}
         {view.list === 'longer' && (

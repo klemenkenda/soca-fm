@@ -1735,10 +1735,23 @@ for (const colorScheme of ['light', 'dark'] as const)
     const chosen = page.getByRole('region', { name: /^1 · / });
     await expect(chosen).toContainText('Because of the winter closure: Visoki Izmislek–Sedlo');
     await expect(chosen).toContainText('For half of them it is 86 minutes longer');
+    await expect(chosen).not.toContainText(/(^|\D)0 residents/);
+    await expect(list.getByRole('button', { name: /^1 Zgornji/ })).toContainText('in summer 610');
+    await expect(list.getByRole('button', { name: /^4 Zgornji/ })).toContainText('in summer nobody');
+    await expect(list.getByRole('button', { name: /^5 Zgornji/ })).toContainText('in summer fewer than 10');
+    await map.getByRole('button', { name: /^4, / }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('region', { name: /^4 · / })).toContainText('No single winter closure explains it.');
     await map.getByRole('button', { name: /^3, / }).focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('region', { name: /^3 · / })).toContainText('closed already');
-    // no mark lies on another
+    // no mark lies on another, and none over the edge of the map
+    const edge = (await map.boundingBox())!;
+    for (const mark of await map.getByRole('button', { name: /residents$/ }).all()) {
+      const b = (await mark.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(edge.x);
+      expect(b.x + b.width).toBeLessThanOrEqual(edge.x + edge.width);
+    }
     const boxes = await map.getByRole('button', { name: /residents$/ }).evaluateAll((all) => all.map((el) => el.getBoundingClientRect()).map((b) => [b.x + b.width / 2, b.y + b.height / 2, b.width / 2]));
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!)).toBeGreaterThan(a[2]! + b[2]! - 1);
     await page.getByRole('button', { name: 'Longer way', exact: true }).click();
