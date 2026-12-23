@@ -316,7 +316,7 @@ test('a forecast is drawn only after the last measured value, and goes on from i
 test.each([
   [{ behind: 0, readings: null }, null, /band|chart above/, /starts from/],
   [{ behind: 1, readings: null }, null, /starts from the daily mean of 21 Dec 2026/, /first hours/],
-  [{ behind: 0, readings: 6 }, null, /starts from the first hours of 21 Dec 2026 \(measurements: 6\)/, /daily mean/],
+  [{ behind: 0, readings: 6 }, null, /starts from the first hours of 21 Dec 2026.*\(measurements: 6\)/, /daily mean/],
   [null, { known: 5, needed: 25 }, /^No forecast, since there are too few measurements: 5 whole days/, /issued 23/],
   [null, { known: null, needed: null }, /^No forecast, last measurement: 21 Dec 2026/, /too few/],
 ])('a daily forecast says from which day it starts, or why there is none (%j, %j)', async (start, out, there, absent) => {

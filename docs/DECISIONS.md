@@ -1918,20 +1918,7 @@ wells with an hourly page that were in the archive the models learned from (at m
   first, that the wells which report once a day, at 06 UTC, are in by then, was wrong. ARSO publishes their day only
   around the next midnight: the page of the 23rd at 07 UTC ends on the 22nd at 05 or 06 UTC, as it does at night. The
   hour is kept, since it does no harm (the live feeds waited 15 seconds at most).
-- **A forecast may start from the first hours of yesterday** (`first_readings: 5`, 23 December). Until then a well without
-  the rest of the day was forecast as if its level had stood still since the day before. Tried on 3 to 22
-  December (20 issue days, 101 wells, 55 of them late), later hours hidden where the late wells' pages end, rain as known then, by a criterion written beforehand:
-
-  | Mean error in cm, days ahead | 0 | 1 | 2 | 3 | 4 | 5 | 6 | all |
-  |---|---|---|---|---|---|---|---|---|
-  | held from the day before | 5.1 | 6.2 | 7.7 | 9.2 | 10.5 | 12.8 | 15.6 | 9.1 |
-  | from the first hours | 3.3 | 4.5 | 5.9 | 7.2 | 8.5 | 10.8 | 13.5 | 7.2 |
-  | if the whole day were known | 2.3 | 3.7 | 5.1 | 6.2 | 7.5 | 9.7 | 12.5 | 6.4 |
-
-  21 % less error (90 % range 15 to 26 %), less at 88 % of the wells, clearly more at one (85040); 22 % less on the tenth of cases
-  with the fastest change, before the forecast as after it; 18 % with the 25 days of record that a live forecast has. Three weeks of one December.
-  Such a day is marked in the run (`part_of_step`), counts as no whole day and is in no fit and no score. The page of the series says from which
-  day a forecast starts when that day is old or not whole, and why a series was left out.
+- **A forecast may start from the first hours of yesterday** since 23 December: D-180.
 - **The height of the ground** (the pages give the depth, the models learned heights above the sea) is known to the centimetre for 65 wells, from the readings of summer 2020 (D-026). At the other 42 wells with a page the level counts as average for the well.
   Tried on 70 days of 2024 and 2025 with the height taken away: 2.4, 6.3, 9.9 and 14.9 cm instead of 2.1, 5.4, 8.7 and 13.6.
 - The time stamp of a value is the end of its day, as for every group.
@@ -2810,3 +2797,64 @@ With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net
 - **What an amount buys** is the amount divided by the median per m²; for houses it says only whether at least half of those sold cost no more.
 - **The page says how it was counted and checked**: about two thirds of all recorded sales of flats, and how far our averages are from those of GURS (D-159).
 - **From 2013 to 2015** the history has a band that says that GURS changed the reporting. The page also says that prices are not corrected for inflation.
+
+## D-179: Day-ahead prices of the neighbours from Energy-Charts, only where its licence is open (2026-12-23)
+
+**Context.** The page on renewables compares Slovenia's price with its neighbours'. ENTSO-E's prices of them are restricted with us. Energy-Charts states the licence per bidding zone, in the description of `/price` (version 2.0 of its documentation, read as the Internet Archive's copy of 22 October 2026, since the API did not answer on 23 December):
+
+> The data for the following bidding zones is licensed as CC BY 4.0 from Bundesnetzagentur | SMARD.de and is published without changes
+
+for AT, BE, CH, CZ, DE-LU, DE-AT-LU, DK1, DK2, FR, HU, IT-North, NL, NO2, PL, SE4 and SI; and
+
+> The data for the other bidding zones is for private and internal use only. The utilization of any data whether in its raw or derived form, for external or commercial purposes is expressly prohibited.
+
+**Decision.**
+
+- **AT, HU and IT-North, from 1 September 2025**, public like SI. That is all the page needs.
+- **HR never from this source, in no form**, not in a mean or a difference either: it is not in the list.
+- **Every answer is checked**: it carries its licence (`license_info`), and a price whose answer does not say CC BY 4.0 is not stored, Slovenia's too. So the words of the day decide, and nobody has to read them before the first load.
+- **The credit for prices names "Bundesnetzagentur | SMARD.de"** beside Energy-Charts.
+- **Each zone has a series and a place of its own**: AT and HU the country, IT-North the bidding zone `IT_NORD`, which is not all of Italy. ENTSO-E's series of the same zones stay apart and restricted; nothing sums or mixes the two.
+- **Once a day, at most two requests a minute per endpoint**, which is what the documentation allows. No answer, a 403 or a 429 that does not end stops the run, and the API is not asked again for 20 hours. We do not go around a refusal by another address.
+
+**Consequences.** Slovenia's series of this source are fetched daily, up to yesterday; until now nobody did, and they had ended on 20 December. The load of 18 December had gone over the limit (423 files in 72 minutes). Whether that has to do with the silence of 23 December is not known.
+
+## D-180: A groundwater forecast starts from the first hours of yesterday when no more is out (2026-12-23)
+
+ARSO publishes the day of half of the wells only around the next midnight: at 08:20 UTC, when the forecast is made, their page ends yesterday at 05 or 06 UTC. A daily mean needs 18 readings, so 60 of 108 wells were forecast without yesterday, and the code then took their level as unchanged since the day before. Asking ARSO at another hour does not help (D-121, corrected).
+
+**The test**, by a criterion written down before it was run. 3 to 22 December 2026, 20 issue days, 101 wells, 55 of them late; the later hours hidden where the wells' own pages end; rain and ECMWF as known at 08:20; scored against whole daily means. The set-up gives the stored forecast of 23 December exactly.
+
+| Mean error in cm, days ahead | 0 | 1 | 2 | 3 | 4 | 5 | 6 | all |
+|---|---|---|---|---|---|---|---|---|
+| as it was: held from the day before | 5.1 | 6.2 | 7.7 | 9.2 | 10.5 | 12.8 | 15.6 | 9.1 |
+| **from the first hours** | 3.3 | 4.5 | 5.9 | 7.2 | 8.5 | 10.8 | 13.5 | 7.2 |
+| if all of yesterday were known | 2.3 | 3.7 | 5.1 | 6.2 | 7.5 | 9.7 | 12.5 | 6.4 |
+
+| Asked for beforehand | Found |
+|---|---|
+| at least 5 % less error, every well counting the same, the 90 % range (by weeks) above 0 | 21 % less, 15 to 26 % |
+| not more error on any day | 14 to 36 % less |
+| less at two thirds of the wells, clearly more at 5 % at most | less at 88 %; clearly more at one, 85040 (7.4 cm, before 5.6) |
+| not more on the tenth of cases with the fastest change, before the forecast or after it | 22 % less on both |
+| the same for the late wells alone | 24 % less, at 89 % of them |
+
+With the 25 days of record that a live forecast has it is 18 %. Three weeks of one December: the range rests on three blocks.
+
+**Decision.** `first_readings: 5` for the group `groundwater`.
+
+- **Five readings at least**, since that is what the late wells have (17 have five, 43 six), so nothing needs fewer. The number matters little: one reading would already give 18 % less error, two 19 %, five 21 %, twelve 26 %. But one or two readings are what a sensor sends that has just come back or fails, and one wrong value would then move the whole forecast. With one to four readings all stays as it was: the forecast starts from the day before, and the page says so.
+- **Marked, and never a whole day.** The run keeps from how many readings it started (`part_of_step`). The day does not count towards the 25 whole days a forecast needs. Scores and fits read the measurements themselves and still ask for 18 readings. Every run reads the days anew, so the next one has the whole day if it is out by then; a stored forecast is not changed.
+- **The page says it**: from which day a daily forecast starts, when that is not the whole of yesterday; and for a series that the newest run left out, why, with its last measurement. No date is given from which there will be a forecast, since it depends on the well going on reporting.
+
+**The band is too narrow, and is left alone for now.** Share of measured values within the 80 % band:
+
+| | all wells | late wells |
+|---|---|---|
+| as it was | 61 % | 55 % |
+| **from the first hours** | 72 % | 68 % |
+| if all of yesterday were known | 82 % | 79 % |
+
+It was set for a start from a whole day, and holds there. A factor for the wells that start from a part of a day (1.2 to 1.5, from the first two weeks) brought the late wells from 60 to 72 % in the third week, so it helps and is not enough. A factor today holds for a model and not for some of its series. Open.
+
+**To be looked at again in February 2027**, with a longer record, with the trial of D-173: the gain, the band, and 85040.

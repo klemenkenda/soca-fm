@@ -251,7 +251,7 @@ groups:
     wells: true
     means: true          # the pages give a reading an hour; a day needs 18 of them
     # half of the wells have only the first five or six hours of yesterday by then: the forecast starts from
-    # their mean (a fifth less error than from the day before, D-121); it is marked and counts as no whole day
+    # their mean (a fifth less error than from the day before, D-180); it is marked and counts as no whole day
     first_readings: 5
     select:
       - source: arso_hydro

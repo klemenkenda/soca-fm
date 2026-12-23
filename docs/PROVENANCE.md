@@ -279,14 +279,14 @@ ELES Podatki Slovenija: 15-min offtake per distribution company and production b
 
 ### energy_charts
 
-Slovenian electricity load, generation per type, day-ahead price, cross-border flows (energy-charts.info)
+Slovenian electricity load, generation per type, cross-border flows, day-ahead price also of AT, HU and IT-North (energy-charts.info)
 
 - **Publisher:** Fraunhofer Institute for Solar Energy Systems ISE (Energy-Charts)
 - **Landing page:** https://www.energy-charts.info/
 - **Documentation:** https://api.energy-charts.info/
 - **Endpoints used by the downloader:** `https://api.energy-charts.info`
 - **Licence:** CC BY 4.0 unless stated otherwise for a series (https://api.energy-charts.info/)
-- **Attribution:** Energy-Charts.info, Fraunhofer ISE (CC BY 4.0)
+- **Attribution:** Energy-Charts.info, Fraunhofer ISE (CC BY 4.0); prices: Bundesnetzagentur | SMARD.de (CC BY 4.0)
 - **Retrieved:** 2026-12-18 01:23 → 2026-12-18 02:35 UTC, 424 files (reconstructed; records: backfill 423, metadata 1)
 - **Links and licence checked:** 2026-12-19
 
