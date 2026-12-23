@@ -2384,6 +2384,8 @@
     "part": {
       "loader": "Nalaganje novih datotek",
       "loader_reconcile": "Dnevno preverjanje datotek",
+      "stale_means": "Povprečja vrednosti, ki so prišle pozneje",
+      "late_values": "Noben star mesec ne čaka predolgo",
       "lag": "Dohaja nove datoteke",
       "obs_1h": "Urna povprečja",
       "obs_1d": "Dnevna povprečja",
