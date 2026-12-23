@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Large supply areas of drinking water are no longer placed by their name alone (correction to D-197)
+
+- The number of users was read from the wrong place, so the rule for areas of 2,000 users and more never applied and the box showed no number. 11 areas had a place they should not have (Lesce, Fram, Pijava Gorica, Šmarje Sap, Kostanjevica, Smlednik, Krmelj, Kamniška Bistrica - Godič, Kropa - Kamna Gorica, Osek - Vitovlje, Trebija - Todraž). The import now stops when no area has a number of users.
+- To deploy: pull, once `python -m soca_fm.infra water-places`, then `jobs restart api`. Expected of the 793 areas shown: 454 with a place, 339 without. No migration.
+
 ## 2026-12-23: Samples of drinking water on the map of objects, D-197 (code)
 
 - A layer for people with access to them, off at first; `/objects?layer=water` opens the map with it. Marks are approximate and show whether a source gives the place or only the name of the area; a box has the last value of each substance and on how many days since 2024 it was above the limit.
