@@ -882,6 +882,7 @@
     },
     "numbered": "several areas at one place",
     "tested": "How reliable a position by name is: of 30 drawn at random, 19 could be checked and 18 were right. The other 11 could not be decided.",
+    "read": "read {{day}}",
     "without": "Areas without a position",
     "placed": "Areas on the map",
     "search": "Find an area or a municipality",
@@ -2353,6 +2354,8 @@
     "part": {
       "loader": "Loading new files",
       "loader_reconcile": "Daily check of the files",
+      "stale_means": "Averages of values that came late",
+      "late_values": "No old month waits too long",
       "lag": "Keeps up with new files",
       "obs_1h": "Hourly averages",
       "obs_1d": "Daily averages",

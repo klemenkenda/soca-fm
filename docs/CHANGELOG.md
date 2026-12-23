@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Samples of drinking water on the map of objects, D-197 (code)
+
+- A layer for people with access to them, off at first; `/objects?layer=water` opens the map with it. Marks are approximate and show whether a source gives the place or only the name of the area; a box has the last value of each substance and on how many days since 2024 it was above the limit.
+- The map of measurements and the page of the source lead to it.
+- To deploy: after the API's part (below), `python scripts/web_deploy.py`.
+
 ## 2026-12-23: The tab of the browser carries the name of the page (code)
 
 - It said "SOCA-DT" on every page. Now for instance "Burja v Podnanosu · SOCA-DT", also for places, series, sources, models and scenarios, in the language of the reader.
@@ -15,6 +21,16 @@ Times are local (CET) unless marked UTC.
 - The units of bacteria and turbidity are shown (CFU/100 mL, NTU); before, one was cut to "/(100.mL)" and the other missing.
 - Both sources have a short name and a note on how to read them; for drinking water that a sample is of the past and does not say whether the water is safe today (D-186).
 - To deploy: pull, `python scripts/web_deploy.py`, `jobs restart registry`. The names change with its next run over the source. No migration, no restart of the API.
+
+## 2026-12-23: Approximate places for the supply areas of drinking water, D-197 (code)
+
+- New table `water_place` and the answer `/map/water-areas`, for those with the grant for `drinking_water`. The layer on the map is a change of its own.
+- To deploy: pull, `alembic upgrade head` (revision 0027), then once `python -m soca_fm.infra water-places` (about a second, asks nobody anything), then `jobs restart api`. The samples of drinking water and the settlements must be in the database first. Expected on the data of 23 December: source 71, middle 8, municipality 90, name 376, none 427, over all 972 areas.
+
+## 2026-12-23: Means of values that came late are made at night, D-192 (code)
+
+- New nightly job `stale_means` (01:30): hourly and daily means of old months whose raw values arrived later than the views look back. Newest first, at most 75 minutes and 25 million means a night; it stops when the API gets slow.
+- To deploy: pull, then restart the supervisor, as fixed hours are new to it. The job waits for 01:30. `python -m soca_fm.store.stale --list` shows what is stale and changes nothing. `jobs restart api` and the web build, for the name of the job on the page of the system. No migration.
 
 ## 2026-12-23: The electricity load of Austria, Hungary, Croatia and northern Italy, D-193 (code)
 

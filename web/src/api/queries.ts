@@ -11,7 +11,6 @@ import {
 } from '@tanstack/react-query';
 
 import { api, ApiError, unwrap, type Schemas } from './client';
-import type { WaterAreas } from '../components/map/waterAreas';
 import { retry, retryDelay } from './refused';
 import type { paths } from './schema';
 
@@ -386,7 +385,7 @@ export function useMapGrid(on: boolean) {
 export function useWaterAreas(on: boolean) {
   return useQuery({
     queryKey: ['map-water-areas'],
-    queryFn: () => unwrap(api.GET('/api/v1/map/water-areas' as never)) as unknown as Promise<WaterAreas>, // TODO types of the API
+    queryFn: () => unwrap(api.GET('/api/v1/map/water-areas')),
     enabled: on,
     staleTime: Infinity,
   });

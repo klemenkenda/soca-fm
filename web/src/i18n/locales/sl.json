@@ -910,6 +910,7 @@
     },
     "numbered": "več območij na istem mestu",
     "tested": "Kako zanesljiva je lega po imenu: od 30 naključno izbranih smo jih lahko preverili 19, pravih je bilo 18. Pri 11 ni bilo mogoče ugotoviti.",
+    "read": "prebrano {{day}}",
     "without": "Območja brez lege",
     "placed": "Območja na zemljevidu",
     "search": "Poiščite območje ali občino",
@@ -2449,6 +2450,8 @@
     "part": {
       "loader": "Nalaganje novih datotek",
       "loader_reconcile": "Dnevno preverjanje datotek",
+      "stale_means": "Povprečja vrednosti, ki so prišle pozneje",
+      "late_values": "Noben star mesec ne čaka predolgo",
       "lag": "Dohaja nove datoteke",
       "obs_1h": "Urna povprečja",
       "obs_1d": "Dnevna povprečja",

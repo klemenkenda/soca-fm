@@ -99,7 +99,7 @@ function Area({ area, since }: { area: WaterArea; since: number }) {
   const lang = i18n.language;
   const quantities = useQuantities(lang);
   const nameOf = (code: string) => quantities.data?.get(code)?.name ?? plainCode(code);
-  const valueOf = (last: NonNullable<WaterCount['last']>) => {
+  const valueOf = (last: WaterCount['last']) => {
     const value = `${formatNumber(last.value, lang, 3)} ${formatUnit(last.unit)}`.trim();
     return last.flag === 'below_detection' || last.flag === 'not_exact' ? t(`waterAreas.flag.${last.flag}`, { value }) : value;
   };
@@ -134,7 +134,7 @@ function Area({ area, since }: { area: WaterArea; since: number }) {
                 <a href={url} target="_blank" rel="noreferrer">
                   {t('waterAreas.source')}
                 </a>
-                {area.source_day && ` (${formatDay(area.source_day, lang)})`}
+                {area.source_day && ` (${t('waterAreas.read', { day: formatDay(area.source_day, lang) })})`}
               </>
             )}
           </dd>
@@ -156,12 +156,8 @@ function Area({ area, since }: { area: WaterArea; since: number }) {
                 <tr key={c.quantity}>
                   <th scope="row">{nameOf(c.quantity)}</th>
                   <td>
-                    {c.last && (
-                      <>
-                        {valueOf(c.last)}
-                        <small>{formatDay(c.last.day, lang)}</small>
-                      </>
-                    )}
+                    {valueOf(c.last)}
+                    <small>{formatDay(c.last.day, lang)}</small>
                   </td>
                   <td data-above={(c.above ?? 0) > 0 || undefined}>
                     {c.above == null
@@ -175,7 +171,7 @@ function Area({ area, since }: { area: WaterArea; since: number }) {
             </tbody>
           </table>
           <p className={css.hint}>{t('waterAreas.countsNote')}</p>
-          {area.counts.some((c) => c.last?.flag === 'below_detection') && <p className={css.hint}>{t('waterAreas.detectionNote')}</p>}
+          {area.counts.some((c) => c.last.flag === 'below_detection') && <p className={css.hint}>{t('waterAreas.detectionNote')}</p>}
         </>
       )}
     </>

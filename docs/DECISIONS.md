@@ -3089,3 +3089,40 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **Restricted**, like the rest of the source.
 
 **Consequences.** Each operator reports its load in its own way (losses, own use, small solar plants). Changes within a country can be compared, levels between countries cannot. No request had been made when this was written: whether all four zones have all the years shows at the first run.
+
+## D-192: The means of values that come late are made at night (2026-12-23)
+
+**Context.** The views `obs_1h` and `obs_1d` refresh themselves for the last 3 and 30 days (migration 0008). A value of an older day that is loaded later is stored, but is in no mean, and nothing said so. All of 2023 of some 240 series of `arso_meteo` was missing from every chart by hour or day, as were `eea_aq` from 1996 to 2007, `sos112` from 2005 to 2007, `calendar` before 2008, four computed series of `arso_hydro` and some weeks of `erviss`. The archives still arrive, so it would have come back.
+
+**Decision.** A job `stale_means` (`store/stale.py`), every night at 01:30:
+
+- **What is stale is read from TimescaleDB's own list** of stretches written to since the last refresh. It names no series, so a refresh makes the means of all series of a month again. Months without raw values stay in that list for ever and are left out.
+- **The days the views refresh by themselves are left to them.**
+- **The newest month first, at most 75 minutes and 25 million means a night.** A month made again in the last 7 nights waits behind the others, save this month and the one before: the archive of ARSO writes to the same hundred months every day, and the oldest would never get their turn. On 23 December 1,745 months of a view were stale, nearly all since 1954. They are done over some nights.
+- **It gives way.** After three answers of the API in a row slower than 1 s the running refresh is cancelled and the night is over; the month stays in the list. It does not work beside the backup and the loader's nightly check.
+- **Thinned values keep their means.** If a source has lost more than a fifth of the values that its means were made of (and over 1,000), the month is left as it is. Nothing thins raw values today.
+- **A warning on Operations means that nothing gets done:** work is left and no month was finished for a week. Work that is left for the next nights is none, nor are months left as they are on purpose.
+- **The list is internal to TimescaleDB** (tried with 2.32.3). When an update moves it, the job ends cleanly, does nothing and warns at once.
+- **A job of the scheduler can have a fixed hour** (`Service.at`: "01:30", "Thu 03:10", "3 13:00"). A new one waits for it, where others start at once.
+
+**What it writes.** A mean takes about 160 bytes with its indexes, so a night writes 4 GB at most into the tables of the views, and about as much into the write-ahead log, which is not archived. Old rows are cleaned up by the database and their space is used again. The backup is a dump of the contents: rewritten means do not make it larger, only those that were missing do.
+
+## D-197: Supply areas of drinking water get an approximate place, and it says how it was found (2026-12-23)
+
+**Context.** The owner asked where the samples of drinking water are on the map, and wants approximate places where there are no outlines. By D-186 the areas have none. No open outlines were found: the ministry has a layer of areas of public waterworks within IJSVO (125 municipalities sent one, 81 in proper form, by the operational programme for 2022 to 2027), without a public download, and those are not the supply areas of the monitoring. Our copy of the cadastre of public infrastructure holds no water supply.
+
+**Decision.** `python -m soca_fm.infra water-places` writes the table `water_place`; `/map/water-areas` answers with it.
+
+- **The point is that of the settlement or municipality served**, never of a tap, an address, a spring, a well field or a plant. It is not put into `entity.geom`, which maps draw as the true position. Three decimals are given.
+- **By hand first** (`infra/water_places.csv`, by the number of the area, with the source and the day): the 100 largest areas, which have 82 % of the users, and 30 drawn at random. Where the source does not show it clearly, the area has no place, also when its name is that of a settlement.
+- **The others by their name**, only where it is the name of a single settlement, or of several that lie together in one municipality only. Not for names of a source, a plant or a system, and not for areas of 2,000 users or more that are not named after the seat of the municipality. These are marked as not checked.
+- **What stays without a place is listed**, not hidden and not guessed.
+- **Counts of days, never a percentage**, and the newest value with its day: the median area has 5 days with a sample for E. coli since 2024. One value a day is kept, the highest, so days are counted and not samples. For bacteria the store does not keep whether a value that is not exact was "<4" or ">100"; the answer says `not_exact`.
+- **Restricted**, for those with the grant for `drinking_water`; everybody else gets 401 or 403, not an empty list.
+- **The page must say** that the place is approximate, and that a sample is of the past and does not tell whether the water is safe today.
+
+**How well the names hold.** Of the 343 areas with the name of a single settlement 30 were drawn at random and looked up without knowing the match. For 19 the settlement could be decided: 18 were right, and for one a neighbouring village has more connections. 11 could not be decided. The municipality was right in all 23 that showed it. With so few the true share of errors may be anything up to about 1 in 4. Names that fit only in part were wrong in 3 of 7 and are not used: "BREST - 1" and "KLEČE/BREST - 1" are Ljubljana's, not of the village Brest.
+
+**Numbers on 23 December 2026**, of 793 areas sampled since 2025: 71 with the main settlement shown by a source, 8 at the middle of the settlements served, 28 with the municipality by a source, 293 at a settlement by name, 54 at a municipality by name, 339 without a place.
+
+**Consequences.** Several areas share a point, all of Ljubljana's among them. New areas get a place only when the command is run again. The monitoring's tables also have columns for the region and the supplier, which we drop; kept from the next new table on, they could settle many of the names that fit in several places.

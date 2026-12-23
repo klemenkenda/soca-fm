@@ -79,7 +79,7 @@ def test_every_endpoint_asks_who_is_calling():
 # tables whose rows have a class, or hang on rows that have one
 CLASSED = (
     "source|series|series_latest|entity|entity_xref|relation|event|obs|obs_1h|obs_1d|forecast_run|forecast_value|"
-    "alert|scenario|scenario_run|scenario_result|dashboard|ingest_file"
+    "alert|scenario|scenario_run|scenario_result|dashboard|ingest_file|water_place"
 )
 READS = re.compile(rf"\b(?:FROM|JOIN)\s+(?:{CLASSED})\b")
 # function -> why it reads a classed table without asking who calls
@@ -90,6 +90,7 @@ NO_ACCESS = {
     "soca_fm.store.queries.arrivals.run_inputs": (
         "what a run was given, of a group whose series the caller sees; `uses` keeps of it only names of sources the caller sees"
     ),
+    "soca_fm.store.queries.water.source_id": "the number of one source by its name, to ask whether the caller has its grant",
     "soca_fm.store.queries.system.loader_state": "when the loader last finished a file: one time stamp, no rows",
     "soca_fm.store.queries.registry.totals": (
         "how many sources, series, values, events, places, buildings and road sections there are in all, numbers and no row or name: the first page says "

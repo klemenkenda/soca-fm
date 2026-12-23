@@ -3,39 +3,8 @@
 // source shows the place or only the name does.
 import type { Schemas } from '../../api/client';
 
-export interface WaterCount {
-  quantity: string;
-  /** days with a sample, not samples: of one day the highest value is kept */
-  days: number;
-  /** null where there is no limit in numbers, as for turbidity */
-  above: number | null;
-  last: { day: string; value: number; unit: string | null; flag: string | null } | null;
-}
-export interface WaterArea {
-  entity_id: number;
-  code: string;
-  name: string;
-  users: number | null;
-  last_sample: string;
-  counts: WaterCount[];
-  /** by which way the place was found: a code of the data, new ones may come */
-  how: string | null;
-  level: 'settlement' | 'municipality' | null;
-  by_source: boolean;
-  lat: number | null;
-  lon: number | null;
-  place: string | null;
-  municipality: string | null;
-  source_url: string | null;
-  source_day: string | null;
-}
-
-export interface WaterAreas {
-  since: number;
-  sampled_since: number;
-  items: WaterArea[];
-  attribution: Schemas['Credit'][];
-}
+export type WaterArea = Schemas['WaterArea'];
+export type WaterCount = Schemas['WaterCount'];
 
 export type Placed = WaterArea & { lat: number; lon: number };
 export interface WaterPlace {
@@ -67,7 +36,7 @@ export interface Mark {
   full: boolean;
 }
 export function markOf(areas: WaterArea[]): Mark {
-  return { square: areas.every((a) => a.level === 'municipality'), full: areas.every((a) => a.by_source) };
+  return { square: areas.every((a) => a.level === 'municipality'), full: areas.every((a) => a.by_source === true) };
 }
 
 /** The keys of the words that say how the place was found: those of its way, else those of what the mark shows. */
@@ -85,7 +54,7 @@ export function kindsOf(areas: WaterArea[]): Mark[] {
 }
 
 /** Only an address of the web is made a link. */
-export const linkOf = (url: string | null): string | null => (url && /^https?:\/\//i.test(url) ? url : null);
+export const linkOf = (url: string | null | undefined): string | null => (url && /^https?:\/\//i.test(url) ? url : null);
 
 /** Those whose name or place has all the words, whatever their accents. */
 export function sought(areas: WaterArea[], words: string): WaterArea[] {

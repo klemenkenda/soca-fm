@@ -1724,7 +1724,7 @@ test('samples of drinking water: a layer for who may see it, off at first; a mar
   // names, places and numbers are made up
   const area = (entity_id: number, name: string, how: string | null, by_source: boolean, at: [number, number] | null, more: object = {}) => ({
     entity_id, code: String(entity_id), name, users: 100 * entity_id, last_sample: '2026-04-21', how, by_source, lat: at?.[0] ?? null, lon: at?.[1] ?? null,
-    place: at ? `Kraj ${at[0]}` : null, municipality: at ? 'Občina Izmišljena' : null, source_url: by_source ? 'https://example.org/voda.pdf' : null, source_day: null, level: !at ? null : how === 'municipality' ? 'municipality' : 'settlement',
+    place: at ? `Kraj ${at[0]}` : null, municipality: at ? 'Občina Izmišljena' : null, source_url: by_source ? 'https://example.org/voda.pdf' : null, source_day: by_source ? '2026-12-23' : null, level: !at ? null : how === 'municipality' ? 'municipality' : 'settlement',
     counts: [
       { quantity: 'water_ecoli', days: 5, above: 0, last: { day: '2026-04-21', value: 0, unit: '{CFU}/(100.mL)', flag: null } },
       { quantity: 'water_lead', days: 3, above: 1, last: { day: '2025-03-02', value: 0.5, unit: 'ug/L', flag: 'below_detection' } },
@@ -1787,6 +1787,7 @@ test('samples of drinking water: a layer for who may see it, off at first; a mar
   await box.getByRole('button', { name: /Mestni - 2/ }).click();
   await expect(box).toContainText('Only the municipality is known');
   await expect(box.getByRole('link', { name: 'Source' })).toHaveAttribute('href', 'https://example.org/voda.pdf');
+  await expect(box).toContainText('Source (read 23 Dec 2026)');
   await box.getByRole('button', { name: /All areas here/ }).click();
   await expect(box.getByRole('listitem')).toHaveCount(3);
 
