@@ -21,6 +21,8 @@ for (const [lang, words] of [['en', en], ['sl', sl]] as const) i18n.addResourceB
 
 const MACHINES = ['sentinel', 'atena'] as const;
 const WHOLE = 'state';
+/** Answers to a question that asking again does not change. */
+const REFUSED: Partial<Record<number, 'nothingMayLeave' | 'notOpen'>> = { 404: 'notOpen', 409: 'nothingMayLeave' };
 /** What the assistant is asked about a problem; null: it cannot be named to it. */
 function askOf(p: OpenProblem): Asked | null {
   const machine = MACHINES.find((m) => m === p.role);
@@ -39,7 +41,7 @@ function With({ assist, items, whole }: { assist: Assist; items: OpenProblem[]; 
   const stored = Number(params.get('assessment')) || null;
   const list = useAssessments(true);
   const [open, setOpen] = useState<string | null>(null);
-  const [failed, setFailed] = useState<{ id: string; may: boolean } | null>(null);
+  const [failed, setFailed] = useState<{ id: string; why: 'notSent' | 'nothingMayLeave' | 'notOpen' } | null>(null);
   const assess = useAssess();
   const there = new Map((list.data?.items ?? []).map((a) => [idOf(a), a]));
 
@@ -47,7 +49,7 @@ function With({ assist, items, whole }: { assist: Assist; items: OpenProblem[]; 
     const id = idOf(body);
     setOpen(id);
     setFailed(null);
-    assess.mutate(body, { onError: (e) => setFailed({ id, may: !(e instanceof ApiError && e.status === 409) }) });
+    assess.mutate(body, { onError: (e) => setFailed({ id, why: (e instanceof ApiError && REFUSED[e.status]) || 'notSent' }) });
   };
   // switched off or not set up: no buttons to start with, the line below says why. At a limit they stay, closed.
   const canStart = assist.ready || assist.why === 'limit_day' || assist.why === 'limit_month';
@@ -82,7 +84,7 @@ function With({ assist, items, whole }: { assist: Assist; items: OpenProblem[]; 
     const a = there.get(id);
     return (
       <>
-        {failed?.id === id && <p className={css.failed} role="alert">{t(failed.may ? 'assist.notSent' : 'assist.nothingMayLeave')}</p>}
+        {failed?.id === id && <p className={css.failed} role="alert">{t(`assist.${failed.why}`)}</p>}
         {a && open === id && <Panel key={a.id} a={a} onAgain={assist.ready ? () => ask(body) : undefined} />}
       </>
     );

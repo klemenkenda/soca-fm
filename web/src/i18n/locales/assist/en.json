@@ -16,6 +16,7 @@
   "outdated": "The problem has changed since this assessment.",
   "over": "This problem is over.",
   "notSent": "The question could not be put. Try again.",
+  "notOpen": "The assistant cannot assess this problem. It may be over already.",
   "nothingMayLeave": "Nothing about this problem may leave the server, so the assistant cannot assess it.",
   "what": "What happened",
   "cause": "Likely cause",

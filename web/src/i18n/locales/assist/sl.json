@@ -16,6 +16,7 @@
   "outdated": "Od te ocene se je težava spremenila.",
   "over": "Ta težava je končana.",
   "notSent": "Vprašanja ni bilo mogoče oddati. Poskusite znova.",
+  "notOpen": "Pomočnik te težave ne more oceniti. Morda je že končana.",
   "nothingMayLeave": "O tej težavi ne sme zapustiti strežnika noben podatek, zato je pomočnik ne more oceniti.",
   "what": "Kaj se je zgodilo",
   "cause": "Verjeten vzrok",

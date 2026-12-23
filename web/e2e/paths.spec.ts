@@ -2485,9 +2485,17 @@ for (const colorScheme of ['light', 'dark'] as const)
 
 test('the assistant that is not set up, at its limit, or not for this reader', async ({ page }) => {
   const table = assistant(answers(OPERATOR));
+  const asked = { ...table['POST /api/v1/ops/assessments']! };
+  await serveApi(page, table);
+  await page.goto('/ops/machines');
+  for (const [status, words] of [[404, 'It may be over already.'], [409, 'Nothing about this problem may leave the server'], [500, 'Try again.']] as const) {
+    table['POST /api/v1/ops/assessments'] = { status, body: { title: 'No', status } };
+    await page.getByRole('button', { name: /^Assess: Data disk/ }).click();
+    await expect(page.getByRole('alert').filter({ hasText: words })).toBeVisible();
+  }
+  table['POST /api/v1/ops/assessments'] = asked;
   const assist = table['GET /api/v1/ops/assist']!.body as Record<string, unknown>;
   Object.assign(assist, { ready: false, why: 'no_key', replay: null, judged: { n: 0, right: 0 } });
-  await serveApi(page, table);
   await page.goto('/ops/machines');
   await expect(page.getByText('The assistant is not set up yet')).toBeVisible();
   await expect(page.getByText('none judged yet')).toBeVisible();
