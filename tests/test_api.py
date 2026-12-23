@@ -21,6 +21,7 @@ from soca_fm.api import __main__ as api_main
 from soca_fm.api import cache, deps, limits, models
 from soca_fm.api.access import Access
 from soca_fm.api.app import create_app
+from soca_fm.store.queries.latest import latest
 
 V1 = "/api/v1"
 TWIN = Path(__file__).parent / "fixtures" / "twin_small.sql"
@@ -936,6 +937,38 @@ def test_the_latest_value_of_a_quantity_at_every_entity(client):
     # a value the database cannot take is the caller's mistake, not ours (found by the fuzz run)
     assert client.get(f"{V1}/latest", params={"quantity": "a\x00b"}).status_code == 422
     assert client.get(f"{V1}/series/99999999999").status_code == 404
+
+
+def test_values_of_the_future_are_not_the_newest_and_a_forecast_gives_way_to_a_measurement(twin):
+    now = dt.datetime.now(dt.UTC).replace(minute=0, second=0, microsecond=0)
+    hour = dt.timedelta(hours=1)
+
+    def put(series, ts, value):
+        with twin.connect() as c:
+            c.execute("INSERT INTO obs (series_id, ts, value) VALUES (%s, %s, %s)", [series, ts, value])
+            c.execute(
+                "UPDATE series_latest SET ts = %s, value = %s, flag = 0 WHERE series_id = %s", [ts, value, series]
+            )
+
+    def here():
+        items = latest(conn, Access.system(), quantity)
+        return {i["entity_id"]: (i["series_id"], i["ts"], i["value"]) for i in items}
+
+    with twin.connect(autocommit=True) as conn:
+        quantity = conn.execute("SELECT quantity_id FROM quantity WHERE code = 'air_temperature'").fetchone()[0]
+        put(1, now - hour, 10.0)
+        put(1, now, 11.0)
+        put(1, now + 26 * hour, 99.0)
+        assert here()[1] == (1, now, 11.0)
+        # the same place gets a forecast that is as new and also reaches into tomorrow
+        conn.execute("UPDATE series SET kind = 'forecast', entity_id = 1, official = true WHERE series_id = 3")
+        put(3, now, 50.0)
+        put(3, now + 26 * hour, 60.0)
+        assert here()[1] == (1, now, 11.0)
+        # with nothing measured for longer than a day the forecast stands, with the value of now
+        conn.execute("DELETE FROM obs WHERE series_id = 1 AND ts > now() - interval '2 days'")
+        conn.execute("UPDATE series_latest SET ts = now() - interval '2 days', value = 9 WHERE series_id = 1")
+        assert here()[1] == (3, now, 50.0)
 
 
 def test_the_newest_value_names_the_country_abroad_and_is_the_mean_not_the_gust(client, twin):
