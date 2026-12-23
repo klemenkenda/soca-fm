@@ -409,6 +409,7 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
       },
     },
     'GET /api/v1/alerts/areas': { body: { by: 'region', items: [], attribution: [CREDIT] } },
+    'GET /api/v1/alerts/missing': { body: { count: 0, sources: [], places: [], attribution: [] } },
     'GET /api/v1/forecasts/warnings': { body: { items: [EXPECTED], next: null, attribution: [CREDIT] } },
     'GET /api/v1/forecasts/rivers/curves': {
       body: {
@@ -1166,6 +1167,42 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
 /** Requests that the real API would refuse, by page: also those that a test answers itself. */
 const refused = new WeakMap<Page, string[]>();
 export const refusedOn = (page: Page): string[] => refused.get(page) ?? [];
+
+/** Missing data as an operator gets them: one source that lost five stations of two measurements each. */
+export function silentSource() {
+  const at = '2026-12-23T02:30:00Z';
+  const common = { opened_at: '2026-12-23T08:30:00Z', level: 'warning', state: 'open' };
+  const places = [1, 2, 3, 4, 5].map((n) => ({
+    ...common,
+    entity_id: 900 + n,
+    place: `Station ${n}`,
+    lon: 14 + n / 10,
+    lat: 46,
+    kind: 'meteo',
+    source: 'arso_live',
+    cause: 'silent',
+    whole: true,
+    last_value_at: at,
+    back: 0,
+    alerts: ['air_temperature', 'discharge'].map((quantity, i) => ({
+      ...ALERT,
+      ...common,
+      alert_id: 100 * n + i,
+      class: 'data',
+      kind: 'stale',
+      rule: 'stale',
+      entity_id: 900 + n,
+      series_id: 9000 + 10 * n + i,
+      subject: `series:${9000 + 10 * n + i}`,
+      title: `Station ${n}: ${quantity}: no new values`,
+      quantity,
+      threshold: null,
+      evidence: { last_value_at: at },
+    })),
+  }));
+  const source = { ...common, source: 'arso_live', kind: 'meteo', silent: 5, stations: 104, first_at: at, last_at: at, alerts: [], places };
+  return { count: 1, sources: [source], places: [], attribution: [CREDIT] };
+}
 
 export async function serveApi(page: Page, table: Record<string, Answer>) {
   if (!refused.has(page)) {
