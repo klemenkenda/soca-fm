@@ -1,5 +1,6 @@
 // The API as the end-to-end paths see it: answers from a table, inside the browser (no database,
 // no server). A request nobody expected is answered 404 and listed, so a path that needs more says so.
+import { refusal } from '../src/test/limits';
 import { readFileSync } from 'node:fs';
 import type { Page, Request } from '@playwright/test';
 import { PbfWriter } from 'pbf';
@@ -971,13 +972,27 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   return table;
 }
 
+/** Requests that the real API would refuse, by page: also those that a test answers itself. */
+const refused = new WeakMap<Page, string[]>();
+export const refusedOn = (page: Page): string[] => refused.get(page) ?? [];
+
 export async function serveApi(page: Page, table: Record<string, Answer>) {
+  if (!refused.has(page)) {
+    const list: string[] = [];
+    refused.set(page, list);
+    page.on('request', (r) => {
+      const not = new URL(r.url()).pathname.startsWith('/api/v1/') && refusal(r.method(), r.url());
+      if (not) list.push(not);
+    });
+  }
   const made: Request[] = [];
   const unexpected: string[] = [];
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     made.push(request);
     const url = new URL(request.url());
+    const not = refusal(request.method(), request.url());
+    if (not) return route.fulfill({ status: 422, json: { title: not, status: 422 } });
     const key = `${request.method()} ${url.pathname}`;
     if (key === 'GET /api/v1/series/2/data') return route.fulfill({ json: DATA });
     if (key === 'GET /api/v1/series/latest') {

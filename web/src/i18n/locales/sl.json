@@ -1489,6 +1489,7 @@
     "station": "Postaja",
     "measured": "Izmerjeno",
     "lastDay": "Pomembni dogodki, zadnjih 24 ur",
+    "onlyNewest": "Štejejo le najnovejši dogodki ({{n}}); bilo jih je še več.",
     "allEvents": "Vsi dogodki, tudi tehnična pomoč in dela na cesti",
     "recent": "Kaj se dogaja",
     "noEvents": "V tem času ni pomembnih dogodkov.",

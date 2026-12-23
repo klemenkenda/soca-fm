@@ -249,6 +249,7 @@ export function Overview() {
                 ))}
               </ul>
             )}
+            {day.more && <p className={css.others}>{t('overview.onlyNewest', { n: formatNumber(day.items.length, lang) })}</p>}
             {dayGroups.length > BARS && (
               <p className={css.others}>
                 {dayGroups.slice(BARS).map(([g, n]) => `${nameOf(g)} ${formatNumber(n, lang)}`).join(' · ')}
