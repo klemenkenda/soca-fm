@@ -3856,6 +3856,797 @@
         "title": "ChargeYear",
         "type": "object"
       },
+      "ChatChart": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hour",
+                  "weekday",
+                  "month",
+                  "year",
+                  "each_month"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of bars: what they stand for; the first of a point is its name.",
+            "title": "Category"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "kind": {
+            "enum": [
+              "line",
+              "bars"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ChatLine"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          },
+          "type": {
+            "const": "chart",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "kind",
+          "series"
+        ],
+        "title": "ChatChart",
+        "type": "object"
+      },
+      "ChatColumn": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "description": "In the language of the page.",
+            "title": "Title",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ChatColumn",
+        "type": "object"
+      },
+      "ChatDeleted": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "description": "Questions with their answers.",
+            "title": "Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "ChatDeleted",
+        "type": "object"
+      },
+      "ChatLine": {
+        "additionalProperties": false,
+        "properties": {
+          "few_values": {
+            "description": "Bars with too few values to be ranked.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Few Values",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "points": {
+            "description": "Time (or name of a bar) and value; null is a gap.",
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "series_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Series Id"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As the registry writes it.",
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "name",
+          "points"
+        ],
+        "title": "ChatLine",
+        "type": "object"
+      },
+      "ChatLink": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "path": {
+            "description": "A page of this site.",
+            "examples": [
+              "/entities/12"
+            ],
+            "title": "Path",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "title"
+        ],
+        "title": "ChatLink",
+        "type": "object"
+      },
+      "ChatLinks": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChatLink"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "type": {
+            "const": "links",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "items"
+        ],
+        "title": "ChatLinks",
+        "type": "object"
+      },
+      "ChatMethod": {
+        "additionalProperties": false,
+        "properties": {
+          "how": {
+            "examples": [
+              "latest",
+              "summary",
+              "mean_by_month",
+              "total_by_year",
+              "correlation_hours",
+              "events"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChatOrigin"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "notes": {
+            "description": "no_cause: a correlation shows no cause.",
+            "items": {
+              "const": "no_cause",
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "type": {
+            "const": "method",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "items",
+          "how"
+        ],
+        "title": "ChatMethod",
+        "type": "object"
+      },
+      "ChatOrigin": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "licence": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence"
+          },
+          "licence_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Url"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of the expected values; null: not known.",
+            "title": "Missing"
+          },
+          "n": {
+            "description": "Values used.",
+            "title": "N",
+            "type": "integer"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its name in the catalogue.",
+            "title": "Source"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "title",
+          "n"
+        ],
+        "title": "ChatOrigin",
+        "type": "object"
+      },
+      "ChatQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The question this one goes on from; null begins anew.",
+            "title": "After"
+          },
+          "lang": {
+            "description": "Of the page.",
+            "enum": [
+              "en",
+              "sl"
+            ],
+            "title": "Lang",
+            "type": "string"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "pattern": "^/[A-Za-z0-9_/-]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Path of the page.",
+            "title": "Page"
+          },
+          "question": {
+            "description": "No personal data: a language model reads it.",
+            "maxLength": 500,
+            "minLength": 2,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "lang"
+        ],
+        "title": "ChatQuestion",
+        "type": "object"
+      },
+      "ChatReady": {
+        "additionalProperties": false,
+        "properties": {
+          "left_today": {
+            "description": "Questions this person has left today.",
+            "title": "Left Today",
+            "type": "integer"
+          },
+          "opens_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens At"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "no_key",
+                  "day",
+                  "month",
+                  "person"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why no question is taken: a limit for all (day, month), or for this person.",
+            "title": "Why"
+          }
+        },
+        "required": [
+          "ready",
+          "left_today"
+        ],
+        "title": "ChatReady",
+        "type": "object"
+      },
+      "ChatSent": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exactly what left the server for this question; null: nothing did.",
+            "title": "Text"
+          }
+        },
+        "title": "ChatSent",
+        "type": "object"
+      },
+      "ChatTable": {
+        "additionalProperties": false,
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/ChatColumn"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "more": {
+            "description": "Rows left out.",
+            "title": "More",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "type": {
+            "const": "table",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "columns",
+          "rows",
+          "more"
+        ],
+        "title": "ChatTable",
+        "type": "object"
+      },
+      "ChatTurn": {
+        "additionalProperties": false,
+        "properties": {
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "blocks": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "chart": "#/components/schemas/ChatChart",
+                  "links": "#/components/schemas/ChatLinks",
+                  "method": "#/components/schemas/ChatMethod",
+                  "table": "#/components/schemas/ChatTable"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ChatLinks"
+                },
+                {
+                  "$ref": "#/components/schemas/ChatChart"
+                },
+                {
+                  "$ref": "#/components/schemas/ChatTable"
+                },
+                {
+                  "$ref": "#/components/schemas/ChatMethod"
+                }
+              ]
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "examples": [
+              "timeout",
+              "day",
+              "bad_answer",
+              "provider",
+              "withheld"
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "lang": {
+            "enum": [
+              "en",
+              "sl"
+            ],
+            "title": "Lang",
+            "type": "string"
+          },
+          "made_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made At"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "answer",
+                  "refused",
+                  "nothing"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "working",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "enum": [
+                  "find",
+                  "read",
+                  "compute",
+                  "write"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Plain text in the language of the question.",
+            "title": "Text"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hidden",
+                  "numbers",
+                  "hazard",
+                  "only_reads",
+                  "off_topic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why our server wrote the words, or why the question was refused.",
+            "title": "Why"
+          },
+          "written_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "model",
+                  "server"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written By"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "lang",
+          "state",
+          "blocks",
+          "suggestions",
+          "asked_at"
+        ],
+        "title": "ChatTurn",
+        "type": "object"
+      },
+      "ChatTurns": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChatTurn"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ChatTurns",
+        "type": "object"
+      },
       "Citation": {
         "additionalProperties": false,
         "properties": {
@@ -25483,6 +26274,390 @@
         "summary": "What there is, by domain, quantity and source",
         "tags": [
           "catalogue"
+        ]
+      }
+    },
+    "/api/v1/chat": {
+      "get": {
+        "description": "`why` and `opens_at` say what is in the way: switched off, or a limit of the day or month.",
+        "operationId": "ready_api_v1_chat_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatReady"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Whether the helper takes a question now",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/chat/questions": {
+      "delete": {
+        "description": "Their words are gone at once, also those of a question that is being answered.",
+        "operationId": "delete_api_v1_chat_questions_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatDeleted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Delete all your questions and answers",
+        "tags": [
+          "chat"
+        ]
+      },
+      "get": {
+        "description": "All that is kept, the oldest first. Each is deleted 7 days after it was asked.",
+        "operationId": "turns_api_v1_chat_questions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTurns"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Your questions and their answers",
+        "tags": [
+          "chat"
+        ]
+      },
+      "post": {
+        "description": "The question goes to a language model at OpenRouter, with names and results of public data; values of other data\nand who asks do not. Ask again with the `id` until `state` is done or failed.",
+        "operationId": "put_api_v1_chat_questions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatQuestion"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTurn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Off, a limit is reached, or one is being answered."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Ask the helper",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/chat/questions/{turn_id}": {
+      "get": {
+        "description": "While it is worked on, `step` says what is being done.",
+        "operationId": "turn_api_v1_chat_questions__turn_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "maximum": 4611686018427387904,
+              "minimum": 1,
+              "title": "Turn Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatTurn"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One question and its answer",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/api/v1/chat/questions/{turn_id}/sent": {
+      "get": {
+        "description": "The whole text that went to the language model for this question, without its fixed rules.",
+        "operationId": "sent_api_v1_chat_questions__turn_id__sent_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "maximum": 4611686018427387904,
+              "minimum": 1,
+              "title": "Turn Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What left the server",
+        "tags": [
+          "chat"
         ]
       }
     },

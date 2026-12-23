@@ -33,7 +33,7 @@ export default function Chat({ state, onClose }: { state: ChatState; onClose: ()
     if (list && item) list.scrollTop = item.offsetTop - list.offsetTop - 16;
   }, [last?.id]);
   const put = (question: string) => {
-    if (!question.trim() || busy || !state.ready) return;
+    if (question.trim().length < 2 || busy || !state.ready) return;
     ask(question.trim(), { onSuccess: () => setText('') });
   };
   const submit = (e: FormEvent) => {
@@ -59,7 +59,7 @@ export default function Chat({ state, onClose }: { state: ChatState; onClose: ()
             <p className={css.question}><span>{t('chat.you')}</span>{turn.question}</p>
             <Reply turn={turn} />
             {turn === last && turn.state === 'done' && turn.suggestions.length > 0 && state.ready && <Suggested title={t('chat.next')} items={turn.suggestions} onPick={put} />}
-            {turn === last && turn.state === 'failed' && state.ready && <button type="button" className={page.button} onClick={() => put(turn.question)}>{t('chat.again')}</button>}
+            {turn === last && turn.state === 'failed' && turn.error !== 'withheld' && state.ready && <button type="button" className={page.button} onClick={() => put(turn.question)}>{t('chat.again')}</button>}
           </li>
         ))}
       </ol>
@@ -96,7 +96,7 @@ function Reply({ turn }: { turn: Turn }) {
         <small>{t('chat.takes')}</small>
       </div>
     );
-  if (turn.state === 'failed') return <p className={css.failed}>{t(turn.error === 'timeout' ? 'chat.error.timeout' : turn.error === 'day' || turn.error === 'month' ? 'chat.error.limit' : 'chat.failed')}</p>;
+  if (turn.state === 'failed') return <p className={css.failed}>{t(turn.error === 'withheld' ? 'chat.error.withheld' : turn.error === 'timeout' ? 'chat.error.timeout' : turn.error === 'day' || turn.error === 'month' ? 'chat.error.limit' : 'chat.failed')}</p>;
   return (
     <div className={css.reply} data-outcome={turn.outcome} lang={turn.lang}>
       <p className={css.words}>{turn.text ?? t('chat.nothing')}</p>
@@ -115,7 +115,7 @@ function Sent({ id }: { id: number }) {
   return (
     <details className={css.sent} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{t('chat.sent')}</summary>
-      {sent.data && <pre tabIndex={0}>{sent.data.text}</pre>}
+      {sent.data && <pre tabIndex={0}>{sent.data.text ?? t('chat.sentNothing')}</pre>}
       {sent.isError && <p>{t('states.error')}</p>}
     </details>
   );

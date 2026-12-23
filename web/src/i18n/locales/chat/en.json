@@ -5,20 +5,37 @@
   "always": "A language model reads the question, and it can be wrong. Do not write personal data. The conversation is deleted after 7 days.",
   "hello": "I help to find a page, show measurements and do a small analysis.",
   "try": "For example",
-  "examples": { "find": "Where do I see the state of the rivers?", "show": "Show the temperature in Ljubljana over the last week.", "analyse": "Which month was the hottest in Koper in the last 5 years?", "follow": "Does the flow of the Soča follow the rain in Bovec?" },
+  "examples": {
+    "find": "Where do I see the state of the rivers?",
+    "show": "Show the temperature in Ljubljana over the last week.",
+    "analyse": "Which month was the hottest in Koper in the last 5 years?",
+    "follow": "Does the flow of the Soča follow the rain in Bovec?"
+  },
   "ask": "Your question",
   "send": "Send",
   "left": "You can ask {{n}} more times today",
   "you": "You",
-  "step": { "find": "Searching pages and sources …", "read": "Reading the data …", "compute": "Computing …", "write": "Writing the answer …" },
+  "step": {
+    "find": "Searching pages and sources …",
+    "read": "Reading the data …",
+    "compute": "Computing …",
+    "write": "Writing the answer …"
+  },
   "waits": "Waiting for its turn …",
   "takes": "It usually takes 10 to 25 seconds.",
   "nothing": "I did not find this.",
   "failed": "The answer failed. Try again, or ask in another way.",
   "again": "Try again",
   "off": "The conversation is switched off now.",
-  "limit": { "day": "The limit for the day is reached. Available again {{time}}.", "month": "The limit for the month is reached. Available again {{time}}.", "person": "You have used all your questions for today. They are available again {{time}}." },
-  "server": { "hidden": "Computed and written on our server; the language model did not see these values.", "numbers": "Written by our server, as the text of the model did not have the right numbers." },
+  "limit": {
+    "day": "The limit for the day is reached. Available again {{time}}.",
+    "month": "The limit for the month is reached. Available again {{time}}.",
+    "person": "You have used all your questions for today. They are available again {{time}}."
+  },
+  "server": {
+    "hidden": "Computed and written on our server; the language model did not see these values.",
+    "numbers": "Written by our server, as the text of the model did not have the right numbers."
+  },
   "next": "You can also ask",
   "more": "and {{n}} more rows",
   "how": "How it was computed",
@@ -52,8 +69,10 @@
   "few": "Pale bars have too few values to compare.",
   "error": {
     "timeout": "The answer took too long. Try again, or ask something shorter.",
-    "limit": "The limit is reached, so there is no answer to this question."
+    "limit": "The limit is reached, so there is no answer to this question.",
+    "withheld": "This question was not sent, because it holds something that must not leave our server. Ask it in another way."
   },
   "refusedAsk": "The question could not be sent now. Try again.",
-  "sent": "What went to the language model"
+  "sent": "What went to the language model",
+  "sentNothing": "Nothing."
 }

@@ -6,9 +6,11 @@ import { Link } from 'react-router';
 
 import { formatDay, formatNumber, formatUnit } from '../../format';
 import { Loading } from '../states';
+import words from '../../i18n/locales/chat/en.json';
 import css from './chat.module.css';
 import type { Block, ChartSeries, Method, Table } from './types';
 
+const HOW = new Set(Object.keys(words.method));
 const TimeChart = lazy(() => import('../TimeChart'));
 
 export function BlockView({ block: b }: { block: Block }): ReactNode {
@@ -46,7 +48,7 @@ function Line({ s }: { s: ChartSeries }) {
     <figure className={css.figure}>
       <Caption s={s} />
       <Suspense fallback={<Loading />}>
-        <TimeChart ts={s.points.map((p) => p[0])} value={s.points.map((p) => p[1])} unit={s.unit} localDay={false} lang={i18n.language} label={s.name} />
+        <TimeChart ts={s.points.map((p) => p[0])} value={s.points.map((p) => p[1])} unit={s.unit ?? ''} localDay={false} lang={i18n.language} label={s.name} />
       </Suspense>
     </figure>
   );
@@ -110,16 +112,16 @@ function How({ m }: { m: Method }) {
   return (
     <section className={css.how} aria-label={t('chat.how')}>
       <h3>{t('chat.how')}</h3>
-      <p>{t(`chat.method.${m.how}`)}{m.notes?.map((n) => <strong key={n}> {t(`chat.note.${n}`)}</strong>)}</p>
+      <p>{HOW.has(m.how) && t(`chat.method.${m.how as keyof typeof words.method}`)}{m.notes?.map((n) => <strong key={n}> {t(`chat.note.${n}`)}</strong>)}</p>
       {m.items.map((x) => (
         <dl key={`${x.source} ${x.from}`}>
           <dt>{t('chat.source')}</dt>
           <dd>
-            <Link to={`/catalogue/${x.source}`}>{x.title}</Link>, {x.publisher}
+            {x.source ? <Link to={`/catalogue/sources/${x.source}`}>{x.title}</Link> : x.title}{x.publisher && `, ${x.publisher}`}
             {x.licence && <>, {x.licence_url && /^https:\/\//.test(x.licence_url) ? <a href={x.licence_url} target="_blank" rel="noreferrer noopener">{t('chat.licence', { name: x.licence })}</a> : t('chat.licence', { name: x.licence })}</>}
           </dd>
           <dt>{t('chat.period')}</dt>
-          <dd>{formatDay(x.from, lang)}{x.to !== x.from && ` – ${formatDay(x.to, lang)}`}</dd>
+          <dd>{x.from && formatDay(x.from, lang)}{x.to && x.to !== x.from && ` – ${formatDay(x.to, lang)}`}</dd>
           <dt>{t('chat.values')}</dt>
           <dd>{formatNumber(x.n, lang, 0)}{!!x.missing && `, ${t('chat.missing', { n: formatNumber(x.missing * 100, lang, 1) })}`}</dd>
         </dl>

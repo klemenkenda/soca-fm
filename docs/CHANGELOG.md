@@ -10,6 +10,15 @@ Times are local (CET) unless marked UTC.
 - If the line has grown since the answer, the page marks the answer as old.
 - To deploy: the web build, after the endpoint for alerts.
 
+## 2026-12-24: A helper that answers questions on the pages, the server's part, D-205 (code)
+
+- A person who is logged in asks in Slovenian or English; a language model chooses among five tools (find, series of a place, newest values, one of seven analyses, counts of events), our server computes, and the answer comes as words with links, a chart, a table and how it was computed.
+- Numbers in the words are put in by us. Values of sources that are not public are shown to who may see them and never sent; that answer is written by our server alone.
+- API: `GET /chat`, `GET`, `POST` and `DELETE /chat/questions`, `GET /chat/questions/{id}` and `GET .../sent`, which shows exactly what left. Only in the application, not with a token.
+- New job `chat`, new tables `chat_turn` and `chat_use`. Questions and answers are deleted after 7 days, or at once by the person.
+- It shares the limits of the assistant for problems (0.50 USD a day, 5 USD a month) and may use 40 % of them; 20 questions a day for a person.
+- To deploy: pull, `db upgrade` (0036), `jobs restart assist`, `jobs restart api`, the web; the supervisor starts `chat`. It stays off until `SOCA_FM_CHAT_ON=1`, which waits for the owner's yes to what leaves the server.
+
 ## 2026-12-24: Mails to the team about alerts carry an assessment, D-203 (code)
 
 - Under a mail to the team about an alert of our own system or data that opens or rises stands what the assistant thinks, in the language of the mail. Alerts of the same rule and source within half an hour are one question; an alert of the scheduler uses the answer its own mail had.

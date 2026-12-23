@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import json
+from collections.abc import Iterator
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -14,7 +16,7 @@ from psycopg.types.json import Jsonb
 from soca_fm.jobs import report
 from soca_fm.store.queries.access import Access
 
-from . import MAIL_SHARE, REPLAY_SHARE, Setup, alerts, around, bundle, model
+from . import CHAT_SHARE, MAIL_SHARE, REPLAY_SHARE, Setup, alerts, around, bundle, model
 
 Conn = psycopg.Connection[Any]
 WAIT = dt.timedelta(minutes=10)  # nobody took the request up: it is given up, and not paid for later
@@ -166,14 +168,24 @@ def begins(at: dt.datetime | None = None) -> tuple[dt.datetime, dt.datetime]:
 _SPENT = """
 WITH spent AS (
   SELECT sent_at AS at, cost, CASE WHEN for_mail THEN 'mail' ELSE 'click' END AS why FROM assessment WHERE sent_at >= %(month)s
-  UNION ALL SELECT at, cost, 'replay' FROM assistant_replay WHERE at >= %(month)s)
+  UNION ALL SELECT at, cost, 'replay' FROM assistant_replay WHERE at >= %(month)s
+  UNION ALL SELECT at, cost, 'chat' FROM chat_use WHERE at >= %(month)s AND cost > 0)
 SELECT coalesce(sum(cost) FILTER (WHERE at >= %(day)s), 0)::float8 AS day, coalesce(sum(cost), 0)::float8 AS month,
        coalesce(sum(cost) FILTER (WHERE at >= %(day)s AND why = %(why)s), 0)::float8 AS day_why,
        coalesce(sum(cost) FILTER (WHERE why = %(why)s), 0)::float8 AS month_why,
        count(*) FILTER (WHERE at >= %(day)s) AS calls_today
 FROM spent
 """
-SHARES = {"click": 1.0, "mail": MAIL_SHARE, "replay": REPLAY_SHARE}
+SHARES = {"click": 1.0, "mail": MAIL_SHARE, "replay": REPLAY_SHARE, "chat": CHAT_SHARE}
+PURSE = 2032_0002
+
+
+@contextlib.contextmanager
+def purse(conn: Conn) -> Iterator[None]:
+    """While one looks what is left and writes down what it takes, no other program does."""
+    with conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(%s)", [PURSE])
+        yield
 
 
 def spent(conn: Conn, why: str = "click") -> dict[str, Any]:

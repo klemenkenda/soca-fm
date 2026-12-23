@@ -5,20 +5,37 @@
   "always": "Vprašanje prebere jezikovni model, ki se lahko moti. Ne pišite osebnih podatkov. Pogovor se izbriše po 7 dneh.",
   "hello": "Pomagam najti stran, pokazati meritve in narediti manjšo analizo.",
   "try": "Na primer",
-  "examples": { "find": "Kje vidim stanje rek?", "show": "Pokaži temperaturo v Ljubljani v zadnjem tednu.", "analyse": "Kateri mesec je bil v Kopru najbolj vroč v zadnjih 5 letih?", "follow": "Ali pretok Soče sledi dežju v Bovcu?" },
+  "examples": {
+    "find": "Kje vidim stanje rek?",
+    "show": "Pokaži temperaturo v Ljubljani v zadnjem tednu.",
+    "analyse": "Kateri mesec je bil v Kopru najbolj vroč v zadnjih 5 letih?",
+    "follow": "Ali pretok Soče sledi dežju v Bovcu?"
+  },
   "ask": "Vaše vprašanje",
   "send": "Pošlji",
   "left": "Danes lahko vprašate še {{n}}-krat",
   "you": "Vi",
-  "step": { "find": "Iščem po straneh in virih …", "read": "Berem podatke …", "compute": "Računam …", "write": "Pišem odgovor …" },
+  "step": {
+    "find": "Iščem po straneh in virih …",
+    "read": "Berem podatke …",
+    "compute": "Računam …",
+    "write": "Pišem odgovor …"
+  },
   "waits": "Čaka na vrsto …",
   "takes": "Običajno traja od 10 do 25 sekund.",
   "nothing": "Tega nisem našel.",
   "failed": "Odgovor ni uspel. Poskusite znova ali vprašajte drugače.",
   "again": "Poskusi znova",
   "off": "Pogovor je zdaj izklopljen.",
-  "limit": { "day": "Dnevna omejitev je dosežena. Znova bo na voljo {{time}}.", "month": "Mesečna omejitev je dosežena. Znova bo na voljo {{time}}.", "person": "Danes ste porabili vsa svoja vprašanja. Znova bodo na voljo {{time}}." },
-  "server": { "hidden": "Izračunal in zapisal je naš strežnik; jezikovni model teh vrednosti ni videl.", "numbers": "Zapisal je naš strežnik, ker besedilo modela ni imelo pravih števil." },
+  "limit": {
+    "day": "Dnevna omejitev je dosežena. Znova bo na voljo {{time}}.",
+    "month": "Mesečna omejitev je dosežena. Znova bo na voljo {{time}}.",
+    "person": "Danes ste porabili vsa svoja vprašanja. Znova bodo na voljo {{time}}."
+  },
+  "server": {
+    "hidden": "Izračunal in zapisal je naš strežnik; jezikovni model teh vrednosti ni videl.",
+    "numbers": "Zapisal je naš strežnik, ker besedilo modela ni imelo pravih števil."
+  },
   "next": "Vprašate lahko še",
   "more": "in še {{n}} vrstic",
   "how": "Kako je izračunano",
@@ -52,8 +69,10 @@
   "few": "Bledi stolpci imajo premalo vrednosti za primerjavo.",
   "error": {
     "timeout": "Odgovor je trajal predolgo. Poskusite znova ali vprašajte krajše.",
-    "limit": "Omejitev je dosežena, zato na to vprašanje ni odgovora."
+    "limit": "Omejitev je dosežena, zato na to vprašanje ni odgovora.",
+    "withheld": "To vprašanje ni bilo poslano, ker vsebuje nekaj, kar ne sme zapustiti našega strežnika. Vprašajte drugače."
   },
   "refusedAsk": "Vprašanja zdaj ni bilo mogoče poslati. Poskusite znova.",
-  "sent": "Kaj je šlo k jezikovnemu modelu"
+  "sent": "Kaj je šlo k jezikovnemu modelu",
+  "sentNothing": "Nič."
 }

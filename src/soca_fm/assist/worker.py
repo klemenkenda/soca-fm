@@ -127,14 +127,17 @@ def answer_next(conn: Conn, transport: Transport = None) -> bool:
         text, shown, past = _prepare(conn, row, names)
         whole = f"{bundle.RULES}\n\n{text}"
         most = model.highest_cost(whole)
-        limit = ask.over(conn, limits, most, "mail" if row["for_mail"] else "click")
+        with ask.purse(conn):
+            limit = ask.over(conn, limits, most, "mail" if row["for_mail"] else "click")
+            if limit is None:
+                conn.execute(
+                    "UPDATE assessment SET sent = %s, sent_at = now(), cost = %s, model = %s, past = %s "
+                    "WHERE assessment_id = %s",
+                    [whole, most, limits.model, Jsonb(past), row_id],
+                )
         if limit:
             _fail(conn, row_id, limit)
             return True
-        conn.execute(
-            "UPDATE assessment SET sent = %s, sent_at = now(), cost = %s, model = %s, past = %s WHERE assessment_id = %s",
-            [whole, most, limits.model, Jsonb(past), row_id],
-        )
     except bundle.NotToBeSent as e:
         log.error("assessment %d: the text holds what must not leave (%s): not sent", row_id, e)
         _fail(conn, row_id, "withheld")

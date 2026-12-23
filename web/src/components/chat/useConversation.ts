@@ -1,45 +1,40 @@
-// The conversation of this visit. The paths are a draft until Developer's part is in main (D-205).
+// The conversation of the person who is logged in (D-205): our server keeps it for 7 days.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
-import type { ChatState, Turn } from './types';
+import { api, unwrap } from '../../api/client';
+import { useMe } from '../../api/queries';
+import type { Turn } from './types';
 
-const AT = '/api/v1/chat';
 const POLL_MS = 1_500;
-const KEY = ['chat', 'turns'];
-
-async function call<T>(path: string, method = 'GET', body?: object): Promise<T> {
-  const r = await fetch(new Request(new URL(AT + path, window.location.origin), {
-    method, headers: { 'X-Requested-With': 'soca', ...(body && { 'Content-Type': 'application/json' }) }, body: body && JSON.stringify(body),
-  }));
-  if (!r.ok) throw new Error(String(r.status));
-  return (r.status === 204 ? undefined : await r.json()) as T;
-}
+/** A question goes on from the one before only for so long: later it is a new matter, and the old words stay here. */
+const GOES_ON_MS = 3_600_000;
 
 /** Whether it answers now. An error means: not for this reader, and no icon. */
 export function useChatState(on: boolean) {
-  return useQuery({ queryKey: ['chat', 'state'], queryFn: () => call<ChatState>(''), enabled: on, refetchInterval: 300_000, retry: false });
+  return useQuery({ queryKey: ['chat', 'state'], queryFn: () => unwrap(api.GET('/api/v1/chat')), enabled: on, refetchInterval: 300_000, retry: false });
 }
 
 /** The text that went out for one answer. */
 export function useSent(id: number, on: boolean) {
-  return useQuery({ queryKey: ['chat', 'sent', id], queryFn: () => call<{ text: string }>(`/questions/${id}/sent`), enabled: on, retry: false });
+  return useQuery({ queryKey: ['chat', 'sent', id], queryFn: () => unwrap(api.GET('/api/v1/chat/questions/{turn_id}/sent', { params: { path: { turn_id: id } } })), enabled: on, retry: false });
 }
 
 export function useConversation() {
   const { i18n } = useTranslation();
   const client = useQueryClient();
+  const KEY = ['chat', 'turns', useMe().data?.login ?? '']; // never the words of the one who sat here before
   const { pathname } = useLocation();
   const set = (f: (old: Turn[]) => Turn[]) => client.setQueryData<Turn[]>(KEY, (old) => f(old ?? []));
   const turns = useQuery<Turn[]>({
     queryKey: KEY,
     queryFn: async () => {
       const now = client.getQueryData<Turn[]>(KEY);
-      if (!now) return (await call<{ items: Turn[] }>('/questions')).items; // what is kept from the last 7 days
+      if (!now) return (await unwrap(api.GET('/api/v1/chat/questions'))).items; // what is kept from the last 7 days
       const last = now.at(-1);
       if (!last || last.state === 'done' || last.state === 'failed') return now;
-      const next = await call<Turn>(`/questions/${last.id}`);
+      const next = await unwrap(api.GET('/api/v1/chat/questions/{turn_id}', { params: { path: { turn_id: last.id } } }));
       if (next.state === 'done' || next.state === 'failed') void client.invalidateQueries({ queryKey: ['chat', 'state'] });
       return [...now.slice(0, -1), next];
     },
@@ -47,12 +42,13 @@ export function useConversation() {
     gcTime: Infinity,
     staleTime: Infinity,
   });
+  const last = turns.data?.at(-1);
   const ask = useMutation({
-    mutationFn: (question: string) => call<Turn>('/questions', 'POST', { question, lang: i18n.language.startsWith('sl') ? 'sl' : 'en', page: pathname, after: turns.data?.at(-1)?.id ?? null }),
+    mutationFn: (question: string) => unwrap(api.POST('/api/v1/chat/questions', { body: { question, lang: i18n.language.startsWith('sl') ? 'sl' : 'en', page: /^\/[\w/-]*$/.test(pathname) ? pathname : null, after: last && Date.now() - Date.parse(last.asked_at) < GOES_ON_MS ? last.id : null } })),
     onSuccess: (turn) => set((old) => [...old, turn]),
     // a limit, switched off, or one still being answered in another window
     onError: () => void client.invalidateQueries({ queryKey: ['chat', 'state'] }),
   });
-  const clear = useMutation({ mutationFn: () => call('/questions', 'DELETE'), onSuccess: () => set(() => []) });
+  const clear = useMutation({ mutationFn: () => unwrap(api.DELETE('/api/v1/chat/questions')), onSuccess: () => set(() => []) });
   return { turns: turns.data ?? [], ask: ask.mutate, refused: ask.isError, clear: () => clear.mutate() };
 }
