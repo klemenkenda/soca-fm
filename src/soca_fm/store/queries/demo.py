@@ -1,4 +1,4 @@
-"""One busy day of the past for the demonstration on the situation board (D-164).
+"""One busy day of the past for the demonstration on the situation board (D-165).
 
 Only reading, and only what the store holds: the interventions of 112 by municipality and ten minutes, the rain by
 half hours, and the rivers whose daily mean lay above a high-water level. Only daily values of the rivers are kept
@@ -25,6 +25,8 @@ ZONE = ZoneInfo("Europe/Ljubljana")
 STEP_MIN = 10
 # the busiest day of 112 in the store by far: 5,793 interventions, the next has 2,626 (2023-07-19)
 DAYS = {"flood-2023": dt.date(2023, 8, 4)}
+# Kredarica: its half hours of that day add up to 164 mm, its daily total is 108 mm
+WITHOUT_RAIN = {"flood-2023": ["arso:meteo:halfhourly:1820:padavine"]}
 _LEAST = 100  # fewer interventions than this are not a day to show
 
 _INTERVENTION = "e.type IN (SELECT code FROM event_type WHERE code = 'intervention' OR parent = 'intervention')"
@@ -62,7 +64,7 @@ def day(conn: Conn, access: Access, code: str) -> tuple[Row, list[int]] | None:
     if known is None:
         return None
     start, end = _bounds(known["day"])
-    span = {"a": start, "b": end, "step": STEP_MIN * 60, "day": known["day"]}
+    span = {"a": start, "b": end, "step": STEP_MIN * 60, "day": known["day"], "without": WITHOUT_RAIN.get(code, [])}
     seen = access.clause("e.access_class", "e.source_id")
     sources: set[int] = set()
 
@@ -106,6 +108,7 @@ def day(conn: Conn, access: Access, code: str) -> tuple[Row, list[int]] | None:
           CROSS JOIN LATERAL (SELECT ST_PointOnSurface(e.geom) AS pt) p
           JOIN obs o ON o.series_id = s.series_id LEFT JOIN flag f ON f.flag_id = o.flag
          WHERE q.code = 'precipitation' AND s.statistic = 'sum' AND s.key LIKE 'arso:meteo:halfhourly:%%'
+           AND s.key <> ALL(%(without)s)
            AND o.ts > %(a)s AND o.ts <= %(b)s AND NOT coalesce(f.masks, false) AND p.pt IS NOT NULL AND {series}
          ORDER BY 1, o.ts
         """,

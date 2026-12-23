@@ -764,6 +764,19 @@ export function useExposures(wanted: { risk: Hazard; degree: Extent }[]) {
   return useQueries({ queries: wanted.map((x) => exposureOf(x.risk, x.degree, 'municipality')), combine: together });
 }
 
+/** The days of the past that the board can play for this caller; none for whoever may not see interventions. */
+export function useDemoDays() {
+  return useQuery({ queryKey: ['demo'], queryFn: () => unwrap(api.GET('/api/v1/demo')), staleTime: Infinity });
+}
+
+export function useDemoDay(code: string) {
+  return useQuery({
+    queryKey: ['demo', code],
+    queryFn: () => unwrap(api.GET('/api/v1/demo/{code}', { params: { path: { code } } })),
+    staleTime: Infinity,
+  });
+}
+
 /** Every single building of a municipality in a hazard. The API gives them to admins only. */
 export function useExposedBuildings(
   hazard: NonNullable<BuildingsQuery['hazard']>,
