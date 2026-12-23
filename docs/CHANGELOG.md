@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The open list of news lies above the maps (code, D-190)
+
+- The menu of the person with the news was partly under the maps and boxes of a page. While it is open, the navigation now lies above them. A test asks for the topmost thing all over the list on twelve pages, wide, with the menu folded and on a phone.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
 ## 2026-12-23: News at the icon of the person (code, D-190)
 
 - The number of unread news stands at the person's icon, also with the menu folded; a click opens the menu with the newest three on top and the older ones below. On a phone the icon is in the bar and opens the list over the whole width.

@@ -1403,6 +1403,47 @@ test('news at the icon of the person: opening them is reading them, with the men
   expect(api.unexpected).toEqual([]);
 });
 
+for (const path of ['/', '/map', '/objects', '/situation', '/entities/1', '/ops', '/dashboards/rivers', '/dashboards/burja', '/dashboards/basin', '/dashboards/lake-cerknica', '/dashboards/power-grid', '/dashboards/property'])
+  test(`the open list of news lies above everything on ${path}`, async ({ page }) => {
+    const slug = path.match(/^\/dashboards\/(.+)/)?.[1];
+    const table = board(answers({ ...OPERATOR, news_unread: 2 }));
+    table['GET /api/v1/news'] = { body: news() };
+    table['POST /api/v1/news/seen'] = { body: { status: 'ok' } };
+    await serveApi(page, slug ? fromFile(table, slug) : table);
+    const list = page.getByRole('region', { name: 'News' });
+    const covered = () =>
+      list.evaluate((el) => {
+        const box = (el.closest('#account-menu') ?? el).getBoundingClientRect();
+        const out: string[] = [];
+        for (let x = box.left + 8; x < box.right; x += 12)
+          for (let y = box.top + 8; y < Math.min(box.bottom, innerHeight); y += 12) {
+            const top = document.elementFromPoint(x, y);
+            if (!top?.closest('#account-menu, #bar-news')) out.push(`${x},${y} ${top?.tagName} ${top?.getAttribute('class')}`);
+          }
+        return out;
+      });
+    for (const folded of [false, true]) {
+      await page.goto(path);
+      await expect(page.getByRole('main')).toBeVisible();
+      if (path === '/map' || path === '/objects') await expect(page.locator('.leaflet-container').first()).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      if (folded) {
+        await page.getByRole('button', { name: 'Minimize the menu' }).click();
+        // without its panel the map itself reaches under the list
+        if (path === '/map') await page.getByRole('button', { name: 'Minimize the layers' }).click();
+      }
+      await page.getByRole('button', { name: /Menu of/ }).click();
+      await list.getByRole('button', { name: 'Older news' }).click();
+      expect(await covered()).toEqual([]);
+    }
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: /^News/ }).click();
+    await expect(list.getByRole('listitem')).toHaveCount(5);
+    expect(await covered()).toEqual([]);
+  });
+
 test('a visitor is not asked about news', async ({ page }) => {
   const api = await serveApi(page, board(answers()));
   await page.goto('/licences');

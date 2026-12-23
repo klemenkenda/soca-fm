@@ -24,7 +24,9 @@
 .nav a.active { color: var(--accent-strong); background: var(--accent-wash); }
 .nav a.active svg { color: var(--accent); }
 
-/* the person and the menu */
+/* the person and the menu. The navigation is sticky and so a layer of its own, below the page's: while the menu is
+   open it lies over the maps (up to 1000) and everything that floats on a page, but under the dialogs (2000) */
+.side:has(.pop) { z-index: 1100; }
 .account { position: relative; border-top: 1px solid var(--line); padding-top: 12px; }
 .me {
   display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; font: inherit; color: var(--fg);
