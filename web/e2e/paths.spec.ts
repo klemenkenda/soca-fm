@@ -133,11 +133,18 @@ test('the alerts page also lists what the board shows, and what the forecasts ex
       ],
     },
   };
+  const named = { fire: 'Fire or explosion', transport: 'Transport accident', natural: 'Natural disaster' };
+  table['GET /api/v1/events/types'] = {
+    body: {
+      items: Object.entries(named).map(([kind, name]) => ({ code: `intervention_${kind}`, parent: 'intervention', name, severity_scale: null })),
+    },
+  };
   const api = await serveApi(page, table);
   await page.goto('/alerts');
   const incidents = page.getByRole('region', { name: /Incidents of the last 24 hours/ });
-  await expect(incidents.getByRole('listitem').filter({ hasText: 'fire' }).first()).toBeVisible();
-  await expect(incidents.getByRole('listitem').filter({ hasText: 'traffic accident' })).toHaveCount(1);
+  await expect(incidents.getByRole('listitem')).toHaveCount(4);
+  await expect(incidents.getByRole('listitem').filter({ hasText: 'Fire or explosion' })).toHaveCount(2);
+  await expect(incidents.getByRole('listitem').filter({ hasText: /Transport accident: .+today/ })).toHaveCount(1);
   await expect(page.getByRole('region', { name: 'Expected warnings' })).toContainText('probability 62%');
   const official = page.getByRole('region', { name: 'Official warnings of ARSO' });
   await expect(official).toContainText('Floods: Upper Sava');

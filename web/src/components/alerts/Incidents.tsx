@@ -4,33 +4,26 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { Schemas } from '../../api/client';
-import { useMapBase, useMe } from '../../api/queries';
+import { useMe } from '../../api/queries';
 import { eventColour, quakeColour } from '../../colours';
-import { formatInstant, formatNumber } from '../../format';
+import { tell } from '../../eventLine';
+import { formatNumber } from '../../format';
 import { Attribution } from '../Attribution';
 import { GLYPHS } from '../board/marks';
 import { useIncidents } from '../board/useIncidents';
+import { useReader } from '../events/EventPhases';
 import css from './Incidents.module.css';
 
 const FIRST = 12;
-
-const text = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
-
-/** What the source says about it, in the reader's language where it has one. */
-function saidOf(e: Schemas['Event'], lang: string): string | null {
-  return text(e.attrs[lang === 'sl' ? 'text_sl' : 'text_en']) ?? text(e.attrs.subtype_name);
-}
 
 export function Incidents() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const me = useMe();
-  const base = useMapBase();
+  const reader = useReader();
   const { events, items } = useIncidents();
   const [all, setAll] = useState(false);
 
-  const nameOf = new Map((base.data?.municipalities ?? []).map((m) => [m.entity_id, m.name]));
   return (
     <section className={css.section} aria-labelledby="incidents-title">
       <h2 id="incidents-title">
@@ -48,12 +41,7 @@ export function Incidents() {
         <>
           <ul className={css.list}>
             {(all ? items : items.slice(0, FIRST)).map(({ e, kind }) => {
-              const place = text(e.attrs.municipality) ?? nameOf.get(e.entity_id ?? 0);
-              const name =
-                kind === 'quake'
-                  ? t('board.quake', { m: formatNumber(e.magnitude ?? 0, lang, 1) })
-                  : t(`board.kind.${kind}`);
-              const said = saidOf(e, lang);
+              const { name, where, when, more } = tell(e, reader);
               return (
                 <li key={e.event_id}>
                   <span className={css.disc} style={{ background: kind === 'quake' ? quakeColour(e.magnitude) : eventColour(kind) }}>
@@ -62,10 +50,9 @@ export function Incidents() {
                     </svg>
                   </span>
                   <span className={css.what}>
-                    <b>{place ? `${place}: ${name}` : name.charAt(0).toUpperCase() + name.slice(1)}</b>
-                    {said && <small>{said}</small>}
+                    <b>{where ? `${name}: ${where}` : name}</b>
+                    <small>{[when, ...more].join(' · ')}</small>
                   </span>
-                  <time dateTime={e.t_start}>{formatInstant(e.t_start, lang)}</time>
                 </li>
               );
             })}

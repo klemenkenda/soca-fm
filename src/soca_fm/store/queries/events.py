@@ -51,6 +51,19 @@ def with_children(conn: Conn, codes: list[str]) -> list[str] | None:
     return sorted(found) if found >= set(codes) else None
 
 
+LASTING = ("road_event", "roadworks", "grid_outage", "power_cut", "official_warning")  # with the types below them
+INTERVENTION_FOR = dt.timedelta(hours=6)  # nobody says when an intervention ends: as long as the board shows it
+SEEN = dt.timedelta(days=1)  # without an end ahead, a thing goes on only while its source still lists it
+
+# Going on at ``now``: its end is ahead; or it has none, or a planned one that is past, and is still listed.
+_NOW = """e.t_start <= %(now)s AND CASE
+  WHEN e.type = ANY(%(lasting)s) THEN e.t_end > %(now)s
+    OR (e.last_seen > %(seen)s AND (e.attrs @> '{"open": true}' OR (e.t_end IS NULL AND NOT e.attrs @> '{"open": false}')))
+  WHEN e.type = ANY(%(brief)s) THEN e.t_end IS NULL AND e.t_start > %(brief_since)s
+  ELSE false END"""
+_PHASE = {"now": _NOW, "coming": "e.t_start > %(now)s", "over": f"e.t_start <= %(now)s AND ({_NOW}) IS NOT TRUE"}
+
+
 def events(
     conn: Conn,
     access: Access,
@@ -64,12 +77,15 @@ def events(
     entity: int | None = None,
     min_severity: int | None = None,
     open: bool | None = None,
+    phase: str | None = None,
+    now: dt.datetime | None = None,
     before: tuple[dt.datetime, int] | None = None,
     limit: int = 100,
     geometry: bool = False,
 ) -> list[Row]:
     """Events that began in ``[start, end)``, newest first. ``types``: exactly these codes (see
     ``with_children``). ``ends_after``: only those with an end, and that later than this. ``open``: only those a polled feed still lists (or no longer lists).
+    ``phase``: "now", "coming" or "over", as seen at ``now``; what is coming is in the order of its start, the nearest first.
     ``before``: the (start, id) of the last event of the page before. ``geometry``: also the
     geometry as GeoJSON text."""
     where = [access.clause("e.access_class", "e.source_id")]
@@ -100,14 +116,31 @@ def events(
         params["min_severity"] = min_severity
     if open is not None:
         where.append("""e.attrs @> '{"open": true}'""" if open else """e.attrs @> '{"open": false}'""")
+    down = phase != "coming"
+    if phase is not None:
+        at = now or dt.datetime.now(dt.UTC)
+        roots = "SELECT array_agg(code) FROM event_type WHERE coalesce(parent, code) = ANY(%s)"
+        lasting, brief = (conn.execute(roots, [r]).fetchone()[0] or [] for r in (list(LASTING), ["intervention"]))  # type: ignore[index]
+        where.append(f"({_PHASE[phase]})")
+        params |= {
+            "now": at,
+            "seen": at - SEEN,
+            "lasting": lasting,
+            "brief": brief,
+            "brief_since": at - INTERVENTION_FOR,
+        }
+        if phase == "now":  # by the index of types: millions of flashes and accidents are not looked through
+            params["types"] = [c for c in [*lasting, *brief] if types is None or c in types]
+            if types is None:
+                where.append("e.type = ANY(%(types)s)")
     if before is not None:
-        where.append("(e.t_start, e.event_id) < (%(before_t)s, %(before_id)s)")
+        where.append(f"(e.t_start, e.event_id) {'<' if down else '>'} (%(before_t)s, %(before_id)s)")
         params["before_t"], params["before_id"] = before
     query = f"""
         SELECT {_COLUMNS}{", ST_AsGeoJSON(e.geom, 6) AS geometry" if geometry else ""}
         {_FROM}
         WHERE {" AND ".join(where)}
-        ORDER BY e.t_start DESC, e.event_id DESC LIMIT %(limit)s
+        ORDER BY e.t_start {"DESC" if down else "ASC"}, e.event_id {"DESC" if down else "ASC"} LIMIT %(limit)s
     """
     return _rows(conn, query, params)
 

@@ -11,16 +11,15 @@ import {
   useMapBase,
   useQuakes,
   useQuantities,
-  useRecentEvents,
   useSources,
-  type EventItem,
 } from '../api/queries';
 import { AlertList } from '../components/alerts/AlertList';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { Expected } from '../components/alerts/Expected';
 import { Attribution } from '../components/Attribution';
 import { Activity } from '../components/overview/Activity';
-import { useEventNames } from '../components/overview/eventNames';
+import { EventPhases } from '../components/events/EventPhases';
+import { useCalmTypes, useEventNames } from '../components/overview/eventNames';
 import { heatClass } from '../components/overview/geo';
 import { QuakeLegend } from '../components/overview/QuakeLegend';
 import css from '../components/overview/overview.module.css';
@@ -28,7 +27,7 @@ import { QuantityMap } from '../components/overview/QuantityMap';
 import { SloveniaMap, type Cell, type Station } from '../components/overview/SloveniaMap';
 import { StoreStrip } from '../components/overview/StoreStrip';
 import { eventColour, quakeColour, shade } from '../colours';
-import { formatAge, formatNumber, formatTime } from '../format';
+import { formatNumber, formatTime } from '../format';
 
 /** The layers of the map: quantities measured at stations, and where events happened. */
 const LAYERS = [
@@ -40,32 +39,6 @@ const LAYERS = [
   'water_temperature',
   'events',
 ];
-
-const said = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
-
-/** Where it is, in the source's words. */
-function placeOf(e: EventItem, lang: string): string | null {
-  const area = lang === 'sl' ? said(e.attrs.area) : (said(e.attrs.area_en) ?? said(e.attrs.area));
-  const place = said(e.attrs.municipality) ?? said(e.attrs.place) ?? area;
-  if (!place) return null;
-  // the earthquake centre writes in capitals
-  const words = place === place.toUpperCase() ? place.toLowerCase().replace(/(^|[\s(-])\p{L}/gu, (c) => c.toUpperCase()) : place;
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/** Events of one kind that began in the same minute (a warning for several areas) are one line with all its places. */
-function together(events: EventItem[], lang: string): { e: EventItem; places: string[] }[] {
-  const out = new Map<string, { e: EventItem; places: string[] }>();
-  for (const e of events) {
-    const key = `${e.type}|${e.t_start.slice(0, 16)}`;
-    const one = out.get(key) ?? { e, places: [] };
-    const place = placeOf(e, lang);
-    if (place && !one.places.includes(place)) one.places.push(place);
-    if ((e.severity ?? 0) > (one.e.severity ?? 0)) one.e = e;
-    out.set(key, one);
-  }
-  return [...out.values()];
-}
 
 function useWidth() {
   const box = useRef<HTMLDivElement>(null);
@@ -93,7 +66,7 @@ export function Overview() {
   const day = useEventSummary(1);
   const week = useEventSummary(7);
   const [since] = useState(() => new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 - 86_400_000).toISOString());
-  const recent = useRecentEvents(since);
+  const calmTypes = useCalmTypes();
   const quakes = useQuakes(since, isEvents);
   const [activityBox, activityWidth] = useWidth();
 
@@ -162,12 +135,6 @@ export function Overview() {
     return [...by.entries()].sort((a, b) => b[1] - a[1]);
   }, [day.data, groupOf]);
   const dayMax = Math.max(1, ...dayGroups.map(([, n]) => n));
-  // lightning comes in hundreds; the list shows the rest
-  const notable = useMemo(
-    () => together((recent.data?.items ?? []).filter((e: EventItem) => groupOf(e.type) !== 'lightning'), lang).slice(0, 7),
-    [recent.data, groupOf, lang],
-  );
-
   return (
     <>
       <header className={css.head}>
@@ -251,37 +218,7 @@ export function Overview() {
               </ul>
             )}
             <h3 className={css.subhead}>{t('overview.recent')}</h3>
-            {notable.length === 0 ? (
-              <p className={css.quiet}>{recent.isPending ? t('state.loading') : t('overview.noEvents')}</p>
-            ) : (
-              <ul className={css.events}>
-                {notable.map(({ e, places }) => (
-                  <li
-                    key={e.event_id}
-                    style={{ '--tone': e.type === 'earthquake' ? quakeColour(e.magnitude) : eventColour(groupOf(e.type)) } as CSSProperties}
-                  >
-                    <span className={css.dot} aria-hidden="true" />
-                    <span className={css.eventName}>
-                      {nameOf(e.type)}
-                      {places.length > 0 && <small>{places.join(', ')}</small>}
-                    </span>
-                    {e.type === 'earthquake' && e.magnitude != null && (
-                      <span className={css.magnitude} title={t('overview.magnitude')}>
-                        M {formatNumber(e.magnitude, lang, 1)}
-                      </span>
-                    )}
-                    <span className={css.eventWhen}>
-                      {formatAge((recent.dataUpdatedAt - new Date(e.t_start).getTime()) / 1000, lang)}
-                    </span>
-                    {e.severity != null && e.severity >= 3 && (
-                      <span className={css.severity} data-level={e.severity}>
-                        {t('overview.severity', { n: e.severity })}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+            {calmTypes !== null && <EventPhases rows={{ now: 4, coming: 3, over: 4 }} filter={{ type: calmTypes, start: since }} />}
           </section>
         </div>
       </div>

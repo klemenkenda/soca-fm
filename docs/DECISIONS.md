@@ -2385,3 +2385,17 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **Switching a kind off asks for nothing**: the tiles carry all kinds, and the map leaves out what is off.
 
 **Consequences.** Large and small plants can no longer be switched on apart from each other on this map.
+
+## D-164: Events are told in one line and stand in three phases (2026-12-23)
+
+**Context.** Lists of events showed little more than the name of the type, the furthest in the future first: eleven times "Planned power cut", without a place, a length or a distributor.
+
+**Decision.**
+
+- **One place makes the line** (`web/src/eventLine.ts`), for all types and every list: what, where, when and for how long, how strong, who says so. What the source does not say is left out. An end that is not known is said.
+- **Three phases, decided by the API** (`phase` of `/events`), so that each list has pages of its own: `now`, `coming` (the nearest first), `over` (the latest first). Without the parameter the order is as before.
+- **An intervention counts as going on for six hours.** Nobody publishes its end; the board uses the same time.
+- **An event without an end that its source has not listed for a day is over.** One that is still listed goes on, however long ago it began.
+- **An unplanned cut that lies ahead is called "power cut"**, without "unplanned", until it begins. Elektro Primorska lists such cuts (Bovec, 23 December, seen the evening before). Its page describes the kind as a failure that has happened and is being repaired, which does not explain a start in the future. The type is stored as the distributor gives it.
+
+**Consequences.** After six hours an intervention that still goes on stands under "over". Lightning is left out of the lists of the dashboard and of Slovenia now, as it comes in hundreds.
