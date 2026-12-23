@@ -260,6 +260,7 @@ The sentences are in the code (`scenarios/closure.py`), in both languages:
 | `L-ACC-JUNCTION` | always | A road is closed from junction to junction |
 | `L-ACC-NEAREST` | always | The nearest facility by road, and which hospitals count |
 | `L-OSM` | always | Fire stations come from OpenStreetMap |
+| `L-ACC-FACILITY` | the closure takes a hospital or fire station itself off the network | Which one, and that the changed ways can come from that alone |
 | `L-ACC-BEFORE` | some had no way before | How many |
 | `L-ACC-CARRIAGEWAYS` | a second carriageway was closed too | That it was |
 | `L-ACC-BESIDE` | a like road runs beside it | Which one stays open |

@@ -32,6 +32,7 @@ type Summary = NonNullable<ScenarioRun['summary']>;
 export function Limits({ summary }: { summary: Summary }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const speeds = Object.entries((summary.inputs.speeds_kmh ?? {}) as Record<string, number>);
   return (
     <section className={css.limits} aria-label={t('scenario.limits')}>
       <h3>{t('scenario.limits')}</h3>
@@ -49,6 +50,13 @@ export function Limits({ summary }: { summary: Summary }) {
             })}
           </li>
         ))}
+        {speeds.length > 0 && (
+          <li>
+            {t('scenario.speeds', {
+              list: speeds.map(([road, v]) => `${t(`scenario.road.${road}`, { defaultValue: road })} ${v}`).join(', '),
+            })}
+          </li>
+        )}
       </ul>
     </section>
   );

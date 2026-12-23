@@ -1746,6 +1746,22 @@
     "waitLong": "The whole country takes about two minutes. The result appears here by itself; you may leave the page.",
     "waitRoads": "This takes a few seconds, or up to two minutes when the road network has to be read first. The result appears here by itself; you may leave the page.",
     "closed": "Closed roads",
+    "speeds": "Assumed speeds in km/h: {{list}}.",
+    "road": {
+      "motorway": "motorway",
+      "expressway": "expressway",
+      "main road I": "main road I",
+      "main road II": "main road II",
+      "regional road I": "regional road I",
+      "regional road II": "regional road II",
+      "regional road III": "regional road III",
+      "tourist road": "tourist road",
+      "local road": "local road",
+      "public path": "public path",
+      "main urban road": "main urban road",
+      "urban collector road": "urban collector road",
+      "urban road": "urban road"
+    },
     "failed": "The last run failed. {{reason}}",
     "result": "Result",
     "computed": "Computed {{time}}, for the state of {{base}}.",
@@ -1753,6 +1769,8 @@
     "experimental": "Experimental: this type of scenario has not been checked against a past event yet.",
     "excluded": {
       "asset_without_position": "Left out, without a known position: {{n}} ({{type}}).",
+      "facility_without_road": "Left out, too far from any public road: {{n}} ({{type}}).",
+      "hospital_not_in_register": "General hospitals that are missing in the register: {{n}}.",
       "building_without_municipality": "Left out, buildings without a municipality: {{n}}."
     },
     "map": "Map of the result",

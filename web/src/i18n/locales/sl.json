@@ -1818,6 +1818,22 @@
     "waitLong": "Za vso državo traja približno dve minuti. Rezultat se tu prikaže sam; stran lahko zapustite.",
     "waitRoads": "Traja nekaj sekund ali do dve minuti, če je treba najprej prebrati cestno omrežje. Rezultat se tu prikaže sam; stran lahko zapustite.",
     "closed": "Zaprte ceste",
+    "speeds": "Predpostavljene hitrosti v km/h: {{list}}.",
+    "road": {
+      "motorway": "avtocesta",
+      "expressway": "hitra cesta",
+      "main road I": "glavna cesta I",
+      "main road II": "glavna cesta II",
+      "regional road I": "regionalna cesta I",
+      "regional road II": "regionalna cesta II",
+      "regional road III": "regionalna cesta III",
+      "tourist road": "turistična cesta",
+      "local road": "lokalna cesta",
+      "public path": "javna pot",
+      "main urban road": "glavna mestna cesta",
+      "urban collector road": "zbirna mestna cesta",
+      "urban road": "mestna cesta"
+    },
     "failed": "Zadnji izračun ni uspel. {{reason}}",
     "result": "Rezultat",
     "computed": "Izračunano {{time}}, za stanje {{base}}.",
@@ -1825,6 +1841,8 @@
     "experimental": "Poskusno: ta vrsta scenarija še ni bila preverjena na preteklem dogodku.",
     "excluded": {
       "asset_without_position": "Izpuščeno, brez znane lege: {{n}} ({{type}}).",
+      "facility_without_road": "Izpuščeno, predaleč od javne ceste: {{n}} ({{type}}).",
+      "hospital_not_in_register": "Splošne bolnišnice, ki jih v registru ni: {{n}}.",
       "building_without_municipality": "Izpuščeno, stavbe brez občine: {{n}}."
     },
     "map": "Zemljevid rezultata",

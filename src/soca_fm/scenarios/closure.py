@@ -296,7 +296,7 @@ def _build(conn: Conn) -> Net:
     return Net(near, minor, abroad, ends, _largest(near), homes, places, excluded)
 
 
-def _largest(near: dict[int, list[Edge]]) -> set[int]:
+def _largest(near: dict[int, list[Edge]], closed: Collection[int] = ()) -> set[int]:
     seen: set[int] = set()
     best: set[int] = set()
     for start in near:
@@ -304,8 +304,8 @@ def _largest(near: dict[int, list[Edge]]) -> set[int]:
             continue
         part, todo = {start}, [start]
         while todo:
-            for other, *_ in near[todo.pop()]:
-                if other not in part:
+            for other, _t, _km, edge in near[todo.pop()]:
+                if other not in part and edge not in closed:
                     part.add(other)
                     todo.append(other)
         seen |= part
@@ -366,6 +366,15 @@ def _over(net: Net, start: Iterable[int], closed: Collection[int], abroad: bool,
     return seen
 
 
+def apart(net: Net, closed: Collection[int]) -> list[int]:
+    """The facilities that the closure itself takes off the network: what the result says of the ways to them
+    comes from that, and not from a road on the way."""
+    left = _largest(net.near, closed)
+    return sorted(
+        f for places in net.places.values() for n, ids in places.items() if n in net.main and n not in left for f in ids
+    )
+
+
 # ------------------------------------------------------------------ the result
 _ROADS = """
 SELECT r.section, min(r.name), r.class, bool_or(r.edge_id = ANY(%(asked)s)), sum(r.length_m::float8) / 1000,
@@ -373,6 +382,10 @@ SELECT r.section, min(r.name), r.class, bool_or(r.edge_id = ANY(%(asked)s)), sum
   FROM road_edge r WHERE r.edge_id = ANY(%(all)s) GROUP BY r.section, r.class ORDER BY r.class, r.section
 """
 _POINTS = "SELECT entity_id, ST_AsBinary(ST_PointOnSurface(geom)) FROM entity WHERE entity_id = ANY(%s)"
+_NAMES = """
+SELECT entity_id, type, coalesce(nullif(name, ''), '-'), attrs->>'origin' FROM entity
+ WHERE entity_id = ANY(%s) ORDER BY type DESC, name, entity_id
+"""
 _SOURCES = ("gurs_kgi", "gurs_kn", "census_grid", "zzzs_rizddz", "gurs_rpe", "osm")
 _REGISTERS = """
 SELECT register, file, rows FROM register_import
@@ -492,11 +505,18 @@ class RoadClosure:
                 "can be computed for it."
             )
         rows, before, perhaps = compare(net, closed)
+        roads = []
         for section, name, class_, asked, km, wkb in conn.execute(
             _ROADS, {"asked": sorted(shut.asked), "all": sorted(closed)}
         ):
             attrs = {"section": section, "name": name, "class": class_, "asked": asked}
             rows.append(Row("road_km_closed", round(km, 3), attrs=attrs, wkb=bytes(wkb)))
+            roads.append({"section": section, "name": name or "", "km": round(km, 1)})
+        general = hospitals()
+        off_road = [
+            {"entity_id": i, "type": kind, "name": general.get(origin, name)}
+            for i, kind, name, origin in conn.execute(_NAMES, [apart(net, closed)])
+        ]
         about = sorted(
             {r.entity_id for r in rows if r.entity_id and r.indicator in ("detour_min", "settlements_no_access")}
         )
@@ -511,11 +531,13 @@ class RoadClosure:
             "registers": [dict(zip(("register", "file", "rows"), r, strict=True)) for r in conn.execute(_REGISTERS)],
             "population_year": year,
             "speeds_kmh": {CLASSES[c]: v for c, v in SPEED_KMH.items()},
-            "hospitals": sorted(hospitals().values()),
+            "hospitals": sorted(general.values()),
+            "roads_closed": roads,
+            "facilities_apart": off_road,
         }
         limits = [
             *common_limits(base_time, dt.datetime.now(dt.UTC), net.excluded),
-            *_limits(shut, before, perhaps),
+            *_limits(shut, before, perhaps, [f["name"] for f in off_road]),
             pop_estimate(year),
         ]
         tiles = (
@@ -526,7 +548,7 @@ class RoadClosure:
         return Outcome(rows, limits, inputs, net.excluded, tiles, people_to=PEOPLE_TO)
 
 
-def _limits(shut: Closed, before: dict[str, float], perhaps: bool) -> list[dict[str, str]]:
+def _limits(shut: Closed, before: dict[str, float], perhaps: bool, off_road: list[str]) -> list[dict[str, str]]:
     out = [
         limit(
             "L-ACC-NETWORK",
@@ -569,6 +591,19 @@ def _limits(shut: Closed, before: dict[str, float], perhaps: bool) -> list[dict[
             "Gasilski domovi so iz OpenStreetMap; lahko manjkajo, so zastareli ali nekoliko zamaknjeni.",
         ),
     ]
+    if off_road:
+        some = "; ".join(off_road[:5]) + (f" (+{len(off_road) - 5})" if len(off_road) > 5 else "")
+        out.append(
+            limit(
+                "L-ACC-FACILITY",
+                f"The closure leaves a hospital or a fire station itself without a way to the rest of the network: {some}. "
+                "Longer and lost ways can come from that alone. Each stands at the junction nearest to it; a drive that "
+                "the cadastre does not have may still be open.",
+                f"Zaradi zapore je brez povezave s preostalim omrežjem sama bolnišnica ali gasilski dom: {some}. Daljše in "
+                "prekinjene poti so lahko samo posledica tega. Vsak objekt je postavljen na najbližje križišče; dovoz, ki "
+                "ga v katastru ni, je lahko še odprt.",
+            )
+        )
     if any(before.values()):
         h, f = (_told(before[k]) for k in KINDS)
         out.append(

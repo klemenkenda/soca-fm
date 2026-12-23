@@ -167,6 +167,24 @@ def test_who_had_no_way_before_is_told_and_not_counted_as_cut_off(world):
     assert totals(got)["people_no_way_hospital"] == 20 and "L-ACC-PERHAPS" not in codes(got)
 
 
+def test_a_hospital_that_the_closure_itself_takes_off_the_network_is_named(world):
+    conn, ids = world
+    got, rows = run(conn, ("section", "100001"))  # the only road to the hospital at 1
+    told = next(x for x in got["summary"]["limits"] if x["code"] == "L-ACC-FACILITY")
+    name = closure.hospitals()["zzzs_rizddz:6001"]
+    assert name in told["en"] and name in told["sl"] and "PGD" not in told["en"]
+    assert got["summary"]["inputs"]["facilities_apart"] == [
+        {"entity_id": ids["hospital"], "type": "hospital", "name": name}
+    ]
+    assert ids["Vas"] in {e for e, _v, _a in rows["people_no_way_hospital"]}
+    # the fire station at 4 alone, and neither of them when the closed road leads past
+    got, _ = run(conn, ("section", "100003"))
+    assert [f["type"] for f in got["summary"]["inputs"]["facilities_apart"]] == ["fire_station"]
+    got, _ = run(conn, ("section", "100002"))
+    assert "L-ACC-FACILITY" not in codes(got) and got["summary"]["inputs"]["facilities_apart"] == []
+    assert got["summary"]["inputs"]["roads_closed"] == [{"section": "100002", "name": "Prelaz", "km": 6.0}]
+
+
 def test_nothing_is_told_of_a_single_house(world):
     conn, ids = world
     _, rows = run(conn, ("section", "100004"), ("section", "100002"))  # both ways to 3 and beyond

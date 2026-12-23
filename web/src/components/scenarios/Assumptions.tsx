@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { useEntity, useMapBase } from '../../api/queries';
-import { isExposure, type ExposureSpec, type ScenarioSpec } from '../../api/scenarios';
+import { isExposure, useRoadName, type ExposureSpec, type ScenarioSpec } from '../../api/scenarios';
 import { formatNumber, plainCode } from '../../format';
 import { placeName } from '../../placeName';
 import page from '../../pages/page.module.css';
@@ -14,7 +14,13 @@ function Centre({ id }: { id: number }) {
   return <Link to={`/entities/${id}`}>{entity.data ? placeName(entity.data.name, t) : id}</Link>;
 }
 
-/** Closed roads, by their numbers in the register; their names stand in the result. */
+/** A section of a road by its name, with the number that tells it from others of that name. */
+function Section({ section }: { section: string }) {
+  const name = useRoadName(section).data;
+  return <>{name ? `${name} (${section})` : section}</>;
+}
+
+/** Closed roads. A single line of the register has no name to ask for: its number. */
 function ClosedRoads({ closed }: { closed: Exclude<ScenarioSpec, ExposureSpec>['closed'] }) {
   const { t } = useTranslation();
   return (
@@ -24,7 +30,7 @@ function ClosedRoads({ closed }: { closed: Exclude<ScenarioSpec, ExposureSpec>['
         {closed.map((c, i) => (
           <span key={i}>
             {i > 0 && ', '}
-            {c.kind === 'entity' ? <Centre id={c.entity_id} /> : c.kind === 'section' ? c.section : c.ext_id}
+            {c.kind === 'entity' ? <Centre id={c.entity_id} /> : c.kind === 'section' ? <Section section={c.section} /> : c.ext_id}
           </span>
         ))}
       </dd>

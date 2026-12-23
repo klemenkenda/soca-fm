@@ -34,6 +34,16 @@ export function useScenarioTypes(lang: string) {
   });
 }
 
+/** The name of a section of a road, by its number. */
+export function useRoadName(section: string) {
+  return useQuery({
+    queryKey: ['scenario-roads', section],
+    queryFn: () => unwrap(api.GET('/api/v1/scenario-roads', { params: { query: { q: section } } })),
+    staleTime: Infinity,
+    select: (roads) => roads.items.find((r) => r.section === section)?.name,
+  });
+}
+
 export function useScenarios() {
   return useQuery({
     queryKey: ['scenarios'],
