@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The electricity page: a border at 0 by mistake is a gap (code)
+
+- ENTSO-E sometimes gives 0 both ways for one quarter of an hour. Where production, use and pumping contradict it by more than 50 MW, the border now has no value and the exchange is calculated; true zeros stay (D-176).
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration.
+
 ## 2026-12-23: The electricity page builds on Windows (code)
 
 - `Map.tsx` and `map.ts` in the same folder are one module on Windows, so the build on sentinel stopped; the first is now `PowerMap.tsx`. A test now refuses two files whose names differ only in upper and lower case.

@@ -2,6 +2,7 @@
 
 import datetime as dt
 
+import pandas as pd
 import pytest
 
 pytest.importorskip("fastapi")
@@ -113,6 +114,20 @@ def test_one_day_with_its_signs_and_ends(market, monkeypatch):
     # a plant is the sum of its units, and says nothing where one of them is missing
     (plant,) = day["plants"]
     assert (plant["entity_id"], plant["kind"], plant["mw"]) == (SOSTANJ, "coal", [500.0] * 48 + [None] * 48)
+
+
+def test_a_zero_that_the_balance_contradicts_is_a_gap():
+    # by quarters: a true flow, a true 0, a 0 where 400 MW are missing, and the same where the balance is not known
+    frame = pd.DataFrame({power_grid.PRODUCTION + k: [0.0] * 4 for k in power_grid.KINDS})
+    for z in power_grid.BORDERS.values():
+        frame[f"{power_grid.FLOW}si_to_{z}"] = frame[f"{power_grid.FLOW}{z}_to_si"] = [0.0] * 4
+    frame[power_grid.PRODUCTION + "hydro"] = [1500.0, 1100.0, 1500.0, 1500.0]
+    frame[power_grid.USE], frame[power_grid.PUMPING] = [900.0, 900.0, 900.0, None], 100.0
+    frame[power_grid.FLOW + "si_to_IT_NORD"] = [400.0, 0.0, 0.0, 0.0]
+    frame[power_grid.FLOW + "si_to_HR"] = 100.0
+    found = {c: power_grid._list(v) for c, v in power_grid._borders(frame).items()}
+    assert found["IT"] == [400.0, 0.0, None, 0.0]
+    assert found["HR"] == [100.0] * 4  # a border with a flow keeps it
 
 
 def test_with_one_grant_only_that_part_comes(market, monkeypatch):

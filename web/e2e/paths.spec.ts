@@ -692,7 +692,7 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await slider.focus();
     await slider.press('End');
     await expect(card).toContainText('calculated: production minus use and pumping');
-    await expect(day.locator('[data-at="AT"]')).toHaveText(/no value yet/);
+    await expect(day.locator('[data-at="AT"]')).toHaveText(/no value/);
     await expect(day.getByText(/known until 17:45/)).toBeVisible();
     // at night Avče pumps
     await slider.press('Home');
