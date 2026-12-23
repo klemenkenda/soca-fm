@@ -1439,7 +1439,7 @@ What the numbers say:
 - **Four widgets** (`exposure_map`, `exposure_summary`, `exposure_ranking`, `exposure_buildings`) follow one choice of hazard, degree, measure and municipality, kept in the address. A dashboard with them needs `filters.hazard`.
 - **Single buildings are for admins**: `GET /exposure/buildings` asks for the role and for access to every class of data. The sums per municipality stay public. A building is listed with its use, size and age and the worst degree that reaches it; residents are not, because the estimate does not hold for a house.
 - **"Not mapped" is not zero.** Municipalities outside the flood or landslide map are grey, those covered in part have a dashed edge and say how much is covered.
-- **Definitions in files**: `web/dashboards/*.json`, loaded with `python -m soca_fm.api.dashboards sync`. What somebody has saved in the editor is left alone unless `--force` is given.
+- **Definitions in files**: `web/dashboards/*.json`, loaded with `python -m soca_fm.api.dashboards sync`. What somebody has saved in the editor is left alone unless `--only <slug> --force` is given, for that one dashboard (2026-12-23).
 - **The board** (`/board`) is a page of its own, not a dashboard on the wall. It draws its own map, so no tile service has to be reached or credited; `/licences` credits every source. Live things (open hazard alerts, events of the last 24 hours) are filled; standing risks are outlined and worded as risk, five municipalities a hazard at most, and give way where there is no room. Residents are rounded to two figures. What began or was first told within the last hour glows. An accident or a road closure leaves the board when the road feed ends it (`open` false); `/situation` keeps it for the day, as ended. The 112 records never say that an intervention is over, so those stay for 24 hours. Radiation above a warning level (rules `dose_rate_*`) is urgent: first, largest and with a line over the map for as long as the alert is open. Every icon leads to `/situation`, the dashboard that complements the board; both read the same hook, so they show the same. Motorways and main roads, a clock and the time of the last load are on it as well. A red line appears only when something is wrong: no connection, missing data, nobody logged in.
 - **ARSO's official warnings come before our own** on the board and in `/situation` (O-5, D-094), after radiation. They have ARSO's colours, its name and a shape of their own (a square). An area has one icon for all its warnings and is drawn as the worst in force; a stronger one that is only announced gets a line beside it. New is what ARSO issued within the hour. After our own come the thresholds that the forecasts expect to be passed (D-093), with a broken outline and always with their probability.
 - **The details name their origin**, in the page and not only in `/licences`: publisher, what the data mean, date and licence. For the danger areas the date is that of the file the tables hold (`register_import`), not of the newest one on disk; where the publisher gives no date (ZGS) it is the day we fetched it, and the page says so. What we chose or computed ourselves (the 100 m to a forest, the residents per building, a rule, a forecast) is said to be ours.
@@ -2336,6 +2336,22 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 
 **If the feed is ever corrected**, its values become 3.6 times larger from one day to the next, and the label has to change from that day on. The valid range of m/s (75 and 90) catches only the strongest of them.
 
+## D-150: The burja at Podnanos, one storm at a time, with a rule of our own for what a storm is (2026-12-23)
+
+**Context.** The owner wants dashboards that show one thing well. ARSO's station at Podnanos has the wind every ten minutes since July 2015, in public data.
+
+**Decision.**
+
+- **What one storm is, is our rule, and the page says so:** gusts of at least 72 km/h (20 m/s) from between 20 and 110 degrees, in at least 6 readings of ten minutes; it is over after 6 hours without one. Another rule gives another number of storms, so the answer of the API carries the rule. No official warning levels are named on the page.
+- **Storms are found in the store at each request**, never kept in a file: `/api/v1/burja/storms` and `/api/v1/burja/storm`. All of it is public (ARSO, CC BY 4.0).
+- **The series of the archive only.** The live observations of the same station are another series with other steps; they are not joined, so the newest storm is as new as the archive.
+- **The outline of Nanos is the true one**, as seen from the station, computed from the Copernicus DEM (GLO-30) that we hold as part of the source `static`. No photograph is used. `scripts/build_burja_scene.py` paints the picture; woods, rock and fields follow slope and height, so they are no map.
+- **Measured and drawn are kept apart.** The wind sock, the trees and the grass follow the readings. The cloud on the ridge, the swell between two readings, the leaves, the lorry and the village are drawn, and the page says so.
+- **The force on a person, an umbrella and a lorry is calculated** by one formula with rounded values that the page lists. It does not say whether a lorry would tip over.
+- **Storms by month are averages a year**, as the station has measured some months in more years than others.
+
+**Not shown.** Whether a road was closed, and any forecast.
+
 ## D-155: Natural radiation on a dashboard one can play with, for people with access only (2026-12-23)
 
 **Context.** The owner wants the effects of D-154 to be seen and tried out: rain, snow, still nights and height, with a what-if. The network behind `radioaktivnost` states no licence, so its values may not be shown to everybody.
@@ -2434,6 +2450,16 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **Access**: worked out in the browser from the events that the caller may see. Without interventions there is no colour, and a click says nothing: "0 interventions" would be untrue for whoever may not see them.
 
 **Consequences.** The board read at most the newest 1,000 events of 24 hours, which was too few on the worst days (4,674 on 4 August 2023), so older marks would have been missing. It now reads all pages, up to 10,000 events. The demonstration has the colouring by itself, since it is the same board.
+
+## D-160: The sinking bed of the Mura is told by the water at the same flow, in a drawn picture (2026-12-23)
+
+**Decision.** A dashboard shows how high the water stands at Petanjci and Gornja Radgona on days with the same flow (100, 200 and 500 m³/s), for every year, and compares 1957 to 1966 with 2015 to 2024 everywhere. The scene is a bank cut open, drawn by `scripts/build_mura_scene.py`; only the water in it follows the measurements, and "The bed is drawn, not measured" stands in the picture.
+
+**Why.** A level alone falls also when there is less water. At the same flow it falls when the river has made itself more room. The levels can be compared because, by ARSO's table of 2022, the zero of the gauge is valid since 25 December 1955 at Petanjci and since 16 July 1945 at Gornja Radgona. A survey of cross-sections further up (Austrian and Slovenian study, 1970 to 2000: about 50 cm on average, at most 120 cm) agrees.
+
+**How.** For a year or a period, a straight line through the days whose flow lies within a tenth of the chosen one is read at that flow; at least 8 days, else there is no number. At 500 m³/s hardly a year has enough days, so only the two periods are compared. The page calculates it from the daily means of `/series/days`.
+
+**Care.** ARSO works out the flow from the level, with curves corrected by measurements, so the two are not independent. Left out: Petanjci until 15 April 1956. Missing there: 2008, and early August 2023 to 10 April 2024. No cause is named for the lower water of 2024, nor for the fall and return at Gornja Radgona in 1996 to 1999. Older tables of ARSO give Petanjci a zero 11 cm higher (193.763 m); unexplained, and said on the page.
 
 ## D-162: The tables of the statistical office and of Eurostat are asked for once a week, only those updated (2026-12-23)
 

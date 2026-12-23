@@ -13,6 +13,19 @@ Times are local (CET) unless marked UTC.
 - Eight impossible hours in ELES's archive of line flows (2015 to 2017) are flagged `invalid` and so hidden: seven near -5,000,000 MW on Beričevo-Podlog, Maribor-Krško and Maribor-Podlog (400 kV), one of 166,720 MW on Beričevo-Kleče (220 kV). The other 23 of the 27 series have none. The values stay.
 - To deploy: pull; `jobs restart loader`; `jobs restart forecast`; `python -m soca_fm.registry sync --source entsoe --source eles`; `python -c "from soca_fm.ingest import eles; print(eles.flag_lines())"` (says 8; the loader takes the two files by itself); when they are loaded, `python -m soca_fm.store.maintenance aggregates --from-day 2016-05-28 --to-day 2016-05-30` and the same with `--from-day 2016-12-25 --to-day 2017-01-15`; `jobs restart api`; web build. No migration.
 
+## 2026-12-23: A dashboard of the burja at Podnanos, D-150 (code)
+
+- `/dashboards/burja`, public, marked as a draft: the valley under Nanos moved by the wind measured every ten minutes since 2015; a storm to play, with a gauge and its course; this storm among all others; how hard the wind pushes a person, an umbrella and the side of a lorry (calculated); storms by month.
+- What counts as a storm is our own rule. The API: `/api/v1/burja/storms` and `/api/v1/burja/storm`.
+- New: `scripts/web_deploy.py` puts a web build into use without emptying the live folder, and deletes assets that no build of the last 14 days had. DEPLOYMENT.md 3.13 says how. The `web_deploy.cmd` in the scratch folder on sentinel is no longer needed.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`. No migration.
+## 2026-12-23: A dashboard on the sinking bed of the Mura, D-160 (code)
+
+- "The Mura is sinking into its bed": a bank cut open at Petanjci, with a person for the scale. The visitor moves the year and the water at the same flow sinks, by 75 cm from 1957 to 1966 to 2015 to 2024. Below: both gauges year by year, and then and now at three flows.
+- A new kind of widget, `river_bed`. No new endpoint: it reads `/series/days`. Its code, words and picture load only with it.
+- The dashboard "Rain, snow and natural radiation" is confirmed: it is no longer marked as a draft. It stays for those who may see its source.
+- To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync` (it brings the Mura and the confirmed radioactivity; nobody had edited that one, so no `--force`). No migration.
+
 ## 2026-12-23: The power of the large power plants, D-166 (code)
 
 - 26 of the 32 large plants show their power instead of 10: 14 from OpenStreetMap, Krško (696 MW) and Šoštanj (844 MW) from ENTSO-E. The page and the popup name the source; API: `power_source`.
@@ -54,6 +67,11 @@ Times are local (CET) unless marked UTC.
 - The situation board, its demonstration and the overview draw watercourses over 40 km. The Poljanska Sora stopped at Škofja Loka, as the Sora itself is a watercourse of 10 km. Now every river drawn is followed downstream to the next one drawn: added are the Sora, and the last 2 km of the Ledava to the Mura, which the register calls Krka.
 - The other 19 already end in a river that is drawn, at the border, or, the Reka, in Škocjan. None has a gap along its way. The limit of 40 km stays: the Selška Sora (33.9 km) is not drawn.
 - To deploy: pull, `jobs restart api`. No migration, no web build. A browser may keep the old lines for up to 6 hours, and a page that stays open until it is loaded again.
+
+## 2026-12-23: A dashboard can be brought from its file one at a time (code)
+
+- `python -m soca_fm.api.dashboards sync --only <slug>`; `--force` (over what somebody saved in the editor) is refused without `--only`.
+- To deploy: pull. No restart.
 
 ## 2026-12-23: The situation board colours the municipalities by interventions per inhabitant, D-170 (code)
 

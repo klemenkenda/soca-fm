@@ -622,7 +622,36 @@ test('without a forecast there is no play of the coming days', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Play the coming days' })).toHaveCount(0);
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity'])
+for (const motion of ['no-preference', 'reduce'] as const)
+  test(`the Mura sinks beside the person as far as the card says, motion: ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await serveApi(page, fromFile(board(answers(ANALYST)), 'mura'));
+    await page.goto('/dashboards/mura');
+    const scene = page.locator('section[data-type="river_bed"]').first();
+    const water = scene.locator('svg[data-y]');
+    const card = scene.locator('section');
+    // a centimetre is 1.25 points of the picture, and the first period stands at 300
+    const agrees = async () => {
+      const lower = parseInt((await card.getByText(/cm lower$/).textContent())!, 10);
+      return Math.abs(300 + lower * 1.25 - Number(await water.getAttribute('data-y'))) < 1.5;
+    };
+    await expect(card).toContainText('cm lower');
+    await expect.poll(agrees).toBe(true);
+    await scene.getByRole('slider').fill('1990');
+    await expect(card.getByRole('heading')).toHaveText('1990');
+    await expect.poll(agrees).toBe(true);
+    await scene.getByRole('button', { name: /^Then/ }).click();
+    await expect.poll(() => water.getAttribute('data-y')).toBe('300.0');
+    await scene.getByRole('button', { name: 'Play' }).click();
+    await expect(card.getByRole('heading')).toHaveText('1960');
+    await scene.getByRole('button', { name: 'Pause' }).click();
+    // high water: only then and now
+    await scene.getByRole('button', { name: /^500/ }).click();
+    await expect(scene.getByRole('slider')).toHaveCount(0);
+    await expect(card.getByRole('heading')).toHaveText('2015–2024');
+  });
+
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);

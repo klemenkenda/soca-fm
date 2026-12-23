@@ -161,11 +161,25 @@ class SnowWidget(Widget):
     view: Literal["scene", "winter", "winters", "sameday", "years"] = "scene"
 
 
+class RiverBedWidget(Widget):
+    """The sinking bed of the Mura: how high the water stands at the same flow since 1956, or the numbers behind it."""
+
+    type: Literal["river_bed"]
+    view: Literal["scene", "years", "periods"] = "scene"
+
+
 class RadiationWidget(Widget):
     """Why natural radiation rises with rain and falls under snow: a scene, or one of the pictures that go with it."""
 
     type: Literal["radiation"]
     view: Literal["rain", "whatif", "snow", "night", "front", "height"] = "rain"
+
+
+class BurjaWidget(Widget):
+    """The burja at Podnanos: one storm in the valley under Nanos, or one of the pictures that go with it."""
+
+    type: Literal["burja"]
+    view: Literal["scene", "force", "year"] = "scene"
 
 
 class TextWidget(Widget):
@@ -194,7 +208,9 @@ AnyWidget = Annotated[
     | BuoyWidget
     | LakeWidget
     | SnowWidget
+    | RiverBedWidget
     | RadiationWidget
+    | BurjaWidget
     | TextWidget,
     Field(discriminator="type"),
 ]

@@ -21,8 +21,9 @@ export function tonesOf(spec: DashboardSpec): Map<string, string> {
     const w = spec.widgets[p.id];
     if (!w) continue;
     if (w.type === 'text') tones.set(p.id, 'var(--accent)');
+    else if (w.type === 'burja') tones.set(p.id, 'var(--field-weather)');
     else if (w.type === 'radiation') tones.set(p.id, 'var(--field-radiation)');
-    else if (w.type === 'buoy' || w.type === 'lake' || w.type === 'snow') tones.set(p.id, 'var(--field-water)');
+    else if (w.type === 'buoy' || w.type === 'lake' || w.type === 'snow' || w.type === 'river_bed') tones.set(p.id, 'var(--field-water)');
     else if (w.type === 'alert_list' || w.type === 'official_warnings' || (w.type === 'stat' && w.count)) tones.set(p.id, 'var(--state-warning)');
     else if (('series' in w && w.series) || ('quantity' in w && w.quantity)) tones.set(p.id, 'var(--field-other)');
     else if (w.type === 'indicator' && INDICATORS[w.code]) tones.set(p.id, INDICATORS[w.code]!);

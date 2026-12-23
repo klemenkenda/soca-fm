@@ -87,6 +87,13 @@
     "asOf": "{{time}} ({{age}})",
     "of": "od {{total}}"
   },
+  "burja": {
+    "view": {
+      "scene": "Vihar pod Nanosom",
+      "force": "Kako močno potiska?",
+      "year": "Kdaj v letu?"
+    }
+  },
   "radiation": {
     "view": {
       "rain": "Dež: kako visoko gre?",
@@ -95,6 +102,13 @@
       "night": "Mirne noči",
       "front": "Deževna fronta gre čez državo",
       "height": "Ali je višina pomembna?"
+    }
+  },
+  "bed": {
+    "view": {
+      "scene": "Enak pretok, vedno nižja voda",
+      "years": "Obe postaji, leto za letom",
+      "periods": "Nekoč in zdaj pri vsakem pretoku"
     }
   },
   "snow": {
@@ -2051,7 +2065,9 @@
       "exposure_buildings": "Posamezne stavbe",
       "lake": "Cerkniško jezero",
       "snow": "Sneg na Kredarici",
+      "river_bed": "Mura, ki se poglablja",
       "buoy": "Boja Vida",
+      "burja": "Burja v Podnanosu",
       "radiation": "Naravno sevanje"
     },
     "counts": {

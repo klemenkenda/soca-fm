@@ -1,0 +1,63 @@
+{
+  "title_en": "The Mura is sinking into its bed",
+  "title_sl": "Mura, ki se poglablja",
+  "access_class": "public",
+  "spec": {
+    "category": "environment",
+    "about_en": "The same flow, ever lower water: how far the Mura has sunk at Petanjci and Gornja Radgona since the 1950s.",
+    "about_sl": "Enak pretok, vedno nižja voda: za koliko se je Mura znižala v Petanjcih in Gornji Radgoni od petdesetih let.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "scene",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 10
+      },
+      {
+        "id": "years",
+        "x": 0,
+        "y": 10,
+        "w": 7,
+        "h": 7
+      },
+      {
+        "id": "periods",
+        "x": 7,
+        "y": 10,
+        "w": 5,
+        "h": 7
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 2
+      }
+    ],
+    "widgets": {
+      "scene": {
+        "type": "river_bed",
+        "view": "scene"
+      },
+      "years": {
+        "type": "river_bed",
+        "view": "years"
+      },
+      "periods": {
+        "type": "river_bed",
+        "view": "periods"
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**Why it matters.** When a river sinks, it affects the groundwater and the floodplain forests beside it. The water agency names both as the reason for its works on the Mura.\n\n**What is being done.** At Mele, along the border with Austria, the river is being given back room: about 1,660 m of the right bank lose their fortification, by spring 2027. It is the last of five widenings, after Sladki Vrh, Konjišče, Petanjci and Dokležovje. [The water agency on the works, November 2026 (in Slovenian)](https://www.gov.si/novice/2026-11-18-obnova-struge-reke-mure-pri-meleh-se-zacenja/)",
+        "md_sl": "**Zakaj je to pomembno.** Ko se reka poglablja, to vpliva na podzemno vodo in poplavne gozdove ob njej. Oboje direkcija za vode navaja kot razlog za dela na Muri.\n\n**Kaj delajo.** Pri Melah ob meji z Avstrijo reki vračajo prostor: do pomladi 2027 naj bi odstranili utrditev desnega brega na dolžini približno 1660 m. To je zadnja od petih razširitev, po Sladkem Vrhu, Konjišču, Petanjcih in Dokležovju. [Direkcija za vode o delih, november 2026](https://www.gov.si/novice/2026-11-18-obnova-struge-reke-mure-pri-meleh-se-zacenja/)"
+      }
+    },
+    "filters": {
+      "period": "7d"
+    }
+  }
+}
