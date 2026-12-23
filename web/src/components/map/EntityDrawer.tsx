@@ -12,6 +12,7 @@ import { WaterOnMap } from '../WaterToday';
 import { placeName } from '../../placeName';
 import own from './entityMap.module.css';
 import css from './map.module.css';
+import { PlantProduction } from './PlantProduction';
 import { TypeWord } from './PlantSign';
 
 type Detail = Schemas['EntityDetail'];
@@ -108,6 +109,7 @@ export function EntityDrawer({ id, onClose, nameOf, onPick }: Choice & { id: num
             </p>
             {data.lat == null && <p className={css.hint}>{t('entityMap.noPlace')}</p>}
             <Facts data={data} />
+            <PlantProduction data={data} />
             <WaterOnMap data={data} />
             <Ties ties={data.relations ?? []} nameOf={nameOf} onPick={onPick} />
             <Attribution credits={data.attribution} />

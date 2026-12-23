@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The series of a power plant are on its page, D-175 (code)
+
+- Production and outages of single units from ENTSO-E are now at Šoštanj, Avče, Brestanica, TE-TOL and Krško instead of at Slovenia, with the unit's name (23 of 24 series). One unit without a name (28W-G-000000061Q) stays at Slovenia.
+- ENTSO-E's megawatts are no longer "electricity market value": generation, load and installed capacity have their own quantities, and the prices of balancing energy are prices. The keys stay.
+- The page and the drawer of a plant say when there are no measurements of its production, and lead to the production of its kind in all Slovenia (sun, wind, run-of-river hydro). "Power" is now "Installed power". The flow at the plants on the Drava is called river flow.
+- The production of units reaches as far as ENTSO-E has published it: on 22 December it had nothing yet for the 19th to the 21st. The daily run asks again.
+- Eight impossible hours in ELES's archive of line flows (2015 to 2017) are flagged `invalid` and so hidden: seven near -5,000,000 MW on Beričevo-Podlog, Maribor-Krško and Maribor-Podlog (400 kV), one of 166,720 MW on Beričevo-Kleče (220 kV). The other 23 of the 27 series have none. The values stay.
+- To deploy: pull; `jobs restart loader`; `python -m soca_fm.registry sync --source entsoe --source eles`; `python -c "from soca_fm.ingest import eles; print(eles.flag_lines())"` (says 8; the loader takes the two files by itself); when they are loaded, `python -m soca_fm.store.maintenance aggregates --from-day 2016-05-28 --to-day 2016-05-30` and the same with `--from-day 2016-12-25 --to-day 2017-01-15`; `jobs restart api`; web build. No migration.
+
 ## 2026-12-23: The power of the large power plants, D-166 (code)
 
 - 26 of the 32 large plants show their power instead of 10: 14 from OpenStreetMap, Krško (696 MW) and Šoštanj (844 MW) from ENTSO-E. The page and the popup name the source; API: `power_source`.

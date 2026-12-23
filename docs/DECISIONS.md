@@ -2478,3 +2478,20 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **Without access to the source nothing is asked for**, so no number or gap can tell of it.
 
 **Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.
+
+## D-175: What is measured at a unit belongs to its plant, and a plant without measurements says so (2026-12-23)
+
+**Context.** The user opened a wind turbine of 15 kW and found no series, though its power was shown. It has none, but ENTSO-E's series of single units (8 of production, 16 of outages) did hang on Slovenia instead of their plants, as "electricity market value".
+
+**Decision.**
+
+- **The unit's EIC code decides** (`events/eic.csv`, already used for outages as events). A code without a plant leaves the series with the country: 28W-G-000000061Q has no name at ENTSO-E either.
+- **The name is that of our table**, because ENTSO-E calls the whole plant Krško "NE Krško SLO" (D-166).
+- **Every dataset of ENTSO-E in megawatts has its row in the semantic table.** The row that catches the rest keeps imbalance and the content of reservoirs. Forecasts of load and of sun are of the kind `forecast`.
+- **Generation may go down to -50 MW**: a unit that stands still draws power for itself (Šoštanj 6 down to -35).
+- **A plant without production says so.** Only who sees everything reads that we have none. Everybody else reads one sentence, the same at every plant, so it does not tell where something is hidden.
+- **The link to the whole country uses Energy-Charts**, which is public, so every reader can open it.
+
+- **An impossible flow on a line is flagged `invalid` by the connector** (above 250, 500 and 2,000 MW at 110, 220 and 400 kV; the highest real ones are 98, 330 and 1,272). Values are masked by flag only (D-032), and the rule `range` judges only the newest value of a series.
+
+**Consequences.** Nothing sums the series of Slovenia by quantity, so no figure changes. The page of Slovenia loses the units and shows ENTSO-E's production beside that of Energy-Charts and ELES.

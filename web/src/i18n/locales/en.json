@@ -699,6 +699,16 @@
     "relations": "Tied to",
     "series": "Measured here",
     "noSeries": "No series you may see are tied to this place.",
+    "plant": {
+      "none": "We have no measurements of the production of this plant.",
+      "noneSeen": "Among the data you may see there are no measurements of this plant's production. Where we have them, only users with access see them.",
+      "river": "River flow at the plant",
+      "country": {
+        "solar": "Solar production in all Slovenia",
+        "wind": "Wind production in all Slovenia",
+        "hydro": "Run-of-river hydro production in all Slovenia"
+      }
+    },
     "chart": "Chart",
     "nearby": "Latest events nearby"
   },
@@ -804,7 +814,7 @@
       "kind": "Kind",
       "address": "Address",
       "operator": "Operator",
-      "power": "Power",
+      "power": "Installed power",
       "publisher": "Data of",
       "voltage": "Voltage",
       "length": "Length",
