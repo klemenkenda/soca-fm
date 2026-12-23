@@ -13,12 +13,6 @@ import page from './page.module.css';
 /** The groups in their order; the last holds those whose document names none. */
 const GROUPS = ['situation', 'environment', 'safety', 'infrastructure', 'system', 'other'] as const;
 
-/** The page behind the board: a list beside a map. No photograph: its map has tiles whose credit nobody could read on a card. */
-const SITUATION = [
-  { type: 'alert_list', x: 0, y: 0, w: 4, h: 10 },
-  { type: 'map', x: 4, y: 0, w: 8, h: 10 },
-];
-
 export function DashboardsPage() {
   const { t, i18n } = useTranslation();
   const list = useDashboards(i18n.language);
@@ -47,13 +41,13 @@ export function DashboardsPage() {
                           <Picture slug="_board" />
                         </Card>
                         <Card to="/situation" title={t('live.title')} about={t('dashboard.situationAbout')}>
-                          <Picture slug="_situation" tiles={SITUATION} />
+                          <Picture slug="_situation" />
                         </Card>
                       </>
                     )}
                     {items.map((d) => (
                       <Card key={d.slug} to={`/dashboards/${d.slug}`} title={d.title} about={d.about} draft={d.draft}>
-                        <Picture slug={d.slug} tiles={d.tiles} />
+                        <Picture slug={d.slug} quantities={d.quantities} category={d.category} />
                       </Card>
                     ))}
                   </ul>

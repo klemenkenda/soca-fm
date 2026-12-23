@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A picture of its own on the card of every dashboard (code)
+
+- Every dashboard of ours has a picture that says what it is about: its scene without the words on it, or one motif painted by `scripts/build_card_pictures.py`, without a photograph. The drawings of grey bars are gone. The situation board, the page behind it and "Situation of the day" show an invented example, and say so.
+- A dashboard that somebody makes gets the picture of the field most of its widgets show: water, air, weather, energy, traffic, people, safety, radiation, or a general one.
+- API: a dashboard in `/dashboards` has `quantities`, what its widgets show, in place of `tiles`. The quantity of a series that the reader may not see is left out.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration, no sync.
+
 ## 2026-12-23: The road feeds of NAP are asked in one round again (code)
 
 - Each of the 15 feeds was due at its own second, so a quarter of an hour was written as about ten rounds. When one is due, those due within a minute are now asked with it (`Poller.slack`); a feed that failed waits its whole period. For `nap` only: every other poller, `arso_live` among them, asks at the same times as before.

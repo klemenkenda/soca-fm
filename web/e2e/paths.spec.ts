@@ -376,7 +376,7 @@ test('the dashboards are cards with a picture, and one request brings them all',
   const table = board(answers(ANALYST));
   const card = (slug: string, title: string, category: string, more = {}) => ({
     slug, title, title_en: title, title_sl: title, access_class: 'internal', category, version: 1, updated_at: new Date().toISOString(), may_edit: false,
-    about: null, draft: false, tiles: [{ type: 'timeseries', x: 0, y: 0, w: 8, h: 4 }, { type: 'text', x: 8, y: 0, w: 4, h: 4 }, { type: 'map', x: 0, y: 30, w: 12, h: 6 }], ...more,
+    about: null, draft: false, quantities: ['traffic_flow'], ...more,
   });
   const many = Array.from({ length: 30 }, (_, i) => card(`more-${i}`, `More ${i}`, 'safety'));
   table['GET /api/v1/dashboards'] = { body: { items: [card('rivers', 'Rivers', 'environment', { about: 'Which rivers are high now.', draft: true }), card('mura', 'Mura', 'environment'), card('buoy-vida', 'Vida', 'environment'), ...many], may_create: false } };
@@ -388,9 +388,10 @@ test('the dashboards are cards with a picture, and one request brings them all',
   await expect(page.getByRole('region', { name: 'System' })).toHaveCount(0); // a group without a dashboard is not shown
   await expect(of('Rivers').getByText('Which rivers are high now.')).toBeVisible();
   await expect(of('Rivers').getByText('draft, not validated')).toBeVisible();
-  // one that has a photograph shows it, any other is drawn from its widgets, as far as the picture reaches
+  // ours have a picture of their own, one that somebody made has that of its field
   await expect.poll(() => of('Mura').locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth)).toBe(640);
-  await expect(of('Rivers').locator('svg g')).toHaveCount(2);
+  await expect(of('Rivers').locator('img')).toHaveAttribute('src', /rivers/);
+  await expect(of('More 1').locator('img')).toHaveAttribute('src', /field-traffic/);
   await expect(of('Vida').getByText('example', { exact: true })).toBeVisible(); // its values are invented
   await expect(of('Mura').getByText('example', { exact: true })).toHaveCount(0);
   await expect(main.getByRole('link')).toHaveCount(36); // the board, the situation, the 33 and the licences: none from the pictures

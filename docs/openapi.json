@@ -2015,20 +2015,20 @@
             "title": "May Edit",
             "type": "boolean"
           },
+          "quantities": {
+            "description": "The quantity of each widget that shows one, from the top left: what the dashboard is about.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Quantities",
+            "type": "array"
+          },
           "slug": {
             "examples": [
               "rivers"
             ],
             "title": "Slug",
             "type": "string"
-          },
-          "tiles": {
-            "description": "From the top left to the bottom right.",
-            "items": {
-              "$ref": "#/components/schemas/Tile"
-            },
-            "title": "Tiles",
-            "type": "array"
           },
           "title": {
             "description": "In the language asked for, else in the other.",
@@ -2075,7 +2075,7 @@
           "updated_at",
           "may_edit",
           "draft",
-          "tiles"
+          "quantities"
         ],
         "title": "DashboardCard",
         "type": "object"
@@ -16403,41 +16403,6 @@
           "type"
         ],
         "title": "TextWidget",
-        "type": "object"
-      },
-      "Tile": {
-        "additionalProperties": false,
-        "description": "Where a widget stands and what kind it is: enough for a drawing of the dashboard.",
-        "properties": {
-          "h": {
-            "title": "H",
-            "type": "integer"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
-          },
-          "w": {
-            "title": "W",
-            "type": "integer"
-          },
-          "x": {
-            "title": "X",
-            "type": "integer"
-          },
-          "y": {
-            "title": "Y",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "type",
-          "x",
-          "y",
-          "w",
-          "h"
-        ],
-        "title": "Tile",
         "type": "object"
       },
       "TimeseriesWidget": {

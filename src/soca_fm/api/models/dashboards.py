@@ -326,22 +326,14 @@ class DashboardItem(Model):
     may_edit: bool = Field(description="Whether the caller may save a new version.")
 
 
-class Tile(Model):
-    """Where a widget stands and what kind it is: enough for a drawing of the dashboard."""
-
-    type: str
-    x: int
-    y: int
-    w: int
-    h: int
-
-
 class DashboardCard(DashboardItem):
     about: str | None = Field(
         None, description="The question it answers, in the language asked for, else in the other."
     )
     draft: bool = Field(description="Nobody of its audience has used it yet.")
-    tiles: list[Tile] = Field(description="From the top left to the bottom right.")
+    quantities: list[str] = Field(
+        description="The quantity of each widget that shows one, from the top left: what the dashboard is about."
+    )
 
 
 class DashboardList(Model):

@@ -33,6 +33,17 @@ def dashboards(conn: Conn, access: Access) -> list[Row]:
         ).fetchall()
 
 
+def quantities(conn: Conn, access: Access, series: list[int]) -> dict[int, str]:
+    """What each of ``series`` measures, of those that ``access`` may see."""
+    rows = conn.execute(
+        "SELECT s.series_id, q.code FROM series s JOIN quantity q USING (quantity_id) JOIN source so USING (source_id) "
+        f"WHERE s.series_id = ANY(%s) AND {access.clause('s.access_class', 's.source_id')} "
+        f"AND {access.clause('so.access_class')}",
+        [series],
+    ).fetchall()
+    return {int(r[0]): str(r[1]) for r in rows}
+
+
 def series_number(conn: Conn, access: Access, key: str) -> int | None:
     """The ``series_id`` of a key, for a definition file that names its series by key."""
     row = conn.execute(
