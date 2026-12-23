@@ -941,6 +941,9 @@ def test_the_latest_value_says_that_it_is_a_limit(client):
             assert conn.execute("UPDATE series_latest SET flag = %s WHERE series_id = 1", [number]).rowcount == 1
             conn.commit()
         assert latest() == ({**before, "remark": word} if word else before)
+        page = ok(TestClient(create_app(listen=False)).get(f"{V1}/latest?quantity=air_temperature"), models.LatestPage)
+        mine = [r for r in page["items"] if r["series_id"] == 1]
+        assert [r.get("remark") for r in mine] == [word] and "flag" not in mine[0]
 
 
 def test_more_than_a_million_values_are_refused(client, monkeypatch):

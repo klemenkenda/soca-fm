@@ -31,6 +31,7 @@ import { OfficialIcon } from '../components/board/OfficialIcon';
 import { OwnOrigin, RiskProvenance, SourceProvenance } from '../components/board/Provenance';
 import css from '../components/board/situation.module.css';
 import { coverOf, MAPPED_IN_PART, roundPeople, START } from '../components/exposure/choice';
+import { sampled, told } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer, Failed, Loading } from '../components/states';
 import { CutIcon } from '../components/cuts/CutIcon';
@@ -39,7 +40,7 @@ import { RoadIcon } from '../components/roadWeather/RoadIcon';
 import { useNothing } from '../components/events/Access';
 import { useReader } from '../components/events/EventPhases';
 import { tell, type Reader } from '../eventLine';
-import { formatInstant, formatNumber, formatUnit, plainCode } from '../format';
+import { formatAge, formatInstant, formatNumber, formatUnit, plainCode } from '../format';
 import { useTheme } from '../hooks';
 import { placeName } from '../placeName';
 import page from './page.module.css';
@@ -838,7 +839,7 @@ function Around({
 
 /** The newest values of a measuring place, and the curve of the chosen one. */
 function Station({ id }: { id: number }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const entity = useEntity(id, lang);
   const quantities = useQuantities(lang);
@@ -864,9 +865,16 @@ function Station({ id }: { id: number }) {
                   <button type="button" aria-pressed={s === open} onClick={() => setChosen(s.series_id)}>
                     <small>{nameOf(s)}</small>
                     <b>
-                      {formatNumber(s.latest!.value!, lang, 1)} {formatUnit(s.unit)}
+                      {told(t, `${formatNumber(s.latest!.value!, lang, 1)} ${formatUnit(s.unit)}`, s.latest!.remark)}
                     </b>
-                    <small>{formatInstant(s.latest!.ts, lang)}</small>
+                    <small>
+                      {sampled(s)
+                        ? t('value.lastSample', {
+                            time: formatInstant(s.latest!.ts, lang),
+                            age: formatAge((Date.now() - Date.parse(s.latest!.ts)) / 1000, lang),
+                          })
+                        : formatInstant(s.latest!.ts, lang)}
+                    </small>
                   </button>
                 </li>
               ))}

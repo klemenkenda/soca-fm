@@ -14,7 +14,7 @@ import { EventPhases } from '../components/events/EventPhases';
 import { PlantProduction } from '../components/map/PlantProduction';
 import { TypeWord } from '../components/map/PlantSign';
 import { impossible, insteadOf } from '../components/possible';
-import { told } from '../components/remarks';
+import { riverName, sampled, told } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import { WaterFacts } from '../components/WaterFacts';
@@ -226,13 +226,13 @@ export function EntityPage() {
                               const unit = formatUnit(series.unit);
                               const latest = series.latest;
                               const how =
-                                t(`statistic.${series.statistic}`, { defaultValue: plainCode(series.statistic) }) +
+                                t(`statistic.${sampled(series) && series.statistic === 'instant' ? 'sample' : series.statistic}`, { defaultValue: plainCode(series.statistic) }) +
                                 (series.period_s ? `, ${formatPeriod(series.period_s)}` : '');
                               const from = series.variable ? `${series.variable} (${series.source})` : series.source;
                               return (
                                 <tr key={series.series_id}>
                                   <td>
-                                    <Link to={`/series/${series.series_id}`}>{ours(series.variable) || seriesLabel(series, how)}</Link>
+                                    <Link to={`/series/${series.series_id}`}>{ours(series.variable) || riverName(t, series) || seriesLabel(series, how)}</Link>
                                     <span className={css.sub}>{series.name?.trim() ? `${how} · ${from}` : from}</span>
                                   </td>
                                   <td className={css.num}>
@@ -243,7 +243,7 @@ export function EntityPage() {
                                         : told(t, `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`, latest.remark)}
                                     {latest && (
                                       <span className={css.sub}>
-                                        {t('value.asOf', {
+                                        {t(sampled(series) ? 'value.lastSample' : 'value.asOf', {
                                           time: formatInstant(latest.ts, lang, series.time_label),
                                           age: formatAge(ageSeconds(latest.ts, now), lang),
                                         })}

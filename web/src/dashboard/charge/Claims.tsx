@@ -4,7 +4,7 @@ import css from './charge.module.css';
 
 const CLAIMS = [
   ['winter', 'yes'], ['summer', 'no'], ['newHours', 'partly'], ['price', 'partly'],
-  ['moved', 'open'], ['who', 'yes'], ['money', 'no'], ['sum', 'open'],
+  ['moved', 'partly'], ['who', 'yes'], ['money', 'no'], ['sum', 'open'],
 ] as const; // prettier-ignore
 const SIGN = { yes: '✓', no: '✕', partly: '≈', open: '?' };
 const SOURCES = [

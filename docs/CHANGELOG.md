@@ -10,6 +10,24 @@ Times are local (CET) unless marked UTC.
 - The daily run logs the curve type of each table and how many places it filled with the value before.
 - To deploy: pull; the next runs use it. No request more, no migration.
 
+## 2026-12-23: Countries are named in the language of the page (code)
+
+- Austria, Croatia, Hungary, Italy, Italy North, Slovenia and the European Union had English names on the Slovenian page. The load of the neighbours (D-193) stands at them since today.
+- To deploy: pull, web build.
+
+## 2026-12-23: Network charge: use moved less than the page said (D-191 corrected)
+
+- The page said that winter evenings, 17 to 20 h against 20 to 22 h, were about 3 % lower than the winter before the time blocks. It is 1.6 %: one evening with faulty values in the public load had made most of the difference. The other claims that rest on load were counted again and stand.
+- The claim on moved use now reads "use moved after the blocks came in" and holds in part, in place of "cannot be told": compared with four neighbouring countries, use probably moved to the cheaper side where the block changes, but only a little. It is no proof, and the page says why.
+- The method, the rule for outlying days and the doubts are in D-191. No numbers of the neighbours are given: their load is restricted.
+- To deploy: `python scripts/web_deploy.py`. No migration, no restart.
+
+## 2026-12-23: Water quality of rivers 1995 to 2021, D-182 (code)
+
+- New source `river_quality`: nitrate, ammonium, nitrogen, phosphorus, BOD5, organic carbon and suspended solids at 24 river stations, 162 series. History only; public, CC BY 4.0. The page of a station says "last sample" with its day and age.
+- Pages: the newest value of a source of single samples (drinking water, rivers) is "last sample ...", its chart opens on all years, and an age of two years or more is told in years, everywhere. On the general map a place with nothing but samples is a hollow circle, with the age of the last one in its tip, in the list and in the side panel. `/latest` has the field `remark` for values that are a limit.
+- To deploy: pull, `jobs restart api`, the web. The download queue has a new command, `river_quality archive`: 8 requests 10 seconds apart, at most 120 MB read, 4 MB kept. The loader and the registry do the rest. No migration; the way back of 0031 now covers this source too.
+
 ## 2026-12-23: The registers of hospitals, stations and plants are read again by themselves, D-194 (code)
 
 - New jobs at 04:30: `register_health` (13th of each month), `register_stations` (15th), `register_plants` (17th, every three months). Each fetches its file, imports it when it is new, and computes the supply areas, single roads, hazards and exposure again. `python -m soca_fm.infra again health` does the same by hand.

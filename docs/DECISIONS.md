@@ -3144,16 +3144,28 @@ The winter reading changes the picture: with the passes closed, a break that is 
 
 | Claim | Says | Why |
 |---|---|---|
-| Dear in winter when the grid is most loaded | holds | 91 to 97 of the 100 highest hours of each year 2019-2026 are in block 1, a tenth of all hours |
+| Dear in winter when the grid is most loaded | holds | 91 to 97 of the 100 highest hours of each year 2019-2026 (91 to 98 without faulty hours) are in block 1, a tenth of all hours |
 | The same in summer, until the end of 2026 | does not hold | working days, 10-14 h against 0-5 h, middle values: 137 % in 2019, 118 in 2023, 85 in 2026, yet these hours are in the dearest summer block |
 | The hours from 2027 are better | in part | rank correlation of block and load in 2025: 0.66 against 0.48; but only 75 to 91 of the 100 highest hours |
 | Dear when energy is dear | in part | block 1 is 41 to 56 % above the mean price of the year in 2023-2026; not the aim of a network charge |
-| People moved their use because of it | cannot be told | see below |
+| People moved their use because of it | in part: it moved, probably, and little; why is not shown | see below |
 | Some pay less, others more | holds | the calculator, and the regulator's typical customers |
 | The blocks brought in more money | does not hold for 2025 | 329.7 million EUR billed, 391.8 planned; in 2024 401.1 and 391.0 |
 | The sum itself is justified | cannot be told | it includes a regulated return; not checked here |
 
-**Did people move?** For each winter working day (without 24 December to 5 January) the logarithm of load at 17-20 h over load at 20-22 h, corrected for temperature and sunshine in Ljubljana, season and weekday, with a level for each winter. The first winter of the blocks is 3.0 % below the one before; from one earlier winter to the next it changed by 0.7 % (standard deviation). But load moved also between hours of the same block, and the daily peak in block 1, corrected in the same way, did not fall (+1.6 %, usual change 4.0 %). Heat pumps, cars and batteries may explain it, and block 1 was at a reduced price most of the time. The regulator's 47 MW is the difference of two winters and by its own words no proof. A comparison with neighbouring countries follows when their load is in the store.
+**Did people move?** (Corrected on 23 December 2026, see the end of this part.) For each winter working day (November to February, without 24 December to 5 January) the logarithm of load at 17-20 h over load at 20-22 h, corrected for temperature and sunshine in Ljubljana, season and weekday, with a level for each winter. The first winter of the blocks is 1.6 % below the one before; from one earlier winter to the next it changed by 0.6 % (standard deviation). The load of ELES gives nearly the same. The daily peak in block 1, corrected in the same way, did not fall (+0.8 %, usual change 4.0 %). Block 1 was at a reduced price most of the time. The regulator's 47 MW is the difference of two winters and by its own words no proof.
+
+*Outlying days.* One rule for all series and countries: fit by least squares, leave out the days whose residual is more than 5 robust standard deviations (1.4826 times the median absolute deviation), fit again, four rounds.
+
+*Against the neighbours.* Hourly means of the load of Slovenia, Austria, Hungary, Croatia and northern Italy (ENTSO-E, restricted: no number that rests on the neighbours is given here or on the page), from November 2022 on. Working days in winter that are free in none of the five, without 24 December to 6 January. Measured is the logarithm of the load of one hour over the next, Slovenia less the mean of the four, with the corrections above (level and slope of each month in place of the season), the winters 2024/25 and 2025/26 against 2023/24; the errors allow for days of one week being alike. Then each neighbour was put in the place of Slovenia, against the other three. At all four hours where the block changes on a winter working day (6, 7, 20 and 22 h) Slovenia moved to the cheaper side, against the mean and against each neighbour alone, with two Slovenian series. No neighbour did so at all four. Seven pairs of hours without a change of block moved less on average, but some of them as much as the smaller of the four.
+
+*Why it is probable and not proven.*
+- Only two winters before the change, and four neighbours: chance cannot be ruled out with so few. In one of them the evening moved too, without our blocks.
+- At 22 h Slovenia was already moving that way the winter before.
+- Block 1 as a whole against block 2 or 3 gives no clear answer: it depends on which Slovenian series is used, as the sun behind the meter counts differently in them.
+- The neighbours are corrected with the weather of Ljubljana. Whether one of them changed its own tariffs was not checked. Cars, heat pumps and batteries are not told apart.
+
+*The mistake.* Until 23 December 2026 this decision and the page said 3.0 %, with a usual change of 0.7 %, and "cannot be told". Most of it came from one evening with faulty values in the public series, 7 November 2023 at 21 and 22 h, in the winter that served as the comparison. The other results that rest on load were counted again without faulty hours and stand: the 100 highest hours, noon in summer, the correlations of 2025 and the daily peak.
 
 **The calculator** uses what is billed, not what a list shows: in January and February 2025 households paid the price of block 2 for the power in block 1, by law; block 1 is phased in at 50 % (November 2025 to February 2026), 70 % (November 2026 to February 2027) and 90 % (November and December 2027). Power is paid for the blocks that occur in the month. For the usual house it gives 194 EUR in 2027 against 193 published. The homes, their power and the course of a day are invented and listed on the page. Exceeding the agreed power is left out: the factor was not found. Household prices of power before 2019 jump in the source and are not used.
 
@@ -3344,3 +3356,19 @@ A process that still runs older code is not held back by this: after a deploy th
 - **The Parquet file of the catalogue holds the number alone, without the word.** A column more would change the file for everybody; that is a decision of its own.
 
 **Consequences.** After the command some 290 months of the views are in the list of stale means again; the nights work them off.
+
+## D-182: The quality of rivers comes from a published collection until the EEA's own service answers (2026-12-23)
+
+**Context.** The user asked for water quality. Slovenia reports it to the European Environment Agency (Waterbase), whose service answered 503 on 23 December. GRQA 1.4 (Zenodo, CC BY 4.0) holds a copy of a part of Waterbase.
+
+**Decision.** A source of its own, `river_quality`: seven quantities at 24 stations, 162 series, 17,557 samples from 1995 to 2021. Public, with credit to GRQA and to the EEA.
+
+- **In the database, not in the lake.** First it was a data set of `published`, a source of the lake; there the page of a station has "No data" in place of a last value.
+
+- **Read in parts.** The zip has 1.8 GB. Only its list of files and seven tables are asked for, 10 seconds apart as Zenodo's robots.txt wants, and only the rows for Slovenia are kept. The checksum of each table is verified, and noted with that of our part of it. Asked again (`--force`), a table is fetched only when the list or our file differs from the note. The zip's address and size are fixed in the code, so the record itself is not asked: the robots.txt of Zenodo closes that part of its API.
+- **As Slovenia reported them:** nitrate as NO3 and ammonium as NH4, not as nitrogen, as GRQA converts them. So nitrate has the unit of the limit for drinking water.
+- **Below detection** is the limit of detection with the flag 6, `below_detection` (D-199), from the start: 2,812 of the values, about a quarter for phosphorus, BOD5, ammonium and suspended solids. The limit changed over the years, so a step in a low curve can be the laboratory.
+- **Nitrite and COD are left out:** they begin only in 2020.
+- **Stations are places of their own**, kind `water_quality`, not merged with the gauges of ARSO. Names are written with č, š and ž by hand.
+
+**Consequences.** These are single samples of the past, 2 to 26 a year, the newest of December 2021. A page gives the day of the sample and its age ("last sample"), never the value as the state of now; on the general map a place with nothing but samples is a hollow circle. `/latest` says of a value that it is a limit (`remark`), as `/series` does. No rule watches these series: the rules of silence name their sources, the others look at values of the last day. When the EEA answers, its table replaces this one or continues it, after a check on the same samples.
