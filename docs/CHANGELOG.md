@@ -39,6 +39,11 @@ Times are local (CET) unless marked UTC.
 - The other 19 already end in a river that is drawn, at the border, or, the Reka, in Škocjan. None has a gap along its way. The limit of 40 km stays: the Selška Sora (33.9 km) is not drawn.
 - To deploy: pull, `jobs restart api`. No migration, no web build. A browser may keep the old lines for up to 6 hours, and a page that stays open until it is loaded again.
 
+## 2026-12-23: A dashboard can be brought from its file one at a time (code)
+
+- `python -m soca_fm.api.dashboards sync --only <slug>`; `--force` (over what somebody saved in the editor) is refused without `--only`.
+- To deploy: pull. No restart.
+
 ## 2026-12-23: The situation board colours the municipalities by interventions per inhabitant, D-170 (code)
 
 - The interventions of 112 in the last 24 hours per 1,000 inhabitants, from three on, in four fixed steps. A quiet day stays without colour. A click on a municipality gives its numbers.
