@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from soca_fm.ingest import elektro_ljubljana, eles, radioaktivnost, sensor_community
+from soca_fm.ingest import common, elektro_ljubljana, eles, radioaktivnost, sensor_community
 
 
 def test_elektro_ljubljana_interval_end_and_groups():
@@ -17,6 +17,24 @@ def test_eles_lines():
                          "01.06.2015;H01;DV 220 kV Beričevo-Kleče;'-4\n")
     assert d["series_id"].tolist() == ["eles:line_flow:220_kv_bericevo_klece"] and d["value"].tolist() == [-4]
     assert d["timestamp"].iloc[0] == pd.Timestamp("2015-05-31 22:00", tz="UTC")
+
+
+def test_an_impossible_flow_on_a_line_is_flagged_and_kept(monkeypatch, tmp_path):
+    d = eles.parse_lines("Datum;Ura;NazivDV;Vrednost\n"
+                         "29.05.2016;H18;DV 220 kV Beričevo-Kleče;166720\n"
+                         "04.01.2017;H24;DV 400 kV Beričevo-Podlog;'-5000173\n"
+                         "04.01.2017;H23;DV 400 kV Beričevo-Podlog;'-1272\n"
+                         "04.01.2017;H23;DV 110 kV Koper-Buje;300\n")
+    assert [None if pd.isna(f) else f for f in d["quality_flag"]] == ["invalid", "invalid", None, "invalid"]
+    assert d["value"].tolist() == [166720, -5000173, -1272, 300]
+    # the files written before the flags get them, once
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    common.save_frame(d[["series_id", "timestamp", "value"]], "eles", "lines_hourly_2017")
+    common.save_frame(d[d["value"] == -1272][["series_id", "timestamp", "value"]], "eles", "lines_hourly_2015")
+    assert (eles.flag_lines(), eles.flag_lines()) == (3, 0)
+    now = pd.read_parquet(tmp_path / "eles" / "lines_hourly_2017.parquet")
+    assert sorted(now["value"]) == sorted(d["value"]) and (now["quality_flag"] == "invalid").sum() == 3
+    assert "quality_flag" not in pd.read_parquet(tmp_path / "eles" / "lines_hourly_2015.parquet")
 
 
 def test_radioaktivnost_offsets_and_nulls():

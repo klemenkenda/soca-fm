@@ -41,6 +41,7 @@ from .auth import (
     UserCreated,
     UserList,
 )
+from .burja import BurjaCourse, BurjaStorms
 from .chart import SeriesChart
 from .common import (
     Credit,
@@ -98,6 +99,8 @@ from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
 from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .radiation import RadiationNights, RadiationRain, RadiationRules, RadiationSnow, RadiationStations
 from .registry import (
+    Arrival,
+    Arrivals,
     Catalogue,
     Citation,
     Entity,
@@ -111,6 +114,7 @@ from .registry import (
     MapField,
     MapFieldItem,
     MapFieldList,
+    MapGrid,
     MapRoad,
     MapRoads,
     MapSites,
@@ -127,6 +131,8 @@ from .registry import (
     SourcePage,
     TrafficCounter,
     TrafficJam,
+    UsedDashboard,
+    UsedForecast,
     WaterAhead,
     WaterCourse,
     WaterForecast,
@@ -163,8 +169,12 @@ __all__ = [
     "AlertAreas",
     "AlertDetail",
     "AlertPage",
+    "Arrival",
+    "Arrivals",
     "AuditEvent",
     "AuditPage",
+    "BurjaCourse",
+    "BurjaStorms",
     "Catalogue",
     "Citation",
     "Credit",
@@ -240,6 +250,7 @@ __all__ = [
     "MapField",
     "MapFieldItem",
     "MapFieldList",
+    "MapGrid",
     "MapRoad",
     "MapRoads",
     "MapSites",
@@ -314,6 +325,8 @@ __all__ = [
     "TokenList",
     "TrafficCounter",
     "TrafficJam",
+    "UsedDashboard",
+    "UsedForecast",
     "User",
     "UserChange",
     "UserCreated",

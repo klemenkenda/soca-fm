@@ -9,8 +9,8 @@ from starlette.responses import Response
 
 from soca_fm.store.queries import registry
 
-from .. import cache, models
-from ..deps import Caller, Database
+from .. import cache, models, uses
+from ..deps import Caller, Database, Lang
 from ..errors import not_found
 from ..models.common import ERRORS, NOT_FOUND
 
@@ -32,6 +32,19 @@ def sources(request: Request, db: Database, access: Caller) -> Response:
         return {"items": items, "next": None, "total": registry.totals(db.conn)}, []
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+
+
+@router.get("/arrivals", response_model=models.Arrivals, summary="When each source came, and what it is used for")
+def arrivals(request: Request, db: Database, access: Caller, lang: Lang) -> Response:
+    """The sources the caller may see, the newest first, each with the moment its first data were in the
+    system (the time of the oldest file kept of it), what it brings in plain words, how much there is of it, and what
+    is made with it: the forecasts of its series, those that read it, and the dashboards that show it. Of these too
+    only what the caller may see. A source whose first data have not been found yet comes last, without a time."""
+
+    def build() -> tuple[Any, list[int]]:
+        return uses.arrivals(db.conn, access, lang), []
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, extra=(lang,))
 
 
 GROWTH_DAYS = 8

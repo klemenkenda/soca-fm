@@ -88,6 +88,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/arrivals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * When each source came, and what it is used for
+         * @description The sources the caller may see, the newest first, each with the moment its first data were in the
+         *     system (the time of the oldest file kept of it), what it brings in plain words, how much there is of it, and what
+         *     is made with it: the forecasts of its series, those that read it, and the dashboards that show it. Of these too
+         *     only what the caller may see. A source whose first data have not been found yet comes last, without a time.
+         */
+        get: operations["arrivals_api_v1_arrivals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/account": {
         parameters: {
             query?: never;
@@ -622,6 +645,46 @@ export interface paths {
          * @description For a lost phone. The person's sessions end; they can set up a new one.
          */
         delete: operations["reset_second_factor_api_v1_auth_users__user_id__second_factor_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/burja/storm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The course of one storm
+         * @description Wind, gusts, direction and temperature every ten minutes, with some hours before and after.
+         */
+        get: operations["storm_api_v1_burja_storm_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/burja/storms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every storm of burja at Podnanos
+         * @description Counted by our own rule, which the answer carries: with another rule there are more or fewer.
+         */
+        get: operations["storms_api_v1_burja_storms_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1367,6 +1430,27 @@ export interface paths {
          *     caller may see; the climate averages are the same for all. A place without a value is empty.
          */
         get: operations["map_field_api_v1_map_fields__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/map/grid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The transmission grid, for a map of its own
+         * @description The lines of 110, 220 and 400 kV simplified to about 50 m, the substations and the large power
+         *     plants with their power. From open data; it is no operator's model and says nothing about switching.
+         */
+        get: operations["map_grid_api_v1_map_grid_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2459,6 +2543,89 @@ export interface components {
             /** Next */
             next?: string | null;
         };
+        /** Arrival */
+        Arrival: {
+            /**
+             * Access Class
+             * @enum {string}
+             */
+            access_class: "public" | "restricted" | "internal";
+            /**
+             * Added At
+             * @description When the first data of the source were in the system.
+             */
+            added_at?: string | null;
+            /**
+             * Brings
+             * @description What it brings, in half a sentence.
+             */
+            brings?: string | null;
+            /**
+             * Dashboards
+             * @default []
+             */
+            dashboards: components["schemas"]["UsedDashboard"][];
+            /**
+             * Domain
+             * @example hydro
+             */
+            domain: string;
+            /**
+             * Fetched At
+             * @description When a file of it was last fetched, where the loader keeps that.
+             */
+            fetched_at?: string | null;
+            /**
+             * First Ts
+             * @description The earliest value or event.
+             */
+            first_ts?: string | null;
+            /**
+             * Forecasts
+             * @default []
+             */
+            forecasts: components["schemas"]["UsedForecast"][];
+            /**
+             * Last Ts
+             * @description The latest value or event; it may lie ahead.
+             */
+            last_ts?: string | null;
+            /**
+             * N Events
+             * @default 0
+             */
+            n_events: number;
+            /**
+             * N Records
+             * @description Records of a register: buildings, roads, health care providers.
+             * @default 0
+             */
+            n_records: number;
+            /**
+             * N Series
+             * @description Series the caller may see, road sections included.
+             */
+            n_series: number;
+            /**
+             * Name
+             * @description The identifier of the source.
+             * @example arso_live
+             */
+            name: string;
+            /** Publisher */
+            publisher?: string | null;
+            /**
+             * Title
+             * @description Its name in plain words.
+             * @example ARSO, live measurements
+             */
+            title: string;
+        };
+        /** Arrivals */
+        Arrivals: {
+            /** Items */
+            items: components["schemas"]["Arrival"][];
+        };
         /** AuditEvent */
         AuditEvent: {
             /**
@@ -2567,6 +2734,162 @@ export interface components {
              * @enum {string}
              */
             view: "scene" | "currents" | "year" | "layers" | "rose" | "storms";
+        };
+        /** BurjaCourse */
+        BurjaCourse: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Direction
+             * @description Degrees the wind comes from.
+             */
+            direction: (number | null)[];
+            /**
+             * First
+             * Format: date-time
+             * @description The time of the first value of each list, some hours before the storm.
+             */
+            first: string;
+            /** Gust */
+            gust: (number | null)[];
+            /**
+             * Mean
+             * @description The mean wind; None where there is no reading.
+             */
+            mean: (number | null)[];
+            /** Step S */
+            step_s: number;
+            storm: components["schemas"]["BurjaStorm"];
+            /**
+             * Temperature
+             * @description °C
+             */
+            temperature: (number | null)[];
+        };
+        /**
+         * BurjaRule
+         * @description What we count as one storm; our own rule, not ARSO's.
+         */
+        BurjaRule: {
+            /** From Deg */
+            from_deg: number;
+            /**
+             * Gust
+             * @description The least gust that counts.
+             */
+            gust: number;
+            /**
+             * Pause H
+             * @description A storm is over after so many hours without such a gust.
+             */
+            pause_h: number;
+            /**
+             * Readings
+             * @description At least so many readings of ten minutes.
+             */
+            readings: number;
+            /**
+             * To Deg
+             * @description The wind comes from between these two directions.
+             */
+            to_deg: number;
+        };
+        /** BurjaStorm */
+        BurjaStorm: {
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Gust
+             * @description The strongest.
+             */
+            gust: number;
+            /**
+             * Gust At
+             * Format: date-time
+             */
+            gust_at: string;
+            /** Hours */
+            hours: number;
+            /**
+             * Readings
+             * @description How many readings of ten minutes had such a gust.
+             */
+            readings: number;
+            /**
+             * Start
+             * Format: date-time
+             * @description The first reading that counts; names the storm in `/burja/storm`.
+             */
+            start: string;
+        };
+        /** BurjaStorms */
+        BurjaStorms: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Entity Id
+             * @description The station; None when it is not in the store.
+             */
+            entity_id: number | null;
+            /** First */
+            first: string | null;
+            /**
+             * Last
+             * @description The newest reading: a storm after it is not counted yet.
+             */
+            last: string | null;
+            rule: components["schemas"]["BurjaRule"];
+            /**
+             * Storms
+             * @description The oldest first.
+             */
+            storms: components["schemas"]["BurjaStorm"][];
+            usual: components["schemas"]["BurjaUsual"] | null;
+        };
+        /**
+         * BurjaUsual
+         * @description The strongest gust of each ten minutes, over all years: the middle, and where 8 of 10 lie.
+         */
+        BurjaUsual: {
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Middle */
+            middle: number;
+        };
+        /**
+         * BurjaWidget
+         * @description The burja at Podnanos: one storm in the valley under Nanos, or one of the pictures that go with it.
+         */
+        BurjaWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "burja";
+            /**
+             * View
+             * @default scene
+             * @enum {string}
+             */
+            view: "scene" | "force" | "year";
         };
         /** Catalogue */
         Catalogue: {
@@ -2830,7 +3153,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -4549,6 +4872,66 @@ export interface components {
             /** Items */
             items: components["schemas"]["Grant"][];
         };
+        /** GridLine */
+        GridLine: {
+            /**
+             * Between
+             * @description Of an unnamed line tied to exactly two substations: their names.
+             */
+            between: string[];
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Geometry
+             * @description GeoJSON, simplified.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /**
+             * Unnamed
+             * @description The register has no name for it; `name` is only its voltage.
+             */
+            unnamed: boolean;
+            /** Voltage Kv */
+            voltage_kv?: number | null;
+        };
+        /** GridPlace */
+        GridPlace: {
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+        };
+        /** GridPlant */
+        GridPlant: {
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Plant Kind */
+            plant_kind?: string | null;
+            /**
+             * Power Mw
+             * @description Empty where no source we hold has it.
+             */
+            power_mw?: number | null;
+            /**
+             * Power Source
+             * @description Whose number `power_mw` is.
+             */
+            power_source?: string | null;
+        };
         /** Group */
         Group: {
             /**
@@ -5425,6 +5808,20 @@ export interface components {
         MapFieldList: {
             /** Items */
             items: components["schemas"]["MapFieldItem"][];
+        };
+        /** MapGrid */
+        MapGrid: {
+            /** Attribution */
+            attribution: components["schemas"]["Credit"][];
+            /** Lines */
+            lines: components["schemas"]["GridLine"][];
+            /**
+             * Plants
+             * @description The large ones only.
+             */
+            plants: components["schemas"]["GridPlant"][];
+            /** Substations */
+            substations: components["schemas"]["GridPlace"][];
         };
         /** MapGroup */
         MapGroup: {
@@ -7691,6 +8088,30 @@ export interface components {
              */
             title: string;
         };
+        /**
+         * SourceArrivalsWidget
+         * @description The sources of data in the order they came: a line of time to zoom and play, or the table that goes with it.
+         */
+        SourceArrivalsWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "source_arrivals";
+            /**
+             * View
+             * @default timeline
+             * @enum {string}
+             */
+            view: "timeline" | "table";
+        };
         /** SourceDetail */
         SourceDetail: {
             /**
@@ -8211,6 +8632,33 @@ export interface components {
             text_en?: string | null;
             /** Text Sl */
             text_sl?: string | null;
+        };
+        /** UsedDashboard */
+        UsedDashboard: {
+            /**
+             * Slug
+             * @example rivers
+             */
+            slug: string;
+            /** Title */
+            title: string;
+        };
+        /** UsedForecast */
+        UsedForecast: {
+            /**
+             * Group
+             * @description A group of `/forecasts`.
+             * @example rivers
+             */
+            group: string;
+            /**
+             * Role
+             * @description `target`: series of this source are forecast. `input`: the forecast reads it. `history`: its older values of the same quantity stand in where the target has none, also in the back-tests.
+             * @enum {string}
+             */
+            role: "target" | "input" | "history";
+            /** Title */
+            title: string;
         };
         /** User */
         User: {
@@ -8783,6 +9231,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    arrivals_api_v1_arrivals_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Arrivals"];
+                };
             };
             /** @description An argument cannot be used. */
             422: {
@@ -10590,6 +11088,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    storm_api_v1_burja_storm_get: {
+        parameters: {
+            query: {
+                /** @description The `start` of a storm in `/burja/storms`. */
+                start: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BurjaCourse"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    storms_api_v1_burja_storms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BurjaStorms"];
                 };
             };
             /** @description An argument cannot be used. */
@@ -12762,6 +13357,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map_grid_api_v1_map_grid_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapGrid"];
                 };
             };
             /** @description An argument cannot be used. */

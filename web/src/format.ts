@@ -1,6 +1,6 @@
 // Numbers and times as people read them. Display is in Slovenian time; the API speaks UTC.
 const LOCALES: Record<string, string> = { sl: 'sl-SI', en: 'en-GB' };
-const ZONE = 'Europe/Ljubljana';
+export const ZONE = 'Europe/Ljubljana';
 
 export function locale(lang: string): string {
   return LOCALES[lang] ?? 'en-GB';
