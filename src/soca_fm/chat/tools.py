@@ -5,7 +5,7 @@
     desk.results, desk.blocks, desk.links                                   # what our page shows
 
 Every search is made twice: as nobody, which gives what the model may be told, and as the person. What only the person
-sees is told as a number of a series with its source and quantity, and its values never. Sources for admins only are left
+sees is told as a made-up number of a series with its source and quantity; its real number and its values never. Sources for admins only are left
 out for everybody, admins too: a language model reads the answers (as for tokens, D-202). Nothing here writes.
 """
 
@@ -41,6 +41,7 @@ ROWS = 60  # of a table
 VALUES = 50_000  # read of one series, before means are taken
 SPAN = dt.timedelta(days=30)
 _NICE = ("10min", "15min", "30min", "1h", "3h", "6h", "12h", "1D", "2D", "7D", "30D", "90D", "365D")
+MADE_UP = 2_000_000_000  # numbers above it stand for closed series, and count only within one question
 _WRITTEN = {"Cel": "°C", "deg": "°", "1": ""}
 
 
@@ -186,6 +187,7 @@ class Desk:
         self.blocks: list[Row] = []
         self.links: dict[str, str] = {}  # path -> title on our page
         self.names: list[str] = []  # what was told: numbers in them may stand in the words
+        self._stands_for: dict[int, int] = {}  # made-up number -> the closed series
         self._sources = {r["name"]: r for r in registry.sources(conn, self.access) if not admins_only.named(r["name"])}
         self._quantities = {r["code"]: r for r in registry.quantities(conn)}
 
@@ -252,13 +254,46 @@ class Desk:
         lo = dt.datetime.combine(max(first, dt.date(1850, 1, 1)), dt.time(), ZONE).astimezone(dt.UTC)
         return lo, min(dt.datetime.combine(last + dt.timedelta(days=1), dt.time(), ZONE).astimezone(dt.UTC), self.now)
 
-    def _one(self, series_id: int) -> One:
+    def outside(self, series_id: int) -> int:
+        """The number of a series as the model gets it: of a public one its own, else a made-up one."""
+        seen = registry.series_one(self.conn, self.nobody, series_id=series_id)
+        return series_id if seen is not None and self._open(seen) else self._made_up(series_id)
+
+    def _made_up(self, series_id: int) -> int:
+        for number, real in self._stands_for.items():
+            if real == series_id:
+                return number
+        number = MADE_UP + 1 + len(self._stands_for)
+        self._stands_for[number] = series_id
+        return number
+
+    def ours(self, args: Any) -> Any:
+        """The arguments of a tool with the real numbers, to be kept here."""
+        return self._numbers(args, lambda i: self._stands_for.get(i, i))
+
+    def theirs(self, args: Any) -> Any:
+        """Kept arguments as they may leave now."""
+        return self._numbers(args, self.outside)
+
+    @staticmethod
+    def _numbers(args: Any, change: Callable[[int], int]) -> Any:
+        ids = args.get("series_ids") if isinstance(args, dict) else None
+        return {**args, "series_ids": [change(int(i)) for i in ids]} if isinstance(ids, list) else args
+
+    def path(self, told: str) -> str:
+        """A path that the model gives back, as our page needs it."""
+        m = re.fullmatch(r"/series/(\d{1,10})", told)
+        return f"/series/{self._stands_for[int(m[1])]}" if m and int(m[1]) in self._stands_for else told
+
+    def _one(self, number: int) -> One:
+        series_id = self._stands_for.get(number, number)
         seen = registry.series_one(self.conn, self.nobody, series_id=series_id)
         is_open = seen is not None and self._open(seen)
         mine = registry.series_one(self.conn, self.access, series_id=series_id)
         row = seen if is_open else mine
-        if row is None or row["source"] not in self._sources:
-            raise Wrong(f"series {series_id} is not there")
+        # a closed series called by its real number was not told by us: that it exists is not confirmed
+        if row is None or row["source"] not in self._sources or (not is_open and number == series_id):
+            raise Wrong(f"series {number} is not there")
         if row["kind"] == "forecast":
             raise Wrong("forecasts are not analysed here: link to /forecasts")
         path = self._link(f"/series/{series_id}", self._title(mine or row))
@@ -357,12 +392,14 @@ class Desk:
         return {k: v for k, v in out.items() if v not in (None, "")}
 
     def _closed(self, r: Row) -> Row:
+        self._link(f"/series/{r['series_id']}", self._title(r))
+        number = self._made_up(r["series_id"])
         return {
-            "series_id": r["series_id"],
+            "series_id": number,
             "quantity": r["quantity"],
             "source": r["source"],
             "not_public": True,
-            "path": self._link(f"/series/{r['series_id']}", self._title(r)),
+            "path": f"/series/{number}",
         }
 
     def _near(self, place: int, quantity: str, km: float) -> list[int]:

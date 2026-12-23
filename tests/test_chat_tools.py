@@ -15,6 +15,7 @@ from soca_fm.chat import tools, words
 from soca_fm.chat.tools import Desk
 
 TWIN = Path(__file__).parent / "fixtures" / "twin_small.sql"
+MADE_UP = tools.MADE_UP + 1  # the first closed series of a question
 NOW = dt.datetime(2026, 1, 3, tzinfo=dt.UTC)
 DAYS = {"first_day": "2026-01-01", "last_day": "2026-01-03"}
 PERSON = Access(user_id=1, role="viewer", via="session")
@@ -113,22 +114,24 @@ def test_values_of_a_closed_source_are_shown_but_never_told(twin, access, kind):
     d = desk(twin, access)
     listed = d.run("series_of", {"source": "sunseed"})
     assert listed["series"][0] == {
-        "series_id": 25, "quantity": "active_power", "source": "sunseed", "not_public": True, "path": "/series/25",
+        "series_id": MADE_UP, "quantity": "active_power", "source": "sunseed", "not_public": True,
+        "path": f"/series/{MADE_UP}",
     }  # fmt: skip
-    got = analyse(d, kind, [25])
+    got = analyse(d, kind, [MADE_UP])
     assert set(got["results"][0]) == {"id", "values_not_shown_to_you"}
     assert "Meter" not in json.dumps([listed, got]) and "Meter" not in " ".join(d.names)
     assert d.results["r1"].hidden and "Meter 1" in d.results["r1"].title
     if kind == "summary":
         assert words.own(d.results, "en").startswith("Active power, Meter 1: number of values: 48; mean: 36.8 kW")
-        latest = d.run("latest", {"series_ids": [25]})
+        latest = d.run("latest", {"series_ids": [MADE_UP]})
         assert "48.5" not in json.dumps(latest) and d.blocks[-2]["rows"][0][1] == 48.5
 
 
 def test_a_result_of_an_open_and_a_closed_series_is_closed(twin):
     d = desk(twin, GRANTED)
+    closed = d.outside(25)
     for kind in ("compare", "correlation"):
-        got = analyse(d, kind, [1, 25])
+        got = analyse(d, kind, [1, closed])
         assert "values" not in got["results"][-1]
 
 
@@ -188,3 +191,20 @@ def test_bars_say_what_they_are(twin):
     assert "vsota vsakega leta" in d.blocks[2]["series"][0]["name"] and d.blocks[3]["how"] == "total_by_year"
     analyse(d, "correlation", [1, 3])
     assert d.blocks[-1]["notes"] == ["no_cause"]
+
+
+def test_a_closed_series_has_a_made_up_number_for_the_model(twin):
+    d = desk(twin, GRANTED)
+    assert [d.outside(i) for i in (1, 25, 26, 25, 9999)] == [1, MADE_UP, MADE_UP + 1, MADE_UP, MADE_UP + 2]
+    assert d.ours({"series_ids": [1, MADE_UP + 1], "kind": "compare"}) == {"series_ids": [1, 26], "kind": "compare"}
+    assert d.theirs({"series_ids": [1, 26]}) == {"series_ids": [1, MADE_UP + 1]} and d.theirs({"text": "x"}) == {
+        "text": "x"
+    }
+    assert d.path(f"/series/{MADE_UP}") == "/series/25" and d.path("/series/1") == "/series/1"
+    # its real number, which only the person can have typed, is not confirmed
+    assert (
+        analyse(d, "summary", [25])["error"]
+        == analyse(desk(twin), "summary", [25])["error"]
+        == "series 25 is not there"
+    )
+    assert analyse(d, "summary", [MADE_UP + 9])["error"].endswith("is not there")
