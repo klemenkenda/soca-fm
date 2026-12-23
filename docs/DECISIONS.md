@@ -2273,6 +2273,19 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 
 **Consequences.** No history before the first run. The number of customers cut off is not known: nobody states it.
 
+## D-147: Nine large substations that the cadastre lacks (2026-12-22)
+
+**Context.** The cadastre gave 114 substations of 110 kV or more. OpenStreetMap has some that are not among them, beside power plants above all.
+
+**Decision.**
+
+- **Eight are added to the table of D-144** (`infra/places.csv`), with positions from OpenStreetMap and so with the origin `osm:<id>`: the yards of HE Mavčiče, HE Solkan, HE Doblar and HE Formin, RP Hudo, RTP Slovenska Bistrica, RTP Ruše (industrial zone) and RTP Šoštanj (400, 220 and 110 kV). Of each the cadastre itself has a line within 90 m.
+- **RTP Kobarid is added as likely**: OpenStreetMap gives 110 kV, but the cadastre has no line to it. Its panel says so.
+- **A line is tied to them only when the voltage fits.** A line of 400 kV passes 154 m from the yard of HE Formin and does not end there. The stations of the cadastre do not tell their voltages, so for them nothing changes.
+- **Not taken:** Straža, which is in Croatia (Hum na Sutli); two without a name or voltage near Selce and Vič; two where 200,000 V stands for 20 kV; the railway's substations, of which OpenStreetMap has seven, too few to show as if they were all.
+
+**Consequences.** They count as critical. They feed no supply area, since no distribution company is named for them.
+
 ## D-148: Lake Cerknica has a dashboard with one slider from 1954 into the days ahead (2026-12-22)
 
 **Context.** The area of the lake is known by the day since 1954 (D-143), and the owner asked for a dashboard with a slider through time, the future included.
@@ -2504,3 +2517,18 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **Without access to the source nothing is asked for**, so no number or gap can tell of it.
 
 **Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.
+
+## D-172: The electricity grid is a view of its own on the map of objects, without flows (2026-12-23)
+
+**Context.** The owner asked to visualise the grid for the power of the plants. We hold 206 lines, the large substations and 32 large plants. The flows on single lines that we hold (ELES) are a closed archive, January 2015 to 16 January 2017, and ELES does not document their sign.
+
+**Decision.**
+
+- **A view, not a layer:** it shows the grid and nothing else, since among all objects the lines are lost. Lines differ by colour and by width; the colours are neither the blue of water nor those of a warning.
+- **The sign of a plant grows with its power**, the area beyond the smallest sign in proportion. A plant whose power no source gives has the smallest sign with a broken edge and says so. The small plants are left out: we hold one in many.
+- **No flow on single lines**: an archive of ten years ago is not shown on a map that reads as now.
+- **Names:** 84 lines have none in the register. Such a line says between which two substations it runs when exactly two are tied to it (18 of the 84); with one or with three nothing is said.
+- **The key does not count lines**: the register has some only in pieces of a few hundred metres, others once for each circuit, so a number would say nothing. The page says that a line which breaks off is not whole in the cadastre.
+- **One answer, `GET /map/grid`**, lines simplified to about 50 m, asked for only when the view is chosen.
+
+**Consequences.** The map says that it is from open data and does not know what is switched on. Flows at the borders and outages of now need ENTSO-E's data more often than once a day; until then they are not shown.

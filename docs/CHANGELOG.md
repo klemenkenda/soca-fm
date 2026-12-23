@@ -4,12 +4,36 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: What a visitor does not see is named whole (code)
+
+- The situation board and the situation in detail name power cuts too among what is missing without a login.
+- On the map a layer of events whose source is closed to the reader has no number; "Grid outage" showed 0.
+- To deploy: web build, with the two entries below.
+
+## 2026-12-23: What goes on now is found quickly for a visitor too (code)
+
+- `/events?phase=now` took about a second without a login: almost nothing matched, so the database walked through all events by their start. It now collects what goes on by the index of types first. Measured on a test copy with 1.8 million made-up events: 0.03 s instead of 0.41 s. The answers are the same.
+- To deploy: pull, `jobs restart api`. No migration, no new index.
+
+## 2026-12-23: Nine large substations that were missing, D-147 (code)
+
+- The yards of HE Mavčiče, HE Solkan, HE Doblar and HE Formin, RP Hudo, RTP Slovenska Bistrica, RTP Ruše (industrial zone), RTP Šoštanj, and as likely RTP Kobarid. `infra plants` now also adds the ties of lines to substations that are missing; it removes none.
+- To deploy: pull, `infra plants`, then `infra landslides`, `infra wildfire`, `infra exposure` and `infra dependencies`; `jobs restart api`, web build. No migration.
+
+## 2026-12-23: The electricity grid as a view of the map of objects, D-172 (code)
+
+- "Električno omrežje" above the list of objects shows only the lines of 110, 220 and 400 kV by voltage, the large substations and the large plants, whose sign grows with their power. A click says what it is, with the source. The address `/objects?view=grid` leads there.
+- A line that the register has no name for says between which two substations it runs, where its ties give exactly two.
+- The API: `GET /map/grid`, asked for only when the view is chosen.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
 ## 2026-12-23: A dashboard of the burja at Podnanos, D-150 (code)
 
 - `/dashboards/burja`, public, marked as a draft: the valley under Nanos moved by the wind measured every ten minutes since 2015; a storm to play, with a gauge and its course; this storm among all others; how hard the wind pushes a person, an umbrella and the side of a lorry (calculated); storms by month.
 - What counts as a storm is our own rule. The API: `/api/v1/burja/storms` and `/api/v1/burja/storm`.
 - New: `scripts/web_deploy.py` puts a web build into use without emptying the live folder, and deletes assets that no build of the last 14 days had. DEPLOYMENT.md 3.13 says how. The `web_deploy.cmd` in the scratch folder on sentinel is no longer needed.
 - To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`. No migration.
+
 ## 2026-12-23: A dashboard on the sinking bed of the Mura, D-160 (code)
 
 - "The Mura is sinking into its bed": a bank cut open at Petanjci, with a person for the scale. The visitor moves the year and the water at the same flow sinks, by 75 cm from 1957 to 1966 to 2015 to 2024. Below: both gauges year by year, and then and now at three flows.
