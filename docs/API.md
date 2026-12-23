@@ -186,7 +186,8 @@ claude mcp add --transport http soca-dt https://<site>/mcp --header "Authorizati
 ```
 
 This keeps the token as plain text in the program's settings on that computer. Tools: `overview`, `search`, `sources`,
-`place`, `find_series`, `values`, `latest`, `events`, `alerts`; all only read. A long answer is cut, says `truncated`, and
+`place`, `find_series`, `values`, `latest`, `events`, `event_counts`, `alerts`, `forecast`, `dashboards` (with the
+indicators) and `system` (its state for everybody; jobs, logs, loader and machines with the scope `ops`); all only read. A long answer is cut, says `truncated`, and
 gives in `next` the arguments for the rest. Each tool asks one to seven routes of the API, and each counts as a request.
 
 ## For who changes the API

@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Four more tools at /mcp: counts of events, forecasts, dashboards, the system (code)
+
+- `event_counts`: how many events, by type, day or hour, or of one type over a longer time with the places where most happened. `forecast`: the groups, a group in short, or the curve of a series with its band and accuracy. `dashboards`: what the dashboards show, and the indicators with their definitions and values. `system`: what is not well; with the scope `ops` also jobs, logs, the loader, archives and machines.
+- To deploy: pull, `jobs restart api`. No migration, no web build.
+
 ## 2026-12-23: API tokens on the page of one's own account (code)
 
 - "My account" lists one's API tokens, makes a new one and revokes it. The token is shown once, with the finished line for Claude Code. It lasts 90 days unless another end is chosen (30, 180 or 365 days). It also reads the data opened to its owner, unless that is unticked; Operations are offered to operators and administrators only, and are off.
