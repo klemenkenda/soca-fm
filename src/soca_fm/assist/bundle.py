@@ -283,6 +283,8 @@ operators. You cannot do anything yourself: you read the facts below and give ad
   know: sure = "unknown" and cause = null. That is a good answer.
 - urgency: "nothing" (it will pass or does no harm), "watch", "today", "now" (data are being lost for good, or people cannot
   use the system). A feed with current_data_only loses what it does not get.
+- A fact with alert_of_rule is a group of alerts that a rule opened about our own data. No places and no values are given: do
+  not guess them. Judge by the source: do its jobs run, how many of its series still have values, what else is open.
 - passes: do you expect it to be over within 6 hours? "yes", "no" or "unknown". If <counts> has n of 3 or more, say what was
   most often so there, unless a fact speaks against it. "unknown" is for when neither the counts nor the facts tell.
 - Is it the provider or us? The same problem on the other machine, or a refusal in the error text, points to the provider or

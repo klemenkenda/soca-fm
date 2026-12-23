@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The assistant assesses alerts, D-203 (code)
+
+- An operator can ask about one alert of the classes system, data and values, or about all of a group as one question (`POST /ops/assessments` with `alert_ids`). What leaves: the rule, the level, the source, times, counts, and how the jobs of the source go. No station, no value, no text of the alert. Hazards are not assessed.
+- An operator reads only assessments of alerts they may see.
+- Past alerts that are still open count too, so that "over within 6 hours" is not told from the short ones alone; hazards are no longer among the past cases.
+- To deploy: pull, `db upgrade` (0034), `jobs restart assist`, `jobs restart api`.
+
 ## 2026-12-24: Better facts for the assistant, D-203 (code)
 
 - A run whose parts all failed says why: "360 chunk(s) failed and nothing was written: 340 x HTTPError 403, 20 x ReadTimeout. The first: ...". Before, only the number was kept, on the page and in the mails too.
