@@ -17,6 +17,8 @@ from starlette.responses import Response
 
 from soca_fm import auth
 from soca_fm.jobs import common as settings
+from soca_fm.registry import series_names
+from soca_fm.registry.road_names import slovenian
 from soca_fm.rules import cap, engine, notify
 from soca_fm.store.queries import alerts as queries
 
@@ -66,6 +68,7 @@ def _item(row: dict[str, Any], lang: str) -> dict[str, Any]:
     out["label"] = row[first] or row[second] or row["rule"]  # a rule written without labels: its code
     # in the language asked for, as in the messages: the stored title and text are English
     out["title"] = notify.title(row, lang)
+    out["series_name"] = series_names.in_language(row["series_name"], lang)
     if lang != "en":
         out["text"] = None
     out["acknowledged_at"] = row["ack_at"]
@@ -190,6 +193,57 @@ def areas(
         return {"by": by, "items": items, "attribution": credits(request, db, sources)}, sources
 
     return _answer(request, access, build, lang)
+
+
+@router.get("/alerts/missing", response_model=models.AlertsMissing, summary="Missing data, one line per station")
+def missing(request: Request, db: Database, access: Caller, lang: Lang) -> Response:
+    """The open alerts of class `data`, put together: one item per station and cause with the
+    measurements inside it, and one per source that lost many stations at once, with its stations
+    inside. For callers with the scope `ops`; others get empty lists. The alerts themselves are those
+    of `/alerts`."""
+
+    def build() -> tuple[Any, set[int]]:
+        sources, places = queries.missing(db.conn, access)
+
+        def place(p: dict[str, Any]) -> dict[str, Any]:
+            name = slovenian(p["place"]) if lang == "sl" and p["place"] else p["place"]
+            return {**p, "place": name, "alerts": [_item(r, lang) for r in p["alerts"]]}
+
+        rows = [r for p in (*places, *(q for s in sources for q in s["places"])) for r in p["alerts"]]
+        ids = {r["source_id"] for r in rows if r["source_id"] is not None}
+        return {
+            "count": len(sources) + len(places),
+            "sources": [
+                {**s, "alerts": [_item(r, lang) for r in s["alerts"]], "places": [place(p) for p in s["places"]]}
+                for s in sources
+            ],
+            "places": [place(p) for p in places],
+            "attribution": credits(request, db, ids),
+        }, ids
+
+    return _answer(request, access, build, lang)
+
+
+@router.post(
+    "/alerts/ack",
+    response_model=models.Acknowledged,
+    summary="Say that somebody has seen several alerts",
+    responses={**NOT_FOUND, 409: {"description": "None of the alerts is open."}},
+)
+def acknowledge_many(db: Database, access: OperatorChanging, body: models.AcknowledgeMany) -> Response:
+    """For operators: all alerts of a group with one note. Those that were acknowledged before or have
+    ended are left as they are; one that the caller may not see makes the whole request fail."""
+    wanted = sorted(set(body.alert_ids))
+    if queries.seen(db.conn, access, wanted) != set(wanted):
+        raise not_found("alert")
+    by = access.login or f"user {access.user_id}"
+    done = [i for i in wanted if notify.acknowledge(db.conn, i, by, body.note)]
+    if not done:
+        raise Problem(409, "None of the alerts is open: they were acknowledged before, or have ended.")
+    for i in done:
+        auth.audit.write(db.conn, access, "alert_ack", f"alert:{i}", {"note": body.note} if body.note else None)
+    db.conn.commit()
+    return Response(cache.dumps({"acknowledged": done}), media_type=cache.JSON, headers={"Cache-Control": "no-store"})
 
 
 @router.get(

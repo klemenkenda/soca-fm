@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, scenarios, serveApi, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, scenarios, serveApi, silentSource, sunPrice } from './api';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -94,6 +94,52 @@ test('an operator acknowledges an open alert with a note', async ({ page }) => {
   expect(request.postDataJSON()).toEqual({ note: 'Called the duty officer' });
   expect(request.headers()['x-requested-with']).toBe('soca');
   expect(api.unexpected).toEqual([]);
+});
+
+const MISSING = '/api/v1/alerts/missing';
+
+test('stations that send nothing are one line for their source: in the menu, in the alerts, in operations and on the map', async ({ page }) => {
+  const table = answers(OPERATOR);
+  table[`GET ${MISSING}`] = { body: silentSource() };
+  table['GET /api/v1/alerts'] = { body: { items: [], next: null, attribution: [] } };
+  table['POST /api/v1/alerts/ack'] = { body: { acknowledged: [100] } };
+  const api = await serveApi(page, table);
+  await page.goto('/alerts?class=data');
+  await page.getByRole('button', { name: /ARSO: 5 of 104 weather stations without data/ }).click();
+  await expect(page.getByRole('button', { name: /Station \d: no data/ })).toHaveCount(5);
+  await page.getByRole('button', { name: /Station 1: no data/ }).click();
+  await expect(page.getByRole('list', { name: 'Measurements that do not come' }).getByRole('link')).toHaveCount(2);
+  await page.getByRole('button', { name: /Station 1: no data/ }).click();
+  await page.getByRole('textbox', { name: /Note/ }).fill('ARSO left them out');
+  const sent = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/api/v1/alerts/ack'));
+  await page.getByRole('button', { name: 'Acknowledge' }).click();
+  expect((await sent).postDataJSON()).toEqual({ alert_ids: [100, 101, 200, 201, 300, 301, 400, 401, 500, 501], note: 'ARSO left them out' });
+  await page.goto('/ops?open=alerts.data');
+  await expect(page.getByRole('complementary').getByText('ARSO: 5 of 104 weather stations without data')).toBeVisible();
+  await page.goto('/map');
+  await page.getByRole('checkbox', { name: /Also values that look wrong/ }).check();
+  await expect(page.getByText(/Station \d: no data/)).toHaveCount(5);
+  expect(api.unexpected).toEqual([]);
+});
+
+test('only an operator, and only where it is shown, asks what is missing', async ({ page }) => {
+  const table = board(answers());
+  const visitor = await serveApi(page, table);
+  const asked = (api: typeof visitor) => api.made.filter((r) => new URL(r.url()).pathname === MISSING).length;
+  for (const at of ['/', '/map', '/alerts?class=data', '/board']) {
+    await page.goto(at);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+  }
+  expect(asked(visitor)).toBe(0);
+  // the board has no menu, so nothing on it says how much is missing, whoever looks at it
+  table['GET /api/v1/auth/me'] = { body: OPERATOR };
+  await page.goto('/board');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(asked(visitor)).toBe(0);
+  await page.goto('/alerts');
+  await expect.poll(() => asked(visitor)).toBe(1);
 });
 
 test('many stations of one region are one line that opens to its alerts', async ({ page }) => {
@@ -392,7 +438,7 @@ test('the dashboards are cards with a picture, and one request brings them all',
   const table = board(answers(ANALYST));
   const card = (slug: string, title: string, category: string, more = {}) => ({
     slug, title, title_en: title, title_sl: title, access_class: 'internal', category, version: 1, updated_at: new Date().toISOString(), may_edit: false,
-    about: null, draft: false, tiles: [{ type: 'timeseries', x: 0, y: 0, w: 8, h: 4 }, { type: 'text', x: 8, y: 0, w: 4, h: 4 }, { type: 'map', x: 0, y: 30, w: 12, h: 6 }], ...more,
+    about: null, draft: false, quantities: ['traffic_flow'], ...more,
   });
   const many = Array.from({ length: 30 }, (_, i) => card(`more-${i}`, `More ${i}`, 'safety'));
   table['GET /api/v1/dashboards'] = { body: { items: [card('rivers', 'Rivers', 'environment', { about: 'Which rivers are high now.', draft: true }), card('mura', 'Mura', 'environment'), card('buoy-vida', 'Vida', 'environment'), ...many], may_create: false } };
@@ -404,9 +450,10 @@ test('the dashboards are cards with a picture, and one request brings them all',
   await expect(page.getByRole('region', { name: 'System' })).toHaveCount(0); // a group without a dashboard is not shown
   await expect(of('Rivers').getByText('Which rivers are high now.')).toBeVisible();
   await expect(of('Rivers').getByText('draft, not validated')).toBeVisible();
-  // one that has a photograph shows it, any other is drawn from its widgets, as far as the picture reaches
+  // ours have a picture of their own, one that somebody made has that of its field
   await expect.poll(() => of('Mura').locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth)).toBe(640);
-  await expect(of('Rivers').locator('svg g')).toHaveCount(2);
+  await expect(of('Rivers').locator('img')).toHaveAttribute('src', /rivers/);
+  await expect(of('More 1').locator('img')).toHaveAttribute('src', /field-traffic/);
   await expect(of('Vida').getByText('example', { exact: true })).toBeVisible(); // its values are invented
   await expect(of('Mura').getByText('example', { exact: true })).toHaveCount(0);
   await expect(main.getByRole('link')).toHaveCount(36); // the board, the situation, the 33 and the licences: none from the pictures
@@ -418,7 +465,7 @@ test('the dashboards are cards with a picture, and one request brings them all',
   const asked = api.made.map((r) => new URL(r.url()).pathname);
   expect(asked.filter((u) => u.includes('/dashboards'))).toHaveLength(1);
   expect(asked.length, asked.join('\n')).toBeLessThanOrEqual(6);
-  await of('More 29').locator('svg').click({ force: true });
+  await of('More 29').locator('img').click({ force: true });
   await expect(page).toHaveURL(/\/dashboards\/more-29$/);
 });
 
@@ -1761,6 +1808,21 @@ test('the map draws the water of a lake that comes and goes, and none where it i
   await page.reload();
   await expect(drawer).toContainText('Below 250 cm');
   await expect(drawn).toHaveCount(0);
+});
+
+test('a source kept as files by design does not look empty: its page and the catalogue say what it is', async ({ page }) => {
+  const table = answers(READER);
+  const like = (table['GET /api/v1/sources']!.body as { items: object[] }).items[0]!;
+  const files = { ...like, name: 'icon_eu', title: 'ICON-EU, made up', n_series: 0, n_obs: 0, first_ts: null, last_ts: null };
+  table['GET /api/v1/sources'] = { body: { items: [like, files] } };
+  table['GET /api/v1/sources/icon_eu'] = { body: files };
+  await serveApi(page, table);
+  await page.goto('/catalogue/sources/icon_eu');
+  await expect(page.getByRole('heading', { name: 'ICON-EU, made up' })).toBeVisible();
+  await expect(page.getByText('kept as files, for comparison with other forecasts')).toBeVisible();
+  await expect(page.locator('main')).not.toContainText('No data');
+  await page.goto('/catalogue');
+  await expect(page.getByRole('row', { name: /ICON-EU, made up/ }).getByRole('cell', { name: 'files', exact: true })).toBeVisible();
 });
 
 test('samples of drinking water: a layer for who may see it, off at first; a mark is approximate, several share one, the rest is in a list', async ({ page }) => {

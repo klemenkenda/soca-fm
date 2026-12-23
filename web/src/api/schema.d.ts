@@ -26,6 +26,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/alerts/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that somebody has seen several alerts
+         * @description For operators: all alerts of a group with one note. Those that were acknowledged before or have
+         *     ended are left as they are; one that the caller may not see makes the whole request fail.
+         */
+        post: operations["acknowledge_many_api_v1_alerts_ack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts/areas": {
         parameters: {
             query?: never;
@@ -40,6 +61,29 @@ export interface paths {
          *     the caller may see are counted. Warnings from forecasts and official warnings are not here.
          */
         get: operations["areas_api_v1_alerts_areas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Missing data, one line per station
+         * @description The open alerts of class `data`, put together: one item per station and cause with the
+         *     measurements inside it, and one per source that lost many stations at once, with its stations
+         *     inside. For callers with the scope `ops`; others get empty lists. The alerts themselves are those
+         *     of `/alerts`.
+         */
+        get: operations["missing_api_v1_alerts_missing_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2204,7 +2248,8 @@ export interface paths {
         /**
          * Several series with their latest values
          * @description For the numbers of a dashboard, in one call. A series that does not exist, or is not the
-         *     caller's to see, is left out.
+         *     caller's to see, is left out. Of a series that reaches into the future, such as tomorrow's price, the
+         *     value that holds now.
          */
         get: operations["series_latest_api_v1_series_latest_get"];
         put?: never;
@@ -2477,6 +2522,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcknowledgeMany */
+        AcknowledgeMany: {
+            /** Alert Ids */
+            alert_ids: number[];
+            /**
+             * Note
+             * @description What was seen or done.
+             * @default
+             */
+            note: string;
+        };
+        /** Acknowledged */
+        Acknowledged: {
+            /**
+             * Acknowledged
+             * @description The alerts that were open and are acknowledged now.
+             */
+            acknowledged: number[];
+        };
         /** Acknowledgement */
         Acknowledgement: {
             /**
@@ -2565,6 +2629,12 @@ export interface components {
             rule: string;
             /** Series Id */
             series_id?: number | null;
+            /**
+             * Series Name
+             * @description The series' own name, where its source gives one; in Slovenian for some.
+             * @example Wind gust
+             */
+            series_name?: string | null;
             /**
              * State
              * @enum {string}
@@ -2729,6 +2799,12 @@ export interface components {
             /** Series Id */
             series_id?: number | null;
             /**
+             * Series Name
+             * @description The series' own name, where its source gives one; in Slovenian for some.
+             * @example Wind gust
+             */
+            series_name?: string | null;
+            /**
              * State
              * @enum {string}
              */
@@ -2790,6 +2866,23 @@ export interface components {
             items: components["schemas"]["Alert"][];
             /** Next */
             next?: string | null;
+        };
+        /** AlertsMissing */
+        AlertsMissing: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Count
+             * @description Lines: sources, and stations that are in none of them.
+             */
+            count: number;
+            /** Places */
+            places: components["schemas"]["MissingPlace"][];
+            /** Sources */
+            sources: components["schemas"]["MissingSource"][];
         };
         /** Arrival */
         Arrival: {
@@ -3595,15 +3688,15 @@ export interface components {
              */
             may_edit: boolean;
             /**
+             * Quantities
+             * @description The quantity of each widget that shows one, from the top left: what the dashboard is about.
+             */
+            quantities: string[];
+            /**
              * Slug
              * @example rivers
              */
             slug: string;
-            /**
-             * Tiles
-             * @description From the top left to the bottom right.
-             */
-            tiles: components["schemas"]["Tile"][];
             /**
              * Title
              * @description In the language asked for, else in the other.
@@ -6678,6 +6771,128 @@ export interface components {
              */
             via: string;
         };
+        /**
+         * MissingPlace
+         * @description What does not come from one station, for one cause.
+         */
+        MissingPlace: {
+            /**
+             * Alerts
+             * @description One per measurement.
+             */
+            alerts: components["schemas"]["Alert"][];
+            /**
+             * Back
+             * @description Measurements that came back while others are still missing.
+             */
+            back: number;
+            /**
+             * Cause
+             * @description silent: no new values; gap: many of the last day are missing.
+             * @enum {string}
+             */
+            cause: "silent" | "gap";
+            /** Entity Id */
+            entity_id?: number | null;
+            /**
+             * Kind
+             * @description Kind of station.
+             * @example meteo
+             */
+            kind?: string | null;
+            /** Last Value At */
+            last_value_at?: string | null;
+            /** Lat */
+            lat?: number | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "info" | "warning" | "alarm";
+            /** Lon */
+            lon?: number | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Place */
+            place?: string | null;
+            /**
+             * Source
+             * @example arso_live
+             */
+            source?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "acknowledged";
+            /**
+             * Whole
+             * @description Nothing of this source comes from the station any more.
+             */
+            whole: boolean;
+        };
+        /**
+         * MissingSource
+         * @description A source that lost many stations: the fault is there and not at each of them.
+         */
+        MissingSource: {
+            /**
+             * Alerts
+             * @description The alert on the source as a whole, if the rules opened one.
+             */
+            alerts: components["schemas"]["Alert"][];
+            /**
+             * First At
+             * @description The last value of the station that is silent for longest.
+             */
+            first_at?: string | null;
+            /**
+             * Kind
+             * @description Kind of the stations; null: all of the source.
+             * @example meteo
+             */
+            kind?: string | null;
+            /**
+             * Last At
+             * @description The last value of the station that went silent last.
+             */
+            last_at?: string | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "info" | "warning" | "alarm";
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Places */
+            places: components["schemas"]["MissingPlace"][];
+            /**
+             * Silent
+             * @description Stations from which nothing comes.
+             */
+            silent: number;
+            /**
+             * Source
+             * @example arso_live
+             */
+            source: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "acknowledged";
+            /**
+             * Stations
+             * @description Stations of the source and kind with a value in the last 7 days.
+             */
+            stations: number;
+        };
         /** ModelGroup */
         ModelGroup: {
             /**
@@ -9645,22 +9860,6 @@ export interface components {
             type: "text";
         };
         /**
-         * Tile
-         * @description Where a widget stands and what kind it is: enough for a drawing of the dashboard.
-         */
-        Tile: {
-            /** H */
-            h: number;
-            /** Type */
-            type: string;
-            /** W */
-            w: number;
-            /** X */
-            x: number;
-            /** Y */
-            y: number;
-        };
-        /**
          * TimeseriesWidget
          * @description A series over the dashboard's period, with its thresholds.
          */
@@ -10397,6 +10596,73 @@ export interface operations {
             };
         };
     };
+    acknowledge_many_api_v1_alerts_ack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeMany"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Acknowledged"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description None of the alerts is open. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     areas_api_v1_alerts_areas_get: {
         parameters: {
             query?: {
@@ -10420,6 +10686,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertAreas"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    missing_api_v1_alerts_missing_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertsMissing"];
                 };
             };
             /** @description An argument cannot be used. */

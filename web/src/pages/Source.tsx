@@ -12,6 +12,7 @@ import { Download } from '../components/Download';
 import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
 import { creditOf, SourceNote } from '../components/Attribution';
+import { withoutSeries } from '../components/catalogue/noSeries';
 import { formatCount, formatDay, formatNumber, plainCode } from '../format';
 import css from './page.module.css';
 
@@ -71,14 +72,18 @@ export function Source() {
               )}
               <dt>{t('source.access')}</dt>
               <dd>{t(`access.${data.access_class}`)}</dd>
-              <dt>{t('source.coverage')}</dt>
-              <dd>
-                {data.first_ts && data.last_ts
-                  ? `${formatDay(data.first_ts, lang)} – ${formatDay(data.last_ts, lang)}`
-                  : t('state.noData')}
-              </dd>
-              <dt>{t('source.series')}</dt>
-              <dd>{formatNumber(data.n_series, lang)}</dd>
+              {!withoutSeries(data) && (
+                <>
+                  <dt>{t('source.coverage')}</dt>
+                  <dd>
+                    {data.first_ts && data.last_ts
+                      ? `${formatDay(data.first_ts, lang)} – ${formatDay(data.last_ts, lang)}`
+                      : t('state.noData')}
+                  </dd>
+                  <dt>{t('source.series')}</dt>
+                  <dd>{formatNumber(data.n_series, lang)}</dd>
+                </>
+              )}
               {data.n_road_sections > 0 && (
                 <>
                   <dt>{t('situation.roadSections')}</dt>
@@ -102,42 +107,48 @@ export function Source() {
                 <Link to="/objects?layer=water">{t('waterAreas.show')}</Link>
               </p>
             )}
-            <section className={css.section}>
-              <h2>{t('source.variables')}</h2>
-              <Answer query={catalogue} isEmpty={(c) => !c.variables?.length}>
-                {(c) => (
-                  <div className={css.card}>
-                    <Coverage
-                      variables={c.variables ?? []}
-                      colour={colourOf(familyOf(data.domain))}
-                      more={(c.n_variables ?? 0) - (c.variables?.length ?? 0)}
-                      label={(v) =>
-                        v.variable !== '-'
-                          ? v.variable
-                          : v.quantity !== '-'
-                            ? (quantities.data?.get(v.quantity)?.name ?? plainCode(v.quantity))
-                            : t('catalogue.noVariable')
-                      }
-                    />
-                  </div>
-                )}
-              </Answer>
-            </section>
-            <div className={flow.actions}>
-              <h2>{t('source.itsSeries')}</h2>
-              {me.data?.may_download && data.n_series > 0 && (
-                <Download className={flow.download} href={downloadUrl({ source: name })} sources={[name]}>
-                  {t('catalogue.download')}{' '}
-                  <small>
-                    {t('catalogue.downloadSize', {
-                      series: formatNumber(data.n_series, lang),
-                      values: formatCount(data.n_obs, lang),
-                    })}
-                  </small>
-                </Download>
-              )}
-            </div>
-            <SeriesTable list={series} />
+            {withoutSeries(data) ? (
+              <p>{t(`source.without.${withoutSeries(data)}`)}</p>
+            ) : (
+              <>
+                <section className={css.section}>
+                  <h2>{t('source.variables')}</h2>
+                  <Answer query={catalogue} isEmpty={(c) => !c.variables?.length}>
+                    {(c) => (
+                      <div className={css.card}>
+                        <Coverage
+                          variables={c.variables ?? []}
+                          colour={colourOf(familyOf(data.domain))}
+                          more={(c.n_variables ?? 0) - (c.variables?.length ?? 0)}
+                          label={(v) =>
+                            v.variable !== '-'
+                              ? v.variable
+                              : v.quantity !== '-'
+                                ? (quantities.data?.get(v.quantity)?.name ?? plainCode(v.quantity))
+                                : t('catalogue.noVariable')
+                          }
+                        />
+                      </div>
+                    )}
+                  </Answer>
+                </section>
+                <div className={flow.actions}>
+                  <h2>{t('source.itsSeries')}</h2>
+                  {me.data?.may_download && data.n_series > 0 && (
+                    <Download className={flow.download} href={downloadUrl({ source: name })} sources={[name]}>
+                      {t('catalogue.download')}{' '}
+                      <small>
+                        {t('catalogue.downloadSize', {
+                          series: formatNumber(data.n_series, lang),
+                          values: formatCount(data.n_obs, lang),
+                        })}
+                      </small>
+                    </Download>
+                  )}
+                </div>
+                <SeriesTable list={series} />
+              </>
+            )}
           </>
         )}
       </Answer>
