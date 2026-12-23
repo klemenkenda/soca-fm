@@ -63,7 +63,8 @@ def test_a_card_names_the_quantity_of_a_series_only_to_who_may_see_it(twin, peop
         )
         conn.commit()
     of = lambda who: {d["slug"]: d["quantities"] for d in people[who].get(V1 + "/dashboards").json()["items"]}["mixed"]  # noqa: E731
-    assert of("viewer") == ["kept_back", "discharge"]
+    assert of("admin") == ["kept_back", "discharge"]
+    assert of("viewer") == ["discharge"]  # no grant for that source
     assert of("nobody") == ["discharge"]
 
 
