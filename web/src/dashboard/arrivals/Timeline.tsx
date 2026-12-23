@@ -19,7 +19,7 @@ const TICKS: Unit[] = ['10min', 'hour', '3h', '6h', '12h', 'day', 'week', 'month
 const PLAY_MS = 14_000;
 
 export function Timeline({ items, now }: { items: Parameters<typeof useCame>[0]; now: number }) {
-  const { t, num, moment, full, day, field, tick, piece } = useWords();
+  const { t, num, momentIn, full, day, field, tick, piece } = useWords();
   const { ref, width } = useWidth();
   const still = useStill();
   const chosen = useChosen();
@@ -27,6 +27,7 @@ export function Timeline({ items, now }: { items: Parameters<typeof useCame>[0];
   const { came, families } = useCame(items);
   const first = came[0]?.at ?? now - DAY;
   const span = now - first;
+  const moment = momentIn(first, now);
   const whole = useMemo<Piece>(() => ({ from: first - Math.max(HOUR, 0.02 * span), to: now + Math.max(HOUR, 0.02 * span) }), [first, now, span]);
   const [shown, setShown] = useState<number | null>(null); // Play: how many have come; null: all
   const [hover, setHover] = useState<string | null>(null);
@@ -102,8 +103,8 @@ export function Timeline({ items, now }: { items: Parameters<typeof useCame>[0];
       data-dark={DARK.has(s.family) || undefined}
       data-new={s.at > now - fresh || undefined}
       aria-pressed={s.name === chosen.source}
-      aria-label={`${s.title}, ${moment(s.at, now)}`}
-      title={`${s.title}, ${moment(s.at, now)}`}
+      aria-label={`${s.title}, ${moment(s.at)}`}
+      title={`${s.title}, ${moment(s.at)}`}
       onMouseEnter={() => setHover(s.name)}
       onMouseLeave={() => setHover(null)}
       onClick={() => !drag.current?.moved && choose({ source: s.name })}
@@ -261,7 +262,7 @@ export function Timeline({ items, now }: { items: Parameters<typeof useCame>[0];
             +
           </button>
         </div>
-        {asked && <span className={css.small}>{`${moment(view.from, now)} – ${moment(view.to, now)}`}</span>}
+        {asked && <span className={css.small}>{`${moment(view.from)} – ${moment(view.to)}`}</span>}
       </div>
       {spoken && <Card source={spoken} now={now} />}
       <p className={css.small}>

@@ -8362,10 +8362,10 @@ export interface components {
             group: string;
             /**
              * Role
-             * @description `target`: series of this source are forecast. `input`: the forecast reads it.
+             * @description `target`: series of this source are forecast. `input`: the forecast reads it. `history`: its older values of the same quantity stand in where the target has none, also in the back-tests.
              * @enum {string}
              */
-            role: "target" | "input";
+            role: "target" | "input" | "history";
             /** Title */
             title: string;
         };

@@ -47,8 +47,9 @@ class Source(Model):
 class UsedForecast(Model):
     group: str = Field(description="A group of `/forecasts`.", examples=["rivers"])
     title: str
-    role: Literal["target", "input"] = Field(
-        description="`target`: series of this source are forecast. `input`: the forecast reads it."
+    role: Literal["target", "input", "history"] = Field(
+        description="`target`: series of this source are forecast. `input`: the forecast reads it. "
+        "`history`: its older values of the same quantity stand in where the target has none, also in the back-tests."
     )
 
 

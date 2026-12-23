@@ -142,18 +142,22 @@ def _sources_in(inputs: Any) -> Iterator[str]:
 
 def _forecasts(conn: Conn, access: Access, ids: dict[str, int]) -> dict[int, list[dict[str, str]]]:
     try:
-        from soca_fm.forecast import serve
+        from soca_fm.forecast import serve, targets
     except ImportError:  # the extra "forecast" is not installed on this machine
         return {}
+    known = targets.load().groups
     found: dict[int, list[dict[str, str]]] = {}
     for g in serve.groups(conn, access, dt.datetime.now(dt.UTC)):
         said = {"group": g["id"], "title": g["title"]}
-        targets = set(queries.of_series(conn, access, g["series"]).values())
-        for n in sorted(targets):
+        aims = set(queries.of_series(conn, access, g["series"]).values())
+        for n in sorted(aims):
             found.setdefault(n, []).append({**said, "role": "target"})
         read = {ids[name] for name in _sources_in(queries.run_inputs(conn, g["id"], g["model"])) if name in ids}
-        for n in sorted(read - targets):
+        for n in sorted(read - aims):
             found.setdefault(n, []).append({**said, "role": "input"})
+        past = {ids[name] for name in (known[g["id"]].history if g["id"] in known else ()) if name in ids}
+        for n in sorted(past - aims - read):
+            found.setdefault(n, []).append({**said, "role": "history"})
     return found
 
 

@@ -15,7 +15,7 @@ export function useWords() {
     const clock = (at: number) => say(at, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
     const day = (at: number) => say(at, { weekday: 'short', day: 'numeric', month: 'numeric' });
     const date = (at: number) => say(at, { day: 'numeric', month: 'numeric' });
-    const dated = (at: number, now: number) => (now - at > 200 * 86_400_000 ? say(at, { day: 'numeric', month: 'numeric', year: 'numeric' }) : day(at));
+    const year = (at: number) => say(at, { year: 'numeric' });
     const num = (n: number) => formatNumber(n, lang, 0);
     const amount = (s: Schemas['Arrival']) =>
       [
@@ -34,8 +34,9 @@ export function useWords() {
     };
     return {
       t, lang, clock, day, num, amount, reach,
-      /** Without the year while it is plain which one is meant. */
-      moment: (at: number, now: number) => `${dated(at, now)} ${clock(at)}`,
+      /** With the year once the story, from its first moment to now, holds more than one. */
+      momentIn: (first: number, now: number) => (at: number) =>
+        `${year(first) === year(now) ? day(at) : say(at, { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' })} ${clock(at)}`,
       full: (at: number) => `${say(at, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}, ${clock(at)}`,
       field: (f: Family) => (f === 'other' ? t('arrivals.registers') : t(`field.${f}`)),
       forecast: (group: string, title: string) => t(`forecasts.group.${group}`, { defaultValue: title }),

@@ -14,7 +14,7 @@ export function Forecasts({ of }: { of: Used }) {
   return (of.forecasts ?? []).map((f) => (
     <Link key={f.group} className={css.use} to={`/forecasts?group=${encodeURIComponent(f.group)}`}>
       {forecast(f.group, f.title)}
-      {f.role === 'input' && <small> {t('arrivals.asInput')}</small>}
+      {f.role !== 'target' && <small> {t(`arrivals.as.${f.role}`)}</small>}
     </Link>
   ));
 }

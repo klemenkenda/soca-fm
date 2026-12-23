@@ -52,7 +52,10 @@
   },
   "forecasts": "Forecasts",
   "dashboards": "Dashboards",
-  "asInput": "(as input)",
+  "as": {
+    "input": "(as input)",
+    "history": "(past values)"
+  },
   "added": "Added",
   "source": "Source",
   "amount": "How much",

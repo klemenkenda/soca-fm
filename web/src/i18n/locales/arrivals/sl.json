@@ -52,7 +52,10 @@
   },
   "forecasts": "Napovedi",
   "dashboards": "Nadzorne plošče",
-  "asInput": "(kot vhod)",
+  "as": {
+    "input": "(kot vhod)",
+    "history": "(pretekle vrednosti)"
+  },
   "added": "Dodano",
   "source": "Vir",
   "amount": "Koliko",

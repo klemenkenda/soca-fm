@@ -92,7 +92,10 @@ def used(twin, monkeypatch):  # noqa: F811
             [opened],
         )
         for slug, access in (("for-all", "public"), ("secret-board", "restricted")):
-            spec = {"filters": {}, "widgets": {"w1": {"type": "stat", "series": a}, "w2": {"type": "stat", "series": b}}}
+            spec = {
+                "filters": {},
+                "widgets": {"w1": {"type": "stat", "series": a}, "w2": {"type": "stat", "series": b}},
+            }
             conn.execute(
                 "INSERT INTO dashboard (slug, title_en, title_sl, access_class, spec) VALUES (%s, %s, %s, %s, %s)",
                 [slug, slug, f"sl {slug}", access, Jsonb(spec)],
@@ -123,3 +126,18 @@ def test_arrivals_show_only_what_the_reader_may_see(people, used):  # noqa: F811
     assert [d["title"] for d in of[closed]["dashboards"]] == ["sl for-all", "sl secret-board"]
     assert admin[0]["name"] == opened, "the newest first, those without a time last"
     assert all(i["added_at"] is None for i in admin[-1:])
+
+
+def test_a_source_whose_past_values_stand_in_is_named_so(people, used, monkeypatch):  # noqa: F811
+    from types import SimpleNamespace
+
+    from soca_fm.forecast import serve, targets
+
+    opened, closed = used
+    only = serve.groups(None, None, None)[0]  # type: ignore[arg-type]
+    monkeypatch.setattr(serve, "groups", lambda conn, access, now: [{**only, "series": only["series"][:1]}])
+    monkeypatch.setattr(targets, "load", lambda: SimpleNamespace(groups={"rivers": SimpleNamespace(history=[closed])}))
+    admin = {i["name"]: i for i in people["admin"].get(f"{V1}/arrivals").json()["items"]}
+    assert [f["role"] for f in admin[opened]["forecasts"]] == ["target"]
+    assert [f["role"] for f in admin[closed]["forecasts"]] == ["history"]
+    assert closed not in people["nobody"].get(f"{V1}/arrivals").text

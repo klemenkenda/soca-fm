@@ -2496,7 +2496,7 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 **Decision.**
 
 - **Added = the time of the oldest file kept of the source**, for all of them alike, and the page says so. The registry sync writes it once into `source.meta.added`; no request reads the disk, and a new source gets it by itself. A time before the project began is not believed.
-- **Forecasts** are read from the newest run of each model: its targets, and the inputs it names. Series used only to train a model are not counted.
+- **Forecasts** are read from the newest run of each model: its targets, and the inputs it names. A source whose older values only stand in where the target has none, also in the back-tests, is named as "past values".
 - **Dashboards** are found by asking what their widgets ask for, among values of the last 30 days, not from a list kept by hand.
 - **Nobody learns of what they may not see**: the sources, the forecasts and the dashboards are filtered by the access of the reader, the counts too.
 - **Nothing is fixed to the first five days.** The units of the axis, the steps of the zoom, what counts as new (24 hours, later 7 or 30 days) and the busiest day, week or month follow the length of the story. Marks that find no place are joined into one with their number.

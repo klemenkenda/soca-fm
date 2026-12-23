@@ -12,11 +12,12 @@ import { useWords } from './words';
 const FIRST = 12;
 
 export function Table({ items, now }: { items: Parameters<typeof useCame>[0]; now: number }) {
-  const { t, lang, moment, full, amount, reach, num } = useWords();
+  const { t, lang, momentIn, full, amount, reach, num } = useWords();
   const chosen = useChosen();
   const { came } = useCame(items);
   const [sort, setSort] = useState<'newest' | 'oldest' | 'name'>('newest');
   const [all, setAll] = useState(false);
+  const moment = momentIn(came[0]?.at ?? now, now);
   const { fresh } = pace(now - (came[0]?.at ?? now));
   const at = (added: string | null | undefined) => (added ? Date.parse(added) : -Infinity);
   const rows = items
@@ -60,7 +61,7 @@ export function Table({ items, now }: { items: Parameters<typeof useCame>[0]; no
               <td>
                 {s.added_at ? (
                   <button type="button" className={css.link} title={`${full(at(s.added_at))}. ${t('arrivals.show')}`} onClick={() => pick(s.name, at(s.added_at))}>
-                    <time dateTime={s.added_at}>{moment(at(s.added_at), now)}</time>
+                    <time dateTime={s.added_at}>{moment(at(s.added_at))}</time>
                   </button>
                 ) : (
                   t('arrivals.unknown')
