@@ -9,7 +9,8 @@ export function LoadKey({ loads, chosen }: { loads: Map<number, Load>; chosen: L
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const coloured = [...loads.values()].filter((l) => l.step > 0).sort((a, b) => b.rate! - a.rate!);
-  if (coloured.length === 0 && !chosen) return null;
+  // no intervention in the whole country in 24 hours does not happen: this reader may not see them, and 0 would be untrue
+  if (loads.size === 0 || (coloured.length === 0 && !chosen)) return null;
   const say = (l: Load) =>
     `${l.name}: ${t('board.load.count', { count: l.n, n: formatNumber(l.n, lang) })}${
       l.rate === null ? '' : `, ${t('board.load.rate', { rate: formatNumber(l.rate, lang, l.rate < 10 ? 1 : 0) })}`

@@ -17,7 +17,12 @@
 .clock { position: absolute; z-index: 2; top: calc(calc(var(--vh) * 3.4) + clamp(18px, calc(var(--vw) * 1.9), 44px) * 1.6); left: calc(var(--vw) * 1.6); display: grid; gap: 0.15em; font-size: clamp(12px, calc(var(--vw) * 0.9), 22px); }
 .clock time { font-size: 2.5em; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; }
 .loaded { color: var(--muted); }
-.licences { position: absolute; z-index: 2; right: calc(var(--vw) * 1.6); bottom: calc(var(--vh) * 1.8); font-size: clamp(12px, calc(var(--vw) * 0.8), 18px); color: var(--muted); }
+.corner {
+  position: absolute; z-index: 1; right: calc(var(--vw) * 1.6); bottom: calc(var(--vh) * 1.8); display: grid; gap: 0.6em; justify-items: end; max-width: calc(var(--vw) * 24);
+  font-size: clamp(12px, calc(var(--vw) * 0.8), 18px); text-align: right; text-wrap: balance; color: var(--muted);
+}
+.corner p { margin: 0; }
+.corner a { color: inherit; }
 .banners { position: absolute; z-index: 3; top: 0; left: 50%; transform: translateX(-50%); display: grid; justify-items: center; width: max-content; max-width: calc(var(--vw) * 46); }
 .banner {
   margin: 0; padding: 0.5em 1.2em; font-size: clamp(14px, calc(var(--vw) * 1.1), 28px); font-weight: 650; color: #fff; background: #b92c2c;
@@ -43,15 +48,12 @@
 .area[data-load='3'], .steps > [data-load='3'] { --step: var(--l3); }
 .area[data-load='4'], .steps > [data-load='4'] { --step: var(--l4); }
 .area[data-load] { fill: color-mix(in srgb, var(--load) var(--step), transparent); }
-.key {
-  position: absolute; z-index: 1; right: calc(var(--vw) * 1.6); bottom: calc(calc(var(--vh) * 3.4) + 1.6em); display: grid; gap: 0.35em; justify-items: end; max-width: calc(var(--vw) * 24);
-  font-size: clamp(12px, calc(var(--vw) * 0.8), 18px); text-align: right; text-wrap: balance; color: var(--muted);
-}
+.key { display: grid; gap: 0.35em; justify-items: end; }
 .key b { font-size: 1.15em; color: var(--fg); }
 .steps { display: flex; }
 .steps > span { width: 3.4em; padding-top: 0.15em; border-top: 0.7em solid color-mix(in srgb, var(--load) var(--step), var(--map-land)); text-align: left; font-variant-numeric: tabular-nums; }
 @media (max-width: 899px) {
-  .key { top: calc(50% + calc(var(--w) / var(--ratio) / 2) + 10px); bottom: auto; max-width: none; }
+  .corner { top: calc(50% + calc(var(--w) / var(--ratio) / 2) + 10px); bottom: auto; max-width: none; }
 }
 .area[data-alert='warning'] { fill: color-mix(in srgb, var(--amber) 45%, transparent); stroke: var(--amber); stroke-width: 1.6; stroke-opacity: 1; }
 .area[data-alert='alarm'] { fill: color-mix(in srgb, var(--rose) 50%, transparent); stroke: var(--rose); stroke-width: 2; stroke-opacity: 1; }
@@ -117,10 +119,13 @@
 .disc[data-of='flood'] { --tone: var(--risk-flood, var(--field-water)); }
 .disc[data-of='landslide'] { --tone: var(--risk-landslide, #96622c); }
 .disc[data-of='wildfire'] { --tone: var(--risk-wildfire, #c9541a); }
+/* fog on a road, planned power cuts: below all that happens */
+.mark[data-rank='calm'] { z-index: 0; }
 .icon > .count {
   position: absolute; top: -30%; right: -40%; box-sizing: border-box; min-width: 1.45em; padding: 0 0.3em; font-size: calc(var(--u) * 10);
   line-height: 1.45; text-align: center; color: #fff; background: #b92c2c; border-radius: 1em;
 }
+.mark[data-rank='calm'] .icon > .count { top: -45%; right: -60%; font-size: calc(var(--u) * 8); color: var(--panel-solid); background: var(--ev-power-cut); }
 /* its name may have three lines, which would lie on it */
 .mark[data-rank='official']:not([data-side='left']) .count { right: auto; left: -30%; }
 

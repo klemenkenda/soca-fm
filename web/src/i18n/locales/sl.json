@@ -1514,6 +1514,7 @@
     "cellHint": "bolj bledo pomeni manj dogodkov v kvadratu"
   },
   "map": {
+    "roadWeather": "megla in druge nevarne razmere, zdaj",
     "title": "Zemljevid",
     "layers": "Plasti",
     "search": "Išči kraje",
@@ -2586,6 +2587,10 @@
     }
   },
   "cuts": {
+    "outage": "izpad elektrike",
+    "cut": "načrtovan izklop elektrike",
+    "board": "Izklopi elektrike: zdaj {{now}}, danes še {{today}}",
+    "missing": "manjkata Elektro Ljubljana in Elektro Celje",
     "title": "Izklopi elektrike",
     "unplanned": "brez elektrike, nenačrtovano",
     "planned": "brez elektrike, načrtovano",
@@ -2676,6 +2681,19 @@
     "none": "ni navedena",
     "terms": "pogoji"
   },
+  "notSeen": {
+    "public": "Med javnimi podatki",
+    "yours": "Med podatki, ki jih vidite,",
+    "login": "Prijavite se",
+    "who": "Intervencije, dogodke na cestah in izklope elektrike vidijo prijavljeni z dostopom.",
+    "none": {
+      "now": "{{among}} zdaj ne traja nič.",
+      "coming": "{{among}} ni nič napovedano.",
+      "over": "{{among}} v tem času ni nič minilo.",
+      "important": "{{among}} ni pomembnih dogodkov.",
+      "incidents": "{{among}} v zadnjih 24 urah ni dogodkov."
+    }
+  },
   "incidents": {
     "title": "Dogodki zadnjih 24 ur",
     "none": "V zadnjih 24 urah ni bilo dogodkov.",
@@ -2687,6 +2705,7 @@
     "count_other": "{{count}} dogodkov v 24 urah"
   },
   "live": {
+    "roadWeather": "Nevarne razmere na cesti",
     "title": "Stanje podrobno",
     "lead": "Opozorila (ARSO, naša in napovedana) in dogodki s situacijske table, podatki za njimi ter kraji, kjer je v vsakem času ogroženih največ ljudi. Dogodki so iz zadnjih 24 ur.",
     "loggedOut": "Niste prijavljeni, zato manjkajo intervencije 112 in dogodki na cestah.",

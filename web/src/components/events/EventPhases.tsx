@@ -5,11 +5,13 @@ import { useTranslation } from 'react-i18next';
 
 import { useEventPhase, useMapBase, type EventFilter } from '../../api/queries';
 import { eventColour, quakeColour } from '../../colours';
-import { countedAs, dayWord, fold, sumOf, tell, type Fold, type Phase, type Reader } from '../../eventLine';
+import { countedAs, dayWord, fold, roadWeather, sumOf, tell, type Fold, type Phase, type Reader } from '../../eventLine';
 import { useNow } from '../../hooks';
 import { groupOfImportant, isImportant } from '../../important';
 import { Attribution } from '../Attribution';
+import { RoadIcon } from '../roadWeather/RoadIcon';
 import { useEventNames } from '../overview/eventNames';
+import { AccessNote, useNothing } from './Access';
 import css from './events.module.css';
 
 const PHASES: Phase[] = ['now', 'coming', 'over'];
@@ -36,6 +38,7 @@ export function EventPhases({ rows, filter = {}, brief = false }: { rows: Record
       {PHASES.map((phase) => (
         <Part key={phase} phase={phase} rows={rows[phase]} query={queries[phase]} brief={brief} />
       ))}
+      <AccessNote />
       <Attribution credits={PHASES.flatMap((phase) => queries[phase].data?.pages.flatMap((p) => p.attribution) ?? [])} />
     </>
   );
@@ -47,6 +50,7 @@ const planned = (line: Fold) => (/^(power_cut_planned|grid_outage)/.test(line.ev
 function Part({ phase, rows, query, brief }: { phase: Phase; rows: number; query: ReturnType<typeof useEventPhase>; brief: boolean }) {
   const reader = useReader();
   const { t } = reader;
+  const nothing = useNothing();
   const [shown, setShown] = useState(rows);
   const pages = query.data?.pages ?? [];
   const events = pages.flatMap((p) => p.items);
@@ -63,7 +67,7 @@ function Part({ phase, rows, query, brief }: { phase: Phase; rows: number; query
       ) : query.isError ? (
         <p className={css.quiet}>{t('state.failed')}</p>
       ) : lines.length === 0 ? (
-        <p className={css.quiet}>{t(`eventLine.none.${phase}`)}</p>
+        <p className={css.quiet}>{nothing(phase, t(`eventLine.none.${phase}`))}</p>
       ) : (
         <ul className={css.list}>
           {lines.slice(0, shown).map((line) => (
@@ -114,9 +118,11 @@ function Line({ line, reader, brief }: { line: Fold; reader: ReturnType<typeof u
   }
   const told = tell(first, reader);
   const where = line.places.length > 1 ? line.places.join(', ') : told.where;
+  const weather = first.type === 'weather_condition' && (roadWeather(first) ?? 'other');
   const said = (
     <>
       <span>
+        {weather && <RoadIcon kind={weather} inline />}
         <b>{told.name}</b>
         {where && `: ${where}`}
       </span>

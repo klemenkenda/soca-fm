@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import type { EventSummary } from '../../api/queries';
 import { formatNumber, locale } from '../../format';
 import { eventColour, quakeColour, shade } from '../../colours';
+import { useNothing } from '../events/Access';
 import { heatClass } from './geo';
 import css from './overview.module.css';
 
@@ -43,6 +44,7 @@ interface Props {
 export function Activity({ summary, groupOf, nameOf, width }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const nothing = useNothing();
   const [hot, setHot] = useState<{ row: number; col: number } | null>(null);
   const start = new Date(summary.start).getTime();
   const hours = Math.round((new Date(summary.end).getTime() - start) / 3_600_000);
@@ -101,7 +103,7 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
     if (local === '00') days.push(col);
   }
 
-  if (rows.length === 0) return <p className={css.quiet}>{t('overview.noEvents')}</p>;
+  if (rows.length === 0) return <p className={css.quiet}>{nothing('important', t('overview.noEvents'))}</p>;
   const cell = hot ? rows[hot.row] : undefined;
 
   return (
