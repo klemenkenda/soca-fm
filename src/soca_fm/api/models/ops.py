@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
@@ -482,8 +482,9 @@ class AssistPast(Model):
 
     kind: str
     job: str | None = None
-    of: Literal["same_kind_and_job", "same_kind_other_jobs"] = Field(
-        description="What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs."
+    of: Literal["same_kind_and_job", "same_kind_other_jobs", "same_kind_and_source", "same_kind_other_sources"] = Field(
+        description="What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs. "
+        "For alerts: of the same rule and source, or of other sources; `job` is then the source."
     )
     n: int
     over_within_6h: int = Field(description="Over, by itself or by somebody's work: the record does not say which.")
@@ -491,7 +492,7 @@ class AssistPast(Model):
 
 
 class Covered(Model):
-    machine: str
+    machine: str | None = Field(None, description="Null: alerts of a rule; `key` is then its code.")
     key: str
     title: str
 
@@ -505,9 +506,10 @@ class Verdict(Model):
 
 class Assessment(Model):
     id: int
-    about: Literal["problem", "state"]
+    about: Literal["problem", "state", "alert"]
     machine: str | None = None
     key: str | None = None
+    alert_ids: list[int] | None = Field(None, description="The alerts it is about; null: about something else.")
     since: dt.datetime | None = None
     state: Literal["queued", "thinking", "done", "failed"]
     asked_at: dt.datetime
@@ -527,9 +529,12 @@ class Assessments(Model):
 
 
 class AssessmentRequest(Model):
-    about: Literal["problem", "state"]
+    about: Literal["problem", "state", "alert"]
     machine: Literal["sentinel", "atena"] | None = None
     key: str | None = Field(None, max_length=300)
+    alert_ids: list[Annotated[int, Field(ge=1, le=2**62)]] | None = Field(
+        None, min_length=1, max_length=1000, description="One alert, or all of a group: that is one question."
+    )
 
 
 class VerdictRequest(Model):

@@ -1748,7 +1748,8 @@ export interface paths {
          * Ask the assistant about an open problem, or about all of them
          * @description Facts about the problem (names of jobs and sources, times, counts, cleaned error texts) go to a language model
          *     at OpenRouter. If nothing has changed since the last answer, that one is given and nothing is asked. Ask again for
-         *     the answer with its `id` while `state` is queued or thinking.
+         *     the answer with its `id` while `state` is queued or thinking. About alerts of the classes system, data and values only
+         *     the rule, the source, times and counts go, no place and no value; hazards are not assessed.
          */
         post: operations["assess_api_v1_ops_assessments_post"];
         delete?: never;
@@ -3205,7 +3206,12 @@ export interface components {
              * About
              * @enum {string}
              */
-            about: "problem" | "state";
+            about: "problem" | "state" | "alert";
+            /**
+             * Alert Ids
+             * @description The alerts it is about; null: about something else.
+             */
+            alert_ids?: number[] | null;
             answer?: components["schemas"]["AssistAnswer"] | null;
             /**
              * Asked At
@@ -3252,7 +3258,12 @@ export interface components {
              * About
              * @enum {string}
              */
-            about: "problem" | "state";
+            about: "problem" | "state" | "alert";
+            /**
+             * Alert Ids
+             * @description One alert, or all of a group: that is one question.
+             */
+            alert_ids?: number[] | null;
             /** Key */
             key?: string | null;
             /** Machine */
@@ -3434,10 +3445,10 @@ export interface components {
             n: number;
             /**
              * Of
-             * @description What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs.
+             * @description What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs. For alerts: of the same rule and source, or of other sources; `job` is then the source.
              * @enum {string}
              */
-            of: "same_kind_and_job" | "same_kind_other_jobs";
+            of: "same_kind_and_job" | "same_kind_other_jobs" | "same_kind_and_source" | "same_kind_other_sources";
             /**
              * Over Within 6H
              * @description Over, by itself or by somebody's work: the record does not say which.
@@ -4410,8 +4421,11 @@ export interface components {
         Covered: {
             /** Key */
             key: string;
-            /** Machine */
-            machine: string;
+            /**
+             * Machine
+             * @description Null: alerts of a rule; `key` is then its code.
+             */
+            machine?: string | null;
             /** Title */
             title: string;
         };
@@ -16958,7 +16972,7 @@ export interface operations {
     assessments_api_v1_ops_assessments_get: {
         parameters: {
             query?: {
-                /** @description Only of what is open now: one of each problem and one of the state. */
+                /** @description Only of what is open now: one of each problem, one of the state, and the newest about open alerts. */
                 open?: boolean;
             };
             header?: never;

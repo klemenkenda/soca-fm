@@ -68,17 +68,17 @@ function Said({ a, answer }: { a: Assessment; answer: AssistAnswer }) {
         {answer.next[own]}
         {answer.command && <div className={css.command}><small>{t('assist.command')}</small><Copied value={answer.command.text} label={t('assist.command')} /></div>}
       </dd>
-      {a.about === 'state' && a.covers.length > 0 && (
+      {a.about !== 'problem' && a.covers.length > 0 && (
         <>
           <dt>{t('assist.covers')}</dt>
           <dd><ul className={css.cases}>{a.covers.map((c) => <li key={`${c.machine} ${c.key}`} lang="en">{c.title}</li>)}</ul></dd>
         </>
       )}
-      {a.about === 'problem' && (
+      {a.about !== 'state' && (
         <>
           <dt>{t('assist.before')}</dt>
           <dd>
-            {past && past.n > 0 ? t(`assist.past.${past.of as 'same_kind_and_job'}`, { n: n(past.n), over: n(past.over_within_6h) }) : t('assist.past.none')}
+            {past && past.n > 0 ? t(`assist.past.${past.of as 'same_kind_and_job' | 'same_kind_and_source'}`, { n: n(past.n), over: n(past.over_within_6h) }) : t('assist.past.none')}
             {past?.median_min != null && past.n > 0 && ` ${t('assist.past.median', { time: formatDuration(past.median_min * 60, lang) })}`}
           </dd>
         </>

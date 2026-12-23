@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -101,12 +101,17 @@ const MISSING = '/api/v1/alerts/missing';
 test('stations that send nothing are one line for their source: in the menu, in the alerts, in operations and on the map', async ({ page }) => {
   const table = answers(OPERATOR);
   table[`GET ${MISSING}`] = { body: silentSource() };
+  table['GET /api/v1/ops/assist'] = assistant({})['GET /api/v1/ops/assist']!;
+  table['GET /api/v1/ops/assessments'] = { body: { items: [] } };
+  Object.assign(table['GET /api/v1/ops/assist'].body as object, { ready: false, why: 'off' }); // then the alerts say nothing of it
   table['GET /api/v1/alerts'] = { body: { items: [], next: null, attribution: [] } };
   table['POST /api/v1/alerts/ack'] = { body: { acknowledged: [100] } };
   const api = await serveApi(page, table);
   await page.goto('/alerts?class=data');
   await page.getByRole('button', { name: /ARSO: 5 of 104 weather stations without data/ }).click();
   await expect(page.getByRole('button', { name: /Station \d: no data/ })).toHaveCount(5);
+  await expect.poll(() => api.made.some((r) => r.url().endsWith('/ops/assist'))).toBe(true);
+  await expect(page.getByText(/assistant/i)).toHaveCount(0);
   await page.getByRole('button', { name: /Station 1: no data/ }).click();
   await expect(page.getByRole('list', { name: 'Measurements that do not come' }).getByRole('link')).toHaveCount(2);
   await page.getByRole('button', { name: /Station 1: no data/ }).click();
@@ -2477,7 +2482,7 @@ for (const colorScheme of ['light', 'dark'] as const)
     // a similar case leads to its own assessment, though the problem is long over
     await feeds.getByRole('button', { name: /^Show/ }).click();
     await feeds.getByRole('link', { name: /2 of 4 feeds/ }).click();
-    await expect(page.getByRole('region', { name: 'A stored assessment' })).toContainText('This problem is over.');
+    await expect(page.getByRole('region', { name: 'A stored assessment' })).toContainText('This is over already.');
     await page.setViewportSize({ width: 390, height: 800 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(api.unexpected).toEqual([]);
@@ -2488,7 +2493,7 @@ test('the assistant that is not set up, at its limit, or not for this reader', a
   const asked = { ...table['POST /api/v1/ops/assessments']! };
   await serveApi(page, table);
   await page.goto('/ops/machines');
-  for (const [status, words] of [[404, 'It may be over already.'], [409, 'Nothing about this problem may leave the server'], [500, 'Try again.']] as const) {
+  for (const [status, words] of [[404, 'It may be over already.'], [409, 'Nothing about this may leave the server'], [500, 'Try again.']] as const) {
     table['POST /api/v1/ops/assessments'] = { status, body: { title: 'No', status } };
     await page.getByRole('button', { name: /^Assess: Data disk/ }).click();
     await expect(page.getByRole('alert').filter({ hasText: words })).toBeVisible();
@@ -2510,4 +2515,33 @@ test('the assistant that is not set up, at its limit, or not for this reader', a
   await expect(page.getByText('Data disk: 48 GB free')).toBeVisible();
   await expect(page.getByText(/assistant/i)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /assess/i })).toHaveCount(0);
+});
+
+test('the assistant at a line of alerts: one question for the whole line, and none about a hazard', async ({ page }) => {
+  const table = assistant(answers(OPERATOR));
+  const { ids, done, open } = assistedAlerts(table);
+  const api = await serveApi(page, table);
+  await page.goto('/alerts?class=hazard,data');
+  const line = page.locator('li[data-state=open]').filter({ hasText: '5 of 104' }).first();
+  await line.getByRole('button', { expanded: false }).first().click();
+  await expect(line).toContainText('The assistant gets no names of stations and no measured values');
+  await line.getByRole('button', { name: 'Assess', exact: true }).click();
+  await expect(line).toContainText('Waiting for its turn');
+  const post = api.made.find((r) => r.method() === 'POST' && r.url().includes('assessments'))!;
+  expect(post.postDataJSON()).toEqual({ about: 'alert', alert_ids: ids });
+  // the answer comes by itself; the line has grown by one alert since
+  open.items = [{ ...done, alert_ids: ids.slice(0, -1) }];
+  const panel = line.getByRole('region', { name: 'Assessment by the assistant' });
+  await expect(panel).toContainText('Earlier alerts of this kind from this source: 12, over within 6 hours: 10.', { timeout: 10_000 });
+  await expect(panel).toContainText('stale: arso_live (10)');
+  await expect(panel).toContainText('The situation has changed since this assessment.');
+  await expect(panel.getByRole('button', { name: 'Ask again' })).toBeVisible();
+  // a hazard has no button, not even a grey one
+  await line.getByRole('button', { expanded: true }).first().click();
+  const hazard = page.locator('li[data-state]').filter({ hasText: ALERT.title });
+  await hazard.getByRole('button', { expanded: false }).click();
+  await expect(hazard.getByRole('button', { name: 'Acknowledge' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Assess', exact: true })).toHaveCount(0);
+  await expect(page.getByText('The assistant gets no names')).toHaveCount(0);
+  expect(api.unexpected).toEqual([]);
 });

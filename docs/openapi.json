@@ -1139,10 +1139,26 @@
           "about": {
             "enum": [
               "problem",
-              "state"
+              "state",
+              "alert"
             ],
             "title": "About",
             "type": "string"
+          },
+          "alert_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The alerts it is about; null: about something else.",
+            "title": "Alert Ids"
           },
           "answer": {
             "anyOf": [
@@ -1310,10 +1326,30 @@
           "about": {
             "enum": [
               "problem",
-              "state"
+              "state",
+              "alert"
             ],
             "title": "About",
             "type": "string"
+          },
+          "alert_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "maximum": 4.611686018427388e+18,
+                  "minimum": 1.0,
+                  "type": "integer"
+                },
+                "maxItems": 1000,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One alert, or all of a group: that is one question.",
+            "title": "Alert Ids"
           },
           "key": {
             "anyOf": [
@@ -1796,10 +1832,12 @@
             "type": "integer"
           },
           "of": {
-            "description": "What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs.",
+            "description": "What was counted: earlier problems of this kind of the same job, or, if it had none, of other jobs. For alerts: of the same rule and source, or of other sources; `job` is then the source.",
             "enum": [
               "same_kind_and_job",
-              "same_kind_other_jobs"
+              "same_kind_other_jobs",
+              "same_kind_and_source",
+              "same_kind_other_sources"
             ],
             "title": "Of",
             "type": "string"
@@ -3926,8 +3964,16 @@
             "type": "string"
           },
           "machine": {
-            "title": "Machine",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: alerts of a rule; `key` is then its code.",
+            "title": "Machine"
           },
           "title": {
             "title": "Title",
@@ -3935,7 +3981,6 @@
           }
         },
         "required": [
-          "machine",
           "key",
           "title"
         ],
@@ -29475,13 +29520,13 @@
         "operationId": "assessments_api_v1_ops_assessments_get",
         "parameters": [
           {
-            "description": "Only of what is open now: one of each problem and one of the state.",
+            "description": "Only of what is open now: one of each problem, one of the state, and the newest about open alerts.",
             "in": "query",
             "name": "open",
             "required": false,
             "schema": {
               "default": false,
-              "description": "Only of what is open now: one of each problem and one of the state.",
+              "description": "Only of what is open now: one of each problem, one of the state, and the newest about open alerts.",
               "title": "Open",
               "type": "boolean"
             }
@@ -29555,7 +29600,7 @@
         ]
       },
       "post": {
-        "description": "Facts about the problem (names of jobs and sources, times, counts, cleaned error texts) go to a language model\nat OpenRouter. If nothing has changed since the last answer, that one is given and nothing is asked. Ask again for\nthe answer with its `id` while `state` is queued or thinking.",
+        "description": "Facts about the problem (names of jobs and sources, times, counts, cleaned error texts) go to a language model\nat OpenRouter. If nothing has changed since the last answer, that one is given and nothing is asked. Ask again for\nthe answer with its `id` while `state` is queued or thinking. About alerts of the classes system, data and values only\nthe rule, the source, times and counts go, no place and no value; hazards are not assessed.",
         "operationId": "assess_api_v1_ops_assessments_post",
         "requestBody": {
           "content": {

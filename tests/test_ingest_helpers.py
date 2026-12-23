@@ -338,7 +338,7 @@ def test_run_chunks_in_parallel_and_skipped(tmp_path, monkeypatch):
     assert written == [f"c{i}" for i in range(8)] and seen == written
     assert (tmp_path / "s" / "_empty" / "empty").exists() and not (tmp_path / "s" / "_empty" / "later").exists()
     assert [c.name for c in chunks.todo("s", plan)] == ["later", "boom"]          # both are asked again
-    with pytest.raises(RuntimeError, match="nothing was written"):
+    with pytest.raises(RuntimeError, match=r"1 chunk\(s\) failed and nothing was written: 1 x RuntimeError. The first: provider down"):
         chunks.run_chunks("s", [Chunk("boom")], fetch_one, Options(), workers=4)
     assert chunks.run_chunks("s", [Chunk("later")], fetch_one, Options(), workers=4) == []   # skipped: no failure
 

@@ -15,6 +15,7 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 import logging
+import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from itertools import zip_longest
 from typing import Any
@@ -23,7 +24,7 @@ import httpx
 import psycopg
 from psycopg.rows import dict_row
 
-from . import ask, bundle, cases, model, setup
+from . import around, ask, bundle, cases, model, setup
 from .model import call
 
 Conn = psycopg.Connection[Any]
@@ -62,6 +63,8 @@ def _text_and_cases(conn: Conn, row: dict[str, Any], names: Sequence[str]) -> tu
     facts = {"machine": bundle.MACHINES.get(row["machine"], "main"), "kind": row["kind"], "means": bundle.KINDS.get(row["kind"], RUN),
              "level": row["level"], "job": row["job"], "source": row["source"], "open_min": 0,
              "error_kind" if bundle.closed(row["source"]) else "error_text": row["error_first"]}  # fmt: skip
+    parts = bundle.error_kinds.read(row["error_first"] or "")
+    facts |= {"failed_parts_by_kind": parts or None, **around.then(conn, row)}
     facts = {k: v for k, v in facts.items() if v is not None}
     before = [cases.for_model(c, names) for c in cases.similar(conn, facts, at, at)]
     for c in before:  # the text of an error may be from the end of that case: known at ``at`` only if it was over
@@ -116,29 +119,38 @@ def measure(conn: Conn, origins: Sequence[str] = ("scheduler", "run")) -> dict[s
 
 
 # ------------------------------------------------------------------ with a model
-def _put(conn: Conn, row: dict[str, Any], name: str, most: float) -> None:
-    """Noted with the highest cost before the request, so a stop in between cannot make it look free."""
+def _put(conn: Conn, row: dict[str, Any], name: str, most: float) -> float:
+    """Noted with the highest cost before the request, so a stop in between cannot make it look free. Returns what asking
+    this model about this case has cost before: it stays in the sum."""
+    old = conn.execute(
+        "SELECT cost::float8 FROM assistant_replay WHERE case_id = %s AND model = %s", [row["case_id"], name]
+    ).fetchone()
     conn.execute(
-        "INSERT INTO assistant_replay (case_id, model, passed, simple, cost) VALUES (%s, %s, %s, %s, %s)",
+        "INSERT INTO assistant_replay (case_id, model, passed, simple, cost) VALUES (%s, %s, %s, %s, %s) "
+        "ON CONFLICT (case_id, model) DO UPDATE SET at = now(), said = NULL, simple = excluded.simple, "
+        "cost = assistant_replay.cost + excluded.cost",
         [row["case_id"], name, row["over"], cases.simple_rule(row["before"]), most],
     )
+    return float(old[0]) if old else 0.0
 
 
-def _ask(conn: Conn, limits: Any, row: dict[str, Any], text: str, transport: Transport) -> model.Reply | model.Failed:
+def _ask(
+    conn: Conn, limits: Any, row: dict[str, Any], text: str, most: float, transport: Transport
+) -> model.Reply | model.Failed:
     """One request and its row. A request that brought nothing and cost nothing leaves no row."""
-    where = [row["case_id"], limits.model]
+    where, before = [row["case_id"], limits.model], _put(conn, row, limits.model, most)
     got: model.Reply | model.Failed
     try:
         got = call(limits, text, transport)
     except model.Failed as e:
         got = e
-        if e.cost == 0:
+        if e.cost == 0 and not before:
             conn.execute("DELETE FROM assistant_replay WHERE case_id = %s AND model = %s", where)
             return got
     said = None if isinstance(got, model.Failed) else got.answer.passes
     conn.execute(
-        "UPDATE assistant_replay SET said = %s, cost = coalesce(%s, cost) WHERE case_id = %s AND model = %s",
-        [said, got.cost, *where],
+        "UPDATE assistant_replay SET said = %s, cost = coalesce(%s + %s, cost) WHERE case_id = %s AND model = %s",
+        [said, got.cost, before, *where],
     )
     return got
 
@@ -176,8 +188,7 @@ def replay_next(conn: Conn, transport: Transport = None) -> bool:
     most = model.highest_cost(bundle.RULES + text)
     if ask.over(conn, limits, most, "replay"):
         return False
-    _put(conn, row, limits.model, most)
-    got = _ask(conn, limits, row, text, transport)
+    got = _ask(conn, limits, row, text, most, transport)
     return not (isinstance(got, model.Failed) and got.cost == 0)
 
 
@@ -200,10 +211,11 @@ def compare(
     transport: Transport = None,
     say: Callable[[str], None] = print,
     dry: bool = False,
+    again: bool = False,
     keep: Callable[[dict[str, Any]], None] = lambda answer: None,
 ) -> dict[str, Any]:
     """Each model about the same cases, case by case, so that a stop leaves all models with the same ones. Only cases
-    that none of them was asked about before.
+    that none of them was asked about before; ``again``: those they were asked about first, to see what a change brought.
 
     It stops before a request that could pass ``most_usd`` or the limit of the day or month; that limit counts whole
     here and not by the share of the replay, since a person starts this. A model that is refused is left out from then
@@ -214,7 +226,14 @@ def compare(
     limits, names = dataclasses.replace(setup(), on=True, model=models[0]), ask.account_names(conn)
     why_not = next((w for m in models if (w := dataclasses.replace(limits, model=m).why_not)), None)
     chosen = []
-    for row in pick(_known(conn, ["scheduler"], models), n_cases):
+    rows = pick(_known(conn, ["scheduler"], models), n_cases)
+    if again:
+        first = conn.execute(
+            "SELECT case_id FROM assistant_replay WHERE model = ANY (%s) GROUP BY 1 ORDER BY min(at), 1 LIMIT %s",
+            [list(models), n_cases],
+        ).fetchall()
+        rows = [c for c in _known(conn, ["scheduler"]) if c["before"] and (c["case_id"],) in first]
+    for row in rows:
         try:
             chosen.append((row, *_text_and_cases(conn, row, names)))
         except bundle.NotToBeSent:
@@ -250,18 +269,19 @@ def compare(
         if out["stopped"] or not left:
             break
         for name in list(left):
-            _put(conn, row, name, most)
-            got = _ask(conn, dataclasses.replace(limits, model=name), row, text, transport)
+            began = time.monotonic()
+            got = _ask(conn, dataclasses.replace(limits, model=name), row, text, most, transport)
+            took = round(time.monotonic() - began, 1)
             mine = out["models"][name]
             cost = most if got.cost is None else got.cost
             mine["asked"] += 1
             mine["usd"] += cost
             out["spent_usd"] += cost
-            one = _answer(row, given, name, got, cost)
+            one = {**_answer(row, given, name, got, cost), "seconds": took}
             out["answers"].append(one)
             keep(one)
             say(
-                f"case {row['case_id']}, {name}: {one.get('failed') or one['answer']['passes']}, {out['spent_usd']:.4f} USD so far"
+                f"case {row['case_id']}, {name}: {one.get('failed') or one['answer']['passes']}, {took} s, {out['spent_usd']:.4f} USD so far"
             )
             if isinstance(got, model.Failed):
                 mine["failed"][got.code] = mine["failed"].get(got.code, 0) + 1
