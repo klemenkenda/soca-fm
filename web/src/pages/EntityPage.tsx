@@ -20,6 +20,7 @@ import { WaterToday } from '../components/WaterToday';
 import {
   ageSeconds,
   formatAge,
+  formatDay,
   formatInstant,
   formatNumber,
   formatPeriod,
@@ -121,6 +122,13 @@ export function EntityPage() {
           return (
             <>
               <h1>{placeName(data.name, t)}</h1>
+              {data.valid_to && (
+                <p role="note">
+                  <span className={css.chip} data-level="warning">
+                    {t('entity.gone', { date: formatDay(data.valid_to, lang) })}
+                  </span>
+                </p>
+              )}
               <OfficialWarnings at={data} />
               {board && (
                 <p>

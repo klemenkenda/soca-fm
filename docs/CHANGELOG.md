@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Places that a register no longer has are ended, not deleted, D-194 (code)
+
+- The imports of the health register, of the fire and police stations and of the plants of OpenStreetMap set an end date in place of deleting, or of leaving a place as if it existed. For OpenStreetMap only after two files in a row. Such places are no longer listed, searched, drawn or counted; their page stays and says since when.
+- Each import logs by name what it ended, what is missing for the first time and what exists again.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration. Nothing is ended until one of the three imports reads a newer file.
+
 ## 2026-12-23: API tokens on the page of one's own account (code)
 
 - "My account" lists one's API tokens, makes a new one and revokes it. The token is shown once, with the finished line for Claude Code. It lasts 90 days unless another end is chosen (30, 180 or 365 days). It also reads the data opened to its owner, unless that is unticked; Operations are offered to operators and administrators only, and are off.
