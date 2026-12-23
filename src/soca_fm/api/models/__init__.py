@@ -131,6 +131,7 @@ from .ops import (
     OpsLog,
     OpsMachines,
     OpsMissing,
+    OpsMissingAt,
     OpsMissingDetail,
     VerdictRequest,
 )
@@ -338,6 +339,7 @@ __all__ = [
     "OpsLog",
     "OpsMachines",
     "OpsMissing",
+    "OpsMissingAt",
     "OpsMissingDetail",
     "PasswordChange",
     "PasswordLogin",

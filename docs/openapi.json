@@ -13692,6 +13692,45 @@
         "title": "OpsMissing",
         "type": "object"
       },
+      "OpsMissingAt": {
+        "additionalProperties": false,
+        "description": "The last 31 days at one place.",
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "judged": {
+            "description": "Its series that are counted at all; 0: nothing can be said.",
+            "title": "Judged",
+            "type": "integer"
+          },
+          "series": {
+            "description": "Those with something missing, the worst first.",
+            "items": {
+              "$ref": "#/components/schemas/OpsMissingSeries"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "starts": {
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Starts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entity_id",
+          "starts",
+          "judged",
+          "series"
+        ],
+        "title": "OpsMissingAt",
+        "type": "object"
+      },
       "OpsMissingCell": {
         "additionalProperties": false,
         "description": "What came of what was due in a day, week, month or year. Counts, never values.",
@@ -14072,6 +14111,44 @@
           "cells"
         ],
         "title": "OpsMissingRow",
+        "type": "object"
+      },
+      "OpsMissingSeries": {
+        "additionalProperties": false,
+        "properties": {
+          "cells": {
+            "description": "Only the days with something missing.",
+            "items": {
+              "$ref": "#/components/schemas/OpsMissingPart"
+            },
+            "title": "Cells",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "waiting": {
+            "description": "Days on which nothing of its feed was due yet or could be told.",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "required": [
+          "series_id",
+          "key",
+          "cells",
+          "waiting"
+        ],
+        "title": "OpsMissingSeries",
         "type": "object"
       },
       "OpsMissingWhy": {
@@ -30684,6 +30761,99 @@
           }
         },
         "summary": "Which data are missing, by source and time",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/ops/missing-at/{entity_id}": {
+      "get": {
+        "description": "The series of a place with something missing, by day, the worst first.",
+        "operationId": "missing_at_api_v1_ops_missing_at__entity_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entity_id",
+            "required": true,
+            "schema": {
+              "title": "Entity Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsMissingAt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What is missing at one place in the last 31 days",
         "tags": [
           "ops"
         ]

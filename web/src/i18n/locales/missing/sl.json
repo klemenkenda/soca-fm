@@ -149,5 +149,7 @@
     "not_given": "Naš prenos je tekel po načrtu; ponudnik teh vrednosti ni poslal.",
     "not_in_files": "V prejetih datotekah jih ni.",
     "unknown": "Razlog ni znan."
-  }
+  },
+  "wellHere": "V zadnjih 31 dneh nič ne manjka.",
+  "all": "Manjkajoči podatki vseh virov"
 }

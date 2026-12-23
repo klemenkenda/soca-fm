@@ -64,12 +64,17 @@ export function MissingStrip({ starts, cells, unit, label, single, absent, onNea
       level === 'wait' ? t('opsMissing.wait')
         : level === 'ok' ? t('opsMissing.cameAll', { came: n(cell.came) })
           : t('opsMissing.came', { came: n(cell.due - cell.missing), due: n(cell.due) }),
-      cell.why && level !== 'ok' && level !== 'wait' ? t(`opsMissing.why.${cell.why.code}`, { n: cell.why.n, of: cell.why.of }) : '',
       cell.silent ? t('opsMissing.silent', { count: cell.silent }) : '',
       cell.fewer ? t('opsMissing.fewer') : '',
       cell.doubtful ? t('opsMissing.doubtful', { n: n(cell.doubtful) }) : '',
       cell.hidden ? t('opsMissing.hidden', { n: n(cell.hidden) }) : '',
     ].filter(Boolean);
+  };
+  /** Why, as a sentence of its own. */
+  const reason = (start: string): string => {
+    const cell = by.get(start);
+    const level = levelOf(cell);
+    return cell?.why && level !== 'ok' && level !== 'wait' ? t(`opsMissing.why.${cell.why.code}`, { n: cell.why.n, of: cell.why.of }) : '';
   };
   const clamp = (i: number) => Math.max(0, Math.min(starts.length - 1, i));
   const move = (event: PointerEvent) => {
@@ -99,7 +104,7 @@ export function MissingStrip({ starts, cells, unit, label, single, absent, onNea
         aria-valuemin={0}
         aria-valuemax={starts.length - 1}
         aria-valuenow={at ?? starts.length - 1}
-        aria-valuetext={`${cellName(lit, unit, lang)}: ${told(lit).join(', ')}`}
+        aria-valuetext={`${cellName(lit, unit, lang)}: ${told(lit).join(', ')}${reason(lit) && `. ${reason(lit)}`}`}
         onPointerMove={move}
         onPointerDown={move}
         onPointerLeave={() => setAt(undefined)}
@@ -118,7 +123,7 @@ export function MissingStrip({ starts, cells, unit, label, single, absent, onNea
       {at != null && (
         <div className={css.tip} aria-hidden="true" style={place > 0.5 ? { right: `${(1 - place) * 100}%` } : { left: `${place * 100}%` }}>
           <b>{cellName(lit, unit, lang)}</b>
-          {told(lit).map((line) => <span key={line}>{line}</span>)}
+          {[...told(lit), reason(lit)].filter(Boolean).map((line) => <span key={line}>{line}</span>)}
         </div>
       )}
     </div>

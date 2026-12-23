@@ -88,22 +88,22 @@ def counted_at(conn: Conn, access: Access) -> dt.datetime | None:
     return at
 
 
-def places(conn: Conn, access: Access, source: str, unit: str, since: dt.date, until: dt.date, *,
+def places(conn: Conn, access: Access, source: str | None, unit: str, since: dt.date, until: dt.date, *,
            feed: str | None = None, entity: int | None = None) -> list[Row]:  # fmt: skip
     """The series of a source with something missing from ``since`` until before ``until``, by place and cell.
     Only cells with a gap. A place the caller may not see has no name here."""
     query = f"""
-        SELECT s.series_id, s.key, s.entity_id AS place,
+        SELECT s.series_id, s.key, so.name AS source, s.entity_id AS place,
                CASE WHEN {access.clause("e.access_class")} THEN e.name END AS name,
                date_trunc(%(unit)s, g.start::timestamp)::date AS start, sum(g.due)::bigint AS due, sum(g.came)::bigint AS came,
                count(*) FILTER (WHERE g.came = 0)::int AS whole
           FROM completeness_gap g JOIN series s ON s.series_id = g.series_id JOIN source so ON so.source_id = s.source_id
           LEFT JOIN entity e ON e.entity_id = s.entity_id
-         WHERE so.name = %(source)s AND g.unit = %(of)s AND g.start >= %(since)s AND g.start < %(until)s
+         WHERE (%(source)s::text IS NULL OR so.name = %(source)s) AND g.unit = %(of)s AND g.start >= %(since)s AND g.start < %(until)s
            AND {access.clause("s.access_class", "s.source_id")}
            AND (%(entity)s::bigint IS NULL OR s.entity_id = %(entity)s)
            AND (%(feed)s::text IS NULL OR split_part(s.key, ':', 2) = %(feed)s)
-         GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 5
+         GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY 1, 6
     """
     args = {
         "source": source,
@@ -115,6 +115,20 @@ def places(conn: Conn, access: Access, source: str, unit: str, since: dt.date, u
         "entity": entity,
     }
     return _rows(conn, query, args)
+
+
+def judged_at(conn: Conn, access: Access, entity: int) -> list[Row] | None:
+    """The series of a place that are counted (``usual`` is known); None: the caller sees no such place."""
+    if not _rows(
+        conn, f"SELECT 1 FROM entity e WHERE e.entity_id = %(e)s AND {access.clause('e.access_class')}", {"e": entity}
+    ):
+        return None
+    query = f"""
+        SELECT so.name AS source, s.key FROM series s JOIN source so ON so.source_id = s.source_id
+          JOIN completeness_series k ON k.series_id = s.series_id AND k.usual IS NOT NULL
+         WHERE s.entity_id = %(e)s AND {access.clause("s.access_class", "s.source_id")}
+    """
+    return _rows(conn, query, {"e": entity})
 
 
 def lookups(conn: Conn, access: Access, since: dt.date, until: dt.date, source: str | None = None) -> list[Row]:
@@ -152,4 +166,16 @@ def runs(conn: Conn, access: Access, since: dt.date, until: dt.date) -> dict[tup
     }
 
 
-__all__ = ["OF", "PLACES", "cells", "counted_at", "delays", "feeds", "first_month", "lookups", "places", "runs"]
+__all__ = [
+    "OF",
+    "PLACES",
+    "cells",
+    "counted_at",
+    "delays",
+    "feeds",
+    "first_month",
+    "judged_at",
+    "lookups",
+    "places",
+    "runs",
+]

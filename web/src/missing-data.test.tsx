@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import en from './i18n/locales/missing/en.json';
 import sl from './i18n/locales/missing/sl.json';
 import type { OpsMissingCell } from './api/queries';
-import { endOf } from './pages/ops/Missing';
+import { endOf } from './components/ops/MissingRows';
 import { levelOf } from './components/ops/MissingStrip';
 import { ANONYMOUS, person, renderApp, stubApi } from './test/app';
 
@@ -66,7 +66,7 @@ test('an operator sees what is missing, cell by cell, and opens a source to its 
   await userEvent.keyboard('{ArrowLeft}');
   expect(strip.getAttribute('aria-valuetext')).toMatch(/22.*2026: 80 of about 100 values came, 1 place brought nothing, 3 values marked doubtful/);
   await userEvent.keyboard('{ArrowLeft}');
-  expect(strip.getAttribute('aria-valuetext')).toContain('0 of about 100 values came, Our download ran 3 of about 24 times.');
+  expect(strip.getAttribute('aria-valuetext')).toContain('0 of about 100 values came. Our download ran 3 of about 24 times.');
   expect(within(live).queryByText('test whole')).not.toBeInTheDocument();
   expect(within(screen.getByRole('region', { name: 'Archives with something missing' })).getByText('test old')).toBeInTheDocument();
   expect(screen.getByText('1 source complete').closest('details')).toHaveTextContent('test whole');
@@ -149,4 +149,67 @@ test('every reason the API can give has its words', () => {
   const codes = ['failed', 'not_given', 'not_in_files', 'not_loaded', 'not_run', 'unknown'] satisfies NonNullable<OpsMissingCell['why']>['code'][];
   expect(Object.keys(en.why).sort()).toEqual(codes);
   expect(Object.keys(sl.why).sort()).toEqual(codes);
+});
+
+const SERIES = {
+  key: 'x', source: 'test_gaps', entity_id: 7, name: null, quantity: 'discharge', variable: 'q', unit: 'm3/s', statistic: 'mean', period_s: 3600,
+  time_label: 'period_end', time_source: 'feed', kind: 'measured', official: true, access_class: 'public', first_ts: null, last_ts: null, n_obs: 0, latest: null,
+};
+const PLACE = {
+  ...BASE,
+  'GET /api/v1/quantities': { body: { items: [{ code: 'discharge', name: 'Discharge', unit: 'm3/s' }] } },
+  'GET /api/v1/entities/7': {
+    body: {
+      entity_id: 7, type: 'monitoring_station', name: 'Test place', lon: null, lat: null, geom_quality: 'exact', access_class: 'public',
+      attrs: {}, xrefs: [], relations: [], series: [{ ...SERIES, series_id: 71 }], attribution: [],
+    },
+  },
+  'GET /api/v1/series/71/data': { body: { series_id: 71, unit: 'm3/s', start: starts[0], end: starts[3], resolution: 'raw', ts: [], value: [], attribution: [] } },
+};
+const at = (series: object[], judged = 1) => ({ body: { entity_id: 7, starts, judged, series } });
+
+test('the page of a place shows operators which of its series have gaps, and nobody else', async () => {
+  const gap = { series_id: 71, key: 'x', waiting: [starts[3]], cells: [{ start: starts[1], due: 24, came: 0, missing: 24, whole: 1, why: { code: 'not_loaded', n: 24, of: null } }] };
+  stubApi({ ...PLACE, 'GET /api/v1/auth/me': { body: person('operator') }, 'GET /api/v1/ops/missing-at/7': at([gap]) });
+  await renderApp('/entities/7');
+  const strip = await screen.findByRole('slider', { name: 'Discharge, missing by time' });
+  act(() => strip.focus());
+  await userEvent.keyboard('{Home}{ArrowRight}');
+  expect(strip).toHaveAttribute('aria-valuetext', expect.stringContaining('in our files, but not in the database'));
+  await userEvent.keyboard('{End}');
+  expect(strip).toHaveAttribute('aria-valuetext', expect.stringContaining('not due yet'));
+});
+
+test('a place without gaps says so in one line, one that is not counted says nothing', async () => {
+  stubApi({ ...PLACE, 'GET /api/v1/auth/me': { body: person('operator') }, 'GET /api/v1/ops/missing-at/7': at([]) });
+  await renderApp('/entities/7');
+  expect(await screen.findByText('Nothing is missing in the last 31 days.')).toBeInTheDocument();
+  expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+});
+
+test('who is no operator is not even asked for', async () => {
+  const calls = stubApi({ ...PLACE, 'GET /api/v1/auth/me': { body: person('viewer') } });
+  await renderApp('/entities/7');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Test place' })).toBeInTheDocument();
+  expect(calls.some((c) => c.url.includes('/ops/'))).toBe(false);
+});
+
+test('the page of a source shows its own row only', async () => {
+  stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/sources/test_gaps': { body: { name: 'test_gaps', title: 'Test gaps', domain: 'hydro', publisher: 'X', access_class: 'public', n_series: 1, n_obs: 5, n_road_sections: 0, licence: null, licence_url: null, attribution: null, landing_url: null, first_ts: null, last_ts: null } },
+    'GET /api/v1/catalogue': { body: { groups: [], variables: [] } },
+    'GET /api/v1/series': { body: { items: [], next: null, attribution: [] } },
+    'GET /api/v1/ops/missing': {
+      body: {
+        span: 'month', unit: 'day', starts, counted_at: '2026-12-23T10:00:00Z', irregular: [],
+        rows: [row('test_gaps', '', [cell(starts[1]!, 50, 100)]), row('test_old', '', [cell(starts[1]!, 50, 100)])],
+      },
+    },
+  });
+  await renderApp('/catalogue/sources/test_gaps');
+  expect(await screen.findByRole('slider', { name: 'test gaps, missing by time' })).toBeInTheDocument();
+  expect(screen.getAllByRole('slider')).toHaveLength(1);
+  expect(screen.getByRole('link', { name: 'Missing data of all sources' })).toHaveAttribute('href', '/ops/missing');
 });

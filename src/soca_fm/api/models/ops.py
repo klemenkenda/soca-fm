@@ -202,6 +202,22 @@ class OpsMissingDetail(Model):
     places: list[OpsMissingPlace]
 
 
+class OpsMissingSeries(Model):
+    series_id: int
+    key: str
+    cells: list[OpsMissingPart] = Field(description="Only the days with something missing.")
+    waiting: list[dt.date] = Field(description="Days on which nothing of its feed was due yet or could be told.")
+
+
+class OpsMissingAt(Model):
+    """The last 31 days at one place."""
+
+    entity_id: int
+    starts: list[dt.date]
+    judged: int = Field(description="Its series that are counted at all; 0: nothing can be said.")
+    series: list[OpsMissingSeries] = Field(description="Those with something missing, the worst first.")
+
+
 class IngestSource(Model):
     source: str
     last_loaded: dt.datetime | None = None

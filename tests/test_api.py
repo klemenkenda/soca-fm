@@ -1354,6 +1354,7 @@ def test_only_operators_reach_the_operators_endpoints(app, client, insider, sche
         "/ops/flow",
         "/ops/history",
         "/ops/missing",
+        "/ops/missing-at/1",
     ):
         r = client.get(V1 + url)
         assert r.status_code == 401 and r.headers["content-type"] == "application/problem+json", url

@@ -125,6 +125,20 @@ def missing_of(
     return _private(found)
 
 
+@router.get(
+    "/missing-at/{entity_id}",
+    response_model=models.OpsMissingAt,
+    summary="What is missing at one place in the last 31 days",
+    responses=NOT_FOUND,
+)
+def missing_at(entity_id: int, db: Database, access: Operator) -> Response:
+    """The series of a place with something missing, by day, the worst first."""
+    found = missing.at_place(db.conn, access, entity_id, dt.datetime.now(dt.UTC))
+    if found is None:
+        raise not_found("entity")
+    return _private(found)
+
+
 @router.get("/ingest", response_model=models.OpsIngest, summary="What the loader did lately")
 def ingest(
     db: Database,

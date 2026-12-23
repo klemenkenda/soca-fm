@@ -7,6 +7,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-24: Why data are missing, D-204 (code)
 
 - Each night the gaps of the last 14 days are looked up in the files we received, and the runs of our own download are read from the journal of the jobs. The page Missing data tells the reason of a day on mouse over: in our files but not in the database, our download did not run or failed, or the provider did not give the values. What cannot be proved is "not known".
+- The same strip stands on the page of a source and on the page of a place, for operators only: the last 31 days of its series with something missing, or one line that nothing is. New endpoint `GET /ops/missing-at/{entity_id}`.
 - New tables `completeness_check` and `completeness_runs`, migration 0034. Files are read for 20 minutes a night at most, 5 for one source.
 - To deploy: pull, migration 0034, `jobs restart api`, the web. The reasons come with the next run at 03:30.
 

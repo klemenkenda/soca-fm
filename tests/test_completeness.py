@@ -589,3 +589,30 @@ def test_the_night_looks_a_gap_up_in_the_files(db, store, monkeypatch, tmp_path)
 
     span = (day, day + dt.timedelta(days=1))
     assert queries.lookups(db, Access.anonymous(), *span) == [] and queries.runs(db, Access.anonymous(), *span) == {}
+
+
+def test_a_place_tells_what_is_missing_of_its_series(db, store):
+    from soca_fm.api import missing, models
+    from soca_fm.auth import Access
+
+    day = ago(3)
+    whole = [d for d in range(1, 40) if d != 3]
+    good, bad = store("vzorec", "vzorec:good", days=range(1, 40)), store("vzorec", "vzorec:bad", days=whole)
+    place = db.execute(
+        "INSERT INTO entity (type, name, access_class) VALUES ('station', 'Vzorec', 'public') RETURNING entity_id"
+    ).fetchone()[0]
+    db.execute("UPDATE series SET entity_id = %s WHERE series_id = ANY(%s)", [place, [good, bad]])
+    assert count.run(db, "night", NOW)["failed"] == []
+
+    body = missing.at_place(db, Access.system(), place, NOW)
+    models.OpsMissingAt.model_validate(body)
+    assert body["judged"] == 2 and [s["series_id"] for s in body["series"]] == [bad]
+    assert [(c["start"], c["missing"]) for c in body["series"][0]["cells"]] == [(day, 24)]
+    assert day not in body["series"][0]["waiting"]
+    assert missing.at_place(db, Access.system(), 987654321, NOW) is None
+
+    db.execute("UPDATE series SET access_class = 'restricted' WHERE series_id = %s", [bad])
+    seen = missing.at_place(db, Access.anonymous(), place, NOW)
+    assert seen["judged"] == 1 and seen["series"] == []  # not even that there is another one
+    db.execute("UPDATE entity SET access_class = 'restricted' WHERE entity_id = %s", [place])
+    assert missing.at_place(db, Access.anonymous(), place, NOW) is None

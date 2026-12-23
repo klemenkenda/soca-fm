@@ -141,5 +141,7 @@
     "not_given": "Our download ran as planned; they were not in what the provider gave.",
     "not_in_files": "They are not in the files we received.",
     "unknown": "The reason is not known."
-  }
+  },
+  "wellHere": "Nothing is missing in the last 31 days.",
+  "all": "Missing data of all sources"
 }

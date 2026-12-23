@@ -1,6 +1,6 @@
 // One thing with a place: what it is, what is measured there and how it stands now, what it is
 // tied to, and what happened near it.
-import { Fragment, type ReactNode, useState } from 'react';
+import { Fragment, type ReactNode, Suspense, lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router';
 
@@ -34,6 +34,9 @@ import {
 import { useNow } from '../hooks';
 import { placeName } from '../placeName';
 import css from './page.module.css';
+
+// for operators only: its code and words are fetched when one of them looks
+const MissingHere = lazy(() => import('../components/ops/MissingHere'));
 
 type SeriesWithLatest = Schemas['SeriesWithLatest'];
 
@@ -280,6 +283,18 @@ export function EntityPage() {
                   </Fragment>
                 ))}
               </section>
+
+              {hasRole(me.data, 'operator') && data.series.length > 0 && (
+                <Suspense fallback={null}>
+                  <MissingHere
+                    place={data.entity_id}
+                    nameOf={(sid) => {
+                      const s = data.series.find((x) => x.series_id === sid);
+                      return s && (ours(s.variable) || riverName(t, s) || seriesLabel(s, name(s.quantity ?? s.variable ?? '')));
+                    }}
+                  />
+                </Suspense>
+              )}
 
               {data.lat != null && data.lon != null && <Nearby lon={data.lon} lat={data.lat} />}
               <Attribution credits={data.attribution} />

@@ -354,6 +354,15 @@ export function useOpsMissingOf(source: string, feed: string, unit: MissingUnit,
   });
 }
 
+/** The series of a place with something missing in the last 31 days. */
+export function useOpsMissingAt(place: number) {
+  return useQuery({
+    queryKey: ['ops-missing-at', place],
+    queryFn: () => unwrap(api.GET('/api/v1/ops/missing-at/{entity_id}', { params: { path: { entity_id: place } } })),
+    staleTime: 300_000,
+  });
+}
+
 export function useOpsFlow() {
   return useQuery({
     queryKey: ['ops-flow'],

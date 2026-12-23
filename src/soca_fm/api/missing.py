@@ -184,3 +184,57 @@ def detail(
             for p in places[: queries.PLACES]
         ],
     }  # fmt: skip
+
+
+def at_place(conn: Conn, access: Access, entity: int, now: dt.datetime) -> dict[str, Any] | None:
+    """The last 31 days of one place: its series with something missing."""
+    today = now.astimezone(completeness.ZONE).date()
+    starts = _span(conn, access, "month", today)
+    until = starts[-1] + dt.timedelta(days=1)
+    if (known := queries.judged_at(conn, access, entity)) is None:
+        return None
+    judged = {s["key"]: (s["source"], completeness.feed_of(s["source"], s["key"])) for s in known}
+    judged = {k: f for k, f in judged.items() if f[0] not in _hidden(access) and completeness.rule_of(*f).how == "time"}
+    names = sorted({f[0] for f in judged.values()})
+    due = {
+        (r["source"], r["feed"], r["start"])
+        for name in names
+        for r in queries.cells(conn, access, "day", starts[0], until, name)
+        if r["due"] > 0
+    }
+    ran = queries.runs(conn, access, starts[0], until) if names else {}
+    of: dict[int, dict[str, Any]] = {}
+    gaps = queries.places(conn, access, None, "day", starts[0], until, entity=entity) if names else []
+    looked = {
+        (r["series_id"], r["start"]): r
+        for name in sorted({g["source"] for g in gaps})
+        for r in queries.lookups(conn, access, starts[0], until, name)
+    }
+    for g in gaps:
+        if g["key"] not in judged:
+            continue
+        feed = judged[g["key"]]
+        row = of.setdefault(
+            g["series_id"],
+            {
+                "series_id": g["series_id"],
+                "key": g["key"],
+                "cells": [],
+                "waiting": [d for d in starts if (*feed, d) not in due],
+            },
+        )
+        found = looked.get((g["series_id"], g["start"]))
+        why = _why([found] if found else [], ran.get((feed[0], g["start"])))
+        missing = g["due"] - g["came"]
+        row["cells"].append(
+            {
+                "start": g["start"],
+                "due": g["due"],
+                "came": g["came"],
+                "missing": missing,
+                "whole": g["whole"],
+                "why": why,
+            }
+        )
+    series = sorted(of.values(), key=lambda r: (-sum(c["missing"] for c in r["cells"]), r["key"]))
+    return {"entity_id": entity, "starts": starts, "judged": len(judged), "series": series}
