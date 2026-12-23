@@ -99,6 +99,14 @@ const EVENT_LAYERS = [
   'grid_outage',
   'power_cut',
 ];
+/** The closed source of a layer: who may not see it gets no number there, as a 0 would read as "there are none". */
+const CLOSED_SOURCE: Record<string, string> = {
+  intervention: 'sos112',
+  road_event: 'nap',
+  roadworks: 'nap',
+  grid_outage: 'entsoe',
+  power_cut: 'power_cuts',
+};
 /** How far back the event layers go: the last days from the summary, longer from one answer per layer. */
 const EVENT_PERIODS = ['day', 'week', 'month', 'year', 'years3', 'all'] as const;
 type EventPeriod = (typeof EVENT_PERIODS)[number];
@@ -568,8 +576,12 @@ export function MapPage() {
   }, [summary.data, long, densityData, heat, groupOf, t, lang]);
   const cellDeg = (long ? densityData.find(Boolean)?.cell_deg : summary.data?.cell_deg) ?? 0.05;
   /** What is known of a layer's number: of a long period only once the layer is on. */
-  const totalOf = (g: string) =>
-    g === 'power_cut' && !mayCuts ? undefined : long ? densityData.find((d) => d?.type === g)?.n : g === 'power_cut' ? (cutsKnown ? cutItems.length : undefined) : (eventTotals.get(g) ?? 0);
+  const totalOf = (g: string) => {
+    const cutsNumber = cutsKnown ? cutItems.length : undefined;
+    const n = long ? densityData.find((d) => d?.type === g)?.n : g === 'power_cut' ? cutsNumber : (eventTotals.get(g) ?? 0);
+    const closed = CLOSED_SOURCE[g];
+    return !n && closed && !domainOf.has(closed) ? undefined : n;
+  };
   const police = long ? densityData.find((d) => d?.type === 'traffic_accident') : undefined;
   const picture = useMemo(
     () =>

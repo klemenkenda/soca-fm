@@ -794,6 +794,7 @@
   "entityMap": {
     "plants": "Power plants",
     "megawatts": "{{n}} MW",
+    "likely": "likely: the cadastre has no power line to it",
     "plantsHint": "Only some of them: of the solar plants about 1 in 90. Slovenia had 69,641 with 1,571 MW at the end of 2025 (Ministry of the Environment, Climate and Energy).",
     "supplyHint": "Assumed: the nearest substation of the distribution company, not data of the operator.",
     "title": "Map of objects",
@@ -843,6 +844,7 @@
       "address": "Address",
       "operator": "Operator",
       "power": "Power",
+      "certainty": "Certainty",
       "publisher": "Data of",
       "voltage": "Voltage",
       "length": "Length",
@@ -2559,7 +2561,7 @@
     "title": "SOČA-DT",
     "licences": "Data and licences",
     "incomplete": "Some of the data could not be loaded: the map is not complete.",
-    "loggedOut": "Nobody is logged in: 112 interventions and road events are not on the map.",
+    "loggedOut": "Nobody is logged in: 112 interventions, road events and power cuts are not on the map.",
     "quake": "earthquake {{m}}",
     "kind": {
       "fire": "fire",
@@ -2622,7 +2624,7 @@
   "incidents": {
     "title": "Incidents of the last 24 hours",
     "none": "No incidents in the last 24 hours.",
-    "loggedOut": "Interventions and road events are shown after login.",
+    "loggedOut": "Interventions, road events and power cuts are shown after login.",
     "all": "Show all {{n}}",
     "count_one": "{{count}} incident in 24 hours",
     "count_other": "{{count}} incidents in 24 hours"
@@ -2631,7 +2633,7 @@
     "roadWeather": "Dangerous weather on the road",
     "title": "Situation in detail",
     "lead": "The warnings (ARSO's, our own and those the forecasts expect) and events of the situation board, with the data behind them, and the places with the most people at risk at any time. Events are of the last 24 hours.",
-    "loggedOut": "You are not logged in, so 112 interventions and road events are missing.",
+    "loggedOut": "You are not logged in, so 112 interventions, road events and power cuts are missing.",
     "list": "What is going on",
     "show": "Show",
     "shown": {

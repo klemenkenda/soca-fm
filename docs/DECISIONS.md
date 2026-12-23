@@ -2273,6 +2273,19 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 
 **Consequences.** No history before the first run. The number of customers cut off is not known: nobody states it.
 
+## D-147: Nine large substations that the cadastre lacks (2026-12-22)
+
+**Context.** The cadastre gave 114 substations of 110 kV or more. OpenStreetMap has some that are not among them, beside power plants above all.
+
+**Decision.**
+
+- **Eight are added to the table of D-144** (`infra/places.csv`), with positions from OpenStreetMap and so with the origin `osm:<id>`: the yards of HE Mavčiče, HE Solkan, HE Doblar and HE Formin, RP Hudo, RTP Slovenska Bistrica, RTP Ruše (industrial zone) and RTP Šoštanj (400, 220 and 110 kV). Of each the cadastre itself has a line within 90 m.
+- **RTP Kobarid is added as likely**: OpenStreetMap gives 110 kV, but the cadastre has no line to it. Its panel says so.
+- **A line is tied to them only when the voltage fits.** A line of 400 kV passes 154 m from the yard of HE Formin and does not end there. The stations of the cadastre do not tell their voltages, so for them nothing changes.
+- **Not taken:** Straža, which is in Croatia (Hum na Sutli); two without a name or voltage near Selce and Vič; two where 200,000 V stands for 20 kV; the railway's substations, of which OpenStreetMap has seven, too few to show as if they were all.
+
+**Consequences.** They count as critical. They feed no supply area, since no distribution company is named for them.
+
 ## D-148: Lake Cerknica has a dashboard with one slider from 1954 into the days ahead (2026-12-22)
 
 **Context.** The area of the lake is known by the day since 1954 (D-143), and the owner asked for a dashboard with a slider through time, the future included.

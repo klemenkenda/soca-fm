@@ -820,6 +820,7 @@
   "entityMap": {
     "plants": "Elektrarne",
     "megawatts": "{{n}} MW",
+    "likely": "verjetna: v katastru do nje ne vodi noben daljnovod",
     "plantsHint": "Le del vseh: od sončnih elektrarn približno vsaka 90. Konec leta 2025 jih je bilo v Sloveniji 69.641 s 1.571 MW (Ministrstvo za okolje, podnebje in energijo).",
     "supplyHint": "Predpostavka: najbližja RTP distribucijskega podjetja, ne podatek upravljavca.",
     "title": "Zemljevid objektov",
@@ -871,6 +872,7 @@
       "address": "Naslov",
       "operator": "Upravljavec",
       "power": "Moč",
+      "certainty": "Zanesljivost",
       "publisher": "Podatek objavlja",
       "voltage": "Napetost",
       "length": "Dolžina",
@@ -2665,7 +2667,7 @@
     "title": "SOČA-DT",
     "licences": "Podatki in licence",
     "incomplete": "Dela podatkov ni bilo mogoče naložiti: zemljevid ni popoln.",
-    "loggedOut": "Brez prijave: intervencij 112 in dogodkov na cestah ni na zemljevidu.",
+    "loggedOut": "Brez prijave: intervencij 112, dogodkov na cestah in izklopov elektrike ni na zemljevidu.",
     "quake": "potres {{m}}",
     "kind": {
       "fire": "požar",
@@ -2730,7 +2732,7 @@
   "incidents": {
     "title": "Dogodki zadnjih 24 ur",
     "none": "V zadnjih 24 urah ni bilo dogodkov.",
-    "loggedOut": "Intervencije in dogodki na cestah so vidni po prijavi.",
+    "loggedOut": "Intervencije, dogodki na cestah in izklopi elektrike so vidni po prijavi.",
     "all": "Pokaži vseh {{n}}",
     "count_one": "{{count}} dogodek v 24 urah",
     "count_two": "{{count}} dogodka v 24 urah",
@@ -2741,7 +2743,7 @@
     "roadWeather": "Nevarne razmere na cesti",
     "title": "Stanje podrobno",
     "lead": "Opozorila (ARSO, naša in napovedana) in dogodki s situacijske table, podatki za njimi ter kraji, kjer je v vsakem času ogroženih največ ljudi. Dogodki so iz zadnjih 24 ur.",
-    "loggedOut": "Niste prijavljeni, zato manjkajo intervencije 112 in dogodki na cestah.",
+    "loggedOut": "Niste prijavljeni, zato manjkajo intervencije 112, dogodki na cestah in izklopi elektrike.",
     "list": "Kaj se dogaja",
     "show": "Prikaži",
     "shown": {
