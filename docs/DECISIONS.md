@@ -2430,3 +2430,18 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **The rules stand in one place, `ingest/updates.py`**; a connector only reads the list and fetches a table.
 
 **Consequences.** New values are read at once, on top of the lake. The dates in the catalogue follow with the next build of the lake, at most about a week later.
+
+## D-167: Power cuts are drawn as marks, the planned ones quietly (2026-12-23)
+
+**Context.** The user asked for the power cuts on the situation board and on the map. The map had them as coloured squares that had to be switched on. On a working day there are many: the lists of 22 December name more than fifty of Elektro Maribor alone.
+
+**Decision.**
+
+- **A crossed-out plug, in one form everywhere.** Not a bolt, which stands for power plants and substations. Full: no power now. Black and yellow: nobody planned it. An outline: announced, also when the distributor calls it unplanned (D-164).
+- **On the map from the start**: what goes on now and what begins within 24 hours. The other events there still have to be chosen.
+- **Near ones are one mark.** It shows the most important cut and counts only those like it, so a full mark with a 2 means two without power now. The others are in the popup.
+- **A place known only by its settlement has a broken ring.** Cuts without a place are counted in words and listed, not drawn.
+- **The pages say that Elektro Ljubljana and Elektro Celje are missing**, since an empty map there would read as "no cuts".
+- **Without access to the source nothing is asked for**, so no number or gap can tell of it.
+
+**Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; that comes as a change of its own.

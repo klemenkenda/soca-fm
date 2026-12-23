@@ -7,19 +7,20 @@ import { Link, useSearchParams } from 'react-router';
 
 import {
   useAlerts,
+  useDashboards,
+  useEventsBetween,
   useEventSummary,
   useMapBase,
-  useQuakes,
   useQuantities,
   useSources,
 } from '../api/queries';
 import { AlertList } from '../components/alerts/AlertList';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { Expected } from '../components/alerts/Expected';
-import { Attribution } from '../components/Attribution';
+import { Attribution, CreditsBelow } from '../components/Attribution';
 import { Activity } from '../components/overview/Activity';
 import { EventPhases } from '../components/events/EventPhases';
-import { useCalmTypes, useEventNames } from '../components/overview/eventNames';
+import { useEventNames } from '../components/overview/eventNames';
 import { heatClass } from '../components/overview/geo';
 import { QuakeLegend } from '../components/overview/QuakeLegend';
 import css from '../components/overview/overview.module.css';
@@ -28,6 +29,8 @@ import { SloveniaMap, type Cell, type Station } from '../components/overview/Slo
 import { StoreStrip } from '../components/overview/StoreStrip';
 import { eventColour, quakeColour, shade } from '../colours';
 import { formatNumber, formatTime } from '../format';
+import { useNow } from '../hooks';
+import { groupOfImportant, IMPORTANT, isImportant, LEAST } from '../important';
 
 /** The layers of the map: quantities measured at stations, and where events happened. */
 const LAYERS = [
@@ -39,6 +42,13 @@ const LAYERS = [
   'water_temperature',
   'events',
 ];
+
+const HOUR = 3_600_000;
+/** What is only important from a severity on; the week's counts do not tell it, so these come one by one. */
+const GRADED = Object.entries(LEAST).map(([type, least]) => ({ types: [type], least }));
+const SQUARE = 0.05; // degrees: a cell of the map
+/** So many kinds have a bar; the rest are one line of words. */
+const BARS = 6;
 
 function useWidth() {
   const box = useRef<HTMLDivElement>(null);
@@ -63,28 +73,32 @@ export function Overview() {
   const sources = useSources(lang);
   const quantities = useQuantities(lang);
   const base = useMapBase();
-  const day = useEventSummary(1);
+  const now = useNow();
+  const hour = Math.floor(now / HOUR) * HOUR;
+  const [since, until] = [new Date(hour - 24 * HOUR).toISOString(), new Date(hour + HOUR).toISOString()];
+  const day = useEventsBetween([{ types: IMPORTANT }], since, until);
+  const events = useMemo(() => day.items.filter((e) => isImportant(e) && Date.parse(e.t_start) <= now), [day.items, now]);
   const week = useEventSummary(7);
-  const [since] = useState(() => new Date(Math.floor(Date.now() / 3_600_000) * 3_600_000 - 86_400_000).toISOString());
-  const calmTypes = useCalmTypes();
-  const quakes = useQuakes(since, isEvents);
+  const dashboards = useDashboards(lang); // the full list is not open to everybody
+  const weekStart = week.data?.start ?? since;
+  const graded = useEventsBetween(GRADED, weekStart, until);
   const [activityBox, activityWidth] = useWidth();
 
-  const { groupOf, nameOf } = useEventNames(lang);
+  const { nameOf } = useEventNames(lang);
   const quantityName = (code: string) =>
     code === 'events' ? t('overview.eventsLayer') : (quantities.data?.get(code)?.name ?? code.replace(/_/g, ' '));
 
   // the event grid of the last day
   const cells: Cell[] = useMemo(() => {
-    if (!day.data) return [];
     const by = new Map<string, { lon: number; lat: number; n: number; types: Map<string, number> }>();
-    for (const c of day.data.cells) {
-      if (c.type === 'earthquake') continue; // drawn one by one, by magnitude
-      const k = `${c.lon},${c.lat}`;
-      const cell = by.get(k) ?? { lon: c.lon, lat: c.lat, n: 0, types: new Map<string, number>() };
-      cell.n += c.n;
-      const g = groupOf(c.type);
-      cell.types.set(g, (cell.types.get(g) ?? 0) + c.n);
+    for (const e of events) {
+      if (e.type === 'earthquake' || e.lon == null || e.lat == null) continue; // a quake is drawn by its magnitude
+      const [lon, lat] = [Math.floor(e.lon / SQUARE) * SQUARE, Math.floor(e.lat / SQUARE) * SQUARE];
+      const k = `${lon.toFixed(2)},${lat.toFixed(2)}`;
+      const cell = by.get(k) ?? { lon, lat, n: 0, types: new Map<string, number>() };
+      cell.n += 1;
+      const g = groupOfImportant(e.type)!;
+      cell.types.set(g, (cell.types.get(g) ?? 0) + 1);
       by.set(k, cell);
     }
     return [...by.values()].map((c) => ({
@@ -106,10 +120,10 @@ export function Overview() {
         </>
       ),
     }));
-  }, [day.data, groupOf, nameOf, t, lang]);
+  }, [events, nameOf, t, lang]);
 
-  const shocks: Station[] = (quakes.data?.items ?? []).flatMap((e) =>
-    e.lon == null || e.lat == null
+  const shocks: Station[] = events.flatMap((e) =>
+    e.type !== 'earthquake' || e.lon == null || e.lat == null
       ? []
       : {
           key: e.event_id,
@@ -131,12 +145,29 @@ export function Overview() {
   // the last day by kind
   const dayGroups = useMemo(() => {
     const by = new Map<string, number>();
-    for (const r of day.data?.by_hour ?? []) by.set(groupOf(r.type), (by.get(groupOf(r.type)) ?? 0) + r.n);
+    for (const e of events) by.set(groupOfImportant(e.type)!, (by.get(groupOfImportant(e.type)!) ?? 0) + 1);
     return [...by.entries()].sort((a, b) => b[1] - a[1]);
-  }, [day.data, groupOf]);
+  }, [events]);
   const dayMax = Math.max(1, ...dayGroups.map(([, n]) => n));
+
+  // the week by hour: as the store counts them, but those that are important only from a severity on one by one
+  const weekly = useMemo(() => {
+    if (!week.data) return undefined;
+    const counted = week.data.by_hour.filter((r) => {
+      const g = groupOfImportant(r.type);
+      return g && !(g in LEAST);
+    });
+    const single = graded.items.filter((e) => groupOfImportant(e.type)! in LEAST && isImportant(e) && Date.parse(e.t_start) <= now).map((e) => ({
+      type: e.type,
+      hour: new Date(Math.floor(Date.parse(e.t_start) / HOUR) * HOUR).toISOString(),
+      n: 1,
+      magnitude: e.magnitude ?? null,
+    }));
+    return { ...week.data, by_hour: [...counted, ...single] };
+  }, [week.data, graded.items, now]);
+
   return (
-    <>
+    <CreditsBelow>
       <header className={css.head}>
         <h1>{t('overview.title')}</h1>
         {sources.dataUpdatedAt > 0 && <p className={css.sub}>{formatTime(sources.dataUpdatedAt, lang)}</p>}
@@ -167,7 +198,7 @@ export function Overview() {
                 base={base.data}
                 cells={cells}
                 stations={shocks}
-                cellDeg={day.data?.cell_deg}
+                cellDeg={SQUARE}
                 label={t('overview.mapLabel', { layer: quantityName(layer) })}
               />
               <div className={css.mapFoot}>
@@ -193,6 +224,7 @@ export function Overview() {
           )}
         </section>
 
+        <div className={css.beside}>
         <div className={css.stack}>
           <AlertsCard />
           <section className={css.card} aria-labelledby="day-title">
@@ -200,10 +232,10 @@ export function Overview() {
               <h2 id="day-title">{t('overview.lastDay')}</h2>
             </div>
             {dayGroups.length === 0 ? (
-              <p className={css.quiet}>{day.isPending ? t('state.loading') : t('overview.noEvents')}</p>
+              <p className={css.quiet}>{t(day.isPending ? 'state.loading' : day.isError ? 'state.failed' : 'overview.noEvents')}</p>
             ) : (
               <ul className={css.kinds}>
-                {dayGroups.map(([g, n]) => (
+                {dayGroups.slice(0, BARS).map(([g, n]) => (
                   <li key={g} style={{ '--tone': eventColour(g) } as CSSProperties}>
                     <span className={css.kindName}>
                       <span className={css.dot} aria-hidden="true" />
@@ -217,9 +249,20 @@ export function Overview() {
                 ))}
               </ul>
             )}
+            {dayGroups.length > BARS && (
+              <p className={css.others}>
+                {dayGroups.slice(BARS).map(([g, n]) => `${nameOf(g)} ${formatNumber(n, lang)}`).join(' · ')}
+              </p>
+            )}
             <h3 className={css.subhead}>{t('overview.recent')}</h3>
-            {calmTypes !== null && <EventPhases rows={{ now: 4, coming: 3, over: 4 }} filter={{ type: calmTypes, start: since }} />}
+            <EventPhases brief rows={{ now: 3, coming: 2, over: 1 }} filter={{ type: IMPORTANT, start: since }} />
+            {dashboards.data?.items.some((d) => d.slug === 'events') && (
+              <p className={css.more}>
+                <Link to="/dashboards/events">{t('overview.allEvents')}</Link>
+              </p>
+            )}
           </section>
+        </div>
         </div>
       </div>
 
@@ -228,14 +271,14 @@ export function Overview() {
           <h2 id="week-title">{t('overview.activity')}</h2>
           <div className={css.legendRow}>
             <span className={css.count}>{t('overview.fewMany')}</span>
-            {week.data?.by_hour.some((h) => h.type === 'earthquake') && <QuakeLegend />}
+            {weekly?.by_hour.some((h) => h.type === 'earthquake') && <QuakeLegend />}
           </div>
         </div>
         <div ref={activityBox}>
-          {week.data ? (
-            <Activity summary={week.data} groupOf={groupOf} nameOf={nameOf} width={activityWidth} />
+          {weekly ? (
+            <Activity summary={weekly} groupOf={(type) => groupOfImportant(type) ?? type} nameOf={nameOf} width={activityWidth} />
           ) : (
-            <p className={css.quiet}>{t('state.loading')}</p>
+            <p className={css.quiet}>{t(week.isError ? 'state.failed' : 'state.loading')}</p>
           )}
         </div>
         <Attribution credits={week.data?.attribution} />
@@ -243,7 +286,7 @@ export function Overview() {
       <p className={css.links}>
         <Link to="/licences">{t('licences.title')}</Link>
       </p>
-    </>
+    </CreditsBelow>
   );
 }
 
@@ -279,15 +322,15 @@ function AlertsCard() {
         <p className={css.quiet}>{t('alerts.none')}</p>
       ) : (
         <>
-          <AlertList items={items.slice(0, 6)} />
-          {items.length > 6 && (
+          <AlertList items={items.slice(0, 4)} />
+          {items.length > 4 && (
             <p className={css.more}>
               <Link to="/map">{t('alerts.all', { n: formatNumber(items.length, lang) })}</Link>
             </p>
           )}
         </>
       )}
-      <Expected most={5} />
+      <Expected most={2} />
     </section>
   );
 }

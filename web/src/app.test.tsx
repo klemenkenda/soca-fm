@@ -90,6 +90,7 @@ const OVERVIEW = {
       ],
     },
   },
+  'GET /api/v1/dashboards': { body: { items: [{ slug: 'events', title: 'Events' }] } },
   'GET /api/v1/growth': { body: { observations: [900000, 1261310, 1558386], events: [186, 257, 206] } },
   'GET /api/v1/events/summary': { body: SUMMARY },
   'GET /api/v1/events/types': {
@@ -105,7 +106,8 @@ const OVERVIEW = {
     body: {
       items: [
         { event_id: 1, type: 'lightning', source: 'lightning', t_start: HOUR.toISOString(), severity: null, attrs: {} },
-        { event_id: 2, type: 'intervention_fire', source: 'sos112', t_start: HOUR.toISOString(), severity: 4, attrs: { municipality: 'Celje', units: 12 } },
+        { event_id: 2, type: 'intervention_fire', source: 'sos112', t_start: HOUR.toISOString(), severity: 4, lon: 15.26, lat: 46.23, attrs: { municipality: 'Celje', units: 12 } },
+        { event_id: 3, type: 'intervention_assistance', source: 'sos112', t_start: HOUR.toISOString(), severity: 0, lon: 14.5, lat: 46, attrs: { municipality: 'Kranj' } },
       ],
       attribution: [],
     },
@@ -149,14 +151,15 @@ test('the overview maps the stations measured lately, counts the last day and li
   const table = screen.getByText('Show as a table').closest('details')!;
   expect(within(table).getByRole('link', { name: 'Koper' })).toHaveAttribute('href', '/series/8');
   expect(within(table).queryByText('Old gauge')).not.toBeInTheDocument();
-  // the last day by kind: fires count as interventions; the list leaves lightning out
-  const day = screen.getByRole('region', { name: 'Last 24 hours' });
-  expect(within(day).getByText('Intervention')).toBeInTheDocument();
-  expect((await within(day).findAllByText('Fire'))[0]!.parentElement).toHaveTextContent('Fire: Celje');
+  // the last day by kind, only what matters to everybody: neither lightning nor technical help
+  const day = screen.getByRole('region', { name: 'Important events, last 24 hours' });
+  expect(day).not.toHaveTextContent(/Lightning|Assistance/);
+  expect(within(day).getByRole('link', { name: /^All events/ })).toHaveAttribute('href', '/dashboards/events');
+  expect((await within(day).findAllByText('Fire')).find((x) => x.tagName === 'B')!.parentElement).toHaveTextContent('Fire: Celje');
   expect(within(day).getAllByText(/12 units/)[0]).toBeInTheDocument();
   const asked = calls.map((c) => new URL(c.url).searchParams).filter((q) => q.get('phase'));
   expect(asked.map((q) => q.get('phase')).sort()).toEqual(['coming', 'now', 'over']);
-  expect(asked.every((q) => q.getAll('type').join() === 'intervention')).toBe(true);
+  expect(asked.every((q) => q.getAll('type').includes('intervention_fire') && !q.getAll('type').some((x) => /assistance|medical|false_alarm|lightning|roadworks/.test(x)))).toBe(true);
   // the events layer draws the grid
   await userEvent.click(screen.getByRole('button', { name: 'Events' }));
   expect(screen.getByRole('img', { name: 'Map of Slovenia: Events' }).querySelectorAll('rect')).toHaveLength(1);
