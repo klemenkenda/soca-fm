@@ -559,6 +559,25 @@ def test_the_grid_has_voltages_powers_and_names_the_ends_of_a_line_without_a_nam
     ok(client.get(f"{V1}/map/grid"), models.MapGrid)
 
 
+def test_the_water_areas_are_refused_without_the_grant(app, twin, client, insider, monkeypatch):
+    url = f"{V1}/map/water-areas"
+    assert client.get(url).status_code == 401
+    assert insider.get(url).status_code == 403  # the twin holds no such source yet
+    with twin.connect() as conn:
+        source = conn.execute(
+            "INSERT INTO source (name, title, domain, publisher, access_class) "
+            "VALUES ('drinking_water', 'Drinking water', 'socio', 'x', 'restricted') RETURNING source_id"
+        ).fetchone()[0]
+        conn.commit()
+    refused = insider.get(url)  # a grant, but on another source
+    assert refused.status_code == 403 and "items" not in refused.json()
+    granted = Access(user_id=9, login="g", role="viewer", via="session", restricted_sources=frozenset({source}))
+    monkeypatch.setattr(deps, "resolve", lambda conn, session_cookie=None, bearer=None, ip=None: granted)
+    answer = TestClient(app).get(url, headers={"Authorization": "Bearer x"})
+    body = ok(answer, models.MapWaterAreas)
+    assert body["items"] == [] and body["since"] == 2024
+
+
 def test_exposure_answers_by_category_and_by_municipality(client):
     body = ok(client.get(f"{V1}/exposure"), models.Exposure)
     assert body["scenario"] == "Q100" and body["people_are"] == "estimate"

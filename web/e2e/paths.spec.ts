@@ -34,6 +34,22 @@ test('the situation: a station opens its chart, with the thresholds', async ({ p
   expect(api.unexpected).toEqual([]);
 });
 
+test('the tab of the browser carries the name of the page', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers(ANALYST)), 'burja'));
+  await page.goto('/map');
+  await expect(page).toHaveTitle('Map · SOCA-DT');
+  await page.goto('/dashboards');
+  await expect(page).toHaveTitle('Dashboards · SOCA-DT');
+  await page.goto('/dashboards/burja');
+  await expect(page).toHaveTitle(/^.+ · SOCA-DT$/);
+  const own = await page.title();
+  expect(own).not.toBe('Dashboards · SOCA-DT');
+  await expect(page.locator('h1')).toContainText(own.replace(' · SOCA-DT', ''));
+  // back in the application, without a new page: the name goes along
+  await page.getByRole('main').getByRole('link', { name: 'Dashboards' }).click();
+  await expect(page).toHaveTitle('Dashboards · SOCA-DT');
+});
+
 test('a page open during an update of the site loads itself again', async ({ page }) => {
   await serveApi(page, answers());
   let asked = 0;
@@ -1745,6 +1761,98 @@ test('the map draws the water of a lake that comes and goes, and none where it i
   await page.reload();
   await expect(drawer).toContainText('Below 250 cm');
   await expect(drawn).toHaveCount(0);
+});
+
+test('samples of drinking water: a layer for who may see it, off at first; a mark is approximate, several share one, the rest is in a list', async ({ page }) => {
+  // names, places and numbers are made up
+  const area = (entity_id: number, name: string, how: string | null, by_source: boolean, at: [number, number] | null, more: object = {}) => ({
+    entity_id, code: String(entity_id), name, users: 100 * entity_id, last_sample: '2026-04-21', how, by_source, lat: at?.[0] ?? null, lon: at?.[1] ?? null,
+    place: at ? `Kraj ${at[0]}` : null, municipality: at ? 'Občina Izmišljena' : null, source_url: by_source ? 'https://example.org/voda.pdf' : null, source_day: by_source ? '2026-12-23' : null, level: !at ? null : how === 'municipality' ? 'municipality' : 'settlement',
+    counts: [
+      { quantity: 'water_ecoli', days: 5, above: 0, last: { day: '2026-04-21', value: 0, unit: '{CFU}/(100.mL)', flag: null } },
+      { quantity: 'water_lead', days: 3, above: 1, last: { day: '2025-03-02', value: 0.5, unit: 'ug/L', flag: 'below_detection' } },
+      { quantity: 'water_enterococci', days: 5, above: 1, last: { day: '2026-04-21', value: 10, unit: '{CFU}/(100.mL)', flag: 'not_exact' } },
+      { quantity: 'turbidity', days: 5, above: null, last: { day: '2026-04-21', value: 0.2, unit: '{NTU}', flag: null } },
+    ], ...more,
+  }); // prettier-ignore
+  const items = [
+    area(11, 'Prvi vodovod', 'source', true, [46.2, 14.2]), area(12, 'Drugi vodovod', 'name', false, [46.3, 15.1]),
+    area(13, 'Mestni - 1', 'source', true, [46.05, 14.5]), area(14, 'Mestni - 2', 'municipality', true, [46.05, 14.5]), area(15, 'Mestni - 3', 'source', true, [46.05, 14.5]),
+    area(16, 'Občinski', 'municipality', false, [45.8, 15.2]), area(17, 'Žaga brez kraja', null, false, null), area(18, 'Studenec', null, false, null, { counts: [] }),
+  ];
+  const table = answers();
+  const like = (table['GET /api/v1/sources']!.body as { items: object[] }).items[0]!;
+  table['GET /api/v1/entities/types'] = {
+    body: { items: [{ code: 'drinking_water_area', name: 'Drinking water supply area', geom_kind: 'point', critical: false, n: 8, n_placed: 0, sources: [] }], networks: [], attribution: [] },
+  };
+  await serveApi(page, table);
+  let asked = 0;
+  await page.route('**/api/v1/map/water-areas', (route) => {
+    asked++;
+    return route.fulfill({ json: { since: 2024, sampled_since: 2025, items, attribution: [{ source: 'drinking_water', title: 'Monitoring', attribution: 'Made-up monitoring', licence: '', licence_url: null }] } });
+  });
+  await page.goto('/objects');
+  const side = page.getByRole('complementary', { name: 'Map of objects' });
+  await expect(side.getByRole('heading', { name: 'Networks and flood zones' })).toBeVisible();
+  await expect(side).not.toContainText('Drinking water samples'); // who may not see it is not told of it
+
+  table['GET /api/v1/sources'] = { body: { items: [like, { ...like, name: 'drinking_water' }] } };
+  await page.reload();
+  const layer = page.getByRole('checkbox', { name: 'Drinking water samples by supply area' });
+  await expect(layer).not.toBeChecked();
+  expect(asked).toBe(0);
+  await layer.click();
+  await expect(layer).toBeChecked();
+  const marks = page.locator('[data-water-place]');
+  await expect(marks).toHaveCount(4);
+  await expect(page.locator('[data-water-place="46.05,14.5"]')).toHaveText('3');
+  await expect(side).toContainText('it does not show a tap');
+  await expect(side).toContainText('19 could be checked and 18 were right');
+
+  // one area: counts, how sure its place is, and that a sample is of the past
+  await page.locator('[data-water-place="46.3,15.1"]').click();
+  const box = page.getByRole('complementary', { name: 'The chosen object' });
+  await expect(box.getByRole('heading', { name: 'Drugi vodovod' })).toBeVisible();
+  await expect(box.getByRole('note')).toContainText('does not say whether the water is safe today');
+  await expect(box).toContainText('only because the name is the same. Not checked.');
+  await expect(box.getByRole('row', { name: /ecoli/i })).toHaveText(/0 CFU\/100 mL21 Apr 20260 of 5/);
+  await expect(box.getByRole('row', { name: /lead/i })).toHaveText(/below detection \(0.5 µg\/L\)2 Mar 20251 of 3/);
+  await expect(box.getByRole('row', { name: /enterococci/i })).toContainText('10 CFU/100 mL, not exact: may be fewer or more');
+  await expect(box.getByRole('row', { name: /turbidity/i })).toHaveText(/0.2 NTU21 Apr 2026no limit/);
+  await expect(box).not.toContainText('%');
+  await expect(box.getByRole('link', { name: 'Open the page of the area' })).toHaveAttribute('href', '/entities/12');
+
+  // three at one place: chosen from a list, and back to it
+  await page.locator('[data-water-place="46.05,14.5"]').click();
+  await expect(box.getByRole('listitem')).toHaveCount(3);
+  await expect(page.locator('[data-water-place][data-chosen]')).toHaveText('3');
+  if (process.env.SHOT) await page.screenshot({ path: 'test-results/water-list.png' });
+  await box.getByRole('button', { name: /Mestni - 2/ }).click();
+  await expect(box).toContainText('Only the municipality is known');
+  await expect(box.getByRole('link', { name: 'Source' })).toHaveAttribute('href', 'https://example.org/voda.pdf');
+  await expect(box).toContainText('Source (read 23 Dec 2026)');
+  await box.getByRole('button', { name: /All areas here/ }).click();
+  await expect(box.getByRole('listitem')).toHaveCount(3);
+
+  // those without a position are found without their accents
+  await side.getByText('Areas without a position (2)').click();
+  await side.getByRole('searchbox', { name: /Areas without a position/ }).fill('zaga');
+  await side.getByRole('list', { name: 'Areas without a position' }).getByRole('button').click();
+  await expect(box.getByRole('heading', { name: 'Žaga brez kraja' })).toBeVisible();
+  await expect(box).toContainText('Not known.');
+  expect(asked).toBe(1);
+  await expect(page).toHaveURL(/\/objects\?layer=water$/);
+  await layer.click();
+  await expect(layer).not.toBeChecked();
+  await expect(marks).toHaveCount(0);
+  await expect(box).toHaveCount(0);
+
+  // the map of measurements leads to it, with the layer on
+  await page.goto('/map');
+  await page.getByText('Drinking water is on the').getByRole('link', { name: 'map of objects' }).click();
+  await expect(layer).toBeChecked();
+  await expect(layer).toBeInViewport();
+  await expect(marks).toHaveCount(4);
 });
 
 test('the electricity grid is a view of its own: asked for only when chosen, nothing else on the map, a click says what it is', async ({ page }) => {

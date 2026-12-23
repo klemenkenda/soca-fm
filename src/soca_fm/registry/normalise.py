@@ -19,6 +19,7 @@ from typing import Any
 
 from soca_fm import semantics
 from soca_fm.ingest import meta as ingest_meta
+from soca_fm.registry import names
 
 # ------------------------------------------------------------------ names of the same concept
 STATION_KEYS = (
@@ -681,7 +682,11 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         if r.startswith("supply_area:"):  # not public: how the water of a few houses is, by the name of the place
             code_ = r.split(":", 1)[1]
             return Place(
-                "drinking_water_area", "mpv_area", code_, m.get("region_name") or code_, access_class="restricted"
+                "drinking_water_area",
+                "mpv_area",
+                code_,
+                names.spelled(m.get("region_name") or code_),
+                access_class="restricted",
             ), problem
         return country("SI"), problem
     if source == "sistat":

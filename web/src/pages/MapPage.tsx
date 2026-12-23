@@ -2,7 +2,7 @@
 // field, then source) with a search and a "live only" switch, the event layers, and the places
 // without a position; on the right, for a chosen place, its series and a chart.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
 import type { Schemas } from '../api/client';
@@ -696,6 +696,13 @@ export function MapPage() {
             <p className={css.hint}>{t('map.listMore', { n: formatNumber(placesShown.length - 300, lang) })}</p>
           )}
         </details>
+        {titleOf.has('drinking_water') && (
+          <p className={css.hint}>
+            <Trans i18nKey="waterAreas.elsewhere">
+              x<Link to="/objects?layer=water">x</Link>
+            </Trans>
+          </p>
+        )}
 
         <section className={css.block} aria-labelledby="alerts-title">
           <h2 id="alerts-title">{t('alerts.title')}</h2>
