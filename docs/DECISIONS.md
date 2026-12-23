@@ -3419,6 +3419,7 @@ A process that still runs older code is not held back by this: after a deploy th
 - **Due** on a day is the upper quarter of the values of the 28 days before that had any, at most what the period allows. An outage of some days so does not become normal. A slower series is due again after one and a half of its usual steps, once per step.
 - **Nothing is due** before the first value, after the end of a place (D-194), in a season in which the series was silent in both years before, or while the feed's usual delay has not passed.
 - **The delay is learned** from days the hourly job saw from their beginning. Until there are seven of them it is a long guess: how late the values are now, the interval of our own job and an hour. A day inside it waits; it is not missing. A delay the provider publishes can be written into `feeds.csv`.
+- **An archive read once is judged up to its last value** (`once` in `feeds.csv`, so far `arso_meteo`). It asks an open year once per station, so the stations end on different days, and nobody asked for what is newer. A calendar year without any value waits as well: its file is not here yet, or the provider has none. So a station that ends for good is not told there.
 - **After 90 silent days** a series is no longer due, but what it once brought stays in `once`, so that a feed that lost its stations for good does not look whole.
 - **Under 2 % missing counts as complete.**
 - **Not judged by time**, by the list in `feeds.csv`: earthquakes, permits, samples of water, sales, accidents, counts of road events. The travel times of NAP, whose sections come and go, are judged by the hours in which any came.
@@ -3429,6 +3430,8 @@ A process that still runs older code is not held back by this: after a deploy th
 - **The history of a source is counted in parts that stay**, and the source tried longest ago comes first, so that neither a long one nor one that fails stands in the way of the others. Nothing is shown of a source until all its parts are done.
 - **It gives way** as the refresh of old means does (D-192): not beside the backup, the loader's check or that refresh, and no longer once the API gets slow. Every query has a time limit in the database, and the hourly run does nothing while the night's is at work.
 - **A series whose class of access changes takes the counts of its whole source with it.** They are sums, and nothing can be taken out of them; the next runs count the last 62 days and the months again, older days stay empty.
+
+- **A reason is told only when our records prove it.** Two facts are kept for a gap of a day: how many of its values are in the files we received, and how often our download was planned, ran and failed while they were due. Jobs that never end are not in the journal, so of their sources only the files speak. The files are those on disk, also what the loader has refused or not read yet. While one of them cannot be read, the page says so and does not blame the provider. Older than 14 days: not known.
 
 **Consequences.** The alerts keep their own rules for now; bringing them to this definition is a step of its own, with a before and after. A slow decay lowers what is due, and only `once` tells it. In the first weeks most delays are guesses, so real gaps of the last days of slow feeds show late rather than early.
 

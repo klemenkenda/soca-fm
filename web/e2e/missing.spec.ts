@@ -72,3 +72,23 @@ test('missing data on a phone: nothing is cut off', async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
 });
+
+test('the last 24 hours fit a phone and open to their places', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serve(page);
+  const hours = Array.from({ length: 25 }, (_, i) => new Date(Date.UTC(2026, 11, 22, 9 + i)).toISOString());
+  const hour = (h: string, i: number) => ({ start: h, came: i === 5 ? 1 : 3, due: i > 23 ? 0 : 3, missing: i === 5 ? 2 : 0, series: 3, short: i === 5 ? 2 : 0, silent: 0 });
+  await page.route('**/api/v1/ops/missing-hours', (route) =>
+    route.fulfill({ json: { starts: hours, rows: [{ source: 'nib_buoy', feed: '', due: 72, missing: 2, complete: false, cells: hours.map(hour) }] } }));
+  await page.route('**/api/v1/ops/missing-hours/nib_buoy?*', (route) =>
+    route.fulfill({ json: { source: 'nib_buoy', feed: '', starts: hours, waiting: [hours[24]], n_places: 1, places: [{ place: 7, name: 'Test station', series: 2, missing: 2, cells: [{ start: hours[5], due: 2, came: 0, missing: 2 }] }] } }));
+  await page.goto('/ops/missing');
+  await page.getByRole('button', { name: '24 hours' }).click();
+  const strip = page.getByRole('slider', { name: 'Buoy Vida (NIB), missing by time' });
+  await strip.press('Home');
+  await expect(strip).toHaveAttribute('aria-valuetext', '22 December, 10:00 – 11:00: complete: 3 values came');
+  await page.getByRole('button', { name: 'Buoy Vida (NIB)' }).click();
+  await expect(page.getByRole('slider', { name: 'Test station, missing by time' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/hours-phone.png', fullPage: true });
+});

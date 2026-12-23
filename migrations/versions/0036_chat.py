@@ -1,7 +1,7 @@
 """The helper on the pages (D-205): conversations, kept for days, and what they cost, kept for a year without words.
 
 Revision ID: 0036
-Revises: 0034
+Revises: 0035
 """
 
 from alembic import op
@@ -9,7 +9,7 @@ from alembic import op
 from soca_fm.store import grants
 
 revision = "0036"
-down_revision = "0034"  # 0035 is on another branch: whoever comes second puts it here
+down_revision = "0035"
 branch_labels = None
 depends_on = None
 

@@ -125,6 +125,43 @@ def missing_of(
     return _private(found)
 
 
+@router.get(
+    "/missing-at/{entity_id}",
+    response_model=models.OpsMissingAt,
+    summary="What is missing at one place in the last 31 days",
+    responses=NOT_FOUND,
+)
+def missing_at(entity_id: int, db: Database, access: Operator) -> Response:
+    """The series of a place with something missing, by day, the worst first."""
+    found = missing.at_place(db.conn, access, entity_id, dt.datetime.now(dt.UTC))
+    if found is None:
+        raise not_found("entity")
+    return _private(found)
+
+
+@router.get("/missing-hours", response_model=models.OpsMissingHours, summary="What is missing in the last 24 hours")
+def missing_hours(db: Database, access: Operator) -> Response:
+    """By source and hour. An hour is judged by the same hour of the seven days before, once the usual delay of the
+    feed has passed. Counted each hour."""
+    return _private(missing.last_day(db.conn, access, dt.datetime.now(dt.UTC)))
+
+
+@router.get(
+    "/missing-hours/{source}",
+    response_model=models.OpsMissingHoursOf,
+    summary="What is missing of one source in the last 24 hours, by place",
+    responses=NOT_FOUND,
+)
+def missing_hours_of(
+    source: str, db: Database, access: Operator, feed: Annotated[str, Query(max_length=60)] = ""
+) -> Response:
+    """The places with something missing, the worst first, at most 200, by hour."""
+    found = missing.last_day_of(db.conn, access, source, feed, dt.datetime.now(dt.UTC))
+    if found is None:
+        raise not_found("source")
+    return _private(found)
+
+
 @router.get("/ingest", response_model=models.OpsIngest, summary="What the loader did lately")
 def ingest(
     db: Database,

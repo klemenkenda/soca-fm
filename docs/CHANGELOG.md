@@ -4,6 +4,26 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Why data are missing, D-204 (code)
+
+- Each night the gaps of the last 14 days are looked up in the files we received, and the runs of our own download are read from the journal of the jobs. The page Missing data tells the reason of a day on mouse over: in our files but not in the database, our download did not run or failed, or the provider did not give the values. What cannot be proved is "not known".
+- The same strip stands on the page of a source and on the page of a place, for operators only: the last 31 days of its series with something missing, or one line that nothing is. New endpoint `GET /ops/missing-at/{entity_id}`.
+- The page has a view of the last 24 hours. An hour is judged by the same hour of the seven days before, and once the usual delay of the feed has passed; the delay is learned from a day of hourly runs. Feeds that come once a day or later are judged by day only. Endpoints `GET /ops/missing-hours` and `GET /ops/missing-hours/{source}`.
+- New tables `completeness_check`, `completeness_runs`, `completeness_hour`, `completeness_hour_gap` and `completeness_behind`, migration 0035. Files are read for 20 minutes a night at most, 5 for one source.
+- To deploy: pull, migration 0035, `jobs restart api`, the web. The reasons come with the next run at 03:30.
+
+## 2026-12-24: Missing data: the end of the ARSO weather archive is not a gap, D-204 (code)
+
+- The archive of `arso_meteo` asks an open year once per station, so its stations end between 17 and 19 December. The page showed the days after as missing. Such an archive (`once` in `feeds.csv`) is now judged up to the last value of each series, and a year without a file waits. The page says so.
+- To deploy: pull, `jobs restart api`, the web, then `python -m soca_fm.completeness night --source arso_meteo --days 400` once.
+
+## 2026-12-24: Elektro Gorenjska without a notice is an empty list, not an error (code)
+
+- Since midnight Elektro Gorenjska answers `"data": null`, and the job `power_cuts` failed for it every quarter of an hour. Maribor and Primorska were read as before.
+- An empty list of any distributor counts only when the next answer is empty as well, as already at Elektro Celje, because it ends all announced cuts.
+- The rules for connectors say it now: read robots.txt and the terms before the first request.
+- To deploy: pull. No restart, no migration.
+
 ## 2026-12-24: The assistant at the alerts (D-203)
 
 - An operator who opens a line on /alerts about missing data, unusual values or the system can ask the assistant about the whole line: one question, one payment. Hazards have no button. A sentence says that the assistant gets no names of stations and no values, so it speaks of the rule and the source.

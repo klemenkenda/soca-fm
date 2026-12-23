@@ -3,6 +3,7 @@
   "lead": "How much came against what the series usually bring. Data that their provider publishes later are not counted as missing.",
   "span": {
     "label": "Time shown",
+    "day": "24 hours",
     "month": "31 days",
     "year": "A year",
     "all": "Everything"
@@ -22,7 +23,7 @@
     "p3": "30 to 60 %",
     "p4": "over 60 %",
     "none": "nothing came",
-    "wait": "not due yet, or too new to tell"
+    "wait": "not due yet, not fetched yet, or too new to tell"
   },
   "mark": {
     "day": "nothing at all came on at least one day of it",
@@ -45,7 +46,7 @@
   "stripOf": "{{name}}, missing by time",
   "came": "{{came}} of about {{due}} values came",
   "cameAll": "complete: {{came}} values came",
-  "wait": "not due yet, or too new to tell",
+  "wait": "not due yet, not fetched yet, or too new to tell",
   "noCell": "nothing known",
   "silent_one": "{{count}} place brought nothing",
   "silent_other": "{{count}} places brought nothing",
@@ -54,7 +55,8 @@
   "delay": {
     "published": "Its data come about {{time}} after the end of a day, as the provider says.",
     "learned": "Its data usually come about {{time}} after the end of a day.",
-    "guess": "How late its data usually come is not known yet; until then we wait {{time}} after the end of a day."
+    "guess": "How late its data usually come is not known yet; until then we wait {{time}} after the end of a day.",
+    "once": "This archive is fetched once, so it is judged only up to the last values fetched at each place. What is newer, or a year not fetched yet, stays white."
   },
   "hours": "{{n}} h",
   "days": "{{n}} days",
@@ -133,5 +135,19 @@
     "sos112": "112 interventions",
     "sunseed": "Elektro Primorska, meters (SUNSEED)",
     "traffic": "Traffic counters (DRSI, DARS)"
-  }
+  },
+  "why": {
+    "not_loaded": "They are in our files, but not in the database.",
+    "not_run": "Our download ran {{n}} of about {{of}} times.",
+    "failed": "{{n}} of {{of}} runs of our download failed.",
+    "not_given": "Our download ran as planned; they were not in what the provider gave.",
+    "not_in_files": "They are not in the files we received.",
+    "unknown": "The reason is not known.",
+    "not_asked": "Not fetched from this archive yet.",
+    "unreadable": "A file we received could not be loaded; they may be in it."
+  },
+  "wellHere": "Nothing is missing in the last 31 days.",
+  "all": "Missing data of all sources",
+  "hoursLead": "Each cell is an hour, judged by the same hour of the seven days before. Sources that come once a day or later are only under 31 days.",
+  "hoursNotYet": "Nothing can be told by the hour yet. The count needs about a day to learn how late each source comes."
 }

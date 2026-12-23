@@ -35,7 +35,7 @@ from typing import Any
 
 from .common import get_session, save_raw, source_dir
 from .contract import Connector, Options, Product
-from .power_cuts import _text, packed, without_numbers
+from .power_cuts import _text, empty_for_the_first_time, packed, without_numbers
 from .xmlsafe import fromstring
 
 NAME = "celje_cuts"
@@ -152,14 +152,7 @@ def run(product: str, opts: Options) -> list[str]:
     content = packed(notices(r.content))
     files = sorted((source_dir(NAME) / "files").glob("*/celje_*.json.gz"))
     before = gzip.decompress(files[-1].read_bytes()) if files else None
-    empty_once = source_dir(NAME) / "empty_once"
-    if content != packed([]):
-        empty_once.unlink(missing_ok=True)
-    elif before not in (None, content) and not empty_once.exists():
-        empty_once.touch()
-        log.warning("[%s] the list is empty: kept as it was until the next answer says the same", NAME)
-        return []
-    if before == content:
+    if empty_for_the_first_time(NAME, "celje", before, content) or before == content:
         return []
     save_raw(gzip.compress(content, mtime=0), NAME, f"{fetched:%Y%m%d}/celje_{fetched:%Y%m%dT%H%M%S}.json.gz")
     return [product]

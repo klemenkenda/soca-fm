@@ -40,6 +40,22 @@ def test_nothing_is_due_before_the_start_after_the_end_or_before_the_provider_is
     assert states(daily, period_s=86400, delay_s=36 * 3600, season=True)[-4:] == ["ok", "off", "off", "off"]
 
 
+def test_an_archive_read_once_is_judged_up_to_what_was_asked_for():
+    ends = {T - i: 48 for i in range(6, 60) if i != 9} | {T - 5: 12}  # fetched in the morning of that day
+    assert states(ends, delay_s=0)[-10:-4] == ["none", "ok", "ok", "ok", "short", "none"]
+    assert states(ends, delay_s=0, asked=T - 5)[-10:] == ["none", "ok", "ok", "ok"] + ["wait"] * 6  # the hole stays one
+
+    def m(y, n):
+        return month_number(dt.date(y, n, 1))
+
+    # files of a year each, the newest first: 1971 and 1972 are not here yet, June 1974 is a hole
+    some = {m(y, n): 28 for y in (1970, 1973, 1974, 1975) for n in range(1, 13) if (y, n) != (1974, 6)}
+    span = {"first": dt.date(1970, 1, 1), "last": dt.date(1975, 12, 31), "period_s": 86400}
+    states_ = {k: u.state for k, u in by_month(some, **span, once=True)}
+    assert {states_[m(y, n)] for y in (1971, 1972) for n in range(1, 13)} == {"wait"}
+    assert states_[m(1974, 6)] == "none" and dict(by_month(some, **span))[m(1971, 6)].state == "none"
+
+
 def test_a_silent_series_is_missing_for_three_months_and_then_gone():
     silent = {"usual": 24, "step": 1}
     assert states({}, [T - 1], last=T - 40, **silent) == ["none"]
@@ -488,3 +504,235 @@ def test_a_source_for_admins_only_is_nowhere_for_an_operator(db, store, caplog):
     )
     assert name not in str(missing.overview(db, token, "all", NOW)) and missing.detail(db, token, name, *near) is None
     assert name in str(missing.overview(db, admin, "month", NOW)) and missing.detail(db, admin, name, *near)["places"]
+
+
+# ------------------------------------------------------------------ why data are missing
+@pytest.mark.parametrize(
+    ("counts", "runs", "code"),
+    [
+        ((9, 1, 0, 0), (24, 24, 0), "not_loaded"),  # ours, whatever the download did
+        ((0, 9, 0, 0), (24, 10, 0), "not_run"),
+        ((0, 9, 0, 0), (24, 24, 12), "failed"),
+        ((0, 9, 0, 0), (24, 24, 1), "not_given"),
+        ((0, 9, 0, 0), None, "not_in_files"),
+        ((0, 0, 0, 9), (24, 24, 0), "unknown"),  # nobody looked into the files: no guess
+        ((0, 0, 0, 9), None, "unknown"),
+        ((1, 3, 0, 9), (24, 24, 0), "unknown"),
+        ((0, 4, 9, 0), (24, 24, 0), "unreadable"),  # the provider is not blamed for a file we cannot read
+    ],
+)
+def test_a_reason_is_only_what_our_records_prove(counts, runs, code):
+    from soca_fm.completeness.reasons import why
+
+    assert why(*counts, runs)["code"] == code
+
+
+def test_the_runs_of_a_day_are_counted_from_the_journal():
+    from soca_fm.completeness.reasons import runs_of
+
+    day = dt.date(2026, 12, 20)
+    begin = dt.datetime.combine(day, dt.time(), ZONE).timestamp()
+    journal = [{"job": "vzorec", "started": begin + 3600 * h, "exit": int(h == 3)} for h in range(-2, 30) if h != 5]
+    journal += [{"job": "other", "started": begin + 60, "exit": 1}]
+    now = NOW
+    assert runs_of(journal, "vzorec", 3600, day, 0, now) == (24, 23, 1)
+    assert runs_of(journal, "vzorec", 3600, day, 2 * 3600, now) == (26, 25, 1)  # due two hours after the day
+    assert runs_of(journal, "vzorec", 3600, day - dt.timedelta(days=1), 0, now) is None  # before the journal begins
+    assert runs_of([], "vzorec", 3600, day, 0, now) is None
+
+
+def test_the_night_looks_a_gap_up_in_the_files(db, store, monkeypatch, tmp_path):
+    """Gaps of the day before yesterday: in a file the loader refused, nowhere, and beside files nobody can read."""
+    import os
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from soca_fm.api import missing, models
+    from soca_fm.auth import Access
+    from soca_fm.completeness import reasons
+    from soca_fm.store import loader
+
+    monkeypatch.setattr(loader, "data_dir", lambda: tmp_path)
+    day = ago(2)
+    begin = dt.datetime.combine(day, dt.time(), ZONE)
+    whole = [d for d in range(1, 40) if d != 2]
+    ids = {k: store("vzorec", f"vzorec:{k}", days=whole) for k in ("in", "out")}
+    broken = store("okvara", "okvara:a", days=whole)
+    store("stara", "stara:a", days=whole)
+
+    def file(source, rows, status, name="a", late=30):
+        sid = db.execute("SELECT source_id FROM source WHERE name = %s", [source]).fetchone()[0]
+        path = f"raw/{source}/{name}.parquet"
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        if rows is None:
+            (tmp_path / path).write_bytes(b"no parquet")
+        else:
+            pq.write_table(
+                pa.table(dict(zip(("series_id", "timestamp", "value"), zip(*rows, strict=True), strict=True))),
+                tmp_path / path,
+            )
+        at = begin + dt.timedelta(hours=late)
+        os.utime(tmp_path / path, (at.timestamp(), at.timestamp()))
+        if status is None:  # it waits for the loader
+            return
+        span = [begin, begin + dt.timedelta(hours=23)] if status == "loaded" else [None, None]
+        db.execute(
+            """INSERT INTO ingest_file (path, source_id, sha256, status, first_ts, last_ts, loaded_at, mtime, bytes, host)
+               VALUES (%s, %s, 'x', %s, %s, %s, now(), %s, %s, 'test')""",
+            [path, sid, status, *span, at, (tmp_path / path).stat().st_size],
+        )
+
+    hours = [begin.astimezone(dt.UTC) + dt.timedelta(hours=h) for h in range(24)]
+    twice = [("vzorec:in", t, 1.0) for t in hours] * 2  # the same instant twice is one value
+    file(
+        "vzorec",
+        [*twice, ("vzorec:out", hours[0], None), ("vzorec:out", hours[0] - dt.timedelta(hours=1), 2.0)],
+        "failed",
+    )
+    file("okvara", None, "failed")
+    file("stara", None, "loaded")  # what was loaded is in the database: nothing is hidden in it
+    file("stara", None, "failed", "b", late=-10)  # older than the day
+    monkeypatch.setattr(reasons, "job_of", lambda name: ("vzorec", 3600.0) if name == "vzorec" else None)
+    journal = [{"job": "vzorec", "started": begin.timestamp() + 3600 * h, "exit": 0} for h in range(-30, 90)]
+    monkeypatch.setattr(reasons, "_journal", lambda: journal)
+    out = count.run(db, "night", NOW)
+    assert out["failed"] == [] and out["explained"] == 4
+    got = dict(db.execute("SELECT series_id, in_files FROM completeness_check WHERE start = %s", [day]).fetchall())
+    assert (got[ids["in"]], got[ids["out"]], got[broken]) == (24, 0, None)
+
+    everyone = Access.system()
+    body = missing.overview(db, everyone, "month", NOW)
+    models.OpsMissing.model_validate(body)
+    whys = {r["source"]: next(c["why"] for c in r["cells"] if c["start"] == day) for r in body["rows"]}
+    assert whys["okvara"]["code"] == "unreadable" and whys["stara"]["code"] == "not_in_files"
+    near = missing.detail(db, everyone, "vzorec", "", "day", day, day + dt.timedelta(days=1))
+    models.OpsMissingDetail.model_validate(near)
+    assert {p["name"]: p["cells"][0]["why"]["code"] for p in near["places"]} == {
+        "vzorec:in": "not_loaded",
+        "vzorec:out": "not_given",
+    }
+    # a file that came later and waits for the loader is found the next night
+    file("vzorec", [("vzorec:out", t, 1.0) for t in hours], None, "c")
+    count.run(db, "night", NOW)
+    assert db.execute("SELECT in_files FROM completeness_check WHERE series_id = %s", [ids["out"]]).fetchone()[0] == 24
+    # nobody learns of a gap, or of the runs, of a source they may not see
+    db.execute("UPDATE series SET access_class = 'restricted'")
+    db.execute("UPDATE source SET access_class = 'restricted'")
+    from soca_fm.store.queries import missing as queries
+
+    span = (day, day + dt.timedelta(days=1))
+    assert queries.lookups(db, Access.anonymous(), *span) == [] and queries.runs(db, Access.anonymous(), *span) == {}
+
+
+def test_a_place_tells_what_is_missing_of_its_series(db, store):
+    from soca_fm.api import missing, models
+    from soca_fm.auth import Access
+
+    day = ago(3)
+    whole = [d for d in range(1, 40) if d != 3]
+    good, bad = store("vzorec", "vzorec:good", days=range(1, 40)), store("vzorec", "vzorec:bad", days=whole)
+    db.execute(
+        "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('t', 't', 't', 'point') ON CONFLICT DO NOTHING"
+    )
+    place = db.execute(
+        "INSERT INTO entity (type, name, access_class) VALUES ('t', 'Vzorec', 'public') RETURNING entity_id"
+    ).fetchone()[0]
+    db.execute("UPDATE series SET entity_id = %s WHERE series_id = ANY(%s)", [place, [good, bad]])
+    assert count.run(db, "night", NOW)["failed"] == []
+
+    body = missing.at_place(db, Access.system(), place, NOW)
+    models.OpsMissingAt.model_validate(body)
+    assert body["judged"] == 2 and [s["series_id"] for s in body["series"]] == [bad]
+    assert [(c["start"], c["missing"]) for c in body["series"][0]["cells"]] == [(day, 24)]
+    assert day not in body["series"][0]["waiting"]
+    assert missing.at_place(db, Access.system(), 987654321, NOW) is None
+
+    db.execute("UPDATE series SET access_class = 'restricted' WHERE series_id = %s", [bad])
+    seen = missing.at_place(db, Access.anonymous(), place, NOW)
+    assert seen["judged"] == 1 and seen["series"] == []  # not even that there is another one
+    db.execute("UPDATE entity SET access_class = 'restricted' WHERE entity_id = %s", [place])
+    assert missing.at_place(db, Access.anonymous(), place, NOW) is None
+
+
+# ------------------------------------------------------------------ the last 24 hours
+def test_the_last_hours_are_judged_by_the_same_hours_of_the_week_before(db, store):
+    from soca_fm.api import missing, models
+    from soca_fm.auth import Access
+    from soca_fm.completeness import hours
+
+    to = NOW.replace(minute=0, second=0, microsecond=0)
+    ids = {k: store("vzorec", f"vzorec:{k}", days=[]) for k in ("gap", "night", "whole")}
+    back = range(8 * 24)  # hours before the last whole hour
+    values = {
+        "whole": back,
+        "gap": [h for h in back if h not in (5, 6)],
+        "night": [h for h in back if (to - dt.timedelta(hours=h + 1)).hour >= 12],  # never brings anything before noon
+    }
+    for name, some in values.items():
+        for h in some:
+            at = to - dt.timedelta(hours=h + 1) + dt.timedelta(minutes=10)
+            db.execute("INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, %s, 1, 0)", [ids[name], at])
+        db.execute(
+            "UPDATE series SET first_ts = %s, last_ts = %s, n_obs = 1 WHERE series_id = %s",
+            [to - dt.timedelta(days=9), to, ids[name]],
+        )
+
+    everyone = Access.system()
+    assert count.run(db, "hour", NOW)["failed"] == []
+    assert missing.last_day(db, everyone, NOW)["rows"] == []  # nobody knows yet how late the feed is
+    source = db.execute("SELECT source_id FROM source WHERE name = 'vzorec'").fetchone()[0]
+
+    def seen(behind_h):
+        db.execute("DELETE FROM completeness_behind")
+        for h in range(1, hours.RUNS + 1):
+            db.execute(
+                "INSERT INTO completeness_behind VALUES (%s, '', %s, %s)",
+                [source, NOW - dt.timedelta(hours=h), behind_h * 3600],
+            )
+
+    seen(1)
+    assert count.run(db, "hour", NOW)["failed"] == []
+    body = missing.last_day(db, everyone, NOW)
+    models.OpsMissingHours.model_validate(body)
+    (row,) = body["rows"]
+    short = {
+        (to - c["start"]) // dt.timedelta(hours=1) - 1: (c["missing"], c["silent"])
+        for c in row["cells"]
+        if c["missing"]
+    }
+    assert short == {5: (1, 1), 6: (1, 1)}  # not the silent mornings of the second series
+    assert [c["due"] for c in row["cells"]][-1] == 0  # the last hour may still come
+    near = missing.last_day_of(db, everyone, "vzorec", "", NOW)
+    models.OpsMissingHoursOf.model_validate(near)
+    assert [(p["name"], p["missing"], len(p["cells"])) for p in near["places"]] == [("vzorec:gap", 2, 2)]
+    assert missing.last_day_of(db, everyone, "nobody", "", NOW) is None
+
+    seen(30)  # a feed that comes once a day: only its days are judged
+    assert count.run(db, "hour", NOW)["failed"] == []
+    assert missing.last_day(db, everyone, NOW)["rows"] == []
+
+    seen(1)
+    db.execute("UPDATE series SET access_class = 'restricted'")
+    db.execute("UPDATE source SET access_class = 'restricted'")
+    assert count.run(db, "hour", NOW)["failed"] == []
+    assert missing.last_day(db, everyone, NOW)["rows"] != []
+    assert missing.last_day(db, Access.anonymous(), NOW)["rows"] == []
+    assert missing.last_day_of(db, Access.anonymous(), "vzorec", "", NOW) is None
+
+
+def test_the_end_of_an_archive_read_once_is_white_and_said_so(db, store):
+    from soca_fm.api import missing, models
+    from soca_fm.auth import Access
+
+    for name, end in (("a", 6), ("b", 5), ("c", 4)):  # the stations were asked one after another
+        store(
+            "arso_meteo", f"arso:meteo:halfhourly:{name}:x", days=[d for d in range(end, 60) if (name, d) != ("a", 9)]
+        )
+    assert count.run(db, "night", NOW)["failed"] == []
+    body = missing.overview(db, Access.system(), "month", NOW)
+    models.OpsMissing.model_validate(body)
+    (row,) = body["rows"]
+    assert (row["delay_from"], row["delay_h"]) == ("once", None)
+    assert [c["start"] for c in row["cells"] if c["missing"]] == [ago(9)]  # the real hole, and nothing after the ends
+    assert [c["why"]["code"] for c in row["cells"] if c["start"] > ago(4)] == ["not_asked"] * 4

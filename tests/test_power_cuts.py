@@ -72,6 +72,40 @@ def test_a_page_of_apology_is_not_an_empty_list():
         P.maribor({"error": 1}, {"points": []})
 
 
+def test_gorenjska_without_a_notice_answers_null(monkeypatch):
+    class Answer:
+        def __init__(self, text):
+            self.text = text
+
+    def read(text):
+        monkeypatch.setattr(P, "_ask", lambda *a, **kw: Answer(text))
+        return P._gorenjska(None)
+
+    assert read('{"success":1,"msg":null,"data":null}') == []
+    assert len(read(json.dumps({"success": 1, "msg": None, "data": NOTICE}))) == 1
+    for bad in ('{"success":0,"msg":"Napaka","data":null}', '{"success":1,"msg":null,"data":""}'):
+        with pytest.raises(ValueError):
+            read(bad)
+
+
+def test_an_empty_list_of_one_distributor_counts_only_twice_in_a_row(monkeypatch, tmp_path):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    answers = {"gorenjska": [[{"a": 1}], [], [{"a": 1}], [], []], "maribor": [[{"b": 1}]] * 5}
+    monkeypatch.setattr(P, "DISTRIBUTORS", {k: (lambda _s, k=k: answers[k].pop(0)) for k in answers})
+    stored = []
+
+    def save(content, source, name):
+        stored.append((name.split("/")[1].split("_")[0], json.loads(gzip.decompress(content))))
+        path = tmp_path / source / "files" / name.replace(".json.gz", f"{len(stored)}.json.gz")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+
+    monkeypatch.setattr(P, "save_raw", save)
+    did = [bool(P.run("cuts", Options())) for _ in range(5)]
+    assert did == [True, False, False, False, True]
+    assert stored == [("gorenjska", [{"a": 1}]), ("maribor", [{"b": 1}]), ("gorenjska", [])]
+
+
 def test_only_a_changed_list_is_stored_and_one_silent_site_stops_no_other(monkeypatch, tmp_path):
     monkeypatch.setattr(common, "RAW_DIR", tmp_path)
     lists = {"maribor": [{"a": 1}], "gorenjska": [{"b": 1}]}
