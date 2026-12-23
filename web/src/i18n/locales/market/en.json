@@ -56,6 +56,8 @@
   "gap": "A gap means fewer than 5 sales in that year.",
   "changed": "Between 2013 and 2015 GURS changed how sales are reported; compare across those years with care.",
   "changedShort": "GURS changed the reporting",
+  "counted": "Counted are used flats and houses sold whole and singly on the free market. For flats that is about two thirds of all recorded sales since 2014.",
+  "checked": "Up to 2017 our averages differ from those GURS published by up to 3%, for houses by up to 6%. For later years we compared only the number of flats sold, and prices only with the medians of the first halves of 2022 and 2025: they differ by up to 2%, for houses by up to 5%.",
   "nominal": "Prices are those in the contracts, not corrected for inflation.",
   "unit": {
     "flat": "€ per m²",

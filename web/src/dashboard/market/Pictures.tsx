@@ -8,7 +8,7 @@ import { KindSwitch } from './MapView';
 import css from './market.module.css';
 import { useWords } from './words';
 
-const [LEFT, RIGHT, UP, DOWN, HIGH] = [66, 14, 14, 26, 280];
+const [LEFT, RIGHT, UP, DOWN, HIGH] = [66, 14, 26, 26, 292];
 
 /** A round top for the axis, with three equal steps. */
 export function topOf(values: number[]): number {
@@ -80,7 +80,7 @@ export function History({ property }: { property: Property }) {
               {marked && (
                 <g className={css.changed}>
                   <rect x={x(years.indexOf(CHANGED[0]))} y={UP} width={x(years.indexOf(CHANGED[1])) - x(years.indexOf(CHANGED[0]))} height={HIGH - UP - DOWN} />
-                  <text x={(x(years.indexOf(CHANGED[0])) + x(years.indexOf(CHANGED[1]))) / 2} y={HIGH - DOWN - 8} textAnchor="middle">{t('market.changedShort')}</text>
+                  <text x={(x(years.indexOf(CHANGED[0])) + x(years.indexOf(CHANGED[1]))) / 2} y={UP - 11} textAnchor="middle">{t('market.changedShort')}</text>
                 </g>
               )}
               {at !== null && <path d={`M${x(at)} ${UP}V${HIGH - DOWN}`} className={css.rule} />}

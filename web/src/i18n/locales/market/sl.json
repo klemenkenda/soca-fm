@@ -56,6 +56,8 @@
   "gap": "Vrzel pomeni, da je bilo v tistem letu manj kot 5 prodaj.",
   "changed": "Med letoma 2013 in 2015 je GURS spremenil način poročanja, zato je primerjava čez ta leta manj zanesljiva.",
   "changedShort": "GURS je spremenil poročanje",
+  "counted": "Štejejo rabljena stanovanja in hiše, ki so bili na prostem trgu prodani v celoti in posamično. Pri stanovanjih je to od leta 2014 približno dve tretjini vseh evidentiranih prodaj.",
+  "checked": "Od objavljenih povprečij GURS se naša do leta 2017 razlikujejo do 3 %, pri hišah do 6 %. Za poznejša leta smo primerjali le število prodaj stanovanj, cene pa samo z medianama prvih polletij 2022 in 2025: razlika je do 2 %, pri hišah do 5 %.",
   "nominal": "Cene so iz pogodb in niso popravljene za inflacijo.",
   "unit": {
     "flat": "€/m²",

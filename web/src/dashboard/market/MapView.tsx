@@ -191,6 +191,8 @@ export function MapView({ property }: { property: Property }) {
       <p className={css.means}>
         {property.database && t('market.database', { date: date(property.database) })} {t('market.late')} {property.years.length > 1 && t('market.nominal')}
       </p>
+      <p className={css.means}>{t('market.counted')}</p>
+      <p className={css.means}>{t('market.checked')}</p>
     </>
   );
 }

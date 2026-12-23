@@ -842,6 +842,8 @@ test('what homes were sold for: a municipality, an amount, a year, and never a p
   const history = page.locator('section[data-type="property_market"]').nth(1);
   await expect(history.getByText('GURS changed the reporting', { exact: true })).toBeVisible();
   await expect(history).toContainText('not corrected for inflation');
+  await expect(map).toContainText('about two thirds of all recorded sales');
+  await expect(map).toContainText('differ from those GURS published');
 });
 
 for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'power-grid', 'kostanjevica', 'property'])
