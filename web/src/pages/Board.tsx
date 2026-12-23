@@ -415,7 +415,7 @@ export function BoardPicture({ data, line = null, clock, linked = false }: { dat
       {power?.may && (
         <div>
           <p>{t('cuts.board', { now: formatNumber(cutsNow, lang), today: formatNumber(cutsToday, lang) })}</p>
-          <p>{t('cuts.missing')}</p>
+          <p>{t(power.celje ? 'cuts.missingAdmin' : 'cuts.missing')}</p>
         </div>
       )}
       {onlyNewest !== undefined && <p>{t('overview.onlyNewest', { n: formatNumber(onlyNewest, lang) })}</p>}

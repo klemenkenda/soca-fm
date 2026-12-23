@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: What an admin reads of the cuts of Elektro Celje (D-202)
+
+- The board, the map and the situation page tell an admin that these cuts are for admins only, planned ones only, and that permission is asked for. Everybody else reads the same sentence as before. The page goes by whether the source is in the answer of the API, not by the role.
+- A chosen cut names the source it comes from.
+- To deploy: the web build, after the source celje_cuts.
+
 ## 2026-12-23: The tables of river quality are read with their real separator, D-182 (code)
 
 - The first run on sentinel (23:15) failed at the first table and stored nothing: the tables of GRQA are separated by semicolons, the connector and its test took commas. The separator is now read from the head of each table, and the test has the real head.

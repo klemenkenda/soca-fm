@@ -238,7 +238,7 @@ export function SituationPage() {
                       );
                     })}
                   </List>
-                  <p className={css.quiet}>{t('map.cutsMissing')}</p>
+                  <p className={css.quiet}>{t(power.celje ? 'map.cutsAdmin' : 'map.cutsMissing')}</p>
                 </>
               )}
               {(shown === 'all' || shown === 'risks') && (
@@ -291,9 +291,9 @@ export function SituationPage() {
             (events.length ? (
               <EventDetail key={eventIds.join()} events={events} live={live} />
             ) : cuts.length ? (
-              <Told key={eventIds.join()} title={t('cuts.title')} source="power_cuts" how={t('provenance.cuts')} events={cuts.map((c) => c.e)} at={cutsNow.find((c) => eventIds.includes(c.e.event_id))} live={live} />
+              <Told key={eventIds.join()} title={t('cuts.title')} sources={[...new Set(cuts.map((c) => c.e.source))]} how={t('provenance.cuts')} events={cuts.map((c) => c.e)} at={cutsNow.find((c) => eventIds.includes(c.e.event_id))} live={live} />
             ) : onRoads.length ? (
-              <Told key={eventIds.join()} title={t('live.roadWeather')} source="nap" how={t('provenance.eventHow')} events={onRoads.map((w) => w.e)} at={onRoads[0]} live={live} />
+              <Told key={eventIds.join()} title={t('live.roadWeather')} sources={['nap']} how={t('provenance.eventHow')} events={onRoads.map((w) => w.e)} at={onRoads[0]} live={live} />
             ) : (
               !power.pending && <Gone />
             ))}
@@ -600,7 +600,7 @@ function EventDetail({ events, live }: { events: LiveEvent[]; live: Live }) {
 }
 
 /** Events that are told in a line each: power cuts, weather on the roads. */
-function Told({ title, source, how, events, at, live }: { title: string; source: string; how: string; events: LiveEvent['event'][]; at?: At; live: Live }) {
+function Told({ title, sources, how, events, at, live }: { title: string; sources: string[]; how: string; events: LiveEvent['event'][]; at?: At; live: Live }) {
   const reader = useReader();
   const { t, i18n } = useTranslation();
   const newest = Math.max(...events.map((e) => Date.parse(e.last_seen)));
@@ -620,7 +620,8 @@ function Told({ title, source, how, events, at, live }: { title: string; source:
           })}
         </ul>
         <SourceProvenance
-          source={source}
+          source={sources[0]}
+          also={sources.slice(1)}
           title={t('provenance.event')}
           how={how}
           dates={[t('provenance.confirmed', { time: formatInstant(new Date(newest).toISOString(), i18n.language) })]}

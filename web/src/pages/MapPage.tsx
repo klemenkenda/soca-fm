@@ -547,7 +547,7 @@ export function MapPage() {
     return by;
   }, [summary.data, groupOf]);
   // without access there is no answer to count: a 0 would read as "no cuts"
-  const { may: mayCuts, cuts: allCuts, items: cutItems, known: cutsKnown, now: cutsNow } = useCuts({ on: !long });
+  const { may: mayCuts, celje, cuts: allCuts, items: cutItems, known: cutsKnown, now: cutsNow } = useCuts({ on: !long });
   const liveCuts = !long && mayCuts;
   const cuts = useMemo(
     () => (liveCuts && cutsOn ? allCuts.filter((c) => laterCuts || Date.parse(c.e.t_start) < cutsNow + SOON) : []),
@@ -1011,7 +1011,7 @@ export function MapPage() {
                 )}
                 {g === 'power_cut' && (liveCuts ? cutsOn : heat.has(g)) && (
                   <p className={css.hint}>
-                    {t(mayCuts ? 'map.cutsMissing' : 'map.cutsHidden')}
+                    {t(celje ? 'map.cutsAdmin' : mayCuts ? 'map.cutsMissing' : 'map.cutsHidden')}
                     {unplacedCuts > 0 && ` ${t('map.eventsUnplaced', { n: formatNumber(unplacedCuts, lang) })}`}
                   </p>
                 )}
