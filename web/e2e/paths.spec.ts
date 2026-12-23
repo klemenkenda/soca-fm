@@ -1,28 +1,9 @@
 // The paths of plan 15's acceptance: open the situation, click a station, see its chart with the
 // thresholds; search the catalogue and download a CSV; acknowledge an alert; switch the language.
 // (Running a saved scenario waits for plan 14.)
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
-import {
-  ALERT,
-  ANALYST,
-  ANONYMOUS,
-  OPERATOR,
-  READER,
-  answers,
-  board,
-  dashboards,
-  floodTile,
-  fromFile, indicator,
-  officialWarning,
-  people,
-  power,
-  scenarios,
-  serveApi,
-  sunPrice,
-  radiation,
-  refusedOn,
-} from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, board, dashboards, floodTile, fromFile, indicator, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, scenarios, serveApi, sunPrice } from './api';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -804,9 +785,31 @@ test('without access to the electricity there is a sentence and no number', asyn
   }
 });
 
-test('the sources on the line of time and in the table are one choice', async ({ page }) => {
-  await serveApi(page, fromFile(board(answers(ANALYST)), 'new-sources'));
+/** The page of new sources at one time of day, for the page and for the made-up sources alike: how marks stand together
+ * depends on the clock. */
+async function sourcesAt(page: Page, at: string) {
+  const answered = fromFile(board(answers(ANALYST)), 'new-sources');
+  arrivals(answered, Date.parse(at));
+  await page.clock.setFixedTime(at);
+  await serveApi(page, answered);
   await page.goto('/dashboards/new-sources');
+}
+
+test('many sources of one piece of time are one mark with their number, which opens', async ({ page }) => {
+  await sourcesAt(page, '2026-12-23T12:00:00Z');
+  const line = page.locator('section[data-type="source_arrivals"]').first();
+  await expect(line.getByTestId('count')).toHaveText('40');
+  const single = line.getByRole('button', { name: /^Source \d+,/ });
+  await expect(single).toHaveCount(10);
+  await line.getByRole('button', { name: /^30 sources, .*: show them apart$/ }).click();
+  await expect(single).toHaveCount(30);
+  await line.getByRole('group', { name: /^Line of time/ }).focus();
+  await page.keyboard.press('Escape');
+  await expect(single).toHaveCount(10);
+});
+
+test('the sources on the line of time and in the table are one choice', async ({ page }) => {
+  await sourcesAt(page, '2026-12-23T08:00:00Z'); // each source has a mark of its own
   const line = page.locator('section[data-type="source_arrivals"]').first();
   const table = page.locator('section[data-type="source_arrivals"]').last();
   const count = line.getByTestId('count');
@@ -1720,6 +1723,15 @@ test('power cuts are on the map without being asked for: full now, an outline wh
   await expect(marks).toHaveCount(3);
   await page.getByRole('checkbox', { name: /^Power cut/ }).uncheck();
   await expect(marks).toHaveCount(0);
+});
+
+test('Slovenia now names the layers of its map before the API has told their names, or when it does not', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('soca-dt.lang', 'sl'));
+  const table = answers(OPERATOR);
+  table['GET /api/v1/quantities'] = { status: 404, body: { type: 'about:blank', title: 'Not Found', status: 404 } };
+  await serveApi(page, table);
+  await page.goto('/');
+  await expect(page.getByRole('group', { name: 'Plast zemljevida' }).getByRole('button')).toHaveText(['Temperatura zraka', 'Padavine', 'Hitrost vetra', 'Višina snežne odeje', 'Pretok', 'Temperatura vode', 'Dogodki']);
 });
 
 test('Slovenia now, when the API refuses for a while: says so, asks again as told and is whole in the end', async ({ page }) => {

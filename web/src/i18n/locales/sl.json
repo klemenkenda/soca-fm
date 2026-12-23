@@ -1567,6 +1567,14 @@
     "map": "Zdaj na zemljevidu",
     "layers": "Plast zemljevida",
     "eventsLayer": "Dogodki",
+    "layerName": {
+      "air_temperature": "Temperatura zraka",
+      "precipitation": "Padavine",
+      "wind_speed": "Hitrost vetra",
+      "snow_depth": "Višina snežne odeje",
+      "discharge": "Pretok",
+      "water_temperature": "Temperatura vode"
+    },
     "mapLabel": "Zemljevid Slovenije: {{layer}}",
     "mapBox": "Slovenija, od {{w}}° do {{e}}° vzhodno",
     "legend": "Legenda",

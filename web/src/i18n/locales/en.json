@@ -1509,6 +1509,14 @@
     "map": "Now on the map",
     "layers": "Map layer",
     "eventsLayer": "Events",
+    "layerName": {
+      "air_temperature": "Air temperature",
+      "precipitation": "Precipitation",
+      "wind_speed": "Wind speed",
+      "snow_depth": "Snow depth",
+      "discharge": "Discharge",
+      "water_temperature": "Water temperature"
+    },
     "mapLabel": "Map of Slovenia: {{layer}}",
     "mapBox": "Slovenia, from {{w}}° to {{e}}° east",
     "legend": "Legend",
