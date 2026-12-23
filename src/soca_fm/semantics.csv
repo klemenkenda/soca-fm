@@ -341,6 +341,7 @@ entsoe,gen_units:*,"Generation, {unit_name}",power,electric_generation,MW,power 
 entsoe,generation:*_consumption,Consumption of power plants by type ({variable}),power,electric_load,MW,power grid,,measured,0,3000,published for a single day in 2020 and 2021
 entsoe,generation:*,Generation per type ({variable}),power,electric_generation,MW,power grid,,measured,0,5000,the whole country
 entsoe,installed_capacity:*,Installed capacity per type ({variable}),power,installed_capacity,MW,power grid,,measured,0,3000,once a year
+entsoe,load_neighbours:load_actual,Total load ({region}),power,electric_load,MW,power grid,,measured,0,60000,"each operator reports it its own way (losses, own use, small solar plants): compare changes within a country, not levels between countries"
 entsoe,load_actual,Total load,power,electric_load,MW,power grid,,measured,0,5000,
 entsoe,load_forecast_da,Day-ahead total load forecast,power,electric_load,MW,power grid,,forecast,0,5000,
 entsoe,wind_solar_forecast_da:*,Day-ahead generation forecast ({variable}),power,electric_generation,MW,power grid,,forecast,0,5000,

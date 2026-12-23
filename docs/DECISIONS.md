@@ -2996,3 +2996,16 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **The web site before the API** passes on only POST, up to 256 KB, and answers 405 to the rest. Under `/.well-known/` it now answers 404 for what it does not know, in place of the application's page: a client that looks for a login there would read that page as an answer. Certificate challenges are served as before.
 
 **Consequences.** Flags of providers (provisional, estimated) are not given, as the API does not give them. A token used from changing addresses, as by an assistant on the web, writes a `token.new_ip` row into the audit log at each change; to be judged when it is seen. OAuth, which some clients want, is not built: Anthropic's documentation lets a fixed request header be entered instead, not tried yet.
+
+## D-193: The load of the neighbouring countries comes with the daily run of ENTSO-E (2026-12-23)
+
+**Context.** The study of the network charge (D-191) has to tell the effect of the time blocks from that of the weather and the economy. Countries without such a change are the comparison, and the store had none.
+
+**Decision.** The query `load_neighbours` asks ENTSO-E for the actual total load of Austria, Croatia, Hungary and Italy North, from 1 January 2022, stored in the time step in which it is published.
+
+- **Inside the daily job, no job of its own**: the same token and the same pace, one request after another. 20 requests once, then 4 a day.
+- **A zone that publishes nothing** does not fail the run. If ENTSO-E had nothing for the year before, this year is asked for again only every 30 days.
+- **Its own row in the semantic table**, with 60,000 MW as the highest plausible value. For Slovenia it stays 5,000.
+- **Restricted**, like the rest of the source.
+
+**Consequences.** Each operator reports its load in its own way (losses, own use, small solar plants). Changes within a country can be compared, levels between countries cannot. No request had been made when this was written: whether all four zones have all the years shows at the first run.

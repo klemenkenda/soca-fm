@@ -1,12 +1,14 @@
 """jao, entsog, gie and entsoe on the connector contract: plans, open chunks, secrets, failures (offline)."""
 import datetime as dt
 import logging
+import os
 
 import pandas as pd
 import pytest
 
 from soca_fm.ingest import common, entsoe, entsog, gie, jao
 from soca_fm.ingest.contract import default_options
+from soca_fm.semantics import lookup
 
 
 class Resp:
@@ -84,6 +86,58 @@ def test_entsoe_no_matching_data_marks_closed_chunks_empty(monkeypatch, tmp_path
     assert names == []
     assert (tmp_path / "entsoe" / "_empty" / "load_actual_2024").exists()
     assert not (tmp_path / "entsoe" / "_empty" / "load_actual_2026").exists()      # the open year
+
+
+LOAD = """<GL_MarketDocument xmlns="urn:x"><TimeSeries><outBiddingZone_Domain.mRID>Z</outBiddingZone_Domain.mRID>
+<Period><timeInterval><start>2022-01-01T00:00Z</start><end>2022-01-01T02:00Z</end></timeInterval>
+<resolution>PT60M</resolution><Point><position>1</position><quantity>10</quantity></Point>
+<Point><position>2</position><quantity>20</quantity></Point></Period></TimeSeries></GL_MarketDocument>"""
+
+
+class ByZone:
+    """Answers with a made-up load, and with nothing for Italy North."""
+
+    def __init__(self):
+        self.asked = []
+
+    def request(self, method, url, params, **kw):
+        zone = next(cc for cc, eic in entsoe.NEIGHBOURS.items() if eic == params["outBiddingZone_Domain"])
+        self.asked.append((zone, params["periodStart"][:4]))
+        if zone == "IT_NORD":
+            return Resp(400, text="No matching data found")
+        return Resp(200, content=LOAD.replace("2022-", params["periodStart"][:4] + "-").encode())
+
+
+def test_entsoe_load_of_the_neighbours_from_2022_and_a_zone_without_any(monkeypatch, tmp_path):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(entsoe, "get_secret", lambda name: "T")
+    monkeypatch.setattr(entsoe, "RateLimiter", lambda seconds: None)
+    metas = []
+    monkeypatch.setattr(entsoe, "write_series_meta", lambda source, found: metas.extend(found))
+
+    def asked(**kw):
+        fake = ByZone()
+        monkeypatch.setattr(entsoe, "get_session", lambda: fake)
+        entsoe.run("queries", opts(entsoe, only=("load_neighbours",), **kw))
+        return fake.asked
+
+    first = asked()
+    assert len(first) == 20 and {y for _, y in first} == {"2022", "2023", "2024", "2025", "2026"}
+    d = pd.read_parquet(common.out_path("entsoe", "load_actual_at_2022"))
+    assert d["series_id"].unique().tolist() == ["entsoe:at:load_actual"] and d["value"].tolist() == [10, 20]
+    m = next(m for m in metas if m.series_id == "entsoe:at:load_actual")
+    assert (m.extra["region"], m.extra["dataset"]) == ("AT", "load_neighbours")
+    row = lookup("entsoe", {"series_id": m.series_id, **m.extra})
+    assert row["long_name"] == "Total load (AT)" and row["valid_max"] == 60000
+    assert lookup("entsoe", {"series_id": "entsoe:si:load_actual", "dataset": "load_actual"})["valid_max"] == 5000
+
+    for f in (tmp_path / "entsoe").glob("load_actual_*_2026.parquet"):  # a day later
+        os.utime(f, (f.stat().st_mtime - 90000,) * 2)
+    empty = tmp_path / "entsoe" / "_empty_open" / "load_actual_it_nord_2026"
+    os.utime(empty, (empty.stat().st_mtime - 90000,) * 2)
+    assert asked() == [("AT", "2026"), ("HR", "2026"), ("HU", "2026")]     # Italy North is left alone
+    os.utime(empty, (empty.stat().st_mtime - 31 * 86400,) * 2)
+    assert asked() == [("IT_NORD", "2026")]                                 # and asked again after 30 days
 
 
 def test_entsog_busy_is_an_error_after_eight_tries(monkeypatch, tmp_path):

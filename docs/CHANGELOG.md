@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The electricity load of Austria, Hungary, Croatia and northern Italy, D-193 (code)
+
+- The daily job `entsoe` also asks for the load of the four neighbouring zones, from 2022: 20 requests at its first run (some 5 minutes more), then 4 a day. Restricted, like all of ENTSO-E.
+- To deploy: pull; nothing to start, the next daily run does it. After that run and the loader's: `jobs restart registry`, then `jobs restart api`. No migration.
+
 ## 2026-12-23: Assistants can ask the API at /mcp, D-185 (code)
 
 - New: `https://<site>/mcp`, for Claude Code and other programs that speak the Model Context Protocol, with an API token. Nine tools that only read; each gives what the owner of the token may see. The page to make a token comes next.
