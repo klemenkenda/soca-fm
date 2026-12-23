@@ -10,7 +10,7 @@ Times are local (CET) unless marked UTC.
 - What newspapers reported of the town stands apart from ARSO's levels, with paper, date and link. There is no map of water in the streets, and the page says why.
 - New sources of data: GURS's register of addresses shows how many addresses it holds; the registry sync counts them once per file.
 - A new kind of widget, `river_town`. No new endpoint. Its code, words and picture load only with it.
-- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`. No migration.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`, `jobs restart registry`. No migration.
 
 ## 2026-12-23: A dashboard of the sources in the order they came, D-174 (code)
 
