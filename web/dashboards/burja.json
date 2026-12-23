@@ -1,0 +1,51 @@
+{
+  "title_en": "Burja under Nanos",
+  "title_sl": "Burja pod Nanosom",
+  "access_class": "public",
+  "spec": {
+    "category": "environment",
+    "about_en": "The strong wind of the Vipava valley: play a storm as it was measured at Podnanos, and compare it with all others.",
+    "about_sl": "Močni veter Vipavske doline: predvajajte vihar, kot je bil izmerjen v Podnanosu, in ga primerjajte z vsemi drugimi.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "scene",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 17
+      },
+      {
+        "id": "force",
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 7
+      },
+      {
+        "id": "year",
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 4
+      }
+    ],
+    "widgets": {
+      "scene": {
+        "type": "burja",
+        "view": "scene"
+      },
+      "force": {
+        "type": "burja",
+        "view": "force"
+      },
+      "year": {
+        "type": "burja",
+        "view": "year"
+      }
+    },
+    "filters": {
+      "period": "7d"
+    }
+  }
+}

@@ -3,6 +3,7 @@
 from . import (
     alerts,
     auth,
+    burja,
     catalogue,
     chart,
     dashboards,
@@ -46,6 +47,7 @@ ALL = [
     indicators.router,
     scenarios.router,
     radiation.router,
+    burja.router,
     auth.router,
     ops.router,
 ]
