@@ -10,7 +10,7 @@ Times are local (CET) unless marked UTC.
 - One day of the battery beside a transformer station, by the hour; the income by month; what the calculation stands on and what it does not know. All parts answer for the same battery.
 - The money over the years is worked out in the browser. With the inputs of the prototype it gives the prototype's numbers (test).
 - New widget type `battery`. The browser test of the Mura no longer depends on how fast the computer is.
-- To deploy: pull, migration, `jobs restart api`, run the job `battery` once, `python scripts/web_deploy.py`, then sync the dashboard `battery`.
+- To deploy: the steps of the entry on the calculation (D-200, below), with the package and the restart of the supervisor; after `python scripts/web_deploy.py` sync the dashboard `battery`.
 
 ## 2026-12-23: Four archives are kept up to date, D-188 (code)
 
