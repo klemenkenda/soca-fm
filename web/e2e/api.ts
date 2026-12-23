@@ -1072,9 +1072,9 @@ function buoy(table: Record<string, Answer>) {
   };
 }
 
-/** Made up: 40 sources within five days, 30 of them within an hour, the last ones just now. */
-function arrivals(table: Record<string, Answer>) {
-  const now = Date.now();
+/** Made up: 40 sources within five days, 30 of them within an hour, the last ones just now. The page joins those of one
+ * piece of the clock, so how the 30 stand depends on the time of day: a test that looks at single marks gives its own `now`. */
+export function arrivals(table: Record<string, Answer>, now = Date.now()) {
   const items = Array.from({ length: 40 }, (_, i) => ({
     name: `source_${i}`,
     title: `Source ${i}`,
