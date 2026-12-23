@@ -83,6 +83,23 @@ def test_all_models_get_the_same_cases_and_are_counted_apart(record):
     assert replay.compare(record, ["a/yes"], 9, 3.0, t, **QUIET)["cases"] == 2
 
 
+def test_every_answer_stands_beside_what_happened(record):
+    t = Models(
+        yes=Model(passes="yes", cause_en="See https://x.example <b>now</b>", cases=[987654]),
+        odd=Model(answer={"what": "?"}),
+    )
+    out = replay.compare(record, ["a/yes", "a/odd"], 2, 3.0, t, **QUIET)
+    assert [(a["model"], a["over_within_6h"]) for a in out["answers"]] == [
+        ("a/yes", True), ("a/odd", True), ("a/yes", False), ("a/odd", False)]  # fmt: skip
+    first, failed, second, _ = out["answers"]
+    assert first["lasted_min"] < 360 < second["lasted_min"] and first["answer"]["passes"] == "yes"
+    assert "://" not in first["answer"]["cause_en"] and "<" not in first["answer"]["cause_en"]
+    assert first["cases_given"] and first["cases_made_up"] == [987654] and out["models"]["a/yes"]["made_up_cases"] == 2
+    assert all(f'"id": {i},' in out["first_request"] for i in first["cases_given"])
+    assert failed["failed"] == "bad_answer" and "answer" not in failed
+    json.dumps(out)
+
+
 def test_it_stops_before_the_sum_and_says_first_what_it_can_cost(record):
     said = []
     out = replay.compare(record, ["a/yes"], 6, 0.10, Models(yes=Model(cost=0.03)), said.append)
