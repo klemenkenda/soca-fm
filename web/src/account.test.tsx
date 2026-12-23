@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { ANONYMOUS, person, renderApp, stubApi } from './test/app';
 
 const LISTS = {
+  'GET /api/v1/auth/tokens': { body: { items: [] } },
   'GET /api/v1/auth/providers': { body: { providers: ['github'] } },
   'GET /api/v1/licences': { body: { items: [] } },
   'GET /api/v1/alerts': { body: { items: [], next: null } },
@@ -190,4 +191,87 @@ test('a group closes a source; switching somebody off asks first; others do not 
   await renderApp('/people');
   expect(await screen.findByText(/You may not see this/)).toBeInTheDocument();
   expect(screen.queryByRole('heading', { name: 'People and groups' })).toBeNull();
+});
+
+const TOKEN = {
+  token_id: 4, label: 'Old laptop', scopes: ['read'], created_at: '2026-12-01T08:00:00Z', expires_at: '2099-01-01T08:00:00Z',
+  last_used: null, revoked_at: null,
+};
+
+test('a token is made with what the person chooses, shown once with the line for Claude Code, and revoked', async () => {
+  const secret = 'soca_INVENTED';
+  let items: object[] = [TOKEN, { ...TOKEN, token_id: 5, label: 'Gone', revoked_at: '2026-12-02T08:00:00Z' }];
+  const answers: Record<string, { status?: number; body: unknown }> = {
+    ...LISTS,
+    'GET /api/v1/auth/me': { body: person('viewer') },
+    'GET /api/v1/auth/account': { body: ANA },
+    'GET /api/v1/auth/tokens': { body: () => ({ items }) },
+    'POST /api/v1/auth/tokens': { body: { token_id: 6, token: secret } },
+    'DELETE /api/v1/auth/tokens/4': { body: { status: 'ok' } },
+  };
+  const calls = stubApi(answers);
+  const user = userEvent.setup(); // with a clipboard of its own
+  const { unmount } = await renderApp('/account');
+  const part = within(await screen.findByRole('region', { name: 'API tokens' }));
+  expect(await part.findByText('Old laptop')).toBeInTheDocument();
+  expect(part.getByText('Expired and revoked (1)')).toBeInTheDocument();
+
+  await user.click(part.getByRole('button', { name: 'New token' }));
+  expect(part.getByRole('checkbox', { name: 'Also the data opened to me' })).toBeChecked();
+  expect(part.getByText(/goes to the company that provides it/)).toBeInTheDocument();
+  expect(part.queryByRole('checkbox', { name: 'Also Operations' })).not.toBeInTheDocument();
+  await user.type(part.getByLabelText(/^Name/), 'Claude Code');
+  await user.selectOptions(part.getByLabelText('Valid until'), '30');
+  items = [{ ...TOKEN, token_id: 6, label: 'Claude Code', scopes: ['read', 'read:restricted'] }, ...items];
+  await user.click(part.getByRole('button', { name: 'Create the token' }));
+  expect(await part.findByLabelText('Token')).toHaveValue(secret);
+  const line = `claude mcp add --transport http soca-dt ${window.location.origin}/mcp --header "Authorization: Bearer ${secret}"`;
+  expect(part.getByLabelText('Line for Claude Code')).toHaveValue(line);
+  await user.click(part.getByRole('button', { name: 'Copy: Line for Claude Code' }));
+  expect(await navigator.clipboard.readText()).toBe(line);
+  const made = sent(calls, 'POST', '/auth/tokens')!;
+  expect(made.headers.get('X-Requested-With')).toBe('soca');
+  expect(await part.findByText('public data and data opened to you')).toBeInTheDocument();
+  await user.click(part.getByRole('button', { name: 'Done' }));
+  expect(screen.queryByDisplayValue(secret)).not.toBeInTheDocument();
+
+  const row = within(part.getByRole('row', { name: /Old laptop/ }));
+  await user.click(row.getByRole('button', { name: 'Revoke' }));
+  expect(sent(calls, 'DELETE', '/tokens/4')).toBeUndefined(); // asks once more
+  await user.click(row.getByRole('button', { name: 'Revoke' }));
+  await waitFor(() => expect(sent(calls, 'DELETE', '/tokens/4')).toBeDefined());
+  unmount();
+});
+
+test('the scopes of a token are those that were ticked; Operations is offered to operators and is off', async () => {
+  const bodies: unknown[] = [];
+  stubApi({
+    ...LISTS,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/auth/account': { body: { ...ANA, role: 'operator' } },
+    'GET /api/v1/auth/tokens': { body: { items: [] } },
+    'POST /api/v1/auth/tokens': { status: 403, body: { title: 'Forbidden', status: 403 } },
+  });
+  const passed = globalThis.fetch;
+  vi.stubGlobal('fetch', async (request: Request) => {
+    if (request.method === 'POST') bodies.push(await request.clone().json());
+    return passed(request);
+  });
+  await renderApp('/account');
+  const part = within(await screen.findByRole('region', { name: 'API tokens' }));
+  expect(await part.findByText('You have no valid tokens.')).toBeInTheDocument();
+  await userEvent.click(part.getByRole('button', { name: 'New token' }));
+  await userEvent.type(part.getByLabelText(/^Name/), 'x');
+  const ops = part.getByRole('checkbox', { name: 'Also Operations' });
+  expect(ops).not.toBeChecked();
+  await userEvent.click(part.getByRole('button', { name: 'Create the token' }));
+  expect(await part.findByRole('alert')).toHaveTextContent('second factor');
+  await userEvent.click(ops);
+  await userEvent.click(part.getByRole('checkbox', { name: 'Also the data opened to me' }));
+  await userEvent.click(part.getByRole('button', { name: 'Create the token' }));
+  await waitFor(() => expect(bodies).toHaveLength(2));
+  expect(bodies).toEqual([
+    { label: 'x', days: 90, scopes: ['read', 'read:restricted'] },
+    { label: 'x', days: 90, scopes: ['read', 'ops'] },
+  ]);
 });

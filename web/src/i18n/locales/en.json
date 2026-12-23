@@ -2850,6 +2850,43 @@
       "current": "The current password is not right."
     }
   },
+  "tokens": {
+    "title": "API tokens",
+    "lead": "With a token, Claude Code and other programs can read the data in your name. They can only read, not change anything.",
+    "new": "New token",
+    "name": "Name",
+    "nameHint": "What it is for, such as: Claude Code on my laptop.",
+    "until": "Valid until",
+    "days": "{{date}} ({{days}} days)",
+    "opened": "Also the data opened to me",
+    "provider": "What an assistant such as Claude reads goes to the company that provides it. We are not allowed to pass on some of the data that are not public. Without this the token sees public data only.",
+    "ops": "Also Operations",
+    "opsHint": "The state of the system: jobs, logs and the loader.",
+    "create": "Create the token",
+    "made": "The token is ready",
+    "once": "Copy it now: it will not be shown again.",
+    "token": "Token",
+    "claude": "For Claude Code, run this line in a terminal:",
+    "line": "Line for Claude Code",
+    "plain": "Claude Code stores the token as plain text in its settings on that computer. If somebody else may have seen it, revoke it here.",
+    "done": "Done",
+    "none": "You have no valid tokens.",
+    "ended": "Expired and revoked ({{n}})",
+    "used": "Last used",
+    "sees": {
+      "title": "Sees",
+      "public": "public data",
+      "opened": "public data and data opened to you",
+      "ops": "Operations"
+    },
+    "revoke": "Revoke",
+    "sure": "Programs that use it will stop at once.",
+    "revoked": "revoked {{date}}",
+    "failed": {
+      "403": "This is not allowed. If your account has a second factor, enter its code first.",
+      "other": "That did not work. Try again."
+    }
+  },
   "account": {
     "title": "My account",
     "connect": "Link {{name}}",
