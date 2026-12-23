@@ -707,6 +707,40 @@ def test_the_service_makes_a_pass(conn, world, on, db_schema, monkeypatch):
     assert ask.one(conn, first)["state"] == "done" and beats == [("assist", "heartbeat", "pass", 1)]
 
 
+# ------------------------------------------------------------------ for a mail
+def test_the_assessment_for_a_mail(conn, world, on, monkeypatch):
+    from soca_fm.assist import mail
+
+    world[1]["closed"](past(3, 40), past(2, 50))
+    m = Model()
+    monkeypatch.setattr(mail.time, "sleep", lambda _: worker.answer_next(conn, m))
+    text = mail.assess(conn, "stale:arso_live")
+    assert text.startswith(mail.HEAD) and "watch it" in text and "The provider does not answer." in text
+    assert (
+        "restart arso_live" in text and "Earlier problems of this kind in this job: 2, over within 6 hours: 2" in text
+    )
+    assert conn.execute("SELECT for_mail, asked_by FROM assessment").fetchall() == [(True, None)]
+    assert mail.assess(conn, "stale:arso_live") == text and len(m.sent) == 1  # nothing changed: not asked again
+
+
+def test_a_mail_that_did_not_get_an_answer_pays_for_none_later(conn, world, on):
+    from soca_fm.assist import mail
+
+    assert mail.assess(conn, None, wait_s=0) == "No assessment by the assistant: no answer came in time."
+    m = Model()
+    assert not worker.answer_next(conn, m) and not m.sent
+    assert "was over before" in mail.assess(conn, "stale:gone")
+    assert ask.one(conn, 1)["error"] == "timeout"
+
+
+def test_a_mail_says_why_there_is_no_assessment(conn, world, on, monkeypatch):
+    from soca_fm.assist import mail
+
+    monkeypatch.setenv("SOCA_FM_ASSIST_DAY_USD", "0.01")
+    monkeypatch.setattr(mail.time, "sleep", lambda _: worker.answer_next(conn, Model()))
+    assert "limit of cost for the day" in mail.assess(conn, None)
+
+
 # ------------------------------------------------------------------ the endpoints
 from test_api import V1, app, insider, ok, twin  # noqa: E402, F401  (fixtures)
 

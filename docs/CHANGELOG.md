@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The scheduler's mails carry an assessment, D-203 (code)
+
+- Above a mail about critical problems stands what the assistant thinks: what happened, the likely cause, how urgent, the next step. One request for each mail. The mail goes when the text is there, or after about 30 seconds without it, and then says why there is none.
+- A problem that is over before its mail went is told as solved.
+- Nothing changes while the assistant is off, and in the mails of the second machine.
+- To deploy: pull; the supervisor starts again by itself. No migration.
+
 ## 2026-12-24: The assistant assesses alerts, D-203 (code)
 
 - An operator can ask about one alert of the classes system, data and values, or about all of a group as one question (`POST /ops/assessments` with `alert_ids`). What leaves: the rule, the level, the source, times, counts, and how the jobs of the source go. No station, no value, no text of the alert. Hazards are not assessed.

@@ -5,6 +5,9 @@ out when a critical problem opens, when it closes and once a day while it stays 
 least GAP_S apart, so one outage of many feeds is one mail. Warnings show on the web page and are
 only listed in mails sent for another reason.
 
+Above a mail about critical problems stands what the assistant thinks of them (D-203), where it is switched on. It is
+asked by a program of its own; the mail goes when its text is there, or after about half a minute without it.
+
 Settings (configs/secrets.env): SOCA_FM_ALERT_TO (empty = no mail), SOCA_FM_SMTP (default mail.ijs.si).
 """
 
@@ -22,6 +25,7 @@ from email.utils import formatdate, make_msgid
 from soca_fm import admins_only
 
 from . import common as C
+from .assessment import WAIT_S, Assessor
 
 GAP_S = 600
 REMIND_S = 86400
@@ -70,7 +74,8 @@ def _more(head: str, ps: list) -> str:
 
 
 class Alerts:
-    """``open``: {key: {level, title, text, since, mailed}}; ``closed``: solved, but not yet mailed."""
+    """``open``: {key: {level, title, text, since, mailed}}; ``closed``: solved, but not yet mailed. ``awaited`` in a
+    problem: since when its mail waits for the assistant; it is stored, so a restart does not begin the wait again."""
 
     def __init__(self, saved: dict | None = None):
         saved = saved or {}
@@ -79,6 +84,8 @@ class Alerts:
         self.notes: list = saved.get("notes", [])
         self.last_mail = saved.get("last_mail", 0.0)
         self.mail_error: str | None = saved.get("mail_error")
+        self.assessor = Assessor()
+        self.said: str | None = None  # by the assistant, for the mail that is due
 
     def dump(self) -> dict:
         return {
@@ -112,8 +119,38 @@ class Alerts:
             p = {**self.open.pop(k), "until": now}
             log.info("solved: %s", p["title"])
             self._log("closed", k, p)
-            if p.get("mailed"):
+            if p.get("mailed") or p.get("awaited"):  # it was told, or would have been without the wait
                 self.closed.append(p)
+
+    def _assessment(self, now: float) -> str | None:
+        """What the assistant says of the critical problems that are due; empty: nothing; None: the mail waits."""
+        due = {
+            k: p
+            for k, p in self.open.items()
+            if p["level"] == "critical" and (not p["mailed"] or now - p["mailed"] > REMIND_S)
+        }
+        if self.said is not None or not due:
+            return self.said or ""
+        try:
+            if not self.assessor.on():
+                return ""
+            if "database" in self.open:
+                self.said = "No assessment by the assistant: the database does not answer."
+                return self.said
+            began = min((p["awaited"] for p in due.values() if p.get("awaited")), default=None)
+            if began is None:
+                for p in due.values():
+                    p["awaited"] = now
+                self.assessor.start(next(iter(due)) if len(due) == 1 else None)
+                return None
+            self.said = self.assessor.text()
+            if self.said is None and 0 <= now - began < WAIT_S:
+                return None
+            self.assessor.stop()
+        except Exception:  # whatever it is: the mail goes
+            log.exception("the assistant")
+        self.said = self.said or "No assessment by the assistant: no answer came in time."
+        return self.said
 
     def mail(self, url: str) -> None:
         now = time.time()
@@ -123,6 +160,9 @@ class Alerts:
         due = [p for p in crit if p["mailed"] and now - p["mailed"] > REMIND_S]
         if not (new or due or self.closed or self.notes) or now - self.last_mail < GAP_S:
             return
+        said = self._assessment(now)
+        if said is None:
+            return  # the next look, in a few seconds
         self.last_mail = now  # also after a failure: try again in GAP_S
         subject = (
             _more("", new)
@@ -133,7 +173,8 @@ class Alerts:
             if self.closed
             else f"[SOCA-FM] {self.notes[0]}"[:150]
         )
-        parts = list(self.notes)
+        parts = [said] if said else []
+        parts += self.notes
         for head, ps in (("Needs attention", crit), ("Warnings", warn)):
             if ps:
                 parts.append(
@@ -152,4 +193,6 @@ class Alerts:
             return
         for p in new + due:
             p["mailed"] = now
-        self.closed, self.notes = [], []
+        for p in self.open.values():
+            p.pop("awaited", None)
+        self.closed, self.notes, self.said = [], [], None

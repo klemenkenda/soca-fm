@@ -1,4 +1,5 @@
 """python -m soca_fm.assist worker [--once]    the service: assesses what somebody asked about (D-203)
+python -m soca_fm.assist mail [--key KEY]    the assessment for a mail, as text; the scheduler starts it
 python -m soca_fm.assist key                 the limit and use of the key at OpenRouter; sends nothing of ours
 python -m soca_fm.assist measure             the simple rule on the past cases; asks nobody
 python -m soca_fm.assist compare --models maker/a maker/b [--cases 8] --most-usd 0.5 [--dry]
@@ -19,7 +20,7 @@ import psycopg
 from soca_fm.config import get_settings, value
 from soca_fm.jobs import common as C
 
-from . import ask, bundle, cases, model, replay, worker
+from . import ask, bundle, cases, mail, model, replay, worker
 
 
 def _compare(conn: psycopg.Connection[Any], args: argparse.Namespace) -> dict[str, Any]:
@@ -41,6 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("worker", help="answer what was asked")
     p.add_argument("--once", action="store_true", help="one pass, then exit")
+    p = sub.add_parser("mail", help="ask for a mail of the scheduler")
+    p.add_argument("--key", help="the problem; without it: all that are open")
     sub.add_parser("key", help="the limit and use of the key")
     sub.add_parser("measure", help="the simple rule on the past cases")
     p = sub.add_parser("compare", help="ask several models about the same past cases")
@@ -52,6 +55,9 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(encoding="utf-8")  # Slovenian answers, also into a file on Windows
+    if args.cmd == "mail":
+        print(mail.run(args.key))
+        return 0
     if args.cmd == "key":
         key = value("SOCA_FM_OPENROUTER_KEY")
         print(model.key_state(key) if key else "SOCA_FM_OPENROUTER_KEY is not set")
