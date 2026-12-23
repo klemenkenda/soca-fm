@@ -10,6 +10,13 @@ Times are local (CET) unless marked UTC.
 - Who owes the code of the second factor cannot make a token: the refusal now links to the page for the code, which leads back.
 - To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
 
+## 2026-12-23: Ljubljana under a temperature inversion, a dashboard (code)
+
+- `/dashboards/basin`: the Ljubljana basin from above, painted from terrain heights. The haze in it follows the dust and three thermometers, hour by hour through a winter, and the dust three days ahead.
+- Days with an inversion and without, compared in the same weather and winter by winter, always with the number of days.
+- `/api/v1/basin/winters` and `/api/v1/basin/winter`; all public (D-189).
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, then the sync of the dashboards. No migration.
+
 ## 2026-12-23: The household price of electricity split into energy, network and levies (code)
 
 - One more Eurostat table, `nrg_pc_204_c`, by year since 2017. The weekly job `eurostat_refresh` fetches it by itself at its next run (one request); to have it at once: `eurostat --datasets nrg_pc_204_c`.

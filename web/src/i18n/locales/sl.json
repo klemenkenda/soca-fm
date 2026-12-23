@@ -102,6 +102,13 @@
       "archive": "2015–2016: izmerjeni pretoki na daljnovodih"
     }
   },
+  "basin": {
+    "view": {
+      "scene": "Zima nad kotlino",
+      "why": "Zakaj je več prahu?",
+      "days": "Zima za zimo"
+    }
+  },
   "burja": {
     "view": {
       "scene": "Vihar pod Nanosom",
@@ -2157,6 +2164,7 @@
       "buoy": "Boja Vida",
       "power_grid": "Elektrika v omrežju",
       "sun_price": "Sonce, voda in cena",
+      "basin": "Ljubljana ob temperaturnem obratu",
       "burja": "Burja v Podnanosu",
       "radiation": "Naravno sevanje"
     },

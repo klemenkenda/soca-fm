@@ -102,6 +102,13 @@
       "archive": "2015 to 2016: measured flows on lines"
     }
   },
+  "basin": {
+    "view": {
+      "scene": "A winter over the basin",
+      "why": "Why is there more dust?",
+      "days": "Winter by winter"
+    }
+  },
   "burja": {
     "view": {
       "scene": "One storm under Nanos",
@@ -2069,6 +2076,7 @@
       "buoy": "Buoy Vida",
       "power_grid": "Electricity on the grid",
       "sun_price": "Sun, water and price",
+      "basin": "Ljubljana under an inversion",
       "burja": "Burja at Podnanos",
       "radiation": "Natural radiation"
     },
