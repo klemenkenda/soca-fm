@@ -559,6 +559,41 @@ def test_a_search_gives_what_is_called_just_so_first(client, twin):
         assert client.get(f"{V1}/entities", params=wrong).status_code == 422
 
 
+def test_a_lake_comes_before_what_is_named_after_it(client, twin):
+    kinds = ("traffic_counter", "monitoring_station", "catchment", "water_body", "settlement")
+    with twin.connect() as conn:
+        for kind in kinds:
+            conn.execute(
+                "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES (%s, 'a', 'a', 'any') "
+                "ON CONFLICT DO NOTHING",
+                [kind],
+            )
+            conn.execute(
+                "INSERT INTO entity (type, name, geom) VALUES (%s, 'Zeleno jezero', ST_GeomFromText('POINT(14 46)', 4326))",
+                [kind],
+            )
+    found = ok(client.get(f"{V1}/entities", params={"q": "zeleno jezero", "order": "match"}), models.EntityPage)
+    got = [e["type"] for e in found["items"]]
+    assert got == ["water_body", "settlement", "traffic_counter", "monitoring_station", "catchment"]
+
+
+def test_a_whole_word_comes_before_a_part_of_a_word(client, twin):
+    names = ["Moravče", "Dravče (vas)", "ČHE Avče", "Avče"]
+    with twin.connect() as conn:
+        for name in names:
+            conn.execute(
+                "INSERT INTO entity (type, name, geom) VALUES ('station', %s, ST_GeomFromText('POINT(14 46)', 4326))",
+                [name],
+            )
+
+    def found(q):
+        answer = ok(client.get(f"{V1}/entities", params={"q": q, "order": "match"}), models.EntityPage)
+        return [e["name"] for e in answer["items"]]
+
+    assert found("avče") == ["Avče", "ČHE Avče", "Moravče", "Dravče (vas)"]
+    assert found("(vas") == ["Dravče (vas)"]  # signs in the word are only signs
+
+
 def test_quantities_in_the_language_asked_for(client):
     body = ok(client.get(f"{V1}/quantities"), models.QuantityPage)
     by_code = {q["code"]: q for q in body["items"]}

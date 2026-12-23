@@ -760,7 +760,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/demo": {
+    "/api/v1/demo/days": {
         parameters: {
             query?: never;
             header?: never;
@@ -771,7 +771,7 @@ export interface paths {
          * Days of the past that the board can play
          * @description Empty for whoever may not see the interventions of 112, of which such a day is made.
          */
-        get: operations["demo_days_api_v1_demo_get"];
+        get: operations["demo_days_api_v1_demo_days_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -780,7 +780,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/demo/{code}": {
+    "/api/v1/demo/days/{day}": {
         parameters: {
             query?: never;
             header?: never;
@@ -789,10 +789,10 @@ export interface paths {
         };
         /**
          * A day of the past to play
-         * @description Interventions by municipality and ten minutes, rain by half hours, and the rivers above a high-water level by the
-         *     mean of the day. Not live, and nothing in it is an alert: no alert is written and nobody is told.
+         * @description The events that the board draws and the gauges above a high-water level by the mean of the day. Not live, and
+         *     nothing in it is an alert: no alert is written and nobody is told.
          */
-        get: operations["demo_day_api_v1_demo__code__get"];
+        get: operations["demo_day_api_v1_demo_days__day__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2941,33 +2941,10 @@ export interface components {
         /** DemoDay */
         DemoDay: {
             /**
-             * Code
-             * @example flood-2023
-             */
-            code: string;
-            /**
-             * Day
-             * Format: date
-             */
-            day: string;
-            /**
-             * Interventions
-             * @description Of 112, all day, as far as the caller may see them.
-             */
-            interventions: number;
-        };
-        /** DemoDayDetail */
-        DemoDayDetail: {
-            /**
              * Attribution
              * @default []
              */
             attribution: components["schemas"]["Credit"][];
-            /**
-             * Code
-             * @example flood-2023
-             */
-            code: string;
             /**
              * Day
              * Format: date
@@ -2978,35 +2955,21 @@ export interface components {
              * Format: date-time
              */
             end: string;
+            events: components["schemas"]["DemoEvents"];
+            /** Expected */
+            expected: components["schemas"]["DemoExpected"][];
             /**
-             * Interventions
-             * @description Of 112, all day, as far as the caller may see them.
-             */
-            interventions: number;
-            /**
-             * Middle Day
-             * @description Interventions on the middle day of that year.
-             */
-            middle_day?: number | null;
-            /** Places */
-            places: components["schemas"]["DemoPlace"][];
-            /** Rain */
-            rain: components["schemas"]["DemoRain"][];
-            /**
-             * Rivers
+             * Gauges
              * @description Worked out afterwards from daily means: the hour at which a level was passed is not known.
              */
-            rivers: components["schemas"]["DemoRiver"][];
+            gauges: components["schemas"]["DemoGauge"][];
             /**
              * Start
              * Format: date-time
              */
             start: string;
-            /**
-             * Step Min
-             * @description Minutes in a step of `places`.
-             */
-            step_min: number;
+            /** Types */
+            types: string[];
         };
         /** DemoDays */
         DemoDays: {
@@ -3014,52 +2977,99 @@ export interface components {
              * Items
              * @description Empty for a caller who may not see interventions.
              */
-            items: components["schemas"]["DemoDay"][];
+            items: string[];
         };
-        /** DemoPlace */
-        DemoPlace: {
+        /**
+         * DemoEvents
+         * @description The events by column, in the order in which they began.
+         */
+        DemoEvents: {
             /**
-             * Counts
-             * @description `[step, interventions]`, steps with none left out.
+             * Entity Id
+             * @description Of an intervention the municipality.
              */
-            counts: number[][];
+            entity_id: (number | null)[];
+            /** Lat */
+            lat: (number | null)[];
+            /** Lon */
+            lon: (number | null)[];
+            /** Magnitude */
+            magnitude: (number | null)[];
             /**
-             * Municipality Id
-             * @description Null: interventions without a municipality.
+             * Minute
+             * @description Minutes from the start of the day; negative: the day before.
              */
-            municipality_id?: number | null;
-            /** Name */
-            name?: string | null;
+            minute: number[];
+            /**
+             * Type
+             * @description Place of the type in `types`.
+             */
+            type: number[];
         };
-        /** DemoRain */
-        DemoRain: {
+        /**
+         * DemoExpected
+         * @description What our model would have warned of: a replay made afterwards (D-104). Neither the model nor this system ran then.
+         */
+        DemoExpected: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Expected Day
+             * Format: date
+             * @description The first day whose mean was expected above the threshold.
+             */
+            expected_day: string;
+            /**
+             * Issued
+             * Format: date
+             */
+            issued: string;
             /** Lat */
             lat: number;
             /** Lon */
             lon: number;
             /**
-             * Mm
-             * @description The 48 half hours of the day; null where nothing was measured.
+             * Median
+             * @description The median forecast of the mean of that day.
              */
-            mm: (number | null)[];
-            /** Name */
-            name: string;
+            median: number;
+            /**
+             * Minute
+             * @description Minutes from the start of the day at which the forecast could have been known.
+             */
+            minute: number;
+            /** Place */
+            place: string;
+            /** Probability */
+            probability: number;
+            /** Quantity */
+            quantity: string;
+            /** Threshold */
+            threshold: number;
+            /** Unit */
+            unit?: string | null;
         };
-        /** DemoRiver */
-        DemoRiver: {
+        /** DemoGauge */
+        DemoGauge: {
             /** Entity Id */
             entity_id: number;
             /** Lat */
             lat: number;
             /**
              * Level
-             * @description The highest high-water level that the mean of the day lies above, 1 to 3.
+             * @description As the rules of the live alerts have it.
+             * @enum {string}
              */
-            level: number;
+            level: "warning" | "alarm";
             /** Lon */
             lon: number;
-            /** Name */
-            name: string;
+            /**
+             * Passed
+             * @description The highest high-water level that the mean of the day lies above, 1 to 3.
+             */
+            passed: number;
+            /** Place */
+            place: string;
             /** Quantity */
             quantity: string;
             /** Threshold */
@@ -5323,7 +5333,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             /** Municipalities */
-            municipalities: components["schemas"]["MapShape"][];
+            municipalities: components["schemas"]["MapMunicipality"][];
             /**
              * Rivers
              * @description Watercourses longer than 40 km, and those that take their water on.
@@ -5421,6 +5431,25 @@ export interface components {
             n: number;
             /** Source */
             source: string;
+        };
+        /** MapMunicipality */
+        MapMunicipality: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Geometry
+             * @description GeoJSON geometry, simplified.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /**
+             * Residents
+             * @description Inhabitants, estimated from the 1 km grid of the Census 2021. null: not known.
+             */
+            residents?: number | null;
         };
         /** MapNetwork */
         MapNetwork: {
@@ -10979,7 +11008,7 @@ export interface operations {
             };
         };
     };
-    demo_days_api_v1_demo_get: {
+    demo_days_api_v1_demo_days_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -11026,12 +11055,12 @@ export interface operations {
             };
         };
     };
-    demo_day_api_v1_demo__code__get: {
+    demo_day_api_v1_demo_days__day__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                code: string;
+                day: string;
             };
             cookie?: never;
         };
@@ -11043,7 +11072,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DemoDayDetail"];
+                    "application/json": components["schemas"]["DemoDay"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */

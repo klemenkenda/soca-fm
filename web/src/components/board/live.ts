@@ -1,4 +1,5 @@
-// What is going on now: the one reading that the situation board and its dashboard share, so that they never disagree.
+// What is going on: the one reading that the situation board and its dashboard share, so that they never disagree.
+// `useLive` asks for it, `useBoard` judges it. The demonstration (D-165) gives `useBoard` a day of the past instead.
 import { useMemo } from 'react';
 
 import {
@@ -10,12 +11,14 @@ import {
   useOfficialWarnings,
   type Alert,
   type EventItem,
+  type OfficialPage,
   type MapBase,
 } from '../../api/queries';
 import { useNow } from '../../hooks';
 import { glyphOf } from '../alerts/kinds';
 import { START } from '../exposure/choice';
 import { inBox } from '../overview/geo';
+import { loadOf } from './load';
 import { centreOf, kindOf, SHOWN_TYPES, within, type Kind } from './marks';
 import { officialOf } from './official';
 import { EXTENT, mostAtRisk, RISKS, risksNow, strengths, type RowsOf } from './risks';
@@ -56,21 +59,25 @@ export function kmBetween(a: { lon: number; lat: number }, b: { lon: number; lat
   return 111.2 * Math.hypot(a.lat - b.lat, (a.lon - b.lon) * k);
 }
 
-export function useLive(lang: string) {
-  const base = useMapBase();
-  const alertQuery = useAlerts(['hazard'], lang);
-  const expectedQuery = useExpected(lang);
-  const now = useNow();
-  // by the quarter of an hour: the question stays the same for a while, and so does its answer in the cache
-  const quarter = Math.floor(now / (HOUR / 4)) * (HOUR / 4);
-  const since = new Date(quarter - 24 * HOUR).toISOString();
-  const minute = Math.floor(now / 60_000) * 60_000; // what is new is judged by the minute
-  const eventQuery = useBoardEvents(SHOWN_TYPES, since);
-  const officialQuery = useOfficialWarnings(new Date(quarter).toISOString());
+/** What the board is made of. Every list keeps its identity until it changes. */
+export interface Feed {
+  now: number;
+  base?: MapBase;
+  alerts?: Alert[];
+  expected?: Alert[];
+  official?: OfficialPage;
+  /** of the last 24 hours, the newest first */
+  events?: EventItem[];
+  /** the values are means of a day, and the board says so; at what hour an alert began is not known, so none is new */
+  daily?: boolean;
+}
 
+/** What the board draws of it: the same rules for the present and for a day of the past. */
+export function useBoard({ now, base, alerts: opened, expected: awaited, official: areas, events: told, daily = false }: Feed) {
+  const minute = Math.floor(now / 60_000) * 60_000; // what is new is judged by the minute
   const municipalities = useMemo(
-    () => new Map<number, Municipality>((base.data?.municipalities ?? []).map((m) => [m.entity_id, m])),
-    [base.data],
+    () => new Map<number, Municipality>((base?.municipalities ?? []).map((m) => [m.entity_id, m])),
+    [base],
   );
   const centres = useMemo(
     () => new Map([...municipalities].map(([id, m]) => [id, centreOf(m.geometry)])),
@@ -83,32 +90,32 @@ export function useLive(lang: string) {
 
   const alerts = useMemo(
     () =>
-      (alertQuery.data?.items ?? [])
+      (opened ?? [])
         .filter((a) => a.level !== 'info')
         .sort(byUrgency)
         .map((alert): LiveAlert => ({
           alert,
           urgent: isUrgent(alert),
-          fresh: Date.parse(alert.opened_at) > minute - NEW,
+          fresh: !daily && Date.parse(alert.opened_at) > minute - NEW,
         })),
-    [alertQuery.data, minute],
+    [opened, daily, minute],
   );
 
   /** thresholds that the forecasts expect to be passed, the soonest first; they have not happened */
   const expected = useMemo(
     () =>
-      (expectedQuery.data?.items ?? [])
+      (awaited ?? [])
         .filter((a) => a.expected)
         .sort((a, b) => Date.parse(a.expected!.from) - Date.parse(b.expected!.from))
         .map((alert): LiveAlert => ({ alert, urgent: false, fresh: Date.parse(alert.opened_at) > minute - NEW })),
-    [expectedQuery.data, minute],
+    [awaited, minute],
   );
 
-  const official = useMemo(() => officialOf(officialQuery.data, minute), [officialQuery.data, minute]);
+  const official = useMemo(() => officialOf(areas, minute), [areas, minute]);
 
   const events = useMemo(
     () =>
-      (eventQuery.data?.items ?? []).flatMap((event): LiveEvent[] => {
+      (told ?? []).flatMap((event): LiveEvent[] => {
         const kind = kindOf(event);
         if (!kind) return [];
         // an incident known by its municipality only stands in the middle of it
@@ -118,11 +125,14 @@ export function useLive(lang: string) {
             : centres.get(event.entity_id ?? 0);
         if (!at || !inBox(at[0], at[1])) return [];
         const over = event.attrs.open === false || (event.t_end != null && Date.parse(event.t_end) < minute);
-        const told = Math.max(Date.parse(event.t_start), Date.parse(event.first_seen));
-        return [{ event, kind, lon: at[0], lat: at[1], over, fresh: !over && told > minute - NEW }];
+        const known = Math.max(Date.parse(event.t_start), Date.parse(event.first_seen));
+        return [{ event, kind, lon: at[0], lat: at[1], over, fresh: !over && known > minute - NEW }];
       }),
-    [eventQuery.data, centres, minute],
+    [told, centres, minute],
   );
+
+  /** municipality -> its interventions of the last 24 hours, by its size */
+  const loads = useMemo(() => loadOf(events, municipalities, minute), [events, municipalities, minute]);
 
   const strong = useMemo(
     () => strengths(centres, official, [...alerts, ...expected].map((a) => a.alert), municipalityAt),
@@ -143,14 +153,15 @@ export function useLive(lang: string) {
     return { risks: mostAtRisk(rowsOf), nowAtRisk: risksNow(rowsOf, strong) };
   }, [exposures.items, wanted, strong]);
 
-  const queries = [base, alertQuery, eventQuery, officialQuery, expectedQuery, exposures];
   return {
-    base: base.data,
+    base,
+    daily,
     now,
     alerts,
     expected,
     official,
     events,
+    loads,
     /** the standing risks, whatever goes on */
     risks,
     /** those that something going on makes matter */
@@ -158,8 +169,35 @@ export function useLive(lang: string) {
     centres,
     municipalities,
     municipalityAt,
+    failed: exposures.isError,
+  };
+}
+/** What `BoardPicture` takes. Whatever the board shows besides comes in here, so that the demonstration can leave it out. */
+export type BoardData = ReturnType<typeof useBoard>;
+
+/** The present: asked for here and nowhere else. */
+export function useLive(lang: string) {
+  const base = useMapBase();
+  const alertQuery = useAlerts(['hazard'], lang);
+  const expectedQuery = useExpected(lang);
+  const now = useNow();
+  // by the quarter of an hour: the question stays the same for a while, and so does its answer in the cache
+  const quarter = Math.floor(now / (HOUR / 4)) * (HOUR / 4);
+  const eventQuery = useBoardEvents(SHOWN_TYPES, new Date(quarter - 24 * HOUR).toISOString());
+  const officialQuery = useOfficialWarnings(new Date(quarter).toISOString());
+  const board = useBoard({
+    now,
+    base: base.data,
+    alerts: alertQuery.data?.items,
+    expected: expectedQuery.data?.items,
+    official: officialQuery.data,
+    events: eventQuery.data?.items,
+  });
+  const queries = [base, alertQuery, eventQuery, officialQuery, expectedQuery];
+  return {
+    ...board,
     credits: [alertQuery, officialQuery, expectedQuery, eventQuery].flatMap((q) => q.data?.attribution ?? []),
     loading: alertQuery.isPending || eventQuery.isPending || officialQuery.isPending || expectedQuery.isPending,
-    failed: queries.some((q) => q.isError),
+    failed: board.failed || queries.some((q) => q.isError),
   };
 }

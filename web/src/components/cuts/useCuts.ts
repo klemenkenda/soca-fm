@@ -1,0 +1,21 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { usePowerCuts, useSources } from '../../api/queries';
+import { useNow } from '../../hooks';
+import { cutsOf, standing, stateOf } from './cuts';
+
+/** The cuts of now and those announced. Without access to their source nothing is asked, and `may` is false: a page
+ * then shows nothing of them, not even that it shows none. */
+export function useCuts({ on = true, centres }: { on?: boolean; centres?: Map<number, [number, number] | null> } = {}) {
+  const { i18n } = useTranslation();
+  const sources = useSources(i18n.language);
+  const may = sources.data?.items.some((s) => s.name === 'power_cuts') ?? false;
+  const query = usePowerCuts(on && may);
+  const now = Math.floor(useNow() / 60_000) * 60_000;
+  const data = may ? query.data : undefined;
+  /** all of them, also those that no place is known of */
+  const items = useMemo(() => standing(data ?? [], now).map((e) => ({ e, state: stateOf(e, now) })), [data, now]);
+  const cuts = useMemo(() => cutsOf(data ?? [], now, centres), [data, now, centres]);
+  return { may, known: data !== undefined, cuts, items, now, failed: may && query.isError, pending: sources.isPending || (may && on && query.isPending) };
+}

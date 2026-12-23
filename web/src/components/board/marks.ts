@@ -79,14 +79,19 @@ export interface Mark extends Point {
   lines: string[];
   /** half the size of the icon */
   r: number;
-  /** warnings, ARSO's and ours, always keep their name; an event may lose it; a standing risk gives way altogether */
+  /** a warning of ARSO always keeps its name, and one of ours unless dozens stand side by side; an event may lose it; a
+   * standing risk gives way altogether */
   rank: 'official' | 'alert' | 'event' | 'risk';
   /** the size of its name against the others' */
   type?: number;
+  /** an alarm or radiation: keeps its name whatever lies there */
+  must?: boolean;
 }
 type Side = 'right' | 'left' | 'below' | 'above';
 export interface Placed extends Mark {
   side: Side | null;
+  /** only the first line has room */
+  short?: boolean;
 }
 
 type Box = [number, number, number, number];
@@ -109,18 +114,36 @@ function nameBox(m: Mark, side: Side): Box {
 export function place(marks: Mark[], width: number, height: number): Placed[] {
   // names keep off every live icon, also of those that come later
   const taken: Box[] = marks.filter((m) => m.rank !== 'risk').map(iconBox);
+  // a warning lies on top of the events, so where there is no room it may cover them, but no other warning
+  const warnings: Box[] = marks.filter((m) => m.rank === 'alert' || m.rank === 'official').map(iconBox);
   const out: Placed[] = [];
   for (const m of marks) {
     const risk = m.rank === 'risk';
     if (risk && taken.some((b) => hit(b, iconBox(m)))) continue;
-    const side = (['right', 'left', 'below', 'above'] as const).find((s) => {
-      const b = nameBox(m, s);
-      return b[0] >= 0 && b[1] >= 0 && b[2] <= width && b[3] <= height && !taken.some((o) => hit(o, b));
-    });
+    const free = (of: Mark, from: Box[]) =>
+      (['right', 'left', 'below', 'above'] as const).find((s) => {
+        const b = nameBox(of, s);
+        return b[0] >= 0 && b[1] >= 0 && b[2] <= width && b[3] <= height && !from.some((o) => hit(o, b));
+      });
+    const side = free(m, taken);
     if (risk && !side) continue;
     if (risk) taken.push(iconBox(m));
-    const chosen = side ?? (m.rank === 'alert' || m.rank === 'official' ? 'right' : null);
+    if (m.rank === 'alert' && !side) {
+      const over = free(m, warnings);
+      const first = { ...m, lines: m.lines.slice(0, 1) };
+      const short = !over && !m.must;
+      const chosen = over ?? (short ? free(first, warnings) : 'right') ?? null;
+      if (chosen) {
+        const name = nameBox(short ? first : m, chosen);
+        taken.push(name);
+        warnings.push(name);
+      }
+      out.push({ ...m, side: chosen, short });
+      continue;
+    }
+    const chosen = side ?? (m.rank === 'official' ? 'right' : null);
     if (chosen) taken.push(nameBox(m, chosen));
+    if (chosen && (m.rank === 'alert' || m.rank === 'official')) warnings.push(nameBox(m, chosen));
     out.push({ ...m, side: chosen });
   }
   return out;

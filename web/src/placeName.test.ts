@@ -34,3 +34,12 @@ test('a road section of which only a number is known is described in the languag
   expect(placeName('Cesta', en)).toBe('Cesta'); // four villages are called so
   for (const name of ['Selo - Zapuže', 'LC - 130122', 'Main road', 'A1-Vič']) expect(placeName(name, sl)).toBe(name);
 });
+
+test('a patch of land seen from space is described in the language of the page', () => {
+  const sl = i18n.getFixedT('sl');
+  const en = i18n.getFixedT('en');
+  expect(placeName('Forest mixed, Kras', sl)).toBe('Mešani gozd, Kras');
+  expect(placeName('Cerkniško jezero, lake floor', sl)).toBe('Cerkniško jezero, dno');
+  for (const name of ['Forest mixed, Kras', 'Built up, Hrušica in Nanos', 'Cerkniško jezero, north', 'Sea, Gulf of Koper']) expect(placeName(name, en)).toBe(name);
+  for (const name of ['Water', 'Selo, Kras']) expect(placeName(name, sl)).toBe(name); // not described so
+});

@@ -25,3 +25,20 @@ test.each([{}, { citations: null }, { citations: [] }])('without a list nothing 
   expect(screen.queryByRole('group')).toBeNull();
   expect(screen.queryByText(/how to cite/)).toBeNull();
 });
+
+test('a credit that names this page says "listed below" here, when there is a list', async () => {
+  const attribution = 'Copernicus Marine, each product with its DOI on the page Data and licences';
+  const sources = [
+    { ...source, attribution, citations: [{ text: 'Waves (2025).', doi: '10.48670/mds-00376' }] },
+    { ...source, name: 'other', title: 'Other', attribution: 'Other, see the page Data and licences' },
+  ];
+  stubApi({
+    'GET /api/v1/auth/me': { body: ANONYMOUS },
+    'GET /api/v1/ready': { body: { status: 'ok', database: true, loader_lag_s: 1 } },
+    'GET /api/v1/alerts': { body: { items: [], attribution: [] } },
+    'GET /api/v1/sources': { body: { items: sources } },
+  });
+  await renderApp('/licences');
+  expect(await screen.findByText('Copernicus Marine, each product with its DOI listed below')).toBeInTheDocument();
+  expect(screen.getByText('Other, see the page Data and licences')).toBeInTheDocument();
+});
