@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Ljubljana under a temperature inversion, a dashboard (code)
+
+- `/dashboards/basin`: the Ljubljana basin from above, painted from terrain heights. The haze in it follows the dust and three thermometers, hour by hour through a winter, and the dust three days ahead.
+- Days with an inversion and without, compared in the same weather and winter by winter, always with the number of days.
+- `/api/v1/basin/winters` and `/api/v1/basin/winter`; all public (D-189).
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, then the sync of the dashboards. No migration.
+
 ## 2026-12-23: The road feeds of NAP are asked in one round again (code)
 
 - Each of the 15 feeds was due at its own second, so a quarter of an hour was written as about ten rounds. When one is due, those due within a minute are now asked with it (`Poller.slack`); a feed that failed waits its whole period. For `nap` only: every other poller, `arso_live` among them, asks at the same times as before.

@@ -2980,3 +2980,18 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 **Checked on the file of 20 December 2026.** Of 161,366 permits 22 lie in no municipality (they count for the country) and about 180 within some 10 m of a border. 2025: 5,025 permits in the country, 5,024 in municipalities. Left out for impossible dates: 53 days of finality, 95 of starts.
 
 **To be looked at again in March 2027.** How late acts are entered is not known: one file cannot tell it. The country's counts of each week are kept as made (`files/counts_<date>.csv`), and will say whether two months are right.
+
+## D-189: The Ljubljana basin under an inversion: what counts as one, and what is only drawn (2026-12-23)
+
+**Context.** The owner wants a dashboard on why dust gathers over Ljubljana in winter. ARSO measures the temperature in Bežigrad (299 m), at Topol (692 m) and on Krvavec (1742 m), and PM10 in Bežigrad.
+
+**Decision.**
+
+- **A day has an inversion when its mean temperature on Krvavec is above that in Bežigrad.** The rule is ours and the page says so. It is strict: the stations are 1,440 m apart, so weak inversions and those of a night alone do not count.
+- **Days are those of Slovenia, from November to February**, and need 18 hours with values. The usual range of the dust is that of the daily means in these months, 8 of 10 days.
+- **Like is compared with like**: dry days with hardly any wind (below 1.2 m/s, less than 1 mm) with an inversion and without. Every mean stands with its number of days, and all are counted from the data at each request; no number is written into the text.
+- **The inversion is not called the cause of the dust.** It keeps in what heating and traffic give. The effect of the cold itself is not separated, and the page says that too.
+- **The archive first, the live observations of the same station after it.** Hours without a value stay empty. Dust is known by the day up to 2025 and by the hour from 2026.
+- **The height of the haze is drawn, not measured.** It follows the three thermometers; its density follows the dust and is stronger than the eye would see. No fog is shown.
+- **Only the dust is forecast.** Whether the inversion can be forecast has not been studied, so no lid is drawn in the days to come, and there is no "what if there were wind".
+- **The shape of the land is computed** from the Copernicus DEM (GLO-30), as with the burja (D-150). Woods, houses and fields are painted by slope, height and distance from the centre and are no map.

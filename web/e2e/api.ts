@@ -957,6 +957,21 @@ export function burja(table: Record<string, Answer>) {
   });
 }
 
+/** The Ljubljana basin, invented: the winter of now, 40 days long. On every fourth day it is warmer on the mountain, and there is more dust. */
+export function basin(table: Record<string, Answer>) {
+  const now = Date.now();
+  const first = now - (now % 3_600_000) - 40 * 86_400_000;
+  const row = (n: number, f: (i: number) => number | null) => Array.from({ length: n }, (_, i) => f(i));
+  const year = new Date(first).getUTCFullYear();
+  const lid = (d: number) => d % 4 === 3;
+  const winter = (year: number, start: number) => ({ year, first: new Date(start).toISOString().slice(0, 10), city: row(40, () => 1), hill: row(40, () => 0), mountain: row(40, (d) => (lid(d) ? 5 + d / 40 : -7)), wind: row(40, () => 0.8), rain: row(40, (d) => (d % 8 === 1 ? 4 : 0)), pm10: row(40, (d) => (d === 6 ? null : lid(d) ? 60 : 20)) });
+  Object.assign(table, {
+    'GET /api/v1/basin/winters': { body: { usual: { low: 12, middle: 28, high: 59, first: 2012, last: 2026 }, winters: [winter(year - 1, first - 365 * 86_400_000), winter(year, first)], attribution: [CREDIT] } },
+    'GET /api/v1/basin/winter': { body: { year, first: new Date(first).toISOString(), city: row(960, (i) => 1 + 3 * Math.sin((i / 12) * Math.PI)), hill: row(960, () => 0), mountain: row(960, (i) => (lid(Math.floor(i / 24)) ? 6 : -7)), wind: row(960, () => 0.8), rain: row(960, () => 0), pm10: row(960, (i) => (lid(Math.floor(i / 24)) ? 60 : 20)), forecast_of: 1, attribution: [CREDIT] } },
+    'GET /api/v1/series/1/forecast': { body: { series_id: 1, group: 'air', model: 'm', models: ['m'], reference: 'm', attribution: [CREDIT], forecast: { issue_time: new Date(now).toISOString(), version: '1', kind: 'tsfm', step: '0 days 01:00:00', start: null, values: row(72, (i) => i).map((i) => ({ ts: new Date(first + (960 + i!) * 3_600_000).toISOString(), p10: 15, p50: 25, p90: 40 })) } } },
+  });
+}
+
 /** Natural radiation, invented: one rain, one winter, one place at night, three stations; or, for who has no grant, nothing. */
 export function radiation(table: Record<string, Answer>, allowed = true) {
   const usual = { low: 90, middle: 100, high: 110 };
@@ -1104,6 +1119,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'buoy-vida') buoy(table);
   if (slug === 'lake-cerknica') lake(table);
   if (slug === 'burja') burja(table);
+  if (slug === 'basin') basin(table);
   if (slug === 'power-grid') power(table);
   if (slug === 'sun-price') sunPrice(table);
   if (slug === 'kredarica') snow(table);

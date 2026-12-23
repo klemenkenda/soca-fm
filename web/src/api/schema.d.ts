@@ -650,6 +650,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/basin/winter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of these winters by the hour */
+        get: operations["winter_api_v1_basin_winter_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/basin/winters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Temperature inversions and dust in Ljubljana
+         * @description Every day from November to February since 2023. An inversion is a day with `mountain` above `city`.
+         */
+        get: operations["winters_api_v1_basin_winters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/burja/storm": {
         parameters: {
             query?: never;
@@ -2819,6 +2856,161 @@ export interface components {
              */
             type: "bar";
         };
+        /** BasinDays */
+        BasinDays: {
+            /**
+             * City
+             * @description Temperature in Bežigrad, 299 m, °C.
+             */
+            city: (number | null)[];
+            /**
+             * First
+             * Format: date
+             * @description The day of the first values; the others follow day by day.
+             */
+            first: string;
+            /**
+             * Hill
+             * @description Temperature at Topol, 692 m, °C.
+             */
+            hill: (number | null)[];
+            /**
+             * Mountain
+             * @description Temperature on Krvavec, 1742 m, °C.
+             */
+            mountain: (number | null)[];
+            /**
+             * Pm10
+             * @description PM10 in Bežigrad, µg/m³.
+             */
+            pm10: (number | null)[];
+            /**
+             * Rain
+             * @description Rain or melted snow in Bežigrad, mm.
+             */
+            rain: (number | null)[];
+            /**
+             * Wind
+             * @description Mean wind in Bežigrad, m/s.
+             */
+            wind: (number | null)[];
+            /**
+             * Year
+             * @description The winter begins in November of this year.
+             */
+            year: number;
+        };
+        /**
+         * BasinUsual
+         * @description The daily mean of PM10 from November to February: the middle, and where 8 of 10 days lie.
+         */
+        BasinUsual: {
+            /**
+             * First
+             * @description The year in which the first winter of these begins.
+             */
+            first: number;
+            /** High */
+            high: number;
+            /**
+             * Last
+             * @description The year in which the last one ends.
+             */
+            last: number;
+            /** Low */
+            low: number;
+            /** Middle */
+            middle: number;
+        };
+        /**
+         * BasinWidget
+         * @description The Ljubljana basin under a temperature inversion: a winter as a scene, or the days compared.
+         */
+        BasinWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "basin";
+            /**
+             * View
+             * @default scene
+             * @enum {string}
+             */
+            view: "scene" | "why" | "days";
+        };
+        /** BasinWinter */
+        BasinWinter: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * City
+             * @description Temperature in Bežigrad, 299 m, °C.
+             */
+            city: (number | null)[];
+            /**
+             * First
+             * Format: date-time
+             * @description The hour of the first values; the others follow hour by hour.
+             */
+            first: string;
+            /**
+             * Forecast Of
+             * @description The series that `/series/{series_id}/forecast` goes on with; None for a winter that is over.
+             */
+            forecast_of: number | null;
+            /**
+             * Hill
+             * @description Temperature at Topol, 692 m, °C.
+             */
+            hill: (number | null)[];
+            /**
+             * Mountain
+             * @description Temperature on Krvavec, 1742 m, °C.
+             */
+            mountain: (number | null)[];
+            /**
+             * Pm10
+             * @description PM10 in Bežigrad, µg/m³.
+             */
+            pm10: (number | null)[];
+            /**
+             * Rain
+             * @description Rain or melted snow in Bežigrad, mm.
+             */
+            rain: (number | null)[];
+            /**
+             * Wind
+             * @description Mean wind in Bežigrad, m/s.
+             */
+            wind: (number | null)[];
+            /** Year */
+            year: number;
+        };
+        /** BasinWinters */
+        BasinWinters: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            usual: components["schemas"]["BasinUsual"] | null;
+            /**
+             * Winters
+             * @description November to February, by the day in Slovenia; the oldest first.
+             */
+            winters: components["schemas"]["BasinDays"][];
+        };
         /**
          * BufferFootprint
          * @description Everything within a distance of an entity, at most 2000 km2.
@@ -3291,7 +3483,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["BasinWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -11777,6 +11969,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    winter_api_v1_basin_winter_get: {
+        parameters: {
+            query: {
+                /** @description The year in which the winter begins. */
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasinWinter"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    winters_api_v1_basin_winters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasinWinters"];
                 };
             };
             /** @description An argument cannot be used. */

@@ -81,7 +81,7 @@ stated it is not allowed.
 | `zgs` | Zavod za gozdove Slovenije (ZGS) | [No licence is named. The viewer's manual says that the data are public, also through the public web services (WFS, WMS, WMTS), and that whoever uses them must name the source; the service states no fees and no access constraints](https://prostor.zgs.gov.si/pregledovalnik/viewer/GetHelp) | Zavod za gozdove Slovenije, Javni spletni servisi, požarna ogroženost gozdov | public: no licence named; the manual allows use when the source is named | everybody | yes |  |
 | `zzzs_rizddz` | Zavod za zdravstveno zavarovanje Slovenije (ZZZS), for Nacionalni inštitut za javno zdravje (NIJZ) | [Not stated. The register is public by law (Zakon o zbirkah podatkov s področja zdravstvenega varstva); the page of the electronic publication says '©2012 ZZZS Vse pravice pridržane'.](https://api.zzzs.si/ZZZS/pao/bpi.nsf/index) | ZZZS and NIJZ, Register izvajalcev zdravstvene dejavnosti (RIZDDZ) | restricted: public register by law, but the licence of its publication is not stated | people with a grant for the source | no | licence of the electronic publication: ask ZZZS or NIJZ |
 
-**Work made from the Copernicus DEM** (the picture of Nanos on the dashboard of the burja, D-150) carries this
+**Work made from the Copernicus DEM** (the pictures of Nanos on the dashboard of the burja, D-150, and of the Ljubljana basin, D-189) carry this
 notice: "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018
 provided under COPERNICUS by the European Union and ESA; all rights reserved". The organisations in charge of the
 Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.
