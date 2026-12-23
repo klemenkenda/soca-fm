@@ -23,9 +23,9 @@ A median needs ``FEWEST`` sales, is rounded (``ROUND``), and is written only whe
 deal away (``apart``): a small municipality has one value a year, in December. A municipality's count is given for whole calendar years, and
 one below ``FEWEST`` is nowhere written: a missing year means 1 to 4 (from the year ``since`` in the series' metadata,
 as two municipalities are younger than the register). Which deals count (``singles``): sold on the free market or at a voluntary auction,
-not marked by GURS as another kind of deal or as having unsuitable data; the whole of one flat or one house, with
+not marked by GURS as another kind of deal; the whole of one flat or one house, with
 nothing but parking spaces, garages, side rooms or land beside it, since a price for several things cannot be
-divided; not newly built; within ``BOUNDS``. The price is the one in the contract, with VAT where there is any. GURS gives
+divided; not newly built; within ``BOUNDS``; reported twice, once (``once``). The price is the one in the contract, with VAT where there is any. GURS gives
 no price per m2 for houses with land, so there is none here.
 
 **The month is that of the contract**, not that of the file: a file holds the deals registered in its year. Deals are
@@ -72,12 +72,16 @@ PROVENANCE = dict(
     checked="2026-12-22",
 )
 
+HOME = ("SIFRA_KO", "STEVILKA_STAVBE", "STEVILKA_DELA_STAVBE")  # the number of a part of a building in the cadastre
 SALES = jgp.api(127) + "321/"  # group "Kupoprodajni in najemni posli"
-START = 2008  # the first month written is January of this year: the register began in 2007, and that year is thin
+# the first month written is January of this year. The register began in 2007, but in 2008 three flats in five have no
+# usable area, in 2009 one in five, and the prices of those that have one are well above what GURS published
+START = 2010
 FIRST_FILE = 2007
 FEWEST = 5  # sales behind a median
 LATE = pd.Timedelta(days=120)
 WINDOW = 12  # months
+TWICE = pd.Timedelta(days=60)  # a home sold again this soon is one sale that was reported twice
 FLAT, HOUSE = 2, 1  # VRSTA_DELA_STAVBE
 BESIDE = {3, 4, 14}  # parking space, garage, side rooms: sold with a flat or a house
 MARKET = {1, 2}  # VRSTA_KUPOPRODAJNEGA_POSLA: free market, voluntary public auction
@@ -145,11 +149,12 @@ def _table(z: zipfile.ZipFile, what: str, columns: list[str]) -> pd.DataFrame:
 
 
 def singles(path: Path) -> pd.DataFrame:
-    """The deals of one file that count: ``deal, kind, place, month, price`` (EUR per m2 of a flat, EUR of a house)."""
+    """The deals of one file that count: ``deal, kind, place, month, price`` (EUR per m2 of a flat, EUR of a house), and
+    for ``once`` the ``day`` and the ``home``, the number of the part of the building in the cadastre."""
     with zipfile.ZipFile(path) as z:
         deals = _table(z, "POSLI", ["ID_POSLA", "VRSTA_KUPOPRODAJNEGA_POSLA", "DATUM_SKLENITVE_POGODBE",
                                     "POGODBENA_CENA_ODSKODNINA", "TRZNOST_POSLA"])  # fmt: skip
-        parts = _table(z, "DELISTAVB", ["ID_POSLA", "OBCINA", "VRSTA_DELA_STAVBE", "NOVOGRADNJA",
+        parts = _table(z, "DELISTAVB", ["ID_POSLA", "OBCINA", *HOME, "VRSTA_DELA_STAVBE", "NOVOGRADNJA",
                                         "PRODANI_DELEZ_DELA_STAVBE", "UPORABNA_POVRSINA"])  # fmt: skip
     number = lambda s: pd.to_numeric(s, errors="coerce")  # noqa: E731
     deals = deals[
@@ -163,14 +168,36 @@ def singles(path: Path) -> pd.DataFrame:
     d = d[d["PRODANI_DELEZ_DELA_STAVBE"].isin(["1/1", "1"]) & (number(d["NOVOGRADNJA"]) != 1) & d["OBCINA"].notna()]
     price, area = number(d["POGODBENA_CENA_ODSKODNINA"]), number(d["UPORABNA_POVRSINA"])
     flat = d["kind"] == FLAT
+    day = pd.to_datetime(d["DATUM_SKLENITVE_POGODBE"], format="%d.%m.%Y", errors="coerce")
     d = d.assign(
+        day=day,
+        home=d[HOME[0]].str.cat(d[list(HOME[1:])], sep="-"),
         price=price.where(~flat, (price / area).where(area >= SMALLEST)),
-        month=pd.to_datetime(d["DATUM_SKLENITVE_POGODBE"], format="%d.%m.%Y", errors="coerce").dt.to_period("M"),
+        month=day.dt.to_period("M"),
         place=d["OBCINA"].map(slug).replace(RENAMED),
     )
     low, high = (d["kind"].map({k: b[i] for k, b in BOUNDS.items()}) for i in (0, 1))
     d = d[d["price"].between(low, high) & d["month"].notna()]
-    return d.rename(columns={"ID_POSLA": "deal"})[["deal", "kind", "place", "month", "price"]]
+    return d.rename(columns={"ID_POSLA": "deal"})[["deal", "kind", "place", "month", "price", "day", "home"]]
+
+
+def once(deals: pd.DataFrame) -> pd.DataFrame:
+    """Every sale once. Until the summer of 2013 two parties reported deals, and a quarter of the sales of single homes
+    is in the register twice, under two numbers: the same home within days, mostly at the same price."""
+    d = deals.drop_duplicates("deal", keep="last").sort_values(["home", "day", "deal"])
+    again = d["home"].notna() & d["home"].eq(d["home"].shift()) & (d["day"] - d["day"].shift() <= TWICE)
+    return d[~again].sort_index()
+
+
+def suspicious(yearly: dict[int, float]) -> list[int]:
+    """Years with less than half the sales of the years beside them. No market does that and comes back: a rule of ours
+    does not fit the file any more (in 2020 to 2022 GURS gave nearly all deals a mark that we had left out)."""
+    out = []
+    for y, n in yearly.items():
+        beside = [yearly[z] for z in (y - 1, y + 1) if z in yearly]
+        if beside and n < sum(beside) / len(beside) / 2:
+            out.append(y)
+    return out
 
 
 def complete(files: dict[int, pd.Timestamp]) -> pd.PeriodIndex:
@@ -321,11 +348,16 @@ def build() -> list[str]:
     if months.empty:
         log.warning("[%s] no month is complete with the files on disk (%s)", NAME, sorted(files))
         return []
-    deals = pd.concat([singles(p) for _, p in files.values()]).drop_duplicates("deal", keep="last")
+    deals = once(pd.concat([singles(p) for _, p in files.values()], ignore_index=True))
     names, since, strange = _places(files)
     if strange:
         log.warning("[%s] in no municipality of today, counted for the country only: %s", NAME, sorted(strange))
     df = monthly(deals, months, names, since)
+    for v in YEARLY:
+        whole = df[df["series_id"] == f"{NAME}:{COUNTRY}:{v}"]
+        odd = suspicious(dict(zip(whole["timestamp"].dt.year, whole["value"], strict=True)))
+        if odd:
+            raise ValueError(f"{v}: far fewer sales in {odd} than in the years beside; look at the codes in the files")
     table = source_dir(NAME) / "monthly.parquet"
     before = pd.read_parquet(table) if table.exists() else df.head(0)
     df = taken_back(df, before, since)

@@ -14,7 +14,7 @@ from soca_fm.ingest.contract import default_options
 from soca_fm.registry import entities, normalise
 
 DEAL = "ID_POSLA,VRSTA_KUPOPRODAJNEGA_POSLA,DATUM_SKLENITVE_POGODBE,POGODBENA_CENA_ODSKODNINA,TRZNOST_POSLA"
-PART = "ID_POSLA,OBCINA,VRSTA_DELA_STAVBE,NOVOGRADNJA,PRODANI_DELEZ_DELA_STAVBE,UPORABNA_POVRSINA,ULICA"
+PART = "ID_POSLA,OBCINA,VRSTA_DELA_STAVBE,NOVOGRADNJA,PRODANI_DELEZ_DELA_STAVBE,UPORABNA_POVRSINA,ULICA,SIFRA_KO,STEVILKA_STAVBE,STEVILKA_DELA_STAVBE"
 
 
 def zipped(deals, parts) -> bytes:
@@ -26,8 +26,8 @@ def zipped(deals, parts) -> bytes:
     return out.getvalue()
 
 
-def flat(i, day="10.03.2024", price=100_000, area=50, place="ŽALEC", kind=1, market=5, new="", share="1/1", part=2):
-    return (i, kind, day, price, market), (i, place, part, new, share, area, "Izmišljena ulica")
+def flat(i, day="10.03.2024", home=None, price=100_000, area=50, place="ŽALEC", kind=1, market=5, new="", share="1/1", part=2):
+    return (i, kind, day, price, market), (i, place, part, new, share, area, "Izmišljena ulica", 9999, 1, home or i)
 
 
 def singles(tmp_path, *rows, beside=()):
@@ -43,7 +43,7 @@ def test_only_whole_single_used_market_sales_count(tmp_path):
         flat(2, kind=2),  # a voluntary auction
         flat(3, kind=3),  # an enforced sale
         flat(4, kind=4),  # within a family
-        flat(5, market=2),  # marked by GURS: unsuitable data
+        flat(5, market=2),  # a market deal "with unsuitable data": nearly all of 2020 to 2022
         flat(6, market=3),  # another kind of deal
         flat(7, new=1),
         flat(8, share="1/2"),
@@ -60,7 +60,30 @@ def test_only_whole_single_used_market_sales_count(tmp_path):
             (15, "ŽALEC", 2, "", "1/1", 60, ""),  # two flats for one price
         ],
     )
-    assert got == {"1": 2000, "2": 2000, "13": 200_000, "14": 2000}
+    assert got == {"1": 2000, "2": 2000, "5": 2000, "13": 200_000, "14": 2000}
+
+
+def test_a_sale_reported_twice_counts_once(tmp_path):
+    path = tmp_path / "f.zip"
+    rows_ = [
+        flat(1, day="10.03.2011", home=1),
+        flat(2, day="14.03.2011", home=1),  # the other party's report
+        flat(3, day="20.04.2011", home=1, price=101_000),  # and a corrected one
+        flat(4, day="10.12.2011", home=1),  # sold again
+        flat(5, day="10.03.2011", home=2),
+    ]
+    path.write_bytes(zipped([d for d, _ in rows_], [p for _, p in rows_]))
+    deals_ = gurs_etn.singles(path)
+    assert set(gurs_etn.once(pd.concat([deals_, deals_], ignore_index=True))["deal"]) == {"1", "4", "5"}
+    nameless = deals_.assign(home=None)  # nothing says that they are the same
+    assert len(gurs_etn.once(nameless)) == 5
+
+
+def test_a_year_that_falls_out_of_line_stops_the_table():
+    sales = {2018: 7652, 2019: 6991, 2020: 947, 2021: 270, 2022: 595, 2023: 3820, 2024: 3919, 2025: 6194}
+    assert gurs_etn.suspicious(sales) == [2020, 2021, 2022]  # as it was on 23 Dec 2026
+    assert gurs_etn.suspicious({2010: 6031, 2011: 5998, 2012: 5688, 2020: 100}) == []  # a fall of a third is a market
+    assert gurs_etn.suspicious({2024: 6000, 2025: 2000}) == [2025] and gurs_etn.suspicious({2025: 0}) == []
 
 
 def test_a_month_is_written_when_the_late_deals_are_in():
@@ -313,3 +336,13 @@ def test_a_year_that_has_ended_must_have_its_file(jgp_answers):
     o.today = dt.date(2027, 2, 1)
     with pytest.raises(jgp.NotPrepared):
         gurs_etn.run("sales", o)
+
+
+def test_no_table_is_written_when_a_year_falls_out_of_line(jgp_answers, monkeypatch):
+    root, _ = jgp_answers
+    gurs_etn.run("sales", options())
+    before = (root / "gurs_etn" / "monthly.parquet").read_bytes()
+    monkeypatch.setattr(gurs_etn, "suspicious", lambda yearly: [2024])
+    with pytest.raises(ValueError, match=r"far fewer sales in \[2024\]"):
+        gurs_etn.run("sales", options())
+    assert (root / "gurs_etn" / "monthly.parquet").read_bytes() == before

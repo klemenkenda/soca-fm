@@ -7,10 +7,16 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-23: A dashboard of what homes are sold for, D-161 (code)
 
 - "What homes are sold for": Slovenia by municipality, flats or houses, by price or by what an amount buys; the years to play, a municipality beside the country, and all of them as a table.
-- A new kind of widget, `property_market`. It needs the data of the entry below: deploy it when `gurs_etn` has values.
-- A price or number that a newer table of `gurs_etn` no longer gives is now taken back from the database too. Before, an old 12-month price would have stayed beside the new ones, and the two could have given away a single sale.
+- A new kind of widget, `property_market`. It needs the data of the entry below.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
+
+## 2026-12-23: The numbers of flats and houses sold were wrong for some years (code)
+
+- `gurs_etn` left out market deals that GURS marks "unsuitable data", which are most of those of 2020 to 2023, and counted sales twice that are in the register twice (2008 to 2013). Both are repaired and compared with GURS's yearly reports (D-159). The numbers now begin in 2010.
+- A price or number that a newer table no longer gives is taken back from the database. Before, an old 12-month price would have stayed beside the new ones, and the two could have given away a single sale.
 - The loader: when the newest value of a series is taken back, the one before it becomes the newest, for every source.
-- To deploy: pull, `jobs restart loader`, then `jobs resume gurs_etn` (paused since the repair below) and let it run. `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
+- The job stops with an error when a year has less than half the sales of the years beside it.
+- To deploy: pull, `jobs restart loader`, then `jobs resume gurs_etn` (paused since the entry below) and let it run; it fetches nothing unless GURS has a newer file. When its table is loaded, `jobs restart registry` and `jobs restart api`. No web build, no migration.
 
 ## 2026-12-23: Names of the municipalities, and three repairs of the property data (code)
 
