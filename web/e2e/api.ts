@@ -324,6 +324,7 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
   return {
     'GET /api/v1/auth/me': { body: me },
     'GET /api/v1/auth/providers': { body: { providers: ['github'] } },
+    'GET /api/v1/demo': { body: { items: [] } },
     'GET /api/v1/quantities': {
       body: {
         items: [
