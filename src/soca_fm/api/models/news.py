@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from typing import Literal
 
 from pydantic import Field
 
@@ -14,6 +15,7 @@ class NewsItem(Model):
     title: str
     text: str = Field(description="One or two sentences; text only.")
     link: str = Field(description="An address within the site.", examples=["/dashboards/rivers"])
+    kind: Literal["dashboard", "source", "fix", "feature"] = Field(description="What the message is about.")
     sent_at: dt.datetime
     unread: bool
 

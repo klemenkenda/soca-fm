@@ -23,6 +23,7 @@ from soca_fm.store.queries import news as queries
 
 Conn = psycopg.Connection[Any]
 LOCAL = ZoneInfo("Europe/Ljubljana")
+KINDS = ("dashboard", "source", "fix", "feature")
 TITLE, TEXT = 90, 300  # letters; the table refuses longer ones too
 LINK = re.compile(r"/(?!/)[A-Za-z0-9/_.~%?&=:,#+-]*")
 # pages that need a role: the first part of the address -> the least role (web/src/pages.tsx, a test compares them)
@@ -45,6 +46,7 @@ class Message:
     title_en: str
     text_en: str
     link: str
+    kind: str
     at: dt.datetime | None = None  # only for what is sent quietly: when it really was
     quiet: bool = False
     role: str = "viewer"
@@ -53,9 +55,9 @@ class Message:
 
 
 def read(path: Path) -> list[Message]:
-    """The messages of a file: a JSON list, each {"sl": {"title", "text"}, "en": {"title", "text"}, "link"} and,
-    where wanted, "at" ("2026-12-22 18:40", local time), "quiet", "role", "source", "class"."""
-    known = {"sl", "en", "link", "at", "quiet", "role", "source", "class"}
+    """The messages of a file: a JSON list, each {"sl": {"title", "text"}, "en": {"title", "text"}, "link",
+    "kind"} and, where wanted, "at" ("2026-12-22 18:40", local time), "quiet", "role", "source", "class"."""
+    known = {"sl", "en", "link", "kind", "at", "quiet", "role", "source", "class"}
     out = []
     items = json.loads(path.read_text(encoding="utf-8-sig"))
     if not isinstance(items, list):
@@ -68,7 +70,7 @@ def read(path: Path) -> list[Message]:
                 raise Refused("quiet is true or false")
             out.append(
                 Message(
-                    m["sl"]["title"], m["sl"]["text"], m["en"]["title"], m["en"]["text"], m["link"],
+                    m["sl"]["title"], m["sl"]["text"], m["en"]["title"], m["en"]["text"], m["link"], m["kind"],
                     at=moment(m["at"]) if m.get("at") else None, quiet=m.get("quiet", False),
                     role=m.get("role", "viewer"), source=m.get("source"), access_class=m.get("class", "public"),
                 )
@@ -87,7 +89,7 @@ def moment(text: str) -> dt.datetime:
 
 def prepare(conn: Conn, m: Message) -> dict[str, Any]:
     """The row to write, or Refused."""
-    row: dict[str, Any] = {"link": m.link, "quiet": m.quiet, "sent_at": m.at or dt.datetime.now(dt.UTC)}
+    row: dict[str, Any] = {"link": m.link, "kind": m.kind, "quiet": m.quiet, "sent_at": m.at or dt.datetime.now(dt.UTC)}
     for name, most in (("title_sl", TITLE), ("text_sl", TEXT), ("title_en", TITLE), ("text_en", TEXT)):
         text = " ".join(str(getattr(m, name)).split())
         if not text:
@@ -101,6 +103,8 @@ def prepare(conn: Conn, m: Message) -> dict[str, Any]:
         raise Refused("a date of its own is only for what is sent quietly")
     if m.at and m.at > dt.datetime.now(dt.UTC):
         raise Refused("the date is in the future")
+    if m.kind not in KINDS:
+        raise Refused(f"kind is one of {', '.join(KINDS)}")
     parts = re.split(r"[?#]", m.link)[0].strip("/").split("/")
     if parts[0] not in PAGES:
         raise Refused(f"there is no page /{parts[0]}")
@@ -108,17 +112,26 @@ def prepare(conn: Conn, m: Message) -> dict[str, Any]:
         raise Refused(f"role is one of {', '.join(ROLES)}, class one of {', '.join(CLASSES)}")
     row["least_role"] = max(m.role, PAGES[parts[0]], key=ROLES.index)
 
+    # a page of a source brings that source with it: who may not see the one is not told of the other
+    source = m.source
+    if parts[:2] == ["catalogue", "sources"] and len(parts) > 2:
+        if source not in (None, parts[2]):
+            raise Refused(f"the link leads to the source {parts[2]!r}, not to {source!r}")
+        source = parts[2]
+    elif m.kind == "source":
+        raise Refused("news of a source lead to its page, /catalogue/sources/<name>")
+
     row |= {"access_class": m.access_class, "source_id": None, "dashboard": None}
-    if m.source:
-        found = conn.execute("SELECT source_id, access_class FROM source WHERE name = %s", [m.source]).fetchone()
+    if source:
+        found = conn.execute("SELECT source_id, access_class FROM source WHERE name = %s", [source]).fetchone()
         if found is None:
-            raise Refused(f"there is no source {m.source!r}")
+            raise Refused(f"there is no source {source!r}")
         row["source_id"] = found[0]
         row["access_class"] = max(m.access_class, found[1], key=CLASSES.index)
     if parts[0] == "dashboards" and len(parts) > 1:
         row["dashboard"] = parts[1]
         closed = _closed_behind(conn, parts[1])
-        if closed and not m.source:
+        if closed and not source:
             raise Refused(f"the dashboard shows what is not public: name the source ({', '.join(closed)})")
     same = conn.execute(
         "SELECT news_id FROM news WHERE withdrawn_at IS NULL AND link = %s AND title_sl = %s",
