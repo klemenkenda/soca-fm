@@ -728,7 +728,34 @@ test('the sources on the line of time and in the table are one choice', async ({
   await expect(count).toHaveText('40');
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'kostanjevica'])
+test('what homes were sold for: a municipality, an amount, a year, and never a price of fewer than five sales', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers(ANALYST)), 'property'));
+  await page.goto('/dashboards/property');
+  const map = page.locator('section[data-type="property_market"]').first();
+  const panel = map.locator('section');
+  await expect(panel).toContainText('€1,600 per m²');
+  await map.locator('path[data-place="Prva"]').click();
+  await expect(panel).toContainText('€2,500 per m²');
+  await expect(panel).toContainText('Flats sold: 50');
+  await expect(panel).toContainText("It is not the value of anybody's home.");
+  await map.getByRole('button', { name: 'What an amount buys' }).click();
+  await expect(panel).toContainText('€150,000 buys about 60 m²');
+  await map.getByRole('slider', { name: 'Year' }).fill('1'); // 2013
+  await expect(panel).toContainText('No price');
+  await expect(panel).toContainText('Flats sold: fewer than 5');
+  await expect(panel).not.toContainText('buys');
+  // the table and the history follow the choice, and flats and houses are chosen for the whole page
+  const table = page.locator('section[data-type="property_market"]').nth(2);
+  await expect(table.getByRole('row', { name: /Prva/ })).toContainText('fewer than 5');
+  await table.getByRole('button', { name: 'Houses' }).click();
+  await expect(panel).toContainText('Houses sold: 0');
+  await map.getByRole('button', { name: 'Play the years' }).click();
+  await expect(panel).toContainText('€200,000');
+  await expect(panel).toContainText('sold in 2015');
+  await expect(map.getByRole('button', { name: 'Play the years' })).toBeVisible();
+});
+
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'kostanjevica', 'property'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);

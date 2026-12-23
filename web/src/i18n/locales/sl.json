@@ -110,6 +110,13 @@
       "table": "Preglednica virov"
     }
   },
+  "market": {
+    "view": {
+      "map": "Za koliko so se prodajali domovi",
+      "years": "Leto za letom",
+      "places": "Vse občine"
+    }
+  },
   "town": {
     "view": {
       "scene": "Mesto na otoku in Krka",
@@ -2091,6 +2098,7 @@
       "lake": "Cerkniško jezero",
       "snow": "Sneg na Kredarici",
       "river_bed": "Mura, ki se poglablja",
+      "property_market": "Cene nepremičnin",
       "river_town": "Kostanjevica na Krki",
       "source_arrivals": "Novi viri podatkov",
       "buoy": "Boja Vida",

@@ -963,6 +963,23 @@ function krka(table: Record<string, Answer>) {
   };
 }
 
+/** Two municipalities, made up, and what was sold in them through four years: one has a year without a price. */
+function property(table: Record<string, Answer>) {
+  const square = (w: number) => ({ type: 'Polygon', coordinates: [[[w, 45.8], [w + 0.6, 45.8], [w + 0.6, 46.3], [w, 46.3], [w, 45.8]]] });
+  const municipalities = [{ entity_id: 11, name: 'Prva', geometry: square(14), residents: 1000 }, { entity_id: 12, name: 'Druga', geometry: square(15), residents: 1000 }];
+  table['GET /api/v1/map/base'] = { body: { country: SI, municipalities, rivers: [], bands: [] } };
+  table['GET /api/v1/property'] = {
+    body: {
+      years: [2012, 2013, 2014, 2015], database: '2026-11-21', fewest: 5, attribution: [CREDIT],
+      country: { flat_price: [1500, 1400, 1450, 1600], house_price: [90000, 95000, 95000, 100000], flat_sales: [5000, 4000, 4500, 6000], house_sales: [900, 800, 900, 950] },
+      places: [
+        { entity_id: 12, name: 'Druga', flat_price: [null, null, null, null], house_price: [60000, null, 65000, 70000], flat_sales: [0, 0, 0, '<5'], house_sales: [9, '<5', 8, 12] },
+        { entity_id: 11, name: 'Prva', flat_price: [2000, null, 2200, 2500], house_price: [null, null, null, 200000], flat_sales: [30, '<5', 40, 50], house_sales: [0, 0, '<5', 6] },
+      ],
+    },
+  };
+}
+
 /** The buoy Vida: its 56 series, and for each a value every half hour, or a day's. */
 function buoy(table: Record<string, Answer>) {
   const parts = [
@@ -1028,6 +1045,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'mura') mura(table);
   if (slug === 'new-sources') arrivals(table);
   if (slug === 'kostanjevica') krka(table);
+  if (slug === 'property') property(table);
   if (slug === 'radioactivity') radiation(table);
   for (const widget of Object.values(file.spec.widgets)) {
     if (widget.code) table[`GET /api/v1/indicators/${widget.code}`] = { body: indicator(widget.code) };

@@ -110,6 +110,13 @@
       "table": "Table of the sources"
     }
   },
+  "market": {
+    "view": {
+      "map": "What homes were sold for",
+      "years": "Year by year",
+      "places": "All municipalities"
+    }
+  },
   "town": {
     "view": {
       "scene": "The town on its island, and the Krka",
@@ -2003,6 +2010,7 @@
       "lake": "Lake Cerknica",
       "snow": "Snow on Kredarica",
       "river_bed": "The Mura's sinking bed",
+      "property_market": "Property prices",
       "river_town": "Kostanjevica na Krki",
       "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",

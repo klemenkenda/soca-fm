@@ -2590,3 +2590,17 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **The forecast is called not tested in a flood**, since the Krka has not been high since it is made.
 
 **Consequences.** If the municipality or the civil protection publishes what happens at which level, their figures replace those of the press.
+
+## D-161: The page of property prices shows medians beside the number of sales, and never works out more (2026-12-23)
+
+**Context.** The user asked for a dashboard of property prices by municipality. A median is easily read as the value of one's home, and few sales as a price.
+
+**Decision.**
+
+- **One endpoint, `/property`,** gives what is stored for December, that is for whole calendar years. It makes no median, count or difference of its own (D-159).
+- **The page says what a price is**: the median of used homes sold on the free market, not the value of anybody's home. The number of sales always stands beside it, and so does the date of GURS's database.
+- **Flats and houses are never put together**: flats per m², houses as a whole, with a switch between them.
+- **Under five sales there is no price**, and the number is "fewer than 5"; such a municipality is hatched, one without a sale is plain.
+- **The classes of the map are the same in every year**, so a colour means the same price when the years are played.
+- **What an amount buys** is the amount divided by the median per m²; for houses it says only whether at least half of those sold cost no more.
+- **2013 and 2015** are marked in the history, as GURS changed how sales are reported.

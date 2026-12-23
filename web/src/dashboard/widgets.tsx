@@ -45,6 +45,7 @@ const Burja = lazy(() => import('./burja/Burja'));
 const Radiation = lazy(() => import('./radiation/Radiation'));
 const Snow = lazy(() => import('./snow/Snow'));
 const RiverBed = lazy(() => import('./bed/Bed'));
+const Market = lazy(() => import('./market/Market'));
 const RiverTown = lazy(() => import('./river/River'));
 const Arrivals = lazy(() => import('./arrivals/Arrivals'));
 
@@ -149,6 +150,16 @@ export function Widget({ widget: w, filters, numbers }: {
         <Frame widget={w} title={t(`bed.view.${view}`)}>
           <Suspense fallback={<Loading />}>
             <RiverBed view={view} />
+          </Suspense>
+        </Frame>
+      );
+    }
+    case 'property_market': {
+      const view = w.view ?? 'map';
+      return (
+        <Frame widget={w} title={t(`market.view.${view}`)}>
+          <Suspense fallback={<Loading />}>
+            <Market view={view} />
           </Suspense>
         </Frame>
       );

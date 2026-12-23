@@ -1,0 +1,61 @@
+{
+  "kind": "Stanovanja ali hiše",
+  "flats": "Stanovanja",
+  "houses": "Hiše",
+  "shows": "Kaj kaže karta",
+  "byPrice": "Cena",
+  "byAmount": "Kaj dobim za znesek",
+  "place": "Občina",
+  "country": "Slovenija",
+  "amount": "Imam",
+  "year": "Leto",
+  "play": "Predvajaj leta",
+  "pause": "Ustavi",
+  "point": "Pokažite na občino ali jo kliknite.",
+  "eur": "{{v}} €",
+  "eurM2": "{{v}} €/m²",
+  "few": "manj kot 5",
+  "map": {
+    "flat": "Karta: mediana cene rabljenih stanovanj na m² po občinah, {{year}}",
+    "house": "Karta: mediana cene rabljene hiše po občinah, {{year}}",
+    "flatAmount": "Karta: koliko m² rabljenega stanovanja dobimo za znesek po občinah, {{year}}",
+    "houseAmount": "Karta: kje znesek doseže mediano cene rabljene hiše, {{year}}"
+  },
+  "scale": {
+    "flat": "€/m²",
+    "house": "tisoč € za hišo"
+  },
+  "scaleArea": "m² za ta znesek",
+  "within": "mediana cene hiše ni višja",
+  "beyond": "mediana cene hiše je višja",
+  "fewSales": "manj kot 5 prodaj",
+  "noSales": "brez prodaj",
+  "noPrice": "Brez cene",
+  "flatMedian": "mediana cene rabljenih stanovanj, prodanih leta {{year}}",
+  "houseMedian": "mediana cene rabljenih hiš z zemljiščem, prodanih leta {{year}}",
+  "flatSales": "Prodanih stanovanj",
+  "houseSales": "Prodanih hiš",
+  "whyFew": "Pri manj kot {{n}} prodajah cene ne pokažemo, da ni mogoče prepoznati nobene prodaje.",
+  "beside": "V vsej Sloveniji: {{v}}.",
+  "buysFlat": "Za {{amount}} dobimo po tej ceni približno {{area}} m².",
+  "buysHouse": "Vsaj polovica prodanih hiš ni stala več kot {{amount}}.",
+  "buysNoHouse": "Več kot polovica prodanih hiš je stala več kot {{amount}}.",
+  "means": {
+    "flat": "Mediana: polovica prodanih stanovanj je bila na m² cenejša, polovica dražja. Prodaje na prostem trgu, uporabna površina. To ni vrednost posameznega doma.",
+    "house": "Mediana: polovica prodanih hiš je bila cenejša, polovica dražja, ne glede na velikost in starost. Prodaje na prostem trgu. To ni vrednost posameznega doma."
+  },
+  "database": "Baza GURS: {{date}}.",
+  "late": "Prodaje se vpisujejo z zamudo, zato se leto pokaže približno štiri mesece po koncu.",
+  "history": {
+    "flat": "Mediana cene rabljenih stanovanj na m² po letu pogodbe",
+    "house": "Mediana cene rabljene hiše z zemljiščem po letu pogodbe"
+  },
+  "soldShort": "prodanih: {{n}}",
+  "gap": "Vrzel pomeni, da je bilo v tistem letu manj kot 5 prodaj.",
+  "changed": "Črtkani črti: v letih 2013 in 2015 je GURS spremenil način poročanja, zato je primerjava čez ti leti manj zanesljiva.",
+  "unit": {
+    "flat": "€/m²",
+    "house": "€ za hišo"
+  },
+  "salesHead": "prodanih"
+}
