@@ -2937,7 +2937,16 @@ With the 25 days of record that a live forecast has it is 18 %. Three weeks of o
 
 So the wells that start from a part of a day, and only those, have it widened (`calibration_part`): by 1.52 for today and by 1.33 for the six days after. The medians and the wells with a whole day are not touched. Each week was tried with the factors of the other two, late wells only:
 
-**To be looked at again in February 2027**, with a longer record, with the trial of D-173: the gain, the band, and 85040.
+| Week left out | factors of the other two | within the band before | after |
+|---|---|---|---|
+| 3 to 9 December | 1.52 / 1.33 | 68 % | 80 % |
+| 10 to 16 December | 1.59 / 1.37 | 70 % | 83 % |
+| 17 to 22 December | 1.46 / 1.30 | 60 % | 74 % |
+| together | | 68 % | 80 % |
+
+One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82 % on each day. The last week, with more movement and fewer cases, stays below 80 %. It is an average over the wells: before the factors a quarter of the late wells held less than 46 %, a quarter more than 87 %.
+
+**To be looked at again in February 2027**, with a longer record, with the trial of D-173: the gain, the factors of the band, which are then set anew, and 85040.
 
 ## D-181: A visitor's browser may keep answers, that of a known person asks each time (2026-12-23)
 
@@ -2953,17 +2962,6 @@ So the wells that start from a part of a day, and only those, have it widened (`
 - **Alerts are asked for each time**, by visitors too. What was never kept (`/auth/me`, `/ready`, dashboards) stays so.
 
 **Consequences.** New values may reach a visitor's reloaded page up to 15 seconds later, as the API cannot take back what a browser holds. A script inside a browser that asks the same address first without and then with a token may get the visitor's answer until it runs out: it holds only what is open to everybody. The limit itself is unchanged.
-
-| Week left out | factors of the other two | within the band before | after |
-|---|---|---|---|
-| 3 to 9 December | 1.52 / 1.33 | 68 % | 80 % |
-| 10 to 16 December | 1.59 / 1.37 | 70 % | 83 % |
-| 17 to 22 December | 1.46 / 1.30 | 60 % | 74 % |
-| together | | 68 % | 80 % |
-
-One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82 % on each day. The last week, with more movement and fewer cases, stays below 80 %. It is an average over the wells: before the factors a quarter of the late wells held less than 46 %, a quarter more than 87 %.
-
-**To be looked at again in February 2027**, with a longer record, with the trial of D-173: the gain, the factors of the band, which are then set anew, and 85040.
 
 ## D-184: Building permits are counted from the ministry's weekly file, and no single act is kept (2026-12-23)
 
