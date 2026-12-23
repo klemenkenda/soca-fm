@@ -5,6 +5,7 @@ gie,,split,,storage and LNG are published apart
 nap,,split,,each file of NAP is a feed
 arso_meteo,,once,,the archive reads an open year once per station: the files end on different days
 nap,fcd,hours,,travel times: the road sections change all the time
+nap,ev,hours,,charging points by status: a status is written only where it is above 0
 nap,road_event,irregular,,counts of events per municipality
 nap,roadworks,irregular,,counts of events per municipality
 arso_potresi,,irregular,,earthquakes

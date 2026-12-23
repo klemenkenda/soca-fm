@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Missing data: no car at a charging point is not a gap, D-204 (code)
+
+- NAP's charging points are counted by status, and a status is written only where it is above 0. Hours without a charging car looked like missing data. The feed is now judged by the hours in which anything of it came.
+- To deploy: pull, `jobs restart api`, then `python -m soca_fm.completeness night --source nap --days 400` once.
+
 ## 2026-12-24: Why data are missing, D-204 (code)
 
 - Each night the gaps of the last 14 days are looked up in the files we received, and the runs of our own download are read from the journal of the jobs. The page Missing data tells the reason of a day on mouse over: in our files but not in the database, our download did not run or failed, or the provider did not give the values. What cannot be proved is "not known".

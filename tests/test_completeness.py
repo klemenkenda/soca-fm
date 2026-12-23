@@ -95,7 +95,7 @@ def test_history_by_month_tells_a_hole_from_a_season():
 def test_feeds_and_what_is_not_judged():
     assert feed_of("nap", "nap:fcd:1:travelTime") == "fcd" and feed_of("gie", "gie:agsi:x") == "agsi"
     assert feed_of("ehyd", "ehyd:213801:q") == ""
-    assert rule_of("nap", "fcd").how == "hours" and rule_of("nap", "ev").how == "time"
+    assert rule_of("nap", "fcd").how == rule_of("nap", "ev").how == "hours" and rule_of("nap", "wind").how == "time"
     assert rule_of("seismic", "").how == "irregular"
     names = set(count.cadence())
     assert {"nap", "eea_aq", "arso_live"} <= names  # the jobs are found by their commands
