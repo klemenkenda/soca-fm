@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Energy-Charts' day-ahead prices come for tomorrow (code)
+
+- The prices of Slovenia, Austria, Hungary and northern Italy are asked to the end of tomorrow; load, generation and flows still end with yesterday. The same one try a day and not a request more.
+- The job runs at 15:00, as the prices are settled about noon; until now it kept the hour of its first run. After no answer it is left alone for 24 hours, not 20, or each bad day would move the try four hours towards the morning. A connector can state such an hour (`Product.at`).
+- The pages on sun and price and on the network charge take their last day from the load, so they show the same days as before.
+- To deploy, after the try of 23 December at about 18:00 has ended: pull, then the supervisor has to take in the new hour of the job. No migration. Look at the first run: how the API answers to an end ahead of what it has is not known.
+
 ## 2026-12-23: Road weather of DRSI stored an hour late, D-201 (code)
 
 - The NAP feed `weather_drsi2` (146 stations) writes local time and marks it as UTC, so its values were stored one hour late since 18 December. The reader now takes them as local time, and sees by itself when the provider repairs the mark.
