@@ -35,6 +35,8 @@
   "houseMedian": "mediana cene rabljenih hiš z zemljiščem, prodanih leta {{year}}",
   "flatSales": "Prodanih stanovanj",
   "houseSales": "Prodanih hiš",
+  "rough": "Malo prodaj, cena je groba.",
+  "roughSign": "≈ malo prodaj (5 do 9), cena je groba.",
   "whyFew": "Pri manj kot {{n}} prodajah cene ne pokažemo, da ni mogoče prepoznati nobene prodaje.",
   "beside": "V vsej Sloveniji: {{v}}.",
   "buysFlat": "Za {{amount}} dobimo po tej ceni približno {{area}} m².",

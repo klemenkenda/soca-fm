@@ -33,6 +33,10 @@ export const classOf = (v: number, edges: readonly number[]) => edges.filter((e)
 /** m² of a used flat for this amount at the median price. */
 export const areaFor = (amount: number, price: number) => amount / price;
 
+/** A price from 5 to 9 sales: the next sale may move it much, so it is called rough wherever it stands. */
+export const ROUGH = 10;
+export const isRough = (s: Sold | undefined) => typeof s === 'number' && s > 0 && s < ROUGH;
+
 /** GURS changed how sales are reported in the second half of 2013 and the first half of 2015. */
 export const CHANGED = [2013, 2015] as const;
 

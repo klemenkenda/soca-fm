@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useMapBase } from '../../api/queries';
 import { HEIGHT, pathOf, WIDTH } from '../../components/overview/geo';
 import board from '../dashboard.module.css';
-import { AREAS, areaFor, choose, classOf, EDGES, indexOf, pricesOf, salesOf, useChoice, type Kind, type Property } from './data';
+import { AREAS, areaFor, choose, classOf, EDGES, indexOf, isRough, pricesOf, salesOf, useChoice, type Kind, type Property } from './data';
 import css from './market.module.css';
 import { useWords } from './words';
 
@@ -124,6 +124,7 @@ export function MapView({ property }: { property: Property }) {
             {pointed ? (
               <>
                 <strong>{pointed.name}</strong> {price(pricesOf(pointed, kind)[index], kind)} · {t(`market.${kind}Sales`)}: {sold(salesOf(pointed, kind)[index])}
+                {pricesOf(pointed, kind)[index] != null && isRough(salesOf(pointed, kind)[index]) && ` · ${t('market.rough')}`}
               </>
             ) : (
               t('market.point')
@@ -173,6 +174,7 @@ export function MapView({ property }: { property: Property }) {
           <p className={css.count}>
             {t(`market.${kind}Sales`)}: <strong>{sold(count ?? undefined)}</strong>
           </p>
+          {value != null && isRough(count ?? undefined) && <p className={css.rough}>{t('market.rough')}</p>}
           {value == null && count === '<5' && <p>{t('market.whyFew', { n: property.fewest })}</p>}
           {here && value != null && whole != null && <p>{t('market.beside', { v: price(whole, kind) })}</p>}
           {amount !== null && value != null && (

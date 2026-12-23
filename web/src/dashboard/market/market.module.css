@@ -27,6 +27,7 @@
 .panel p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.45; }
 .panel .big { margin-top: 4px; font-size: 27px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .panel .count { font-size: 15px; }
+.panel .rough { font-weight: 600; }
 .panel .buys { padding-top: 8px; font-size: 15px; font-weight: 600; border-top: 1px solid var(--line); }
 .means, .panel .means { margin: 10px 0 0; max-width: 90ch; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 .names { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; font-size: 13.5px; }
@@ -39,7 +40,7 @@
 .line circle { fill: var(--dim); stroke: var(--panel-solid); stroke-width: 1.5; }
 .line[data-own] polyline { stroke: var(--accent); stroke-width: 2.5; }
 .line[data-own] circle { fill: var(--accent); }
-.table { max-height: 380px; overflow-y: auto; }
+.table { max-height: 350px; overflow-y: auto; }
 .table table { width: 100%; font-size: 13.5px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .table thead th { position: sticky; top: 0; background: var(--panel-solid); }
 .table th, .table td { padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--line); }

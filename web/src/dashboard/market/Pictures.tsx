@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { Plot, Table } from '../buoy/parts';
 import lake from '../lake/lake.module.css';
-import { CHANGED, choose, indexOf, pricesOf, salesOf, useChoice, type Property } from './data';
+import { CHANGED, choose, indexOf, isRough, pricesOf, salesOf, useChoice, type Property, type Sold } from './data';
 import { KindSwitch } from './MapView';
 import css from './market.module.css';
 import { useWords } from './words';
@@ -28,13 +28,15 @@ export function linesOf(values: readonly (number | null)[]): [number, number][][
   return out;
 }
 
+/** A price in a list: with a sign before it where few sales stand behind it. */
+export const about = (v: number | null | undefined, s: Sold | undefined, write: (v: number) => string) => (v == null ? '–' : `${isRough(s) ? '≈ ' : ''}${write(v)}`);
+
 export function History({ property }: { property: Property }) {
   const { t, num, price, sold } = useWords();
   const { kind, place } = useChoice();
   const { years, country } = property;
   const here = property.places.find((p) => p.entity_id === place);
   if (!country) return null;
-  const number = (v: number | null | undefined) => (v == null ? '–' : num(v));
   const rows = [{ name: t('market.country'), of: country, own: !here }, ...(here ? [{ name: here.name, of: here, own: true }] : [])];
   const top = topOf(rows.flatMap((r) => pricesOf(r.of, kind).filter((v) => v !== null)));
   const y = (v: number) => UP + (1 - v / top) * (HIGH - UP - DOWN);
@@ -57,7 +59,7 @@ export function History({ property }: { property: Property }) {
           <p className={lake.read}>
             {k === null
               ? t(`market.history.${kind}`)
-              : `${years[k]}: ${rows.map((r) => `${r.name} ${price(pricesOf(r.of, kind)[k], kind)} (${t('market.soldShort', { n: sold(salesOf(r.of, kind)[k]) })})`).join(', ')}`}
+              : `${years[k]}: ${rows.map((r) => `${r.name} ${about(pricesOf(r.of, kind)[k], salesOf(r.of, kind)[k], (v) => price(v, kind))} (${t('market.soldShort', { n: sold(salesOf(r.of, kind)[k]) })})`).join(', ')}`}
           </p>
         )}
       >
@@ -91,11 +93,11 @@ export function History({ property }: { property: Property }) {
         }}
       </Plot>
       <p className={css.means}>
-        {t('market.gap')} {CHANGED.some((c) => years.includes(c)) && t('market.changed')}
+        {t('market.gap')} {t('market.roughSign')} {CHANGED.some((c) => years.includes(c)) && t('market.changed')}
       </p>
       <Table
         head={[t('market.year'), ...rows.flatMap((r) => [`${r.name}, ${t(`market.unit.${kind}`)}`, `${r.name}, ${t('market.salesHead')}`])]}
-        rows={years.map((v, i) => [v, ...rows.flatMap((r) => [number(pricesOf(r.of, kind)[i]), sold(salesOf(r.of, kind)[i])])]).reverse()}
+        rows={years.map((v, i) => [v, ...rows.flatMap((r) => [about(pricesOf(r.of, kind)[i], salesOf(r.of, kind)[i], num), sold(salesOf(r.of, kind)[i])])]).reverse()}
       />
     </>
   ); // prettier-ignore
@@ -137,13 +139,14 @@ export function Places({ property }: { property: Property }) {
             {rows.map((r) => (
               <tr key={r.id} aria-current={r.id === place || undefined}>
                 <th scope="row"><button type="button" onClick={() => choose({ place: r.id === place ? null : r.id })}>{r.name}</button></th>
-                <td>{r.price === null ? '–' : num(r.price)}</td>
+                <td>{about(r.price, r.sales, num)}</td>
                 <td>{sold(r.sales)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p className={css.means}>{t('market.roughSign')}</p>
     </>
   );
 }

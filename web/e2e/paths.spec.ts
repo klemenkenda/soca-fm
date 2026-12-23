@@ -752,6 +752,9 @@ test('what homes were sold for: a municipality, an amount, a year, and never a p
   await map.getByRole('button', { name: 'Play the years' }).click();
   await expect(panel).toContainText('€200,000');
   await expect(panel).toContainText('sold in 2015');
+  await expect(panel).toContainText('Few sales, the price is rough.'); // six
+  await expect(table.getByRole('row', { name: /Prva/ })).toContainText('≈ 200,000');
+  await expect(table.getByRole('row', { name: /Druga/ })).not.toContainText('≈');
   await expect(map.getByRole('button', { name: 'Play the years' })).toBeVisible();
 });
 

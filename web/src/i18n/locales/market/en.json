@@ -35,6 +35,8 @@
   "houseMedian": "median price of used houses sold in {{year}}, with their land",
   "flatSales": "Flats sold",
   "houseSales": "Houses sold",
+  "rough": "Few sales, the price is rough.",
+  "roughSign": "≈ few sales (5 to 9), the price is rough.",
   "whyFew": "With fewer than {{n}} sales no price is given, so that nobody's sale can be recognised.",
   "beside": "In all of Slovenia: {{v}}.",
   "buysFlat": "{{amount}} buys about {{area}} m² at this price.",

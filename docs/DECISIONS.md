@@ -2600,7 +2600,7 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **One endpoint, `/property`,** gives what is stored for December, that is for whole calendar years. It makes no median, count or difference of its own (D-159).
 - **The page says what a price is**: the median of used homes sold on the free market, not the value of anybody's home. The number of sales always stands beside it, and so does the date of GURS's database.
 - **Flats and houses are never put together**: flats per m², houses as a whole, with a switch between them.
-- **Under five sales there is no price**, and the number is "fewer than 5"; such a municipality is hatched, one without a sale is plain.
+- **Under five sales there is no price**, and the number is "fewer than 5"; such a municipality is hatched, one without a sale is plain. From 5 to 9 sales the price is called rough, on the map and in the table: the median of so few moves much with one sale, and of an odd number it is the rounded price of one of them. GURS itself publishes every single sale.
 - **The classes of the map are the same in every year**, so a colour means the same price when the years are played.
 - **What an amount buys** is the amount divided by the median per m²; for houses it says only whether at least half of those sold cost no more.
 - **2013 and 2015** are marked in the history, as GURS changed how sales are reported.
