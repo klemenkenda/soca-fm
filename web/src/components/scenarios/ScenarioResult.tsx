@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 
 import { useMapBase } from '../../api/queries';
 import {
+  isExposure,
   useScenarioResults,
   useScenarioShapes,
   useScenarioTypes,
@@ -31,6 +32,7 @@ type Summary = NonNullable<ScenarioRun['summary']>;
 export function Limits({ summary }: { summary: Summary }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const speeds = Object.entries((summary.inputs.speeds_kmh ?? {}) as Record<string, number>);
   return (
     <section className={css.limits} aria-label={t('scenario.limits')}>
       <h3>{t('scenario.limits')}</h3>
@@ -48,6 +50,13 @@ export function Limits({ summary }: { summary: Summary }) {
             })}
           </li>
         ))}
+        {speeds.length > 0 && (
+          <li>
+            {t('scenario.speeds', {
+              list: speeds.map(([road, v]) => `${t(`scenario.road.${road}`, { defaultValue: road })} ${v}`).join(', '),
+            })}
+          </li>
+        )}
       </ul>
     </section>
   );
@@ -174,7 +183,8 @@ function Details({ results }: { results: ScenarioResults }) {
     }
     return [drawn, seen] as const;
   }, [shapes.data, assets, t]);
-  const footprint = run.summary?.assumptions.footprint;
+  const spec = run.summary?.assumptions;
+  const footprint = spec && isExposure(spec) ? spec.footprint : null;
   const zone = footprint?.kind === 'zone' ? footprint.scenario : null;
   const file = `/api/v1/scenario-runs/${run.scenario_run_id}/results?lang=${lang === 'sl' ? 'sl' : 'en'}&format=`;
 
@@ -350,7 +360,7 @@ export function ScenarioResult({ run }: { run: number }) {
                 <Limits summary={data.run.summary} />
               </div>
             </section>
-            <Details results={data} />
+            {isExposure(data.run.summary.assumptions) && <Details results={data} />}
           </>
         ) : null
       }

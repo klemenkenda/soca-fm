@@ -77,6 +77,7 @@ To be filled when the block is started, not before:
 - The loader and the pollers through a restart of Docker Desktop and through a Windows update with a reboot.
 - A week of `jobs status` with no `late` service and no unexplained alert.
 - The cost of sources that write a whole year again at every run (`sos112/archive_<year>`, 267,000 rows an hour) into compressed chunks: time per load, how much of the chunks stays uncompressed between two runs of the compression policy, and whether such a table should be loaded only when its content for old days has changed. On 2026-12-20 one such file stopped the loader's queue for 14 minutes (D-031).
+- **What the read-only role of the database may read.** It reads every table that is not in `PRIVATE` (`store/grants.py`). `road_access` (residents behind a single road) and `scenario_result` (saved closures) say much the same as `road_break`, which is private (D-196). Decide for them and look through the rest. Who uses the role: in the repository only the setup and the tests of CI; it is meant for Grafana and analysts, and Grafana is not set up. Whether anybody has its password is to be asked.
 
 ## Acceptance checks
 

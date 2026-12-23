@@ -185,6 +185,16 @@ SYSTEM = [
         group="system",
         feeds={"heartbeat": 10},
     ),
+    # the state roads on which one break does the most (D-196): computes only when a register or the winter closures changed
+    Service(
+        "road_breaks",
+        "soca_fm.scenarios breaks",
+        1440,
+        title="Roads: what a single break does",
+        group="system",
+        timeout=60,
+        late=4320,
+    ),
     Service(
         "lake",
         "soca_fm.store.lake build --if-needed",

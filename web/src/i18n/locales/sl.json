@@ -1892,6 +1892,98 @@
     "invalidHere": "Zadnja vrednost je označena kot neuporabna: senzor je v okvari ali v teh razmerah ne more meriti. Ni prikazana ne tu ne na grafu; datoteke jo ohranijo, kot je prišla od vira.",
     "here": "Zadnja vrednost je zunaj območja, ki je za to količino mogoče. Ni prikazana ne tu ne na grafu; datoteke jo ohranijo, kot je prišla od vira."
   },
+  "roadBreaks": {
+    "title": "Katere ceste so najpomembnejše",
+    "short": "Kje bi prekinitev ceste prizadela največ prebivalcev",
+    "lead": "Kaj se zgodi, če se državna cesta prekine na enem samem mestu? Za vsako cesto je prikazano mesto, kjer bi prekinitev prizadela največ prebivalcev. To je izračun, ne opozorilo.",
+    "notThere": "Tega seznama ni ali pa ga ne morete videti.",
+    "pick": {
+      "reading": "Letni čas",
+      "facility": "Pot do",
+      "list": "Učinek prekinitve"
+    },
+    "reading": {
+      "summer": "Poleti",
+      "winter": "Pozimi"
+    },
+    "in": {
+      "summer": "poleti",
+      "winter": "pozimi"
+    },
+    "facility": {
+      "hospital": "Pot do bolnišnice",
+      "fire_station": "Pot do gasilskega doma"
+    },
+    "list": {
+      "none": "Brez poti",
+      "longer": "Daljša pot"
+    },
+    "head": {
+      "none": "Prebivalci brez poti po javnih cestah v Sloveniji",
+      "longer": "Prebivalci z vsaj {{min}} minut daljšo potjo"
+    },
+    "to": {
+      "hospital": "Do najbližje splošne bolnišnice, zaokroženo na 10",
+      "fire_station": "Do najbližjega gasilskega doma, zaokroženo na 10"
+    },
+    "empty": "Nobena prekinitev nima takega učinka.",
+    "all": "Pokaži vseh {{n}}",
+    "shaky": "negotovo",
+    "other": {
+      "same": "{{when}} enako",
+      "none": "{{when}} {{n}} brez poti",
+      "longer": "{{when}} {{n}} z daljšo potjo",
+      "few": "{{when}} manj kot 10",
+      "nobody": "{{when}} nihče",
+      "closed": "{{when}} že zaprta"
+    },
+    "maybe": {
+      "abroad": "morda pot čez sosednjo državo",
+      "forest_road": "morda gozdne ceste"
+    },
+    "perhaps": {
+      "abroad": "Morda čez sosednjo državo.",
+      "forest_road": "Morda po gozdnih cestah."
+    },
+    "oneBreak": "Ena prekinitev, od križišča do križišča ({{km}} km)",
+    "without": "prebivalcev brez poti po javnih cestah v Sloveniji",
+    "further": "prebivalcev z vsaj {{min}} minut daljšo potjo.",
+    "half": "Za polovico od njih je daljša za {{minutes}} minut ali več.",
+    "few": "Prizadetih je manj kot 10 prebivalcev.",
+    "nobody": "Ta prekinitev takrat ne prizadene nikogar.",
+    "underTen": "manj kot 10",
+    "closedAlready": "Ta cesta je takrat že zaprta.",
+    "why": "Razlika pozimi",
+    "because": "Zaradi zimske zapore: {{roads}}",
+    "noneAlone": "Nobena zimska zapora je ne pojasni sama.",
+    "lessInWinter": "Pozimi je prizadetih manj prebivalcev, ker je pot nekaterih zaradi zimskih zapor daljša že brez te prekinitve.",
+    "firm": "Kako trdno je število",
+    "atLeast": "vsaj {{min}} min: {{n}}",
+    "shakyWhy": "Že 10 % višje hitrosti bi število zmanjšale za več kot polovico.",
+    "settlements": "Kraji",
+    "way": "Druga pot",
+    "apart": "Objekti brez povezave",
+    "map": "Zemljevid najpomembnejših cest",
+    "mark": "{{rank}}, {{name}}: {{n}} prebivalcev",
+    "nearer": "Približaj mesto {{rank}}",
+    "whole": "Vsa Slovenija",
+    "limits": "Česa seznam ne pove",
+    "limit": {
+      "likely": "Kako verjetna je prekinitev.",
+      "minutes": "Minute so približne in temeljijo na predpostavljenih hitrostih.",
+      "register": "Cest, ki jih v katastru ni, izračun ne pozna.",
+      "winter": "Pozimi štejejo za zaprte vse ceste z oznako zimske zapore, tudi tiste, ki so včasih prevozne z verigami.",
+      "noWinter": "V podatkih zdaj ni zimskih zapor, zato zimskega izračuna ni.",
+      "before": "Že brez prekinitve izračun ne najde poti za toliko prebivalcev: {{n}}.",
+      "leftOut": "Izpuščena mesta na cestah z ločenima smerema, kjer druga smer ni bila najdena: {{n}}."
+    },
+    "winterRoads": "Ceste, zaprte pozimi",
+    "chains": "Od teh včasih prevozne z verigami",
+    "unmatched": "Zimske zapore, ki jim nismo našli ceste",
+    "computed": "Izračunano",
+    "computedAt": "{{time}}, za {{n}} mest, vsako posebej",
+    "speeds": "Predpostavljene hitrosti, km/h"
+  },
   "scenario": {
     "title": "Scenariji »kaj če«",
     "lead": "Izberite poplavno območje ali narišite obris in poglejte, kdo in kaj leži v njem: prebivalci, stavbe, objekti in ceste. To je izračun ob navedenih predpostavkah, ne napoved.",
@@ -1936,6 +2028,24 @@
     "notStarted": "Izračuna ni bilo mogoče začeti.",
     "waitShort": "Običajno traja nekaj sekund. Rezultat se tu prikaže sam.",
     "waitLong": "Za vso državo traja približno dve minuti. Rezultat se tu prikaže sam; stran lahko zapustite.",
+    "waitRoads": "Traja nekaj sekund ali do dve minuti, če je treba najprej prebrati cestno omrežje. Rezultat se tu prikaže sam; stran lahko zapustite.",
+    "closed": "Zaprte ceste",
+    "speeds": "Predpostavljene hitrosti v km/h: {{list}}.",
+    "road": {
+      "motorway": "avtocesta",
+      "expressway": "hitra cesta",
+      "main road I": "glavna cesta I",
+      "main road II": "glavna cesta II",
+      "regional road I": "regionalna cesta I",
+      "regional road II": "regionalna cesta II",
+      "regional road III": "regionalna cesta III",
+      "tourist road": "turistična cesta",
+      "local road": "lokalna cesta",
+      "public path": "javna pot",
+      "main urban road": "glavna mestna cesta",
+      "urban collector road": "zbirna mestna cesta",
+      "urban road": "mestna cesta"
+    },
     "failed": "Zadnji izračun ni uspel. {{reason}}",
     "result": "Rezultat",
     "computed": "Izračunano {{time}}, za stanje {{base}}.",
@@ -1943,6 +2053,8 @@
     "experimental": "Poskusno: ta vrsta scenarija še ni bila preverjena na preteklem dogodku.",
     "excluded": {
       "asset_without_position": "Izpuščeno, brez znane lege: {{n}} ({{type}}).",
+      "facility_without_road": "Izpuščeno, predaleč od javne ceste: {{n}} ({{type}}).",
+      "hospital_not_in_register": "Splošne bolnišnice, ki jih v registru ni: {{n}}.",
       "building_without_municipality": "Izpuščeno, stavbe brez občine: {{n}}."
     },
     "map": "Zemljevid rezultata",

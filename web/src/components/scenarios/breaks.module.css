@@ -1,0 +1,54 @@
+/* The most important roads: a map and a list of the same places, and what a break of the chosen one does. */
+.picks { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0 0 18px; }
+.picks > div { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--chip); border-radius: 9px; }
+.picks button { min-height: 36px; padding: 0 14px; font: inherit; font-size: 14px; font-weight: 500; color: var(--fg); background: none; border: 0; border-radius: 7px; cursor: pointer; }
+.picks button[aria-pressed='true'] { color: var(--on-accent); background: var(--accent); }
+.picks button:disabled { color: var(--dim); cursor: default; }
+
+.two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(330px, 1fr); gap: 18px; align-items: start; }
+.two > * { min-width: 0; }
+.two section { margin: 0; }
+.two .mapCard + section { margin-top: 18px; }
+.two h2 { margin: 0 0 4px; font-size: 17px; font-weight: 650; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
+
+.mapCard { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); }
+.map { height: 440px; background: var(--panel-2); isolation: isolate; }
+@media (max-width: 900px) { .map { height: 320px; } }
+.nearer {
+  position: absolute; z-index: 1; top: 10px; right: 10px; min-height: 36px; padding: 0 14px; font: inherit; font-size: 13.5px; font-weight: 500; color: var(--fg);
+  background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: 7px; cursor: pointer; box-shadow: var(--shadow-pop);
+}
+.nearer:hover { background: var(--chip); }
+.markBox { background: none; border: 0; }
+.mark {
+  display: grid; place-items: center; width: 100%; height: 100%; padding: 0; font: 650 12px var(--sans); color: var(--on-accent); background: var(--seq-5);
+  border: 2px solid var(--panel-solid); border-radius: 50%; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); cursor: pointer; pointer-events: auto;
+}
+.mark[aria-pressed='true'] { color: var(--panel-solid); background: var(--fg); }
+.mark:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.list { margin: 12px 0 0; padding: 0; list-style: none; }
+.list li { border-top: 1px solid var(--line); }
+.list button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; padding: 9px 8px; font: inherit; color: var(--fg); text-align: left; background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.list button:hover { background: var(--panel-2); }
+.list button[aria-pressed='true'] { background: var(--accent-wash); }
+.list b { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.rank { font-weight: 650; color: var(--muted); font-variant-numeric: tabular-nums; }
+.number { font-weight: 650; font-variant-numeric: tabular-nums; }
+.bar { grid-column: 2 / 4; height: 6px; background: var(--chip); border-radius: 3px; }
+.bar i { display: block; height: 100%; background: var(--seq-5); border-radius: 3px; }
+.list small { grid-column: 2 / 4; font-size: 12.5px; color: var(--muted); }
+.shaky { display: inline-block; margin-left: 8px; padding: 1px 8px; font-size: 12px; font-weight: 600; color: var(--amber); background: var(--warn-wash); border-radius: 9px; }
+
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 12px; margin: 14px 0 18px; }
+.pair > div { padding: 14px 16px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.pair > div[data-on] { border-color: var(--accent); }
+.pair h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.pair p { margin: 0; font-size: 14px; }
+.pair p + p { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.pair strong { display: block; font-size: 26px; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.firm { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; }
+.limits { margin-top: 18px; }
+.about { margin-top: 18px; }
+@media (max-width: 600px) { .about dl, .two dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } .about dd, .two dd { margin-bottom: 10px; } }

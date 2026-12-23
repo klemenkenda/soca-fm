@@ -6,7 +6,14 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { ApiError } from '../api/client';
 import { useEntity, useEntitySearch, useMapBase } from '../api/queries';
-import { useRunScenario, useSaveScenario, useScenario, type Scenario, type ScenarioSpec } from '../api/scenarios';
+import {
+  isExposure,
+  useRunScenario,
+  useSaveScenario,
+  useScenario,
+  type ExposureSpec,
+  type Scenario,
+} from '../api/scenarios';
 import account from '../components/account/account.module.css';
 import { Note } from '../components/account/parts';
 import { TypeWord } from '../components/map/PlantSign';
@@ -18,7 +25,7 @@ import css from './page.module.css';
 
 const ScenarioMap = lazy(() => import('../components/scenarios/ScenarioMap'));
 
-type Footprint = ScenarioSpec['footprint'];
+type Footprint = ExposureSpec['footprint'];
 type Polygon = Extract<Footprint, { kind: 'polygon' }>['polygon'];
 type Kind = Footprint['kind'];
 const KINDS: Kind[] = ['zone', 'polygon', 'buffer'];
@@ -82,7 +89,8 @@ function Form({ from }: { from?: Scenario }) {
   const base = useMapBase();
   const save = useSaveScenario();
   const run = useRunScenario();
-  const f = from?.spec.footprint;
+  const spec = from && isExposure(from.spec) ? from.spec : undefined;
+  const f = spec?.footprint;
   const [title, setTitle] = useState(from ? t('scenario.copyOf', { title: from.title }).slice(0, 200) : '');
   const [description, setDescription] = useState(from?.description ?? '');
   const [kind, setKind] = useState<Kind>(f?.kind ?? 'zone');
@@ -94,7 +102,7 @@ function Form({ from }: { from?: Scenario }) {
   );
   const [centre, setCentre] = useState<number | null>(f?.kind === 'buffer' ? f.entity_id : null);
   const [metres, setMetres] = useState(f?.kind === 'buffer' ? String(f.metres) : '1000');
-  const [area, setArea] = useState<number[]>(from?.spec.area ?? []);
+  const [area, setArea] = useState<number[]>(spec?.area ?? []);
 
   const change = (next: Point[]) => {
     setCopied(null);
@@ -125,7 +133,7 @@ function Form({ from }: { from?: Scenario }) {
         type: 'exposure',
         title: title.trim(),
         description: description.trim() || null,
-        spec: { footprint, area: area.length ? area : null, asset_types: from?.spec.asset_types ?? null },
+        spec: { footprint, area: area.length ? area : null, asset_types: spec?.asset_types ?? null },
       },
       {
         // it is saved even when the run does not start: its page then offers to run it
