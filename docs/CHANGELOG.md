@@ -9,6 +9,11 @@ Times are local (CET) unless marked UTC.
 - The menu of the person with the news was partly under the maps and boxes of a page. While it is open, the navigation now lies above them. A test asks for the topmost thing all over the list on twelve pages, wide, with the menu folded and on a phone.
 - To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
 
+## 2026-12-23: The electricity load of Austria, Hungary, Croatia and northern Italy, D-193 (code)
+
+- The daily job `entsoe` also asks for the load of the four neighbouring zones, from 2022: 20 requests at its first run (some 5 minutes more), then 4 a day. Restricted, like all of ENTSO-E.
+- To deploy: pull; nothing to start, the next daily run does it. After that run and the loader's: `jobs restart registry`, then `jobs restart api`. No migration.
+
 ## 2026-12-23: News at the icon of the person (code, D-190)
 
 - The number of unread news stands at the person's icon, also with the menu folded; a click opens the menu with the newest three on top and the older ones below. On a phone the icon is in the bar and opens the list over the whole width.
