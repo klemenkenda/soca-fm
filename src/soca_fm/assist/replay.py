@@ -53,6 +53,11 @@ def _known(conn: Conn, origins: Sequence[str], not_by: Sequence[str] = ()) -> It
 
 def text_of(conn: Conn, row: dict[str, Any], names: Sequence[str]) -> str:
     """The text that would have left at the beginning of the case. Raises ``bundle.NotToBeSent``."""
+    return _text_and_cases(conn, row, names)[0]
+
+
+def _text_and_cases(conn: Conn, row: dict[str, Any], names: Sequence[str]) -> tuple[str, list[int]]:
+    """The text, and the ids of the past cases in it."""
     at = row["opened_at"]
     facts = {"machine": bundle.MACHINES.get(row["machine"], "main"), "kind": row["kind"], "means": bundle.KINDS.get(row["kind"], RUN),
              "level": row["level"], "job": row["job"], "source": row["source"], "open_min": 0,
@@ -62,7 +67,29 @@ def text_of(conn: Conn, row: dict[str, Any], names: Sequence[str]) -> str:
     for c in before:  # the text of an error may be from the end of that case: known at ``at`` only if it was over
         if c.get("lasted_min") is None and "really" not in c:
             c.pop("error", None)
-    return bundle.compose([facts], before, {"past": [row["before"]]} if row["before"] else None, at.timestamp())[1]
+    text = bundle.compose([facts], before, {"past": [row["before"]]} if row["before"] else None, at.timestamp())[1]
+    return text, [c["id"] for c in before]
+
+
+def _answer(
+    row: dict[str, Any], given: list[int], name: str, got: model.Reply | model.Failed, usd: float
+) -> dict[str, Any]:
+    """An answer beside what happened, for a person to read. Why the problem ended nobody wrote down."""
+    lasted = None if row["closed_at"] is None else round((row["closed_at"] - row["opened_at"]).total_seconds() / 60)
+    out: dict[str, Any] = {
+        "case": row["case_id"], "model": name, "problem": row["title"], "began": f"{row['opened_at']:%Y-%m-%dT%H:%MZ}",
+        "error": row["error_first"], "over_within_6h": row["over"], "lasted_min": lasted,
+        "simple_rule_said_over": cases.simple_rule(row["before"]), "usd": usd,
+    }  # fmt: skip
+    if isinstance(got, model.Failed):
+        return {**out, "failed": got.code}
+    said = got.answer.model_dump()
+    return {
+        **out,
+        "answer": {k: model.plain(v) if k.endswith(("_en", "_sl")) else v for k, v in said.items()},
+        "cases_given": given,
+        "cases_made_up": [i for i in said["cases"] if i not in given],
+    }
 
 
 # ------------------------------------------------------------------ without a model
@@ -173,36 +200,40 @@ def compare(
     transport: Transport = None,
     say: Callable[[str], None] = print,
     dry: bool = False,
+    keep: Callable[[dict[str, Any]], None] = lambda answer: None,
 ) -> dict[str, Any]:
     """Each model about the same cases, case by case, so that a stop leaves all models with the same ones. Only cases
     that none of them was asked about before.
 
     It stops before a request that could pass ``most_usd`` or the limit of the day or month; that limit counts whole
     here and not by the share of the replay, since a person starts this. A model that is refused is left out from then
-    on. ``dry``: the cases, the text and the highest cost, no request."""
+    on. ``answers`` has every answer beside what happened, for a person to read: whether the cause and the next step are
+    good no count can tell. ``keep`` gets each one as soon as it is there, before anything is said: it is paid for, and what
+    listens to ``say`` may be gone. ``dry``: the cases, the text and the highest cost, no request."""
     # a person starts this: it needs the key and good names of models, not the switch of the service
     limits, names = dataclasses.replace(setup(), on=True, model=models[0]), ask.account_names(conn)
     why_not = next((w for m in models if (w := dataclasses.replace(limits, model=m).why_not)), None)
     chosen = []
     for row in pick(_known(conn, ["scheduler"], models), n_cases):
         try:
-            chosen.append((row, text_of(conn, row, names)))
+            chosen.append((row, *_text_and_cases(conn, row, names)))
         except bundle.NotToBeSent:
             say(f"case {row['case_id']}: its text holds what must not leave; left out")
-    highest = [model.highest_cost(bundle.RULES + text) for _, text in chosen]
+    highest = [model.highest_cost(bundle.RULES + text) for _, text, _ in chosen]
     say(
         f"{len(chosen)} cases, {len(models)} models: at most {sum(highest) * len(models):.2f} USD; it stops before {most_usd:.2f} USD"
     )
     out: dict[str, Any] = {
         "cases": len(chosen),
-        "over_within_6h": sum(row["over"] for row, _ in chosen),
+        "over_within_6h": sum(row["over"] for row, *_ in chosen),
         "simple_rule_right": 0,
         "highest_usd": round(sum(highest) * len(models), 4),
         "spent_usd": 0.0,
         "stopped": None,
         "first_request": chosen[0][1] if chosen else None,
         "models": {m: {"asked": 0, "right": 0, "right_of_over": 0, "right_of_not_over": 0, "unknown": 0, "failed": {},
-                       "tokens_in": 0, "tokens_out": 0, "usd": 0.0} for m in models},
+                       "made_up_cases": 0, "tokens_in": 0, "tokens_out": 0, "usd": 0.0} for m in models},
+        "answers": [],
     }  # fmt: skip
     if dry or not chosen:
         return out
@@ -210,7 +241,7 @@ def compare(
         return {**out, "stopped": why_not}
     left = list(models)
     whole = 0  # cases that every model that is left was asked about
-    for (row, text), most in zip(chosen, highest, strict=True):
+    for (row, text, given), most in zip(chosen, highest, strict=True):
         # all models or none about a case, so the sum for all of them has to fit
         if out["spent_usd"] + most * len(left) > most_usd:
             out["stopped"] = "most_usd"
@@ -226,6 +257,12 @@ def compare(
             mine["asked"] += 1
             mine["usd"] += cost
             out["spent_usd"] += cost
+            one = _answer(row, given, name, got, cost)
+            out["answers"].append(one)
+            keep(one)
+            say(
+                f"case {row['case_id']}, {name}: {one.get('failed') or one['answer']['passes']}, {out['spent_usd']:.4f} USD so far"
+            )
             if isinstance(got, model.Failed):
                 mine["failed"][got.code] = mine["failed"].get(got.code, 0) + 1
                 if got.code in ("refused", "no_provider", "no_key"):
@@ -234,6 +271,7 @@ def compare(
                 continue
             mine["tokens_in"] += got.tokens_in
             mine["tokens_out"] += got.tokens_out
+            mine["made_up_cases"] += len(one["cases_made_up"])
             mine["unknown"] += got.answer.passes == "unknown"
             if got.answer.passes == ("yes" if row["over"] else "no"):
                 mine["right"] += 1
