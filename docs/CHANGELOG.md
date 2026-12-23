@@ -33,6 +33,7 @@ Times are local (CET) unless marked UTC.
 - What counts as a storm is our own rule. The API: `/api/v1/burja/storms` and `/api/v1/burja/storm`.
 - New: `scripts/web_deploy.py` puts a web build into use without emptying the live folder, and deletes assets that no build of the last 14 days had. DEPLOYMENT.md 3.13 says how. The `web_deploy.cmd` in the scratch folder on sentinel is no longer needed.
 - To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`. No migration.
+
 ## 2026-12-23: A dashboard on the sinking bed of the Mura, D-160 (code)
 
 - "The Mura is sinking into its bed": a bank cut open at Petanjci, with a person for the scale. The visitor moves the year and the water at the same flow sinks, by 75 cm from 1957 to 1966 to 2015 to 2024. Below: both gauges year by year, and then and now at three flows.
