@@ -87,7 +87,7 @@ def by_name(name: str, users: float | None, settlements: dict[str, list[Settleme
     if any(len(h) != 1 for h in here):
         return None
     first = here[0][0]
-    if (users or 0) >= LARGE and key(first.name) != key(first.municipality):
+    if (users is None or users >= LARGE) and key(first.name) != key(first.municipality):
         return None
     return ("name" if len(parts) == 1 else "municipality"), first
 
@@ -110,7 +110,7 @@ def _index(rows: Iterable[Settlement]) -> dict[str, list[Settlement]]:
 
 _AREAS = """
 SELECT x.code, e.entity_id, e.name,
-       (SELECT max((s.meta->>'users')::float) FROM series s WHERE s.entity_id = e.entity_id)
+       (SELECT max((s.meta->'raw'->>'users')::float) FROM series s WHERE s.entity_id = e.entity_id)
   FROM entity e JOIN entity_xref x USING (entity_id) WHERE x.scheme = %s ORDER BY e.entity_id
 """
 _POINT = "SELECT ST_PointOnSurface(geom) FROM entity WHERE entity_id = %(place)s"
@@ -134,6 +134,8 @@ def run(conn: Conn) -> dict[str, int]:
     counts = collections.Counter({k: 0 for k in ("source", "middle", "municipality", "name", "none")})
     with conn.transaction():
         areas = conn.execute(_AREAS, [SCHEME]).fetchall()
+        if areas and all(users is None for *_, users in areas):  # the rule for large areas would be off without a word
+            raise ValueError("no area has a number of users: has the registry changed where it keeps it?")
         conn.execute("DELETE FROM water_place")
         for code, entity, name, users in areas:
             row = byhand.get(str(code))

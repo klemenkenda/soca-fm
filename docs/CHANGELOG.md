@@ -11,6 +11,11 @@ Times are local (CET) unless marked UTC.
 - The pages on sun and price and on the network charge read the price of Energy-Charts, not this one: for them nothing changes.
 - To deploy: pull, `jobs restart api`; the next daily run of `entsoe` does the rest. No migration.
 
+## 2026-12-23: Large supply areas of drinking water are no longer placed by their name alone (correction to D-197)
+
+- The number of users was read from the wrong place, so the rule for areas of 2,000 users and more never applied and the box showed no number. 11 areas had a place they should not have (Lesce, Fram, Pijava Gorica, Šmarje Sap, Kostanjevica, Smlednik, Krmelj, Kamniška Bistrica - Godič, Kropa - Kamna Gorica, Osek - Vitovlje, Trebija - Todraž). The import now stops when no area has a number of users.
+- To deploy: pull, once `python -m soca_fm.infra water-places`, then `jobs restart api`. Expected of the 793 areas shown: 454 with a place, 339 without. No migration.
+
 ## 2026-12-23: News say what they are about: an icon and a colour (code, D-190)
 
 - Each message has a kind: a dashboard, a source of data, a fix or a feature. In the list it is an icon in a round patch of its own colour, with a word for screen readers and as a tooltip. The colours are also told apart by the colour-blind and are none of those of the alerts.
