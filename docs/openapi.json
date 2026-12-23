@@ -2691,20 +2691,20 @@
             "title": "May Edit",
             "type": "boolean"
           },
+          "quantities": {
+            "description": "The quantity of each widget that shows one, from the top left: what the dashboard is about.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Quantities",
+            "type": "array"
+          },
           "slug": {
             "examples": [
               "rivers"
             ],
             "title": "Slug",
             "type": "string"
-          },
-          "tiles": {
-            "description": "From the top left to the bottom right.",
-            "items": {
-              "$ref": "#/components/schemas/Tile"
-            },
-            "title": "Tiles",
-            "type": "array"
           },
           "title": {
             "description": "In the language asked for, else in the other.",
@@ -2751,7 +2751,7 @@
           "updated_at",
           "may_edit",
           "draft",
-          "tiles"
+          "quantities"
         ],
         "title": "DashboardCard",
         "type": "object"
@@ -17347,41 +17347,6 @@
         "title": "TextWidget",
         "type": "object"
       },
-      "Tile": {
-        "additionalProperties": false,
-        "description": "Where a widget stands and what kind it is: enough for a drawing of the dashboard.",
-        "properties": {
-          "h": {
-            "title": "H",
-            "type": "integer"
-          },
-          "type": {
-            "title": "Type",
-            "type": "string"
-          },
-          "w": {
-            "title": "W",
-            "type": "integer"
-          },
-          "x": {
-            "title": "X",
-            "type": "integer"
-          },
-          "y": {
-            "title": "Y",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "type",
-          "x",
-          "y",
-          "w",
-          "h"
-        ],
-        "title": "Tile",
-        "type": "object"
-      },
       "TimeseriesWidget": {
         "additionalProperties": false,
         "description": "A series over the dashboard's period, with its thresholds.",
@@ -28725,7 +28690,7 @@
     },
     "/api/v1/series/latest": {
       "get": {
-        "description": "For the numbers of a dashboard, in one call. A series that does not exist, or is not the\ncaller's to see, is left out.",
+        "description": "For the numbers of a dashboard, in one call. A series that does not exist, or is not the\ncaller's to see, is left out. Of a series that reaches into the future, such as tomorrow's price, the\nvalue that holds now.",
         "operationId": "series_latest_api_v1_series_latest_get",
         "parameters": [
           {

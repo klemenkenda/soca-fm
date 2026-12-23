@@ -4,6 +4,23 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A tile shows the price that holds now (code)
+
+- `/series/latest`, which fills the tiles of the dashboards, gives of a series that reaches into the future the value of now, not the newest: the day-ahead price would else be that of tomorrow night. Curves still show all there is.
+- To deploy: pull, `jobs restart api`. No migration.
+
+## 2026-12-23: A picture of its own on the card of every dashboard (code)
+
+- Every dashboard of ours has a picture that says what it is about: its scene without the words on it, or one motif painted by `scripts/build_card_pictures.py`, without a photograph. The drawings of grey bars are gone. The situation board, the page behind it and "Situation of the day" show an invented example, and say so.
+- A dashboard that somebody makes gets the picture of the field most of its widgets show: water, air, weather, energy, traffic, people, safety, radiation, or a general one.
+- API: a dashboard in `/dashboards` has `quantities`, what its widgets show, in place of `tiles`. The quantity of a series that the reader may not see is left out.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration, no sync.
+
+## 2026-12-23: Sources without series say what they are (code)
+
+- The page of a source that has no series by design says in a sentence what it is: events, a register or map, or forecasts kept as files (ICON-EU, D-178). Before, it showed 0 series and "no data", as if it were empty. The list of the catalogue has a short word there.
+- To deploy: pull, `python scripts/web_deploy.py`. No restart.
+
 ## 2026-12-23: ENTSO-E's day-ahead prices and forecasts come for tomorrow (code)
 
 - The daily run asked everything only up to yesterday, so the price reached the end of today at best, though tomorrow's is out since about noon. The prices of all zones and the day-ahead forecasts of load, sun and wind, and generation are now asked to the end of tomorrow; what is measured still ends with yesterday. The number of requests stays the same, but for 31 December, when the files of the new year begin.
