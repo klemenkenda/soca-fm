@@ -85,7 +85,14 @@ def _answer(request: Request, access: Access, build: Any, lang: str, media_type:
         body = payload if isinstance(payload, bytes) else cache.dumps(payload)
         return Response(body, media_type=media_type, headers={"Cache-Control": "no-store"})
     return cache.respond(
-        request, access, ttl=cache.TTL_ALERTS, live=True, build=build, extra=(lang,), media_type=media_type
+        request,
+        access,
+        ttl=cache.TTL_ALERTS,
+        live=True,
+        build=build,
+        extra=(lang,),
+        media_type=media_type,
+        keep=False,  # acknowledged or closed counts at once
     )
 
 

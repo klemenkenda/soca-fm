@@ -17,7 +17,7 @@ latter is committed as `docs/openapi.json`, so a change of the interface shows i
 | Language | `?lang=sl` or `?lang=en`, else `Accept-Language`, else English. A name that exists in one language only comes in that one. |
 | Errors | Problem JSON (RFC 9457): `{"type", "title", "status", "detail", "instance"}`, `Content-Type: application/problem+json`. |
 | Attribution | Answers carry `attribution`: the sources they were made from, with licence. Show it wherever the data is shown. |
-| Caching | Answers carry `ETag` and `Cache-Control`. Send `If-None-Match` to get `304` when nothing changed. |
+| Caching | Answers carry `ETag` and `Cache-Control`. Send `If-None-Match` to get `304` when nothing changed; it counts as a request. Without a login an answer may be kept for its `max-age`; with a session or a token it may not be used again without asking. |
 | Limits | 60 requests a minute without logging in, 600 with; map tiles are counted apart, five times as many. Beyond that `429` with `Retry-After`. |
 
 ## Who may see what

@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A visitor's browser uses the answers it has kept, D-181 (code)
+
+- `Authorization` is no longer in `Vary` for requests without a token: because of it the browser asked for everything again at each reload. Who is logged in is asked for each time as before; an answer to a token is not to be stored at all. Nothing is `public` any more.
+- To deploy: pull, `jobs restart api`. No migration, no web build.
+
 ## 2026-12-23: All earthquakes again in the week by hour of Slovenia now (code)
 
 - The row "earthquake" is back in the chart of the last seven days, with every one of them, coloured by magnitude. It had shown only those from magnitude 2, and there was none for ten days. One that both ARSO and EMSC have counts once. The rest of the page and the situation board are as before.

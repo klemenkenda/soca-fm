@@ -32,10 +32,12 @@ import psycopg
 from starlette.requests import Request
 from starlette.responses import Response
 
+from .access import SESSION_COOKIE
+
 log = logging.getLogger(__name__)
 
 JSON = "application/json"
-VARY = "Accept-Encoding, Accept-Language, Authorization, Cookie"
+VARY = "Accept-Encoding, Accept-Language, Cookie"
 COMPRESS_FROM = 1024  # bytes; smaller bodies are not worth it
 MAX_BYTES = 256 * 1024 * 1024
 MAX_ENTRIES = 5000
@@ -216,15 +218,24 @@ def _matches(header: str | None, etag: str) -> bool:
     return "*" in wanted or etag.removeprefix("W/") in wanted
 
 
-def send(request: Request, access: Any, found: Entry, state: str) -> Response:
+def keeping(request: Request, left: int, keep: bool = True) -> dict[str, str]:
+    """What the caller's browser may do with the answer (D-181). Judged by what the request carries, not by what it
+    was allowed, so an answer to somebody who is known is never one that may be given again without asking.
+
+    A token: kept by nobody. A session: kept, but asked about each time, so that a login, a logout or a changed grant
+    counts at once. Neither: kept as long as it is kept here. ``Vary`` has ``Authorization`` only for the first, since
+    Chromium asks again for every answer that names it. ``private``: no proxy on the way keeps any of them."""
+    if "authorization" in request.headers:
+        return {"Cache-Control": "private, no-store", "Vary": f"{VARY}, Authorization"}
+    if not keep or SESSION_COOKIE in request.cookies:
+        return {"Cache-Control": "private, no-cache", "Vary": VARY}
+    return {"Cache-Control": f"private, max-age={left}", "Vary": VARY}
+
+
+def send(request: Request, access: Any, found: Entry, state: str, keep: bool = True) -> Response:
     """The response for an entry: 304 when the caller has it, compressed when the caller takes that."""
     left = max(0, math.ceil(found.expires - time.monotonic()))
-    headers = {
-        "ETag": found.etag,
-        "Cache-Control": f"{'public' if access.is_anonymous else 'private'}, max-age={left}",
-        "Vary": VARY,
-        "X-Cache": state,
-    }
+    headers = {"ETag": found.etag, "X-Cache": state, **keeping(request, left, keep)}
     if _matches(request.headers.get("if-none-match"), found.etag):
         return Response(status_code=304, headers=headers)
     if found.compressed and "gzip" in request.headers.get("accept-encoding", "").lower():
@@ -242,20 +253,21 @@ def respond(
     live: bool = False,
     extra: tuple[Hashable, ...] = (),
     media_type: str = JSON,
+    keep: bool = True,
 ) -> Response:
     """The cached answer, or the one ``build`` makes now. ``build`` gives the payload and the ids of
     the sources it was made from (a payload of bytes is sent as it is); it is not called on a hit, so a
-    hit needs no database."""
+    hit needs no database. ``keep=False``: the caller's browser asks each time."""
     cache: Cache = request.app.state.cache
     key = key_of(request, access, *extra)
     found = cache.get(key)
     if found is not None:
-        return send(request, access, found, "hit")
+        return send(request, access, found, "hit", keep)
     payload, sources = build()
     body = payload if isinstance(payload, bytes) else dumps(payload)  # bytes: a document already made (CAP)
     made = entry(body, ttl, live=live, sources=sources, media_type=media_type)
     cache.put(key, made)
-    return send(request, access, made, "miss")
+    return send(request, access, made, "miss", keep)
 
 
 # ------------------------------------------------------------------ an answer made ahead
