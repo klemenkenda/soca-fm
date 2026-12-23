@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 from starlette.responses import Response
 
 import soca_fm.assist
-from soca_fm import auth
+from soca_fm import admins_only, auth
 from soca_fm.assist import ask
 from soca_fm.jobs import downloads, report
 from soca_fm.store.queries import flow as flow_queries
@@ -40,6 +40,11 @@ router = APIRouter(
 )
 
 
+def _shown(access: Access, record: Any) -> Any:
+    """A record of the scheduler as this operator may read it: sources for admins only are not in it."""
+    return record if access.everything and access.via == "session" else admins_only.without(record)
+
+
 def _private(body: Any) -> Response:
     return Response(cache.dumps(body), media_type=cache.JSON, headers={"Cache-Control": "no-store"})
 
@@ -49,7 +54,7 @@ def jobs(access: Operator) -> Response:
     """The supervisor's record of this machine: every service and download with its state, the open
     problems, the last runs of each job and the problems that closed lately. `age_s` says how old
     the record is; over three minutes the supervisor itself is counted as a problem."""
-    return _private(report.snapshot())
+    return _private(_shown(access, report.snapshot()))
 
 
 @router.get(
@@ -65,7 +70,7 @@ def job_log(
 ) -> Response:
     """The last lines a job wrote, with tokens and passwords in addresses blanked. Only jobs the
     supervisor knows have a log here."""
-    if name not in report.job_names():
+    if name not in report.job_names() or _shown(access, [name]) == []:
         raise not_found("job")
     return _private(report.log_tail(name, lines))
 
@@ -77,7 +82,7 @@ def history(access: Operator) -> Response:
     """Every one-off download with its parts, by year: here, missing, still open at the provider, or nothing
     there; what it does now, why it waits and when it would end. The parts are counted every 30 minutes
     (`planned_at`). Gaps inside the files that are here are not looked for."""
-    return _private(downloads.history())
+    return _private(_shown(access, downloads.history()))
 
 
 @router.get("/ingest", response_model=models.OpsIngest, summary="What the loader did lately")
@@ -113,7 +118,7 @@ def data_flow(db: Database, access: Operator) -> Response:
             flow_queries.series_records(db.conn, access),
             flow_queries.event_records(db.conn, access),
             flow_queries.sources(db.conn, access),
-            (report.snapshot() or {}).get("downloads"),
+            (_shown(access, report.snapshot()) or {}).get("downloads"),
             flow_queries.aggregates(db.conn),
             flow_queries.file_rows(db.conn, access),
             flow_queries.forecast_records(db.conn, access),
@@ -136,7 +141,7 @@ def machines(db: Database, access: Operator) -> Response:
         }
     except Exception:  # the page is most needed when something is down
         database = None
-    return _private({"now": time.time(), "machines": report.machines(), "database": database})
+    return _private({"now": time.time(), "machines": _shown(access, report.machines()), "database": database})
 
 
 # ------------------------------------------------------------------ the assistant (D-203)

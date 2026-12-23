@@ -15,7 +15,11 @@ from typing import Any
 
 import psycopg
 
+from soca_fm import admins_only
+
 from . import credits, rows
+
+ADMINS_ONLY = admins_only.NAMES  # seen by admins alone, whatever is granted (D-202)
 
 # public: an open licence and nothing left to settle (PROVENANCE["watch"] is empty)
 # restricted: licence not stated, conditions to settle, or non-commercial use only: needs a login
@@ -106,7 +110,7 @@ ACCESS: dict[str, tuple[str, str]] = {
 
 
 def access_class(name: str) -> str:
-    return ACCESS.get(name, ("restricted", ""))[0]
+    return "internal" if name in admins_only.NAMES else ACCESS.get(name, ("restricted", ""))[0]
 
 
 def describe(name: str, module: Any, raw: Path | None = None) -> dict[str, Any]:

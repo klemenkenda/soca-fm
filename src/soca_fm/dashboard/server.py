@@ -34,6 +34,8 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from .. import admins_only
+
 log = logging.getLogger("soca_fm.dashboard")
 
 
@@ -293,7 +295,7 @@ class Handler(BaseHTTPRequestHandler):
             elif path == "/api/alerts":  # the supervisor asks this of its own site
                 from ..jobs import report
 
-                self._json(public_alerts(report.alerts()))
+                self._json(public_alerts(admins_only.without(report.alerts())))
             elif path.startswith("/tiles/"):  # /tiles/<map>/<z>/<x>/<y>.jpg: GURS background, cached
                 from . import tiles
 
