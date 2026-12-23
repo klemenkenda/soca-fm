@@ -95,6 +95,10 @@ class RoadBreak(Model):
     people: int = Field(description="Residents to the nearest ten; the lists are ordered by it.")
     here: BreakEffect
     other: dict[str, BreakEffect] = Field(description="The same break in the other reading.")
+    because: list[str] = Field(
+        description="Sections in `winter_roads` that make the difference: any one of them open would take back at "
+        "least half of what the winter adds."
+    )
     settlements: list[BreakSettlement] = Field(description="Those with the most residents concerned.")
     perhaps: list[Literal["abroad", "forest_road"]] = Field(description="Where most of them might have a way.")
     facilities_apart: list[str] = Field(description="Facilities that the break itself takes off the network.")

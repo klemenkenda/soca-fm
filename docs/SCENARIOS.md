@@ -300,7 +300,8 @@ Not a scenario somebody asks for, but a list computed beforehand (`scenarios/bre
 
 - **Single places, not whole sections.** A section can be 28 km long; closed whole it cuts off every side street along it.
 - **Two readings.** `winter` has the roads closed that the road events mark as closed for the winter, each at the one place the event names. Passes that are open with snow chains on some days carry that mark too: they count as closed and are flagged (`chains`). An event that fits no state road is listed (`winter_unmatched`). Without any such event there is no winter reading.
-- **The same break in the other reading** stands in every row (`other`).
+- **The same break in the other reading** stands in every row (`other`), and with it the winter roads that make the difference (`because`): those of which any one, if it were open, would take back at least half of what the winter adds. Where only several together would, none is named.
+- **Names** of sections are written out by a table of the abbreviations on all state roads (`infra/section_names.csv`) and a rule for capitals.
 - **How firm a row is.** All speeds a tenth lower or higher is the same as a limit of 9 or 11 minutes: `at` has the residents for each. A row that keeps less than half of them at 11 is `shaky`. That tests the level of the speeds, not one class of road against another.
 - **Words.** "Without a way on public roads in Slovenia", never "cut off": `perhaps` says where most of them might have a way abroad or over forest roads.
 - **Small numbers** as in §7.3. **Who sees it:** people with internal data, as it is a list of weak points.

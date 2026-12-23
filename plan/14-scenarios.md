@@ -19,7 +19,7 @@ Begun; four of the six acceptance checks are met. The other two wait for types 2
 
 1. **Three switches:** summer or winter; hospital or fire station; without a way or at least 10 minutes longer. They stand in the address, so that a view can be passed on. It opens on the reading of the season (winter from November to March).
 2. **Map and list beside each other:** the places numbered on the map, the same numbers in the list with a bar and the residents. Ten rows, then all twenty. A choice in one is a choice in the other.
-3. **The chosen place under the map:** summer and winter beside each other, the settlements, whether there may be a way abroad or over forest roads, the facilities left without a connection. In the lists of longer ways the residents at 9, 10 and 11 minutes, and a mark "uncertain" where the row is `shaky`.
+3. **The chosen place under the map:** summer and winter beside each other with the winter road that makes the difference (`because`), the settlements, whether there may be a way abroad or over forest roads, the facilities left without a connection. In the lists of longer ways the residents at 9, 10 and 11 minutes, and a mark "uncertain" where the row is `shaky`.
 4. **Always visible, not folded:** what the list does not say; the winter roads and those open with chains; the winter closures that fit no road; the date of the computation and the speeds.
 5. **Words:** "brez poti po javnih cestah v Sloveniji", never "odrezani".
 6. **Who sees it:** the link appears only for whom the endpoint answers; others get "not found".

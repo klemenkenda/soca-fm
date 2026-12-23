@@ -3022,7 +3022,7 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 - **Single places are ranked**, from junction to junction, and each section is shown with its worst place. Two lists for hospitals and two for fire stations: residents without a way, and residents with a way at least 10 minutes longer (SCENARIOS.md §7.6).
 - **Two readings.** In winter the roads marked in the road events as closed for the winter are closed already, Vršič included although it can be open with snow chains. They are closed at one place, so that whoever lives along them still gets out.
-- **Each row says how firm it is**, by the residents at 9 and 11 minutes, and what the same break does in the other reading.
+- **Each row says how firm it is**, by the residents at 9 and 11 minutes, what the same break does in the other reading, and which winter road makes the difference.
 - **Computed by a job once a day, only when a register or the winter closures changed**, and stored whole (`road_break_run`, `road_break`; migration 0027).
 - **Shown only to people with internal data who may also see the road events**, until the owner decides otherwise. The read-only role of the database does not see the tables.
 

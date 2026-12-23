@@ -12895,6 +12895,14 @@
       "RoadBreak": {
         "additionalProperties": false,
         "properties": {
+          "because": {
+            "description": "Sections in `winter_roads` that make the difference: any one of them open would take back at least half of what the winter adds.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Because",
+            "type": "array"
+          },
           "class": {
             "title": "Class",
             "type": "integer"
@@ -12992,6 +13000,7 @@
           "people",
           "here",
           "other",
+          "because",
           "settlements",
           "perhaps",
           "facilities_apart",

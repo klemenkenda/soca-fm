@@ -102,9 +102,22 @@ def test_in_winter_the_marked_roads_are_closed_already(world, db_schema):
     # the way round is gone: over the pass or not at all
     people, a = listed(conn, "winter")["Prelaz"]
     assert people == 120 and a["here"]["none"] == 120 and a["other"]["summer"]["longer"] == 100
+    assert a["because"] == ["100004"] == listed(conn, which="longer")["Prelaz"][1]["because"]
+    assert listed(conn, "winter")["Slepa"][1]["because"] == []  # the same in summer
     assert listed(conn, "winter", which="longer") == {}
     assert listed(conn, which="longer")["Prelaz"][1]["other"]["winter"] == {
         "none": 120, "longer": 0, "at": {"9": 0, "10": 0, "11": 0}}  # fmt: skip
+
+
+def test_only_the_winter_road_that_matters_is_named(world, db_schema):
+    conn, _ = world
+    road(conn, 41, 1, 5, 7, "100041", "Druga", line((0, 0), (0, 6000), (6000, 6000)), km=30)
+    winter(conn, "a", "R3-1, Obvoz", (9000, 6000))
+    winter(conn, "b", "R3-2, Druga", (0, 3000))
+    breaks.run(lambda: db_schema.connect(autocommit=True))
+    assert listed(conn, "winter")["Prelaz"][1]["because"] == ["100004"]  # Druga alone leads no further than 5
+    # the only road to the hospital: the way round needs Druga, and Obvoz is not on it as far as 2
+    assert listed(conn, "winter")["Dolina"][1]["because"] == ["100041"]
 
 
 def test_a_pass_open_with_chains_counts_as_closed_and_says_so(world, db_schema):

@@ -16,6 +16,9 @@ already, each at the one place the event names: that ends the way through, and w
 still gets out on one side. An event has a point and a name; one that fits no state road is told, not dropped.
 Some passes with that mark are open with snow chains on most days (``chains``); they count as closed.
 
+Each row names the winter roads that make the difference (``because``): those of which any one, if it were
+open, would take back at least half of what the winter adds. Where only several together would, none is named.
+
 **How firm a row is.** All speeds a tenth lower or higher is the same as a limit a tenth shorter or longer,
 so ``at`` gives the residents for 9 and 11 minutes too; a row that keeps less than half of them is ``shaky``.
 
@@ -44,6 +47,7 @@ from psycopg.types.json import Jsonb
 
 from soca_fm.config import get_settings
 from soca_fm.infra.roads import CLASSES
+from soca_fm.infra.section_names import readable
 
 from . import closure as c
 from .base import FEW, BadSpec
@@ -51,7 +55,7 @@ from .base import FEW, BadSpec
 log = logging.getLogger("soca_fm.scenarios.breaks")
 
 Conn = psycopg.Connection[Any]
-METHOD = 1  # a change of the method computes everything again
+METHOD = 2  # a change of the method computes everything again
 LIMIT_MIN = 10.0
 FIRM = (9.0, 11.0)
 TOP = 20
@@ -320,6 +324,18 @@ def _round(net: c.Net, places: dict[int, list[int]], t: Tree, homes: Homes, piec
     return out
 
 
+def _because(trees: dict[str, Tree], without: list[tuple[str, Tree]], homes: Homes, piece: Piece) -> list[str]:
+    """The sections of the winter roads that make the difference between the readings."""
+    if "winter" not in trees or piece <= trees["winter"].base:
+        return []
+    summer, winter = _count(trees["summer"], homes, piece), _count(trees["winter"], homes, piece)
+    which = 0 if winter[0] - summer[0] >= FEW else 1  # no way at all counts before a longer one
+    more = winter[which] - summer[which]
+    if more < FEW:
+        return []
+    return [s for s, t in without if winter[which] - _count(t, homes, piece)[which] >= 0.5 * more]
+
+
 def _worst(d: Data, counted: Iterable[tuple[float, Piece]]) -> list[Piece]:
     """The worst place of every section, the ``TOP`` of them."""
     out: list[Piece] = []
@@ -351,6 +367,11 @@ def compute(d: Data) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     for kind in c.KINDS:
         places = d.net.places[kind]
         trees = {r: tree(d.net.near, places, base[r]) for r in readings}
+        # the winter with one of its roads open
+        without = [
+            (w["section"], tree(d.net.near, places, base["winter"] - whole.get(w["edge"], frozenset({w["edge"]}))))
+            for w in d.winter
+        ]
         for reading, t in trees.items():
             before[reading][kind] = _told(sum(p for _s, n, p, _h in d.net.homes if n not in t.ways))
             counted = [(p, _count(t, homes, p)) for p in d.pieces if not p <= t.base]
@@ -368,13 +389,14 @@ def compute(d: Data) -> tuple[list[dict[str, Any]], dict[str, Any]]:
                         "other": {
                             r: _what(o, homes, piece) for r, o in trees.items() if r != reading and not piece <= o.base
                         },
+                        "because": _because(trees, without, homes, piece),
                         "settlements": _settlements(t, homes, piece, which),
                         "perhaps": _round(d.net, places, t, homes, piece) if which == "none" else [],
                         "facilities_apart": apart,
                         "shaky": which == "longer" and (of11 or 0) < 0.5 * of10,
                     }
                     rows.append(
-                        {"reading": reading, "facility": kind, "list": which, "rank": rank, "name": roads[0][1],
+                        {"reading": reading, "facility": kind, "list": which, "rank": rank, "name": readable(roads[0][1]),
                          "km": round(max(d.roads[e].km for e in piece), 2), "people": here[which], "attrs": attrs,
                          "edges": sorted(piece)}
                     )  # fmt: skip
@@ -385,7 +407,9 @@ def compute(d: Data) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         "places": len(d.pieces),
         "places_left_out": d.unpaired,
         "readings": readings,
-        "winter_roads": [{k: w[k] for k in ("section", "name", "chains")} for w in d.winter],
+        "winter_roads": [
+            {"section": w["section"], "name": readable(w["name"]), "chains": w["chains"]} for w in d.winter
+        ],
         "winter_unmatched": d.unmatched,
         "no_way_before": before,
         "excluded": d.net.excluded,
