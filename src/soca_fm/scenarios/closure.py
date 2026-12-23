@@ -36,6 +36,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from soca_fm.infra import road_access as access
 from soca_fm.infra.roads import CLASSES
+from soca_fm.store.existing import existing
 
 from .base import FEW, BadSpec, Conn, Outcome, Row, common_limits, limit, pop_estimate
 from .exposure import ID_MAX
@@ -222,13 +223,13 @@ class Net:
     excluded: list[dict[str, Any]]
 
 
-_FINGERPRINT = """
+_FINGERPRINT = f"""
 SELECT current_database(),
        (SELECT array_agg(register || '|' || file || '|' || imported_at ORDER BY register) FROM register_import),
        (SELECT array[count(*), sum(edge_id), sum(length_m::numeric)] FROM road_edge),
        (SELECT array[count(*), sum(building_id), sum(people::numeric)] FROM building WHERE people > 0),
        (SELECT array_agg(entity_id || type || coalesce(ST_AsText(geom), '') ORDER BY entity_id)
-          FROM entity WHERE type IN ('hospital', 'fire_station')),
+          FROM entity WHERE type IN ('hospital', 'fire_station') AND {existing("entity")}),
        (SELECT array[count(*), sum(entity_id)] FROM entity WHERE type IN ('settlement', 'municipality') AND geom IS NOT NULL)
 """
 _FACILITIES = f"""
@@ -237,7 +238,7 @@ SELECT e.entity_id, e.type, e.attrs->>'origin', n.node
     SELECT CASE WHEN ST_LineLocatePoint(r.geom, e.geom) < 0.5 THEN r.src_node ELSE r.dst_node END AS node
       FROM (SELECT * FROM road_edge WHERE public_road ORDER BY geom <-> e.geom LIMIT 1) r
      WHERE ST_DWithin(e.geom::geography, r.geom::geography, {access.REACH})) n ON true
- WHERE e.type = ANY(%s) AND (e.geom IS NULL OR GeometryType(e.geom) = 'POINT') ORDER BY 1
+ WHERE e.type = ANY(%s) AND {existing("e")} AND (e.geom IS NULL OR GeometryType(e.geom) = 'POINT') ORDER BY 1
 """
 
 

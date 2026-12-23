@@ -25,6 +25,8 @@ from typing import Any
 
 import psycopg
 
+from soca_fm.store.existing import existing
+
 Conn = psycopg.Connection[Any]
 RANK = {"declared": 0, "derived": 1, "assumed": 2}
 LABEL = {v: k for k, v in RANK.items()}
@@ -166,11 +168,12 @@ def follow(
     return sorted(rows, key=lambda r: (r.starts_at, r.entity_id, r.effect, r.resource))
 
 
-_LINKS = """
+_LINKS = f"""
 SELECT CASE WHEN r.type = 'supplies' THEN r.dst_id ELSE r.src_id END, CASE WHEN r.type = 'supplies' THEN r.src_id ELSE r.dst_id END,
        r.attrs->>'resource', r.attrs->>'confidence', r.attrs->>'alt_group', (r.attrs->>'backup_hours')::float,
        r.attrs->>'backup_confidence', r.type = 'depends_on'
   FROM relation r WHERE r.type IN ('supplies', 'depends_on') AND r.attrs->>'confidence' = ANY(%s) AND r.attrs ? 'resource'
+   AND (SELECT bool_and({existing("e")}) FROM entity e WHERE e.entity_id IN (r.src_id, r.dst_id))
 """
 
 

@@ -6,9 +6,17 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-23: Flags for values below detection, "fewer than" and "more than", D-199 (code, the store's part)
 
-- To deploy, after the run of the old averages has ended and in this order: pull, `alembic upgrade head` (revision 0031), `jobs restart loader`, `jobs restart api`, then once `python -m soca_fm.store.loader flags --file raw/drinking_water/samples.parquet`. Expected on the file of 23 December: 25,400 values, 2,073 instants, 1,659 newest values; a second run changes 0. Not beside the backup, the nightly check of the loader or `stale_means`.
+- To deploy, with any deployment: pull, `alembic upgrade head` (revision 0031), `jobs restart loader`, `jobs restart api`. The pages show the same with old and new flags, and values loaded from now on get the new ones.
+- Later, once the run of the old averages has ended: `python -m soca_fm.store.loader flags --file raw/drinking_water/samples.parquet`. Expected on the file of 23 December: 25,400 values, 2,073 instants, 1,659 newest values; a second run changes 0. Not beside the backup, the nightly check of the loader or `stale_means`. Until then the old values keep 9, also when a newer table of the monitoring is loaded.
 - To undo: back to the code before it and, before that code starts, `alembic downgrade 0030`: it sets the three flags back to 9 and takes them away. Not the code alone: the old answer on water areas would take a limit of detection for a measured value.
 - Nothing changes on the pages yet.
+
+## 2026-12-23: Places that a register no longer has are ended, not deleted, D-194 (code)
+
+- The imports of the health register, of the fire and police stations and of the plants of OpenStreetMap set an end date in place of deleting, or of leaving a place as if it existed. For OpenStreetMap only after two files in a row. Such places are no longer listed, searched, drawn or counted; their page stays and says since when.
+- Each import logs by name what it ended, what is missing for the first time and what exists again.
+- The scenarios on closed roads and the list of road breaks (D-187, D-196) do not send anybody to a hospital or fire station that has ended; the list is computed again when one ends.
+- To deploy: pull, `jobs restart scenarios`, `jobs restart api`, `python scripts/web_deploy.py`. No migration. Nothing is ended until one of the three imports reads a newer file.
 
 ## 2026-12-23: Which state roads matter most, D-196 (code)
 

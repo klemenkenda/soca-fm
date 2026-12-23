@@ -34,6 +34,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from soca_fm.store import db
+from soca_fm.store.existing import existing
 
 from .shapefile import read_polygons
 
@@ -194,12 +195,12 @@ def run(conn: Conn, data_dir: Path, layers: list[str] | None = None, again: bool
     return done
 
 
-_EXPOSED = """
+_EXPOSED = f"""
 SELECT e.entity_id, e.type, e.name
   FROM entity e
   JOIN entity_type t ON t.code = e.type AND t.critical
   JOIN entity m ON m.entity_id = %(municipality)s
- WHERE e.geom && m.geom AND ST_Intersects(e.geom, m.geom)
+ WHERE {existing("e")} AND e.geom && m.geom AND ST_Intersects(e.geom, m.geom)
    AND EXISTS (SELECT 1 FROM hazard_zone h
                 WHERE h.hazard = %(hazard)s AND h.scenario = %(scenario)s
                   AND h.geom && e.geom AND ST_Intersects(h.geom, e.geom))

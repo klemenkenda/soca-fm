@@ -22,6 +22,8 @@ from typing import Any
 
 import psycopg
 
+from soca_fm.store.existing import existing
+
 from . import landslides, wildfire
 
 Conn = psycopg.Connection[Any]
@@ -46,7 +48,7 @@ CREATE TEMP TABLE _e ON COMMIT DROP AS
 SELECT e.entity_id, e.type, e.geom, m.entity_id AS municipality_id
   FROM entity e JOIN entity_type t ON t.code = e.type AND t.critical
   JOIN entity m ON m.type = 'municipality' AND ST_Intersects(m.geom, e.geom)
- WHERE e.access_class = 'public';
+ WHERE e.access_class = 'public' AND {existing("e")};
 CREATE INDEX ON _e USING gist (geom); ANALYZE _e; ANALYZE _hit_b;
 CREATE TEMP TABLE _piece ON COMMIT DROP AS
 SELECT entity_id, municipality_id, geom FROM _e WHERE GeometryType(geom) = 'POINT'

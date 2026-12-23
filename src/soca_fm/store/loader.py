@@ -308,8 +308,11 @@ touched AS (
   RETURNING 1)
 SELECT coalesce(sum(added), 0)::bigint, coalesce(sum(written), 0)::bigint FROM n
 """
+# A 9 that got a name later (6, 7, 8: D-199) is left to ``set_flags``: a table of many years would name all its values
+# in one transaction, and the means of all series over all these years would be made again.
 _OVERWRITE = """UPDATE SET value = EXCLUDED.value, flag = EXCLUDED.flag
-     WHERE obs.value IS DISTINCT FROM EXCLUDED.value OR obs.flag <> EXCLUDED.flag"""
+     WHERE obs.value IS DISTINCT FROM EXCLUDED.value
+        OR (obs.flag <> EXCLUDED.flag AND NOT (obs.flag = 9 AND EXCLUDED.flag IN (6, 7, 8)))"""
 # The newest row with a value per series; the one before it becomes prev_*. Written only when it
 # is newer than what is there, or the same instant with another value. A newest value whose flag
 # hides it does not become the one before: that keeps the last one a reader may see.

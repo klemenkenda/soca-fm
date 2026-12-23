@@ -23,6 +23,9 @@ What lies within ``NEAR`` metres of a plant of the same kind from a better sourc
 **Power (D-166).** Such a plant gets the power that OpenStreetMap has for it as ``attrs.power`` = {mw, source, code}, beside
 its register and not in it: the import of a register writes that anew. The register's own power goes before it, always.
 
+**What is gone.** An object that two files in a row lack is ended, not deleted (``store.existing``, D-194); one for which a
+better source now has the plant is ended at once.
+
 **Names.** One without a name is called after its settlement, with a number when there are several; an existing one keeps its
 name. A small hydropower plant is often called after the family that owns it: its name is kept only when it begins with
 the name of a settlement or a watercourse within ``AROUND`` metres. A name with a sole trader's in it is dropped.
@@ -42,6 +45,8 @@ from typing import Any
 
 import psycopg
 from psycopg.types.json import Jsonb
+
+from soca_fm.store.existing import day_of, existing, settle
 
 from . import utilities
 
@@ -308,6 +313,12 @@ def load(conn: Conn, path: Path, again: bool = False) -> dict[str, Any]:
             [SCHEME_OSM],
         ).fetchall()
     )
+    there = {
+        i
+        for (i,) in conn.execute(
+            f"SELECT e.entity_id FROM entity e WHERE e.entity_id = ANY(%s) AND {existing('e')}", [list(names)]
+        )
+    }
     plants, seen = [], set()
     for grp, code, what, members, given, power, whole, lon, lat, parent, settlement, around in conn.execute(
         _PLANTS, {"around": AROUND}
@@ -322,9 +333,12 @@ def load(conn: Conn, path: Path, again: bool = False) -> dict[str, Any]:
         mw = power if whole or len(members) == 1 else None
         plants.append((code, what, members, base, name is not None, mw, lon, lat, parent, eid))
     lost = set(names) - seen
-    if len(lost) > max(5, LOST * len(names)):
-        raise ValueError(f"{path.name} lacks {len(lost)} of the {len(names)} places held: not imported")
-    conn.execute("DELETE FROM entity WHERE entity_id = ANY(%s)", [sorted(lost)])
+    if len(lost & there) > max(5, LOST * len(there)):
+        raise ValueError(f"{path.name} lacks {len(lost & there)} of the {len(there)} places held: not imported")
+    drawn = {codes[c] for (c,) in conn.execute("SELECT code FROM _pl") if c in codes}
+    counts.update(
+        settle(conn, log, day_of(path.name), {i for i in seen if i is not None}, lost, doubles=lost & drawn, twice=True)
+    )
     # of several with one name each has a number; a plant that was here keeps its own
     used = {names[p[-1]] for p in plants if p[-1] is not None}
     several = Counter(p[3] for p in plants)
@@ -373,7 +387,7 @@ def load(conn: Conn, path: Path, again: bool = False) -> dict[str, Any]:
         [REGISTER, path.name, len(plants)],
     )
     conn.execute("DROP TABLE _pl")
-    return {"file": path.name, "read": len(rows), "plants": len(plants), "deleted": len(lost), **counts}
+    return {"file": path.name, "read": len(rows), "plants": len(plants), **counts}
 
 
 def run(conn: Conn, data_dir: Path, again: bool = False) -> dict[str, Any]:
