@@ -87,6 +87,12 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "power": {
+    "view": {
+      "day": "One day of electricity",
+      "archive": "2015 to 2016: measured flows on lines"
+    }
+  },
   "burja": {
     "view": {
       "scene": "One storm under Nanos",
@@ -2006,6 +2012,7 @@
       "river_bed": "The Mura's sinking bed",
       "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
+      "power_grid": "Electricity on the grid",
       "burja": "Burja at Podnanos",
       "radiation": "Natural radiation"
     },

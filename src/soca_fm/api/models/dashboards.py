@@ -182,6 +182,13 @@ class BurjaWidget(Widget):
     view: Literal["scene", "force", "year"] = "scene"
 
 
+class PowerGridWidget(Widget):
+    """The electricity of one day on a map of the grid, or the measured flows on lines of 2015 and 2016."""
+
+    type: Literal["power_grid"]
+    view: Literal["day", "archive"] = "day"
+
+
 class SourceArrivalsWidget(Widget):
     """The sources of data in the order they came: a line of time to zoom and play, or the table that goes with it."""
 
@@ -218,6 +225,7 @@ AnyWidget = Annotated[
     | RiverBedWidget
     | RadiationWidget
     | BurjaWidget
+    | PowerGridWidget
     | SourceArrivalsWidget
     | TextWidget,
     Field(discriminator="type"),

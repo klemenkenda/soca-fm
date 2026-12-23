@@ -1655,6 +1655,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/power-grid/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Production, use, borders and plants on one day
+         * @description Every quarter of an hour. The parts end at different times: `until` says when each does.
+         */
+        get: operations["day_api_v1_power_grid_day_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/power-grid/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Measured flows on some lines, 2015 to 2017
+         * @description By the hour. The direction is given only for the lines to Austria and Croatia, where it could be proved.
+         */
+        get: operations["lines_api_v1_power_grid_lines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/quantities": {
         parameters: {
             query?: never;
@@ -3153,7 +3193,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -5608,6 +5648,24 @@ export interface components {
              */
             truncated: boolean;
         };
+        /** LinePower */
+        LinePower: {
+            /**
+             * Entity Id
+             * @description The line, as in `/map/grid`.
+             */
+            entity_id: number;
+            /**
+             * Mw
+             * @description All circuits together; without a sign where `out` is None.
+             */
+            mw: (number | null)[];
+            /**
+             * Out
+             * @description The country that values above 0 flow to; None: the direction is not known.
+             */
+            out: string | null;
+        };
         /** LinkStart */
         LinkStart: {
             /**
@@ -6651,6 +6709,26 @@ export interface components {
             /** N Placed */
             n_placed: number;
         };
+        /** PlantPower */
+        PlantPower: {
+            /**
+             * Entity Id
+             * @description The plant, as in `/map/grid`.
+             */
+            entity_id: number;
+            /**
+             * Kind
+             * @description As in `kinds`.
+             */
+            kind: string;
+            /**
+             * Mw
+             * @description Below 0 while a pumped-storage plant takes more than it gives.
+             */
+            mw: (number | null)[];
+            /** Until */
+            until: string | null;
+        };
         /** PlayPlace */
         PlayPlace: {
             /**
@@ -6690,6 +6768,133 @@ export interface components {
              */
             kind: "polygon";
             polygon: components["schemas"]["ShapePolygon"];
+        };
+        /** PowerDay */
+        PowerDay: {
+            /**
+             * Allowed
+             * @description False: the caller may not see these sources; all else is empty.
+             */
+            allowed: boolean;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Borders
+             * @description Measured flow; above 0 out of Slovenia.
+             */
+            borders: {
+                [key: string]: (number | null)[];
+            };
+            /**
+             * Date
+             * @description The day by the clock in Slovenia.
+             */
+            date: string | null;
+            /**
+             * First
+             * @description The time of the first value of each list.
+             */
+            first: string | null;
+            /**
+             * Kinds
+             * @description Production by kind.
+             */
+            kinds: {
+                [key: string]: (number | null)[];
+            };
+            /**
+             * Plants
+             * @description Only those with a series of their own.
+             */
+            plants: components["schemas"]["PlantPower"][];
+            /** Pumping */
+            pumping: (number | null)[];
+            /** Step S */
+            step_s: number;
+            /** Today */
+            today: string | null;
+            until: components["schemas"]["PowerUntil"];
+            /**
+             * Use
+             * @description Gross consumption, without pumping; an estimate of ELES.
+             */
+            use: (number | null)[];
+        };
+        /**
+         * PowerGridWidget
+         * @description The electricity of one day on a map of the grid, or the measured flows on lines of 2015 and 2016.
+         */
+        PowerGridWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "power_grid";
+            /**
+             * View
+             * @default day
+             * @enum {string}
+             */
+            view: "day" | "archive";
+        };
+        /** PowerLines */
+        PowerLines: {
+            /**
+             * Allowed
+             * @description False: the caller may not see these sources; all else is empty.
+             */
+            allowed: boolean;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Borders
+             * @description All measured lines to a country; above 0 out of Slovenia.
+             */
+            borders: {
+                [key: string]: (number | null)[];
+            };
+            /** First */
+            first: string | null;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /** Lines */
+            lines: components["schemas"]["LinePower"][];
+            /** Step S */
+            step_s: number;
+        };
+        /**
+         * PowerUntil
+         * @description The last value of each part on this day; the parts come at different times.
+         */
+        PowerUntil: {
+            /**
+             * Borders
+             * @description Of the border whose values end first.
+             */
+            borders?: string | null;
+            /** Production */
+            production?: string | null;
         };
         /**
          * Problem
@@ -13954,6 +14159,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    day_api_v1_power_grid_day_get: {
+        parameters: {
+            query?: {
+                /** @description By the clock in Slovenia; without it yesterday. */
+                date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerDay"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    lines_api_v1_power_grid_lines_get: {
+        parameters: {
+            query: {
+                /** @description A day from 2015-01-01 to 2017-01-15. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerLines"];
                 };
             };
             /** @description An argument cannot be used. */

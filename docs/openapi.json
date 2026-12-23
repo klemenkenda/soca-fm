@@ -2258,6 +2258,7 @@
                     "lake": "#/components/schemas/LakeWidget",
                     "map": "#/components/schemas/MapWidget",
                     "official_warnings": "#/components/schemas/OfficialWarningsWidget",
+                    "power_grid": "#/components/schemas/PowerGridWidget",
                     "radiation": "#/components/schemas/RadiationWidget",
                     "ranking": "#/components/schemas/RankingWidget",
                     "river_bed": "#/components/schemas/RiverBedWidget",
@@ -2330,6 +2331,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/BurjaWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PowerGridWidget"
                   },
                   {
                     "$ref": "#/components/schemas/SourceArrivalsWidget"
@@ -8231,6 +8235,50 @@
         "title": "LatestPage",
         "type": "object"
       },
+      "LinePower": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "description": "The line, as in `/map/grid`.",
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "mw": {
+            "description": "All circuits together; without a sign where `out` is None.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mw",
+            "type": "array"
+          },
+          "out": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The country that values above 0 flow to; None: the direction is not known.",
+            "title": "Out"
+          }
+        },
+        "required": [
+          "entity_id",
+          "out",
+          "mw"
+        ],
+        "title": "LinePower",
+        "type": "object"
+      },
       "LinkStart": {
         "additionalProperties": false,
         "properties": {
@@ -10819,6 +10867,56 @@
         "title": "PlantKindCount",
         "type": "object"
       },
+      "PlantPower": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "description": "The plant, as in `/map/grid`.",
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "As in `kinds`.",
+            "title": "Kind",
+            "type": "string"
+          },
+          "mw": {
+            "description": "Below 0 while a pumped-storage plant takes more than it gives.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mw",
+            "type": "array"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          }
+        },
+        "required": [
+          "entity_id",
+          "kind",
+          "mw",
+          "until"
+        ],
+        "title": "PlantPower",
+        "type": "object"
+      },
       "PlayPlace": {
         "additionalProperties": false,
         "properties": {
@@ -10902,6 +11000,320 @@
           "polygon"
         ],
         "title": "PolygonFootprint",
+        "type": "object"
+      },
+      "PowerDay": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "description": "False: the caller may not see these sources; all else is empty.",
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "borders": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "description": "Measured flow; above 0 out of Slovenia.",
+            "title": "Borders",
+            "type": "object"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day by the clock in Slovenia.",
+            "title": "Date"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The time of the first value of each list.",
+            "title": "First"
+          },
+          "kinds": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "description": "Production by kind.",
+            "title": "Kinds",
+            "type": "object"
+          },
+          "plants": {
+            "description": "Only those with a series of their own.",
+            "items": {
+              "$ref": "#/components/schemas/PlantPower"
+            },
+            "title": "Plants",
+            "type": "array"
+          },
+          "pumping": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Pumping",
+            "type": "array"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "integer"
+          },
+          "today": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Today"
+          },
+          "until": {
+            "$ref": "#/components/schemas/PowerUntil"
+          },
+          "use": {
+            "description": "Gross consumption, without pumping; an estimate of ELES.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Use",
+            "type": "array"
+          }
+        },
+        "required": [
+          "allowed",
+          "date",
+          "today",
+          "first",
+          "step_s",
+          "kinds",
+          "use",
+          "pumping",
+          "borders",
+          "plants",
+          "until"
+        ],
+        "title": "PowerDay",
+        "type": "object"
+      },
+      "PowerGridWidget": {
+        "additionalProperties": false,
+        "description": "The electricity of one day on a map of the grid, or the measured flows on lines of 2015 and 2016.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "power_grid",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "day",
+            "enum": [
+              "day",
+              "archive"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "PowerGridWidget",
+        "type": "object"
+      },
+      "PowerLines": {
+        "additionalProperties": false,
+        "properties": {
+          "allowed": {
+            "description": "False: the caller may not see these sources; all else is empty.",
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "borders": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "description": "All measured lines to a country; above 0 out of Slovenia.",
+            "title": "Borders",
+            "type": "object"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "last_day": {
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LinePower"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "allowed",
+          "first_day",
+          "last_day",
+          "first",
+          "step_s",
+          "lines",
+          "borders"
+        ],
+        "title": "PowerLines",
+        "type": "object"
+      },
+      "PowerUntil": {
+        "additionalProperties": false,
+        "description": "The last value of each part on this day; the parts come at different times.",
+        "properties": {
+          "borders": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the border whose values end first.",
+            "title": "Borders"
+          },
+          "production": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Production"
+          }
+        },
+        "title": "PowerUntil",
         "type": "object"
       },
       "Problem": {
@@ -23994,6 +24406,145 @@
         "summary": "The machines and what runs on them",
         "tags": [
           "ops"
+        ]
+      }
+    },
+    "/api/v1/power-grid/day": {
+      "get": {
+        "description": "Every quarter of an hour. The parts end at different times: `until` says when each does.",
+        "operationId": "day_api_v1_power_grid_day_get",
+        "parameters": [
+          {
+            "description": "By the clock in Slovenia; without it yesterday.",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "By the clock in Slovenia; without it yesterday.",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PowerDay"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Production, use, borders and plants on one day",
+        "tags": [
+          "power-grid"
+        ]
+      }
+    },
+    "/api/v1/power-grid/lines": {
+      "get": {
+        "description": "By the hour. The direction is given only for the lines to Austria and Croatia, where it could be proved.",
+        "operationId": "lines_api_v1_power_grid_lines_get",
+        "parameters": [
+          {
+            "description": "A day from 2015-01-01 to 2017-01-15.",
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "description": "A day from 2015-01-01 to 2017-01-15.",
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PowerLines"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Measured flows on some lines, 2015 to 2017",
+        "tags": [
+          "power-grid"
         ]
       }
     },

@@ -16,6 +16,7 @@ import {
   fromFile, indicator,
   officialWarning,
   people,
+  power,
   scenarios,
   serveApi,
   radiation,
@@ -502,18 +503,38 @@ for (const motion of ['no-preference', 'reduce'] as const)
     // the first weeks of a winter are bare: at this pace they are soon over
     await snow.getByRole('button', { name: '4 months/s' }).click();
     await snow.getByRole('button', { name: 'Play', exact: true }).click();
-    // so fast, some days are drawn together: close to the day, and exact as soon as it stops
-    await page.waitForTimeout(600);
-    const seen = new Set<number>();
-    for (let k = 0; k < 25; k++) {
-      const [said, drawn] = await both();
-      expect(Math.abs(said - drawn)).toBeLessThanOrEqual(60);
-      seen.add(drawn);
-      await page.waitForTimeout(60);
+    // The picture glides after the words, and a slow device changes the words less often. At any pace it lies among the
+    // depths just said, and it is exact as soon as it stops.
+    for (let round = 0; round < 3; round++) {
+      if (round > 0) await snow.getByRole('button', { name: 'Play', exact: true }).click();
+      const play = await snow.evaluate(
+        (el) =>
+          new Promise<{ depths: number; beside: number }>((done) => {
+            const said: { at: number; word: number }[] = [];
+            const depths = new Set<number>();
+            let beside = 0;
+            const look = () => {
+              const word = Number(/(\d+) cm of snow/.exec(el.querySelector('[role=slider]')!.getAttribute('aria-valuetext')!)?.[1] ?? 0);
+              const drawn = (-Number(/translate\(0 (-?[\d.]+)\)/.exec(el.querySelector('[data-stands]')!.getAttribute('transform')!)![1]) / 21.3) * 100;
+              const at = performance.now();
+              said.push({ at, word });
+              // it is there after some 70 ms, so what was said earlier than this no longer shows; five frames at least
+              const lately = said.filter((x, k) => x.at > at - 350 || k >= said.length - 5).map((x) => x.word);
+              if (lately.length < said.length) {
+                beside = Math.max(beside, drawn - Math.max(...lately), Math.min(...lately) - drawn);
+                depths.add(Math.round(drawn));
+              }
+              if (depths.size > 25) done({ depths: depths.size, beside });
+              else requestAnimationFrame(look);
+            };
+            look();
+          }),
+      );
+      // days drawn together are an average of their neighbours: at most a little beside them
+      expect(play.beside).toBeLessThanOrEqual(10);
+      await snow.getByRole('button', { name: 'Pause' }).click();
+      await expect.poll(async () => { const [said, drawn] = await both(); return Math.abs(said - drawn); }).toBeLessThanOrEqual(1);
     }
-    expect(seen.size).toBeGreaterThan(5);
-    await snow.getByRole('button', { name: 'Pause' }).click();
-    await expect.poll(async () => { const [said, drawn] = await both(); return Math.abs(said - drawn); }).toBeLessThanOrEqual(1);
   });
 
 for (const motion of ['no-preference', 'reduce'] as const)
@@ -651,6 +672,51 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await expect(card.getByRole('heading')).toHaveText('2015–2024');
   });
 
+for (const motion of ['no-preference', 'reduce'] as const)
+  test(`the electricity of a day agrees with its borders, and says where it is calculated, motion: ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion });
+    await serveApi(page, fromFile(board(answers(ANALYST)), 'power-grid'));
+    await page.goto('/dashboards/power-grid');
+    const day = page.locator('section[data-type="power_grid"]').first();
+    const card = day.locator('section[aria-live]');
+    const slider = day.getByRole('slider');
+    const net = async () => {
+      let sum = 0;
+      for (const gate of await day.locator('[data-at]').allTextContents()) sum += Number(/([\d,]+)\sMW/.exec(gate)![1]!.replace(',', '')) * (gate.includes('out of') ? 1 : -1);
+      return sum;
+    };
+    await expect(card).toContainText('measured on all four borders');
+    const said = await card.getByRole('heading').textContent();
+    expect((await net()) * (said!.includes('exports') ? 1 : -1)).toBe(Number(/([\d,]+)\sMW/.exec(said!)![1]!.replace(',', '')));
+    // the borders end at 18:00: from there the exchange is calculated, and no border has a number
+    await slider.focus();
+    await slider.press('End');
+    await expect(card).toContainText('calculated: production minus use and pumping');
+    await expect(day.locator('[data-at="AT"]')).toHaveText(/no value yet/);
+    await expect(day.getByText(/known until 17:45/)).toBeVisible();
+    // at night Avče pumps
+    await slider.press('Home');
+    for (let k = 0; k < 3; k++) await slider.press('PageUp');
+    await expect(card).toContainText('Pumping at Avče');
+    await day.getByRole('button', { name: 'Play' }).click();
+    await expect.poll(() => slider.getAttribute('aria-valuenow')).not.toBe('12');
+    await day.getByRole('button', { name: 'Pause' }).click();
+  });
+
+test('without access to the electricity there is a sentence and no number', async ({ page }) => {
+  const table = fromFile(board(answers(ANALYST)), 'power-grid');
+  power(table, false);
+  await serveApi(page, table);
+  await page.goto('/dashboards/power-grid');
+  const parts = page.locator('section[data-type="power_grid"]');
+  await expect(parts).toHaveCount(2);
+  for (const part of await parts.all()) {
+    await part.scrollIntoViewIfNeeded(); // a part asks for its data when it comes into sight
+    await expect(part).toContainText('This page is for people who have been given access');
+    await expect(part).not.toContainText('MW');
+  }
+});
+
 test('the sources on the line of time and in the table are one choice', async ({ page }) => {
   await serveApi(page, fromFile(board(answers(ANALYST)), 'new-sources'));
   await page.goto('/dashboards/new-sources');
@@ -698,7 +764,7 @@ test('the sources on the line of time and in the table are one choice', async ({
   await expect(count).toHaveText('40');
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources'])
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'new-sources', 'power-grid'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);
