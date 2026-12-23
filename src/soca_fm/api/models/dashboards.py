@@ -161,6 +161,13 @@ class SnowWidget(Widget):
     view: Literal["scene", "winter", "winters", "sameday", "years"] = "scene"
 
 
+class RiverBedWidget(Widget):
+    """The sinking bed of the Mura: how high the water stands at the same flow since 1956, or the numbers behind it."""
+
+    type: Literal["river_bed"]
+    view: Literal["scene", "years", "periods"] = "scene"
+
+
 class RadiationWidget(Widget):
     """Why natural radiation rises with rain and falls under snow: a scene, or one of the pictures that go with it."""
 
@@ -194,6 +201,7 @@ AnyWidget = Annotated[
     | BuoyWidget
     | LakeWidget
     | SnowWidget
+    | RiverBedWidget
     | RadiationWidget
     | TextWidget,
     Field(discriminator="type"),

@@ -43,6 +43,7 @@ const Buoy = lazy(() => import('./buoy/Buoy'));
 const Lake = lazy(() => import('./lake/Lake'));
 const Radiation = lazy(() => import('./radiation/Radiation'));
 const Snow = lazy(() => import('./snow/Snow'));
+const RiverBed = lazy(() => import('./bed/Bed'));
 
 /** `numbers`: the series of all the numbers on the dashboard, which are asked for together. */
 export function Widget({ widget: w, filters, numbers }: {
@@ -125,6 +126,16 @@ export function Widget({ widget: w, filters, numbers }: {
         <Frame widget={w} title={t(`snow.view.${view}`)}>
           <Suspense fallback={<Loading />}>
             <Snow view={view} />
+          </Suspense>
+        </Frame>
+      );
+    }
+    case 'river_bed': {
+      const view = w.view ?? 'scene';
+      return (
+        <Frame widget={w} title={t(`bed.view.${view}`)}>
+          <Suspense fallback={<Loading />}>
+            <RiverBed view={view} />
           </Suspense>
         </Frame>
       );
