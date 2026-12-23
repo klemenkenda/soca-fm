@@ -23,6 +23,7 @@ import { useCalmTypes, useEventNames } from '../components/overview/eventNames';
 import { diverging, sequential, WIND } from '../components/overview/geo';
 import overview from '../components/overview/overview.module.css';
 import { abroad, QuantityMap, useNewest } from '../components/overview/QuantityMap';
+import { sampled } from '../components/remarks';
 import { Curve, hasNoValue } from '../components/SeriesChart';
 import curve from '../components/SeriesChart.module.css';
 import { Answer, Failed, Forbidden, Loading, NoData } from '../components/states';
@@ -420,6 +421,7 @@ function Newest({ widget, id, numbers }: { widget: Of<'stat'>; id: number; numbe
                 unit={formatUnit(data.unit)}
                 time={data.latest?.ts}
                 timeLabel={data.time_label}
+                sample={sampled(data)}
                 maxDigits={2}
               />
             </Link>

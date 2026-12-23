@@ -15,6 +15,10 @@ export const told = (t: TFunction, value: string, remark: string | null | undefi
 export const sampled = (series: { source: string; statistic: string }): boolean =>
   series.source === 'river_quality' || (series.source === 'drinking_water' && series.statistic === 'max');
 
+/** A place with nothing but such samples: on a map it must not look like a station of now. */
+export const samplesOnly = (groups: { source: string }[]): boolean =>
+  groups.length > 0 && groups.every((g) => g.source === 'river_quality' || g.source === 'drinking_water');
+
 /** The registry has the names of series in English only; those of the rivers say in which form a substance is given. */
 export const riverName = (t: TFunction, series: { source: string; variable?: string | null }): string =>
   series.source === 'river_quality' ? t(`riverQuality.${series.variable}`, { defaultValue: '' }) : '';

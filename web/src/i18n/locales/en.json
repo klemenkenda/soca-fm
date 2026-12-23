@@ -1781,6 +1781,8 @@
     "seriesCount_one": "{{n}} series",
     "seriesCount_other": "{{n}} series",
     "newest": "newest {{age}}",
+    "lastSample": "last sample {{age}}",
+    "hollow": "Hollow circle: single samples of the past, not how it is now.",
     "hidePanel": "Minimize the layers",
     "showPanel": "Expand the layers",
     "full": "Full screen",

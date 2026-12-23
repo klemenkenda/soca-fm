@@ -6685,6 +6685,11 @@ export interface components {
             name: string;
             /** Official */
             official: boolean;
+            /**
+             * Remark
+             * @description The value is a limit, not a measurement. below_detection: less than `value`, the least the method can tell. fewer_than: counted, some were found, but fewer than `value`. above_range: more than `value`.
+             */
+            remark?: ("below_detection" | "fewer_than" | "above_range") | null;
             /** Series Id */
             series_id: number;
             /**

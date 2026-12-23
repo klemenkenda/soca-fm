@@ -1855,6 +1855,8 @@
     "seriesCount_few": "{{n}} vrste",
     "seriesCount_other": "{{n}} vrst",
     "newest": "najnovejša {{age}}",
+    "lastSample": "zadnji vzorec {{age}}",
+    "hollow": "Prazen krog: posamezni vzorci iz preteklosti, ne stanje zdaj.",
     "hidePanel": "Pomanjšaj plasti",
     "showPanel": "Razširi plasti",
     "full": "Celoten zaslon",

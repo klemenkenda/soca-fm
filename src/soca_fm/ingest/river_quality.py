@@ -64,7 +64,8 @@ PROVENANCE = dict(
 
 SIZE = 1_833_526_747  # bytes of the zip
 END = 300_000  # bytes at its end that hold the list of files
-PAUSE = 10.0  # seconds between requests: the Crawl-delay of zenodo.org/robots.txt
+# zenodo.org/robots.txt, read 23 Dec 2026: "Disallow: /api", but "Allow: /api/records/*/files", and "Crawl-delay: 10"
+PAUSE = 10.0  # seconds between requests
 # table -> (variable, unit, unit as it is written in the table)
 TABLES = {
     "NO3N": ("nitrate", "mg/L", "mg{NO3}/L"),

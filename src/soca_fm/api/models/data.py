@@ -28,6 +28,7 @@ class LatestItem(Model):
     series_id: int
     ts: dt.datetime
     value: float | None = Field(None, description="Null when the value is flagged as invalid.")
+    remark: Remark | None = Field(None, description=REMARK)
     unit: str | None = None
     official: bool
     age_s: float = Field(description="Seconds between the value's time and the making of this answer.")
