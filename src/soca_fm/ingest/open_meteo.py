@@ -18,11 +18,14 @@ NON-COMMERCIAL only (commercial: paid key → OPEN_METEO_API_KEY, customer-* hos
 
 from __future__ import annotations
 
+import contextlib
+import dataclasses
 import datetime as dt
 import logging
 
 import pandas as pd
 
+from . import recent
 from .chunks import Chunk, StopRun, run_chunks
 from .common import RateLimiter, chunk_dates, chunk_years, get_secret, get_session, parse_date, write_series_meta
 from .contract import Alias, Connector, Download, Opt, Options, Product
@@ -79,9 +82,13 @@ DEFAULT_VARS = {
 DEFAULT_MODELS = {"archive": "era5_land", "aq": "cams_europe", "prevruns": "ecmwf_ifs025", "histfc": "ecmwf_ifs025"}
 DEFAULT_START = {"archive": "1950-01-01", "aq": "2013-06-01", "prevruns": "2024-01-01", "histfc": "2022-01-01"}
 # The last window of a plan that reaches the present is open (the provider adds to it). It is asked for
-# once and not again, as before: a refresh costs quota (D-009 and the daily limit), so it is by --force.
+# once and not again: a refresh costs quota (D-009 and the daily limit). The product ``recent`` (monthly,
+# D-188) asks for the new days of the running year, of ``archive`` and ``aq``.
 REFRESH_OPEN = dt.timedelta(days=36500)
 SETTLE = dt.timedelta(days=7)  # as long as a window is open (``plan``); the archive is five days behind
+RECENT = (("archive", "towns"), ("archive", "regions"), ("aq", "towns,regions"))  # as in the download queue
+BACK = {"archive": 100, "aq": 10}  # days before our newest that are asked for again: ERA5 is final after months
+QUIET = 62  # days without a newer value before the job reports it: two runs that brought nothing
 log = logging.getLogger(__name__)
 
 SPEC = Connector(
@@ -90,7 +97,21 @@ SPEC = Connector(
     title=DESCRIPTION,
     auth=AUTH,
     provenance=PROVENANCE,
-    products=[Product(api, mode="backfill") for api in HOSTS],  # one product per API
+    products=[
+        *(Product(api, mode="backfill") for api in HOSTS),  # one product per API
+        Product(
+            "recent",
+            mode="periodic",
+            every=dt.timedelta(days=30),
+            job="open_meteo_recent",
+            args="recent",
+            title="Open-Meteo: new days of the reanalysis and of air quality",
+            at="7 13:00",
+            timeout=dt.timedelta(hours=3),
+            late=dt.timedelta(days=35),
+            chunked=False,
+        ),
+    ],
     default=("archive",),
     options=[
         Opt("--points", default="towns,regions", help="towns | regions | grid:0.25 | all (comma-combinable)"),
@@ -174,7 +195,32 @@ def plan(product: str, opts: Options) -> list[Chunk]:
 
 
 def run(product: str, opts: Options) -> list[str]:
-    api = product
+    if product != "recent":
+        return _run(product, plan(product, opts), opts, REFRESH_OPEN)
+    todo = []
+    for api, points in RECENT:
+        o = dataclasses.replace(opts, start=None, extra={**opts.extra, "points": points, "no_wait": True})
+        todo.append((api, [c for c in plan(api, o) if c.open], o))
+
+    def work() -> list[str]:
+        written: list[str] = []
+        failed: list[str] = []
+        for api, chunks, o in todo:
+            written += _run(api, chunks, o, recent.MONTHLY, failed)
+        return recent.all_came(failed, written)
+
+    def latest():
+        return {k: recent.newest(NAME, [c.name for api, cs, _ in todo if api == k for c in cs]) for k in BACK}
+
+    return recent.watched(
+        NAME, "open_meteo_recent", opts, work, latest=latest, quiet=dict.fromkeys(BACK, QUIET), again=28
+    )
+
+
+def _run(
+    api: str, chunks: list[Chunk], opts: Options, refresh: dt.timedelta, failed: list[str] | None = None
+) -> list[str]:
+    """``failed``: only the new days of open parts are asked for, and what fails is noted there."""
     variables = opts.vars or DEFAULT_VARS[api]
     models = opts.models if opts.models is not None else DEFAULT_MODELS[api]
     prev_days = [int(x) for x in str(opts.prev_days).split(",")]
@@ -191,7 +237,9 @@ def run(product: str, opts: Options) -> list[str]:
         return wait + 5
 
     def fetch_one(c: Chunk):
-        params = build_params(api, c.item, c.start, c.end, variables, models, prev_days)
+        have = recent.held(NAME, c, opts) if failed is not None else None
+        first = c.start if have is None else recent.since(c, have, BACK[api])
+        params = build_params(api, c.item, first, c.end, variables, models, prev_days)
         if key:
             params["apikey"] = key
         # one try: a timeout is a failed chunk, resumed later; the waits for the quota are not tries
@@ -208,10 +256,12 @@ def run(product: str, opts: Options) -> list[str]:
         )
         if r.status_code == 429:  # minutely/hourly/daily quota exhausted (or --no-wait)
             log.error("Open-Meteo quota exhausted (%s); stopping — re-run later to resume", r.text[:200])
+            if failed is not None:  # the quota of a day: the job goes on the next day
+                failed.append(f"{c.name}: quota exhausted")
             raise StopRun("quota exhausted")
         if r.status_code != 200:  # the message, not the address: it carries the key
             raise RuntimeError(f"HTTP {r.status_code} from {HOSTS[api]}: {r.text[:300]}")
-        return parse(r.json(), c.item, api)
+        return recent.joined(have, parse(r.json(), c.item, api), first)
 
     def after(c: Chunk, df):
         pmap = {p.id: p for p in c.item}
@@ -240,4 +290,8 @@ def run(product: str, opts: Options) -> list[str]:
             ],
         )
 
-    return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    if failed is None:
+        return run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=refresh, after=after)
+    with contextlib.suppress(RuntimeError):  # nothing at all came: ``failed`` says so
+        return run_chunks(NAME, chunks, recent.counted(fetch_one, failed), opts, refresh_open_after=refresh, after=after)
+    return []

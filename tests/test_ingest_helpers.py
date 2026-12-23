@@ -426,7 +426,10 @@ def test_nothing_yet_is_not_nothing_for_good(parts):
     parts.run(JAN3)
     assert not (common.source_dir("s") / "_empty" / "2026").exists() and parts.left(JAN3) == 0
     parts.run(dt.date(2027, 3, 5))
-    assert (common.source_dir("s") / "_empty" / "2026").exists()
+    marker = common.source_dir("s") / "_empty" / "2026"
+    assert marker.exists()
+    made = dt.datetime(2027, 3, 5).timestamp()                                     # the day of the run, not of the test
+    os.utime(marker, (made, made))
     assert "2026" not in [c.name for c in chunks.todo("s", parts.plan(dt.date(2027, 9, 1)), today=dt.date(2027, 9, 1))]
 
 

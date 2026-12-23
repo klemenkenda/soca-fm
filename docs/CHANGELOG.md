@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Four more archives are kept up to date, D-188 (code)
+
+- New monthly jobs: `nasa_power_recent` (5th), `open_meteo_recent` (7th), `cdse_stats_recent` (9th), `copernicus_points_recent` (11th), each at 13:00. They ask for the new days and the last months before them; the files with the histories since 1940, 1950, 1981 and 2004 are not fetched again.
+- `nasa_power` and the points of `copernicus_cds` no longer fetch a history that is here, except with `--force`.
+- The windows of MODIS evaporation of 2026, marked as empty too early, are asked for once more in May 2027.
+- All eight jobs: a run that failed, or was stopped at its time limit, is tried again the next day and not before the hour at which it began. Until now that was soon after midnight, or within minutes after a stop. `eo_sites_recent` is stopped after 5 hours, not 12.
+- To deploy, after the first four: pull, then restart the supervisor. Nothing starts at once. No migration, no web build.
+
 ## 2026-12-23: Flags for values below detection, "fewer than" and "more than", D-199 (code, the store's part)
 
 - To deploy, with any deployment: pull, `alembic upgrade head` (revision 0031), `jobs restart loader`, `jobs restart api`. The pages show the same with old and new flags, and values loaded from now on get the new ones.

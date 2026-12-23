@@ -22,6 +22,7 @@ License: Copernicus licence (free, attribution); CEMS floods: attribution.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import io
 import logging
@@ -30,8 +31,8 @@ import zipfile
 
 import pandas as pd
 
-from . import limits
-from .chunks import SAVED, Chunk, run_chunks
+from . import limits, recent
+from .chunks import NEVER, SAVED, Chunk, run_chunks
 from .common import (
     chunk_dates,
     get_secret,
@@ -207,7 +208,9 @@ REGION_IDS = (
     "SI043",
     "SI044",
 )
-POINT_REFRESH = dt.timedelta(days=30)  # a point series reaching "now" is asked again after a month
+POINTS = ("era5land_ts", "era5_ts", "cams_solar_ts")  # the history once, then its new days (``recent``, D-188)
+BACK = 100  # days before our newest that are asked for again: ERA5 replaces its first values after 2 to 3 months
+QUIET = 62  # days without a newer value before the job reports it: two runs that brought nothing
 LAG = dt.timedelta(days=8)  # the newest day asked for: ERA5 and CAMS lag behind
 
 SPEC = Connector(
@@ -216,7 +219,22 @@ SPEC = Connector(
     title=DESCRIPTION,
     auth=AUTH,
     provenance=PROVENANCE,
-    products=[Product(p, mode="import" if p == "cams_eu_reanalysis" else "backfill") for p in PRODUCTS],
+    products=[
+        *(Product(p, mode="import" if p == "cams_eu_reanalysis" else "backfill") for p in PRODUCTS),
+        Product(
+            "recent",
+            mode="periodic",
+            every=dt.timedelta(days=30),
+            job="copernicus_points_recent",
+            args="recent",
+            title="Copernicus: new days of ERA5, ERA5-Land and radiation at towns and regions",
+            at="11 13:00",
+            timeout=dt.timedelta(hours=5),  # 96 requests took 3 hours with whole histories; over before 19:35
+            late=dt.timedelta(days=35),
+            chunked=False,
+        ),
+    ],
+    default=tuple(p for p in PRODUCTS if p != "cams_eu_reanalysis"),
     options=[Opt("--points", default="towns,regions", help="point products: towns|regions|grid:0.25|all")],
     aliases=[Alias("--product", to="product")],
     # the commands of the scheduler's download queue
@@ -482,23 +500,44 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     ]
 
 
-def _adopted(c: Chunk) -> bool:
-    """An open point chunk whose file still has the older name (with an end date) and is not due again."""
-    for old in c.supersedes:
-        pattern = out_path(NAME, "x").name.replace("x", old, 1)
-        for f in source_dir(NAME).glob(pattern):
-            if time.time() - f.stat().st_mtime < POINT_REFRESH.total_seconds():
-                return True
-    return False
-
-
 def run(product: str, opts: Options) -> list[str]:
+    if product != "recent":
+        chunks = plan(product, opts)
+        if not opts.force:  # the history of a point is fetched once, its new days are another product
+            chunks = [c for c in chunks if not (c.open and recent.history(NAME, c))]
+        return _run(product, chunks, opts)
+    todo = {p: recent.tails(NAME, plan(p, opts), opts.end or opts.today - LAG, LAG) for p in POINTS}
+
+    def work() -> list[str]:
+        written: list[str] = []
+        failed: list[str] = []
+        for p, (chunks, ends) in todo.items():
+            with contextlib.suppress(RuntimeError):  # nothing came of this product: ``failed`` says so
+                written += _run(p, chunks, opts, ends, failed)
+        return recent.all_came(failed, written)
+
+    return recent.watched(
+        NAME,
+        "copernicus_points_recent",
+        opts,
+        work,
+        latest=lambda: {p: recent.newest(NAME, [c.name for c in chunks]) for p, (chunks, _) in todo.items()},
+        quiet=dict.fromkeys(POINTS, QUIET),
+        again=28,
+    )
+
+
+def _run(
+    product: str,
+    chunks: list[Chunk],
+    opts: Options,
+    ends: dict[str, dt.date] | None = None,
+    failed: list[str] | None = None,
+) -> list[str]:
+    """``ends``: where the histories end; ``chunks`` are then the days after them, and ``failed`` notes failures."""
     store, dataset, mode, _ = PRODUCTS[product]
     fdir = source_dir(NAME) / "files" / product
     ext = _ext(product)
-    chunks = plan(product, opts)
-    if not opts.force:
-        chunks = [c for c in chunks if not (c.open and _adopted(c))]  # of the files, ``run_chunks`` knows (Chunk.path)
     holder: dict = {}
 
     def cds():
@@ -516,10 +555,12 @@ def run(product: str, opts: Options) -> list[str]:
         if mode == "point":
             pt = points()[c.item]
             target = fdir / f"{c.name}.download"
-            req = request_for(product, c.start, c.end, point=pt)
+            have = recent.held(NAME, c, opts) if ends else None
+            first = recent.first_day(c, have, ends[c.name], BACK) if ends else c.start
+            req = request_for(product, first, c.end, point=pt)
             note_request({"api": "cdsapi", "service": store, "url": URLS[store], "dataset": dataset, "request": req})
             cds().retrieve(dataset, req, str(target))
-            return parse_point_csv(target.read_bytes(), product, pt)
+            return recent.joined(have, parse_point_csv(target.read_bytes(), product, pt), first, careful=c.open)
         target = fdir / f"{c.name}.{ext}"
         log.info("%s %s -> %s", dataset, c.name, target.name)
         req = request_for(product, **c.item)
@@ -554,4 +595,7 @@ def run(product: str, opts: Options) -> list[str]:
             ],
         )
 
-    return run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=POINT_REFRESH, after=after)
+    if failed is None:
+        return run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=NEVER, after=after)
+    fetch = recent.counted(fetch_one, failed)
+    return run_chunks(NAME, chunks, fetch, opts, refresh_open_after=recent.MONTHLY, after=after)

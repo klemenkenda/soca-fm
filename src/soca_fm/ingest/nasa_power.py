@@ -12,7 +12,8 @@ import datetime as dt
 
 import pandas as pd
 
-from .chunks import Chunk, run_chunks
+from . import recent
+from .chunks import NEVER, Chunk, run_chunks
 from .common import RateLimiter, get_session, write_series_meta
 from .contract import Connector, Download, Opt, Options, Product
 from .geo import resolve_points
@@ -42,7 +43,9 @@ PARAMS = "T2M,T2M_MAX,T2M_MIN,PRECTOTCORR,RH2M,WS2M,PS,ALLSKY_SFC_SW_DWN,CLRSKY_
 
 
 START = dt.date(1981, 1, 1)
-REFRESH_OPEN = dt.timedelta(days=30)  # the whole-history file is downloaded again about every 30 days
+BACK = 100  # days before our newest that are asked for again: the first values are replaced after some months
+QUIET = 62  # days without a newer value before the job reports it: two runs that brought nothing
+SETTLE = dt.timedelta(days=10)
 
 SPEC = Connector(
     name=NAME,
@@ -50,7 +53,22 @@ SPEC = Connector(
     title=DESCRIPTION,
     auth=AUTH,
     provenance=PROVENANCE,
-    products=[Product("daily", mode="backfill")],
+    products=[
+        Product("daily", mode="backfill"),
+        Product(
+            "recent",
+            mode="periodic",
+            every=dt.timedelta(days=30),
+            job="nasa_power_recent",
+            args="recent",
+            title="NASA POWER: new days at towns and regions",
+            at="5 13:00",
+            timeout=dt.timedelta(hours=3),
+            late=dt.timedelta(days=35),
+            chunked=False,
+        ),
+    ],
+    default=("daily",),
     options=[
         Opt("--points", default="towns,regions", help="towns | regions | grid:0.25 | all (comma-combinable)"),
         Opt("--params", default=PARAMS, help="comma list of POWER parameters (at most 20)"),
@@ -86,12 +104,33 @@ def plan(product: str, opts: Options) -> list[Chunk]:
 
 
 def run(product: str, opts: Options) -> list[str]:
+    """``recent`` (monthly, D-188): the days after the history of each point, in ``daily_<point>_<start>_new<year>``."""
+    if product != "recent":
+        chunks = plan(product, opts)
+        if not opts.force:  # the history is fetched once, its new days are another product
+            chunks = [c for c in chunks if not (c.open and recent.history(NAME, c))]
+        return _run(chunks, opts, {}, NEVER)
+    chunks, ends = recent.tails(NAME, plan("daily", opts), opts.end_or_yesterday(), SETTLE)
+    return recent.watched(
+        NAME,
+        "nasa_power_recent",
+        opts,
+        lambda: _run(chunks, opts, ends, recent.MONTHLY),
+        latest=lambda: {"daily": recent.newest(NAME, [c.name for c in chunks])},
+        quiet={"daily": QUIET},
+        again=28,
+    )
+
+
+def _run(chunks: list[Chunk], opts: Options, ends: dict[str, dt.date], refresh: dt.timedelta) -> list[str]:
+    failed: list[str] = []
     sess, lim = get_session(), RateLimiter(1.0)
     params = opts.get("params", PARAMS)
     units: dict[str, dict] = {}
 
     def fetch_one(c: Chunk):
-        pt = c.item
+        pt, have = c.item, recent.held(NAME, c, opts) if ends else None
+        first = recent.first_day(c, have, ends[c.name], BACK) if ends else c.start
         with lim:
             r = sess.get(
                 API,
@@ -100,7 +139,7 @@ def run(product: str, opts: Options) -> list[str]:
                     "community": "AG",
                     "longitude": pt.lon,
                     "latitude": pt.lat,
-                    "start": f"{c.start:%Y%m%d}",
+                    "start": f"{first:%Y%m%d}",
                     "end": f"{c.end:%Y%m%d}",
                     "format": "JSON",
                 },
@@ -113,7 +152,8 @@ def run(product: str, opts: Options) -> list[str]:
             for k, v in series.items():
                 rows.append((f"power:{pt.id}:{var}", pd.Timestamp(k), None if v == -999 else v))
         units[c.name] = {k: v.get("units") for k, v in js.get("parameters", {}).items()}
-        return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
+        df = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
+        return recent.joined(have, df, first, careful=c.open)
 
     def after(c: Chunk, df):
         pt, unit = c.item, units.pop(c.name, {})
@@ -138,4 +178,5 @@ def run(product: str, opts: Options) -> list[str]:
             ],
         )
 
-    return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    fetch = recent.counted(fetch_one, failed) if ends else fetch_one
+    return recent.all_came(failed, run_chunks(NAME, chunks, fetch, opts, refresh_open_after=refresh, after=after))

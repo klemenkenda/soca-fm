@@ -16,13 +16,16 @@ For 212 municipalities use openEO aggregate_spatial batch jobs instead.
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import logging
+import re
 import time
 
 import pandas as pd
 
-from .chunks import Chunk, plan_years, run_chunks
+from . import recent
+from .chunks import Chunk, StopRun, plan_years, run_chunks
 from .common import RateLimiter, get_secret, get_session, parse_date, write_series_meta
 from .contract import Alias, Connector, Download, Opt, Options, Product
 from .geo import country_geojson, nuts3_regions, region_geojson
@@ -77,6 +80,9 @@ PRODUCTS = {
     "s5p_no2": ("sentinel-5p-l2", s5p("NO2"), "P1D", 0.05, "2018-05-01", {}),
     "s5p_co": ("sentinel-5p-l2", s5p("CO"), "P1D", 0.05, "2018-05-01", {}),
 }
+BACK = 30  # days before our newest that are asked for again
+QUIET = 62  # days without a newer value before the job reports it: two runs that brought nothing
+_USED_UP = re.compile(r"insufficient.{0,3}processing.{0,3}units|quota.{0,40}(exceeded|exhausted)", re.I)
 log = logging.getLogger(__name__)
 
 
@@ -138,7 +144,22 @@ SPEC = Connector(
     title=DESCRIPTION,
     auth=AUTH,
     provenance=PROVENANCE,
-    products=[Product("zonal", mode="backfill")],
+    products=[
+        Product("zonal", mode="backfill"),
+        Product(
+            "recent",
+            mode="periodic",
+            every=dt.timedelta(days=30),
+            job="cdse_stats_recent",
+            args="recent",
+            title="Sentinel-2 vegetation index of the regions: new days",
+            at="9 13:00",
+            timeout=dt.timedelta(hours=2),
+            late=dt.timedelta(days=35),
+            chunked=False,
+        ),
+    ],
+    default=("zonal",),
     options=[Opt("--regions", default="nuts3", help="nuts3 | SI | comma list of NUTS3 ids")],
     aliases=[Alias("--products", to="only")],  # the Sentinel products: s2_ndvi, s1_vv, s5p_no2, s5p_co,
     # the commands of the scheduler's download queue: NDVI only. Sentinel-1 and 5P come from Earth Engine
@@ -173,7 +194,33 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     return out
 
 
+def aligned(product: str, start: dt.date, day: dt.date) -> dt.date:
+    """The provider counts its intervals from the first day asked for: the days before ``day`` that keep them."""
+    step = pd.Timedelta(pd.tseries.frequencies.to_offset(PRODUCTS[product][2].strip("P"))).days
+    return start + dt.timedelta(days=(day - start).days // step * step)
+
+
 def run(product: str, opts: Options) -> list[str]:
+    if product != "recent":
+        return _run(plan(product, opts), opts, REFRESH_OPEN)
+    opts = dataclasses.replace(opts, only=opts.only or ("s2_ndvi",))  # the one the download queue fetches
+    chunks = [c for c in plan(product, opts) if c.open]
+    failed: list[str] = []
+    return recent.watched(
+        NAME,
+        "cdse_stats_recent",
+        opts,
+        lambda: _run(chunks, opts, recent.MONTHLY, failed),
+        latest=lambda: {"s2_ndvi": recent.newest(NAME, [c.name for c in chunks])},
+        quiet={"s2_ndvi": QUIET},
+        again=28,
+    )
+
+
+def _run(chunks: list[Chunk], opts: Options, refresh: dt.timedelta, failed: list[str] | None = None) -> list[str]:
+    if not opts.dry_run and not opts.force and (why := recent.quota_wait(NAME, "CDSE", opts.today)):
+        log.warning("[%s] %s", NAME, why)
+        return []
     sess, lim = get_session(), RateLimiter(0.5)
     auth: dict = {}
 
@@ -184,22 +231,28 @@ def run(product: str, opts: Options) -> list[str]:
 
     def fetch_one(c: Chunk):
         prod, reg = c.item
+        have = recent.held(NAME, c, opts) if failed is not None else None
+        first = c.start if have is None else aligned(prod, c.start, recent.since(c, have, BACK))
         geom = country_geojson() if reg == "SI" else region_geojson(reg)
         tok = bearer()
         for attempt in range(2):
             with lim:
                 r = sess.post(
                     STATS_URL,
-                    json=body(prod, geom, c.start, c.end),
+                    json=body(prod, geom, first, c.end),
                     headers={"Authorization": f"Bearer {tok}"},
                     timeout=600,
                 )
             if r.status_code != 401 or attempt:
                 break
             tok = bearer(renew=True)  # expired mid-request: renew, retry once
+        if r.status_code >= 400 and _USED_UP.search(r.text):
+            recent.used_up(NAME, r.text[:200], opts.today)
+            log.warning("[%s] %s", NAME, recent.quota_wait(NAME, "CDSE", opts.today))
+            raise StopRun("quota used up")
         if r.status_code >= 400:
             raise RuntimeError(f"HTTP {r.status_code}: {r.text[:300]}")
-        return parse(r.json(), prod, reg)
+        return recent.joined(have, parse(r.json(), prod, reg), first)
 
     def after(c: Chunk, df):
         prod, reg = c.item
@@ -224,4 +277,7 @@ def run(product: str, opts: Options) -> list[str]:
             ],
         )
 
-    return run_chunks(NAME, plan(product, opts), fetch_one, opts, refresh_open_after=REFRESH_OPEN, after=after)
+    if failed is None:
+        return run_chunks(NAME, chunks, fetch_one, opts, refresh_open_after=refresh, after=after)
+    fetch = recent.counted(fetch_one, failed)
+    return recent.all_came(failed, run_chunks(NAME, chunks, fetch, opts, refresh_open_after=refresh, after=after))
