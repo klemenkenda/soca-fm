@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: A helper that answers questions on the pages, the web part, D-205 (code)
+
+- A person who is logged in has a button in the corner (on a phone in the bar) of every page with a menu. It opens the panel "Ask" beside the page: a question in words, an answer with links, charts, tables and how it was computed. The situation board, screens on a wall and visitors have no button and ask the server nothing.
+- Always in sight: a language model reads the question and can be wrong, no personal data, deleted after 7 days, how many questions are left. Under each answer one can open exactly what went to the language model.
+- An answer written by our server says so, and why. A chart has one unit; two units are two charts. Links lead to pages of this site only.
+- A question goes on from the one before for an hour; after that it begins anew and sends nothing of the old ones.
+- To deploy: with the server's part (0036), the web build. While `SOCA_FM_CHAT_ON` is empty the panel says that it is switched off.
+
 ## 2026-12-24: Why data are missing, D-204 (code)
 
 - Each night the gaps of the last 14 days are looked up in the files we received, and the runs of our own download are read from the journal of the jobs. The page Missing data tells the reason of a day on mouse over: in our files but not in the database, our download did not run or failed, or the provider did not give the values. What cannot be proved is "not known".

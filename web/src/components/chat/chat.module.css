@@ -72,7 +72,9 @@
 .how h3 { margin: 0 0 4px; font-size: 13px; }
 .how p { margin-bottom: 8px; color: var(--muted); }
 .how dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 14px; margin: 0; }
+.how dl + dl { margin-top: 10px; }
 .how dt { color: var(--muted); }
+.how .which { grid-column: 1 / -1; color: var(--fg); }
 .how dd { margin: 0; }
 
 .panel form { padding: 12px 20px 16px; border-top: 1px solid var(--line); }

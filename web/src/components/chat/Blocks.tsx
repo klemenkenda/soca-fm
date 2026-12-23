@@ -44,10 +44,10 @@ function Caption({ s }: { s: ChartSeries }) {
 
 function Line({ s }: { s: ChartSeries }) {
   const { i18n } = useTranslation();
-  const known = s.points.map((p) => p[1]).filter((v) => v != null);
+  const known = s.points.filter((p) => p[1] != null);
   if (known.length === 0) return null;
   if (known.length === 1) // no line goes through one value
-    return <figure className={css.figure}><Caption s={{ ...s, unit: null }} /><b>{formatNumber(known[0]!, i18n.language, 1)} {formatUnit(s.unit)}</b></figure>;
+    return <figure className={css.figure}><Caption s={{ ...s, unit: null }} /><b>{formatNumber(known[0]![1]!, i18n.language, 1)} {formatUnit(s.unit)}</b> <small>{formatLocalDay(known[0]![0], i18n.language)}</small></figure>;
   return (
     <figure className={css.figure}>
       <Caption s={s} />
@@ -126,8 +126,9 @@ function How({ m }: { m: Method }) {
     <section className={css.how} aria-label={t('chat.how')}>
       <h3>{t('chat.how')}</h3>
       <p>{HOW.has(m.how) && t(`chat.method.${m.how as keyof typeof words.method}`)}{m.notes?.map((n) => <strong key={n}> {t(`chat.note.${n}`)}</strong>)}</p>
-      {m.items.map((x) => (
-        <dl key={`${x.source} ${x.from}`}>
+      {m.items.map((x, i) => (
+        <dl key={i}>
+          {m.items.length > 1 && x.quantity && <dt className={css.which}>{x.quantity}</dt>}
           <dt>{t('chat.source')}</dt>
           <dd>
             {x.source ? <Link to={`/catalogue/sources/${x.source}`}>{x.title}</Link> : x.title}{x.publisher && `, ${x.publisher}`}
