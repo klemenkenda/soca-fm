@@ -27,6 +27,7 @@ log = logging.getLogger(__name__)
 Conn = psycopg.Connection[Any]
 WORDS = Path(__file__).parents[1] / "registry" / "plain.csv"
 SNOW = [f"arso:meteo:daily:1890:{v}" for v in ("sneg_skupni", "sneg_novi", "t2m_klima")]
+KRKA = [f"arso:hydro:surface:7160:water_level_cm:{k}" for k in ("daily", "hourly", "live")]
 MURA = [f"arso:hydro:surface:{g}:{v}:daily" for g in (1070, 1060) for v in ("water_level_cm", "discharge_m3s")]
 BUOY = "arso:hydro:surface:9400:water_temp_c:live"
 # an indicator -> the quantities it is worked out from; those that count alerts or watch the system have none
@@ -120,6 +121,7 @@ _ASKS: dict[str, Callable[[_Reader, dict[str, Any], dict[str, Any]], set[int]]] 
     "lake": lambda r, w, f: r.keys([cerknica.LEVEL + part for part in ("daily", "hourly", "live")]),
     "snow": lambda r, w, f: r.keys(SNOW),
     "river_bed": lambda r, w, f: r.keys(MURA),
+    "river_town": lambda r, w, f: r.keys(KRKA),
     "radiation": _Reader.radiates,
     "burja": lambda r, w, f: r.keys([burja.STATION + v for v in burja.KEYS.values()]),
     "power_grid": lambda r, w, f: r.keys(power_grid.keys(w.get("view") or "day")),

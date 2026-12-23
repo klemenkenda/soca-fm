@@ -2375,7 +2375,9 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **Light moves only over the borders, and stands for the whole border.** No light runs along a line: the register has many lines only in pieces, and the present flow on them is not known to us. A line without a measurement glows evenly, and the key says so.
 - **A plant has a disc only if it has values of its own:** Krško, Šoštanj (units 5 and 6), Brestanica (gas units 4 and 5) and Avče. The others are dashed rings; their power is only in the sums by kind.
 - **The exchange is measured where all four borders have a value, else calculated** as production minus use and pumping, and the page says which. Over 60 days up to 21 December 2026 (some 5,650 quarters of an hour) the two differed by less than 1 MW in the middle case and by 4 MW at the 95th percentile. Without pumping in the sum the 95th percentile is 169 MW.
-- **Every part says until when it is known.** The day that opens is yesterday, the newest whole one.
+- **A zero that the balance contradicts is a gap.** ENTSO-E sometimes gives 0 in both directions for a single quarter of an hour between hundreds of MW. Of 151 quarters with such a double zero in 60 days, 146 agree with the balance within 10 MW and 5 miss it by more than 100 MW; none lies between. Above 50 MW the border has no value there, and the exchange is calculated. Where the balance itself is not known, the mark `suspect` that the store gives to a short double zero (D-177) decides.
+- **Every part says until when it is known.** The page opens on today at the newest value, or on yesterday while today has less than an hour or its newest value is more than four hours old.
+- **The newest quarter of an hour of each series is left out.** ELES and ENTSO-E both give it before it is complete: on 23 December the last quarter of hydro, gas and use was visibly too low.
 - **The old flows are a part of their own**, with their date beside the picture. Values above 3,000 MW are left out as errors of the source (the store has some near -5,000,000; D-175 marks them invalid).
 
 **The direction of the old flows.** ELES does not document the sign. We set the lines that cross a border against ENTSO-E's flow over that border in the same hours, by least squares:
@@ -2699,3 +2701,33 @@ With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net
 - **Worse, and then switched off**: a larger error, the whole range on that side.
 
 **Not known.** The gain in the mixture could not be tested: the hourly flow begins on 17 November 2026. The shipped net was fitted on a PC from copies of the same data with the functions of `river_net_fit.py`; its command does not yet read the stations, to be added if the trial succeeds.
+
+## D-157: Kostanjevica na Krki shows the level at Podbočje and what was reported, never water in the streets (2026-12-23)
+
+**Context.** The old town lies on an island in a bend of the Krka and is flooded again and again. The nearest gauge is Podbočje, downstream. No authority has published what happens in the town at which level; newspapers have named a few levels.
+
+**Decision.**
+
+- **The picture is painted by our own script**, `scripts/build_kostanjevica_scene.py`, without a photograph. True are the rivers, the bridges, the larger roads and the place, size and floors of each building (DRSV, GURS); the rest is drawn, and the page says which is which.
+- **The picture does not change with the water.** Which street is under water at which level is not measured, so nothing is painted there.
+- **ARSO's levels and the reports are never alike**: ARSO's stand left of the staff as lines, the reports right of it as hatched ranges, "about 380 cm", each with paper, date and link. They are no thresholds and have no colour of a warning.
+- **Counting begins in 1959.** Before, the same flow stood up to 20 cm differently at the gauge; those years are shown, not ranked.
+- **The peak of 2010**: the civil protection names 457 cm without naming the gauge; our 450 cm is the mean of a day. Both are said.
+- **The forecast is called not tested in a flood**, since the Krka has not been high since it is made.
+
+**Consequences.** If the municipality or the civil protection publishes what happens at which level, their figures replace those of the press.
+
+## D-178: The rain of ICON-EU is kept as issued, on the model's own grid (2026-12-23)
+
+**Context.** The river forecast reads the rain of ECMWF at 0.25°. ICON-EU of the German weather service has cells of about 6.5 km, but its runs stay on the server for a day only, and we know of no archive of its own at DWD. A comparison needs runs that somebody kept.
+
+**Decision.**
+
+- **One run a day, 00 UTC, hours 6 to 102 in steps of 6**: the river forecast reads 72 hours, up to 26 hours after the start of the run.
+- **On the model's own triangles**, 1,741 cells in 45.0 to 47.25° N, 13 to 17° E, not averaged and not moved. DWD no longer gives the regular grid.
+- **The identifier of the grid is checked in every file.** On another grid the same cell numbers are other places, so the job stops until somebody has looked.
+- **Only whole runs lie where a forecast looks**; the steps of an unfinished one are in `files/partial/`.
+- **Files, no series**: a series for each cell would be 11 million forecast values a year, and nothing reads single cells. The means of the catchments come later, with the forecast that uses them.
+- **Public**, CC BY 4.0, with DWD's words "Quelle: Deutscher Wetterdienst"; what is computed from it must say so.
+
+**Consequences.** No forecast changes. Totals are rounded in the file, so the rain of six hours can come out as -0.002 mm.

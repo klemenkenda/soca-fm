@@ -116,6 +116,13 @@
       "table": "Preglednica virov"
     }
   },
+  "town": {
+    "view": {
+      "scene": "Mesto na otoku in Krka",
+      "floods": "Najvišje poplave",
+      "months": "Kdaj je Krka visoka"
+    }
+  },
   "bed": {
     "view": {
       "scene": "Enak pretok, vedno nižja voda",
@@ -2065,7 +2072,8 @@
   },
   "dashboard": {
     "title": "Nadzorne plošče",
-    "lead": "Strani, sestavljene iz zemljevidov, grafov in seznamov: za kraj, reko ali dežurstvo.",
+    "lead": "Strani, sestavljene iz zemljevidov, grafov in seznamov: za kraj, reko ali dežurstvo. Slike so primeri in ne kažejo današnjih vrednosti.",
+    "example": "primer",
     "warnings": "Opozorila, odprta in pričakovana",
     "none": "Drugih nadzornih plošč, ki bi jih lahko videli, ni. Nekatere so vidne šele po prijavi.",
     "new": "Nova plošča",
@@ -2108,6 +2116,7 @@
       "lake": "Cerkniško jezero",
       "snow": "Sneg na Kredarici",
       "river_bed": "Mura, ki se poglablja",
+      "river_town": "Kostanjevica na Krki",
       "source_arrivals": "Novi viri podatkov",
       "buoy": "Boja Vida",
       "power_grid": "Elektrika v omrežju",

@@ -168,6 +168,13 @@ class RiverBedWidget(Widget):
     view: Literal["scene", "years", "periods"] = "scene"
 
 
+class RiverTownWidget(Widget):
+    """Kostanjevica na Krki on its island and the level of the Krka at Podbočje, or the numbers behind it."""
+
+    type: Literal["river_town"]
+    view: Literal["scene", "floods", "months"] = "scene"
+
+
 class RadiationWidget(Widget):
     """Why natural radiation rises with rain and falls under snow: a scene, or one of the pictures that go with it."""
 
@@ -223,6 +230,7 @@ AnyWidget = Annotated[
     | LakeWidget
     | SnowWidget
     | RiverBedWidget
+    | RiverTownWidget
     | RadiationWidget
     | BurjaWidget
     | PowerGridWidget
@@ -302,8 +310,26 @@ class DashboardItem(Model):
     may_edit: bool = Field(description="Whether the caller may save a new version.")
 
 
+class Tile(Model):
+    """Where a widget stands and what kind it is: enough for a drawing of the dashboard."""
+
+    type: str
+    x: int
+    y: int
+    w: int
+    h: int
+
+
+class DashboardCard(DashboardItem):
+    about: str | None = Field(
+        None, description="The question it answers, in the language asked for, else in the other."
+    )
+    draft: bool = Field(description="Nobody of its audience has used it yet.")
+    tiles: list[Tile] = Field(description="From the top left to the bottom right.")
+
+
 class DashboardList(Model):
-    items: list[DashboardItem]
+    items: list[DashboardCard]
     may_create: bool
 
 

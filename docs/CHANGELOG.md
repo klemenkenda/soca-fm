@@ -10,7 +10,28 @@ Times are local (CET) unless marked UTC.
 - Models on trial are a thing of their own: `trial` of a group in `targets.yaml`, the command `python -m soca_fm.forecast trial` and the job `forecast_trial`, every hour. It makes only what the scheduled run has already made, and takes that run's stored Chronos-2 forecast, so it needs no graphics card and cannot hold the scheduled runs up. The operators' page of jobs says whether it ran.
 - They are scored every day with the others. What will count as better was written down before (D-173).
 - No new requests to any provider. No migration.
-- To deploy: pull; `jobs restart forecast`; `jobs restart api`. The supervisor starts the new job `forecast_trial` by itself; its log should say `"failed": 0`. No web build.
+- To deploy: pull; `jobs restart forecast`; `jobs restart api`. The supervisor starts the new job `forecast_trial` by itself; its log should say `"failed": 0`. No web build. To switch the trial off: `jobs pause forecast_trial`; for good, take `trial` out of the rivers in `targets.yaml`.
+
+## 2026-12-23: The page of dashboards asks for little (code)
+
+- It drew every dashboard small and live: 35 requests for a visitor, who has 60 a minute, so somebody who opened a few pages quickly was refused. Now `GET /dashboards` brings the sentence, the draft mark and the places of the widgets, and the cards show stored photographs, or a drawing where there is none. The page itself asks once, however many dashboards there are. The limit stays.
+- Pictures of dashboards that are not public have invented values. The page says that the pictures are examples. New ones: `web/scripts/cards.mjs`.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration.
+
+## 2026-12-23: A dashboard of Kostanjevica na Krki, D-157 (code)
+
+- "Kostanjevica na Krki, the town on an island": the island drawn from our own data, and beside it a staff with the level of the Krka at Podbočje: now, on any day since 1947, or as the visitor asks. Below: the ten highest floods since 1959, the months of high water, and the forecast.
+- What newspapers reported of the town stands apart from ARSO's levels, with paper, date and link. There is no map of water in the streets, and the page says why.
+- New sources of data: GURS's register of addresses shows how many addresses it holds; the registry sync counts them once per file.
+- A new kind of widget, `river_town`. No new endpoint. Its code, words and picture load only with it.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`; `jobs restart registry` (its first run takes about 15 s longer, as it counts the addresses). No migration.
+
+## 2026-12-23: The rain that DWD's ICON-EU forecasts is kept from now on, D-178 (code)
+
+- New source `icon_eu`, public, no key: the run of 00 UTC, 6 to 102 hours in steps of 6, for 1,741 cells of the model's own grid around Slovenia. About 10 MB a day come, 0.1 MB is kept.
+- Files only (`raw/icon_eu/files/`), nothing in the database, no page and no forecast changes.
+- DWD keeps a run for about a day. The job looks every hour from 03 UTC on and fails from 06 UTC on while the run is not whole, so that somebody can still mend it.
+- To deploy: pull (the supervisor starts the new job `icon_eu` by itself), `jobs status` after a few minutes: `raw/icon_eu/files/` holds `cells.parquet` and `run_<today>00.parquet`. If it says that CCSDS packing is not supported, eccodes has to be renewed. Then `jobs restart registry`, `jobs restart api`. No migration, no web build.
 
 ## 2026-12-23: All three in one deployment: hot spots, respiratory viruses, the repair of ENTSO-E (code)
 
@@ -41,6 +62,13 @@ Times are local (CET) unless marked UTC.
 - The last 24 hours are asked for again at every run, and a later answer wins. ENTSO-E also sends single quarters of a border flow as a false 0, and had not corrected them hours later: a short 0 in both directions between large flows is therefore marked `suspect`. The first run starts 24 hours before the last stored value, so it puts that quarter right however long the job was paused; if the daily run has that day by then, its value counts.
 - A run takes about four minutes (244 s measured), not one: ENTSO-E answers most requests in 11 to 23 s, the outages of the lines in 58 s. The job counts as stuck after 45 minutes.
 - To deploy: see "All three in one deployment" above.
+
+
+## 2026-12-23: The electricity page opens on today, and shows no unfinished or mistaken values (code)
+
+- It opens on today at the newest value, or on yesterday while today has less than an hour or its newest value is more than four hours old. The newest quarter of an hour of each series is left out, because the sources give it before it is complete.
+- ENTSO-E sometimes gives 0 both ways for one quarter of an hour. Where production, use and pumping contradict it by more than 50 MW, the border now has no value and the exchange is calculated; true zeros stay (D-176).
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration.
 
 ## 2026-12-23: The electricity page builds on Windows (code)
 

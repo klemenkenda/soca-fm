@@ -131,6 +131,7 @@ This catalogue lists every time-series source considered for SOČA-FM. For each 
 |---|---|---|---|---|---|
 | **Open-Meteo Previous Runs** | `open_meteo --api prevruns` | `<var>_previous_dayN`: the value as forecast N days earlier. Default ECMWF IFS 0.25°, T2m/precipitation/wind/SW radiation, leads 1,2,3,5,7 (D-014) | IFS/ICON from **2024** | – (non-commercial) | ✅ ⬇️ quota-limited (several days) |
 | **ECMWF open data** (AWS bucket) | `ecmwf_opendata` | IFS as issued (0.4° until 2024-01, then 0.25°), 00 UTC runs, steps 0–240 h. 2t, tp, 10u/10v, msl, sp, 2d, ssrd are fetched via byte ranges and **cropped to SI ±0.5°** → `series_id, timestamp (valid), value, issue_time` | **2023-01-18→** | – | ✅ ⬇️ in progress (~25 s/run) |
+| **ICON-EU rain** (DWD open data; D-178) | `icon_eu` | forecast rain as issued: total since the start of the run at 1,741 cells of the model's own grid (about 6.5 km) around Slovenia, 00 UTC run, 6 to 102 h in steps of 6; files only | **daily**, from the first run on (DWD keeps a run for about a day) | – (CC BY 4.0) | ✅ tried 2026-12-23 |
 | Open-Meteo Historical Forecast | `open_meteo --api histfc` | stitched short-lead forecasts (≈ analysis, *not* fixed-lead) | 2022→ (model dependent) | – | ✅ (use only as a proxy) |
 | **ALADIN-SI archive** (ARSO) | 📝 | operational ARSO NWP as issued | needs a data agreement with ARSO (PROPOSAL §11 Q2) | agreement | 📝 |
 | EFAS / CAMS issued forecasts | see §2/§3 | | | CDSAPI_KEY | 🧪 |

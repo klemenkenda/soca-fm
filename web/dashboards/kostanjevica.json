@@ -1,0 +1,74 @@
+{
+  "title_en": "Kostanjevica na Krki, the town on an island",
+  "title_sl": "Kostanjevica na Krki, mesto na otoku",
+  "access_class": "public",
+  "spec": {
+    "category": "environment",
+    "about_en": "How high the Krka stands now, on the days of the great floods, and what was then reported from the town.",
+    "about_sl": "Kako visoka je Krka zdaj, kako visoka je bila ob velikih poplavah in kaj so takrat poročali iz mesta.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "scene",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 12
+      },
+      {
+        "id": "floods",
+        "x": 0,
+        "y": 12,
+        "w": 7,
+        "h": 6
+      },
+      {
+        "id": "months",
+        "x": 7,
+        "y": 12,
+        "w": 5,
+        "h": 6
+      },
+      {
+        "id": "ahead",
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 6
+      },
+      {
+        "id": "note",
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 2
+      }
+    ],
+    "widgets": {
+      "scene": {
+        "type": "river_town",
+        "view": "scene"
+      },
+      "floods": {
+        "type": "river_town",
+        "view": "floods"
+      },
+      "months": {
+        "type": "river_town",
+        "view": "months"
+      },
+      "ahead": {
+        "type": "timeseries",
+        "series_key": "arso:hydro:surface:7160:water_level_cm:live"
+      },
+      "note": {
+        "type": "text",
+        "md_en": "**The next three days.** The dashed part of the curve is our own forecast for Podbočje, not an official one. **Not tested in a flood:** the Krka has not been high since we began to forecast it. In danger go by ARSO and the civil protection.\n\n**What is at stake.** The risk assessment of the municipality from 2013 says that a flood as it comes once in 50 years stops the traffic through the island and endangers both wooden bridges. At least 600 people in about 150 households along the Krka are at risk. [The assessment (in Slovenian)](https://www.kostanjevica.si/DownloadFile?id=621200)",
+        "md_sl": "**Naslednji trije dnevi.** Črtkani del krivulje je naša napoved za Podbočje, ne uradna. **V poplavi še ni preizkušena:** odkar jo računamo, Krka ni bila visoka. Ob nevarnosti upoštevajte ARSO in civilno zaščito.\n\n**Kaj je ogroženo.** Občinska ocena ogroženosti iz leta 2013 pravi, da poplava s 50-letno povratno dobo ustavi promet skozi otok in ogrozi oba lesena mostova. Ob Krki je ogroženih najmanj 600 ljudi v približno 150 gospodinjstvih. [Ocena ogroženosti](https://www.kostanjevica.si/DownloadFile?id=621200)"
+      }
+    },
+    "filters": {
+      "period": "7d"
+    }
+  }
+}
