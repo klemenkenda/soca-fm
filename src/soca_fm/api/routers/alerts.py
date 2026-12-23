@@ -34,7 +34,9 @@ _HIDDEN = ("source_id", "label_en", "label_sl", "quantity_en", "quantity_sl", "a
 
 
 def _operator_changing(request: Request, access: Annotated[Access, Depends(require_scope("ops"))]) -> Access:
-    """An operator, with the proof that our own page sent the request."""
+    """An operator who is logged in, with the proof that our own page sent the request."""
+    if access.via != "session":
+        raise Problem(403, "An alert is acknowledged in the application, not with a token.")
     if not auth.csrf_ok(request.method, request.headers, access):
         raise Problem(403, f"Send the header {auth.CSRF_HEADER}: {auth.CSRF_VALUE} with this request.")
     return access

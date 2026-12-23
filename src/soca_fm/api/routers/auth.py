@@ -75,10 +75,14 @@ def _logged_in(access: Caller) -> auth.Access:
 
 
 def _changes(request: Request, access: Caller) -> auth.Access:
-    """For requests that change something: the caller, with the proof that our own page sent the request."""
+    """For requests that change something: a person who is logged in, with the proof that our own page
+    sent the request. A token does not do, not even to revoke one."""
     if not auth.csrf_ok(request.method, request.headers, access):
         raise Problem(403, f"Send the header {auth.CSRF_HEADER}: {auth.CSRF_VALUE} with this request.")
-    return _logged_in(access)
+    access = _logged_in(access)
+    if access.via != "session":
+        raise Problem(403, "This is done by a person who is logged in, not with a token.")
+    return access
 
 
 def _admin(access: Annotated[auth.Access, Depends(_changes)]) -> auth.Access:

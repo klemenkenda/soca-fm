@@ -688,6 +688,7 @@
     "seismic": "Earthquakes",
     "public safety": "Safety",
     "public health": "Health",
+    "drinking water": "Drinking water",
     "street lighting": "Street lighting",
     "calendar": "Calendar",
     "other": "Other"
@@ -978,6 +979,7 @@
     "grid_point": "model point",
     "land_patch": "land-use patch",
     "admin_unit": "administrative unit",
+    "drinking_water_area": "drinking water supply area",
     "statistical_region": "statistical region",
     "country": "country",
     "bidding_zone": "bidding zone",
@@ -2848,6 +2850,43 @@
       "login": "The password must not contain the username.",
       "common": "That password is among the first ones anybody would try. Choose another.",
       "current": "The current password is not right."
+    }
+  },
+  "tokens": {
+    "title": "API tokens",
+    "lead": "With a token, Claude Code and other programs can read the data in your name. They can only read, not change anything.",
+    "new": "New token",
+    "name": "Name",
+    "nameHint": "What it is for, such as: Claude Code on my laptop.",
+    "until": "Valid until",
+    "days": "{{date}} ({{days}} days)",
+    "opened": "Also the data opened to me",
+    "provider": "What an assistant such as Claude reads goes to the company that provides it. We are not allowed to pass on some of the data that are not public. Without this the token sees public data only.",
+    "ops": "Also Operations",
+    "opsHint": "The state of the system: jobs, logs and the loader.",
+    "create": "Create the token",
+    "made": "The token is ready",
+    "once": "Copy it now: it will not be shown again.",
+    "token": "Token",
+    "claude": "For Claude Code, run this line in a terminal:",
+    "line": "Line for Claude Code",
+    "plain": "Claude Code stores the token as plain text in its settings on that computer. If somebody else may have seen it, revoke it here.",
+    "done": "Done",
+    "none": "You have no valid tokens.",
+    "ended": "Expired and revoked ({{n}})",
+    "used": "Last used",
+    "sees": {
+      "title": "Sees",
+      "public": "public data",
+      "opened": "public data and data opened to you",
+      "ops": "Operations"
+    },
+    "revoke": "Revoke",
+    "sure": "Programs that use it will stop at once.",
+    "revoked": "revoked {{date}}",
+    "failed": {
+      "403": "This is not allowed. If your account has a second factor, enter its code first.",
+      "other": "That did not work. Try again."
     }
   },
   "account": {
