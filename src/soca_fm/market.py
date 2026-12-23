@@ -25,6 +25,11 @@ FEW = f"<{FEWEST}"
 Value = float | str | None
 
 
+def _given(meta: dict[str, Any]) -> dict[str, Any]:
+    """What the connector wrote about a series: the registry keeps it under ``raw``."""
+    return meta.get("raw") or {}
+
+
 def years(conn: Any, access: Any) -> tuple[dict[str, Any], set[int]]:
     """Every whole year; the country and each municipality with a value per year, None where there is none."""
     rows = query.of_december(conn, access, PREFIX, list(FIELDS))
@@ -33,18 +38,19 @@ def years(conn: Any, access: Any) -> tuple[dict[str, Any], set[int]]:
     for _, kind, _, _, what, meta, found in rows:
         if kind == "country":
             country[FIELDS[what]] = {int(y): v for y, v in found.items()}
-            database = max(filter(None, (database, meta.get("database"))), default=None)
+            database = max(filter(None, (database, _given(meta).get("database"))), default=None)
     span = sorted(set(country.get("flat_sales", {})) & set(country.get("house_sales", {})))
+    since = {r[0]: int(_given(r[5])["since"]) for r in rows if _given(r[5]).get("since")}
     places: dict[int, dict[str, Any]] = {}
-    for entity, kind, name, _, what, meta, found in rows:
+    for entity, kind, name, _, what, _, found in rows:
         if kind != "municipality":
             continue
         place = places.setdefault(
             entity, {"entity_id": entity, "name": name, **{f: [None] * len(span) for f in FIELDS.values()}}
         )
-        field, first = FIELDS[what], int(meta.get("since") or 0)
+        field = FIELDS[what]
         missing: Value = FEW if field.endswith("_sales") else None
-        place[field] = [found.get(str(y), missing if y >= first else None) for y in span]
+        place[field] = [found.get(str(y), missing) if y >= since.get(entity, 0) else None for y in span]
     whole = {f: [country.get(f, {}).get(y) for y in span] for f in FIELDS.values()}
     return {
         "years": span,

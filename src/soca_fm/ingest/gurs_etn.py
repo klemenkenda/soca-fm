@@ -101,7 +101,9 @@ RENAMED = {
     "sv_trojica_v_slov_goricah": "sveta_trojica_v_slovenskih_goricah",
     "sveti_jurij_v_slov_goricah": "sveti_jurij_v_slovenskih_goricah",
 }
-YOUNGER = ("ankaran", "mirna")  # split off since the register began: nothing before the first file that names them
+# split off since the register began, with their first whole year in the files; Ankaran is in single rows of older ones,
+# while its other sales of those years are still under Koper
+YOUNGER = {"ankaran": 2015, "mirna": 2012}
 _FILE = re.compile(r"^sales_(\d{4})_(\d{8})\.zip$")
 log = logging.getLogger(__name__)
 
@@ -208,7 +210,7 @@ def monthly(
     deals: pd.DataFrame, months: pd.PeriodIndex, places: Iterable[str], since: dict[str, int] | None = None
 ) -> pd.DataFrame:
     """``timestamp, series_id, value``. ``places``: the municipalities, which get a zero for a year in which nothing was
-    sold, from the year ``since`` on. A sale in another place counts for the country."""
+    sold; one of ``since`` has no value that looks at an earlier year. A sale in another place counts for the country."""
     if months.empty:
         return pd.DataFrame(columns=["timestamp", "series_id", "value"])
     deals = deals[deals["month"].isin(months)]
@@ -243,11 +245,34 @@ def monthly(
             sold.index = pd.MultiIndex.from_product([sold.index, [pd.Period(f"{y}-12", "M")]], names=["place", "month"])
             add(f"{word}_sales_12m", sold.astype(float))
         year = median(wide[wide["month"].isin(whole)].groupby(["place", "month"]), kind)
+        year = year[[(m - WINDOW + 1).year >= (since or {}).get(p, 0) for p, m in year.index]]
         keep = [
             (p, m) for p, s in year.groupby(level="place") for m in apart(sales[p], s.index.get_level_values("month"))
         ]
         add(name, year[year.index.isin(keep)])
     return pd.concat(out, ignore_index=True).sort_values(["series_id", "timestamp"], ignore_index=True)
+
+
+def taken_back(df: pd.DataFrame, before: pd.DataFrame, since: dict[str, int]) -> pd.DataFrame:
+    """``df`` with a row without a value for everything that ``before`` had and it has not. A late sale can change which
+    windows may be written, and the store keeps what no file takes back: an old window beside the new ones could differ
+    from one of them by a single sale. ``since``: also every year before it, written until 23 Dec 2026."""
+    had = before[["series_id", "timestamp"]].copy()
+    had["timestamp"] = pd.to_datetime(had["timestamp"], utc=True).dt.tz_localize(None)
+    old = [
+        (f"{NAME}:{p}:{v}", day)
+        for p, first in since.items()
+        for v in VARIABLES if v.endswith("_12m")
+        for day in pd.date_range("2008-01-01", f"{first}-11-01", freq="MS")
+    ]  # fmt: skip
+    known = {*before["series_id"], *df["series_id"]}
+    old = [x for x in old if x[0] in known]
+    had = pd.concat([had, pd.DataFrame(old, columns=["series_id", "timestamp"])]).drop_duplicates()
+    here = pd.MultiIndex.from_frame(df[["series_id", "timestamp"]])
+    gone = had[~pd.MultiIndex.from_frame(had).isin(here)]
+    # the loader keeps a row without a value only when a flag says why
+    out = pd.concat([df.assign(quality_flag=None), gone.assign(value=float("nan"), quality_flag="invalid")])
+    return out.sort_values(["series_id", "timestamp"], ignore_index=True)
 
 
 def _meta(series: Iterable[str], names: dict[str, str], since: dict[str, int], database: str) -> list[SeriesMeta]:
@@ -285,7 +310,7 @@ def _places(files: dict[int, tuple[pd.Timestamp, Path]]) -> tuple[dict[str, str]
         with zipfile.ZipFile(p) as z:
             named[y] = {slug(n): n for n in _table(z, "DELISTAVB", ["OBCINA"])["OBCINA"].dropna().unique()}
     today = {k: n for y in sorted(files)[-2:] for k, n in named[y].items() if k not in RENAMED}
-    since = {k: min(y for y in named if k in named[y]) for k in YOUNGER if k in today}
+    since = {k: y for k, y in YOUNGER.items() if k in today}
     return today, since, {k for found in named.values() for k in found} - today.keys() - RENAMED.keys()
 
 
@@ -301,6 +326,9 @@ def build() -> list[str]:
     if strange:
         log.warning("[%s] in no municipality of today, counted for the country only: %s", NAME, sorted(strange))
     df = monthly(deals, months, names, since)
+    table = source_dir(NAME) / "monthly.parquet"
+    before = pd.read_parquet(table) if table.exists() else df.head(0)
+    df = taken_back(df, before, since)
     save_frame(df, NAME, "monthly")
     every = {*df["series_id"], *(f"{NAME}:{p}:{v}" for p in names for v in YEARLY)}
     write_series_meta(NAME, _meta(sorted(every), names, since, f"{max(day for day, _ in files.values()):%Y-%m-%d}"))

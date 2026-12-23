@@ -8,7 +8,15 @@ Times are local (CET) unless marked UTC.
 
 - "What homes are sold for": Slovenia by municipality, flats or houses, by price or by what an amount buys; the years to play, a municipality beside the country, and all of them as a table.
 - A new kind of widget, `property_market`. It needs the data of the entry below: deploy it when `gurs_etn` has values.
-- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`. No migration.
+- A price or number that a newer table of `gurs_etn` no longer gives is now taken back from the database too. Before, an old 12-month price would have stayed beside the new ones, and the two could have given away a single sale.
+- The loader: when the newest value of a series is taken back, the one before it becomes the newest, for every source.
+- To deploy: pull, `jobs restart loader`, then `jobs resume gurs_etn` (paused since the repair below) and let it run. `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
+
+## 2026-12-23: Names of the municipalities, and three repairs of the property data (code)
+
+- Since the first sync of `gurs_etn` all municipalities were named in capitals, on the whole site. That source now names none that another source names.
+- `/property` gives the date of GURS's database again, and nothing for Mirna before 2012 and Ankaran before 2015, when their sales were still under Trebnje and Koper.
+- To deploy: pull. `jobs restart gurs_etn` makes its table anew; no file is fetched unless GURS has a newer one. When it is loaded, `jobs restart registry`: the changed rules start a full sync, which brings the names back. Then `jobs restart api`. No web build, no migration.
 
 ## 2026-12-23: Prices and number of flats and houses sold, per municipality, D-159 (code)
 
