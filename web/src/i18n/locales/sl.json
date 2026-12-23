@@ -35,7 +35,13 @@
     "failed": "Novosti zdaj ni mogoče naložiti.",
     "isNew": "novo",
     "older": "Starejše novosti",
-    "close": "Zapri novosti"
+    "close": "Zapri novosti",
+    "kind": {
+      "dashboard": "Nadzorna plošča",
+      "source": "Nov vir podatkov",
+      "fix": "Popravek",
+      "feature": "Nova možnost ali izboljšava"
+    }
   },
   "user": {
     "login": "Prijava",

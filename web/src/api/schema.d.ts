@@ -6954,6 +6954,12 @@ export interface components {
         /** NewsItem */
         NewsItem: {
             /**
+             * Kind
+             * @description What the message is about.
+             * @enum {string}
+             */
+            kind: "dashboard" | "source" | "fix" | "feature";
+            /**
              * Link
              * @description An address within the site.
              * @example /dashboards/rivers

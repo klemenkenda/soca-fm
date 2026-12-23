@@ -3075,6 +3075,7 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **Who sees it is asked at every reading**: the class and source as for data, a least role that follows from the page the link leads to, and for a dashboard whether the caller sees that dashboard now. What one may not open is neither listed nor counted. For a dashboard that shows closed data the sender must name the source.
 - **Read means read up to a message.** It never goes back and never beyond the newest that the caller sees. If a person is given a right later, older messages about it appear in the list and are not counted when a newer one was read.
 - **Not counted** are messages sent quietly, for what was new before there were news, and those from before the account was made.
+- **Each message has a kind** (migration 0027): a dashboard, a source of data, a fix or a feature, shown by an icon with a colour and a word. News of a source lead to its page in the catalogue, take its class and grants by themselves, and go when the source is closed.
 - **Text only**, at most 90 and 300 letters. The list holds the newest 30; nothing is deleted.
 
 ## D-193: The load of the neighbouring countries comes with the daily run of ENTSO-E (2026-12-23)

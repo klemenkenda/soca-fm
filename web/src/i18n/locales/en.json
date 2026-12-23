@@ -33,7 +33,13 @@
     "failed": "The news cannot be loaded now.",
     "isNew": "new",
     "older": "Older news",
-    "close": "Close the news"
+    "close": "Close the news",
+    "kind": {
+      "dashboard": "Dashboard",
+      "source": "New source of data",
+      "fix": "Fix",
+      "feature": "New feature or improvement"
+    }
   },
   "user": {
     "login": "Log in",

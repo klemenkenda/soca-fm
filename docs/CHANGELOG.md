@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: News say what they are about: an icon and a colour (code, D-190)
+
+- Each message has a kind: a dashboard, a source of data, a fix or a feature. In the list it is an icon in a round patch of its own colour, with a word for screen readers and as a tooltip. The colours are also told apart by the colour-blind and are none of those of the alerts.
+- `python -m soca_fm.news add` needs `--kind`, in a file `"kind"`. News of a source lead to its page in the catalogue and are seen only by those who may see the source at that moment.
+- Migration 0027: `news.kind`; the messages sent before get theirs from their link.
+- To deploy: pull, migrate, `jobs restart api`, `python scripts/web_deploy.py`. **Migration 0027 must be live before this API starts.** Way back: revert; the column may stay, but the old command cannot send while it does.
+
 ## 2026-12-23: The open list of news lies above the maps (code, D-190)
 
 - The menu of the person with the news was partly under the maps and boxes of a page. While it is open, the navigation now lies above them. A test asks for the topmost thing all over the list on twelve pages, wide, with the menu folded and on a phone.
