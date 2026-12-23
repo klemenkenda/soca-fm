@@ -1,4 +1,4 @@
-// One's own account: who it is for, its groups, the ways to log in and the password.
+// One's own account: who it is for, its groups, the ways to log in, the password and the API tokens.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -8,6 +8,7 @@ import { useProviders } from '../api/queries';
 import { codePath, returnPath } from '../auth';
 import css from '../components/account/account.module.css';
 import { NewPassword, Note, PROVIDERS, ProviderMark, Refusal, Sure } from '../components/account/parts';
+import { Tokens } from '../components/account/Tokens';
 import { Answer } from '../components/states';
 import page from './page.module.css';
 
@@ -123,6 +124,7 @@ function Mine({ me }: { me: User }) {
           }
         />
       </section>
+      <Tokens me={me} />
     </>
   );
 }

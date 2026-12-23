@@ -136,6 +136,25 @@ export function Sure({ children, ask, onYes }: { children: ReactNode; ask: strin
   );
 }
 
+/** A line to be taken elsewhere, with a button that copies it. */
+export function Copied({ value, label }: { value: string; label: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className={css.link}>
+      <input readOnly value={value} aria-label={label} onFocus={(e) => e.target.select()} />
+      <button
+        type="button"
+        className={page.button}
+        aria-label={`${t(copied ? 'people.copied' : 'people.copy')}: ${label}`}
+        onClick={() => void navigator.clipboard.writeText(value).then(() => setCopied(true))}
+      >
+        {t(copied ? 'people.copied' : 'people.copy')}
+      </button>
+    </div>
+  );
+}
+
 /** The one-time link of an invitation: it is shown only now. */
 export function OneTimeLink({ link, login, days }: { link: string; login: string; days: number }) {
   const { t } = useTranslation();

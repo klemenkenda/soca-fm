@@ -50,6 +50,10 @@ ACCESS: dict[str, tuple[str, str]] = {
     "nasa_power": ("public", "NASA open data"),
     "osm": ("public", "ODbL 1.0: attribution, share-alike; kept separable by origin osm:<id>"),
     "pc_fvg": ("public", "CC BY 4.0, stated in the site's terms and in the API's description"),
+    "drinking_water": (
+        "restricted",
+        "No terms found on mpv.si; NLZOH, which runs it, allows personal, non-commercial use of its own site (D-186)",
+    ),
     "pis_permits": (
         "restricted",
         "PIS terms: free use with source and date, and also 'the user's own use' (read 2026-12-23): the stricter holds (D-184)",
