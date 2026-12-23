@@ -3020,19 +3020,6 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 **Checked.** The yearly reports name 3 samples above the limit for lead and 1 for iron in 2023, and highest values of 51 (2022), 21 (2023) and 16 µg/l (2025) for lead: the same as ours. For 2025 the report has one sample above the limit for lead, we have two, both of one day.
 
-## D-193: The load of the neighbouring countries comes with the daily run of ENTSO-E (2026-12-23)
-
-**Context.** The study of the network charge (D-191) has to tell the effect of the time blocks from that of the weather and the economy. Countries without such a change are the comparison, and the store had none.
-
-**Decision.** The query `load_neighbours` asks ENTSO-E for the actual total load of Austria, Croatia, Hungary and Italy North, from 1 January 2022, stored in the time step in which it is published.
-
-- **Inside the daily job, no job of its own**: the same token and the same pace, one request after another. 20 requests once, then 4 a day.
-- **A zone that publishes nothing** does not fail the run. If ENTSO-E had nothing for the year before, this year is asked for again only every 30 days.
-- **Its own row in the semantic table**, with 60,000 MW as the highest plausible value. For Slovenia it stays 5,000.
-- **Restricted**, like the rest of the source.
-
-**Consequences.** Each operator reports its load in its own way (losses, own use, small solar plants). Changes within a country can be compared, levels between countries cannot. No request had been made when this was written: whether all four zones have all the years shows at the first run.
-
 ## D-189: The Ljubljana basin under an inversion: what counts as one, and what is only drawn (2026-12-23)
 
 **Context.** The owner wants a dashboard on why dust gathers over Ljubljana in winter. ARSO measures the temperature in Bežigrad (299 m), at Topol (692 m) and on Krvavec (1742 m), and PM10 in Bežigrad.
@@ -3076,3 +3063,16 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 **The calculator** uses what is billed, not what a list shows: in January and February 2025 households paid the price of block 2 for the power in block 1, by law; block 1 is phased in at 50 % (November 2025 to February 2026), 70 % (November 2026 to February 2027) and 90 % (November and December 2027). Power is paid for the blocks that occur in the month. For the usual house it gives 194 EUR in 2027 against 193 published. The homes, their power and the course of a day are invented and listed on the page. Exceeding the agreed power is left out: the factor was not found. Household prices of power before 2019 jump in the source and are not used.
 
 **What cannot be said.** The load of single transformers and local lines is not in our data. It may be the better reason for blocks, and at noon the sun can load such a line in the other direction.
+
+## D-193: The load of the neighbouring countries comes with the daily run of ENTSO-E (2026-12-23)
+
+**Context.** The study of the network charge (D-191) has to tell the effect of the time blocks from that of the weather and the economy. Countries without such a change are the comparison, and the store had none.
+
+**Decision.** The query `load_neighbours` asks ENTSO-E for the actual total load of Austria, Croatia, Hungary and Italy North, from 1 January 2022, stored in the time step in which it is published.
+
+- **Inside the daily job, no job of its own**: the same token and the same pace, one request after another. 20 requests once, then 4 a day.
+- **A zone that publishes nothing** does not fail the run. If ENTSO-E had nothing for the year before, this year is asked for again only every 30 days.
+- **Its own row in the semantic table**, with 60,000 MW as the highest plausible value. For Slovenia it stays 5,000.
+- **Restricted**, like the rest of the source.
+
+**Consequences.** Each operator reports its load in its own way (losses, own use, small solar plants). Changes within a country can be compared, levels between countries cannot. No request had been made when this was written: whether all four zones have all the years shows at the first run.
