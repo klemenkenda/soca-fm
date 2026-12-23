@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A dashboard on the sinking bed of the Mura, D-160 (code)
+
+- "The Mura is sinking into its bed": a bank cut open at Petanjci, with a person for the scale. The visitor moves the year and the water at the same flow sinks, by 75 cm from 1957 to 1966 to 2015 to 2024. Below: both gauges year by year, and then and now at three flows.
+- A new kind of widget, `river_bed`. No new endpoint: it reads `/series/days`. Its code, words and picture load only with it.
+- To deploy: pull, `jobs restart api`, web build, dashboards sync. No migration.
+
 ## 2026-12-23: Rivers on the maps of the country are drawn to where they end (code)
 
 - The situation board, its demonstration and the overview draw watercourses over 40 km. The Poljanska Sora stopped at Škofja Loka, as the Sora itself is a watercourse of 10 km. Now every river drawn is followed downstream to the next one drawn: added are the Sora, and the last 2 km of the Ledava to the Mura, which the register calls Krka.

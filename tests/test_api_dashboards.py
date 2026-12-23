@@ -17,6 +17,7 @@ from soca_fm.store.queries import dashboards as queries  # noqa: E402
 
 CSRF = {"x-requested-with": "soca"}
 SNOW = "arso:meteo:daily:1890:"  # Kredarica
+MURA = "arso:hydro:surface:"
 
 
 def spec(**more):
@@ -190,6 +191,10 @@ def _asks(widget, quantity):
         "indicator": [f"/indicators/{widget.get('code')}"],
         "lake": ["/lakes/cerknica/history"],
         "snow": [f"/series/days?key={SNOW}sneg_skupni&key={SNOW}sneg_novi&key={SNOW}t2m_klima"],
+        "river_bed": [
+            "/series/days?"
+            + "&".join(f"key={MURA}{g}:{q}:daily" for g in (1070, 1060) for q in ("water_level_cm", "discharge_m3s"))
+        ],
         "text": [],
     }[widget["type"]]
 
@@ -230,6 +235,15 @@ def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, 
                 "WITH s AS (INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, %s) RETURNING series_id) "
                 "INSERT INTO obs (series_id, ts, value) SELECT series_id, now() - interval '1 day', %s FROM s",
                 [SNOW + part, opened, place, access, value],
+            )
+        for part, access, value in (
+            ("1070:water_level_cm", "public", 139),
+            ("1070:discharge_m3s", "restricted", 987654),
+        ):
+            conn.execute(
+                "WITH s AS (INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, %s) RETURNING series_id) "
+                "INSERT INTO obs (series_id, ts, value) SELECT series_id, now() - interval '1 day', %s FROM s",
+                [f"{MURA}{part}:daily", opened, place, access, value],
             )
         for document in public.values():
             spec = document["spec"]

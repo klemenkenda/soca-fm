@@ -2435,6 +2435,16 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 
 **Consequences.** The board read at most the newest 1,000 events of 24 hours, which was too few on the worst days (4,674 on 4 August 2023), so older marks would have been missing. It now reads all pages, up to 10,000 events. The demonstration has the colouring by itself, since it is the same board.
 
+## D-160: The sinking bed of the Mura is told by the water at the same flow, in a drawn picture (2026-12-23)
+
+**Decision.** A dashboard shows how high the water stands at Petanjci and Gornja Radgona on days with the same flow (100, 200 and 500 m³/s), for every year, and compares 1957 to 1966 with 2015 to 2024 everywhere. The scene is a bank cut open, drawn by `scripts/build_mura_scene.py`; only the water in it follows the measurements, and "The bed is drawn, not measured" stands in the picture.
+
+**Why.** A level alone falls also when there is less water. At the same flow it falls when the river has made itself more room. The levels can be compared because, by ARSO's table of 2022, the zero of the gauge is valid since 25 December 1955 at Petanjci and since 16 July 1945 at Gornja Radgona. A survey of cross-sections further up (Austrian and Slovenian study, 1970 to 2000: about 50 cm on average, at most 120 cm) agrees.
+
+**How.** For a year or a period, a straight line through the days whose flow lies within a tenth of the chosen one is read at that flow; at least 8 days, else there is no number. At 500 m³/s hardly a year has enough days, so only the two periods are compared. The page calculates it from the daily means of `/series/days`.
+
+**Care.** ARSO works out the flow from the level, with curves corrected by measurements, so the two are not independent. Left out: Petanjci until 15 April 1956. Missing there: 2008, and early August 2023 to 10 April 2024. No cause is named for the lower water of 2024, nor for the fall and return at Gornja Radgona in 1996 to 1999. Older tables of ARSO give Petanjci a zero 11 cm higher (193.763 m); unexplained, and said on the page.
+
 ## D-162: The tables of the statistical office and of Eurostat are asked for once a week, only those updated (2026-12-23)
 
 **Context.** `sistat` was a download: a table on disk is not asked for again, so prices, tourism, employment and the rest would have stayed at 18 December 2026. The office's public list gives the time of the last update of every table in one answer.

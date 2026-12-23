@@ -1,9 +1,10 @@
 // The sinking bed of the Mura (D-160): how high the water stands at two gauges when the river carries the same flow, year by year.
 // The numbers are calculated by us from ARSO's daily means. They are no survey of the bed, and the page has to say so.
+import { useSyncExternalStore } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import { api, unwrap, type Schemas } from '../../api/client';
-import { choice, Days } from '../through/days';
+import { Days } from '../through/days';
 
 type Raw = Schemas['SeriesDays'];
 
@@ -27,6 +28,12 @@ const LEFT_OUT: Partial<Record<Gauge, readonly [string, string]>> = { petanjci: 
 
 /** Flows the visitor may choose, in m³/s: low water, an ordinary day in spring, high water. */
 export const FLOWS = [100, 200, 500] as const;
+export type Flow = (typeof FLOWS)[number];
+/** High water comes on so few days that hardly a year has a number of its own: only the two periods are compared. */
+export const RARE: Flow = 500;
+/** The two times of ten years that the whole page compares. 1957 is the first whole year at Petanjci. */
+export const PERIODS = { then: [1957, 1966], now: [2015, 2024] } as const;
+export type Period = keyof typeof PERIODS;
 /** Days whose flow is this near to the chosen one tell the level at it. */
 const NEAR = 0.1;
 /** Fewer days than this tell nothing about a year. High water is rare, so there a year mostly has no number. */
@@ -45,6 +52,8 @@ export function useMura() {
     staleTime: 3_600_000,
   });
 }
+
+export type Mura = NonNullable<ReturnType<typeof useMura>['data']>;
 
 /** The level at a flow in one stretch of time, and from how many days it comes. */
 export interface AtFlow {
@@ -98,11 +107,37 @@ export class Station extends Days {
   byYear(flow: number): { year: number; at: AtFlow | null }[] {
     return Array.from({ length: this.lastYear - this.firstYear + 1 }, (_, k) => this.firstYear + k).map((year) => ({ year, at: this.atFlow(flow, year) }));
   }
-  /** By how many cm the water at a flow stands lower in the last ten years than in the first ten, null if either is not known. */
+  /** The level at a flow in one of the two periods. */
+  inPeriod(flow: number, period: Period): AtFlow | null {
+    const [from, to] = PERIODS[period];
+    return this.atFlow(flow, from, to);
+  }
+  /** By how many cm the water at a flow stands lower in the second period than in the first, null if either is not known.
+   * Of the rounded levels, so that whoever subtracts the numbers on the page finds the same. */
   sunk(flow: number): number | null {
-    const [a, b] = [this.atFlow(flow, this.firstYear, this.firstYear + 9), this.atFlow(flow, this.lastYear - 9, this.lastYear)];
-    return a && b ? a.level - b.level : null;
+    const [a, b] = [this.inPeriod(flow, 'then'), this.inPeriod(flow, 'now')];
+    return a && b ? Math.round(a.level) - Math.round(b.level) : null;
   }
 }
 
-export const { choose, useChosen, useFollowing } = choice();
+/** What the visitor chose, for all pictures of the page: a flow, and a year or one of the two periods. */
+export interface Chosen {
+  flow: Flow;
+  time: number | Period;
+}
+const START: Chosen = { flow: 100, time: 'now' };
+let chosen = START;
+const listeners = new Set<() => void>();
+export function choose(some: Partial<Chosen> | null): void {
+  const next = some ? { ...chosen, ...some } : START;
+  chosen = next.flow === RARE && typeof next.time === 'number' ? { ...next, time: 'now' } : next;
+  listeners.forEach((l) => l());
+}
+export const useChosen = () =>
+  useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => chosen,
+  );

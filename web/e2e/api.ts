@@ -915,6 +915,22 @@ function snow(table: Record<string, Answer>) {
   };
 }
 
+/** The Mura, invented: a water that sinks by a centimetre a year at both gauges, with a flow that goes up and down. */
+function mura(table: Record<string, Answer>) {
+  const first = Date.UTC(1952, 0, 1);
+  const n = Math.round((Date.UTC(2025, 0, 1) - first) / 86_400_000);
+  const flow = Array.from({ length: n }, (_, i) => (i % 400 < 4 ? 500 : Math.round(100 + 90 * (1 + Math.sin(i / 9)))));
+  const level = flow.map((f, i) => Math.round(200 + 80 * Math.log(f / 100) - i / 365.25));
+  table['GET /api/v1/series/days'] = {
+    body: {
+      first: '1952-01-01', attribution: [CREDIT],
+      series: ['1070', '1060'].flatMap((code, g) =>
+        [['water_level_cm', 'cm', level] as const, ['discharge_m3s', 'm3/s', flow] as const].map(([what, unit, values], i) => ({ key: `arso:hydro:surface:${code}:${what}:daily`, series_id: 820 + 2 * g + i, entity_id: 1, unit, values })),
+      ),
+    },
+  };
+}
+
 /** The buoy Vida: its 56 series, and for each a value every half hour, or a day's. */
 function buoy(table: Record<string, Answer>) {
   const parts = [
@@ -953,6 +969,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'buoy-vida') buoy(table);
   if (slug === 'lake-cerknica') lake(table);
   if (slug === 'kredarica') snow(table);
+  if (slug === 'mura') mura(table);
   if (slug === 'radioactivity') radiation(table);
   for (const widget of Object.values(file.spec.widgets)) {
     if (widget.code) table[`GET /api/v1/indicators/${widget.code}`] = { body: indicator(widget.code) };

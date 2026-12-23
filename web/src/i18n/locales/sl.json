@@ -97,6 +97,13 @@
       "height": "Ali je višina pomembna?"
     }
   },
+  "bed": {
+    "view": {
+      "scene": "Enak pretok, vedno nižja voda",
+      "years": "Obe postaji, leto za letom",
+      "periods": "Nekoč in zdaj pri vsakem pretoku"
+    }
+  },
   "snow": {
     "about": "Kako je izmerjeno in kaj je narisano",
     "view": {
@@ -2040,6 +2047,7 @@
       "exposure_buildings": "Posamezne stavbe",
       "lake": "Cerkniško jezero",
       "snow": "Sneg na Kredarici",
+      "river_bed": "Mura, ki se poglablja",
       "buoy": "Boja Vida",
       "radiation": "Naravno sevanje"
     },
