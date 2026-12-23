@@ -73,7 +73,24 @@ def bounds(day: dt.date) -> tuple[dt.datetime, dt.datetime]:
 
 def _columns(conn: Any, access: Any, found: Mapping[str, Any], day: dt.date, step: dt.timedelta) -> pd.DataFrame:
     """A column for every series, a row for every step of the day; no value where there is none."""
+    return _read(conn, access, found, *bounds(day), step)
+
+
+def _finished(conn: Any, access: Any, found: Mapping[str, Any], day: dt.date) -> pd.DataFrame:
+    """The quarters of a day without the newest one of each series: both sources give it before it is complete, and it is
+    too low then. One quarter of the next day is read too: if it is there, the last one of this day is complete."""
     first, end = bounds(day)
+    frame = _read(conn, access, found, first, end + QUARTER, QUARTER)
+    for key in frame.columns:
+        newest = frame[key].last_valid_index()
+        if newest is not None:
+            frame.loc[newest, key] = None
+    return frame.iloc[:-1]
+
+
+def _read(
+    conn: Any, access: Any, found: Mapping[str, Any], first: dt.datetime, end: dt.datetime, step: dt.timedelta
+) -> pd.DataFrame:
     times = pd.date_range(first, end - step, freq=step)
     ids = {int(s["series_id"]): key for key, s in found.items()}
     rows = read.read_series(list(ids), first, end - step, access=access, conn=conn)
@@ -126,18 +143,23 @@ def _borders(frame: pd.DataFrame) -> dict[str, pd.Series]:
 
 
 def day(conn: Any, access: Any, on: dt.date | None, now: dt.datetime) -> Answer:
-    """One day; without ``on`` yesterday, the newest whole one."""
+    """One day; without ``on`` today, or yesterday while today has less than an hour."""
     today = now.astimezone(ZONE).date()
-    on = on or today - dt.timedelta(days=1)
     kinds = {k: PRODUCTION + k for k in KINDS}
     found = registry.series_of_keys(conn, access, keys("day"))
     body: dict[str, Any] = {
-        "allowed": bool(found), "date": on, "today": today, "first": bounds(on)[0], "step_s": int(QUARTER.total_seconds()),
+        "allowed": bool(found), "date": None, "today": None, "first": None, "step_s": int(QUARTER.total_seconds()),
         "kinds": {}, "use": [], "pumping": [], "borders": {}, "plants": [], "until": {},
     }  # fmt: skip
     if not found:
-        return {**body, "date": None, "today": None, "first": None}, set()
-    frame = _columns(conn, access, found, on, QUARTER)
+        return body, set()
+    frame = _finished(conn, access, found, on or today)
+    if on is None:
+        on = today
+        if USE not in frame or frame[USE].count() < HOUR / QUARTER:
+            on = today - dt.timedelta(days=1)
+            frame = _finished(conn, access, found, on)
+    body |= {"date": on, "today": today, "first": bounds(on)[0]}
     body["kinds"] = {k: _list(frame[key]) for k, key in kinds.items() if key in frame}
     for name, key in (("use", USE), ("pumping", PUMPING)):
         body[name] = _list(frame[key]) if key in frame else []

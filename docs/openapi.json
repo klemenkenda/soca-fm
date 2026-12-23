@@ -24411,11 +24411,11 @@
     },
     "/api/v1/power-grid/day": {
       "get": {
-        "description": "Every quarter of an hour. The parts end at different times: `until` says when each does.",
+        "description": "Every quarter of an hour. The parts end at different times: `until` says when each does.\nThe newest quarter of each series is left out, as the sources give it before it is complete.",
         "operationId": "day_api_v1_power_grid_day_get",
         "parameters": [
           {
-            "description": "By the clock in Slovenia; without it yesterday.",
+            "description": "By the clock in Slovenia; without it today, or yesterday in the first hour or two.",
             "in": "query",
             "name": "date",
             "required": false,
@@ -24429,7 +24429,7 @@
                   "type": "null"
                 }
               ],
-              "description": "By the clock in Slovenia; without it yesterday.",
+              "description": "By the clock in Slovenia; without it today, or yesterday in the first hour or two.",
               "title": "Date"
             }
           }

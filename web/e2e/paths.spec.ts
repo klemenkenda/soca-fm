@@ -703,6 +703,17 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await day.getByRole('button', { name: 'Pause' }).click();
   });
 
+test('the electricity of today opens at its newest value', async ({ page }) => {
+  const table = fromFile(board(answers(ANALYST)), 'power-grid');
+  const day = table['GET /api/v1/power-grid/day']!.body as { date: string; today: string };
+  day.date = day.today;
+  await serveApi(page, table);
+  await page.goto('/dashboards/power-grid');
+  const first = page.locator('section[data-type="power_grid"]').first();
+  await expect(first.getByRole('slider')).toHaveAttribute('aria-valuenow', '87'); // production ends at 22:00
+  await expect(first.getByRole('button', { name: 'The next day' })).toBeDisabled();
+});
+
 test('without access to the electricity there is a sentence and no number', async ({ page }) => {
   const table = fromFile(board(answers(ANALYST)), 'power-grid');
   power(table, false);

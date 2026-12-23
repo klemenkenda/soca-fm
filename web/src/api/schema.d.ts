@@ -1665,6 +1665,7 @@ export interface paths {
         /**
          * Production, use, borders and plants on one day
          * @description Every quarter of an hour. The parts end at different times: `until` says when each does.
+         *     The newest quarter of each series is left out, as the sources give it before it is complete.
          */
         get: operations["day_api_v1_power_grid_day_get"];
         put?: never;
@@ -14193,7 +14194,7 @@ export interface operations {
     day_api_v1_power_grid_day_get: {
         parameters: {
             query?: {
-                /** @description By the clock in Slovenia; without it yesterday. */
+                /** @description By the clock in Slovenia; without it today, or yesterday in the first hour or two. */
                 date?: string | null;
             };
             header?: never;
