@@ -43,7 +43,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-soca_fm = ["*.csv", "registry/*.csv", "events/*.csv", "rules/*.csv", "indicators/*.csv", "forecast/*.yaml", "forecast/*.json", "forecast/*.npz", "scenarios/*.csv", "infra/*.csv", "infra/assets/*.json", "infra/assets/*.geojson", "ingest/assets/*.geojson", "ingest/assets/*.csv", "ingest/assets/*.py"]
+soca_fm = ["*.csv", "registry/*.csv", "events/*.csv", "rules/*.csv", "indicators/*.csv", "forecast/*.yaml", "forecast/*.json", "forecast/*.npz", "scenarios/*.csv", "radiation/*.yaml", "infra/*.csv", "infra/assets/*.json", "infra/assets/*.geojson", "ingest/assets/*.geojson", "ingest/assets/*.csv", "ingest/assets/*.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

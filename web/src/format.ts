@@ -92,6 +92,16 @@ export function formatDuration(seconds: number, lang: string): string {
   }).format(n);
 }
 
+/** "45 min", "4 h", "4 h 45 min", "3 dni": how long, short enough to stand in brackets. */
+export function formatSpan(seconds: number, lang: string): string {
+  const say = (n: number, unit: 'minute' | 'hour' | 'day') =>
+    new Intl.NumberFormat(locale(lang), { style: 'unit', unit, unitDisplay: unit === 'day' ? 'long' : 'short', maximumFractionDigits: 0 }).format(n);
+  const minutes = Math.round(seconds / 60);
+  if (minutes >= 48 * 60) return say(minutes / 1440, 'day');
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+  return [hours > 0 && say(hours, 'hour'), (rest > 0 || hours === 0) && say(rest, 'minute')].filter(Boolean).join(' ');
+}
+
 /** Units as the registry writes them (UCUM in plain letters), as people write them. */
 export function formatUnit(unit: string | null | undefined): string {
   if (!unit || unit === '1' || /^\{.*\}$/.test(unit)) return ''; // a ratio or a count has no unit to show

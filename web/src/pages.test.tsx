@@ -356,7 +356,7 @@ test('a place shows what is measured there by quantity, with the latest value, a
   expect(await screen.findByTestId('chart')).toHaveTextContent('Bača pri Modreju: Discharge'); // its chart is open
   expect(calls.some((c) => c.url.includes('/series/7/data'))).toBe(true);
   expect(calls.some((c) => c.url.includes('/series/2/data'))).toBe(false);
-  expect(await screen.findByText('earthquake')).toBeInTheDocument();
+  expect((await screen.findAllByText('earthquake M 2.1'))[0]).toBeInTheDocument();
   // (the menu asks for the incidents of the day, without a box)
   expect(calls.map((c) => new URL(c.url)).filter((u) => u.pathname.endsWith('/events')).map((u) => u.searchParams.get('bbox'))).toContain('13.6756,46.0856,13.8756,46.2256');
 });

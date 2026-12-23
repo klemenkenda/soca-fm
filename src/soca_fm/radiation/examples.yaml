@@ -1,0 +1,169 @@
+# Where to see each effect on natural radiation (D-154). Pointers and our own findings only: the source states no licence, so no
+# measured value stands here. Times are UTC. `rain` and `snow` are series of ARSO at the same place.
+rain:
+  - {entity: 109770, name: "Ljubljana (Bežigrad)", from: 2026-06-20T11:00Z, to: 2026-06-21T05:00Z, rain: "arso:meteo:halfhourly:1828:padavine",
+     why: "A cloudburst after nearly six dry days: about three times the level before, and back within three hours."}
+  - {entity: 109771, name: "Bilje", from: 2026-09-16T23:00Z, to: 2026-09-17T20:00Z, rain: "arso:meteo:halfhourly:1824:padavine",
+     why: "Two waves of one front after six dry days."}
+  - {entity: 109777, name: "Velenje", from: 2025-08-16T09:30Z, to: 2025-08-17T06:00Z, rain: "arso:meteo:halfhourly:2619:padavine",
+     why: "A storm after ten dry days."}
+  - {entity: 109756, name: "Ptuj", from: 2026-01-28T10:30Z, to: 2026-01-29T10:00Z, rain: "arso:meteo:halfhourly:2701:padavine",
+     why: "A long gentle rain in winter: a small, broad rise."}
+  - {entity: 109768, name: "Lesce", from: 2025-05-07T16:30Z, to: 2025-05-08T16:00Z, rain: "arso:meteo:halfhourly:2213:padavine",
+     why: "Gentle night rain, a small rise."}
+  - {entity: 109728, name: "Dolenje", from: 2025-03-13T19:00Z, to: 2025-03-14T18:00Z, rain: "arso:meteo:halfhourly:1857:padavine",
+     why: "Counter-example: 26 mm in six hours, less than half the rise that the rule gives."}
+  - {entity: 109765, name: "Kredarica", from: 2025-07-06T12:30Z, to: 2025-07-07T12:00Z, rain: "arso:meteo:halfhourly:1820:padavine",
+     why: "Counter-example in the mountains: much rain, a small rise."}
+snow:
+  - {entity: 109775, name: Rateče, snow: "arso:meteo:daily:1899:sneg_skupni", winters: [2022/23, 2023/24, 2025/26], shows: true}
+  - {entity: 109765, name: Kredarica, snow: "arso:meteo:daily:1890:sneg_skupni", winters: [2022/23, 2023/24], shows: false,
+     why: "Metres of snow and no change in 21 winters. The reason is not known to us."}
+  - {entity: 109770, name: "Ljubljana (Bežigrad)", snow: "arso:meteo:daily:1895:sneg_skupni", winters: [2023/24], shows: true, why: "Little snow, a small and short effect."}
+night:  # rises without rain: air that stands still at night
+  - {entity: 109764, name: Iskrba, from: 2026-10-01T10:00Z, to: 2026-10-05T14:00Z, wind: "arso:meteo:halfhourly:1855:veter_hitrost", why: "Four dry nights with hardly any wind, the clearest in the network."}
+  - {entity: 109763, name: Dobliče, from: 2026-10-01T10:00Z, to: 2026-10-05T14:00Z, wind: "arso:meteo:halfhourly:1834:veter_hitrost", why: "The same nights."}
+  - {entity: 109765, name: Kredarica, from: 2026-10-01T10:00Z, to: 2026-10-05T14:00Z, wind: "arso:meteo:halfhourly:1820:veter_hitrost", why: "For comparison: on a peak the air does not stand still, and there is no rise at night in most nights."}
+front:  # rain that crosses the country, roughly from west to east
+  - {from: 2026-09-17T04:00Z, to: 2026-09-17T14:00Z, stations: 29}
+height:  # metres, of ARSO's station at the same place, at most 600 m away; other stations have no height we could vouch for
+  - {entity: 109773, name: "Sečovlje", elevation_m: 2, from: "Portorož - letališče", away_m: 19}
+  - {entity: 109738, name: "Koper-Markovec", elevation_m: 33, from: "Koper", away_m: 206}
+  - {entity: 109771, name: "Bilje", elevation_m: 55, from: "Bilje", away_m: 22}
+  - {entity: 109728, name: "Dolenje", elevation_m: 86, from: "Ajdovščina - Dolenje", away_m: 33}
+  - {entity: 109744, name: "NEK-URSJV", elevation_m: 156, from: "Krško", away_m: 14}
+  - {entity: 109791, name: "Krško-NEK", elevation_m: 156, from: "Krško", away_m: 14}
+  - {entity: 109763, name: "Dobliče", elevation_m: 157, from: "Črnomelj - Dobliče", away_m: 15}
+  - {entity: 109747, name: "Lendava", elevation_m: 159, from: "Lendava - Terme", away_m: 8}
+  - {entity: 109736, name: "MS-Rakičan (depozicija)", elevation_m: 186, from: "Murska Sobota", away_m: 79}
+  - {entity: 109755, name: "Podčetrtek", elevation_m: 202, from: "Podčetrtek", away_m: 8}
+  - {entity: 109772, name: "Novo mesto", elevation_m: 220, from: "Novo mesto", away_m: 26}
+  - {entity: 109756, name: "Ptuj", elevation_m: 222, from: "Ptuj", away_m: 3}
+  - {entity: 109724, name: "Celje", elevation_m: 244, from: "Celje - Levec - letališče", away_m: 305}
+  - {entity: 109748, name: "Levec", elevation_m: 244, from: "Celje - Levec - letališče", away_m: 599}
+  - {entity: 109751, name: "MB-Slivnica", elevation_m: 264, from: "Maribor - letališče", away_m: 20}
+  - {entity: 109731, name: "MB-Vrbanski plato", elevation_m: 279, from: "Maribor Vrbanski plato", away_m: 5}
+  - {entity: 109761, name: "Trbovlje", elevation_m: 284, from: "TRBOVLJE", away_m: 0}
+  - {entity: 109742, name: "Hrastnik", elevation_m: 290, from: "HRASTNIK", away_m: 11}
+  - {entity: 109737, name: "Gačnik", elevation_m: 292, from: "Gačnik", away_m: 44}
+  - {entity: 109796, name: "LJ-Vič", elevation_m: 293, from: "Ljubljana Vič", away_m: 574}
+  - {entity: 109770, name: "Ljubljana (Bežigrad)", elevation_m: 299, from: "Ljubljana Bežigrad", away_m: 5}
+  - {entity: 109734, name: "Idrija", elevation_m: 330, from: "Idrija", away_m: 3}
+  - {entity: 109792, name: "Brnik", elevation_m: 364, from: "Letališče Jožeta Pučnika Ljubljana", away_m: 7}
+  - {entity: 109777, name: "Velenje", elevation_m: 388, from: "Velenje", away_m: 2}
+  - {entity: 109757, name: "Ravne na Koroškem", elevation_m: 396, from: "Ravne na Koroškem", away_m: 4}
+  - {entity: 109750, name: "Malkovec", elevation_m: 397, from: "Malkovec", away_m: 21}
+  - {entity: 109746, name: "Krajinski park Goričko", elevation_m: 415, from: "Sotinski breg", away_m: 2}
+  - {entity: 109743, name: "Ilirska Bistrica", elevation_m: 415, from: "Ilirska Bistrica - Koseze", away_m: 10}
+  - {entity: 109753, name: "Park Škocjanske jame", elevation_m: 420, from: "Škocjan (Divača)", away_m: 50}
+  - {entity: 109762, name: "Bovec", elevation_m: 441, from: "Bovec - letališče", away_m: 116}
+  - {entity: 109776, name: "Sl. Gradec", elevation_m: 444, from: "Šmartno pri Slovenj Gradcu", away_m: 7}
+  - {entity: 109768, name: "Lesce", elevation_m: 509, from: "Lesce letališče", away_m: 2}
+  - {entity: 109774, name: "Postojna", elevation_m: 531, from: "Postojna", away_m: 396}
+  - {entity: 109764, name: "Iskrba", elevation_m: 532, from: "Iskrba", away_m: 9}
+  - {entity: 109733, name: "Sevno", elevation_m: 556, from: "Sevno (Šmartno pri Litiji)", away_m: 2}
+  - {entity: 109787, name: "Boršt", elevation_m: 564, from: "Boršt pri Gorenji Vasi", away_m: 196}
+  - {entity: 109739, name: "Hočko Pohorje", elevation_m: 585, from: "Hočko Pohorje", away_m: 2}
+  - {entity: 109775, name: "Rateče", elevation_m: 864, from: "Rateče", away_m: 12}
+  - {entity: 109769, name: "Lisca", elevation_m: 943, from: "Lisca", away_m: 30}
+  - {entity: 109732, name: "Kum", elevation_m: 1211, from: "Kum", away_m: 61}
+  - {entity: 109759, name: "Rudno polje", elevation_m: 1344, from: "Rudno polje (Pokljuka)", away_m: 33}
+  - {entity: 109758, name: "Rogla", elevation_m: 1495, from: "Rogla", away_m: 21}
+  - {entity: 109767, name: "Krvavec", elevation_m: 1742, from: "Krvavec", away_m: 38}
+  - {entity: 109765, name: "Kredarica", elevation_m: 2513, from: "Kredarica", away_m: 40}
+# For the what-if. Everything about time comes from 2025 and 2026 only: earlier rises come late and flatter (D-154, D-158).
+rules:
+  rain:
+    highest_nsvh: 12 * sqrt(mm in the first 6 hours)  # above the level before
+    valid_mm: [1, 50]  # above 50 mm there are 12 cases, too few to say
+    typical_error_nsvh: 9  # half of the 1,405 rains of 2026 lay closer; the fit is on 1,604 of 2025
+    band:  # 8 of 10 rains, as shares of the rule
+      - {mm: [1, 5], share: [0.5, 1.9]}
+      - {mm: [5, 20], share: [0.6, 1.8]}
+      - {mm: [20, 50], share: [0.55, 1.5]}
+    station_factor:  # in place of 12, where a station has 40 rains or more
+      "Dolenje": 8.8
+      "Kredarica": 9.7
+      "Krvavec": 9.8
+      "Rudno polje": 9.9
+      "Park Škocjanske jame": 10
+      "Hrastnik": 10.7
+      "Malkovec": 10.8
+      "Ilirska Bistrica": 10.9
+      "Rogla": 11.1
+      "Iskrba": 11.2
+      "Lisca": 11.4
+      "Podčetrtek": 11.8
+      "Novo mesto": 12.2
+      "Dobliče": 12.3
+      "Kum": 12.3
+      "Lendava": 12.3
+      "Idrija": 12.7
+      "Rateče": 12.9
+      "Ljubljana (Bežigrad)": 13
+      "Sevno": 13.1
+      "Velenje": 13.2
+      "Krajinski park Goričko": 13.4
+      "Sečovlje": 13.4
+      "Boršt": 13.7
+      "Ravne na Koroškem": 13.8
+      "Ptuj": 13.9
+      "Sl. Gradec": 14.3
+      "Bovec": 14.5
+      "Lesce": 14.7
+      "Bilje": 15.1
+      "Gačnik": 15.7
+      "MB-Slivnica": 15.7
+      "MB-Vrbanski plato": 15.7
+    courses:  # share of the rule every half hour; the first value is the half hour in which the rain begins, the last 12.5 hours later; low and high hold 8 of 10 rains
+      - hours_of_rain: "up to 1"
+        rains: 144
+        mean: [0.33, 1.25, 1.11, 0.68, 0.36, 0.16, 0.07, 0.02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.01, 0]
+        low: [-0.04, 0.62, 0.43, 0.26, 0.07, -0.08, -0.13, -0.17, -0.25, -0.19, -0.21, -0.24, -0.23, -0.23, -0.18, -0.21, -0.24, -0.23, -0.19, -0.16, -0.22, -0.21, -0.2, -0.22, -0.2, -0.2]
+        high: [0.78, 2.08, 1.92, 1.23, 0.72, 0.43, 0.28, 0.24, 0.24, 0.17, 0.14, 0.18, 0.18, 0.19, 0.2, 0.17, 0.17, 0.19, 0.16, 0.19, 0.26, 0.18, 0.26, 0.29, 0.25, 0.2]
+      - hours_of_rain: "1.5 to 2.5"
+        rains: 289
+        mean: [0.21, 0.93, 1.28, 1.24, 0.96, 0.58, 0.3, 0.12, 0.02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        low: [-0.04, 0.28, 0.51, 0.56, 0.38, 0.17, 0.02, -0.1, -0.16, -0.2, -0.21, -0.26, -0.24, -0.24, -0.25, -0.25, -0.25, -0.26, -0.26, -0.28, -0.25, -0.25, -0.23, -0.24, -0.28, -0.25]
+        high: [0.61, 1.67, 2.09, 2.04, 1.64, 1.06, 0.62, 0.38, 0.27, 0.2, 0.15, 0.13, 0.13, 0.14, 0.12, 0.12, 0.14, 0.13, 0.15, 0.13, 0.16, 0.13, 0.13, 0.15, 0.14, 0.15]
+      - hours_of_rain: "3 to 5"
+        rains: 220
+        mean: [0.13, 0.61, 0.96, 1.05, 1.05, 0.98, 0.81, 0.6, 0.38, 0.21, 0.08, 0.01, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        low: [-0.06, 0.09, 0.22, 0.39, 0.47, 0.39, 0.3, 0.2, 0.08, -0.05, -0.12, -0.16, -0.19, -0.21, -0.22, -0.25, -0.23, -0.23, -0.23, -0.24, -0.27, -0.27, -0.26, -0.26, -0.26, -0.21]
+        high: [0.38, 1.19, 1.69, 1.8, 1.85, 1.6, 1.41, 1.12, 0.84, 0.56, 0.28, 0.18, 0.13, 0.12, 0.11, 0.09, 0.09, 0.07, 0.07, 0.08, 0.06, 0.08, 0.07, 0.06, 0.07, 0.09]
+      - hours_of_rain: "5.5 to 10"
+        rains: 196
+        mean: [0.07, 0.24, 0.35, 0.44, 0.47, 0.49, 0.5, 0.52, 0.55, 0.57, 0.57, 0.55, 0.49, 0.44, 0.4, 0.34, 0.28, 0.2, 0.12, 0.06, 0.01, 0, 0, 0, 0, 0]
+        low: [-0.04, 0.04, 0.06, 0.1, 0.14, 0.15, 0.18, 0.2, 0.22, 0.23, 0.23, 0.19, 0.14, 0.07, -0, -0.1, -0.11, -0.13, -0.14, -0.19, -0.16, -0.18, -0.2, -0.18, -0.2, -0.23]
+        high: [0.22, 0.63, 0.76, 0.9, 0.95, 0.9, 0.88, 0.9, 0.92, 0.99, 0.94, 0.9, 0.84, 0.77, 0.74, 0.74, 0.66, 0.53, 0.39, 0.27, 0.17, 0.11, 0.11, 0.07, 0.07, 0.05]
+  snow:  # Rateče only
+    share_left: 0.66 + 0.34 * exp(-cm / 21.3)
+    valid_cm: [0, 130]
+    band_share: 0.12  # 8 of 10 days lie about this far or less above or below
+    typical_error_nsvh: 9  # on winters left out of the fit
+    note: Fresh snow takes away less than the formula says, old wet snow more, by some 5 to 8 percent of the usual level.
+  rain_on_snow: {tested: 25 rains at Rateče with 20 cm or more, ratio: 0.87, ratio_range: [0.75, 1.12], say: a plain sum; no difference is proven}
+  sun: {own_effect: false, say: "Afternoons are the same with much and with little sun. A clear sky matters only through the still night after it and the snow it melts."}
+  night:  # dry nights of April to October; percent above the afternoon, by the hour from 12 UTC to 11 UTC
+    still: wind under 1 m/s and at least 10 degrees colder before dawn than in the afternoon
+    windy: 2 m/s or more
+    windy_percent: 0  # within 2 percent all night, at the two stations with enough windy nights and in 2015 to 2026
+    stations:
+      - {entity: 109764, name: "Iskrba", nights: 189, still: [0, 0, 0, 0, 1, 1, 3, 5, 8, 10, 12, 14, 16, 18, 19, 20, 21, 19, 14, 8, 4, 2, 1, 1], before_dawn_8_of_10: [11, 26]}
+      - {entity: 109763, name: "Dobliče", nights: 184, still: [0, 0, 0, 0, 0, 1, 3, 4, 5, 7, 7, 9, 11, 13, 15, 17, 17, 17, 14, 9, 4, 3, 2, 1], before_dawn_8_of_10: [8, 23]}
+      - {entity: 109757, name: "Ravne na Koroškem", nights: 183, still: [-2, 0, 2, 2, 3, 4, 6, 8, 9, 11, 12, 13, 14, 14, 15, 15, 16, 13, 8, 4, 1, 0, -1, -1], before_dawn_8_of_10: [10, 20]}
+      - {entity: 109728, name: "Dolenje", nights: 128, still: [0, 0, 0, 0, 1, 1, 1, 3, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 10, 8, 4, 2, 1, 1], before_dawn_8_of_10: [4, 17]}
+      - {entity: 109755, name: "Podčetrtek", nights: 44, still: [0, 0, 0, 1, 1, 2, 3, 4, 4, 6, 7, 8, 9, 11, 11, 11, 12, 12, 10, 6, 4, 3, 1, 1], before_dawn_8_of_10: [5, 18]}
+      - {entity: 109742, name: "Hrastnik", nights: 158, still: [0, 0, 0, 0, 0, 1, 2, 3, 5, 5, 7, 6, 7, 8, 8, 9, 10, 8, 8, 5, 3, 1, 1, 1], before_dawn_8_of_10: [4, 15]}
+      - {entity: 109743, name: "Ilirska Bistrica", nights: 177, still: [0, 0, 0, 0, 0, 1, 1, 2, 3, 4, 5, 5, 7, 7, 8, 9, 10, 10, 9, 8, 5, 3, 1, 1], before_dawn_8_of_10: [5, 13]}
+      - {entity: 109753, name: "Park Škocjanske jame", nights: 146, still: [0, 0, 0, 0, 0, 0, 1, 4, 5, 7, 7, 8, 9, 9, 9, 9, 10, 10, 8, 6, 3, 1, 1, 1], before_dawn_8_of_10: [4, 15]}
+      - {entity: 109770, name: "Ljubljana (Bežigrad)", nights: 92, still: [0, 0, 0, 0, 0, 1, 1, 2, 3, 3, 5, 6, 7, 8, 9, 9, 10, 10, 10, 8, 7, 5, 3, 2], before_dawn_8_of_10: [7, 13]}
+      - {entity: 109756, name: "Ptuj", nights: 148, still: [0, 0, 0, 1, 0, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 8, 9, 9, 7, 4, 3, 2, 1, 1], before_dawn_8_of_10: [3, 12]}
+      - {entity: 109747, name: "Lendava", nights: 174, still: [0, -1, 0, 0, 0, 1, 1, 2, 2, 3, 4, 5, 5, 6, 7, 7, 8, 7, 6, 4, 3, 2, 2, 1], before_dawn_8_of_10: [2, 13]}
+      - {entity: 109751, name: "MB-Slivnica", nights: 58, still: [0, 0, 0, 0, 1, 1, 2, 2, 4, 4, 5, 7, 7, 8, 7, 8, 8, 8, 7, 5, 4, 2, 2, 2], before_dawn_8_of_10: [5, 11]}
+      - {entity: 109768, name: "Lesce", nights: 92, still: [0, 0, 0, 0, 1, 1, 2, 2, 4, 5, 6, 6, 6, 7, 7, 8, 7, 6, 5, 4, 3, 2, 2, 2], before_dawn_8_of_10: [3, 10]}
+      - {entity: 109776, name: "Sl. Gradec", nights: 127, still: [0, 0, 0, 0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8, 8, 7, 5, 3, 3, 2, 2, 1], before_dawn_8_of_10: [5, 10]}
+      - {entity: 109737, name: "Gačnik", nights: 178, still: [0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 3, 3, 3, 3, 4, 4, 4, 4, 3, 2, 2, 2, 1, 1], before_dawn_8_of_10: [1, 7]}
+      - {entity: 109762, name: "Bovec", nights: 134, still: [0, 0, 0, 0, 1, 2, 2, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 3, 2, 1, 1, 1, 1], before_dawn_8_of_10: [1, 8]}
+      - {entity: 109787, name: "Boršt", nights: 139, still: [0, 0, 0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 4, 3, 2, 1, 1, 1], before_dawn_8_of_10: [2, 7]}
+      - {entity: 109759, name: "Rudno polje", nights: 97, still: [0, 0, 0, 0, 1, 1, 2, 2, 2, 1, 2, 1, 1, 2, 2, 2, 1, 2, 1, 1, 0, 0, 1, 1], before_dawn_8_of_10: [-1, 5]}

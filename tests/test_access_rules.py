@@ -448,6 +448,9 @@ def test_a_power_cut_appears_nowhere_without_a_grant(app, hidden, monkeypatch): 
     }
     counted = [
         ("/events", {"type": "power_cut"}),
+        ("/events", {"phase": "now"}),
+        ("/events", {"phase": "coming"}),
+        ("/events", {"phase": "over"}),
         ("/events", {"type": "power_cut", "format": "geojson"}),
         ("/events/summary", {"days": 2}),
         ("/events/density", {"type": "power_cut", "period": "month"}),
@@ -471,6 +474,13 @@ def test_a_power_cut_appears_nowhere_without_a_grant(app, hidden, monkeypatch): 
             "ST_SetSRID(ST_MakePoint(14.5, 46.05), 4326), 1, access_class, %s FROM source WHERE source_id = %s RETURNING event_id",
             [json.dumps({"station": "SECRET-station", "distributor": "Elektro Maribor"}), source_id],
         ).fetchone()
+        for starts in (-30, 30):  # one that is over and one that comes: each phase has something to hide
+            conn.execute(
+                "INSERT INTO event (type, source_id, ext_id, t_start, t_end, access_class, attrs) "
+                "SELECT 'power_cut_planned', source_id, 'maribor:SECRET-cut' || %(h)s, now() + make_interval(hours => %(h)s), "
+                "now() + make_interval(hours => %(h)s + 2), access_class, '{}' FROM source WHERE source_id = %(source)s",
+                {"h": starts, "source": source_id},
+            )
     after = {who: look(who) for who in clients}
     assert after["anonymous"] == before["anonymous"] and after["no grants"] == before["no grants"]
     assert all(a != b for a, b in zip(after["admin"], before["admin"], strict=True))  # each of them can show it
