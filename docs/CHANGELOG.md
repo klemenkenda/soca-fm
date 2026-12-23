@@ -8,7 +8,8 @@ Times are local (CET) unless marked UTC.
 
 - "The Mura is sinking into its bed": a bank cut open at Petanjci, with a person for the scale. The visitor moves the year and the water at the same flow sinks, by 75 cm from 1957 to 1966 to 2015 to 2024. Below: both gauges year by year, and then and now at three flows.
 - A new kind of widget, `river_bed`. No new endpoint: it reads `/series/days`. Its code, words and picture load only with it.
-- To deploy: pull, `jobs restart api`, web build, dashboards sync. No migration.
+- The dashboard "Rain, snow and natural radiation" is confirmed: it is no longer marked as a draft. It stays for those who may see its source.
+- To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync` (it brings the Mura and the confirmed radioactivity; nobody had edited that one, so no `--force`). No migration.
 
 ## 2026-12-23: A visitor loads the texts of one language, not of both (code)
 
