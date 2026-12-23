@@ -111,7 +111,7 @@ class MapBand(Model):
 class MapBase(Model):
     country: dict[str, Any] | None = Field(None, description="The outline of the country, GeoJSON, simplified.")
     municipalities: list[MapShape]
-    rivers: list[MapShape] = Field(description="Watercourses longer than 40 km.")
+    rivers: list[MapShape] = Field(description="Watercourses longer than 40 km, and those that take their water on.")
     bands: list[MapBand] = Field([], description="Rounded buffers around the country, for a veil that fades outward.")
 
 

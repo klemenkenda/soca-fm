@@ -7810,7 +7810,7 @@
             "type": "array"
           },
           "rivers": {
-            "description": "Watercourses longer than 40 km.",
+            "description": "Watercourses longer than 40 km, and those that take their water on.",
             "items": {
               "$ref": "#/components/schemas/MapShape"
             },
@@ -21939,7 +21939,7 @@
     },
     "/api/v1/map/base": {
       "get": {
-        "description": "Outlines for a map of Slovenia drawn without tiles: the country, the 212 municipalities and\nthe watercourses longer than 40 km, simplified to a few thousand points (about 300 m).",
+        "description": "Outlines for a map of Slovenia drawn without tiles: the country, the 212 municipalities and\nthe watercourses longer than 40 km with those they flow on through to the next of them,\nsimplified to a few thousand points (about 300 m).",
         "operationId": "map_base_api_v1_map_base_get",
         "responses": {
           "200": {
