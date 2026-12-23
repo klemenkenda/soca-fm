@@ -189,7 +189,8 @@ def entity_types(conn: Conn, access: Access) -> list[Row]:
         FROM entity_type t
         LEFT JOIN (SELECT e.type, count(*) AS n, count(e.geom) AS n_placed,
                           array_remove(array_agg(DISTINCT split_part(e.attrs->>'origin', ':', 1))
-                                       || array_agg(DISTINCT e.attrs->'register'->>'source'), NULL) AS origins
+                                       || array_agg(DISTINCT e.attrs->'register'->>'source')
+                                       || array_agg(DISTINCT e.attrs->'power'->>'source'), NULL) AS origins
                    FROM entity e WHERE {access.clause("e.access_class")} GROUP BY e.type) n ON n.type = t.code
         LEFT JOIN (SELECT type, jsonb_agg(jsonb_build_object('code', kind, 'n', n, 'n_placed', n_placed)
                                           ORDER BY n DESC, kind) AS kinds
@@ -212,12 +213,12 @@ def source_ids(conn: Conn, access: Access, names: Sequence[str]) -> dict[str, in
 
 
 def origin_ids(conn: Conn, access: Access, attrs: Row | None) -> set[int]:
-    """The source of the register an entity was made from (``attrs.origin``, "<source>:<code>"), to credit it."""
-    name = str((attrs or {}).get("origin") or "").partition(":")[0]
-    query = (
-        f"SELECT so.source_id FROM source so WHERE so.name = %s AND {access.clause('so.access_class', 'so.source_id')}"
-    )
-    return {int(i) for (i,) in conn.execute(query, [name]).fetchall()}
+    """The sources to credit for an entity: of the register it was made from (``attrs.origin``, "<source>:<code>")
+    and of its power (``attrs.power``)."""
+    attrs = attrs or {}
+    names = [str(attrs.get("origin") or "").partition(":")[0], str((attrs.get("power") or {}).get("source") or "")]
+    query = f"SELECT so.source_id FROM source so WHERE so.name = ANY(%s) AND {access.clause('so.access_class', 'so.source_id')}"
+    return {int(i) for (i,) in conn.execute(query, [names]).fetchall()}
 
 
 def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
@@ -227,7 +228,7 @@ def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
         f"""
         SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, e.geom_quality, e.elevation_m,
                e.parent_id, e.valid_from, e.valid_to, e.access_class, e.attrs, ST_AsGeoJSON(e.geom, 6) AS geometry,
-               {plants.kind()} AS plant_kind, {plants.power()} AS power_mw
+               {plants.kind()} AS plant_kind, {plants.power()} AS power_mw, {plants.power_source()} AS power_source
         FROM entity e CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
         WHERE e.entity_id = %(id)s AND {access.clause("e.access_class")}
         """,
@@ -472,6 +473,50 @@ def map_roads(conn: Conn, *, tolerance: float = 0.002) -> list[Row]:
         """,
         {"tol": tolerance},
     )
+
+
+def map_grid(conn: Conn, access: Access, *, tolerance: float = 0.0005) -> dict[str, list[Row]]:
+    """The transmission grid for a map of its own: the lines with their voltage, the substations and the
+    large plants. A line without a name says between which two substations it runs, where its ties give
+    exactly two; with one or with three nothing is said. ``source``: the names of those to credit."""
+    seen = access.clause("e.access_class")
+    source = "array_remove(ARRAY[split_part(e.attrs->>'origin', ':', 1), e.attrs->'register'->>'source', e.attrs->'power'->>'source'], NULL) AS source"
+    lines = _rows(
+        conn,
+        f"""
+        SELECT e.entity_id, e.name, coalesce(e.attrs->'register' ? 'unnamed', false) AS unnamed,
+               (e.attrs->'register'->>'voltage_kv')::int AS voltage_kv,
+               CASE WHEN e.attrs->'register' ? 'unnamed' AND cardinality(ties.names) = 2 AND ties.names[1] <> ties.names[2] THEN ties.names ELSE '{{}}' END AS between,
+               ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, %(tol)s), 4) AS geometry, {source}
+        FROM entity e
+        CROSS JOIN LATERAL (
+            SELECT coalesce(array_agg(s.name ORDER BY s.name, s.entity_id), '{{}}') AS names
+            FROM entity s
+            WHERE s.type = 'substation' AND {access.clause("s.access_class")}
+              AND s.entity_id IN (SELECT dst_id FROM relation WHERE type = 'connects' AND src_id = e.entity_id
+                                  UNION SELECT src_id FROM relation WHERE type = 'connects' AND dst_id = e.entity_id)
+        ) ties
+        WHERE e.type = 'power_line' AND e.geom IS NOT NULL AND {seen}
+        ORDER BY voltage_kv NULLS FIRST, e.entity_id
+        """,
+        {"tol": tolerance},
+    )
+    places = _rows(
+        conn,
+        f"""
+        SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
+               {plants.kind()} AS plant_kind, {plants.power()} AS power_mw, {plants.power_source()} AS power_source, {source}
+        FROM entity e CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
+        WHERE e.type IN ('substation', 'power_plant') AND e.geom IS NOT NULL AND {seen}
+        ORDER BY e.entity_id
+        """,
+        {},
+    )
+    return {
+        "lines": lines,
+        "substations": [r for r in places if r["type"] == "substation"],
+        "plants": [r for r in places if r["type"] == "power_plant"],
+    }
 
 
 # a hundred thousand road stretches: too many to list; those that are a point (travel times) stay

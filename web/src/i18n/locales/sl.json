@@ -779,6 +779,24 @@
     "waste": "Na odpadke",
     "other": "Druge ali neznane"
   },
+  "grid": {
+    "kv": "{{kv}} kV",
+    "title": "Električno omrežje",
+    "allObjects": "Vsi objekti",
+    "views": "Kaj kaže zemljevid",
+    "about": "Prenosno omrežje iz javnih podatkov. Ne pove, kaj je vklopljeno in koliko elektrike teče.",
+    "lines": "Vodi po napetosti",
+    "substations": "Transformatorske postaje",
+    "plants": "Velike elektrarne",
+    "onlyLarge": "Večji znak pomeni večjo moč. Malih elektrarn tu ni; so med vsemi objekti.",
+    "noPower": "moč ni znana",
+    "plantList": "Elektrarne po moči kot seznam",
+    "lineList": "Vodi kot seznam",
+    "between": "{{name}}: {{a}} – {{b}}",
+    "runs": "Vod brez imena, povezuje {{a}} in {{b}}.",
+    "pieces": "Kjer se vod prekine, ga državni kataster nima v celoti.",
+    "lineOf": "Daljnovod, {{kv}} kV"
+  },
   "entityMap": {
     "plants": "Elektrarne",
     "megawatts": "{{n}} MW",

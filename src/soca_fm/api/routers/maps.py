@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import json
 from typing import Annotated, Any
@@ -15,7 +16,8 @@ from soca_fm.store.queries import events, registry, traffic
 from soca_fm.store.queries import fields as stations
 
 from .. import cache, models
-from ..deps import Caller, Database, credits
+from ..access import Access
+from ..deps import Caller, Database, credits, get_db
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND
 
@@ -28,22 +30,29 @@ def _shapes(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{**r, "geometry": json.loads(r["geometry"])} for r in rows if r["geometry"]]
 
 
+def _base() -> dict[str, Any]:
+    """What everybody may see of it: one answer for all, so that it can be made ahead (it takes 6 s)."""
+    with contextlib.contextmanager(get_db)() as db:
+        base = registry.map_base(db.conn, Access.anonymous())
+    return {
+        "country": json.loads(base["country"]) if base["country"] else None,
+        "municipalities": _shapes(base["municipalities"]),
+        "rivers": _shapes(base["rivers"]),
+        "bands": [{"km": b["km"], "geometry": json.loads(b["geometry"])} for b in base["bands"] if b["geometry"]],
+    }
+
+
+def kept_base() -> cache.Kept:
+    return cache.Kept("map/base", TTL_BASE, _base)
+
+
 @router.get("/map/base", response_model=models.MapBase, summary="The country, its municipalities and larger rivers")
-def map_base(request: Request, db: Database, access: Caller) -> Response:
+def map_base(request: Request, access: Caller) -> Response:
     """Outlines for a map of Slovenia drawn without tiles: the country, the 212 municipalities and
     the watercourses longer than 40 km with those they flow on through to the next of them,
     simplified to a few thousand points (about 300 m)."""
-
-    def build() -> tuple[Any, list[int]]:
-        base = registry.map_base(db.conn, access)
-        return {
-            "country": json.loads(base["country"]) if base["country"] else None,
-            "municipalities": _shapes(base["municipalities"]),
-            "rivers": _shapes(base["rivers"]),
-            "bands": [{"km": b["km"], "geometry": json.loads(b["geometry"])} for b in base["bands"] if b["geometry"]],
-        }, []
-
-    return cache.respond(request, access, ttl=TTL_BASE, build=build)
+    found, state = request.app.state.map_base.get()
+    return cache.send(request, Access.anonymous(), found, state)
 
 
 @router.get("/map/roads", response_model=models.MapRoads, summary="Motorways and main roads, for a map of the country")
@@ -55,6 +64,25 @@ def map_roads(request: Request, db: Database, access: Caller) -> Response:
         return {"roads": _shapes(registry.map_roads(db.conn))}, []
 
     return cache.respond(request, access, ttl=TTL_BASE, build=build)
+
+
+@router.get("/map/grid", response_model=models.MapGrid, summary="The transmission grid, for a map of its own")
+def map_grid(request: Request, db: Database, access: Caller) -> Response:
+    """The lines of 110, 220 and 400 kV simplified to about 50 m, the substations and the large power
+    plants with their power. From open data; it is no operator's model and says nothing about switching."""
+
+    def build() -> tuple[Any, set[int]]:
+        grid = registry.map_grid(db.conn, access)
+        names = {n for rows in grid.values() for r in rows for n in r["source"]}
+        ids = set(registry.source_ids(db.conn, access, sorted(names)).values())
+        return {
+            "lines": _shapes(grid["lines"]),
+            "substations": grid["substations"],
+            "plants": grid["plants"],
+            "attribution": credits(request, db, ids),
+        }, ids
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
 
 
 @router.get("/map/sites", response_model=models.MapSites, summary="Every place with series, for the map")

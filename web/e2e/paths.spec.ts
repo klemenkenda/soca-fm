@@ -223,6 +223,97 @@ test('the language switches every label, number and date', async ({ page }) => {
   await expect(page.getByText(/21\. dec\. 2026/).first()).toBeVisible(); // dates in Slovenian
 });
 
+for (const [lang, other, home] of [['sl', 'en', 'Zemljevid'], ['en', 'sl', 'Map']] as const)
+  test(`only the texts of the language in use are loaded, before the first picture: ${lang}`, async ({ page }) => {
+    const files: string[] = [];
+    page.on('request', (r) => {
+      const name = /\/assets\/(sl|en)-[\w-]+\.js$/.exec(r.url())?.[1];
+      if (name) files.push(name);
+    });
+    // the file comes late, and every text the page ever shows is looked at
+    await page.route(/\/assets\/(sl|en)-[\w-]+\.js$/, async (route) => {
+      await new Promise((done) => setTimeout(done, 400));
+      await route.continue();
+    });
+    await page.addInitScript((l) => {
+      if (!localStorage.getItem('soca-dt.lang')) localStorage.setItem('soca-dt.lang', l);
+      const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+      new MutationObserver(() => seen.push(document.querySelector('nav')?.textContent ?? '')).observe(document, { childList: true, subtree: true, characterData: true });
+    }, lang);
+    await serveApi(page, answers());
+    await page.goto('/series/2');
+    const menu = page.getByRole('navigation');
+    await expect(menu.getByRole('link', { name: home, exact: true })).toBeVisible();
+    expect(files).toEqual([lang]);
+    const seen = (await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).filter(Boolean);
+    expect(seen.length).toBeGreaterThan(0);
+    for (const text of seen) {
+      expect(text).toContain(home);
+      expect(text).not.toMatch(/\bnav\.\w/);
+    }
+
+    await page.evaluate(() => ((window as unknown as { same: boolean }).same = true));
+    await page.locator('header, aside').getByRole('button', { name: /Language and theme|Jezik in/ }).first().click();
+    await page.locator(`button[lang="${other}"]`).click();
+    await expect(page.locator('html')).toHaveAttribute('lang', other);
+    await expect(menu.getByRole('link', { name: other === 'sl' ? 'Zemljevid' : 'Map', exact: true })).toBeVisible();
+    expect(files).toEqual([lang, other]);
+    expect(await page.evaluate(() => (window as unknown as { same?: boolean }).same)).toBe(true); // the same page, not loaded again
+  });
+
+test('a page from before an update, whose language files are gone, loads again once: at the start and when switching', async ({ page }) => {
+  let gone = true;
+  let loads = 0;
+  page.on('request', (r) => {
+    if (r.isNavigationRequest()) loads += 1;
+  });
+  await page.route(/\/assets\/(sl|en)-[\w-]+\.js$/, (route) => (gone ? route.fulfill({ status: 404, body: 'not found' }) : route.continue()));
+  // the page that comes after the reload is the new one, and its files are there
+  page.on('framenavigated', () => {
+    if (loads === 2) gone = false;
+  });
+  await serveApi(page, answers());
+  await page.goto('/series/2').catch(() => undefined); // the reload may interrupt the first visit
+  const menu = page.getByRole('navigation');
+  await expect(menu.getByRole('link', { name: 'Map', exact: true })).toBeVisible();
+  expect(loads).toBe(2);
+
+  await page.evaluate(() => sessionStorage.clear()); // as if the last reload was long ago
+  loads = 1;
+  gone = true;
+  await page.getByRole('button', { name: 'Language and theme' }).click();
+  await page.getByRole('button', { name: 'Slovensko' }).click();
+  await expect(menu.getByRole('link', { name: 'Zemljevid', exact: true })).toBeVisible(); // in the language that was chosen
+  expect(loads).toBe(2);
+});
+
+for (const missing of ['the texts', 'the first script'])
+  test(`without ${missing} the page says so in both languages, and its button tries again`, async ({ page }) => {
+    let gone = true;
+    const files = missing === 'the texts' ? /\/assets\/(sl|en)-[\w-]+\.js$/ : /\/assets\/index-[\w-]+\.js$/;
+    await page.route(files, (route) => (gone ? route.fulfill({ status: 404, body: 'not found' }) : route.continue()));
+    await page.clock.install();
+    await serveApi(page, answers());
+    await page.goto('/series/2').catch(() => undefined);
+    const line = page.getByText('The page is being updated');
+    await expect(line).toBeAttached();
+    if (missing === 'the texts') {
+      await expect(async () => {
+        await page.clock.runFor(1100);
+        await expect(line).toBeVisible({ timeout: 200 });
+      }).toPass();
+    } else {
+      await expect(line).toBeHidden(); // a slow start does not flash it
+      await page.evaluate(() => document.getAnimations().forEach((a) => a.finish())); // 20 seconds later
+      await expect(line).toBeVisible();
+    }
+    await expect(page.getByText('Stran se posodablja')).toBeVisible();
+    gone = false;
+    await page.getByRole('link', { name: /Try again/ }).click();
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Map', exact: true })).toBeVisible();
+    await expect(line).toHaveCount(0);
+  });
+
 test('an analyst builds a dashboard with five widgets in the editor; it is there after a reload', async ({ page }) => {
   const api = await serveApi(page, board(dashboards(answers(ANALYST))));
   await page.goto('/dashboards');
@@ -1261,6 +1352,61 @@ test('the map draws the water of a lake that comes and goes, and none where it i
   await page.reload();
   await expect(drawer).toContainText('Below 250 cm');
   await expect(drawn).toHaveCount(0);
+});
+
+test('the electricity grid is a view of its own: asked for only when chosen, nothing else on the map, a click says what it is', async ({ page }) => {
+  const line = (entity_id: number, name: string, voltage_kv: number, lat: number, between: string[] = []) => ({
+    entity_id, name, voltage_kv, between, unnamed: name.startsWith('Vod '), geometry: { type: 'MultiLineString', coordinates: [[[14.2, lat], [15.4, lat + 0.1]]] },
+  }); // prettier-ignore
+  const plant = (entity_id: number, name: string, power_mw: number | null, lon: number, plant_kind = 'hydro') => ({
+    entity_id, name, power_mw, power_source: power_mw ? 'ENTSO-E' : null, plant_kind, lon, lat: 46.4,
+  }); // prettier-ignore
+  const table = answers();
+  await serveApi(page, table);
+  let asked = 0;
+  await page.route('**/api/v1/map/grid', (route) => {
+    asked++;
+    return route.fulfill({
+      json: {
+        lines: [line(1, 'Vod 110 kV', 110, 45.8, ['RTP Ena', 'RTP Dva']), line(2, 'Ena-Tri', 400, 46.1)],
+        substations: [{ entity_id: 3, name: 'RTP Ena', lon: 14.2, lat: 45.8 }],
+        plants: [plant(4, 'HE Mala', 10, 14.4), plant(5, 'NE Velika', 696, 15.5, 'nuclear'), plant(6, 'HE Neznana', null, 14.8)],
+        attribution: [{ source: 'gurs_kgi', title: 'GURS', attribution: 'GURS, made up', licence: 'CC BY 4.0', licence_url: null }],
+      },
+    });
+  });
+  await page.goto('/objects');
+  await expect(page.getByRole('heading', { name: 'Map of objects' })).toBeVisible();
+  expect(asked).toBe(0);
+  await page.getByRole('button', { name: 'Electricity grid' }).click();
+  await expect(page).toHaveURL(/view=grid/);
+  const marks = page.locator('.leaflet-marker-icon[data-grid-plant]');
+  await expect(marks).toHaveCount(3);
+  await expect(page.locator('.leaflet-grid-pane path')).toHaveCount(5); // two lines, each with what a finger can hit, and a substation
+  const width = async (id: number) => (await page.locator(`[data-grid-plant="${id}"]`).boundingBox())!.width;
+  expect(await width(5)).toBeGreaterThan(await width(4));
+  expect(await width(4)).toBeGreaterThan(await width(6));
+  await expect(page.getByRole('button', { name: 'HE Neznana, hydropower plant, power not known' })).toBeVisible();
+  const side = page.getByRole('complementary', { name: 'Map of objects' });
+  await expect(side).toContainText('It does not say what is switched on');
+  await expect(side).toContainText('GURS, made up');
+
+  // a line can be chosen on the map and from the list; the address keeps the view
+  table['GET /api/v1/entities/1'] = {
+    body: {
+      entity_id: 1, type: 'power_line', name: 'Vod 110 kV', lon: 14.8, lat: 45.85, geom_quality: 'exact', access_class: 'public',
+      attrs: { register: { voltage_kv: 110, unnamed: true } }, xrefs: [], series: [], attribution: [],
+      relations: [3, 7].map((id) => ({ type: 'connects', direction: 'out', entity_id: id, name: id === 3 ? 'RTP Ena' : 'RTP Dva', entity_type: 'substation' })),
+    },
+  }; // prettier-ignore
+  await side.getByText('Lines as a list').click();
+  await side.getByRole('button', { name: 'Vod 110 kV: RTP Ena – RTP Dva' }).click();
+  const drawer = page.getByRole('complementary', { name: 'The chosen object' });
+  await expect(drawer).toContainText('A line without a name, tied to RTP Dva and RTP Ena.');
+  await expect(drawer).toContainText('110 kV');
+  await expect(page).toHaveURL(/view=grid&entity=1/);
+  await page.getByRole('button', { name: 'All objects' }).click();
+  await expect(marks).toHaveCount(0);
 });
 
 test('power cuts are on the map without being asked for: full now, an outline when announced; a click says all', async ({ page }) => {

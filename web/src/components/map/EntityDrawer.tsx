@@ -11,6 +11,7 @@ import { Answer } from '../states';
 import { WaterOnMap } from '../WaterToday';
 import { placeName } from '../../placeName';
 import own from './entityMap.module.css';
+import { betweenOf } from './grid';
 import css from './map.module.css';
 import { TypeWord } from './PlantSign';
 
@@ -34,7 +35,11 @@ function Facts({ data }: { data: Detail }) {
   if (register.dry === true) add('kind', t('entityMap.kind.dry'));
   add('address', register.address);
   add('operator', register.operators ?? attrs.operator ?? attrs.franchise);
-  add('power', register.power_mw, ' MW', 3);
+  if (data.power_mw != null) {
+    const power = t('entityMap.megawatts', { n: formatNumber(data.power_mw, lang, 3) });
+    const whose = data.power_source === register.publisher ? null : data.power_source; // named below
+    add('power', whose ? `${power} (${whose})` : power);
+  }
   add('voltage', register.voltage_kv, ' kV', 0);
   if (register.likely === true) add('certainty', t('entityMap.likely'));
   add('length', register.length_km ?? attrs.length_km, ' km');
@@ -103,6 +108,7 @@ export function EntityDrawer({ id, onClose, nameOf, onPick }: Choice & { id: num
             <p className={css.drawerSub}>
               <TypeWord type={data.type} kind={data.plant_kind} nameOf={nameOf} />. <Link to={`/entities/${data.entity_id}`}>{t('entityMap.open')}</Link>
             </p>
+            {betweenOf(data).length === 2 && <p className={css.hint}>{t('grid.runs', { a: betweenOf(data)[0], b: betweenOf(data)[1] })}</p>}
             {data.lat == null && <p className={css.hint}>{t('entityMap.noPlace')}</p>}
             <Facts data={data} />
             <WaterOnMap data={data} />

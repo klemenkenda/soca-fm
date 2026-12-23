@@ -753,6 +753,24 @@
     "waste": "Waste",
     "other": "Other or not known"
   },
+  "grid": {
+    "kv": "{{kv}} kV",
+    "title": "Electricity grid",
+    "allObjects": "All objects",
+    "views": "What the map shows",
+    "about": "The transmission grid from open data. It does not say what is switched on or how much electricity flows.",
+    "lines": "Lines by voltage",
+    "substations": "Substations",
+    "plants": "Large power plants",
+    "onlyLarge": "A larger sign means more power. Small plants are not here; they are among all objects.",
+    "noPower": "power not known",
+    "plantList": "Plants by power, as a list",
+    "lineList": "Lines as a list",
+    "between": "{{name}}: {{a}} – {{b}}",
+    "runs": "A line without a name, tied to {{a}} and {{b}}.",
+    "pieces": "Where a line breaks off, the state cadastre does not have all of it.",
+    "lineOf": "Power line, {{kv}} kV"
+  },
   "entityMap": {
     "plants": "Power plants",
     "megawatts": "{{n}} MW",

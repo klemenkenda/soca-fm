@@ -29,7 +29,34 @@ def kind(e: str = "e") -> str:
     )
 
 
+def _is_plant(e: str) -> str:
+    return f"{e}.type IN ({_list(TYPES)})"
+
+
+def _own(e: str) -> str:
+    return f"jsonb_typeof({e}.attrs->'register'->'power_mw') = 'number'"
+
+
+def _other(e: str) -> str:
+    return f"jsonb_typeof({e}.attrs->'power'->'mw') = 'number'"
+
+
 def power(e: str = "e") -> str:
-    """Its power in MW, where the register has it."""
-    value = f"{e}.attrs->'register'->'power_mw'"
-    return f"CASE WHEN {e}.type IN ({_list(TYPES)}) AND jsonb_typeof({value}) = 'number' THEN ({value})::float8 END"
+    """Its power in MW: the register's own, else the one another source has for it (D-166)."""
+    return (
+        f"CASE WHEN {_is_plant(e)} AND {_own(e)} THEN ({e}.attrs->'register'->'power_mw')::float8"
+        f" WHEN {_is_plant(e)} AND {_other(e)} THEN ({e}.attrs->'power'->'mw')::float8 END"
+    )
+
+
+def power_source(e: str = "e") -> str:
+    """Whose number the power is, as a name to show."""
+    return (
+        f"CASE WHEN {_is_plant(e)} AND {_own(e)} THEN"
+        f" coalesce({e}.attrs->'register'->>'publisher', {_named(f"{e}.attrs->'register'->>'source'")})"
+        f" WHEN {_is_plant(e)} AND {_other(e)} THEN {_named(f"{e}.attrs->'power'->>'source'")} END"
+    )
+
+
+def _named(code: str) -> str:
+    return f"CASE {code} WHEN 'osm' THEN 'OpenStreetMap' ELSE {code} END"

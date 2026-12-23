@@ -20,6 +20,27 @@ Times are local (CET) unless marked UTC.
 - The yards of HE Mavčiče, HE Solkan, HE Doblar and HE Formin, RP Hudo, RTP Slovenska Bistrica, RTP Ruše (industrial zone), RTP Šoštanj, and as likely RTP Kobarid. `infra plants` now also adds the ties of lines to substations that are missing; it removes none.
 - To deploy: pull, `infra plants`, then `infra landslides`, `infra wildfire`, `infra exposure` and `infra dependencies`; `jobs restart api`, web build. No migration.
 
+## 2026-12-23: The electricity grid as a view of the map of objects, D-172 (code)
+
+- "Električno omrežje" above the list of objects shows only the lines of 110, 220 and 400 kV by voltage, the large substations and the large plants, whose sign grows with their power. A click says what it is, with the source. The address `/objects?view=grid` leads there.
+- A line that the register has no name for says between which two substations it runs, where its ties give exactly two.
+- The API: `GET /map/grid`, asked for only when the view is chosen.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
+## 2026-12-23: The power of the large power plants, D-166 (code)
+
+- 26 of the 32 large plants show their power instead of 10: 14 from OpenStreetMap, Krško (696 MW) and Šoštanj (844 MW) from ENTSO-E. The page and the popup name the source; API: `power_source`.
+- Outages of Krško are called "NE Krško unit" and no longer "Slovenian half": the figures are of the whole plant.
+- The map pages are no longer 4 pixels wider than a phone.
+- To deploy: pull, `jobs restart api`, `python -m soca_fm.infra plants --again`, `python -m soca_fm.events backfill --kind outages --again`, web build. No migration.
+
+## 2026-12-23: A visitor loads the texts of one language, not of both (code)
+
+- The first load falls by about 37 kB, to 262 of 300 kB. The page is drawn when its texts are there; the other language comes when it is chosen, without loading the page again.
+- If the file of a language is gone after an update of the site, the page loads again once, in the chosen language. Without a connection it stays as it is; at the start the other language is shown and the choice is kept. When the application cannot start at all, the page says so in both languages, with a button to try again.
+- The budget of the first load now counts the larger of the two languages and fails if both are loaded at once. There is no silent English for a missing Slovenian text any more: a test compares the two files.
+- To deploy: pull, web build. No restart, no migration.
+
 ## 2026-12-23: Power cuts and fog on the situation board, D-167 (code)
 
 - A cut that nobody planned stands among the events, with its name, and glows in its first hour. Planned cuts and dangerous weather on the roads are small marks without a name; they give way to everything else.
@@ -35,6 +56,12 @@ Times are local (CET) unless marked UTC.
 - The alerts page says so when a day had more events than it takes (10,000).
 - Only for those who may see the operator's data; the others' browsers do not ask for them.
 - An empty list no longer tells a reader without access that nothing goes on: Slovenia now, the lists of events, the alerts page and the situation in detail say that this is so among the data they may see, and who sees interventions, road events and power cuts. The words are the same whatever is hidden.
+
+## 2026-12-23: The outlines of the country are ready before anybody asks (code)
+
+- `GET /map/base` took 6 s for the first who asked after a restart and every 6 hours, for each caller at once and for each group of rights. The API now makes it when it starts and again ten minutes before it runs out; who asks earlier waits for the one being made.
+- One answer for everybody: it holds only what is public. A municipality or a river that were not public would not be drawn for anybody.
+- To deploy: pull, `jobs restart api`. No migration, no web build. The log then says "map/base made ahead in ... s".
 
 ## 2026-12-23: Rivers on the maps of the country are drawn to where they end (code)
 

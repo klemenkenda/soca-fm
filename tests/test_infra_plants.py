@@ -123,7 +123,7 @@ def test_the_table_is_whole():
     assert len({r["name"] for r in rows}) == len(rows)
     for r in rows:
         assert 13.3 < float(r["lon"]) < 16.7 and 45.4 < float(r["lat"]) < 46.9
-        assert r["source"] in ("", "seng", "sel") and r["position"] in ("seng", "wikidata", "osm")
+        assert r["source"] in ("", *plants.PUBLISHERS) and r["position"] in ("seng", "wikidata", "plants_live", "osm")
         assert (r["type"] == "substation") == (r["position"] == "osm") == bool(r["osm"]) == bool(r["voltage_kv"])
         if r["type"] == "small_power_plant":
             assert not r["power_mw"] or float(r["power_mw"]) < plants.LARGE
@@ -255,6 +255,79 @@ def test_the_rest_comes_from_openstreetmap(land, tmp_path):
     now = dict(land.execute("SELECT name, entity_id FROM entity WHERE attrs->>'origin' LIKE 'osm:%'").fetchall())
     assert now.pop("Sončna elektrarna Dol 3") not in ids.values()
     assert now == {n: i for n, i in ids.items() if n != "Mala hidroelektrarna Dol"}
+
+
+def test_a_plant_of_a_better_source_gets_the_power_of_openstreetmap(land, tmp_path):
+    """D-166: with its source, never over a power we have, from the nearest of its kind, and it survives the registers."""
+    from soca_fm.auth.access import Access
+    from soca_fm.store.queries import registry
+
+    def dam(name, lon, **register):
+        return land.execute(
+            "INSERT INTO entity (type, name, geom, attrs) VALUES ('power_plant', %s, ST_SetSRID(ST_MakePoint(%s, 46.3), 4326), %s) RETURNING entity_id",
+            [name, lon, json.dumps({"origin": f"gurs_kgi:{name}", "register": {"kind": "hydro", "source": "gurs_kgi", **register}})],
+        ).fetchone()[0]  # fmt: skip
+
+    def drawn(i, lon, name, power):
+        r = hydro(i, lon, 46.3, name)
+        return r | {"tags": r["tags"] | {"plant:output:electricity": power}}
+
+    fala, silent, known = dam("HE Fala", 14.1), dam("HE Tiha", 14.2), dam("HE Znana", 14.3, power_mw=30.0)
+    lone, steam = dam("HE Sama", 14.4), dam("TE Para", 14.5, kind="thermal")
+    rows = [
+        drawn("w1", 14.104, "HE Fala", "58 MW"),  # 310 m away
+        drawn("w2", 14.101, "mHE Fala", "0,9 MW"),  # nearer: the small one at the dam is not lost sight of
+        drawn("w3", 14.2, "HE Tiha", "yes"),
+        drawn("w4", 14.203, "mHE Tiha", "20 kW"),  # another plant's power is not taken
+        drawn("w5", 14.3, "HE Znana", "31 MW"),
+        drawn("w6", 14.41, "HE Daleč", "5 MW"),  # 770 m
+        {"id": "w7", "tags": {"power": "plant", "plant:source": "gas", "plant:output:electricity": "9 MW"}, "lon": 14.5, "lat": 46.3, "reach": 5},
+    ]  # fmt: skip
+
+    def held():
+        found = {i: registry.entity(land, Access.anonymous(), i) for i in (fala, silent, known, lone, steam)}
+        return {f["name"]: (f["power_mw"], f["power_source"]) for f in found.values()}
+
+    want = {
+        "HE Fala": (0.9, "OpenStreetMap"),
+        "HE Tiha": (None, None),
+        "HE Znana": (30.0, "gurs_kgi"),
+        "HE Sama": (None, None),
+        "TE Para": (None, None),
+    }
+    first = write(tmp_path / "power_1.jsonl", rows)
+    assert plants.load(land, first)["power_passed_on"] == 1 and held() == want
+    assert plants.load(land, first, again=True)["power_passed_on"] == 0
+
+    # an import of the register writes attrs.register anew: the power stays; one of its own goes before it
+    renew = "UPDATE entity SET attrs = attrs || jsonb_build_object('register', attrs->'register' || %s::jsonb) WHERE entity_id = %s"
+    land.execute(renew, ['{"objects": 2}', fala])
+    assert held() == want
+    land.execute(renew, ['{"power_mw": 58, "publisher": "Owner"}', fala])
+    assert held()["HE Fala"] == (58.0, "Owner")
+    assert plants.load(land, first, again=True)["power_passed_on"] == 1  # it is not kept beside the own one
+    assert held()["HE Fala"] == (58.0, "Owner")
+
+    # the other way round: a power gone from the drawing goes here too
+    land.execute(
+        'UPDATE entity SET attrs = attrs || \'{"power": {"mw": 7, "source": "osm"}}\' WHERE entity_id = %s', [lone]
+    )
+    assert held()["HE Sama"] == (7.0, "OpenStreetMap")
+    plants.load(land, first, again=True)
+    assert held()["HE Sama"] == (None, None)
+
+
+def test_krsko_and_sostanj_have_the_power_of_entsoe(land):
+    land.execute(
+        "INSERT INTO entity (type, name, geom, attrs) VALUES ('power_plant', 'Nuclear power plant Krško', "
+        'ST_SetSRID(ST_MakePoint(15.5159, 45.9382), 4326), \'{"origin": "plants_live:nek"}\')'
+    )
+    plants.owners(land)
+    got = land.execute(
+        "SELECT name, ST_X(geom), attrs->'register'->'power_mw', attrs->'register'->>'publisher' FROM entity "
+        "WHERE attrs->>'origin' = 'plants_live:nek'"
+    ).fetchall()
+    assert got == [("Nuclear power plant Krško", 15.5159, 696.0, "ENTSO-E Transparency Platform")]
 
 
 def test_a_file_that_lost_many_places_is_refused(land, tmp_path):

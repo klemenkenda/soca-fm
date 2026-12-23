@@ -130,6 +130,35 @@ class MapRoads(Model):
     roads: list[MapRoad]
 
 
+class GridLine(Model):
+    entity_id: int
+    name: str
+    unnamed: bool = Field(description="The register has no name for it; `name` is only its voltage.")
+    between: list[str] = Field(description="Of an unnamed line tied to exactly two substations: their names.")
+    voltage_kv: int | None = None
+    geometry: dict[str, Any] = Field(description="GeoJSON, simplified.")
+
+
+class GridPlace(Model):
+    entity_id: int
+    name: str
+    lon: float
+    lat: float
+
+
+class GridPlant(GridPlace):
+    plant_kind: str | None = None
+    power_mw: float | None = Field(None, description="Empty where no source we hold has it.")
+    power_source: str | None = Field(None, description="Whose number `power_mw` is.")
+
+
+class MapGrid(Model):
+    lines: list[GridLine]
+    substations: list[GridPlace]
+    plants: list[GridPlant] = Field(description="The large ones only.")
+    attribution: list[Credit]
+
+
 class MapGroup(Model):
     kind: str = Field(
         description="measured, forecast, model, satellite, statistic, derived, metadata or reading (single readings)."
@@ -194,7 +223,7 @@ class Entity(Model):
     plant_kind: PlantKind | None = Field(
         None, description="Of a power plant: what makes the electricity; `other` also when it is not known."
     )
-    power_mw: float | None = Field(None, description="Of a power plant: its power, where the register has it.")
+    power_mw: float | None = Field(None, description="Of a power plant: its power, where a source we hold has it.")
 
 
 class PlantKindCount(Model):
@@ -402,6 +431,7 @@ class EntityDetail(Entity):
     valid_from: dt.date | None = None
     valid_to: dt.date | None = None
     access_class: AccessClass
+    power_source: str | None = Field(None, description="Whose number `power_mw` is.", examples=["OpenStreetMap"])
     attrs: dict[str, Any] = {}
     geometry: dict[str, Any] | None = Field(None, description="GeoJSON geometry.")
     xrefs: list[Xref] = Field([], description="The entity under its providers' identifiers.")
