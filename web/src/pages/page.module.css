@@ -70,7 +70,9 @@ p.sub { color: var(--dim); font-size: 12.5px; }
 }
 .problems li[data-level='critical'] { border-left-color: var(--rose); }
 .problems li[data-level='warning'] { border-left-color: var(--amber); }
-.problems small { display: block; margin-top: 4px; color: var(--muted); }
+.problem { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 20px; }
+.problem > :first-child { flex: 1 1 320px; min-width: 0; }
+.problems .problem small { display: block; margin-top: 4px; color: var(--muted); }
 .pick {
   padding: 0; font: inherit; font-weight: 600; color: var(--accent); text-align: left; background: none; border: 0;
   cursor: pointer;

@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { EVERY, type OpsMachine, type OpsMachines, useOpsMachines } from '../../api/queries';
 import { Curve, levelOf, Meter, OpsTabs, type Level } from '../../components/ops/parts';
 import css from '../../components/ops/ops.module.css';
+import { Problems, type OpenProblem } from '../../components/ops/Problems';
 import { Answer } from '../../components/states';
 import { formatAge, formatBytes, formatMemory, formatNumber, formatTime } from '../../format';
 import page from '../page.module.css';
@@ -20,7 +21,6 @@ const DATA_DISK_MIN_GB = 50;
 const CLOCK_WARN_S = 30;
 
 interface Job { state?: string; health?: string }
-interface Problem { level?: string; title?: string; text?: string; since?: number; key?: string }
 
 export function heartbeat(machine: OpsMachine): Level {
   if (machine.age_s == null) return 'critical';
@@ -39,7 +39,7 @@ export function OpsOverview() {
       <Answer query={machines}>
         {(data) => (
           <>
-            <Problems data={data} />
+            <Open data={data} />
             <section className={page.section} aria-label={t('ops.machines')}>
               <div className={css.machines}>
                 {data.machines.map((machine) => (
@@ -62,31 +62,16 @@ export function OpsOverview() {
   );
 }
 
-function Problems({ data }: { data: OpsMachines }) {
-  const { t, i18n } = useTranslation();
+function Open({ data }: { data: OpsMachines }) {
+  const { t } = useTranslation();
   const all = data.machines.flatMap((machine) =>
-    (machine.alerts as Problem[]).map((problem) => ({ ...problem, machine: machine.name })),
+    (machine.alerts as OpenProblem[]).map((problem) => ({ ...problem, machine: machine.name, role: machine.role ?? (machine.here ? 'sentinel' : 'atena') })),
   );
   all.sort((a, b) => Number(b.level === 'critical') - Number(a.level === 'critical') || (a.since ?? 0) - (b.since ?? 0));
   return (
     <section className={page.section} style={{ marginTop: 0, marginBottom: 24 }}>
       <h2>{t('ops.problems')}</h2>
-      {all.length === 0 ? (
-        <p className={page.hint}>{t('ops.noProblems')}</p>
-      ) : (
-        <ul className={page.problems}>
-          {all.map((problem, i) => (
-            <li key={`${problem.machine}-${problem.key ?? problem.title}-${i}`} data-level={problem.level}>
-              {problem.title}
-              <small>
-                <span className={page.chip}>{problem.machine}</span>{' '}
-                {problem.text}
-                {problem.since != null && ` (${formatTime(problem.since * 1000, i18n.language)})`}
-              </small>
-            </li>
-          ))}
-        </ul>
-      )}
+      <Problems items={all} whole />
     </section>
   );
 }
