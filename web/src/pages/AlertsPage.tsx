@@ -1,6 +1,6 @@
 // The alerts: open and past, by class and level, newest first; each opens to what it is based on,
 // and an operator acknowledges an open one with a note. Filters are in the address, to be shared.
-import { type ReactNode, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
@@ -37,6 +37,7 @@ const LEVELS = ['any', 'warning', 'alarm'] as const;
 const CLASSES = ['hazard', 'values', 'data', 'system'] as const;
 /** From this many places of one quantity in one region the alerts are one line. */
 const AREA_FROM = 3;
+const Alerted = lazy(() => import('../components/assist/Alerted'));
 const RANK: Record<string, number> = { info: 0, warning: 1, alarm: 2 };
 
 /** Alerts about one subject (a series above its first and its second high-water level) as one
@@ -372,6 +373,7 @@ function MissingSourceRow({ source: s, open, onToggle, operator, children }: {
         <>
           <div className={css.body}>
             <p>{t('missing.why')}</p>
+            {operator && <Assess alerts={alertsOf(s)} />}
             {operator && ids.length > 0 && <Acknowledge ids={ids} />}
           </div>
           {s.places.length > 0 && <ul className={css.inside}>{children}</ul>}
@@ -423,6 +425,7 @@ function MissingPlaceRow({ place: p, open, onToggle, operator, nameOf, now }: {
               <Link to={`/map?place=${p.entity_id}`}>{t('explore.onMap')}</Link>
             </p>
           )}
+          {operator && <Assess alerts={p.alerts} />}
           {operator && ids.length > 0 && p.state === 'open' && <Acknowledge ids={ids} />}
         </div>
       )}
@@ -543,10 +546,22 @@ function AlertRow({
             {a.entity_id != null && <Link to={`/map?place=${a.entity_id}`}>{t('explore.onMap')}</Link>}
             {a.class === 'hazard' && <a href={`/api/v1/cap/${a.alert_id}`}>{t('alertsPage.cap')}</a>}
           </p>
+          {operator && <Assess alerts={[a, ...others]} />}
           {operator && status === 'open' && <Acknowledge ids={[a.alert_id]} />}
         </div>
       )}
     </li>
+  );
+}
+
+/** The assistant for the open alerts of a line, the leading one first. Hazards are never sent to it. */
+function Assess({ alerts }: { alerts: Alert[] }) {
+  const ids = alerts.filter((a) => a.state !== 'closed' && a.class !== 'hazard').map((a) => a.alert_id);
+  if (ids.length === 0) return null;
+  return (
+    <Suspense fallback={null}>
+      <Alerted ids={ids} />
+    </Suspense>
   );
 }
 

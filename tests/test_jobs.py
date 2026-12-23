@@ -161,6 +161,200 @@ def test_failed_mail_is_repeated(jobdir, monkeypatch):
     assert a.mail_error and a.open["k"]["mailed"] is None
 
 
+class Asked:
+    """A made-up assistant: says ``answer`` once it is given."""
+
+    def __init__(self, answer=None):
+        self.answer, self.started, self.stopped = answer, [], 0
+
+    def on(self):
+        return True
+
+    def start(self, key):
+        self.started.append(key)
+
+    def text(self):
+        return self.answer
+
+    def stop(self):
+        self.stopped += 1
+
+
+@pytest.fixture
+def waiting(jobdir, monkeypatch):
+    """Alerts with one critical problem and a clock that the test moves."""
+    sent, clock = [], [1e9]
+    monkeypatch.setattr(alerts, "send", lambda sub, body: sent.append((sub, body)) or True)
+    monkeypatch.setattr(alerts.time, "time", lambda: clock[0])
+    a = alerts.Alerts()
+    a.assessor = Asked()
+    a.update({"k": {"level": "critical", "title": "nap: no new data", "text": "x"}})
+    return a, sent, clock
+
+
+def test_a_mail_goes_with_the_assessment_when_it_is_there(waiting):
+    a, sent, clock = waiting
+    a.mail("url")
+    assert sent == [] and a.assessor.started == ["k"]
+    clock[0] += 15
+    a.assessor.answer = "Assessment: wait"
+    a.mail("url"), a.mail("url")
+    assert len(sent) == 1 and sent[0][1].startswith("Assessment: wait\n\nNeeds attention") and len(a.assessor.started) == 1
+    assert "awaited" not in a.open["k"] and a.open["k"]["mailed"]
+
+
+def test_a_mail_goes_without_the_assessment_after_half_a_minute(waiting):
+    a, sent, clock = waiting
+    a.mail("url")
+    clock[0] += 15
+    a.mail("url")
+    assert sent == []
+    clock[0] += 15
+    a.mail("url")
+    assert len(sent) == 1 and "No assessment by the assistant: no answer came in time." in sent[0][1]
+    assert "nap: no new data" in sent[0][1] and a.assessor.stopped
+
+
+def test_a_restart_does_not_begin_the_wait_again(waiting):
+    a, sent, clock = waiting
+    a.mail("url")
+    b = alerts.Alerts(json.loads(json.dumps(a.dump())))
+    b.assessor = Asked()
+    clock[0] += 30
+    b.mail("url")
+    assert len(sent) == 1 and b.assessor.started == []
+
+
+def test_a_problem_that_ends_in_the_wait_is_still_told(waiting):
+    a, sent, _ = waiting
+    a.mail("url")
+    a.update({})
+    a.mail("url")
+    assert len(sent) == 1 and "solved: nap" in sent[0][0]
+
+
+def test_a_text_does_not_stand_above_another_problem(waiting, monkeypatch):
+    a, sent, clock = waiting
+    a.assessor.answer = "about k"
+    good = alerts.send
+
+    def broken(*_):
+        raise OSError("no route")
+
+    a.mail("url")
+    monkeypatch.setattr(alerts, "send", broken)
+    a.mail("url")
+    assert a.mail_error and a.said == "about k"
+    a.update({"other": {"level": "critical", "title": "the disk is full", "text": "x"}})
+    monkeypatch.setattr(alerts, "send", good)
+    clock[0] += 601
+    a.mail("url")
+    assert len(sent) == 1 and "the disk is full" in sent[0][1] and "about k" not in sent[0][1]
+    assert "what it was asked about has changed" in sent[0][1] and "nap: no new data" in sent[0][1]
+
+
+def test_the_same_key_later_is_another_problem(waiting):
+    a, sent, clock = waiting
+    a.mail("url")
+    a.assessor.answer = "about the first"
+    a.update({})
+    clock[0] += 5
+    a.update({"k": {"level": "critical", "title": "nap: no new data", "text": "x"}})
+    a.mail("url")
+    assert len(sent) == 1 and "about the first" not in sent[0][1]
+
+
+def test_a_problem_that_joins_in_the_wait_does_not_begin_it_again(waiting):
+    a, sent, clock = waiting
+    a.mail("url")
+    clock[0] += 15
+    a.update({k: {"level": "critical", "title": k, "text": "x"} for k in ("k", "l")})
+    a.assessor.answer = "About: k"
+    a.mail("url")
+    assert len(sent) == 1 and sent[0][1].startswith("About: k") and a.assessor.started == ["k"]
+
+
+def test_short_problems_in_a_row_do_not_put_the_mail_off(waiting):
+    a, sent, clock = waiting
+    for n in range(4):
+        a.mail("url")
+        clock[0] += 10
+        a.update({f"n{n}": {"level": "critical", "title": f"n{n}", "text": "x"}})
+    a.mail("url")
+    assert sent and clock[0] - 1e9 <= 40
+
+
+def test_a_problem_that_falls_and_rises_is_asked_about_again(waiting):
+    a, sent, clock = waiting
+    a.mail("url")
+    p = {"title": "nap: no new data", "text": "x"}
+    a.update({"k": {**p, "level": "warning"}})
+    assert "awaited" not in a.open["k"]
+    clock[0] += 3600
+    a.update({"k": {**p, "level": "critical"}})
+    a.mail("url")
+    assert sent == [] and a.assessor.started == ["k", "k"]
+
+
+def test_whatever_fails_in_the_assistant_the_mail_goes(waiting):
+    a, sent, _ = waiting
+
+    def broken(key):
+        raise OSError("no memory")
+
+    a.assessor.start = broken
+    a.mail("url")
+    assert len(sent) == 1 and "nap: no new data" in sent[0][1]
+
+
+def test_with_the_database_down_nobody_is_asked(waiting):
+    a, sent, _ = waiting
+    a.update({"database": {"level": "critical", "title": "The database does not answer", "text": "x"}})
+    a.mail("url")
+    assert len(sent) == 1 and a.assessor.started == [] and "the database does not answer" in sent[0][1]
+
+
+def test_several_problems_are_one_question_and_a_failed_mail_asks_no_second(waiting, monkeypatch):
+    a, sent, clock = waiting
+    a.update({k: {"level": "critical", "title": k, "text": "x"} for k in ("k", "l")})
+    a.mail("url")
+    assert a.assessor.started == [None]
+    a.assessor.answer = "said"
+    good = alerts.send
+
+    def broken(*_):
+        raise OSError("no route")
+
+    monkeypatch.setattr(alerts, "send", broken)
+    a.mail("url")
+    monkeypatch.setattr(alerts, "send", good)
+    clock[0] += 601
+    a.mail("url")
+    assert len(sent) == 1 and sent[0][1].startswith("said") and len(a.assessor.started) == 1
+
+
+def test_the_assessor_starts_a_program_and_reads_what_it_wrote(jobdir, monkeypatch):
+    import subprocess
+    import sys
+
+    from soca_fm.jobs import assessment
+
+    (jobdir / "logs").mkdir(exist_ok=True)
+    real, seen = subprocess.Popen, []
+
+    def popen(cmd, **kw):
+        seen.append(cmd)
+        return real([sys.executable, "-X", "utf8", "-c", "print('Vir molči')"], **kw)
+
+    monkeypatch.setattr(assessment.subprocess, "Popen", popen)
+    a = assessment.Assessor()
+    a.start("download:x --all")
+    a.proc.wait(30)
+    assert a.text() == "Vir molči" and seen[0][-2:] == ["mail", "--key=download:x --all"]
+    monkeypatch.setenv("SOCA_FM_ASSIST_ON", "")
+    assert not a.on()
+
+
 def test_child_feeds(jobdir):
     assert child.feed_of("_polls/weather_drsi1_103000") == "weather_drsi1"
     assert child.feed_of("20261219/vms_20261219T103000.gz") == "vms"

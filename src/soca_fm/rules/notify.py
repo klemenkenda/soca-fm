@@ -18,6 +18,8 @@ The guards:
 - **reminders once a day** for alarms that stay open and that nobody acknowledged;
 - **hazard alerts only to the team** until ``SOCA_FM_RULES_OUTBOUND`` is set (PLAN.md O-5): an alert
   that people outside the project receive must have earned their trust first;
+- **the assistant's assessment** (D-203) stands under mails to the team about alerts of our own system and data that open
+  or rise. Its message is put aside for at most ASSESS_S while the others go on, then goes with or without it;
 - **quiet hours** (``quiet``: {"from": "22:00", "to": "07:00"}, local time): only alarms pass; what
   falls into them is not sent later (the alert page has it).
 
@@ -47,6 +49,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from soca_fm.assist import message
 from soca_fm.config import get_settings
 from soca_fm.ingest import common as ingest
 from soca_fm.jobs import alerts as mail
@@ -63,6 +66,8 @@ REMIND = dt.timedelta(days=1)
 LOCAL = ZoneInfo("Europe/Ljubljana")
 POLL_S = 10.0
 EVERY_S = 300.0  # digests and reminders are looked for this often
+ASSESS_S = 28.0  # so long a message may wait for the assistant
+STEP_S = 1.0  # between looks while one waits
 log = logging.getLogger("soca_fm.rules.notify")
 
 Conn = psycopg.Connection[Any]
@@ -337,8 +342,49 @@ def _row(conn: Conn, a: dict[str, Any], sub: Sub, what: str) -> tuple[int, str] 
     return None if new[1] not in ("pending", "failed") else (new[0], new[1])
 
 
-def handle(conn: Conn, job: dict[str, Any], send: Send = deliver, site: str | None = None) -> Told:
-    """The messages of one job of the queue. A failed message is tried again with the job."""
+def _assessed(sub: Sub) -> bool:
+    """The assessment is for the team, and in mails only."""
+    return sub.team and sub.channel == "mail"
+
+
+def ask_first(conn: Conn, job: dict[str, Any]) -> int | None:
+    """The id of the assessment this job should wait for a little; None: send at once. Asks only when a mail to the team
+    would go out now. Whatever fails here, the message goes."""
+    p = job["payload"]
+    what = p.get("what") or job["kind"].removeprefix("alert_")
+    if what not in ("opened", "escalated"):
+        return None
+    try:
+        with conn.cursor(row_factory=dict_row) as cur:
+            a = cur.execute(_ALERT, [p["alert_id"]]).fetchone()
+        if a is None or a["state"] == "closed" or a["class"] == "hazard":
+            return None
+        now, out = dt.datetime.now(dt.UTC), outbound()
+        for sub in subscriptions(conn):
+            if not _assessed(sub) or not sub.wants(a, out) or (sub.asleep(now) and a["level"] != "alarm"):
+                continue
+            told = conn.execute(
+                "SELECT 1 FROM notification WHERE alert_id = %s AND what = %s AND channel = %s AND recipient = %s "
+                "AND status NOT IN ('pending', 'failed')",
+                [a["alert_id"], what, sub.channel, sub.recipient],
+            ).fetchone()
+            hour = conn.execute(_SENT_LAST_HOUR, [sub.channel, sub.recipient]).fetchone()
+            if not told and hour is not None and hour[0] < PER_HOUR:
+                return message.begin(conn, a)
+    except Exception:
+        log.exception("the assistant")
+    return None
+
+
+def handle(
+    conn: Conn,
+    job: dict[str, Any],
+    send: Send = deliver,
+    site: str | None = None,
+    assessment: Callable[[str], str] | None = None,
+) -> Told:
+    """The messages of one job of the queue. A failed message is tried again with the job. ``assessment``: the
+    assistant's words in a language."""
     p = job["payload"]
     what = p.get("what") or job["kind"].removeprefix("alert_")
     told = Told()
@@ -366,6 +412,8 @@ def handle(conn: Conn, job: dict[str, Any], send: Send = deliver, site: str | No
             told.held += 1
             continue
         subject, body = render(a, what, sub.lang, site)
+        if assessment is not None and _assessed(sub):
+            body += f"\n{assessment(sub.lang)}\n"
         try:
             send(sub, subject, body, payload_of(a, what))
         except Exception as e:
@@ -451,6 +499,76 @@ def reminders(conn: Conn) -> int:
     return n
 
 
+def _do(conn: Conn, job: dict[str, Any], assessment: Callable[[str], str] | None = None) -> None:
+    """The messages of one job, and what became of it."""
+    try:
+        told = handle(conn, job, assessment=assessment)
+    except Exception as e:
+        log.exception("job %s", job["job_id"])
+        jobs.fail(job["job_id"], f"{type(e).__name__}: {e}", conn=conn)
+        return
+    result = dataclasses.asdict(told)
+    if told.failed:
+        jobs.fail(job["job_id"], "; ".join(told.failed), conn=conn)
+    else:
+        jobs.finish(job["job_id"], result, conn=conn)
+    if told.sent or told.held or told.failed:
+        log.info("alert %s, %s: %s", job["payload"].get("alert_id"), job["kind"], result)
+
+
+@dataclasses.dataclass
+class Waiting:
+    job: dict[str, Any]
+    assessment_id: int
+    until: float
+
+
+def _waited(conn: Conn, w: Waiting) -> bool:
+    """Send the message if its assessment is there, or the time is up."""
+    try:
+        row = message.ready(conn, w.assessment_id)
+        if row is None and time.monotonic() < w.until:
+            return False
+        said = {lang: message.text(row, lang) for lang in message.WORDS}
+    except Exception:  # also a query that took too long: only a lost connection is a reason to stop
+        if conn.closed:
+            raise  # the job goes back to the queue with the new connection
+        log.exception("the assistant")
+        said = {}
+    _do(conn, w.job, said.__getitem__ if said else None)
+    return True
+
+
+_SAME = "SELECT alert_id FROM alert WHERE subject = (SELECT subject FROM alert WHERE alert_id = %s)"
+
+
+def _in_order(conn: Conn, job: dict[str, Any], waiting: list[Waiting]) -> None:
+    """What waits about the same thing goes first, with its assessment or without: "ended" must not come before "opened".
+    The same thing and not the same alert, as a higher level is an alert of its own."""
+    if not waiting:
+        return
+    same = {i for (i,) in conn.execute(_SAME, [job["payload"]["alert_id"]]).fetchall()}
+    for w in [w for w in waiting if w.job["payload"]["alert_id"] in same]:
+        w.until = 0.0
+        _waited(conn, w)
+        waiting.remove(w)
+
+
+def _queue(conn: Conn, worker: str, waiting: list[Waiting]) -> int:
+    """Everything that is in the queue now, and what waited long enough. Returns the jobs taken from the queue."""
+    n = 0
+    while (job := jobs.claim(QUEUE, worker, conn=conn)) is not None:
+        n += 1
+        _in_order(conn, job, waiting)
+        asked = ask_first(conn, job)
+        if asked is None:
+            _do(conn, job)
+        else:
+            waiting.append(Waiting(job, asked, time.monotonic() + ASSESS_S))
+    waiting[:] = [w for w in waiting if not _waited(conn, w)]
+    return n
+
+
 def _beat(n: int) -> None:
     for hook in ingest.ON_WRITE:
         hook("notify", "heartbeat", "pass", n)
@@ -472,32 +590,17 @@ def run(poll_s: float = POLL_S, passes: int | None = None) -> None:
                     "WHERE queue = %s AND status = 'running' AND locked_by = %s",
                     [QUEUE, worker],
                 )
-                last = 0.0
-                while passes is None or done < passes:
-                    n = 0
-                    while (job := jobs.claim(QUEUE, worker, conn=conn)) is not None:
-                        try:
-                            told = handle(conn, job)
-                        except Exception as e:
-                            log.exception("job %s", job["job_id"])
-                            jobs.fail(job["job_id"], f"{type(e).__name__}: {e}", conn=conn)
-                            continue
-                        result = dataclasses.asdict(told)
-                        if told.failed:
-                            jobs.fail(job["job_id"], "; ".join(told.failed), conn=conn)
-                        else:
-                            jobs.finish(job["job_id"], result, conn=conn)
-                        n += 1
-                        if told.sent or told.held or told.failed:
-                            log.info("alert %s, %s: %s", job["payload"].get("alert_id"), job["kind"], result)
+                last, waiting = 0.0, list[Waiting]()
+                while waiting or passes is None or done < passes:
+                    n = _queue(conn, worker, waiting)
                     if time.monotonic() - last > EVERY_S:
                         last = time.monotonic()
                         reminders(conn)
                         digests(conn)
                     done += 1
                     _beat(n)
-                    if passes is None or done < passes:
-                        time.sleep(poll_s)
+                    if waiting or passes is None or done < passes:
+                        time.sleep(min(poll_s, STEP_S) if waiting else poll_s)
         except psycopg.OperationalError as e:
             log.warning("database: %s; again in 60 s", e)
             time.sleep(60)

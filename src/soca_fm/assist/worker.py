@@ -38,21 +38,24 @@ def _prepare(
     """(the text, the cases in it by id, how such problems went before)"""
     now = dt.datetime.now(dt.UTC)
     facts, covers = row["facts"], row["covers"]
-    alone = row["about"] == "problem"
+    alert = row["about"] == "alert"
+    alone = len(facts) == 1 and row["about"] != "state"
     shown: dict[int, dict[str, Any]] = {}
     past: list[dict[str, Any]] = []
     for f, c in zip(facts, covers, strict=True):
         since = dt.datetime.fromtimestamp(c["since"], dt.UTC) if c["since"] else now
         for x in cases.similar(conn, f, since, now, cases.SHOWN if alone else 2, live=True):
             shown.setdefault(x["case_id"], x)
-        found = cases.counts(conn, f["kind"], f.get("job"), since, now)
+        thing = f.get("source" if alert else "job")
+        found = cases.counts(conn, f["kind"], thing, since, now, alert)
         if found:
-            past.append({"kind": f["kind"], "job": f.get("job"), **found})
+            past.append({"kind": f["kind"], "job": thing, **found})
     if alone:
         said = conn.execute(
-            "SELECT answer #>> '{cause,en}', verdict, really FROM assessment WHERE about = 'problem' AND machine = %s AND key = %s "
-            "AND since IS NOT DISTINCT FROM %s AND verdict IS NOT NULL ORDER BY judged_at DESC LIMIT 1",
-            [row["machine"], row["key"], row["since"]],
+            "SELECT answer #>> '{cause,en}', verdict, really FROM assessment WHERE verdict IS NOT NULL AND CASE WHEN %s "
+            "THEN alert_ids && %s::bigint[] ELSE about = 'problem' AND machine = %s AND key = %s "
+            "AND since IS NOT DISTINCT FROM %s END ORDER BY judged_at DESC LIMIT 1",
+            [alert, row["alert_ids"], row["machine"], row["key"], row["since"]],
         ).fetchone()
         if said:  # an operator's word on an earlier assessment of this very problem
             facts = [{**facts[0], "earlier_assessment": {

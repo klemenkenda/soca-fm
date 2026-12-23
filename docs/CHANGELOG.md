@@ -11,6 +11,40 @@ Times are local (CET) unless marked UTC.
 - The rules for connectors say it now: read robots.txt and the terms before the first request.
 - To deploy: pull. No restart, no migration.
 
+## 2026-12-24: The assistant at the alerts (D-203)
+
+- An operator who opens a line on /alerts about missing data, unusual values or the system can ask the assistant about the whole line: one question, one payment. Hazards have no button. A sentence says that the assistant gets no names of stations and no values, so it speaks of the rule and the source.
+- If the line has grown since the answer, the page marks the answer as old.
+- To deploy: the web build, after the endpoint for alerts.
+
+## 2026-12-24: Mails to the team about alerts carry an assessment, D-203 (code)
+
+- Under a mail to the team about an alert of our own system or data that opens or rises stands what the assistant thinks, in the language of the mail. Alerts of the same rule and source within half an hour are one question; an alert of the scheduler uses the answer its own mail had.
+- A message waits at most 28 seconds for it, and no other message waits with it; one about the same thing, such as its end, sends it off first. Hazards, webhooks, digests, reminders and people outside the team: as before.
+- To deploy: pull, `jobs restart notify`. No migration.
+
+## 2026-12-23: The scheduler's mails carry an assessment, D-203 (code)
+
+- Above a mail about critical problems stands what the assistant thinks: what happened, the likely cause, how urgent, the next step. One request for each mail. The mail goes when the text is there, or after about 30 seconds without it, and then says why there is none.
+- A problem that is over before its mail went is told as solved.
+- Nothing changes while the assistant is off, and in the mails of the second machine.
+- To deploy: pull; the supervisor starts again by itself. No migration.
+
+## 2026-12-24: The assistant assesses alerts, D-203 (code)
+
+- An operator can ask about one alert of the classes system, data and values, or about all of a group as one question (`POST /ops/assessments` with `alert_ids`). What leaves: the rule, the level, the source, times, counts, and how the jobs of the source go. No station, no value, no text of the alert. Hazards are not assessed.
+- An operator reads only assessments of alerts they may see.
+- Past alerts that are still open count too, so that "over within 6 hours" is not told from the short ones alone; hazards are no longer among the past cases.
+- To deploy: pull, `db upgrade` (0034), `jobs restart assist`, `jobs restart api`.
+
+## 2026-12-24: Better facts for the assistant, D-203 (code)
+
+- A run whose parts all failed says why: "360 chunk(s) failed and nothing was written: 340 x HTTPError 403, 20 x ReadTimeout. The first: ...". Before, only the number was kept, on the page and in the mails too.
+- The assistant also gets, for each problem: what opened within the same half hour, whether the other machine has the same problem and when its job last worked, and whether the code changed or the scheduler or job started within the hour before.
+- Lessons and past alerts that share only the source no longer go along. The question says to follow the counts from three cases on, and not to send an operator to the page they stand on.
+- `python -m soca_fm.assist compare --again` asks about the same cases once more; each answer has its seconds.
+- To deploy: pull, `jobs restart assist`, `jobs restart api`. Running downloads take the new words with their next run. No migration.
+
 ## 2026-12-24: Which data are missing, counted and shown to operators, D-204 (code)
 
 - New jobs `completeness` (each hour: today and yesterday) and `completeness_night` (03:30: the last 62 days, what is usual, how late each feed is, then up to 40 minutes of the history by month). They read raw values and write counts only.
@@ -34,6 +68,12 @@ Times are local (CET) unless marked UTC.
 - A button at each open problem on Servers and on Jobs and logs, and one for the whole state on Servers: what happened, the likely cause and how sure, how urgent, the next step, and similar cases with links. The reader says whether it was right, and can read exactly what was sent and what it cost.
 - Used and allowed cost, and how many answers were judged right, stand under the problems. Off, not set up, limit reached, thinking and failed each say so. Who may not use the assistant sees the list as before.
 - To deploy: the web build only.
+
+## 2026-12-23: What an admin reads of the cuts of Elektro Celje (D-202)
+
+- The board, the map and the situation page tell an admin that these cuts are for admins only, planned ones only, and that permission is asked for. Everybody else reads the same sentence as before. The page goes by whether the source is in the answer of the API, not by the role.
+- A chosen cut names the source it comes from.
+- To deploy: the web build, after the source celje_cuts.
 
 ## 2026-12-23: The tables of river quality are read with their real separator, D-182 (code)
 

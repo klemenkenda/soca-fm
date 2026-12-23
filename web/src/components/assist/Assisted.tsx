@@ -4,25 +4,19 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
-import { ApiError } from '../../api/client';
 import { underWay, useAssess, useAssessment, useAssessments, useAssist, type Asked, type Assessment, type Assist } from '../../api/assist';
 import { formatTime } from '../../format';
-import i18n from '../../i18n';
-import en from '../../i18n/locales/assist/en.json';
-import sl from '../../i18n/locales/assist/sl.json';
 import page from '../../pages/page.module.css';
 import { ProblemList, type OpenProblem } from '../ops/Problems';
 import { Answer } from '../states';
 import css from './assist.module.css';
 import { Panel } from './Panel';
+import { whyRefused, type Refusal } from './refusal';
 import { Strip } from './Strip';
-
-for (const [lang, words] of [['en', en], ['sl', sl]] as const) i18n.addResourceBundle(lang, 'translation', { assist: words }, true, false);
+import './words';
 
 const MACHINES = ['sentinel', 'atena'] as const;
 const WHOLE = 'state';
-/** Answers to a question that asking again does not change. */
-const REFUSED: Partial<Record<number, 'nothingMayLeave' | 'notOpen'>> = { 404: 'notOpen', 409: 'nothingMayLeave' };
 /** What the assistant is asked about a problem; null: it cannot be named to it. */
 function askOf(p: OpenProblem): Asked | null {
   const machine = MACHINES.find((m) => m === p.role);
@@ -41,15 +35,15 @@ function With({ assist, items, whole }: { assist: Assist; items: OpenProblem[]; 
   const stored = Number(params.get('assessment')) || null;
   const list = useAssessments(true);
   const [open, setOpen] = useState<string | null>(null);
-  const [failed, setFailed] = useState<{ id: string; why: 'notSent' | 'nothingMayLeave' | 'notOpen' } | null>(null);
+  const [failed, setFailed] = useState<{ id: string; why: Refusal } | null>(null);
   const assess = useAssess();
-  const there = new Map((list.data?.items ?? []).map((a) => [idOf(a), a]));
+  const there = new Map((list.data?.items ?? []).filter((a) => a.about !== 'alert').map((a) => [idOf(a), a]));
 
   const ask = (body: Asked) => {
     const id = idOf(body);
     setOpen(id);
     setFailed(null);
-    assess.mutate(body, { onError: (e) => setFailed({ id, why: (e instanceof ApiError && REFUSED[e.status]) || 'notSent' }) });
+    assess.mutate(body, { onError: (e) => setFailed({ id, why: whyRefused(e) }) });
   };
   // switched off or not set up: no buttons to start with, the line below says why. At a limit they stay, closed.
   const canStart = assist.ready || assist.why === 'limit_day' || assist.why === 'limit_month';
@@ -113,7 +107,7 @@ function With({ assist, items, whole }: { assist: Assist; items: OpenProblem[]; 
 function Stored({ id, onClose }: { id: number; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const query = useAssessment(id);
-  const title = (a: Assessment) => (a.about === 'state' ? t('assist.whole') : (a.covers[0]?.title ?? a.key));
+  const title = (a: Assessment) => (a.about === 'state' ? t('assist.whole') : (a.covers.map((c) => c.title).join(', ') || a.key));
   return (
     <section className={css.stored} aria-label={t('assist.older')}>
       <button type="button" className={page.button} onClick={onClose}>{t('assist.close')}</button>

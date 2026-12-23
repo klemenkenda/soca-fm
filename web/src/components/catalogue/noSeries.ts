@@ -3,7 +3,7 @@ type Kind = 'events' | 'register' | 'files';
 
 const KINDS: Record<Kind, string[]> = {
   /** things that happen, at a time and mostly at a place */
-  events: ['firms', 'meteoalarm', 'power_cuts', 'soca_rules'],
+  events: ['celje_cuts', 'firms', 'meteoalarm', 'power_cuts', 'soca_rules'],
   /** a state on a day: registers, maps, grids of people */
   register: ['census_grid', 'drsv_hidro', 'gurs_kgi', 'gurs_kn', 'gurs_rn', 'gurs_rpe', 'osm', 'static', 'zgs', 'zzzs_rizddz'],
   /** forecasts as they were issued, kept to be compared (D-178) */
