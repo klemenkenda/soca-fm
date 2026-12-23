@@ -340,6 +340,24 @@ UPDATE series_latest l SET (prev_ts, prev_value) = (
 WHERE l.series_id IN (SELECT series_id FROM _obs WHERE flag = ANY(%(masking)s))
   AND EXISTS (SELECT FROM obs p WHERE p.series_id = l.series_id AND p.ts = l.prev_ts AND p.flag = ANY(%(masking)s))
 """
+# A value taken back (a row without one, that says so with a flag) may have been the newest: the newest is then the last
+# one that is left, and a series without any has none.
+_TAKEN_BACK = """
+WITH gone AS (
+  DELETE FROM series_latest l USING _obs n, obs o
+   WHERE n.series_id = l.series_id AND n.ts = l.ts AND n.value IS NULL
+     AND o.series_id = l.series_id AND o.ts = l.ts AND o.value IS NULL
+  RETURNING l.series_id, l.ts)
+SELECT series_id, ts FROM gone
+"""
+_LEFT = """
+INSERT INTO series_latest (series_id, ts, value, flag, prev_ts, prev_value, updated_at)
+SELECT series_id, ts, value, flag, lead(ts) OVER w, lead(value) OVER w, now()
+  FROM (SELECT series_id, ts, value, flag FROM obs
+         WHERE series_id = %s AND ts < %s AND value IS NOT NULL ORDER BY ts DESC LIMIT 2) o
+WINDOW w AS (ORDER BY ts DESC) ORDER BY ts DESC LIMIT 1
+ON CONFLICT (series_id) DO NOTHING
+"""
 # only what is missing: a conflict would use up a number of the smallint `model_id` at every load
 _FC_MODELS = """
 INSERT INTO model (name, version, kind) SELECT DISTINCT model, 'provider', 'nwp' FROM _fc f
@@ -426,6 +444,9 @@ def _store_obs(conn: Conn, t: Any, overwrite: bool) -> tuple[int, int]:
     conn.execute(_LATEST, masking)
     if pc.any(pc.is_in(t.column("flag"), pa.array(MASKING, t.column("flag").type))).as_py():
         conn.execute(_PREV_HIDDEN, masking)
+    if t.column("value").null_count:
+        for series, ts in conn.execute(_TAKEN_BACK).fetchall():
+            conn.execute(_LEFT, [series, ts])
     assert row is not None
     return int(row[0]), int(row[1])
 

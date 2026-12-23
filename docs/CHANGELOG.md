@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The numbers of flats and houses sold were wrong for some years (code)
+
+- `gurs_etn` left out market deals that GURS marks "unsuitable data", which are most of those of 2020 to 2023, and counted sales twice that are in the register twice (2008 to 2013). Both are repaired and compared with GURS's yearly reports (D-159). The numbers now begin in 2010.
+- A price or number that a newer table no longer gives is taken back from the database. Before, an old 12-month price would have stayed beside the new ones, and the two could have given away a single sale.
+- The loader: when the newest value of a series is taken back, the one before it becomes the newest, for every source.
+- The job stops with an error when a year has less than half the sales of the years beside it.
+- To deploy: pull, `jobs restart loader`, then `jobs resume gurs_etn` (paused since the entry below) and let it run; it fetches nothing unless GURS has a newer file. When its table is loaded, `jobs restart registry` and `jobs restart api`. No web build, no migration.
+
 ## 2026-12-23: Names of the municipalities, and three repairs of the property data (code)
 
 - Since the first sync of `gurs_etn` all municipalities were named in capitals, on the whole site. That source now names none that another source names.

@@ -14,7 +14,7 @@ from soca_fm.ingest.contract import default_options
 from soca_fm.registry import entities, normalise
 
 DEAL = "ID_POSLA,VRSTA_KUPOPRODAJNEGA_POSLA,DATUM_SKLENITVE_POGODBE,POGODBENA_CENA_ODSKODNINA,TRZNOST_POSLA"
-PART = "ID_POSLA,OBCINA,VRSTA_DELA_STAVBE,NOVOGRADNJA,PRODANI_DELEZ_DELA_STAVBE,UPORABNA_POVRSINA,ULICA"
+PART = "ID_POSLA,OBCINA,VRSTA_DELA_STAVBE,NOVOGRADNJA,PRODANI_DELEZ_DELA_STAVBE,UPORABNA_POVRSINA,ULICA,SIFRA_KO,STEVILKA_STAVBE,STEVILKA_DELA_STAVBE"
 
 
 def zipped(deals, parts) -> bytes:
@@ -26,8 +26,8 @@ def zipped(deals, parts) -> bytes:
     return out.getvalue()
 
 
-def flat(i, day="10.03.2024", price=100_000, area=50, place="ŽALEC", kind=1, market=5, new="", share="1/1", part=2):
-    return (i, kind, day, price, market), (i, place, part, new, share, area, "Izmišljena ulica")
+def flat(i, day="10.03.2024", home=None, price=100_000, area=50, place="ŽALEC", kind=1, market=5, new="", share="1/1", part=2):
+    return (i, kind, day, price, market), (i, place, part, new, share, area, "Izmišljena ulica", 9999, 1, home or i)
 
 
 def singles(tmp_path, *rows, beside=()):
@@ -43,7 +43,7 @@ def test_only_whole_single_used_market_sales_count(tmp_path):
         flat(2, kind=2),  # a voluntary auction
         flat(3, kind=3),  # an enforced sale
         flat(4, kind=4),  # within a family
-        flat(5, market=2),  # marked by GURS: unsuitable data
+        flat(5, market=2),  # a market deal "with unsuitable data": nearly all of 2020 to 2022
         flat(6, market=3),  # another kind of deal
         flat(7, new=1),
         flat(8, share="1/2"),
@@ -60,7 +60,30 @@ def test_only_whole_single_used_market_sales_count(tmp_path):
             (15, "ŽALEC", 2, "", "1/1", 60, ""),  # two flats for one price
         ],
     )
-    assert got == {"1": 2000, "2": 2000, "13": 200_000, "14": 2000}
+    assert got == {"1": 2000, "2": 2000, "5": 2000, "13": 200_000, "14": 2000}
+
+
+def test_a_sale_reported_twice_counts_once(tmp_path):
+    path = tmp_path / "f.zip"
+    rows_ = [
+        flat(1, day="10.03.2011", home=1),
+        flat(2, day="14.03.2011", home=1),  # the other party's report
+        flat(3, day="20.04.2011", home=1, price=101_000),  # and a corrected one
+        flat(4, day="10.12.2011", home=1),  # sold again
+        flat(5, day="10.03.2011", home=2),
+    ]
+    path.write_bytes(zipped([d for d, _ in rows_], [p for _, p in rows_]))
+    deals_ = gurs_etn.singles(path)
+    assert set(gurs_etn.once(pd.concat([deals_, deals_], ignore_index=True))["deal"]) == {"1", "4", "5"}
+    nameless = deals_.assign(home=None)  # nothing says that they are the same
+    assert len(gurs_etn.once(nameless)) == 5
+
+
+def test_a_year_that_falls_out_of_line_stops_the_table():
+    sales = {2018: 7652, 2019: 6991, 2020: 947, 2021: 270, 2022: 595, 2023: 3820, 2024: 3919, 2025: 6194}
+    assert gurs_etn.suspicious(sales) == [2020, 2021, 2022]  # as it was on 23 Dec 2026
+    assert gurs_etn.suspicious({2010: 6031, 2011: 5998, 2012: 5688, 2020: 100}) == []  # a fall of a third is a market
+    assert gurs_etn.suspicious({2024: 6000, 2025: 2000}) == [2025] and gurs_etn.suspicious({2025: 0}) == []
 
 
 def test_a_month_is_written_when_the_late_deals_are_in():
@@ -140,6 +163,36 @@ def test_older_names_and_younger_municipalities(tmp_path):
     for order in ([ours, theirs], [theirs, ours]):
         assert [c.head.name for c in entities.clusters(order)] == ["Žalec"]
     assert "sveta_trojica_v_slovenskih_goricah" in set(gurs_etn.singles(files[2010][1])["place"])
+
+
+def test_a_late_sale_takes_old_windows_back():
+    """What the store holds after two loads is what the second one gives, and no window of the first beside it."""
+    months = pd.period_range("2023-01", "2025-06", freq="M")
+
+    def sold(late):
+        one_a_month = [deals(1, str(m), price=2000.0 + 10 * i) for i, m in enumerate(months)]
+        return pd.concat([*one_a_month, *(deals(4, m, 3000.0) for m in ("2023-02", "2024-02") if late)])
+
+    first, second = (gurs_etn.monthly(sold(late), months, ["zalec"]) for late in (False, True))
+    windows = [
+        {str(t)[:7] for t in df.loc[df["series_id"] == "gurs_etn:zalec:flat_price_m2_12m", "timestamp"]}
+        for df in (first, second)
+    ]
+    assert windows[0] - windows[1]  # else this test shows nothing
+    table = gurs_etn.taken_back(first, first.head(0), {})
+    assert table["value"].notna().all()
+    store = {}
+    for df in (first, second, second):
+        table = gurs_etn.taken_back(df, table, {})
+        assert (table["value"].isna() == (table["quality_flag"] == "invalid")).all()
+        store.update({(s, t): v for s, t, v in table[["series_id", "timestamp", "value"]].itertuples(index=False)})
+    left = {k: v for k, v in store.items() if v == v}
+    assert left == {(s, t): v for s, t, v in second[["series_id", "timestamp", "value"]].itertuples(index=False)}
+    # the years before a municipality was one are taken back also when no table on disk has them
+    young = gurs_etn.taken_back(second, second.head(0), {"zalec": 2010, "bled": 2010})
+    gone = young[young["value"].isna()]
+    assert set(gone["series_id"]) == {"gurs_etn:zalec:flat_sales_12m", "gurs_etn:zalec:house_sales_12m", "gurs_etn:zalec:flat_price_m2_12m"}
+    assert (str(gone["timestamp"].min())[:7], str(gone["timestamp"].max())[:7]) == ("2008-01", "2010-11")
 
 
 def test_no_two_windows_differ_by_a_few_sales():
@@ -258,7 +311,7 @@ def test_a_run_writes_one_table_and_no_single_deal(jgp_answers):
     assert asked == [("result", "2025"), ("result", "2026")]  # 2024 has ended and is here
     raw = root / "gurs_etn"
     df = pd.read_parquet(raw / "monthly.parquet")
-    assert sorted(df.columns) == ["series_id", "timestamp", "value"]
+    assert sorted(df.columns) == ["quality_flag", "series_id", "timestamp", "value"] and df["value"].notna().all()
     got = df[df["series_id"] == "gurs_etn:SI:flat_price_m2"]
     assert len(got) == 12 and set(got["value"]) == {2000.0}
     metas = [json.loads(x) for x in (raw / "series.jsonl").read_text("utf-8").splitlines()]
@@ -283,3 +336,13 @@ def test_a_year_that_has_ended_must_have_its_file(jgp_answers):
     o.today = dt.date(2027, 2, 1)
     with pytest.raises(jgp.NotPrepared):
         gurs_etn.run("sales", o)
+
+
+def test_no_table_is_written_when_a_year_falls_out_of_line(jgp_answers, monkeypatch):
+    root, _ = jgp_answers
+    gurs_etn.run("sales", options())
+    before = (root / "gurs_etn" / "monthly.parquet").read_bytes()
+    monkeypatch.setattr(gurs_etn, "suspicious", lambda yearly: [2024])
+    with pytest.raises(ValueError, match=r"far fewer sales in \[2024\]"):
+        gurs_etn.run("sales", options())
+    assert (root / "gurs_etn" / "monthly.parquet").read_bytes() == before
