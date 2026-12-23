@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Building permits by municipality, D-184 (code)
+
+- New weekly source `pis_permits`: permits that became final, works started and days to a permit, for the country by month and for municipalities by year. Counts only; no single act is stored. With a login only, as the terms are not clear. No page yet.
+- To deploy: pull; the supervisor starts the job `pis_permits` by itself (one request, 14 MB; it needs `raw/gurs_rpe/files/municipalities.geojson.gz`, which is there). After its first good run and the loader's: `jobs restart registry`, then `jobs restart api`. No migration, no web build.
+
 ## 2026-12-23: The layers of the map on Slovenia now always have a name (code)
 
 - Until the names of the quantities had come, the tabs showed their codes, in English also on the Slovenian page. They now have names of their own for that time.
