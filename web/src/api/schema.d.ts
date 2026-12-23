@@ -3355,6 +3355,30 @@ export interface components {
             month: number;
         };
         /**
+         * BatteryWidget
+         * @description What a battery at the grid earns: a calculator, one day of it, the income by month, or what it stands on.
+         */
+        BatteryWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "battery";
+            /**
+             * View
+             * @default money
+             * @enum {string}
+             */
+            view: "money" | "day" | "months" | "basis";
+        };
+        /**
          * BufferFootprint
          * @description Everything within a distance of an entity, at most 2000 km2.
          */
@@ -3949,7 +3973,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["BasinWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["NetworkChargeWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["BasinWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["NetworkChargeWidget"] | components["schemas"]["BatteryWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */

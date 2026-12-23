@@ -224,6 +224,13 @@ class NetworkChargeWidget(Widget):
     view: Literal["clock", "household", "claims"] = "clock"
 
 
+class BatteryWidget(Widget):
+    """What a battery at the grid earns: a calculator, one day of it, the income by month, or what it stands on."""
+
+    type: Literal["battery"]
+    view: Literal["money", "day", "months", "basis"] = "money"
+
+
 class SourceArrivalsWidget(Widget):
     """The sources of data in the order they came: a line of time to zoom and play, or the table that goes with it."""
 
@@ -266,6 +273,7 @@ AnyWidget = Annotated[
     | PowerGridWidget
     | SunPriceWidget
     | NetworkChargeWidget
+    | BatteryWidget
     | SourceArrivalsWidget
     | TextWidget,
     Field(discriminator="type"),

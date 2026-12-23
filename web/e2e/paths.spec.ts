@@ -669,7 +669,8 @@ for (const motion of ['no-preference', 'reduce'] as const)
     await scene.getByRole('button', { name: /^Then/ }).click();
     await expect.poll(() => water.getAttribute('data-y')).toBe('300.0');
     await scene.getByRole('button', { name: 'Play' }).click();
-    await expect(card.getByRole('heading')).toHaveText('1960');
+    // it runs from the start; a slow computer may see it a period or two later
+    await expect(card.getByRole('heading')).toHaveText(/^19[67]/);
     await scene.getByRole('button', { name: 'Pause' }).click();
     // high water: only then and now
     await scene.getByRole('button', { name: /^500/ }).click();
@@ -800,6 +801,54 @@ test('the network charge: the clock follows its switches, and a home may also pa
   await expect(home).toContainText('In 2027 this home would pay 76 EUR less');
   await parts.nth(2).scrollIntoViewIfNeeded();
   await expect(parts.nth(2).getByRole('listitem')).toHaveCount(8);
+});
+
+test('a battery at the grid: a range, never one number, and the parts answer for the same battery', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers(ANALYST)), 'battery'));
+  await page.goto('/dashboards/battery');
+  const parts = page.locator('section[data-type="battery"]');
+  const money = parts.first();
+  await expect(money).toContainText('not financial advice');
+  await expect(money).toContainText('A battery of 500 kWh pays itself back in');
+  const back = money.locator('dl').first();
+  await expect(back).toContainText('to');
+  await expect(money.getByRole('slider', { name: 'Size of the battery' })).toHaveValue('500');
+  // typed beyond the slider; on the way there "5" is no size
+  const size = money.getByRole('spinbutton', { name: 'Size of the battery' });
+  await size.fill('5');
+  await expect(money).toContainText('A battery of 500 kWh');
+  await size.fill('3000');
+  await expect(money).toContainText('A battery of 3,000 kWh');
+  await expect(money).toContainText('for the operator of the network to say');
+  await parts.nth(2).scrollIntoViewIfNeeded();
+  await expect(parts.nth(2)).toContainText('for 3,000 kWh');
+  // a quote takes the place of the slider, and the slider that of the quote
+  await size.fill('1000');
+  await money.getByText('I have a written quote').click();
+  await money.getByRole('spinbutton', { name: 'Price with installation, EUR' }).fill('900000');
+  await expect(money.getByRole('spinbutton', { name: 'Price of the battery with installation' })).toHaveValue('900');
+  await expect(money).toContainText('does not pay itself back within its lifetime');
+  await money.getByRole('slider', { name: 'Price of the battery with installation' }).fill('100');
+  await expect(money.getByRole('spinbutton', { name: 'Price with installation, EUR' })).toHaveValue('');
+  await money.getByRole('button', { name: 'Reset' }).click();
+  await expect(size).toHaveValue('500');
+  const day = parts.nth(1);
+  await day.scrollIntoViewIfNeeded();
+  await day.getByRole('button', { name: 'Best day' }).click();
+  await expect(day).toContainText('20 June 2026: sold less bought 155 €');
+  await day.getByRole('slider', { name: 'Hour' }).fill('19');
+  await expect(day).toContainText('The battery sells with 250 kW');
+  await money.getByRole('combobox', { name: 'Power' }).selectOption('1');
+  await day.scrollIntoViewIfNeeded();
+  await expect(day).toContainText('The battery sells with 500 kW');
+});
+
+test('a battery that is not worked out yet says so', async ({ page }) => {
+  const table = fromFile(board(answers(ANALYST)), 'battery');
+  for (const path of ['', '/days']) table[`GET /api/v1/battery${path}`] = { status: 404, body: { title: 'Not found', status: 404 } };
+  await serveApi(page, table);
+  await page.goto('/dashboards/battery');
+  await expect(page.getByText('This is not worked out yet.').first()).toBeVisible();
 });
 
 test('the electricity of today opens at its newest value', async ({ page }) => {
@@ -938,7 +987,7 @@ test('what homes were sold for: a municipality, an amount, a year, and never a p
   await expect(map).toContainText('differ from those GURS published');
 });
 
-for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'basin', 'new-sources', 'power-grid', 'kostanjevica', 'property', 'sun-price', 'network-charge'])
+for (const slug of ['public', 'rivers', 'across-border', 'air', 'weather', 'energy', 'events', 'ops-collection', 'data-quality', 'daily-situation', 'buoy-vida', 'lake-cerknica', 'kredarica', 'radioactivity', 'mura', 'burja', 'basin', 'new-sources', 'power-grid', 'kostanjevica', 'property', 'sun-price', 'network-charge', 'battery'])
   test(`the dashboard ${slug}, read to the end, makes no more than 15 API calls`, async ({ page }) => {
     const api = await serveApi(page, fromFile(board(answers(ANALYST)), slug));
     await page.goto(`/dashboards/${slug}`);

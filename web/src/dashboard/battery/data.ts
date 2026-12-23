@@ -75,6 +75,9 @@ export function settings(defaults: Battery['defaults'], { own, quote }: Pick<Cho
 /** Which slider a field of the quote speaks for: moving the slider ends the field. */
 export const SPEAKS_FOR: Partial<Record<Code, keyof Quote>> = { battery_price: 'total', connection: 'connection', maintenance: 'maintenance', fees: 'share', lifetime: 'warranty' };
 
+/** The quote without one of its fields. */
+export const without = (quote: Quote, key: keyof Quote): Quote => Object.fromEntries(Object.entries(quote).filter(([k]) => k !== key));
+
 export interface Year {
   trade: number;
   networkEnergy: number;

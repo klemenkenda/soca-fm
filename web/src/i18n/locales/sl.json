@@ -106,6 +106,14 @@
     "asOf": "{{time}} ({{age}})",
     "of": "od {{total}}"
   },
+  "gridBattery": {
+    "view": {
+      "money": "Koliko prinese",
+      "day": "En dan baterije",
+      "months": "Prihodek po mesecih",
+      "basis": "Kako je izračunano"
+    }
+  },
   "networkCharge": {
     "view": {
       "clock": "Ura omrežnine",
@@ -2266,6 +2274,7 @@
       "source_arrivals": "Novi viri podatkov",
       "buoy": "Boja Vida",
       "power_grid": "Elektrika v omrežju",
+      "battery": "Baterija ob omrežju",
       "network_charge": "Časovni bloki omrežnine",
       "sun_price": "Sonce, voda in cena",
       "basin": "Ljubljana ob temperaturnem obratu",

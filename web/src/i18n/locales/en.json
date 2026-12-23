@@ -104,6 +104,14 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "gridBattery": {
+    "view": {
+      "money": "What it brings",
+      "day": "A day of the battery",
+      "months": "Income by month",
+      "basis": "How it is worked out"
+    }
+  },
   "networkCharge": {
     "view": {
       "clock": "The clock of the network charge",
@@ -2172,6 +2180,7 @@
       "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
       "power_grid": "Electricity on the grid",
+      "battery": "A battery at the grid",
       "network_charge": "Time blocks of the network charge",
       "sun_price": "Sun, water and price",
       "basin": "Ljubljana under an inversion",

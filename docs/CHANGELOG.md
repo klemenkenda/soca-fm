@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A battery at the grid: what it earns, and whether it pays itself back (code, D-200)
+
+- New dashboard `battery` (draft): the reader sets a battery with sliders and number fields, or types in a written quote. The result is always a range over 70 to 100 % of the income of the last 365 days, every estimate says so, and it is no financial advice. No seller is named.
+- One day of the battery beside a transformer station, by the hour; the income by month; what the calculation stands on and what it does not know. All parts answer for the same battery.
+- The money over the years is worked out in the browser. With the inputs of the prototype it gives the prototype's numbers (test).
+- New widget type `battery`. The browser test of the Mura no longer depends on how fast the computer is.
+- To deploy: pull, migration, `jobs restart api`, run the job `battery` once, `python scripts/web_deploy.py`, then sync the dashboard `battery`.
+
 ## 2026-12-23: A tile shows the price that holds now (code)
 
 - `/series/latest`, which fills the tiles of the dashboards, gives of a series that reaches into the future the value of now, not the newest: the day-ahead price would else be that of tomorrow night. Curves still show all there is.

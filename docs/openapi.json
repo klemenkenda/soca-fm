@@ -1970,6 +1970,58 @@
         "title": "BatteryMonth",
         "type": "object"
       },
+      "BatteryWidget": {
+        "additionalProperties": false,
+        "description": "What a battery at the grid earns: a calculator, one day of it, the income by month, or what it stands on.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "battery",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "money",
+            "enum": [
+              "money",
+              "day",
+              "months",
+              "basis"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "BatteryWidget",
+        "type": "object"
+      },
       "BufferFootprint": {
         "additionalProperties": false,
         "description": "Everything within a distance of an entity, at most 2000 km2.",
@@ -3350,6 +3402,7 @@
                     "alert_list": "#/components/schemas/AlertListWidget",
                     "bar": "#/components/schemas/BarWidget",
                     "basin": "#/components/schemas/BasinWidget",
+                    "battery": "#/components/schemas/BatteryWidget",
                     "buoy": "#/components/schemas/BuoyWidget",
                     "burja": "#/components/schemas/BurjaWidget",
                     "exposure_buildings": "#/components/schemas/ExposureBuildingsWidget",
@@ -3456,6 +3509,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/NetworkChargeWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BatteryWidget"
                   },
                   {
                     "$ref": "#/components/schemas/SourceArrivalsWidget"

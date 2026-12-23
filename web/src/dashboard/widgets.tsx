@@ -44,6 +44,7 @@ const Lake = lazy(() => import('./lake/Lake'));
 const Basin = lazy(() => import('./basin/Basin'));
 const Burja = lazy(() => import('./burja/Burja'));
 const Sun = lazy(() => import('./sun/Sun'));
+const Battery = lazy(() => import('./battery/Battery'));
 const Charge = lazy(() => import('./charge/Charge'));
 const Power = lazy(() => import('./power/Power'));
 const Radiation = lazy(() => import('./radiation/Radiation'));
@@ -144,6 +145,16 @@ export function Widget({ widget: w, filters, numbers }: {
         <Frame widget={w} title={t(`sunPrice.view.${view}`)}>
           <Suspense fallback={<Loading />}>
             <Sun view={view} />
+          </Suspense>
+        </Frame>
+      );
+    }
+    case 'battery': {
+      const view = w.view ?? 'money';
+      return (
+        <Frame widget={w} title={t(`gridBattery.view.${view}`)}>
+          <Suspense fallback={<Loading />}>
+            <Battery view={view} />
           </Suspense>
         </Frame>
       );

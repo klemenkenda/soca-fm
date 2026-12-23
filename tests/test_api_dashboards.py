@@ -255,6 +255,7 @@ def _asks(widget, quantity):
         "basin": ["/basin/winters", "/basin/winter?year=2023"],
         "property_market": ["/property"],
         "sun_price": ["/sun-price/day?date=2026-05-01", "/sun-price/years", "/sun-price/sun"],
+        "battery": ["/battery", "/battery/days?hours=2&grid=lv"],
         "network_charge": ["/network-charge"],
         "river_bed": [
             "/series/days?"
