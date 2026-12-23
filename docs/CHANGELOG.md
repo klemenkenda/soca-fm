@@ -15,6 +15,18 @@ Times are local (CET) unless marked UTC.
 - New: a list of sources for admins only, and `python -m soca_fm.registry remove <source>`, which shows and with `--yes` deletes all of such a source. Dumps of the database made before keep its events up to four weeks.
 - To deploy: pull; `python -m soca_fm.registry sync --source celje_cuts`; restart the scheduler, the loader and the API, the API first. No migration.
 
+## 2026-12-23: The assistant at the open problems, in Operations (D-203)
+
+- A button at each open problem on Servers and on Jobs and logs, and one for the whole state on Servers: what happened, the likely cause and how sure, how urgent, the next step, and similar cases with links. The reader says whether it was right, and can read exactly what was sent and what it cost.
+- Used and allowed cost, and how many answers were judged right, stand under the problems. Off, not set up, limit reached, thinking and failed each say so. Who may not use the assistant sees the list as before.
+- To deploy: the web build only.
+
+## 2026-12-23: The tables of river quality are read with their real separator, D-182 (code)
+
+- The first run on sentinel (23:15) failed at the first table and stored nothing: the tables of GRQA are separated by semicolons, the connector and its test took commas. The separator is now read from the head of each table, and the test has the real head.
+- If something else comes in place of a table, the error shows how it begins.
+- To deploy: pull. No migration, no restart. The queue tries again by itself; expected are 162 series at 24 stations, 17,557 values, 2,812 of them below detection.
+
 ## 2026-12-23: The comparison of models shows and keeps every answer, D-203 (code)
 
 - `python -m soca_fm.assist compare` gives each answer beside what really happened, and says which past cases a model made up. Each answer is added to `data/jobs/assist_compare.jsonl` as it comes, before anything is printed.
