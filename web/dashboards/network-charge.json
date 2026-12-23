@@ -1,0 +1,22 @@
+{
+  "title_en": "Network charge: do the time blocks hit the right hours?",
+  "title_sl": "Omrežnina: ali časovni bloki zadenejo prave ure?",
+  "access_class": "public",
+  "spec": {
+    "category": "infrastructure",
+    "about_en": "The time blocks of the network charge against the load of the grid and the price of electricity, and what a home pays.",
+    "about_sl": "Časovni bloki omrežnine ob obremenitvi omrežja in ceni elektrike ter koliko plača gospodinjstvo.",
+    "draft": true,
+    "layout": [
+      { "id": "clock", "x": 0, "y": 0, "w": 7, "h": 17 },
+      { "id": "home", "x": 7, "y": 0, "w": 5, "h": 17 },
+      { "id": "claims", "x": 0, "y": 17, "w": 12, "h": 11 }
+    ],
+    "widgets": {
+      "clock": { "type": "network_charge", "view": "clock" },
+      "home": { "type": "network_charge", "view": "household" },
+      "claims": { "type": "network_charge", "view": "claims" }
+    },
+    "filters": { "period": "7d" }
+  }
+}

@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The clock of the network charge: do its time blocks hit the right hours? (code, D-191)
+
+- New public dashboard "Network charge: do the time blocks hit the right hours?": a clock of the day with the blocks, the price on the exchange and what the grid has to bring in or people use, for each year since 2019 and three versions of the rules; the network charge of a home to set oneself, under the old rules and in 2025 to 2027; and eight claims, each with what the data say and where they end.
+- API: `GET /network-charge`; widget type `network_charge`.
+- The year slider on "sun-price" has a name for screen readers.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only after the web build has succeeded the sync of the dashboards. No migration, no new series.
+
 ## 2026-12-23: The API tokens stand higher on the page of one's own account (code)
 
 - The section follows the person's facts, before the second factor and the password; it was the last and was not found. `/account#tokens` leads to it, also through a login.

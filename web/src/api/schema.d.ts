@@ -1565,6 +1565,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/network-charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Time blocks and tariffs, against load and price
+         * @description The hours of the blocks in three versions, what a household is billed, and the usual day of each year.
+         */
+        get: operations["network_charge_api_v1_network_charge_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ops/flow": {
         parameters: {
             query?: never;
@@ -3280,6 +3300,129 @@ export interface components {
              */
             variable: string;
         };
+        /**
+         * ChargeBefore
+         * @description The tariff of January to September 2024.
+         */
+        ChargeBefore: {
+            /** Day */
+            day: number;
+            /** Kw */
+            kw: number;
+            /** Night */
+            night: number;
+        };
+        /** ChargeBilled */
+        ChargeBilled: {
+            /** Months */
+            months: components["schemas"]["ChargeMonth"][];
+            /**
+             * Rules
+             * @enum {string}
+             */
+            rules: "before" | "2024" | "2027";
+            /** Year */
+            year: number;
+        };
+        /**
+         * ChargeDay
+         * @description The usual day of a kind in one year: the middle value of each hour, 0 to 23 by the clock in Slovenia.
+         */
+        ChargeDay: {
+            /**
+             * Grid
+             * @description Load less sun and wind: what the grid has to bring in.
+             */
+            grid: (number | null)[];
+            /**
+             * Kind
+             * @description Winter is November to February; `off` are weekends and days free of work.
+             * @enum {string}
+             */
+            kind: "winter_work" | "winter_off" | "summer_work" | "summer_off";
+            /**
+             * Price
+             * @description The day-ahead price.
+             */
+            price: (number | null)[];
+            /**
+             * Use
+             * @description Load. Not to be compared over 1 September 2025: since then more sun is counted.
+             */
+            use: (number | null)[];
+        };
+        /** ChargeHits */
+        ChargeHits: {
+            /**
+             * Grid
+             * @description By rules: of the highest hours of what the grid brings in, those in block 1.
+             */
+            grid: {
+                [key: string]: number;
+            };
+            /**
+             * Use
+             * @description The same of what people use.
+             */
+            use: {
+                [key: string]: number;
+            };
+        };
+        /** ChargeMonth */
+        ChargeMonth: {
+            /**
+             * Off
+             * @description Days off.
+             */
+            off: number;
+            /**
+             * Prices
+             * @description Of blocks 1 to 5, as billed to a household.
+             */
+            prices: components["schemas"]["ChargePrice"][];
+            /**
+             * Work
+             * @description Working days.
+             */
+            work: number;
+        };
+        /** ChargePrice */
+        ChargePrice: {
+            /**
+             * Kw
+             * @description EUR for a kW of agreed power in a month.
+             */
+            kw: number;
+            /** Kwh */
+            kwh: number;
+        };
+        /** ChargeRules */
+        ChargeRules: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "before" | "2024" | "2027";
+            /** First */
+            first: string | null;
+            /**
+             * Hours
+             * @description The block of each hour; under the rules `before`, 1 is the higher daily tariff and 2 the lower.
+             */
+            hours: {
+                [key: string]: number[];
+            };
+            /** Last */
+            last: string | null;
+        };
+        /** ChargeYear */
+        ChargeYear: {
+            /** Days */
+            days: components["schemas"]["ChargeDay"][];
+            hits: components["schemas"]["ChargeHits"];
+            /** Year */
+            year: number;
+        };
         /** Citation */
         Citation: {
             /**
@@ -3489,7 +3632,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["BasinWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["BasinWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["NetworkChargeWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -6622,6 +6765,55 @@ export interface components {
              * @default false
              */
             truncated: boolean;
+        };
+        /** NetworkCharge */
+        NetworkCharge: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            before: components["schemas"]["ChargeBefore"];
+            /**
+             * Billed
+             * @description Without VAT and levies.
+             */
+            billed: components["schemas"]["ChargeBilled"][];
+            /** Last Day */
+            last_day: string | null;
+            /** Rules */
+            rules: components["schemas"]["ChargeRules"][];
+            /**
+             * Top
+             * @description How many highest hours of a year are looked at.
+             */
+            top: number;
+            /** Years */
+            years: components["schemas"]["ChargeYear"][];
+        };
+        /**
+         * NetworkChargeWidget
+         * @description The time blocks of the network charge: a clock of the day, the bill of a household, or what holds and what does not.
+         */
+        NetworkChargeWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "network_charge";
+            /**
+             * View
+             * @default clock
+             * @enum {string}
+             */
+            view: "clock" | "household" | "claims";
         };
         /** NetworkStation */
         NetworkStation: {
@@ -14529,6 +14721,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapTraffic"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    network_charge_api_v1_network_charge_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkCharge"];
                 };
             };
             /** @description An argument cannot be used. */
