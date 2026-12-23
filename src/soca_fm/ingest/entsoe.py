@@ -20,6 +20,8 @@ Queries (``--queries``):
   flows                physical flows SI <-> AT/HR/HU/IT_NORD (A11)
   exchanges            day-ahead scheduled commercial exchanges SI <-> neighbours (A09)
   prices_neighbours    day-ahead prices of AT, HR, HU, IT_NORD (A44); AT zone from 2018-10
+  load_neighbours      actual total load of AT, HR, HU, IT_NORD (A65) from 2022 (D-193); a zone without any
+                       last year is asked again for this year once in 30 days
   gen_units            A73 actual generation per unit (NEK, TEŠ 5/6, Brestanica, ČHE Avče…);
                        one request per day, saved per month; series id = unit EIC code,
                        unit name in series.jsonl. Not in the default list (~4400 requests):
@@ -66,7 +68,7 @@ from . import limits
 from .xmlsafe import fromstring as xml_fromstring
 
 from . import common, http
-from .chunks import Chunk, StopRun, run_chunks
+from .chunks import Chunk, StopRun, is_done, run_chunks
 from .common import RateLimiter, chunk_years, get_secret, get_session, write_series_meta
 from .contract import Alias, Connector, Options, Product
 from .meta import SeriesMeta
@@ -75,7 +77,7 @@ NAME = "entsoe"
 DOMAIN = "energy"
 DESCRIPTION = (
     "ENTSO-E Transparency: SI load (+day-ahead forecast), generation per type and per unit, "
-    "prices (SI + neighbours), imbalance, flows, exchanges, reservoirs"
+    "prices and load (SI + neighbours), imbalance, flows, exchanges, reservoirs"
 )
 AUTH = "ENTSOE_TOKEN"
 PROVENANCE = dict(
@@ -160,11 +162,16 @@ QUERIES_MARKET = {
 }
 RESERVES = {"fcr": "A52", "afrr": "A51", "mfrr": "A47"}
 AGREEMENT = {"daily": "A01", "monthly": "A03"}
-START = {"afrr_price": dt.date(2026, 1, 1), "mfrr_price": dt.date(2023, 9, 1), "reserve": dt.date(2020, 1, 1)}
+START = {
+    "load_neighbours": dt.date(2022, 1, 1),
+    "afrr_price": dt.date(2026, 1, 1),
+    "mfrr_price": dt.date(2023, 9, 1),
+    "reserve": dt.date(2020, 1, 1),
+}
 OUTAGE_TYPE = {"A53": "planned", "A54": "forced"}
 GROUPS_MARKET = ("ntc", "outages", "balancing", "reserves")
-GROUPS = ("flows", "exchanges", "prices_neighbours", "gen_units") + GROUPS_MARKET
-DEFAULT_QUERIES = list(QUERIES) + ["flows", "exchanges", "prices_neighbours"]
+GROUPS = ("flows", "exchanges", "prices_neighbours", "load_neighbours", "gen_units") + GROUPS_MARKET
+DEFAULT_QUERIES = list(QUERIES) + ["flows", "exchanges", "prices_neighbours", "load_neighbours"]
 UNIT_QUERY = {"documentType": "A73", "processType": "A16", "in_Domain": SI}
 log = logging.getLogger(__name__)
 
@@ -414,6 +421,10 @@ def jobs_for(queries: list[str]) -> list[tuple]:
                         False,
                     )
                 )
+        elif q == "load_neighbours":
+            for cc, eic in NEIGHBOURS.items():
+                params, unit, cov = QUERIES["load_actual"]
+                jobs.append(("load_actual", {**params, "outBiddingZone_Domain": eic}, unit, "past", cc.lower(), False))
         elif q == "gen_units":
             jobs.append(("gen_units", UNIT_QUERY, "MW", "target", "si", True))
         elif q == "ntc":
@@ -560,6 +571,7 @@ SPEC = Connector(
 )
 START_DEFAULT = dt.date(2015, 1, 1)
 REFRESH_OPEN = dt.timedelta(hours=1)  # an open chunk is asked again on every run (the service runs daily)
+EMPTY_AGAIN = dt.timedelta(days=30)  # a neighbour that publishes nothing is asked again after this
 OPEN_DAYS = 10  # a chunk stays open until its last day is this old
 HOURLY = ("load_actual", "generation", "flows", "outages")
 HOURLY_BACK = dt.timedelta(days=10)  # the hourly run looks back no further; older gaps are the daily run's
@@ -591,7 +603,7 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     start, end = opts.start or START_DEFAULT, opts.end_or_yesterday()
     out = []
     for q, params, unit, cov, zone, per_day in jobs_for(_queries(opts)):
-        chunks = list(_chunks(_start_for(q, start), end, per_day))
+        chunks = list(_chunks(_start_for(_dataset(q, zone), start), end, per_day))
         for i, (suffix, windows) in enumerate(chunks):
             is_open = i == len(chunks) - 1 or windows[-1][1] > end - dt.timedelta(days=OPEN_DAYS)
             out.append(
@@ -606,6 +618,20 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     return out
 
 
+def _dataset(q: str, zone: str) -> str:
+    """The query as the series' ``dataset``: what is asked for the neighbours has a name of its own."""
+    return q if zone == "si" else {"load_actual": "load_neighbours"}.get(q, f"{q}_neighbours")
+
+
+def _nothing_there(c: Chunk) -> bool:
+    """A neighbour's open year is left alone while ENTSO-E had nothing for the year before and, less than
+    ``EMPTY_AGAIN`` ago, nothing for this one: it does not publish that zone."""
+    if c.item[4] == "si" or not c.open or c.start is None:
+        return False
+    before = common.source_dir(NAME) / "_empty" / _chunk_name(c.item[0], c.item[4], str(c.start.year - 1))
+    return before.exists() and is_done(NAME, c, refresh_open_after=REFRESH_OPEN, recheck_empty_after=EMPTY_AGAIN)
+
+
 def _series_meta(sid: str, q: str, unit: str, cov: str, zone: str, found: dict) -> SeriesMeta:
     """``found``: what the parser learned about the series (unit code and name, type; a ``unit`` of its own)."""
     found = dict(found)
@@ -617,7 +643,7 @@ def _series_meta(sid: str, q: str, unit: str, cov: str, zone: str, found: dict) 
         extra={
             "region": zone.upper(),
             "covariate_type": cov,
-            "dataset": q if zone == "si" else "price_day_ahead_neighbours",
+            "dataset": _dataset(q, zone),
             **found,
         },
     )
@@ -882,7 +908,7 @@ def run_hourly(opts: Options) -> list[str]:
 def run(product: str, opts: Options) -> list[str]:
     if product == "hourly":
         return run_hourly(opts)
-    plan_ = plan(product, opts)
+    plan_ = [c for c in plan(product, opts) if opts.force or not _nothing_there(c)]
     if opts.dry_run:
         return run_chunks(NAME, plan_, None, opts, refresh_open_after=REFRESH_OPEN)
     token = get_secret("ENTSOE_TOKEN")
