@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useEventsNow, useSources } from '../../api/queries';
+import { useEventsNow, useSources, type EventItem } from '../../api/queries';
 import { lineOf, roadWeather, tell } from '../../eventLine';
 import { useReader } from '../events/EventPhases';
 import type { RoadMark } from './glyphs';
 
 export interface RoadPoint {
   id: number;
+  e: EventItem;
   kind: RoadMark;
   lon: number;
   lat: number;
@@ -16,7 +17,7 @@ export interface RoadPoint {
 }
 
 /** Dangerous weather on the roads now. Who may not see the operator's data is not even asked for them. */
-export function useRoadWeather(on = true): { may: boolean; points: RoadPoint[] } {
+export function useRoadWeather(on = true): { may: boolean; points: RoadPoint[]; failed: boolean } {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const sources = useSources(lang);
@@ -30,11 +31,11 @@ export function useRoadWeather(on = true): { may: boolean; points: RoadPoint[] }
       (items ?? []).flatMap((e): RoadPoint[] =>
         e.lon == null || e.lat == null
           ? []
-          : [{ id: e.event_id, kind: roadWeather(e) ?? 'other', lon: e.lon, lat: e.lat, line: lineOf(tell(e, { t, lang, now: minute, nameOf, municipality })) }],
+          : [{ id: e.event_id, e, kind: roadWeather(e) ?? 'other', lon: e.lon, lat: e.lat, line: lineOf(tell(e, { t, lang, now: minute, nameOf, municipality })) }],
       ),
     // `municipality` is made anew each time and follows the map base, which the names of the types come after
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [items, minute, t, lang, nameOf],
   );
-  return { may, points };
+  return { may, points, failed: may && query.isError };
 }

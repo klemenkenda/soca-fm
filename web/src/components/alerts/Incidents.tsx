@@ -61,7 +61,7 @@ export function Incidents() {
               {t('incidents.all', { n: formatNumber(items.length, lang) })}
             </button>
           )}
-          {events.data.more && <p className={css.quiet}>{t('overview.onlyNewest', { n: formatNumber(events.data.items.length, lang) })}</p>}
+          {events.data.next && <p className={css.quiet}>{t('overview.onlyNewest', { n: formatNumber(events.data.items.length, lang) })}</p>}
           <Attribution credits={events.data.attribution} />
         </>
       )}

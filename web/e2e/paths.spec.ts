@@ -1407,3 +1407,47 @@ test('fog on the road has a mark on both maps, told once for both directions; wi
   await expect(page.getByRole('status').filter({ hasText: 'Snow on the road: A9, Example 3' })).toBeVisible();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/road-now.png`, fullPage: true });
 });
+
+test('the board has power cuts and fog as calm marks, and says what is missing where the map is empty', async ({ page }) => {
+  const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const event = (id: number, type: string, source: string, lon: number, lat: number, from: number, to: number | null, attrs: object) => ({
+    event_id: id, type, source, ext_id: String(id), t_start: at(from), t_end: to === null ? null : at(to), lon, lat, geom_quality: 'exact',
+    entity_id: null, severity: null, magnitude: null, first_seen: at(-20), last_seen: at(0), attrs,
+  }); // prettier-ignore
+  const cuts = [
+    event(61, 'power_cut_unplanned', 'power_cuts', 15.9, 46.6, -2, null, {}),
+    ...Array.from({ length: 24 }, (_, i) => event(100 + i, 'power_cut_planned', 'power_cuts', 13.75 + (i % 8) * 0.32, 45.6 + Math.floor(i / 8) * 0.42, -1, 4, {})),
+  ];
+  const fog = [event(71, 'weather_condition', 'nap', 14.2, 45.8, -3, null, { road: 'A1, Example', text_en: 'fog', open: true })];
+  const table = board(answers(OPERATOR));
+  const sources = (table['GET /api/v1/sources']!.body as { items: object[] }).items;
+  const like = sources.find((s) => (s as { name: string }).name === 'nap') ?? sources[0]!;
+  table['GET /api/v1/sources'] = { body: { items: [...sources, { ...like, name: 'nap' }, { ...like, name: 'power_cuts' }] } };
+  await serveApi(page, table);
+  await page.route(/\/api\/v1\/events\?.*phase=(now|coming)/, (route) => {
+    const url = new URL(route.request().url());
+    const items = url.searchParams.get('phase') === 'coming' ? [] : url.searchParams.getAll('type').includes('weather_condition') ? fog : cuts;
+    return route.fulfill({ json: { items, next: null, attribution: [] } });
+  });
+  for (const [width, height] of [[1920, 1080], [1280, 720], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/board');
+    await expect(page.locator('a[href="/situation?event=61"]')).toContainText('power failure');
+    await expect(page.locator('li[data-rank=calm] [data-road=fog]')).toHaveCount(1);
+    await expect(page.locator('li[data-rank=calm] [data-cut=planned]').first()).toBeAttached();
+    const line = page.locator('main div').filter({ hasText: /^Power cuts: 25 now, 0 more today\s*without Elektro Ljubljana and Elektro Celje$/ });
+    await expect(line).toBeVisible();
+    const box = (await line.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    const under = await page.locator('li[data-rank] a > span:first-child').evaluateAll((all, b) => all.filter((e) => {
+      const r = e.getBoundingClientRect();
+      return r.left < b.x + b.width && b.x < r.right && r.top < b.y + b.height && b.y < r.bottom;
+    }).length, box); // prettier-ignore
+    expect(under, `marks under the line at ${width}`).toBe(0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/board-${width}.png` });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/situation?event=71');
+  await expect(page.getByRole('heading', { name: 'Dangerous weather on the road' })).toBeVisible();
+});
