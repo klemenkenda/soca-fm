@@ -57,6 +57,7 @@ from .common import (
 )
 from .dashboards import (
     Dashboard,
+    DashboardCard,
     DashboardChange,
     DashboardItem,
     DashboardList,
@@ -180,6 +181,7 @@ __all__ = [
     "Citation",
     "Credit",
     "Dashboard",
+    "DashboardCard",
     "DashboardChange",
     "DashboardItem",
     "DashboardList",

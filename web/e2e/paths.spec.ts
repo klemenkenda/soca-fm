@@ -390,32 +390,34 @@ test('operations, the overview: what works and what does not, and the details be
   expect(api.unexpected.filter((u: string) => !u.includes('eurostat'))).toEqual([]);
 });
 
-test('the dashboards are cards, each with a picture of itself that nobody can click into', async ({ page }) => {
+test('the dashboards are cards with a picture, and one request brings them all', async ({ page }) => {
   const table = board(answers(ANALYST));
-  const spec = {
-    about_en: 'Which rivers are high now.', draft: true, filters: { period: '7d' },
-    layout: [{ id: 'a', x: 0, y: 0, w: 12, h: 4 }, { id: 'b', x: 0, y: 30, w: 12, h: 4 }],
-    widgets: { a: { type: 'text', md_en: 'In the picture', md_sl: '' }, b: { type: 'text', md_en: 'Far below', md_sl: '' } },
-  };
-  const rivers = { slug: 'rivers', title: 'Rivers', title_en: 'Rivers', title_sl: 'Reke', access_class: 'internal', category: 'environment', version: 1, updated_at: new Date().toISOString(), may_edit: false };
-  table['GET /api/v1/dashboards'] = { body: { items: [rivers], may_create: false } };
-  table['GET /api/v1/dashboards/rivers'] = { body: { ...rivers, spec } };
-  await serveApi(page, table);
+  const card = (slug: string, title: string, category: string, more = {}) => ({
+    slug, title, title_en: title, title_sl: title, access_class: 'internal', category, version: 1, updated_at: new Date().toISOString(), may_edit: false,
+    about: null, draft: false, tiles: [{ type: 'timeseries', x: 0, y: 0, w: 8, h: 4 }, { type: 'text', x: 8, y: 0, w: 4, h: 4 }, { type: 'map', x: 0, y: 30, w: 12, h: 6 }], ...more,
+  });
+  const many = Array.from({ length: 30 }, (_, i) => card(`more-${i}`, `More ${i}`, 'safety'));
+  table['GET /api/v1/dashboards'] = { body: { items: [card('rivers', 'Rivers', 'environment', { about: 'Which rivers are high now.', draft: true }), card('mura', 'Mura', 'environment'), ...many], may_create: false } };
+  const api = await serveApi(page, table);
   await page.goto('/dashboards');
-  const card = page.getByRole('main').getByRole('listitem').filter({ has: page.getByRole('link', { name: 'Rivers', exact: true }) });
+  const main = page.getByRole('main');
+  const of = (name: string) => main.getByRole('listitem').filter({ has: page.getByRole('link', { name, exact: true }) });
   await expect(page.getByRole('region', { name: 'Environment' }).getByRole('link', { name: 'Rivers', exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'System' })).toHaveCount(0); // a group without a dashboard is not shown
-  await expect(card.getByText('Which rivers are high now.')).toBeVisible();
-  await expect(card.getByText('draft, not validated')).toBeVisible();
-  await expect(card.getByText('In the picture')).toBeVisible();
-  await expect(page.getByText('Far below')).toHaveCount(0); // what the picture has no room for is not asked for
-  await expect(page.getByRole('main').getByRole('link')).toHaveCount(3); // the board, the situation, Rivers: none from the pictures
-  await card.locator('[inert]').click({ force: true });
-  await expect(page).toHaveURL(/\/dashboards\/rivers$/);
-  await expect(page.getByText('In the picture')).toBeVisible();
-  await expect(page.getByText('Far below')).toHaveCount(0); // not yet in view
-  await page.locator('section').last().scrollIntoViewIfNeeded();
-  await expect(page.getByText('Far below')).toBeVisible();
+  await expect(of('Rivers').getByText('Which rivers are high now.')).toBeVisible();
+  await expect(of('Rivers').getByText('draft, not validated')).toBeVisible();
+  // one that has a photograph shows it, any other is drawn from its widgets, as far as the picture reaches
+  await expect.poll(() => of('Mura').locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth)).toBe(640);
+  await expect(of('Rivers').locator('svg g')).toHaveCount(2);
+  await expect(main.getByRole('link')).toHaveCount(34); // the board, the situation and the 32: none from the pictures
+  // however many there are and however far one scrolls, the page itself asks once
+  await of('More 29').scrollIntoViewIfNeeded();
+  await page.waitForLoadState('networkidle');
+  const asked = api.made.map((r) => new URL(r.url()).pathname);
+  expect(asked.filter((u) => u.includes('/dashboards'))).toHaveLength(1);
+  expect(asked.length, asked.join('\n')).toBeLessThanOrEqual(6);
+  await of('More 29').locator('svg').click({ force: true });
+  await expect(page).toHaveURL(/\/dashboards\/more-29$/);
 });
 
 for (const motion of ['no-preference', 'reduce'] as const)

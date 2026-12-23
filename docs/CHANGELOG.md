@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The page of dashboards asks for little (code)
+
+- It drew every dashboard small and live: 35 requests for a visitor, who has 60 a minute, so somebody who opened a few pages quickly was refused. Now `GET /dashboards` brings the sentence, the draft mark and the places of the widgets, and the cards show stored photographs, or a drawing where there is none. The page itself asks once, however many dashboards there are. The limit stays.
+- Pictures of dashboards that are not public have invented values. The page says that the pictures are examples. New ones: `web/scripts/cards.mjs`.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration.
+
 ## 2026-12-23: The electricity page builds on Windows (code)
 
 - `Map.tsx` and `map.ts` in the same folder are one module on Windows, so the build on sentinel stopped; the first is now `PowerMap.tsx`. A test now refuses two files whose names differ only in upper and lower case.

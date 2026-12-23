@@ -56,12 +56,10 @@ function InTime(props: { widget: DashboardWidget; filters: Filters; numbers: num
   return seen ? <Widget {...props} /> : <div ref={ref} className={css.unseen} />;
 }
 
-export function Grid({ spec, filters, editing, picture }: {
+export function Grid({ spec, filters, editing }: {
   spec: DashboardSpec;
   filters: Filters;
   editing?: Editing;
-  /** A picture of it: drawn whole at once, and as wide on a telephone as on a desk. */
-  picture?: boolean;
 }) {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
@@ -103,7 +101,7 @@ export function Grid({ spec, filters, editing, picture }: {
 
   return (
     <CreditsBelow>
-    <div ref={box} className={css.grid} data-editing={editing ? true : undefined} data-picture={picture || undefined}>
+    <div ref={box} className={css.grid} data-editing={editing ? true : undefined}>
       {spec.layout.map((p) => {
         const w = spec.widgets[p.id];
         if (!w) return null;
@@ -139,11 +137,7 @@ export function Grid({ spec, filters, editing, picture }: {
             )}
             {/* while it is edited a click chooses the widget, it does not follow its links */}
             <div className={css.inside} inert={editing ? true : undefined}>
-              {picture ? (
-                <Widget widget={w} filters={filters} numbers={numbers} />
-              ) : (
-                <InTime widget={w} filters={filters} numbers={numbers} />
-              )}
+              <InTime widget={w} filters={filters} numbers={numbers} />
             </div>
             {editing && (
               <button
