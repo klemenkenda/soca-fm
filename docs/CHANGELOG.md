@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: What a closed road does, D-187 (code)
+
+- A second type of what-if, `road_closure`: closed roads, bridges or tunnels go in; out come the residents of each settlement who lose the way to a hospital or a fire station, and how much longer it gets for others. *Experimental*, with a login only, and without a page of its own yet: scenarios are saved over the API, and the present page shows their totals and limits.
+- A motorway is always closed in both directions. A road that does not exist or is not connected is an error.
+- `GET /scenario-roads` finds roads, bridges and tunnels by name.
+- To deploy: pull; `jobs restart scenarios`, then `jobs restart api`; `python scripts/web_deploy.py`. No migration, no import.
+
 ## 2026-12-23: The road feeds of NAP are asked in one round again (code)
 
 - Each of the 15 feeds was due at its own second, so a quarter of an hour was written as about ten rounds. When one is due, those due within a minute are now asked with it (`Poller.slack`); a feed that failed waits its whole period. For `nap` only: every other poller, `arso_live` among them, asks at the same times as before.

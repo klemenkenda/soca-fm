@@ -5,12 +5,15 @@ from __future__ import annotations
 import datetime as dt
 from typing import Annotated, Any, Literal
 
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, model_validator
 
+from soca_fm.scenarios.closure import RoadClosureSpec
 from soca_fm.scenarios.exposure import ExposureSpec
 
 from .common import Credit, Model
 
+Spec = ExposureSpec | RoadClosureSpec  # no field is in both
+SPECS = {"exposure": ExposureSpec, "road_closure": RoadClosureSpec}
 Claim = Literal["count", "computed", "could", "statistical"]
 RunStatus = Literal["queued", "running", "done", "failed", "cancelled"]
 
@@ -41,10 +44,31 @@ class ScenarioKinds(Model):
 
 
 class ScenarioNew(Model):
-    type: Literal["exposure"]
+    type: Literal["exposure", "road_closure"]
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(None, max_length=2000)
-    spec: ExposureSpec
+    spec: Spec = Field(description="The assumptions, after the `spec_schema` of the type.")
+
+    @model_validator(mode="after")
+    def _fits(self) -> ScenarioNew:
+        if not isinstance(self.spec, SPECS[self.type]):
+            raise ValueError(f"these are not the assumptions of the type {self.type}")
+        return self
+
+
+class ScenarioRoad(Model):
+    kind: Literal["section", "bridge", "tunnel"]
+    section: str | None = Field(None, description="For `closed`: `{kind: section, section}`.", examples=["1028"])
+    entity_id: int | None = Field(None, description="For `closed`: `{kind: entity, entity_id}`.")
+    name: str | None = None
+    road: str = Field(description="The class of the road.", examples=["regional road I"])
+    km: float
+    municipality: str | None = Field(None, description="The one it lies in; of a section the one it begins in.")
+
+
+class ScenarioRoads(Model):
+    items: list[ScenarioRoad]
+    attribution: list[Credit] = []
 
 
 class ScenarioItem(Model):
@@ -80,7 +104,7 @@ class ScenarioRunItem(Model):
 
 
 class Scenario(ScenarioItem):
-    spec: ExposureSpec
+    spec: Spec
     runs: list[ScenarioRunItem] = Field(description="The newest 20, the newest first.")
     may_run: bool
 
@@ -120,7 +144,7 @@ class ScenarioExcluded(Model):
 class ScenarioSummary(Model):
     """What a result may not be shown without."""
 
-    assumptions: ExposureSpec
+    assumptions: Spec
     base_time: dt.datetime
     method: ScenarioMethod
     claim: Claim
@@ -141,13 +165,14 @@ class ScenarioResultRow(Model):
     indicator: str
     unit: str
     claim: Claim
-    entity_id: int | None = Field(None, description="The municipality or the facility the row is about.")
+    entity_id: int | None = Field(None, description="The municipality, settlement or facility the row is about.")
     entity: str | None = Field(None, description="Its name.")
     ts: dt.datetime | None = None
     value: float | None = None
     below: int | None = Field(None, description="Given in place of a value that may not be told.")
     attrs: dict[str, Any] = Field(
-        description="`use` of buildings, `class` of roads, `type` and `inside` of facilities."
+        description="`use` of buildings, `class` of roads, `type` and `inside` of facilities; of a longer way the "
+        "minutes and kilometres before and after."
     )
 
 

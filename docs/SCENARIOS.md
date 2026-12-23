@@ -1,6 +1,6 @@
 # Scenarios: what a result may claim, and how each type is checked
 
-*Draft of 2026-12-20, §6 rewritten on 2026-12-21 when type 1 was built, for [plan 14](../plan/14-scenarios.md): the design work the plan asks for before the worker and the types are built. **Not yet reviewed by the owner** (§10).*
+*Draft of 2026-12-20, §6 rewritten on 2026-12-21 when type 1 was built, §7 on 2026-12-23 when type 2 was, for [plan 14](../plan/14-scenarios.md): the design work the plan asks for before the worker and the types are built. **Not yet reviewed by the owner** (§10).*
 
 When this was first written, plans 12 and 13 were not started, so it fixed only what did not depend on data nobody had seen:
 
@@ -8,7 +8,7 @@ When this was first written, plans 12 and 13 were not started, so it fixed only 
 |---|---|---|
 | §1–§5 What a result is, what it may claim, indicators, limits | **Fixed** by this document | – |
 | §6 Type 1, hazard footprint → exposure | **Built** (`src/soca_fm/scenarios/exposure.py`, D-098), *experimental*; validation protocol fixed, not yet run | The flood extent of August 2023 and the damage assessment (§6.5) |
-| §7 Type 2, road closure → accessibility | Specification **provisional**; validation protocol fixed | The road graph and how complete it is (plan 12 step 5) |
+| §7 Type 2, road closure → accessibility | **Built** (`src/soca_fm/scenarios/closure.py`, D-187), *experimental*; validation protocol fixed, not yet run | Times from a route planner (case A); the list of roads closed in August 2023 (case B) |
 | §8 Type 3, asset outage → cascade | Rules are in [DEPENDENCY-MODEL.md](DEPENDENCY-MODEL.md); specification **not written** | Nothing: the model is reviewed and `infra/graph.py` is written (D-091) |
 | §9 Type 4, changed weather → forecast difference | **Not written**; only what must be decided before its study | Forecasters and a back-test (plan 13) |
 
@@ -68,12 +68,12 @@ Other rules:
 | `assets_in_area` | assets | count | yes, per type | Point entities of the asked types inside the shape; each also as a row with `entity_id` | 1 |
 | `road_km_in_area` | km | count | yes, per class | Length of categorised public roads inside the shape | 1 |
 | `footprint_km2` | km² | count | yes | Area of a drawn outline; its geometry is the row's | 1 |
-| `road_km_closed` | km | count | yes | Length of the edges removed | 2 |
-| `travel_time_min` | minutes | computed | **no** | Time from a settlement to its nearest open facility of a kind, base and scenario, in `attrs` | 2 |
-| `detour_min` | minutes | computed | **no** | Scenario time minus base time, per settlement and facility kind | 2 |
-| `people_beyond_threshold` | persons | computed | yes | Residents of settlements whose time to the nearest open facility exceeds the stated threshold in the scenario and did not in the base | 2 |
-| `settlements_no_access` | settlements | computed | yes | Settlements with a path in the base network and none in the scenario | 2 |
-| `people_no_access` | persons | computed | yes | Their residents | 2 |
+| `road_km_closed` | km | count | yes | Length of the closed roads, from junction to junction; a row per section with its geometry | 2 |
+| `settlements_no_access` | settlements | computed | yes | Settlements of which at least 90 % of the residents had a way to a hospital and have none | 2 |
+| `people_no_way_hospital`, `people_no_way_fire_station` | persons | computed | yes, each by itself | Residents with a way before and none with the roads closed | 2 |
+| `people_longer_way_hospital`, `people_longer_way_fire_station` | persons | computed | yes, each by itself | Residents whose way takes at least a minute longer | 2 |
+| `detour_min` | minutes | computed | **no** | How much longer it takes those of a settlement, on average; one row for everybody with the median and the 90th percentile | 2 |
+| `people_no_way_before` | persons | computed | yes | Residents without a known way to a hospital already before: gaps in the data | 2 |
 | `assets_affected` | assets | could | yes, per effect | Entities with an effect of the dependency model; each also as a row with effect, times, `via`, confidence | 3 |
 | `peak_value` | the series' unit | statistical | **no** | Highest median in the horizon, base and scenario | 4 |
 | `time_to_threshold_h` | hours | statistical | **no** | Hours until the median first exceeds a stated threshold | 4 |
@@ -204,44 +204,67 @@ These marks are not the gate. A measure beyond its mark means: find the reason a
 
 **Output.** `docs/validation/flood-2023.md`, with the sections of §5.
 
-## 7. Type 2: road closure → accessibility (provisional)
+## 7. Type 2: road closure → accessibility
+
+Built on the road graph of plan 12 (D-059, D-091, D-096). What the draft supposed and what was decided otherwise is in D-187.
 
 ### 7.1 Assumptions (`spec`)
 
-| Field | Content | Rule |
-|---|---|---|
-| `closed` | list of: road edge ids, entity ids of bridges and tunnels, or a polygon (every edge that crosses it) | At least one edge after resolving |
-| `facilities` | kinds to reach; default `hospital`, `health_centre`, `fire_station` | Facilities inside a closing polygon stay open unless listed in `closed_facilities` |
-| `closed_facilities` | entity ids of facilities taken as shut | This is how a type 3 result enters |
-| `speeds` | `free_flow` (default) or `live` | `live`: measured times at `base_time` on the edges that have them, free flow elsewhere |
-| `threshold_min` | per facility kind; default 30 for hospitals, 15 for the others | The defaults are proposals (§10) |
+`closed`: 1 to 100 of
+
+| Item | Content |
+|---|---|
+| `{"kind": "section", "section"}` | A section of a public road, whole. `GET /scenario-roads?q=` finds its number by name ("Vršič") |
+| `{"kind": "line", "ext_id"}` | One line of the cadastre, as a road event names it |
+| `{"kind": "entity", "entity_id"}` | A bridge or tunnel, or a stretch that is the only way in |
+
+A road that does not exist, is not public or is not connected with the network is an error. So is a bridge that carries no public road.
+
+**Separate carriageways.** The cadastre draws a motorway as two lines and does not say which way each is driven. With one closed the other would carry both directions, so both are always closed: up to class 8 the other is the section of the same class and name (0067 and 0667), and inside one section the line beside it (the tubes of Karavanke). Where it cannot be found, the closure is refused with the reason. A slip road is closed alone. Any other road of the same class within 30 m that stays open is named in a limit.
+
+Not offered yet: a drawn polygon, facilities taken as shut (the way in for type 3), measured speeds.
 
 ### 7.2 Method
 
-1. Each settlement is its centroid, tied to the nearest graph node within 500 m. Settlements without one are `excluded` as "not on the graph".
-2. Base: the shortest travel time from every settlement to the nearest open facility of each kind, on the whole graph.
-3. Scenario: the same after removing the closed edges and facilities.
-4. A settlement with a time in the base and none in the scenario has no access. One without a time in the base is a gap in the data: `excluded`, never counted as cut off.
-5. Changes under one minute are not reported.
+1. The homes, with their estimated residents, stand at the nearer end of the nearest public road.
+2. The quickest way from every home to the nearest hospital and to the nearest fire station, on all public roads and again without the closed ones. Ends of roads that miss each other by up to 5 m are joined.
+3. Who had a way and has none is without a way. Who had none before is a gap in the data: told (`people_no_way_before`), never counted as cut off.
+4. A way counts as longer from one minute on. The kilometres are those of the same way, so they can be fewer although it takes longer.
+5. Ways abroad and over forest roads are not taken. Where most of those without a way would have one there, the row says so (`perhaps`).
 
-**S2.** The graph holds state roads and municipal roads down to the class that reaches every settlement. If more than 2 % of residents live in settlements "not on the graph", the type is not offered until the graph is better.
+**Speeds** in km/h, assumed, on an empty road; every result repeats them (`inputs.speeds_kmh`). Minutes are "about" and stand beside the kilometres.
 
-**S3.** Free-flow times come from the speed limit or a table per road class. The table is part of `assumptions`.
+| Motorway | Expressway | Main I, II | Regional I | Regional II | Regional III | Tourist, local | Public path | Main urban | Urban collector | Urban |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 110 | 90 | 70 | 60 | 55 | 50 | 45 | 35 | 40 | 35 | 30 |
+
+**Hospitals** are the ten general ones and the two university centres (`scenarios/hospitals.csv`, by their names in the register of health care providers). The register has 19 more: psychiatric ones, rehabilitation, private surgeries.
+
+There are no thresholds such as "30 minutes to a hospital": no official one is known to us (§10, Q3).
 
 ### 7.3 What it returns
 
-Per settlement and facility kind: `travel_time_min` (base, scenario, nearest facility in each), `detour_min`. In total: `road_km_closed`, `settlements_no_access`, `people_no_access`, `people_beyond_threshold`. The headline for `detour_min` is the median and the 90th percentile weighted by residents, never a sum.
+Per settlement: residents without a way and with a longer one, for hospitals and fire stations; the average minutes and kilometres before and after, with the nearest facility in each. For everybody: the totals, the median and the 90th percentile of the extra minutes.
+
+**Small numbers.** Residents are told to the nearest ten, and fewer than ten as "fewer than 10", in rows and totals. How long a way is, is told only for at least 10 residents in at least 5 homes, so never for a single house.
 
 ### 7.4 Limits
 
-| Code | When | English | Slovenian |
-|---|---|---|---|
-| `L-ACC-NETWORK` | always | Times are computed on the road network as known to the system. Tracks and roads missing from it are not used | Časi so izračunani po cestnem omrežju, kot ga pozna sistem. Poti in ceste, ki jih v njem ni, niso upoštevane |
-| `L-ACC-FREEFLOW` | `speeds = free_flow` | Times assume an empty road at the permitted speed. Emergency vehicles, queues and weather are not taken into account | Časi veljajo za prazno cesto pri dovoljeni hitrosti. Intervencijska vozila, zastoji in vreme niso upoštevani |
-| `L-ACC-LIVE` | `speeds = live` | Measured speeds of *time* are used where available (*share* of the route length); they will change once traffic is diverted | Kjer so na voljo, so uporabljene izmerjene hitrosti ob *času* (*delež* dolžine poti); po preusmeritvi prometa se bodo spremenile |
-| `L-ACC-NO-REROUTE` | always | Diverted traffic is not modelled; real detours through small roads are slower than shown | Preusmerjeni promet ni modeliran; dejanski obvozi po manjših cestah so počasnejši od prikazanih |
-| `L-ACC-CENTROID` | always | Each settlement is one point. Houses far from it may fare differently | Vsako naselje je ena točka. Za oddaljene hiše lahko velja drugače |
-| `L-ACC-NEAREST` | always | The nearest facility by road is used. Which hospital actually takes a patient depends on its departments and capacity | Upoštevan je po cesti najbližji objekt. Katera bolnišnica bolnika dejansko sprejme, je odvisno od oddelkov in zmogljivosti |
+The sentences are in the code (`scenarios/closure.py`), in both languages:
+
+| Code | When | Says |
+|---|---|---|
+| `L-ACC-NETWORK` | always | The network of the cadastre; what is missing there makes places look cut off; one-way roads are not known |
+| `L-ACC-SPEED` | always | Minutes are approximate and rest on assumed speeds on an empty road |
+| `L-ACC-NO-REROUTE` | always | Diverted traffic is not modelled |
+| `L-ACC-JUNCTION` | always | A road is closed from junction to junction |
+| `L-ACC-NEAREST` | always | The nearest facility by road, and which hospitals count |
+| `L-OSM` | always | Fire stations come from OpenStreetMap |
+| `L-ACC-BEFORE` | some had no way before | How many |
+| `L-ACC-CARRIAGEWAYS` | a second carriageway was closed too | That it was |
+| `L-ACC-BESIDE` | a like road runs beside it | Which one stays open |
+| `L-ACC-PERHAPS` | a way abroad or over forest roads may exist | That it may |
+| `L-POP-ESTIMATE` | always | As in §6.4 |
 
 ### 7.5 Validation
 
@@ -288,7 +311,9 @@ Nothing is specified until plan 13 has forecasters and a back-test. The gate of 
 |---|---|---|
 | Q1 | The renaming of indicators away from "affected" and "isolated" (§3) | As proposed |
 | Q2 | Residents below 10 shown as "fewer than 10" for drawn shapes | As proposed |
-| Q3 | Time thresholds: 30 minutes to a hospital, 15 to a health centre or fire station | Placeholders. If there are official target times, they replace these with their source |
+| Q3 | Time thresholds: 30 minutes to a hospital, 15 to a health centre or fire station | None for now (D-187): only how much longer the way gets. If there are official target times, they come with their source |
+| Q7 | Which hospitals count in type 2 (§7.2) | The ten general ones and the two university centres |
+| Q8 | Minutes on assumed speeds (§7.2) | Shown as "about", beside the kilometres, with the table |
 | Q4 | The marks of §6.5 and §7.5 | As proposed; they trigger a search for the cause, they are not the gate |
 | Q5 | Slovenian wording of the limits (§4, §6.4, §7.4) | To be read and corrected by the owner (plan 14, pitfall 1) |
 | Q6 | A type stays *experimental* until its validation file is merged | As proposed |

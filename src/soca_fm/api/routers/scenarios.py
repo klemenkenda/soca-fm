@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, Path, Query, Request
 from starlette.responses import Response
 
 from soca_fm import auth
-from soca_fm.scenarios import INDICATORS, TYPES, BadSpec, worker
+from soca_fm.scenarios import INDICATORS, TYPES, BadSpec, closure, worker
 from soca_fm.store.queries import scenarios as queries
 
 from .. import cache, models
@@ -95,6 +95,23 @@ def types(access: Reader, lang: Lang) -> Response:
         for t in TYPES.values()
     ]
     return _send({"items": items})
+
+
+@router.get("/scenario-roads", response_model=models.ScenarioRoads, summary="Roads, bridges and tunnels by name")
+def roads(
+    request: Request,
+    db: Database,
+    access: Reader,
+    q: Annotated[str, Query(min_length=2, max_length=80, description="Part of the name, or the number of a section.")],
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> Response:
+    """What can be closed in a scenario of the type `road_closure`, the important roads first."""
+    items = closure.find(db.conn, q, limit)
+    for x in items:
+        x.pop("class")
+    return _send(
+        {"items": items, "attribution": credits(request, db, queries.source_ids(db.conn, access, ["gurs_kgi"]))}
+    )
 
 
 @router.get("/scenarios", response_model=models.ScenarioPage, summary="Saved scenarios, the newest first")

@@ -6,6 +6,9 @@ import { retryRefused } from './refused';
 
 export type Scenario = Schemas['Scenario'];
 export type ScenarioSpec = Schemas['ScenarioNew']['spec'];
+/** What lies inside a flood area or an outline: the type that has pages of its own so far. */
+export type ExposureSpec = Extract<ScenarioSpec, { footprint: unknown }>;
+export const isExposure = (spec: ScenarioSpec): spec is ExposureSpec => 'footprint' in spec;
 export type ScenarioRun = Schemas['ScenarioRun'];
 export type ScenarioRunItem = Schemas['ScenarioRunItem'];
 export type ScenarioTotal = Schemas['ScenarioTotal'];

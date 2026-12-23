@@ -2980,3 +2980,19 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 **Checked on the file of 20 December 2026.** Of 161,366 permits 22 lie in no municipality (they count for the country) and about 180 within some 10 m of a border. 2025: 5,025 permits in the country, 5,024 in municipalities. Left out for impossible dates: 53 days of finality, 95 of starts.
 
 **To be looked at again in March 2027.** How late acts are entered is not known: one file cannot tell it. The country's counts of each week are kept as made (`files/counts_<date>.csv`), and will say whether two months are right.
+
+## D-187: What a closed road does: ways to hospitals and fire stations, with both carriageways closed (2026-12-23)
+
+**Context.** Type 2 of the scenarios (plan 14 part C) was specified before the road graph existed (D-044). The graph has it all but for 0.08 % of the residents. The proposals below are used until the owner decides otherwise; each is one line or one file.
+
+**Decision.**
+
+- **Counted from the homes, not from one point per settlement.** We have the homes; a long valley is not one point. Told only per settlement: residents to the nearest ten, fewer than ten never as a number, the length of a way only for at least 10 residents in at least 5 homes.
+- **Twelve hospitals:** the general ones and the two university centres, in `scenarios/hospitals.csv`. Health centres are left out, since the register has one address per organisation, without its branches.
+- **Minutes rest on one assumed speed per class of road**, are "about", and stand beside the kilometres. The table is part of every result.
+- **No thresholds.** Only how much longer the way gets.
+- **Both carriageways or none.** The cadastre does not say which way a line is driven, so closing one would silently let the other carry both directions. The other is found by the name of its section; if it is not found, the closure is refused.
+- **Roads are named by section, line or entity**, not by our edge numbers, which change with every import. `GET /scenario-roads` finds them by name.
+- **Who had no way before is told** and not counted as cut off.
+
+**Consequences.** Checked on the live registers, read only: 40 stored single accesses, picked at random and closed one by one with this code, cut off as many residents as `road_access` has for them. Each of the 3,180 lines of motorways and expressways, closed alone, closes its other side as well, or is refused (9 lines, all of which can be closed as whole sections), or is a slip road, rest area or the like. The first run after a start of the worker or an import reads the network and places the homes, which took about a minute and a half; the next ones take about two seconds. That is over the 30 seconds of D-122, once. The type has no page yet; the present pages show its totals and limits.

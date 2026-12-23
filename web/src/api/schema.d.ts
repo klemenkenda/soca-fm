@@ -1861,6 +1861,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scenario-roads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Roads, bridges and tunnels by name
+         * @description What can be closed in a scenario of the type `road_closure`, the important roads first.
+         */
+        get: operations["roads_api_v1_scenario_roads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/scenario-runs/compare": {
         parameters: {
             query?: never;
@@ -3095,6 +3115,48 @@ export interface components {
              * @description Who made the product and what it is called.
              */
             text: string;
+        };
+        /**
+         * ClosedEntity
+         * @description A bridge, a tunnel, or a stretch of road that is the only way in.
+         */
+        ClosedEntity: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "entity";
+        };
+        /**
+         * ClosedLine
+         * @description One line of the cadastre, as a road event names it (`road_edge.ext_id`).
+         */
+        ClosedLine: {
+            /** Ext Id */
+            ext_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "line";
+        };
+        /**
+         * ClosedSection
+         * @description A section of a public road, whole. `GET /scenario-roads` finds its number by name.
+         */
+        ClosedSection: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "section";
+            /**
+             * Section
+             * @example 1028
+             */
+            section: string;
         };
         /**
          * Credit
@@ -7591,6 +7653,14 @@ export interface components {
              */
             view: "scene" | "floods" | "months";
         };
+        /**
+         * RoadClosureSpec
+         * @description The assumptions of the type `road_closure`: which roads are closed, for everybody and in both directions.
+         */
+        RoadClosureSpec: {
+            /** Closed */
+            closed: (components["schemas"]["ClosedSection"] | components["schemas"]["ClosedLine"] | components["schemas"]["ClosedEntity"])[];
+        };
         /** Scenario */
         Scenario: {
             /**
@@ -7616,7 +7686,8 @@ export interface components {
             runs: components["schemas"]["ScenarioRunItem"][];
             /** Scenario Id */
             scenario_id: number;
-            spec: components["schemas"]["ExposureSpec"];
+            /** Spec */
+            spec: components["schemas"]["ExposureSpec"] | components["schemas"]["RoadClosureSpec"];
             /** Title */
             title: string;
             /** Type */
@@ -7779,14 +7850,18 @@ export interface components {
         ScenarioNew: {
             /** Description */
             description?: string | null;
-            spec: components["schemas"]["ExposureSpec"];
+            /**
+             * Spec
+             * @description The assumptions, after the `spec_schema` of the type.
+             */
+            spec: components["schemas"]["ExposureSpec"] | components["schemas"]["RoadClosureSpec"];
             /** Title */
             title: string;
             /**
              * Type
-             * @constant
+             * @enum {string}
              */
-            type: "exposure";
+            type: "exposure" | "road_closure";
         };
         /** ScenarioPage */
         ScenarioPage: {
@@ -7804,7 +7879,7 @@ export interface components {
         ScenarioResultRow: {
             /**
              * Attrs
-             * @description `use` of buildings, `class` of roads, `type` and `inside` of facilities.
+             * @description `use` of buildings, `class` of roads, `type` and `inside` of facilities; of a longer way the minutes and kilometres before and after.
              */
             attrs: {
                 [key: string]: unknown;
@@ -7826,7 +7901,7 @@ export interface components {
             entity?: string | null;
             /**
              * Entity Id
-             * @description The municipality or the facility the row is about.
+             * @description The municipality, settlement or facility the row is about.
              */
             entity_id?: number | null;
             /** Indicator */
@@ -7848,6 +7923,50 @@ export interface components {
             /** Items */
             items: components["schemas"]["ScenarioResultRow"][];
             run: components["schemas"]["ScenarioRun"];
+        };
+        /** ScenarioRoad */
+        ScenarioRoad: {
+            /**
+             * Entity Id
+             * @description For `closed`: `{kind: entity, entity_id}`.
+             */
+            entity_id?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "section" | "bridge" | "tunnel";
+            /** Km */
+            km: number;
+            /**
+             * Municipality
+             * @description The one it lies in; of a section the one it begins in.
+             */
+            municipality?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Road
+             * @description The class of the road.
+             * @example regional road I
+             */
+            road: string;
+            /**
+             * Section
+             * @description For `closed`: `{kind: section, section}`.
+             * @example 1028
+             */
+            section?: string | null;
+        };
+        /** ScenarioRoads */
+        ScenarioRoads: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Items */
+            items: components["schemas"]["ScenarioRoad"][];
         };
         /** ScenarioRun */
         ScenarioRun: {
@@ -7922,7 +8041,8 @@ export interface components {
          * @description What a result may not be shown without.
          */
         ScenarioSummary: {
-            assumptions: components["schemas"]["ExposureSpec"];
+            /** Assumptions */
+            assumptions: components["schemas"]["ExposureSpec"] | components["schemas"]["RoadClosureSpec"];
             /**
              * Base Time
              * Format: date-time
@@ -15131,6 +15251,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ready"];
+                };
+            };
+        };
+    };
+    roads_api_v1_scenario_roads_get: {
+        parameters: {
+            query: {
+                /** @description Part of the name, or the number of a section. */
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioRoads"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };

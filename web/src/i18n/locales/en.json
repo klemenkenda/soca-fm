@@ -1744,6 +1744,8 @@
     "notStarted": "The run could not be started.",
     "waitShort": "Usually a few seconds. The result appears here by itself.",
     "waitLong": "The whole country takes about two minutes. The result appears here by itself; you may leave the page.",
+    "waitRoads": "This takes a few seconds, or up to two minutes when the road network has to be read first. The result appears here by itself; you may leave the page.",
+    "closed": "Closed roads",
     "failed": "The last run failed. {{reason}}",
     "result": "Result",
     "computed": "Computed {{time}}, for the state of {{base}}.",

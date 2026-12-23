@@ -1816,6 +1816,8 @@
     "notStarted": "Izračuna ni bilo mogoče začeti.",
     "waitShort": "Običajno traja nekaj sekund. Rezultat se tu prikaže sam.",
     "waitLong": "Za vso državo traja približno dve minuti. Rezultat se tu prikaže sam; stran lahko zapustite.",
+    "waitRoads": "Traja nekaj sekund ali do dve minuti, če je treba najprej prebrati cestno omrežje. Rezultat se tu prikaže sam; stran lahko zapustite.",
+    "closed": "Zaprte ceste",
     "failed": "Zadnji izračun ni uspel. {{reason}}",
     "result": "Rezultat",
     "computed": "Izračunano {{time}}, za stanje {{base}}.",

@@ -97,9 +97,10 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 | `GET /forecasts/models/{model}` | A forecasting model: for each group it forecasts, what it is given and how often it runs, its accuracy in the back-tests beside the other models and by quantity, its newest runs (D-100) |
 | `GET /map/traffic` | Traffic now: each direction of a road counter with its speed against the usual one, and the jams reported and still open (D-099). Both sources are restricted: empty for who may not see them |
 | `GET /scenario-types` | What-if computations: each type with the schema of its assumptions and its indicators (D-098). Everything about scenarios needs a login, and the right to see internal data. |
+| `GET /scenario-roads` | Roads, bridges and tunnels by a part of their name (`q`), to be closed in a scenario of the type `road_closure` (D-187). |
 | `GET /scenarios`, `POST /scenarios`, `GET /scenarios/{id}` | Saved assumptions, the newest first; saving one needs the scope `write:scenarios`. A saved scenario is not changed. |
 | `POST /scenarios/{id}/runs`, `GET /scenario-runs/{id}` | Ask for a run (409 while one is under way), then ask for it until `status` is `done` or `failed`. A done run has a `summary`: assumptions, method, totals and `limits`, which are shown wherever a number is. |
-| `GET /scenario-runs/{id}/results` | The rows, per municipality and per facility: `indicator`, `format=csv` or `geojson`, both with the assumptions and limits. |
+| `GET /scenario-runs/{id}/results` | The rows, per municipality or settlement and per facility: `indicator`, `format=csv` or `geojson`, both with the assumptions and limits. |
 | `GET /scenario-runs/compare` | The totals of two runs `a` and `b` of one type, and their differences. |
 | `GET /events/types` | The types of events, and what severity 0 to 4 means for each. |
 

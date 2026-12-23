@@ -3,7 +3,14 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { ApiError } from '../api/client';
-import { underWay, useRunScenario, useScenario, useScenarios, type Scenario } from '../api/scenarios';
+import {
+  isExposure,
+  underWay,
+  useRunScenario,
+  useScenario,
+  useScenarios,
+  type Scenario,
+} from '../api/scenarios';
 import account from '../components/account/account.module.css';
 import { Assumptions } from '../components/scenarios/Assumptions';
 import { ScenarioResult } from '../components/scenarios/ScenarioResult';
@@ -49,7 +56,12 @@ function Found({ scenario }: { scenario: Scenario }) {
   const asked = scenario.runs.find((r) => r.scenario_run_id === Number(params.get('run')) && r.status === 'done');
   const shown = asked ?? scenario.runs.find((r) => r.status === 'done');
   const newest = scenario.runs[0];
-  const zoneOfAll = scenario.spec.footprint.kind === 'zone' && !scenario.spec.area?.length;
+  const spec = scenario.spec;
+  const wait = !isExposure(spec)
+    ? 'scenario.waitRoads'
+    : spec.footprint.kind === 'zone' && !spec.area?.length
+      ? 'scenario.waitLong'
+      : 'scenario.waitShort';
 
   return (
     <>
@@ -70,7 +82,9 @@ function Found({ scenario }: { scenario: Scenario }) {
             >
               {t(scenario.runs.length ? 'scenario.runAgain' : 'scenario.run')}
             </button>
-            <Link to={`/scenarios/new?from=${scenario.scenario_id}`}>{t('scenario.copy')}</Link>
+            {isExposure(spec) && (
+              <Link to={`/scenarios/new?from=${scenario.scenario_id}`}>{t('scenario.copy')}</Link>
+            )}
           </div>
         )}
         {run.isError && (
@@ -93,7 +107,7 @@ function Found({ scenario }: { scenario: Scenario }) {
                 {formatAge(Math.max(0, (now - Date.parse(pending.started_at)) / 1000), lang)}
               </>
             )}
-            <small>{t(zoneOfAll ? 'scenario.waitLong' : 'scenario.waitShort')}</small>
+            <small>{t(wait)}</small>
           </p>
         </div>
       )}
