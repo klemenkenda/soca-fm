@@ -1,0 +1,40 @@
+"""A busy day of the past, for the situation board to show (D-165). Only reading."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+from fastapi import APIRouter, Request
+from starlette.responses import Response
+
+from soca_fm.store.queries import demo as queries
+
+from .. import cache, models
+from ..deps import Caller, Database, credits
+from ..errors import not_found
+from ..models.common import ERRORS, NOT_FOUND
+
+router = APIRouter(tags=["events"], responses=ERRORS)
+TTL = 24 * 3600  # the past does not change; a correction shows the next day
+
+
+@router.get("/demo/days", response_model=models.DemoDays, summary="Days of the past that the board can play")
+def demo_days(request: Request, db: Database, access: Caller) -> Response:
+    """Empty for whoever may not see the interventions of 112, of which such a day is made."""
+    return cache.respond(request, access, ttl=TTL, build=lambda: ({"items": queries.days(db.conn, access)}, []))
+
+
+@router.get("/demo/days/{day}", response_model=models.DemoDay, summary="A day of the past to play", responses=NOT_FOUND)
+def demo_day(request: Request, db: Database, access: Caller, day: dt.date) -> Response:
+    """The events that the board draws and the gauges above a high-water level by the mean of the day. Not live, and
+    nothing in it is an alert: no alert is written and nobody is told."""
+
+    def build() -> tuple[Any, list[int]]:
+        found = queries.day(db.conn, access, day)
+        if found is None:
+            raise not_found("day")
+        payload, sources = found
+        return {**payload, "attribution": credits(request, db, sources)}, sources
+
+    return cache.respond(request, access, ttl=TTL, build=build)

@@ -65,6 +65,7 @@ from .dashboards import (
     Slug,
 )
 from .data import DataQuery, DataSeries, DaysSeries, LatestItem, LatestPage, QueryData, SeriesData, SeriesDays
+from .demo import DemoDay, DemoDays
 from .events import (
     DensityCell,
     Event,
@@ -95,6 +96,7 @@ from .forecasts import (
 )
 from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
 from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
+from .radiation import RadiationNights, RadiationRain, RadiationRules, RadiationSnow, RadiationStations
 from .registry import (
     Catalogue,
     Citation,
@@ -176,6 +178,8 @@ __all__ = [
     "DataQuery",
     "DataSeries",
     "DaysSeries",
+    "DemoDay",
+    "DemoDays",
     "DensityCell",
     "Done",
     "Entity",
@@ -258,6 +262,11 @@ __all__ = [
     "Quantity",
     "QuantityPage",
     "QueryData",
+    "RadiationNights",
+    "RadiationRain",
+    "RadiationRules",
+    "RadiationSnow",
+    "RadiationStations",
     "Ready",
     "Scenario",
     "ScenarioComparison",

@@ -1,0 +1,84 @@
+{
+  "title_en": "Rain, snow and natural radiation",
+  "title_sl": "Dež, sneg in naravno sevanje",
+  "access_class": "restricted",
+  "spec": {
+    "category": "environment",
+    "about_en": "Why natural radiation rises when it rains and falls under snow, and a place to try it out.",
+    "about_sl": "Zakaj naravno sevanje ob dežju naraste in pod snegom upade, in kje to preizkusite.",
+    "draft": true,
+    "layout": [
+      {
+        "id": "rain",
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 12
+      },
+      {
+        "id": "whatif",
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 13
+      },
+      {
+        "id": "snow",
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 11
+      },
+      {
+        "id": "night",
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 11
+      },
+      {
+        "id": "front",
+        "x": 0,
+        "y": 47,
+        "w": 12,
+        "h": 11
+      },
+      {
+        "id": "height",
+        "x": 0,
+        "y": 58,
+        "w": 12,
+        "h": 7
+      }
+    ],
+    "widgets": {
+      "rain": {
+        "type": "radiation",
+        "view": "rain"
+      },
+      "whatif": {
+        "type": "radiation",
+        "view": "whatif"
+      },
+      "snow": {
+        "type": "radiation",
+        "view": "snow"
+      },
+      "night": {
+        "type": "radiation",
+        "view": "night"
+      },
+      "front": {
+        "type": "radiation",
+        "view": "front"
+      },
+      "height": {
+        "type": "radiation",
+        "view": "height"
+      }
+    },
+    "filters": {
+      "period": "7d"
+    }
+  }
+}

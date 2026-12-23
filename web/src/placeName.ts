@@ -1,5 +1,5 @@
 // Some things have no name, and the import has to call them something: the waters and dams of the state
-// water cadastre, the road sections of which only a number is known. These are descriptions, not names, so
+// water cadastre, the road sections of which only a number is known, the patches of land seen from space. These are descriptions, not names, so
 // they are said in the page's language. A name that somebody gave stays as it is, and so does the name of a
 // place in a description. The titles of alerts say the roads by the same rule: registry/road_names.py.
 import type { TFunction } from 'i18next';
@@ -22,7 +22,42 @@ const ROADS: Record<string, string> = {
   'Slip road of': 'slipOf',
 };
 
+const COVERS: Record<string, string> = {
+  'Alpine grassland': 'alpineGrassland',
+  Arable: 'arable',
+  'Bare open': 'bareOpen',
+  'Built up': 'builtUp',
+  'Dry open vegetated': 'dryOpen',
+  'Forest broadleaf': 'broadleaf',
+  'Forest conifer': 'conifer',
+  'Forest mixed': 'mixed',
+  Hops: 'hops',
+  'Marsh meadow': 'marshMeadow',
+  Meadow: 'meadow',
+  'Olive grove': 'olives',
+  'Orchard extensive': 'orchardExtensive',
+  'Orchard intensive': 'orchardIntensive',
+  'Other wetland': 'wetland',
+  Overgrown: 'overgrown',
+  'Peat bog': 'peatBog',
+  Reed: 'reed',
+  Sea: 'sea',
+  Vineyard: 'vineyard',
+  Water: 'water',
+};
+/** Patches of land whose names are not "what grows there, where". */
+const PATCHES: Record<string, string> = {
+  'Cerkniško jezero, lake floor': 'lakeFloor',
+  'Cerkniško jezero, north': 'lakeNorth',
+  'Intermittent lake near Pivka': 'lakePivka',
+  'Sea, Gulf of Koper': 'gulf',
+};
+
 export function placeName(name: string, t: TFunction): string {
+  if (Object.hasOwn(PATCHES, name)) return t(`entity.patch.${PATCHES[name]!}`);
+  const comma = name.indexOf(', ');
+  if (comma > 0 && Object.hasOwn(COVERS, name.slice(0, comma)))
+    return t('entity.cover.at', { cover: t(`entity.cover.${COVERS[name.slice(0, comma)]!}`), place: name.slice(comma + 2) });
   if (Object.hasOwn(GIVEN, name)) return t(`entity.given.${GIVEN[name]!}`);
   if (name.startsWith(DAM_OF)) return t('entity.given.damOf', { name: placeName(name.slice(DAM_OF.length), t) });
   const [, plain, kind, code, sign, place] = ROAD.exec(name) ?? [];

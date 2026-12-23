@@ -31,7 +31,8 @@ def _shapes(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 @router.get("/map/base", response_model=models.MapBase, summary="The country, its municipalities and larger rivers")
 def map_base(request: Request, db: Database, access: Caller) -> Response:
     """Outlines for a map of Slovenia drawn without tiles: the country, the 212 municipalities and
-    the watercourses longer than 40 km, simplified to a few thousand points (about 300 m)."""
+    the watercourses longer than 40 km with those they flow on through to the next of them,
+    simplified to a few thousand points (about 300 m)."""
 
     def build() -> tuple[Any, list[int]]:
         base = registry.map_base(db.conn, access)

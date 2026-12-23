@@ -760,6 +760,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Days of the past that the board can play
+         * @description Empty for whoever may not see the interventions of 112, of which such a day is made.
+         */
+        get: operations["demo_days_api_v1_demo_days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/demo/days/{day}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A day of the past to play
+         * @description The events that the board draws and the gauges above a high-water level by the mean of the day. Not live, and
+         *     nothing in it is an alert: no alert is written and nobody is told.
+         */
+        get: operations["demo_day_api_v1_demo_days__day__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/download": {
         parameters: {
             query?: never;
@@ -897,7 +938,7 @@ export interface paths {
         };
         /**
          * Events by type, time and place
-         * @description Events in the order of their start, the newest first. An event without a place (a 112
+         * @description Events in the order of their start, the newest first (see `phase` for what comes, the nearest first). An event without a place (a 112
          *     intervention known by municipality only, a grid outage) has no `lon` and `lat` and, as GeoJSON,
          *     no geometry. What a caller may not see is left out without a word.
          */
@@ -1281,7 +1322,8 @@ export interface paths {
         /**
          * The country, its municipalities and larger rivers
          * @description Outlines for a map of Slovenia drawn without tiles: the country, the 212 municipalities and
-         *     the watercourses longer than 40 km, simplified to a few thousand points (about 300 m).
+         *     the watercourses longer than 40 km with those they flow on through to the next of them,
+         *     simplified to a few thousand points (about 300 m).
          */
         get: operations["map_base_api_v1_map_base_get"];
         put?: never;
@@ -1542,6 +1584,106 @@ export interface paths {
          *     endpoints take as `quantity`. The list comes whole: `next` is always null.
          */
         get: operations["quantities_api_v1_quantities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiation/nights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dose rate and wind in chosen still nights
+         * @description Without wind the level is higher before dawn than in the afternoon, probably from radon that gathers near the ground.
+         */
+        get: operations["nights_api_v1_radiation_nights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiation/rain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dose rate and rain in chosen rains
+         * @description Rain washes the decay products of radon out of the air: the dose rate at the ground rises for some hours.
+         */
+        get: operations["rain_api_v1_radiation_rain_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiation/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the what-if on natural radiation calculates with
+         * @description Our own rules from the study of 2025 and 2026 (D-154), and the usual level of the places one can choose.
+         */
+        get: operations["rules_api_v1_radiation_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiation/snow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dose rate and snow in chosen winters
+         * @description Snow shields what comes from the ground. By the day, October to May, where dose rate and depth are both measured.
+         */
+        get: operations["snow_api_v1_radiation_snow_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/radiation/stations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every station during one rain front
+         * @description The place, the height and the usual level of each station, and its course while a front crossed the country.
+         */
+        get: operations["stations_api_v1_radiation_stations_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2688,7 +2830,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -2795,6 +2937,150 @@ export interface components {
              * @description One per day from `first` on; None where there is no value.
              */
             values: (number | null)[];
+        };
+        /** DemoDay */
+        DemoDay: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            events: components["schemas"]["DemoEvents"];
+            /** Expected */
+            expected: components["schemas"]["DemoExpected"][];
+            /**
+             * Gauges
+             * @description Worked out afterwards from daily means: the hour at which a level was passed is not known.
+             */
+            gauges: components["schemas"]["DemoGauge"][];
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /** Types */
+            types: string[];
+        };
+        /** DemoDays */
+        DemoDays: {
+            /**
+             * Items
+             * @description Empty for a caller who may not see interventions.
+             */
+            items: string[];
+        };
+        /**
+         * DemoEvents
+         * @description The events by column, in the order in which they began.
+         */
+        DemoEvents: {
+            /**
+             * Entity Id
+             * @description Of an intervention the municipality.
+             */
+            entity_id: (number | null)[];
+            /** Lat */
+            lat: (number | null)[];
+            /** Lon */
+            lon: (number | null)[];
+            /** Magnitude */
+            magnitude: (number | null)[];
+            /**
+             * Minute
+             * @description Minutes from the start of the day; negative: the day before.
+             */
+            minute: number[];
+            /**
+             * Type
+             * @description Place of the type in `types`.
+             */
+            type: number[];
+        };
+        /**
+         * DemoExpected
+         * @description What our model would have warned of: a replay made afterwards (D-104). Neither the model nor this system ran then.
+         */
+        DemoExpected: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Expected Day
+             * Format: date
+             * @description The first day whose mean was expected above the threshold.
+             */
+            expected_day: string;
+            /**
+             * Issued
+             * Format: date
+             */
+            issued: string;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /**
+             * Median
+             * @description The median forecast of the mean of that day.
+             */
+            median: number;
+            /**
+             * Minute
+             * @description Minutes from the start of the day at which the forecast could have been known.
+             */
+            minute: number;
+            /** Place */
+            place: string;
+            /** Probability */
+            probability: number;
+            /** Quantity */
+            quantity: string;
+            /** Threshold */
+            threshold: number;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** DemoGauge */
+        DemoGauge: {
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /**
+             * Level
+             * @description As the rules of the live alerts have it.
+             * @enum {string}
+             */
+            level: "warning" | "alarm";
+            /** Lon */
+            lon: number;
+            /**
+             * Passed
+             * @description The highest high-water level that the mean of the day lies above, 1 to 3.
+             */
+            passed: number;
+            /** Place */
+            place: string;
+            /** Quantity */
+            quantity: string;
+            /** Threshold */
+            threshold: number;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Value
+             * @description The mean of the day.
+             */
+            value: number;
         };
         /** DensityCell */
         DensityCell: {
@@ -5053,10 +5339,10 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             /** Municipalities */
-            municipalities: components["schemas"]["MapShape"][];
+            municipalities: components["schemas"]["MapMunicipality"][];
             /**
              * Rivers
-             * @description Watercourses longer than 40 km.
+             * @description Watercourses longer than 40 km, and those that take their water on.
              */
             rivers: components["schemas"]["MapShape"][];
         };
@@ -5151,6 +5437,25 @@ export interface components {
             n: number;
             /** Source */
             source: string;
+        };
+        /** MapMunicipality */
+        MapMunicipality: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Geometry
+             * @description GeoJSON geometry, simplified.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /**
+             * Residents
+             * @description Inhabitants, estimated from the 1 km grid of the Census 2021. null: not known.
+             */
+            residents?: number | null;
         };
         /** MapNetwork */
         MapNetwork: {
@@ -5500,6 +5805,28 @@ export interface components {
              */
             truncated: boolean;
         };
+        /** NetworkStation */
+        NetworkStation: {
+            /**
+             * Elevation M
+             * @description Of the ARSO station at the same place, where there is one.
+             */
+            elevation_m?: number | null;
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            usual: components["schemas"]["UsualLevel"];
+            /**
+             * Values
+             * @description Every half hour while a rain front crossed the country.
+             */
+            values: (number | null)[];
+        };
         /** NewToken */
         NewToken: {
             /**
@@ -5553,6 +5880,28 @@ export interface components {
              * @enum {string}
              */
             role: "viewer" | "analyst" | "operator" | "admin";
+        };
+        /** NightPlace */
+        NightPlace: {
+            /**
+             * Dose
+             * @description Every half hour.
+             */
+            dose: (number | null)[];
+            /** Entity Id */
+            entity_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * Wind
+             * @description m/s in each half hour, measured by ARSO at the same place.
+             */
+            wind: (number | null)[];
         };
         /** Node */
         Node: {
@@ -5905,6 +6254,34 @@ export interface components {
             /** N Placed */
             n_placed: number;
         };
+        /** PlayPlace */
+        PlayPlace: {
+            /**
+             * Afternoon
+             * @description The middle of the values from 12 to 15 UTC in the same weeks: what `still` is counted from.
+             */
+            afternoon: number;
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Factor
+             * @description As in `RainCase`.
+             */
+            factor: number;
+            /** Name */
+            name: string;
+            /**
+             * Still
+             * @description Percent above the afternoon in still nights, for each hour from 12 UTC on.
+             */
+            still?: number[] | null;
+            /**
+             * Still Range
+             * @description Where 8 of 10 such nights lie before dawn, in percent.
+             */
+            still_range?: number[] | null;
+            usual: components["schemas"]["UsualLevel"];
+        };
         /**
          * PolygonFootprint
          * @description A shape drawn by the user, at most 2000 km2.
@@ -6026,6 +6403,164 @@ export interface components {
              * Format: date-time
              */
             start: string;
+        };
+        /** RadiationNights */
+        RadiationNights: {
+            /**
+             * Allowed
+             * @description False: the caller may not see the network of stations; all else is empty.
+             */
+            allowed: boolean;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Places */
+            places: components["schemas"]["NightPlace"][];
+        };
+        /** RadiationRain */
+        RadiationRain: {
+            /**
+             * Allowed
+             * @description False: the caller may not see the network of stations; all else is empty.
+             */
+            allowed: boolean;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Cases */
+            cases: components["schemas"]["RainCase"][];
+        };
+        /** RadiationRules */
+        RadiationRules: {
+            /**
+             * Allowed
+             * @description False: the caller may not see the network of stations; all else is empty.
+             */
+            allowed: boolean;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Courses */
+            courses: components["schemas"]["RainCourse"][];
+            /** Places */
+            places: components["schemas"]["PlayPlace"][];
+            /**
+             * Rain Mm
+             * @description From and to how many mm the rule for rain holds.
+             */
+            rain_mm?: number[] | null;
+            /**
+             * Snow Cm
+             * @description From and to how many cm the rule for snow holds.
+             */
+            snow_cm?: number[] | null;
+        };
+        /** RadiationSnow */
+        RadiationSnow: {
+            /**
+             * Allowed
+             * @description False: the caller may not see the network of stations; all else is empty.
+             */
+            allowed: boolean;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Winters */
+            winters: components["schemas"]["SnowSeason"][];
+        };
+        /** RadiationStations */
+        RadiationStations: {
+            /**
+             * Allowed
+             * @description False: the caller may not see the network of stations; all else is empty.
+             */
+            allowed: boolean;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Start */
+            start?: string | null;
+            /** Stations */
+            stations: components["schemas"]["NetworkStation"][];
+        };
+        /**
+         * RadiationWidget
+         * @description Why natural radiation rises with rain and falls under snow: a scene, or one of the pictures that go with it.
+         */
+        RadiationWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "radiation";
+            /**
+             * View
+             * @default rain
+             * @enum {string}
+             */
+            view: "rain" | "whatif" | "snow" | "night" | "front" | "height";
+        };
+        /** RainCase */
+        RainCase: {
+            /**
+             * Dose
+             * @description Every 10 minutes; None where there is no reading.
+             */
+            dose: (number | null)[];
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Factor
+             * @description The rule: this times the square root of the mm is the typical highest rise.
+             */
+            factor: number;
+            /** Name */
+            name: string;
+            /**
+             * Rain
+             * @description mm in each half hour, measured by ARSO at the same place.
+             */
+            rain: (number | null)[];
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            usual: components["schemas"]["UsualLevel"];
+        };
+        /**
+         * RainCourse
+         * @description The course of a rain as shares of its rule, every half hour from its beginning.
+         */
+        RainCourse: {
+            /** High */
+            high: number[];
+            /** Low */
+            low: number[];
+            /** Mean */
+            mean: number[];
+            /**
+             * Up To H
+             * @description For rains that last as long as this, and longer than those of the course before.
+             */
+            up_to_h: number;
         };
         /**
          * RankingWidget
@@ -7006,6 +7541,38 @@ export interface components {
              */
             type: "Polygon";
         };
+        /** SnowSeason */
+        SnowSeason: {
+            /**
+             * Depth
+             * @description cm of snow in the morning, measured by ARSO at the same place.
+             */
+            depth: (number | null)[];
+            /**
+             * Dose
+             * @description The median of each day (UTC).
+             */
+            dose: (number | null)[];
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /** Name */
+            name: string;
+            /**
+             * Shows
+             * @description Whether the level falls under snow at this place.
+             */
+            shows: boolean;
+            /**
+             * Year
+             * @description The year in which the winter begins.
+             */
+            year: number;
+        };
         /**
          * SnowWidget
          * @description The snow at Kredarica: growing and melting at the hut since 1955, or one of the pictures that go with it.
@@ -7698,6 +8265,18 @@ export interface components {
         UserList: {
             /** Items */
             items: components["schemas"]["User"][];
+        };
+        /**
+         * UsualLevel
+         * @description Of late summer 2026, without snow: the middle, and where 8 of 10 readings lie.
+         */
+        UsualLevel: {
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Middle */
+            middle: number;
         };
         /**
          * WaterAhead
@@ -10435,6 +11014,111 @@ export interface operations {
             };
         };
     };
+    demo_days_api_v1_demo_days_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoDays"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    demo_day_api_v1_demo_days__day__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                day: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoDay"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     download_api_v1_download_get: {
         parameters: {
             query?: {
@@ -10881,6 +11565,8 @@ export interface operations {
                 min_severity?: number | null;
                 /** @description Road events only: still listed by the road operators (or no longer). */
                 open?: boolean | null;
+                /** @description `now`: what is going on, the latest to begin first. `coming`: what is announced, the nearest first. `over`: what has ended, the latest to begin first. An intervention, whose end nobody states, counts as going on for six hours. Left out: all of them, by their start, the newest first. */
+                phase?: ("now" | "coming" | "over") | null;
                 /** @description Items per page: up to 1000, as GeoJSON up to 5000. */
                 limit?: number;
                 /** @description `next` of the page before; leave out for the first. */
@@ -12652,6 +13338,241 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuantityPage"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    nights_api_v1_radiation_nights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiationNights"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rain_api_v1_radiation_rain_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiationRain"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rules_api_v1_radiation_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiationRules"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    snow_api_v1_radiation_snow_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiationSnow"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    stations_api_v1_radiation_stations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RadiationStations"];
                 };
             };
             /** @description An argument cannot be used. */

@@ -25,6 +25,16 @@ const EVENTS: Record<string, string> = {
   closure: 'var(--ev-closure)',
   quake: 'var(--ev-earthquake)',
   nuclear: 'var(--ev-nuclear)',
+  // the types behind the kinds of the board, where they are counted one by one
+  intervention_fire: 'var(--ev-fire)',
+  intervention_natural: 'var(--ev-nature)',
+  intervention_transport: 'var(--ev-road)',
+  reported_accident: 'var(--ev-accident)',
+  intervention_hazmat: 'var(--ev-hazmat)',
+  intervention_rescue: 'var(--ev-rescue)',
+  intervention_nuclear_other: 'var(--ev-nuclear)',
+  congestion: 'var(--ev-roadworks)',
+  weather_condition: 'var(--ev-nature)',
 };
 export const eventColour = (kind: string): string => EVENTS[kind] ?? 'var(--field-other)';
 
