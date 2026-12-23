@@ -1,0 +1,7 @@
+.start {
+  position: fixed; z-index: 2001; top: calc(var(--vh, 1vh) * 2.2); right: calc(var(--vw, 1vw) * 1.6); padding: 0.3em 0.9em; font: inherit; font-size: clamp(12px, 0.8vw, 18px);
+  color: var(--muted); background: var(--panel-solid); border: 1px solid var(--map-edge); border-radius: 999px; cursor: pointer;
+}
+.start:hover, .start:focus-visible { color: var(--fg); border-color: var(--fg); }
+/* a screen on a wall has no mouse and no fingers: nothing to press */
+@media (any-pointer: none) { .start { display: none; } }

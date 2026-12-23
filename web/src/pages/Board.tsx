@@ -5,7 +5,7 @@
 // no other site and owes no credit on the page itself. Radiation comes before everything: a line over the map and the
 // largest mark, for as long as it lasts; then ARSO's official warnings, in ARSO's colours, then our own, and
 // then those that the forecasts expect, with a broken outline. Another line comes up when something is wrong with the board itself.
-import { useMemo, type CSSProperties } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -13,6 +13,7 @@ import { useMapRoads, useMe, useReady, type Alert } from '../api/queries';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { glyphOf, shapeOf } from '../components/alerts/kinds';
 import css from '../components/board/board.module.css';
+import { DemoButton } from '../components/board/demo/DemoButton';
 import { Glyph } from '../components/board/Glyph';
 import { useLive, type LiveAlert } from '../components/board/live';
 import { isPastIntervention, place, together, within, type Mark } from '../components/board/marks';
@@ -28,9 +29,27 @@ import { placeName } from '../placeName';
 
 const units = (n: number) => `calc(var(--u) * ${n})`;
 
-/** The board on a screen: it watches the connection and the version. */
+const Demo = lazy(() => import('../components/board/demo/Demo'));
+
+/** The board on a screen: it watches the connection and the version. Somebody with a mouse may play a busy day of the
+ *  past on it (D-165); that is kept nowhere, so a reload shows the live board. */
 export function Board() {
-  return <BoardPicture problem={useWatch()} />;
+  const problem = useWatch();
+  const [demo, setDemo] = useState<string | null>(null);
+  const end = useCallback(() => setDemo(null), []);
+  const picture = <BoardPicture problem={problem} />;
+  if (demo)
+    return (
+      <Suspense fallback={picture}>
+        <Demo code={demo} problem={problem} onEnd={end} />
+      </Suspense>
+    );
+  return (
+    <>
+      {picture}
+      {!problem && <DemoButton onStart={setDemo} />}
+    </>
+  );
 }
 
 /** What the board shows; also the picture on its card among the dashboards. */

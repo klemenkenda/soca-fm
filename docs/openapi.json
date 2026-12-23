@@ -2132,6 +2132,291 @@
         "title": "DaysSeries",
         "type": "object"
       },
+      "DemoDay": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "examples": [
+              "flood-2023"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "interventions": {
+            "description": "Of 112, all day, as far as the caller may see them.",
+            "title": "Interventions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "day",
+          "interventions"
+        ],
+        "title": "DemoDay",
+        "type": "object"
+      },
+      "DemoDayDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "code": {
+            "examples": [
+              "flood-2023"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "interventions": {
+            "description": "Of 112, all day, as far as the caller may see them.",
+            "title": "Interventions",
+            "type": "integer"
+          },
+          "middle_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Interventions on the middle day of that year.",
+            "title": "Middle Day"
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/DemoPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "rain": {
+            "items": {
+              "$ref": "#/components/schemas/DemoRain"
+            },
+            "title": "Rain",
+            "type": "array"
+          },
+          "rivers": {
+            "description": "Worked out afterwards from daily means: the hour at which a level was passed is not known.",
+            "items": {
+              "$ref": "#/components/schemas/DemoRiver"
+            },
+            "title": "Rivers",
+            "type": "array"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "step_min": {
+            "description": "Minutes in a step of `places`.",
+            "title": "Step Min",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "day",
+          "interventions",
+          "start",
+          "end",
+          "step_min",
+          "places",
+          "rain",
+          "rivers"
+        ],
+        "title": "DemoDayDetail",
+        "type": "object"
+      },
+      "DemoDays": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "Empty for a caller who may not see interventions.",
+            "items": {
+              "$ref": "#/components/schemas/DemoDay"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DemoDays",
+        "type": "object"
+      },
+      "DemoPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "description": "`[step, interventions]`, steps with none left out.",
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "title": "Counts",
+            "type": "array"
+          },
+          "municipality_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: interventions without a municipality.",
+            "title": "Municipality Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "required": [
+          "counts"
+        ],
+        "title": "DemoPlace",
+        "type": "object"
+      },
+      "DemoRain": {
+        "additionalProperties": false,
+        "properties": {
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "mm": {
+            "description": "The 48 half hours of the day; null where nothing was measured.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mm",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "lon",
+          "lat",
+          "mm"
+        ],
+        "title": "DemoRain",
+        "type": "object"
+      },
+      "DemoRiver": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "level": {
+            "description": "The highest high-water level that the mean of the day lies above, 1 to 3.",
+            "title": "Level",
+            "type": "integer"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "threshold": {
+            "title": "Threshold",
+            "type": "number"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "description": "The mean of the day.",
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat",
+          "quantity",
+          "value",
+          "level",
+          "threshold"
+        ],
+        "title": "DemoRiver",
+        "type": "object"
+      },
       "DensityCell": {
         "additionalProperties": false,
         "properties": {
@@ -18714,6 +18999,131 @@
         "summary": "The values of several series in one call",
         "tags": [
           "data"
+        ]
+      }
+    },
+    "/api/v1/demo": {
+      "get": {
+        "description": "Empty for whoever may not see the interventions of 112, of which such a day is made.",
+        "operationId": "demo_days_api_v1_demo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoDays"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Days of the past that the board can play",
+        "tags": [
+          "events"
+        ]
+      }
+    },
+    "/api/v1/demo/{code}": {
+      "get": {
+        "description": "Interventions by municipality and ten minutes, rain by half hours, and the rivers above a high-water level by the\nmean of the day. Not live, and nothing in it is an alert: no alert is written and nobody is told.",
+        "operationId": "demo_day_api_v1_demo__code__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoDayDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "A day of the past to play",
+        "tags": [
+          "events"
         ]
       }
     },
