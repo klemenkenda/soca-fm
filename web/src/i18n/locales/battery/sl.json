@@ -97,7 +97,7 @@
   "monthRead": "{{month}}: {{v}}",
   "whole": "Zadnjih 365 dni: {{v}} za {{kwh}} kWh",
   "monthsNote": "Prodaja minus nakup, pred vsemi stroški. Mesec, ki ga je teh 365 dni zajelo na začetku in na koncu, je seštet.",
-  "ofBest": "S cenami, ki so znane dan prej, baterija doseže {{v}} % prihodka, ki bi ga imela, če bi vse cene leta poznala vnaprej. Tega ne more doseči nihče.",
+  "ofBest": "S cenami, ki so znane dan prej, po omrežnini in prispevkih ostane {{v}} % tega, kar bi ostalo, če bi baterija vse cene leta poznala vnaprej. Tega ne more doseči nihče.",
   "each": "Kaj ostane pri vsakem priključku",
   "eachNote": "V prvem letu, pri {{v}} % prihodka. Srednja napetost brez omrežnine plačuje polno od četrtega leta. Stroški priključitve so povsod enaki, v resnici pa niso.",
   "eachBack": "povrne se v {{v}}",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { caseOf, dearest, levels, rateOf, result, settings, type Battery, type Case, type Grid } from './data';
+import { caseOf, dearest, levels, rateOf, reached, result, settings, type Battery, type Case, type Grid } from './data';
 
 // the prototype's own case, reckoned with its inputs: two hours at low voltage, by published prices
 const of = (grid: Grid, more: Partial<Case> = {}): Case => ({
@@ -35,6 +35,13 @@ describe('the money of a battery', () => {
     const { years } = result(CASES, { hours: 2, grid: 'mv_free' }, s);
     expect(years.map((y) => y.networkEnergy > 0)).toEqual(years.map((_, i) => i >= 3));
     expect(caseOf(CASES, 2, 'mv_free', 4)!.grid).toBe('mv');
+  });
+  it('holds a plan against the best one by what is left, not by the income', () => {
+    // a low-voltage line by the rules of 2027: more income than the best plan, but also more to pay
+    const made = of('lv_line', { bought: 41.1927, sold: 94.6952, network_energy: 8.1594, network_power: 3.89, charged_kwh: 458.88 });
+    const best = of('lv_line', { bought: 37.556, sold: 90.7903, network_energy: 7.6966, network_power: 3.5962, charged_kwh: 436.41 });
+    expect(made.sold - made.bought).toBeGreaterThan(best.sold - best.bought);
+    expect(reached(made, best, 11)).toBeCloseTo(98.0, 1);
   });
   it('takes a quote in place of the sliders, each sum for the whole battery', () => {
     const q = settings(DEFAULTS, { own: { size: 1000 }, quote: { total: 150_000, connection: 0, maintenance: 3000, share: 10, warranty: 12 } });

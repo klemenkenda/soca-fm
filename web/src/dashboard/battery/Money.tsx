@@ -5,6 +5,7 @@ import { choose, CODES, dearest, FIELD, QUOTE, result, settings, SPEAKS_FOR, STA
 import { Field } from './Field';
 import { Known } from './Known';
 import { Cash, First } from './Results';
+import { tenths } from './tenths';
 
 export const Money = () => <Known>{(b) => <Calculator battery={b} />}</Known>;
 
@@ -19,7 +20,7 @@ function Calculator({ battery }: { battery: Battery }) {
   const future = battery.defaults.find((d) => d.code === 'future_income')!;
   const [low, mid, high] = [future.low, s.future_income, future.high].map((income) => result(battery.cases, choice, s, income)) as [Result, Result, Result];
   const eur = (v: number) => t('gridBattery.eur', { v: num(v) });
-  const back = (r: Result) => (r.payback === null ? t('gridBattery.never') : t('gridBattery.years', { v: num(r.payback, 1) }));
+  const back = (r: Result) => (r.payback === null ? t('gridBattery.never') : t('gridBattery.years', { v: tenths(r.payback, lang) }));
   // the first sentence is at the reader's own value, never the best end of the range
   const verdict = high.payback === null ? 'verdictNever' : mid.payback === null ? 'verdictNot' : 'verdict';
   const prices = [future.low, s.future_income, future.high].map((income) => dearest(battery.cases, choice, { ...s, future_income: income }));

@@ -2,8 +2,9 @@
 import { Plot, Table } from '../buoy/parts';
 import { useWords } from '../radiation/words';
 import css from './battery.module.css';
-import { caseOf, choose, result, settings, useChoice, type Battery } from './data';
+import { caseOf, choose, reached, result, settings, useChoice, type Battery } from './data';
 import { Known } from './Known';
+import { tenths } from './tenths';
 import { steps } from './Results';
 
 export const Months = () => <Known>{(b) => <Year battery={b} />}</Known>;
@@ -47,7 +48,7 @@ function Year({ battery }: { battery: Battery }) {
         }}
       </Plot>
       <p className={css.note}>{t('gridBattery.monthsNote')}</p>
-      {best && <p>{t('gridBattery.ofBest', { v: num((100 * (published.sold - published.bought)) / (best.sold - best.bought), 1) })}</p>}
+      {best && <p>{t('gridBattery.ofBest', { v: num(reached(published, best, battery.battery.fee), 1) })}</p>}
       <p className={css.note}>{t('gridBattery.work', { mwh: num((published.charged_kwh * size) / 1000), cycles: num(published.cycles) })}</p>
       <Connections battery={battery} />
       <Table head={[t('gridBattery.month'), t('gridBattery.trade')]} rows={values.map((v, i) => [names[i]!, eur(v)])} />
@@ -57,7 +58,7 @@ function Year({ battery }: { battery: Battery }) {
 
 /** After the price, the connection changes the result most: all of them for the same battery, each to be chosen. */
 function Connections({ battery }: { battery: Battery }) {
-  const { t, num } = useWords();
+  const { t, num, lang } = useWords();
   const choice = useChoice();
   const s = settings(battery.defaults, choice);
   const rows = [...new Set(battery.cases.map((c) => c.grid))].map((grid) => ({ grid, ...result(battery.cases, { hours: choice.hours, grid }, s) }));
@@ -71,7 +72,7 @@ function Connections({ battery }: { battery: Battery }) {
             <span>{t(`gridBattery.grids.${grid}`)}</span>
             <strong>{t('gridBattery.eur', { v: num(years[0]!.net) })}</strong>
             <i aria-hidden="true" data-loss={years[0]!.net < 0 || undefined} style={{ width: `${(100 * Math.abs(years[0]!.net)) / most}%` }} />
-            <small>{payback === null ? t('gridBattery.eachNever') : t('gridBattery.eachBack', { v: t('gridBattery.years', { v: num(payback, 1) }) })}</small>
+            <small>{payback === null ? t('gridBattery.eachNever') : t('gridBattery.eachBack', { v: t('gridBattery.years', { v: tenths(payback, lang) }) })}</small>
           </button>
         ))}
       </div>

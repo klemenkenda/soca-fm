@@ -127,6 +127,13 @@ export function result(cases: Case[], { hours, grid }: Pick<Choice, 'hours' | 'g
   return { investment, years, payback, profit: sum / years.length, rate: rateOf(investment, years.map((y) => y.net)) };
 }
 
+/** How near a plan comes to the best one, in %: by what is left after the network charge and the fees, since that is what
+ *  both plans aim at. The income alone may be higher in the worse plan. */
+export function reached(made: Case, best: Case, fee: number): number {
+  const left = (c: Case) => c.sold - c.bought - c.network_energy - c.network_power - (c.charged_kwh * fee) / 1000;
+  return (100 * left(made)) / left(best);
+}
+
 /** The rate at which the years are worth the investment, in %, by halving. */
 export function rateOf(investment: number, nets: number[]): number | null {
   const worth = (r: number) => nets.reduce((a, net, i) => a + net / (1 + r) ** (i + 1), -investment);

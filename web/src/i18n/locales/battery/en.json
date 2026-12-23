@@ -97,7 +97,7 @@
   "monthRead": "{{month}}: {{v}}",
   "whole": "The last 365 days: {{v}} for {{kwh}} kWh",
   "monthsNote": "Sold less bought, before all costs. The month that these 365 days touch at both ends is added up.",
-  "ofBest": "With prices known the day before, the battery reaches {{v}} % of the income it would have if it knew all prices of the year ahead. Nobody can reach that.",
+  "ofBest": "With prices known the day before, {{v}} % is left after the network charge and contributions of what would be left if the battery knew all prices of the year ahead. Nobody can reach that.",
   "each": "What is left with each connection",
   "eachNote": "In the first year, at {{v}} % of the income. Medium voltage without charge pays in full from the fourth year. The cost of connecting is the same for all here, which it is not in truth.",
   "eachBack": "back in {{v}}",
