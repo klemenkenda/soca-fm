@@ -2809,7 +2809,7 @@ for AT, BE, CH, CZ, DE-LU, DE-AT-LU, DK1, DK2, FR, HU, IT-North, NL, NO2, PL, SE
 
 - **AT, HU and IT-North, from 1 September 2025**, public like SI. That is all the page needs.
 - **HR never from this source, in no form**, not in a mean or a difference either: it is not in the list.
-- **Every answer is checked**: it carries its licence (`license_info`), and a price whose answer does not say CC BY 4.0 is not stored, Slovenia's too. Before the first load the words of that day are read on the live API; if they differ, nothing is loaded.
+- **Every answer is checked**: it carries its licence (`license_info`), and a price whose answer does not say CC BY 4.0 is not stored, Slovenia's too. So the words of the day decide, and nobody has to read them before the first load.
 - **The credit for prices names "Bundesnetzagentur | SMARD.de"** beside Energy-Charts.
 - **Each zone has a series and a place of its own**: AT and HU the country, IT-North the bidding zone `IT_NORD`, which is not all of Italy. ENTSO-E's series of the same zones stay apart and restricted; nothing sums or mixes the two.
 - **Once a day, at most two requests a minute per endpoint**, which is what the documentation allows. No answer, a 403 or a 429 that does not end stops the run, and the API is not asked again for 20 hours. We do not go around a refusal by another address.

@@ -10,7 +10,7 @@ Times are local (CET) unless marked UTC.
 - New daily job `energy_charts` for these, and for Slovenia's price, load, generation and flows. Nothing had fetched them since 21 December, so they ended on 20 December. The command is no longer in the download queue.
 - Every endpoint is asked at most twice a minute, as its documentation allows. The first load on 18 December was about three times as fast. After no answer or a refusal the API is left alone for 20 hours, however often the job starts.
 - A price is stored only if the answer itself says CC BY 4.0. The credit names Bundesnetzagentur | SMARD.de.
-- To deploy, only when the API answers and today's words on the licence have been read: pull (the supervisor starts the job by itself; the first run has about 55 requests and takes just under half an hour), then `jobs restart registry`, `jobs restart api`. No migration, no web build.
+- To deploy: `jobs pause energy_charts`, pull, and at about 18:00 `jobs resume energy_charts`: its first request is the one try of 23 December. If the API answers, the first run has about 55 requests and takes just under half an hour; then `jobs restart registry`, `jobs restart api`. No migration, no web build.
 
 ## 2026-12-23: A dashboard of what homes are sold for, D-161 (code)
 
