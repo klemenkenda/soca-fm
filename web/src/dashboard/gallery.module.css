@@ -13,6 +13,7 @@
 .picture { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--bg); border-bottom: 1px solid var(--line); }
 .picture img, .picture svg { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 :root[data-theme='dark'] .picture img { filter: brightness(0.86); }
+.example { position: absolute; right: 7px; bottom: 7px; padding: 1px 8px; font-size: 11.5px; font-weight: 600; color: #fff; background: rgb(8 20 33 / 0.82); border-radius: 999px; }
 .tile { fill: var(--panel-solid); stroke: var(--line); stroke-width: 3; }
 .head { fill: none; stroke: var(--muted); stroke-width: 12; stroke-linecap: round; opacity: 0.55; }
 .curve { fill: none; stroke: var(--field-water); stroke-width: 9; stroke-linecap: round; }

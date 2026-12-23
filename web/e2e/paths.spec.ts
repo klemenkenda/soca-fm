@@ -397,7 +397,7 @@ test('the dashboards are cards with a picture, and one request brings them all',
     about: null, draft: false, tiles: [{ type: 'timeseries', x: 0, y: 0, w: 8, h: 4 }, { type: 'text', x: 8, y: 0, w: 4, h: 4 }, { type: 'map', x: 0, y: 30, w: 12, h: 6 }], ...more,
   });
   const many = Array.from({ length: 30 }, (_, i) => card(`more-${i}`, `More ${i}`, 'safety'));
-  table['GET /api/v1/dashboards'] = { body: { items: [card('rivers', 'Rivers', 'environment', { about: 'Which rivers are high now.', draft: true }), card('mura', 'Mura', 'environment'), ...many], may_create: false } };
+  table['GET /api/v1/dashboards'] = { body: { items: [card('rivers', 'Rivers', 'environment', { about: 'Which rivers are high now.', draft: true }), card('mura', 'Mura', 'environment'), card('buoy-vida', 'Vida', 'environment'), ...many], may_create: false } };
   const api = await serveApi(page, table);
   await page.goto('/dashboards');
   const main = page.getByRole('main');
@@ -409,7 +409,9 @@ test('the dashboards are cards with a picture, and one request brings them all',
   // one that has a photograph shows it, any other is drawn from its widgets, as far as the picture reaches
   await expect.poll(() => of('Mura').locator('img').evaluate((e: HTMLImageElement) => e.naturalWidth)).toBe(640);
   await expect(of('Rivers').locator('svg g')).toHaveCount(2);
-  await expect(main.getByRole('link')).toHaveCount(34); // the board, the situation and the 32: none from the pictures
+  await expect(of('Vida').getByText('example', { exact: true })).toBeVisible(); // its values are invented
+  await expect(of('Mura').getByText('example', { exact: true })).toHaveCount(0);
+  await expect(main.getByRole('link')).toHaveCount(35); // the board, the situation and the 33: none from the pictures
   // however many there are and however far one scrolls, the page itself asks once
   await of('More 29').scrollIntoViewIfNeeded();
   await page.waitForLoadState('networkidle');

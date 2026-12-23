@@ -1968,6 +1968,7 @@
   "dashboard": {
     "title": "Dashboards",
     "lead": "Pages put together from maps, charts and lists, for a place, a river or a duty. The pictures are examples, not today's values.",
+    "example": "example",
     "warnings": "Warnings, open and expected",
     "none": "There are no other dashboards you may see. Some are shown only after you log in.",
     "new": "New dashboard",

@@ -2056,6 +2056,7 @@
   "dashboard": {
     "title": "Nadzorne plošče",
     "lead": "Strani, sestavljene iz zemljevidov, grafov in seznamov: za kraj, reko ali dežurstvo. Slike so primeri in ne kažejo današnjih vrednosti.",
+    "example": "primer",
     "warnings": "Opozorila, odprta in pričakovana",
     "none": "Drugih nadzornih plošč, ki bi jih lahko videli, ni. Nekatere so vidne šele po prijavi.",
     "new": "Nova plošča",

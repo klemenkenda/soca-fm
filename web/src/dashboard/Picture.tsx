@@ -1,10 +1,15 @@
 // The picture on the card of a dashboard. It asks the API for nothing: a visitor has 60 requests a minute, and pages
 // drawn small took more than half of them. The pages that are worth a look have a photograph of themselves in `cards`
 // (how they are made: scripts/cards.mjs); any other, and every one that somebody makes, is drawn from where its widgets stand.
+import { useTranslation } from 'react-i18next';
+
 import type { DashboardCard } from '../api/queries';
 import css from './gallery.module.css';
 
 const taken = import.meta.glob<string>('./cards/*.webp', { eager: true, query: '?url', import: 'default' });
+
+/** Photographed with invented values, as the real ones are not for everybody: the picture says so. */
+const INVENTED = new Set(['power-grid', 'buoy-vida']);
 
 type Tile = DashboardCard['tiles'][number];
 
@@ -49,11 +54,15 @@ function Drawn({ type, x, y, w, h }: Tile) {
 }
 
 export function Picture({ slug, tiles = [] }: { slug: string; tiles?: readonly Tile[] }) {
+  const { t } = useTranslation();
   const photograph = taken[`./cards/${slug}.webp`];
   return (
     <div className={css.picture} aria-hidden="true">
       {photograph ? (
-        <img src={photograph} alt="" width={640} height={400} loading="lazy" decoding="async" />
+        <>
+          <img src={photograph} alt="" width={640} height={400} loading="lazy" decoding="async" />
+          {INVENTED.has(slug) && <span className={css.example}>{t('dashboard.example')}</span>}
+        </>
       ) : (
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMin slice">
           {tiles
