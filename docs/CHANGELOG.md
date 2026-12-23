@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The registers of hospitals, stations and plants are read again by themselves, D-194 (code)
+
+- New jobs at 04:30: `register_health` (13th of each month), `register_stations` (15th), `register_plants` (17th, every three months). Each fetches its file, imports it when it is new, and computes the supply areas, single roads, hazards and exposure again. `python -m soca_fm.infra again health` does the same by hand.
+- A file is refused also when it lacks more than a tenth of one kind (at least six), as hospitals. Until now only the sum counted, and a health register without any hospital would have passed.
+- A job of several months with a fixed day keeps its period; before, one of three months would have run every two.
+- To deploy: pull; `uv pip install --python .venv\Scripts\python.exe "osmium==4.4.0"` (sentinel does not have it; needed by `register_plants` alone); restart the supervisor; `jobs restart api`; web build. No migration. Nothing starts at once: the first run is on 13 January 2027.
+
 ## 2026-12-23: Values below detection are told and drawn as such, D-199, the reader's part (code)
 
 - "Below detection (2 µg/L)", "fewer than 4", "more than 100" in words: in the box of a supply area, on the page of a series and of a place, on the map, in a dashboard's number, in the CSV and in `/mcp`. A chart draws such a value as an open triangle at its limit, not on the curve.

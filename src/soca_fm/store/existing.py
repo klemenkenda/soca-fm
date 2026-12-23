@@ -18,7 +18,8 @@ from __future__ import annotations
 import datetime as dt
 import logging
 import re
-from collections.abc import Collection
+from collections import Counter
+from collections.abc import Collection, Iterable
 from typing import Any
 
 import psycopg
@@ -40,6 +41,8 @@ ENDING = frozenset(
     }
 )
 LIVE = dt.timedelta(days=60)  # a place with a measured value younger than this exists, whatever the register says
+LOST = 0.1  # a file that lacks more than this share of the places held, of all or of one kind, is not believed
+FEW = 5  # but so many may always go
 _ALIAS = re.compile(r"[a-z_][a-z0-9_]*")
 
 
@@ -56,6 +59,20 @@ def day_of(file: str) -> dt.date:
     if not m:
         raise ValueError(f"no date in the name of the file: {file}")
     return dt.datetime.strptime(m[1], "%Y%m%d").date()
+
+
+def refuse_partial(file: str, places: Iterable[tuple[str, bool]]) -> None:
+    """Refuse a file that lacks too much, before anything is written. ``places``: (type, is it missing) of each
+    that exists now. By kind too: a tenth of the health register is more than all its hospitals."""
+    held: Counter[str] = Counter()
+    lost: Counter[str] = Counter()
+    for etype, missing in places:
+        held.update(("", etype))
+        lost.update(("", etype) if missing else ())
+    for etype in sorted(lost):  # "" is all of them together
+        if lost[etype] > max(FEW, LOST * held[etype]):
+            of = f"places held of the type {etype}" if etype else "places held"
+            raise ValueError(f"{file} lacks {lost[etype]} of the {held[etype]} {of}: not imported")
 
 
 _LIVE = """

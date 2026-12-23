@@ -294,3 +294,22 @@ def test_a_sync_of_the_registry_between_two_files_does_not_forget_the_first(db):
     assert sync("B") == (number, "B", "2027-01-17", None)
     assert X.settle(db, LOG, second, [], [number], twice=True)["ended"] == 1
     assert sync("C") == (number, "C", None, first)  # nor does a sync bring back what has ended
+
+
+def test_a_file_without_many_places_of_one_kind_is_refused():
+    """On 23 December 2026 the health register held 728 places: a tenth of all is more than all its hospitals."""
+    held = [("hospital", False)] * 31 + [("health_centre", False)] * 60 + [("care_home", False)] * 252 + [("pharmacy", False)] * 385
+
+    def without(kind, n):
+        k = [i for i, (t, _) in enumerate(held) if t == kind][:n]
+        return [(t, i in k) for i, (t, _) in enumerate(held)]
+
+    for kind, most in (("hospital", 5), ("health_centre", 6), ("care_home", 25), ("pharmacy", 38)):
+        X.refuse_partial("f.zip", without(kind, most))
+        with pytest.raises(ValueError, match=f"f.zip lacks {most + 1} of the .* {kind}.*: not imported"):
+            X.refuse_partial("f.zip", without(kind, most + 1))
+    # a little of each kind, but too much of all
+    some = [(t, i % 9 == 0) for i, (t, _) in enumerate([("pharmacy", 0)] * 36 + [("care_home", 0)] * 36 + [("hospital", 0)] * 36)]
+    with pytest.raises(ValueError, match="lacks 12 of the 108 places held"):
+        X.refuse_partial("f.zip", some)
+    X.refuse_partial("f.zip", [])

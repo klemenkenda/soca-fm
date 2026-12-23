@@ -35,7 +35,7 @@ Who may see these entities follows the source's access class (``registry.sources
 licence of the electronic publication is not stated.
 
 A place that a newer file no longer has is ended with the date of that file, not deleted, and comes back when it is
-listed again (``store.existing``, D-194). A file that lacks more than ``LOST`` of all is refused.
+listed again (``store.existing``, D-194). A file that lacks more than a tenth of all, or of one kind, is refused.
 
 Idempotent: a second run over the same files writes nothing.
 """
@@ -60,7 +60,7 @@ from psycopg.types.json import Jsonb
 from soca_fm.ingest.xmlsafe import fromstring
 from soca_fm.registry.sources import ACCESS
 from soca_fm.store import db
-from soca_fm.store.existing import day_of, existing, settle
+from soca_fm.store.existing import day_of, existing, refuse_partial, settle
 
 log = logging.getLogger(__name__)
 SOURCE = "zzzs_rizddz"
@@ -319,9 +319,8 @@ _XREF = f"""
 INSERT INTO entity_xref (entity_id, scheme, code) SELECT entity_id, '{SCHEME}', code FROM _place
 ON CONFLICT (scheme, code) DO NOTHING
 """
-LOST = 0.1
 _HELD = f"""
-SELECT x.entity_id, {existing("e")}, EXISTS (SELECT 1 FROM _place p WHERE p.code = x.code)
+SELECT x.entity_id, {existing("e")}, EXISTS (SELECT 1 FROM _place p WHERE p.code = x.code), e.type
   FROM entity_xref x JOIN entity e USING (entity_id) WHERE x.scheme = '{SCHEME}'
 """
 _NOTE = """
@@ -351,14 +350,12 @@ def load(conn: Conn, register: Path, addresses: Path, again: bool = False) -> di
     db.copy_rows(conn, "_place", ["code", "type", "name", "register", "e", "n", "quality", "municipality"], staged)
     conn.execute(_RESOLVE)
     known = conn.execute(_HELD).fetchall()
-    before, lost = sum(e for _, e, _ in known), {i for i, _, here in known if not here}
-    now_lost = sum(e and not here for _, e, here in known)
-    if now_lost > max(5, LOST * before):
-        raise ValueError(f"{register.name} lacks {now_lost} of the {before} places held: not imported")
+    refuse_partial(register.name, ((etype, not here) for _, exists, here, etype in known if exists))
+    lost = {i for i, _, here, _ in known if not here}
     created = conn.execute(_CREATE, [access]).rowcount
     updated = conn.execute(_UPDATE, [access, access]).rowcount  # an entity made just now is equal already
     conn.execute(_XREF)
-    changes = settle(conn, log, day_of(register.name), {i for i, _, here in known if here}, lost)
+    changes = settle(conn, log, day_of(register.name), {i for i, _, here, _ in known if here}, lost)
     kinds = dict(conn.execute("SELECT type, count(*) FROM _place GROUP BY 1").fetchall())
     no_parent = conn.execute("SELECT count(*) FROM _place WHERE parent_id IS NULL").fetchone()
     conn.execute(_NOTE, [REGISTER, pair, len(staged)])

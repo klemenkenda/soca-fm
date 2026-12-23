@@ -17,7 +17,7 @@ without a name is called after its settlement, and ``attrs.register.named`` is f
 Everything has ``attrs.origin`` ``osm:<id>``, so that it can be told apart, and is ``approximate``. An object that was
 drawn anew gets a new id: an old entity within ``SAME`` metres that lost its object takes it. What two files in a
 row no longer have is ended, not deleted (``store.existing``, D-194): much in OpenStreetMap is lost by mistake and put
-back. When a file lacks more than ``LOST`` of all it is suspect and refused.
+back. When a file lacks more than a tenth of all, or of one kind, it is suspect and refused.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ import psycopg
 
 from soca_fm.ingest.osm import LAYERS
 from soca_fm.store import db
-from soca_fm.store.existing import day_of, existing, settle
+from soca_fm.store.existing import day_of, existing, refuse_partial, settle
 
 from .shapefile import read_points, read_polygons
 
@@ -46,7 +46,6 @@ SCHEME = "osm"
 REGISTER = "osm:stations"
 TYPES = {"fire_station": "fire_station", "police": "police_station"}
 SAME = 100
-LOST = 0.1
 NOT = {
     "fire_station": re.compile(r"\bzvez[ae]\b|\bGZ\b|poligon|muzej|gara[zž]", re.I),
     "police_station": re.compile(r"mejni prehod|grani[cč]ni|redarstv|varovanj|laboratorij|rde[cč]a hi[sš]a", re.I),
@@ -155,7 +154,7 @@ INSERT INTO entity_xref (entity_id, scheme, code) SELECT entity_id, '{SCHEME}', 
 ON CONFLICT (scheme, code) DO NOTHING
 """
 _HELD = f"""
-SELECT x.entity_id, {existing("e")}, EXISTS (SELECT 1 FROM _st s WHERE s.entity_id = x.entity_id), x.code = ANY(%s)
+SELECT x.entity_id, {existing("e")}, EXISTS (SELECT 1 FROM _st s WHERE s.entity_id = x.entity_id), x.code = ANY(%s), e.type
   FROM entity_xref x JOIN entity e USING (entity_id) WHERE x.scheme = '{SCHEME}'
 """
 _NOTE = """
@@ -179,19 +178,16 @@ def load(conn: Conn, path: Path, again: bool = False) -> dict[str, Any]:
     conn.execute("DELETE FROM _st WHERE code = ANY(%s)", [sorted(gone)])
     conn.execute(_RESOLVE)
     known = conn.execute(_HELD, [sorted(gone)]).fetchall()
-    before = sum(e for _, e, _, _ in known)
-    now_lost = sum(e and not here for _, e, here, _ in known)
-    if now_lost > max(5, LOST * before):
-        raise ValueError(f"{path.name} lacks {now_lost} of the {before} places held: not imported")
+    refuse_partial(path.name, ((etype, not here) for _, exists, here, _, etype in known if exists))
     new = conn.execute("SELECT count(*) FROM _st WHERE entity_id IS NULL").fetchone()
     conn.execute(_WRITE)
     changes = settle(
         conn,
         log,
         day_of(path.name),
-        {i for i, _, here, _ in known if here},
-        {i for i, _, here, _ in known if not here},
-        doubles={i for i, _, here, double in known if double and not here},
+        {i for i, _, here, _, _ in known if here},
+        {i for i, _, here, _, _ in known if not here},
+        doubles={i for i, _, here, double, _ in known if double and not here},
         twice=True,
     )
     kinds: Counter[str] = Counter()
