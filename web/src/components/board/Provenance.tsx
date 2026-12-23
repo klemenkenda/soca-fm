@@ -50,8 +50,10 @@ function Origin({ title, how, maker, dates }: { title: string; how: string; make
 }
 
 /** Of one source of the registry: a warning's measurements, an event's report. */
-export function SourceProvenance({ source, title, how, dates = [], children }: {
+export function SourceProvenance({ source, also = [], title, how, dates = [], children }: {
   source: string | undefined;
+  /** more sources of the same data */
+  also?: string[];
   title: string;
   how: string;
   dates?: string[];
@@ -60,7 +62,7 @@ export function SourceProvenance({ source, title, how, dates = [], children }: {
 }) {
   const { t, i18n } = useTranslation();
   const sources = useSources(i18n.language);
-  const found = sources.data?.items.find((s) => s.name === source);
+  const makerOf = (name: string) => sources.data?.items.find((s) => s.name === name) ?? { publisher: plainCode(name) };
   return (
     <div className={css.provenance}>
       <h3>{t('provenance.title')}</h3>
@@ -70,7 +72,7 @@ export function SourceProvenance({ source, title, how, dates = [], children }: {
         <Failed onRetry={() => void sources.refetch()} />
       ) : (
         <ul>
-          {source && <Origin title={title} how={how} maker={found ?? { publisher: plainCode(source) }} dates={dates} />}
+          {source && [source, ...also].map((name) => <Origin key={name} title={title} how={how} maker={makerOf(name)} dates={dates} />)}
           {children}
         </ul>
       )}

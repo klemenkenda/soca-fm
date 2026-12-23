@@ -38,11 +38,11 @@ test('near ones are one mark: the most important shows, and only its like are co
   expect(got.map((g) => [g.x, g.state, g.n, g.list.length, g.near])).toEqual([[5, 'planned', 2, 3, true], [300, 'announced', 1, 1, false]]);
 });
 
-const answers = (granted: boolean, now: object[] = [], coming: object[] = []) => ({
+const answers = (granted: boolean, now: object[] = [], coming: object[] = [], more: string[] = []) => ({
   'GET /api/v1/auth/me': { body: person('viewer') },
   'GET /api/v1/ready': { body: { status: 'ok', database: true, loader_lag_s: 5, last_loaded: at(0) } },
   'GET /api/v1/events/types': { body: { items: [] } },
-  'GET /api/v1/sources': { body: { items: granted ? [{ name: 'power_cuts' }] : [{ name: 'lightning' }] } },
+  'GET /api/v1/sources': { body: { items: granted ? ['power_cuts', ...more].map((name) => ({ name, publisher: `Publisher of ${name}` })) : [{ name: 'lightning' }] } },
   'GET /api/v1/alerts': { body: none },
   'GET /api/v1/forecasts/warnings': { body: none },
   'GET /api/v1/events': { body: { ...none, features: [] } },
@@ -89,6 +89,32 @@ test('the board: a failure by name, a planned cut without one, the count, and wh
   expect(planned).not.toHaveAttribute('data-new');
   expect(screen.getByText('Power cuts: 3 now, 0 more today')).toBeInTheDocument();
   expect(screen.getByText('without Elektro Ljubljana and Elektro Celje')).toBeInTheDocument();
+});
+
+// invented: an area, no station, and a place known by its settlement or not at all
+const celje = (event_id: number, more: object = {}) =>
+  cut('planned', -1, 3, { event_id, source: 'celje_cuts', geom_quality: 'settlement', attrs: { distributor: 'Elektro Celje', unit: 'Vzorec', area: 'Vzorčna vas z okolico', reason: null }, ...more });
+
+test('an admin reads that Elektro Celje is for admins only, and its cuts stand in the list also without a place', async () => {
+  stubApi(answers(true, [cut('planned', -1, 2), celje(91), celje(92, { lon: null, lat: null, geom_quality: 'unknown', entity_id: null, attrs: { distributor: 'Elektro Celje', area: 'Drugi vzorec' } })], [], ['celje_cuts']));
+  const app = await renderApp('/situation');
+  await userEvent.click(await screen.findByRole('button', { name: /Drugi vzorec/ }));
+  expect(await screen.findByText('Publisher of celje_cuts', { exact: false })).toBeInTheDocument(); // not of the other distributors
+  expect(screen.queryByText('Publisher of power_cuts', { exact: false })).not.toBeInTheDocument();
+  expect(screen.getByText(/Elektro Celje are shown to admins only, and only the planned ones; permission is asked for/)).toBeInTheDocument();
+  app.unmount();
+  await renderApp('/board');
+  expect(await screen.findByText('Elektro Celje for admins only; without Elektro Ljubljana')).toBeInTheDocument();
+});
+
+test('everybody else reads the sentence of before, and no word that somebody sees more', async () => {
+  for (const path of ['/situation', '/board']) {
+    stubApi(answers(true, [cut('planned', -1, 2)]));
+    const app = await renderApp(path);
+    expect(await screen.findByText(/without Elektro Ljubljana and Elektro Celje|Elektro Ljubljana and Elektro Celje are missing/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/admins? only|permission is asked/i);
+    app.unmount();
+  }
 });
 
 test('the board: fog told for both directions is one calm mark, and only for who may see it', async () => {
