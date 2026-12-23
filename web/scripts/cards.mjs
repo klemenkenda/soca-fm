@@ -13,7 +13,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 /** What lies over a scene: cards, signs, labels. */
-const WORDS = ['cards', 'card', 'over', 'usual', 'sign', 'change', 'drawn', 'arrow', 'gate', 'moment'].map((c) => `[class*="_${c}_"]`).join(',');
+const WORDS = ['cards', 'card', 'over', 'usual', 'sign', 'change', 'drawn', 'arrow', 'gate', 'moment', 'spot'].map((c) => `[class*="_${c}_"]`).join(',');
 
 const [site, folder, ...slugs] = process.argv.slice(2);
 mkdirSync(folder, { recursive: true });

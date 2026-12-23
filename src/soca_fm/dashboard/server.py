@@ -169,6 +169,8 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ /api/v1: the API of the digital twin
     API_PREFIX = "/api/v1"
     API_BODY_MAX = 1 << 20  # bytes of a request body passed on; the API takes small JSON only
+    MCP_PATH = "/mcp"  # the API for assistants (D-185): POST only, a question is small
+    MCP_BODY_MAX = 256 * 1024
     HOP = frozenset(
         {
             "connection",
@@ -187,7 +189,21 @@ class Handler(BaseHTTPRequestHandler):
     def _is_api(self, path: str) -> bool:
         return path == self.API_PREFIX or path.startswith(self.API_PREFIX + "/")
 
-    def _forward(self):
+    def _mcp(self, path: str):
+        """``/mcp``: a POST is passed on, everything else is refused here. The token is in a header,
+        and no header is ever written to a log."""
+        if self._to_https(path):
+            return
+        if self.command == "POST":
+            return self._forward(self.MCP_BODY_MAX)
+        self.close_connection = True  # a body, if any, is not read
+        self.send_response(405)
+        self.send_header("Allow", "POST")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def _forward(self, body_max: int = API_BODY_MAX):
         """Pass the request to the API on this machine (plan 08) and its answer back, unchanged.
 
         Stands in for the edge (Caddy, plan 18) while this process holds ports 80 and 443. The API
@@ -208,7 +224,7 @@ class Handler(BaseHTTPRequestHandler):
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             length = -1
-        if not 0 <= length <= self.API_BODY_MAX:
+        if not 0 <= length <= body_max:
             self.close_connection = True
             return self._json({"error": "request body too large"}, 413)
         body = self.rfile.read(length) if length else None
@@ -248,6 +264,8 @@ class Handler(BaseHTTPRequestHandler):
     def _api_only(self):
         """POST, PUT, PATCH, DELETE: only the API has such endpoints."""
         path = self.path.split("?", 1)[0]
+        if path == self.MCP_PATH:
+            return self._mcp(path)
         if self._is_api(path):
             if not self._to_https(path):
                 self._forward()
@@ -261,6 +279,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         try:
+            if path == self.MCP_PATH:
+                return self._mcp(path)
             if self._to_https(path):
                 return
             if self._is_api(path):
@@ -295,6 +315,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not token.replace("-", "").replace("_", "").isalnum() or not f.is_file():
                     return self._send(404, b"not found", "text/plain")
                 self._send(200, f.read_bytes(), "text/plain")
+            elif path.startswith("/.well-known/"):  # a client that looks for a login there must not get a page
+                self._json({"error": "not found"}, 404)
             elif path.startswith("/api/"):  # no page of the application lives there: an old or wrong address
                 self._json({"error": "unknown endpoint"}, 404)
             else:

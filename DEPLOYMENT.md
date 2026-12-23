@@ -146,7 +146,7 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
   .venv\Scripts\python.exe -X utf8 -m soca_fm.dashboard.acme_cert --domain sentinel.ijs.si
   ```
 - HTTP only redirects to HTTPS, except for certificate challenges and requests from sentinel itself (the supervisor asks `http://127.0.0.1`). Browsers that have visited the site insist on HTTPS for a year, so the certificate must stay valid.
-- Besides the application the process answers `/api/v1` (passed on to the API, §3.12), `/tiles/` (the background map, kept in `data\dashboard\tiles`), and two small answers for the machines: `/api/jobs` (how old the supervisor's record is; atena's watchdog reads it) and `/api/alerts` (number of open problems and the worst level; the supervisor asks it of its own site). Any other address under `/api/` is 404. Since D-053 atena asks `/api/v1/ready` first (`supervisor_age_s`, given also with status 503) and `/api/jobs` only when the API does not say it.
+- Besides the application the process answers `/api/v1` and POST `/mcp` (passed on to the API, §3.11), `/tiles/` (the background map, kept in `data\dashboard\tiles`), and two small answers for the machines: `/api/jobs` (how old the supervisor's record is; atena's watchdog reads it) and `/api/alerts` (number of open problems and the worst level; the supervisor asks it of its own site). Any other address under `/api/` is 404. Since D-053 atena asks `/api/v1/ready` first (`supervisor_age_s`, given also with status 503) and `/api/jobs` only when the API does not say it.
 - Operators' data (jobs, logs, loader) is behind the login, on the application's page Operations. The token of the old site (`SOCA_FM_OPS_TOKEN`, `SOCA_FM_OPS_NETWORKS`) is read by nothing any more; the two lines may be removed from `configs\secrets.env`.
 
 ### 3.6 Install from scratch
@@ -307,6 +307,8 @@ Once per installation:
 | Let a person or an institution see a source that is not public | `python -m soca_fm.auth grant <source> (--user <login> \| --org "...") [--internal]` |
 | Take that back | `python -m soca_fm.auth revoke <source> (--user <login> \| --org "...")` |
 | A lost phone: let the person set the second factor up again | `python -m soca_fm.auth user set <login> --reset-second-factor` |
+| Tell people who are logged in what is new (D-190) | `python -m soca_fm.news add --sl-title "..." --sl "..." --en-title "..." --en "..." --link /dashboards/<name>`: shows the message and how many accounts see it; with `--yes` it is sent. Several at once: `add --file news.json`, all or none |
+| See or take back what was sent | `python -m soca_fm.news list`, `python -m soca_fm.news withdraw <number>` |
 | Every six months: accounts nobody used for 90 days | `python -m soca_fm.auth review [--days 90]` |
 | Once a week: what was unusual (refusals, tokens from new addresses, changes) | `python -m soca_fm.auth digest [--days 7]` |
 | Read the audit log | `python -m soca_fm.auth audit [--action login.] [-n 50]`; as an admin also `GET /api/v1/auth/audit`, with `format=csv` for a spreadsheet |
@@ -327,6 +329,7 @@ The HTTP interface `/api/v1` (plan 08, D-034; `docs/API.md` for callers). It is 
 | Install what it needs | `uv pip install --python .venv\Scripts\python.exe -e ".[api,db,lake]"` |
 | Serve on this machine only | `python -m soca_fm.api --port 8001` (one worker process on Windows, two elsewhere; `--workers N` for another number). `/api/v1/ready` says whether the database answers; its `schema_revision` is null on sentinel, where the API's role may not read it, and a 503 leaves its reason in the job's log. On sentinel the job `api` does this: `jobs restart api` after a change of `src/soca_fm/api/`, `auth/` or `store/queries/` |
 | Open or close it to the internet | set or empty `SOCA_FM_API_UPSTREAM` in `configs\secrets.env`, no restart is needed: the site reads the setting when the file changes |
+| See that `/mcp` for assistants is on (D-185) | `curl -i -X POST https://<site>/mcp` gives 401; 404 means that the package `mcp` cannot be loaded, and the job's log says why |
 | See that it is up, and how far behind the loader is | `curl http://127.0.0.1:8001/api/v1/health`, `.../api/v1/ready` |
 | Read the reference | `http://127.0.0.1:8001/api/v1/docs` |
 | Regenerate the committed OpenAPI document after a change | `python -m soca_fm.api openapi --write` |

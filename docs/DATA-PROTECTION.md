@@ -15,6 +15,7 @@ The system holds public and restricted unclassified data. It is not meant to hol
 | Road accidents (`police_accidents`) | Police open data | Records of single accidents carry age, sex and role of the people involved | Only daily counts are imported, no single records | `public` |
 | Property sales (`gurs_etn`) | Public register of GURS, without the parties (D-159) | A deal has an address and a price, which can point to a person | Only counts and medians from at least 5 sales, per municipality, are imported, and from 1 to 4 sales no number; the deals stay in the raw files and reach neither the database nor the repository | `public` |
 | Building permits (`pis_permits`) | Public register of acts in construction, without the applicants (D-184) | The point or the case number of an act leads to a plot and so to its owner | Kept of an act: its kind, its municipality and three dates; not its number, identifier, authority or point; acts of inspectors are not read; the file itself is not stored. Served: counts, for municipalities by year and none for 1 to 4, and medians from at least 5 | `restricted` |
+| Drinking water (`drinking_water`) | Open tables of the national monitoring (D-186) | Most samples are taken in homes, and the tables give address, name of the point, position and notes | Read in memory only and never stored, also not the number of the sample. Kept: supply area, its number of users, day, parameter, value. Areas with fewer than 50 users count for the country only. Originals are not stored | `restricted` |
 | Free text in any feed (road events, warnings) | Providers | A text written by an operator may name a person or a vehicle | Texts of official warnings and road events are shown as published. No other free text is stored | as the source |
 | Accounts of users | Entered by an admin; the login provider | Name, institution, optionally an e-mail address; a salted hash of the password where the person has one; the provider's id of the Google or GitHub account, and the name or address that account shows; the address the session came from | See §2 | never served; private tables |
 
@@ -44,6 +45,8 @@ Rules 1 and 3 are not yet enforced by code: there are no public statistics over 
 ## 4. Who may see what
 
 Data that is not public is opened per source, to a named person or to an institution, by an admin (`source_grant`; DEPLOYMENT.md §3.10). `internal` data needs a grant that says so. A newly invited person sees what the public sees. Tests in CI call every endpoint as a person without grants and as nobody, and fail if anything hidden is returned.
+
+A person may let an assistant (Claude and similar) read with an API token of theirs, at `/mcp` (D-185). It gets what the person may see, and what it gets reaches the provider of the assistant: with the scope `read:restricted` also restricted and internal data. The owner allowed this on 2026-12-23. Whether the terms of each provider of data do is not settled (§6).
 
 ## 5. Removing a data set
 

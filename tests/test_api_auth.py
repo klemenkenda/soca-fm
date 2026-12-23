@@ -4,6 +4,7 @@ Google and GitHub are played by ``Fake`` of test_auth; nothing here talks to the
 """
 
 import base64
+import re
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -276,6 +277,29 @@ def test_tokens_are_made_listed_used_and_revoked(world):
     assert script.get(f"{V1}/me", headers=bearer).status_code == 401
 
 
+def test_a_token_changes_nothing_whoever_made_it(world):
+    """The page of the tokens says so: "They can only read". Every writing route there is, with an admin's token."""
+    admin = admin_browser(world)
+    new = {"label": "t", "scopes": ["read", "read:restricted", "ops"]}
+    made = ok(admin.post(f"{V1}/tokens", json=new, headers=CSRF))
+    script, bearer = browser(world), {"Authorization": f"Bearer {made['token']}", **CSRF}
+    reads = {"/api/v1/data/query"}
+    # these look at no token: they log somebody in, or end the session of a cookie
+    no_caller = {f"{V1}/password/login", f"{V1}/invitation", f"{V1}/logout"}
+    tried = 0
+    for path, methods in script.app.openapi()["paths"].items():
+        for method in methods.keys() - {"get", "head", "options"}:
+            if path in reads | no_caller:
+                continue
+            address = path.replace("{provider}", "github").replace("{slug}", "rivers")
+            address = re.sub(r"{\w+}", str(made["token_id"]), address)
+            r = script.request(method, address, json={}, headers=bearer)
+            assert r.status_code == 403, f"{method} {path}: {r.status_code} {r.text}"
+            tried += 1
+    assert tried > 20
+    assert ok(script.get(f"{V1}/me", headers=bearer))["via"] == "token"  # it did not revoke itself
+
+
 def test_only_an_admin_at_the_site_changes_accounts_and_grants(world):
     admin = admin_browser(world)
     user_id, link = invite(admin)
@@ -459,6 +483,36 @@ def test_the_second_factor_is_optional_unless_the_setting_asks_for_it(world, mon
     # the setting holds at once, for open sessions too
     monkeypatch.setenv("SOCA_FM_REQUIRE_SECOND_FACTOR", "1")
     assert ok(other.get(f"{V1}/me"))["pending_role"] == "admin"
+
+
+def test_who_may_make_a_token_without_a_password(world, monkeypatch):
+    """An administrator with GitHub only: without a second factor at once, else after its code. The page is whole
+    either way: the account and the list of tokens answer also while the code is awaited."""
+    monkeypatch.setenv("SOCA_FM_REQUIRE_SECOND_FACTOR", "")
+    make_admin(world)
+    me = {"id": 99, "login": "klemenkenda"}
+    new = {"label": "t", "scopes": ["read", "read:restricted"]}
+    make = lambda c: c.post(f"{V1}/tokens", json=new, headers=CSRF)  # noqa: E731
+
+    def page_is_whole(client):
+        account = ok(client.get(f"{V1}/account"))
+        assert account["role"] == "admin" and account["providers"] == ["github"] and not account["has_password"]
+        return len(ok(client.get(f"{V1}/tokens"))["items"])
+
+    client = browser(world)
+    log_in(world, client, github=me)
+    assert page_is_whole(client) == 0
+    ok(make(client), models.TokenCreated)
+    # with a second factor that is set up, a new session owes its code first
+    key = ok(client.get(f"{V1}/second-factor"))["key"]
+    now = int(time.time() // totp.STEP)
+    ok(client.post(f"{V1}/second-factor", json={"code": totp.code(key, now)}, headers=CSRF))
+    other = browser(world)
+    log_in(world, other, github=me)
+    assert page_is_whole(other) == 1
+    assert make(other).status_code == 403
+    ok(other.post(f"{V1}/second-factor", json={"code": totp.code(key, now + 1)}, headers=CSRF))
+    ok(make(other), models.TokenCreated)
 
 
 def test_a_lost_phone_is_reset_and_tries_are_limited(world, monkeypatch, capsys):

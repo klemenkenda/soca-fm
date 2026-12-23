@@ -1190,6 +1190,387 @@
         "title": "BarWidget",
         "type": "object"
       },
+      "BasinDays": {
+        "additionalProperties": false,
+        "properties": {
+          "city": {
+            "description": "Temperature in Bežigrad, 299 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "City",
+            "type": "array"
+          },
+          "first": {
+            "description": "The day of the first values; the others follow day by day.",
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "hill": {
+            "description": "Temperature at Topol, 692 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Hill",
+            "type": "array"
+          },
+          "mountain": {
+            "description": "Temperature on Krvavec, 1742 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mountain",
+            "type": "array"
+          },
+          "pm10": {
+            "description": "PM10 in Bežigrad, µg/m³.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Pm10",
+            "type": "array"
+          },
+          "rain": {
+            "description": "Rain or melted snow in Bežigrad, mm.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Rain",
+            "type": "array"
+          },
+          "wind": {
+            "description": "Mean wind in Bežigrad, m/s.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Wind",
+            "type": "array"
+          },
+          "year": {
+            "description": "The winter begins in November of this year.",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "city",
+          "hill",
+          "mountain",
+          "wind",
+          "rain",
+          "pm10",
+          "year",
+          "first"
+        ],
+        "title": "BasinDays",
+        "type": "object"
+      },
+      "BasinUsual": {
+        "additionalProperties": false,
+        "description": "The daily mean of PM10 from November to February: the middle, and where 8 of 10 days lie.",
+        "properties": {
+          "first": {
+            "description": "The year in which the first winter of these begins.",
+            "title": "First",
+            "type": "integer"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "last": {
+            "description": "The year in which the last one ends.",
+            "title": "Last",
+            "type": "integer"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "middle": {
+            "title": "Middle",
+            "type": "number"
+          }
+        },
+        "required": [
+          "low",
+          "middle",
+          "high",
+          "first",
+          "last"
+        ],
+        "title": "BasinUsual",
+        "type": "object"
+      },
+      "BasinWidget": {
+        "additionalProperties": false,
+        "description": "The Ljubljana basin under a temperature inversion: a winter as a scene, or the days compared.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "basin",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "scene",
+            "enum": [
+              "scene",
+              "why",
+              "days"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "BasinWidget",
+        "type": "object"
+      },
+      "BasinWinter": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "city": {
+            "description": "Temperature in Bežigrad, 299 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "City",
+            "type": "array"
+          },
+          "first": {
+            "description": "The hour of the first values; the others follow hour by hour.",
+            "format": "date-time",
+            "title": "First",
+            "type": "string"
+          },
+          "forecast_of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The series that `/series/{series_id}/forecast` goes on with; None for a winter that is over.",
+            "title": "Forecast Of"
+          },
+          "hill": {
+            "description": "Temperature at Topol, 692 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Hill",
+            "type": "array"
+          },
+          "mountain": {
+            "description": "Temperature on Krvavec, 1742 m, °C.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Mountain",
+            "type": "array"
+          },
+          "pm10": {
+            "description": "PM10 in Bežigrad, µg/m³.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Pm10",
+            "type": "array"
+          },
+          "rain": {
+            "description": "Rain or melted snow in Bežigrad, mm.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Rain",
+            "type": "array"
+          },
+          "wind": {
+            "description": "Mean wind in Bežigrad, m/s.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Wind",
+            "type": "array"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "city",
+          "hill",
+          "mountain",
+          "wind",
+          "rain",
+          "pm10",
+          "year",
+          "first",
+          "forecast_of"
+        ],
+        "title": "BasinWinter",
+        "type": "object"
+      },
+      "BasinWinters": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BasinUsual"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "winters": {
+            "description": "November to February, by the day in Slovenia; the oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/BasinDays"
+            },
+            "title": "Winters",
+            "type": "array"
+          }
+        },
+        "required": [
+          "usual",
+          "winters"
+        ],
+        "title": "BasinWinters",
+        "type": "object"
+      },
       "BufferFootprint": {
         "additionalProperties": false,
         "description": "Everything within a distance of an entity, at most 2000 km2.",
@@ -1772,6 +2153,301 @@
         "title": "CatalogueVariable",
         "type": "object"
       },
+      "ChargeBefore": {
+        "additionalProperties": false,
+        "description": "The tariff of January to September 2024.",
+        "properties": {
+          "day": {
+            "title": "Day",
+            "type": "number"
+          },
+          "kw": {
+            "title": "Kw",
+            "type": "number"
+          },
+          "night": {
+            "title": "Night",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kw",
+          "day",
+          "night"
+        ],
+        "title": "ChargeBefore",
+        "type": "object"
+      },
+      "ChargeBilled": {
+        "additionalProperties": false,
+        "properties": {
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "rules": {
+            "enum": [
+              "before",
+              "2024",
+              "2027"
+            ],
+            "title": "Rules",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "rules",
+          "months"
+        ],
+        "title": "ChargeBilled",
+        "type": "object"
+      },
+      "ChargeDay": {
+        "additionalProperties": false,
+        "description": "The usual day of a kind in one year: the middle value of each hour, 0 to 23 by the clock in Slovenia.",
+        "properties": {
+          "grid": {
+            "description": "Load less sun and wind: what the grid has to bring in.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Grid",
+            "type": "array"
+          },
+          "kind": {
+            "description": "Winter is November to February; `off` are weekends and days free of work.",
+            "enum": [
+              "winter_work",
+              "winter_off",
+              "summer_work",
+              "summer_off"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "price": {
+            "description": "The day-ahead price.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Price",
+            "type": "array"
+          },
+          "use": {
+            "description": "Load. Not to be compared over 1 September 2025: since then more sun is counted.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Use",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "grid",
+          "use",
+          "price"
+        ],
+        "title": "ChargeDay",
+        "type": "object"
+      },
+      "ChargeHits": {
+        "additionalProperties": false,
+        "properties": {
+          "grid": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "By rules: of the highest hours of what the grid brings in, those in block 1.",
+            "title": "Grid",
+            "type": "object"
+          },
+          "use": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "The same of what people use.",
+            "title": "Use",
+            "type": "object"
+          }
+        },
+        "required": [
+          "grid",
+          "use"
+        ],
+        "title": "ChargeHits",
+        "type": "object"
+      },
+      "ChargeMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "off": {
+            "description": "Days off.",
+            "title": "Off",
+            "type": "integer"
+          },
+          "prices": {
+            "description": "Of blocks 1 to 5, as billed to a household.",
+            "items": {
+              "$ref": "#/components/schemas/ChargePrice"
+            },
+            "title": "Prices",
+            "type": "array"
+          },
+          "work": {
+            "description": "Working days.",
+            "title": "Work",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "work",
+          "off",
+          "prices"
+        ],
+        "title": "ChargeMonth",
+        "type": "object"
+      },
+      "ChargePrice": {
+        "additionalProperties": false,
+        "properties": {
+          "kw": {
+            "description": "EUR for a kW of agreed power in a month.",
+            "title": "Kw",
+            "type": "number"
+          },
+          "kwh": {
+            "title": "Kwh",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kw",
+          "kwh"
+        ],
+        "title": "ChargePrice",
+        "type": "object"
+      },
+      "ChargeRules": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "before",
+              "2024",
+              "2027"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "hours": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "description": "The block of each hour; under the rules `before`, 1 is the higher daily tariff and 2 the lower.",
+            "propertyNames": {
+              "enum": [
+                "winter_work",
+                "winter_off",
+                "summer_work",
+                "summer_off"
+              ]
+            },
+            "title": "Hours",
+            "type": "object"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          }
+        },
+        "required": [
+          "code",
+          "first",
+          "last",
+          "hours"
+        ],
+        "title": "ChargeRules",
+        "type": "object"
+      },
+      "ChargeYear": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "hits": {
+            "$ref": "#/components/schemas/ChargeHits"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "hits",
+          "days"
+        ],
+        "title": "ChargeYear",
+        "type": "object"
+      },
       "Citation": {
         "additionalProperties": false,
         "properties": {
@@ -2274,6 +2950,7 @@
                   "mapping": {
                     "alert_list": "#/components/schemas/AlertListWidget",
                     "bar": "#/components/schemas/BarWidget",
+                    "basin": "#/components/schemas/BasinWidget",
                     "buoy": "#/components/schemas/BuoyWidget",
                     "burja": "#/components/schemas/BurjaWidget",
                     "exposure_buildings": "#/components/schemas/ExposureBuildingsWidget",
@@ -2284,6 +2961,7 @@
                     "indicator": "#/components/schemas/IndicatorWidget",
                     "lake": "#/components/schemas/LakeWidget",
                     "map": "#/components/schemas/MapWidget",
+                    "network_charge": "#/components/schemas/NetworkChargeWidget",
                     "official_warnings": "#/components/schemas/OfficialWarningsWidget",
                     "power_grid": "#/components/schemas/PowerGridWidget",
                     "property_market": "#/components/schemas/PropertyMarketWidget",
@@ -2369,10 +3047,16 @@
                     "$ref": "#/components/schemas/BurjaWidget"
                   },
                   {
+                    "$ref": "#/components/schemas/BasinWidget"
+                  },
+                  {
                     "$ref": "#/components/schemas/PowerGridWidget"
                   },
                   {
                     "$ref": "#/components/schemas/SunPriceWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/NetworkChargeWidget"
                   },
                   {
                     "$ref": "#/components/schemas/SourceArrivalsWidget"
@@ -9876,6 +10560,122 @@
         "title": "Neighbourhood",
         "type": "object"
       },
+      "NetworkCharge": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "before": {
+            "$ref": "#/components/schemas/ChargeBefore"
+          },
+          "billed": {
+            "description": "Without VAT and levies.",
+            "items": {
+              "$ref": "#/components/schemas/ChargeBilled"
+            },
+            "title": "Billed",
+            "type": "array"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeRules"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "top": {
+            "description": "How many highest hours of a year are looked at.",
+            "title": "Top",
+            "type": "integer"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/ChargeYear"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "top",
+          "last_day",
+          "rules",
+          "before",
+          "billed",
+          "years"
+        ],
+        "title": "NetworkCharge",
+        "type": "object"
+      },
+      "NetworkChargeWidget": {
+        "additionalProperties": false,
+        "description": "The time blocks of the network charge: a clock of the day, the bill of a household, or what holds and what does not.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "network_charge",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "clock",
+            "enum": [
+              "clock",
+              "household",
+              "claims"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "NetworkChargeWidget",
+        "type": "object"
+      },
       "NetworkStation": {
         "additionalProperties": false,
         "properties": {
@@ -10048,6 +10848,92 @@
           "org"
         ],
         "title": "NewUser",
+        "type": "object"
+      },
+      "News": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "The newest 30, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/NewsItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "unread": {
+            "description": "How many the caller has not read; only of those they may see.",
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread",
+          "items"
+        ],
+        "title": "News",
+        "type": "object"
+      },
+      "NewsItem": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "description": "An address within the site.",
+            "examples": [
+              "/dashboards/rivers"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "news_id": {
+            "title": "News Id",
+            "type": "integer"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "text": {
+            "description": "One or two sentences; text only.",
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "news_id",
+          "title",
+          "text",
+          "link",
+          "sent_at",
+          "unread"
+        ],
+        "title": "NewsItem",
+        "type": "object"
+      },
+      "NewsSeen": {
+        "additionalProperties": false,
+        "properties": {
+          "news_id": {
+            "description": "Read up to this message. Never goes back, nor beyond the newest.",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "News Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "news_id"
+        ],
+        "title": "NewsSeen",
         "type": "object"
       },
       "NightPlace": {
@@ -20702,6 +21588,123 @@
         ]
       }
     },
+    "/api/v1/basin/winter": {
+      "get": {
+        "description": "Hourly means at three heights, wind, rain and dust from 1 November. An hour without a value is null, not filled.\n\nUp to 2025 the dust is known by the day only: its hours are null, and the days are in `/basin/winters`.\n`forecast_of` is the series whose forecast goes on where the dust ends.",
+        "operationId": "winter_api_v1_basin_winter_get",
+        "parameters": [
+          {
+            "description": "The year in which the winter begins.",
+            "in": "query",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "description": "The year in which the winter begins.",
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasinWinter"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "One of these winters by the hour",
+        "tags": [
+          "basin"
+        ]
+      }
+    },
+    "/api/v1/basin/winters": {
+      "get": {
+        "description": "Every day from November to February since 2023. An inversion is a day with `mountain` above `city`.",
+        "operationId": "winters_api_v1_basin_winters_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BasinWinters"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Temperature inversions and dust in Ljubljana",
+        "tags": [
+          "basin"
+        ]
+      }
+    },
     "/api/v1/burja/storm": {
       "get": {
         "description": "Wind, gusts, direction and temperature every ten minutes, with some hours before and after.",
@@ -24791,6 +25794,196 @@
         "summary": "Traffic now: counted speeds and reported jams",
         "tags": [
           "map"
+        ]
+      }
+    },
+    "/api/v1/network-charge": {
+      "get": {
+        "description": "The hours of the blocks in three versions, what a household is billed, and the usual day of each year.",
+        "operationId": "network_charge_api_v1_network_charge_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NetworkCharge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Time blocks and tariffs, against load and price",
+        "tags": [
+          "network-charge"
+        ]
+      }
+    },
+    "/api/v1/news": {
+      "get": {
+        "description": "The newest messages that the caller may see, and how many of all are unread.",
+        "operationId": "news_api_v1_news_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/News"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What is new on the site",
+        "tags": [
+          "news"
+        ]
+      }
+    },
+    "/api/v1/news/seen": {
+      "post": {
+        "description": "Counts this message and all before it as read, for the caller's own account. An older number changes nothing,\nand one beyond the newest that the caller sees counts as that one.",
+        "operationId": "seen_api_v1_news_seen_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsSeen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Read up to a message",
+        "tags": [
+          "news"
         ]
       }
     },

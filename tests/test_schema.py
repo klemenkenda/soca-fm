@@ -25,7 +25,7 @@ TABLES = {
     "rule", "alert", "notification", "subscription",
     "scenario", "scenario_run", "scenario_result", "job", "app_user", "api_token", "audit_log", "dashboard", "dashboard_version",
     "user_identity", "invitation", "user_session", "login_state", "source_grant",
-    "user_group", "user_group_member",
+    "user_group", "user_group_member", "news", "news_seen",
 }  # fmt: skip
 
 
@@ -46,7 +46,7 @@ def _hypertables(conn):
 def test_migrations_build_the_schema_from_nothing(db):
     assert _tables(db) == TABLES
     assert _hypertables(db) == {"obs", "forecast_value"}
-    assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0025"
+    assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0026"
     assert db.execute("SELECT array_agg(flag_id ORDER BY flag_id) FROM flag WHERE masks").fetchone()[0] == [4]
     have = {r[0] for r in db.execute("SELECT extname FROM pg_extension").fetchall()}
     assert {"timescaledb", "postgis", "pg_trgm", "btree_gist"} <= have
@@ -202,14 +202,23 @@ def test_rights_of_the_application_and_the_read_only_role(db):
     if roles != {grants.APP_ROLE, grants.RO_ROLE}:
         pytest.skip("the roles of an installation do not exist here (python -m soca_fm.store.admin bootstrap)")
     rows = db.execute(
-        """SELECT c.relname, has_table_privilege(%s, c.oid, 'SELECT, INSERT, UPDATE, DELETE'),
+        # several rights in one call are true when ANY of them is held, so what must all be held is asked one by one
+        """SELECT c.relname, (SELECT bool_and(has_table_privilege(%s, c.oid, r))
+                              FROM unnest(ARRAY['SELECT', 'INSERT', 'UPDATE', 'DELETE']) r),
                   has_table_privilege(%s, c.oid, 'SELECT'), has_table_privilege(%s, c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE')
            FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
            WHERE n.nspname = current_schema() AND c.relkind = 'r' AND c.relname <> 'alembic_version'""",
         [grants.APP_ROLE, grants.RO_ROLE, grants.RO_ROLE],
     ).fetchall()
     assert {r[0] for r in rows} == TABLES
-    assert all(app for _, app, _, _ in rows), "the application reads and writes every table"
+    reads_only = {name for name, app, _, _ in rows if not app}
+    assert reads_only == set(grants.OWNERS), "the application reads and writes every other table"
+    for name in reads_only:
+        may = [
+            db.execute("SELECT has_table_privilege(%s, %s, %s)", [grants.APP_ROLE, name, right]).fetchone()[0]
+            for right in ("SELECT", "INSERT, UPDATE, DELETE, TRUNCATE")
+        ]
+        assert may == [True, False]
     assert {name for name, _, ro, _ in rows if not ro} == set(grants.PRIVATE)
     assert not any(ro_writes for _, _, _, ro_writes in rows)
     temp = [

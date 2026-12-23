@@ -1010,7 +1010,7 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 
 - **Hazard alerts are for everybody who may see the series they are about**, as the old site's banner of alerts was. An alert on a restricted series is as restricted as its values; a caller who may not see an alert is told it does not exist (404).
 - **System and data alerts are for callers with the scope `ops`** (operators): a silent feed or a sensor out of range is a matter of operation, and their titles name sources and stations of every class.
-- **Acknowledging** (`POST /alerts/{id}/ack`) needs the scope `ops`, and from a browser session the header of our own page; it is written to the audit log. It stops the reminders and leaves the alert open.
+- **Acknowledging** (`POST /alerts/{id}/ack`) needs an operator who is logged in (since 2026-12-23 no token does) and the header of our own page; it is written to the audit log. It stops the reminders and leaves the alert open.
 - **Answers for operators are not cached**; the others are, for ten seconds (an anonymous answer and an operator's never share an entry).
 - **CAP is public, with `status` Test** and a note that the operation is a test, until `SOCA_FM_RULES_OUTBOUND` is set; then `Actual`. Only hazard alerts of level warning and above have a CAP message. The area is a circle of 5 km round the station until municipalities are tied to stations (`located_in`, plan 12). The tests validate every message against the OASIS schema (CAP-v1.2.xsd, kept in `tests/fixtures/cap`).
 - **`/series/{id}/rules` lists every threshold that holds for a series**, with `alerts` false for a line that opens no alert there: a limit of level info, or an official limit on a series that is not official. A citizen's sensor is drawn against the same lines and alarms nobody.
@@ -2979,4 +2979,100 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 **Checked on the file of 20 December 2026.** Of 161,366 permits 22 lie in no municipality (they count for the country) and about 180 within some 10 m of a border. 2025: 5,025 permits in the country, 5,024 in municipalities. Left out for impossible dates: 53 days of finality, 95 of starts.
 
+**The user confirmed on 23 December 2026 that the numbers stay limited to people with access.** Any page made from them is for those people only.
+
 **To be looked at again in March 2027.** How late acts are entered is not known: one file cannot tell it. The country's counts of each week are kept as made (`files/counts_<date>.csv`), and will say whether two months are right.
+
+## D-185: Assistants ask the API at `/mcp`, with the API's tokens (2026-12-23)
+
+**Context.** The user wants Claude and similar programs to find their way in the registry, the values and the events: "capabilities to get data from the registry and then obtain time series data too, events, everything that we offer, basically", protected with something they already have.
+
+**Decision.** `/mcp` speaks the Model Context Protocol (streamable HTTP, no sessions, POST only, JSON answers), in the process of the API (`src/soca_fm/api/assistant/`).
+
+- **No second way to the data.** A tool asks our own `/api/v1` inside the process, through the whole application, with the caller's token and address. `Access`, queries, hidden fields, allowance, audit and log are those of any request. A list names the routes that may be asked; all of them read, and only ids and plain names go into a path.
+- **Login: the API tokens (D-033), nothing new.** Without a token that is good at that moment everything is 401, also the list of tools, before anything of the body is read. A session cookie does not count. A foreign `Origin` is 403. All answers are `no-store`. A call of a tool costs as many requests of the 600 a minute as it asks routes, and one for the door. **Of all assistants together at most 3 questions run at once** in a process, which has 10 connections to the database: the pages keep the others.
+- **All that the owner of the token may see** goes through, restricted and internal data too, within the scopes of the token. The user on 23 December: "data can go through these endpoints as provided by user account". **What a tool answers therefore reaches the provider of the assistant.** Every value carries its class, and the server tells the assistant what the classes mean.
+- **Nine tools, not one per address:** overview, search, sources, place, find_series, values, latest, events, alerts. To come: counts of events, forecasts, dashboards, the state of the system. An answer holds at most 40,000 bytes and about 1,000 values; one that is cut says so and gives the arguments for the rest.
+- **Left out:** what writes, accounts and the audit log, drawings and tiles, files in bulk, scenarios (a next step), and the studies behind single dashboards ("no dashboard studies are needed").
+- **Package `mcp`, pinned to 2.3.0** (MIT, 2 October 2026): the newest that is more than two weeks old. Its project has published 12 advisories, some on this very part; all are fixed by 2.2.0. Only its low-level server is used, not its login. When it cannot be loaded, the API starts without `/mcp` and says so in its log.
+- **The web site before the API** passes on only POST, up to 256 KB, and answers 405 to the rest. Under `/.well-known/` it now answers 404 for what it does not know, in place of the application's page: a client that looks for a login there would read that page as an answer. Certificate challenges are served as before.
+
+**Consequences.** Flags of providers (provisional, estimated) are not given, as the API does not give them. A token used from changing addresses, as by an assistant on the web, writes a `token.new_ip` row into the audit log at each change; to be judged when it is seen. OAuth, which some clients want, is not built: Anthropic's documentation lets a fixed request header be entered instead, not tried yet.
+
+## D-186: Drinking water is kept by supply area, without the place of the tap (2026-12-23)
+
+**Context.** The user asked for water quality, also of drinking water. The national monitoring (mpv.si) publishes a table a year since 2013, a row per sample, about 45,000 samples in all. Most are taken in homes, and the tables give their address and position.
+
+**Decision.** Connector `drinking_water`:
+
+- **Never stored:** address, name of the point, position, notes, number of the sample, and the tables themselves. Kept are the supply area, its number of users, the day, all parameters and their values.
+- **Areas with fewer than 50 users** are not kept as areas; their samples count for the country. The programme itself is for areas of 50 and more.
+- **Ten parameters have series**, a value per day of sampling, where an area has at least 5 such days: E. coli, enterococci, turbidity, nitrate, lead, arsenic, iron, manganese, trihalomethanes and the sum of pesticides. Hardness is not in the tables. The other parameters are on disk and can be added without a new request.
+- **Below detection** is the limit of detection with the flag `below_detection`, never 0. Of several samples of a day the highest measured value is kept.
+- **Bacteria are counted, and "<4" does not mean none.** E. coli and enterococci have "<4", "<10" or "<100" 67 times, and all 49 of them that have a verdict in the tables (since 2019) are non-compliant. They are kept as that number with the flag `fewer_than` and count as above the limit. Only "<1" would be 0; it does not occur.
+- **Where most values are below detection the curve shows the laboratory, not the water:** its steps are often changes of the method. That is so in 269 of 309 areas for arsenic, 338 of 438 for lead, 306 of 309 for iron, 267 of 309 for manganese, 111 of 297 for trihalomethanes and 21 of 54 for pesticides. A page must draw these differently, not as a line of measured values.
+- **Units** are written in the code. The row of units in the tables is shifted by a column in several years.
+- **For the country by year:** the number of samples, and the share above the limit in force on the day of the sample. The limits are those that the monitoring's yearly reports and tables quote from annex I of the rules (Uradni list RS 19/04, then 61/23): E. coli and enterococci 0, nitrate 50 mg/l, lead 25 and since 1 November 2013 10 µg/l, arsenic 10, iron 200, manganese 50, trihalomethanes 100 and pesticides together 0.5 µg/l. Turbidity has none in numbers. The Official Gazette itself could not be opened (its certificate had expired).
+- **2013 and 2014** have only names of areas: joined to the number where one area has that name.
+- **A page that shows these data must say that a sample is of the past and does not tell whether the water is safe today;** for that people ask their supplier.
+- **Restricted:** no terms are published on mpv.si, and NLZOH, which runs it, allows only non-commercial use of its own site.
+- **One look a month** at the page; a table is fetched only when its name or size there is new.
+
+**Checked.** The yearly reports name 3 samples above the limit for lead and 1 for iron in 2023, and highest values of 51 (2022), 21 (2023) and 16 µg/l (2025) for lead: the same as ours. For 2025 the report has one sample above the limit for lead, we have two, both of one day.
+
+## D-189: The Ljubljana basin under an inversion: what counts as one, and what is only drawn (2026-12-23)
+
+**Context.** The owner wants a dashboard on why dust gathers over Ljubljana in winter. ARSO measures the temperature in Bežigrad (299 m), at Topol (692 m) and on Krvavec (1742 m), and PM10 in Bežigrad.
+
+**Decision.**
+
+- **A day has an inversion when its mean temperature on Krvavec is above that in Bežigrad.** The rule is ours and the page says so. It is strict: the stations are 1,440 m apart, so weak inversions and those of a night alone do not count.
+- **Days are those of Slovenia, from November to February**, and need 18 hours with values. The usual range of the dust is that of the daily means in these months, 8 of 10 days.
+- **Like is compared with like**: dry days with hardly any wind (below 1.2 m/s, less than 1 mm) with an inversion and without. Every mean stands with its number of days, and all are counted from the data at each request; no number is written into the text.
+- **The inversion is not called the cause of the dust.** It keeps in what heating and traffic give. The effect of the cold itself is not separated, and the page says that too.
+- **The archive first, the live observations of the same station after it.** Hours without a value stay empty. Dust is known by the day up to 2025 and by the hour from 2026.
+- **Live rain comes from the running total** (`tp_12h_acc`), not from `rr_val`: that is the rain of 10 minutes read every
+  30. On 22 December 2026 from 06 to 18 UTC the total was 2.64 mm and the readings of `rr_val` added up to 0.80.
+- **The height of the haze is drawn, not measured.** It follows the three thermometers; its density follows the dust and is stronger than the eye would see. No fog is shown.
+- **Only the dust is forecast.** Whether the inversion can be forecast has not been studied, so no lid is drawn in the days to come, and there is no "what if there were wind".
+- **The shape of the land is computed** from the Copernicus DEM (GLO-30), as with the burja (D-150). Woods, houses and fields are painted by slope, height and distance from the centre and are no map.
+
+## D-191: The time blocks of the network charge are judged by what the grid brings in, claim by claim (2026-12-23)
+
+**Context.** The owner asked whether the five time blocks of the network charge, in force since 1 October 2024, make economic sense or only earn money. The page "network-charge" gives an answer per claim, not one verdict. The study was made before the page.
+
+**What is measured.** The network charge pays for lines, so an hour is loaded when the grid has to bring in much: load less sun and wind (`ec:si:public_power:load`, `solar`, `wind_onshore`). Load alone tells another story, as at noon in summer people use much and the sun covers a large part. The reader can switch between the two. Load alone may not be compared over 1 September 2025 (D-156); less sun and wind it may.
+
+**Everything is public.** Load and price are from Energy-Charts, CC BY 4.0. Series that are not public were used only to check that the open ones give the same answers; none of their values is on the page or here. Tariffs and hours are facts from published price lists of SODO and acts of the regulator, credited with links; no text is copied, as neither site states an open licence.
+
+**Results** (hours by the clock in Slovenia; days off by our calendar of days free of work, as the act's own list could not be read).
+
+| Claim | Says | Why |
+|---|---|---|
+| Dear in winter when the grid is most loaded | holds | 91 to 97 of the 100 highest hours of each year 2019-2026 are in block 1, a tenth of all hours |
+| The same in summer, until the end of 2026 | does not hold | working days, 10-14 h against 0-5 h, middle values: 137 % in 2019, 118 in 2023, 85 in 2026, yet these hours are in the dearest summer block |
+| The hours from 2027 are better | in part | rank correlation of block and load in 2025: 0.66 against 0.48; but only 75 to 91 of the 100 highest hours |
+| Dear when energy is dear | in part | block 1 is 41 to 56 % above the mean price of the year in 2023-2026; not the aim of a network charge |
+| People moved their use because of it | cannot be told | see below |
+| Some pay less, others more | holds | the calculator, and the regulator's typical customers |
+| The blocks brought in more money | does not hold for 2025 | 329.7 million EUR billed, 391.8 planned; in 2024 401.1 and 391.0 |
+| The sum itself is justified | cannot be told | it includes a regulated return; not checked here |
+
+**Did people move?** For each winter working day (without 24 December to 5 January) the logarithm of load at 17-20 h over load at 20-22 h, corrected for temperature and sunshine in Ljubljana, season and weekday, with a level for each winter. The first winter of the blocks is 3.0 % below the one before; from one earlier winter to the next it changed by 0.7 % (standard deviation). But load moved also between hours of the same block, and the daily peak in block 1, corrected in the same way, did not fall (+1.6 %, usual change 4.0 %). Heat pumps, cars and batteries may explain it, and block 1 was at a reduced price most of the time. The regulator's 47 MW is the difference of two winters and by its own words no proof. A comparison with neighbouring countries follows when their load is in the store.
+
+**The calculator** uses what is billed, not what a list shows: in January and February 2025 households paid the price of block 2 for the power in block 1, by law; block 1 is phased in at 50 % (November 2025 to February 2026), 70 % (November 2026 to February 2027) and 90 % (November and December 2027). Power is paid for the blocks that occur in the month. For the usual house it gives 194 EUR in 2027 against 193 published. The homes, their power and the course of a day are invented and listed on the page. Exceeding the agreed power is left out: the factor was not found. Household prices of power before 2019 jump in the source and are not used.
+
+**What cannot be said.** The load of single transformers and local lines is not in our data. It may be the better reason for blocks, and at noon the sun can load such a line in the other direction.
+
+## D-190: News are for people who are logged in, and are sent only on the machine itself (2026-12-23)
+
+**Context.** The owner wants to be told on the site what is new, with a link, at the icon of the person.
+
+**Decision.**
+
+- **A table of its own.** `news` holds a title and one or two sentences in both languages, a link within the site and when it was sent; `news_seen` up to which message each account has read. This is not `notification`, which records mails and calls about alerts (`rules/notify.py`): news are never a warning, and nothing is mailed.
+- **Sent with a command** (`python -m soca_fm.news`), as the owner of the tables. The application may read `news` and no more, so a fault in it cannot put words before everybody. There is no route for sending and no new secret.
+- **Who sees it is asked at every reading**: the class and source as for data, a least role that follows from the page the link leads to, and for a dashboard whether the caller sees that dashboard now. What one may not open is neither listed nor counted. For a dashboard that shows closed data the sender must name the source.
+- **Read means read up to a message.** It never goes back and never beyond the newest that the caller sees. If a person is given a right later, older messages about it appear in the list and are not counted when a newer one was read.
+- **Not counted** are messages sent quietly, for what was new before there were news, and those from before the account was made.
+- **Text only**, at most 90 and 300 letters. The list holds the newest 30; nothing is deleted.

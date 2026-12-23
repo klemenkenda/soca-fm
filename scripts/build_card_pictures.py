@@ -418,6 +418,31 @@ def energy():
 
 
 @picture
+def network_charge():
+    """A clock whose ring has the colours of the time blocks, over the lines of the grid at dusk."""
+    p = energy()
+
+    def ring(d):
+        d.dot(330, 196, 158, (14, 22, 44))
+        for first, last, colour in ((22, 30, (247, 211, 161)), (6, 7, (238, 154, 91)), (7, 14, (194, 69, 63)), (14, 16, (238, 154, 91)), (16, 20, (194, 69, 63)), (20, 22, (238, 154, 91))):
+            turn = (np.linspace(first + 0.06, last - 0.06, 40) / 12 - 0.5) * np.pi
+            outer = [(330 + 150 * np.cos(t), 196 + 150 * np.sin(t)) for t in turn]
+            inner = [(330 + 112 * np.cos(t), 196 + 112 * np.sin(t)) for t in turn[::-1]]
+            d.poly(outer + inner, colour)
+        for h in range(24):
+            t = (h / 12 - 0.5) * np.pi
+            r = 92 if h % 6 == 0 else 98
+            d.line([(330 + r * np.cos(t), 196 + r * np.sin(t)), (330 + 104 * np.cos(t), 196 + 104 * np.sin(t))], (214, 224, 236), 4 if h % 6 == 0 else 2)
+        d.line([(330, 196), (330 + 82 * np.cos(2.5), 196 + 82 * np.sin(2.5))], (255, 255, 255), 6)
+        d.line([(330, 196), (330 + 52 * np.cos(-0.9), 196 + 52 * np.sin(-0.9))], (255, 255, 255), 8)
+        d.dot(330, 196, 9, (250, 196, 50))
+
+    p.draw(lambda d: d.dot(330, 204, 166, (0, 0, 0)), 9, 0.4)
+    p.draw(ring)
+    return p
+
+
+@picture
 def events():
     p = Paint(15)
     p.sky((52, 66, 100), (226, 150, 104), 220)

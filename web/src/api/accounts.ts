@@ -7,6 +7,7 @@ export type User = Schemas['User'];
 export type Group = Schemas['Group'];
 export type NewUser = Schemas['NewUser'];
 export type UserChange = Schemas['UserChange'];
+export type Token = Schemas['Token'];
 export type GrantClass = Schemas['GroupSource']['access_class'];
 
 /** Why the API did not take a password, or another word it adds to a refusal. */
@@ -75,6 +76,29 @@ export function useLinkProvider(next: string) {
   return useMutation({
     mutationFn: (provider: string) =>
       unwrap(api.POST('/api/v1/auth/link/{provider}', { params: { path: { provider }, query: { next } } })),
+  });
+}
+
+// ---------------------------------------------------------------- one's own API tokens
+export function useTokens() {
+  return useQuery({ queryKey: ['tokens'], queryFn: () => unwrap(api.GET('/api/v1/auth/tokens')) });
+}
+
+export function useCreateToken() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Schemas['NewToken']) => unwrap(api.POST('/api/v1/auth/tokens', { body })),
+    gcTime: 0, // the answer holds the token: it is not kept once it is shown
+    onSuccess: () => client.invalidateQueries({ queryKey: ['tokens'] }),
+  });
+}
+
+export function useRevokeToken() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (token_id: number) =>
+      unwrap(api.DELETE('/api/v1/auth/tokens/{token_id}', { params: { path: { token_id } } })),
+    onSettled: () => client.invalidateQueries({ queryKey: ['tokens'] }),
   });
 }
 

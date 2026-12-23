@@ -11,6 +11,54 @@ Times are local (CET) unless marked UTC.
 - API: a dashboard in `/dashboards` has `quantities`, what its widgets show, in place of `tiles`. The quantity of a series that the reader may not see is left out.
 - To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration, no sync.
 
+## 2026-12-23: News for people who are logged in: the table and the command (code, D-190)
+
+- Migration 0026: `news` and `news_seen`. The application may read `news`, not write it.
+- `python -m soca_fm.news add | list | withdraw`, on the machine itself; `add` sends only with `--yes`.
+- API: `GET /news`, `POST /news/seen`, for a person who is logged in. The page shows them with the next change.
+- To deploy: pull, `alembic upgrade head`, `jobs restart api`. No web build.
+
+## 2026-12-23: The clock of the network charge: do its time blocks hit the right hours? (code, D-191)
+
+- New public dashboard "Network charge: do the time blocks hit the right hours?": a clock of the day with the blocks, the price on the exchange and what the grid has to bring in or people use, for each year since 2019 and three versions of the rules; the network charge of a home to set oneself, under the old rules and in 2025 to 2027; and eight claims, each with what the data say and where they end.
+- API: `GET /network-charge`; widget type `network_charge`.
+- The year slider on "sun-price" has a name for screen readers.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only after the web build has succeeded the sync of the dashboards. No migration, no new series.
+
+## 2026-12-23: The API tokens stand higher on the page of one's own account (code)
+
+- The section follows the person's facts, before the second factor and the password; it was the last and was not found. `/account#tokens` leads to it, also through a login.
+- Who owes the code of the second factor cannot make a token: the refusal now links to the page for the code, which leads back.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
+## 2026-12-23: Ljubljana under a temperature inversion, a dashboard (code)
+
+- `/dashboards/basin`: the Ljubljana basin from above, painted from terrain heights. The haze in it follows the dust and three thermometers, hour by hour through a winter, and the dust three days ahead.
+- Days with an inversion and without, compared in the same weather and winter by winter, always with the number of days.
+- `/api/v1/basin/winters` and `/api/v1/basin/winter`; all public (D-189).
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, then the sync of the dashboards. No migration.
+
+## 2026-12-23: The household price of electricity split into energy, network and levies (code)
+
+- One more Eurostat table, `nrg_pc_204_c`, by year since 2017. The weekly job `eurostat_refresh` fetches it by itself at its next run (one request); to have it at once: `eurostat --datasets nrg_pc_204_c`.
+
+## 2026-12-23: Drinking water by supply area, D-186 (code)
+
+- New source `drinking_water`: samples of the national monitoring since 2013, ten parameters by supply area, and yearly shares above the limit for the country. Addresses and positions of the taps are never stored. With a login only. No page yet.
+- To deploy: pull; check that `python-calamine` 0.11.0 is there (it was installed together with `mcp`) before the supervisor starts the job `drinking_water` (15 requests, 13 MB, then one a month). After its first good run and the loader's: `jobs restart registry`, then `jobs restart api`; `python scripts/web_deploy.py` for the name of the new kind of place. No migration.
+
+## 2026-12-23: API tokens on the page of one's own account (code)
+
+- "My account" lists one's API tokens, makes a new one and revokes it. The token is shown once, with the finished line for Claude Code. It lasts 90 days unless another end is chosen (30, 180 or 365 days). It also reads the data opened to its owner, unless that is unticked; Operations are offered to operators and administrators only, and are off.
+- A token can no longer acknowledge an alert (one with the scope `ops` could) or revoke tokens: a person who is logged in does that. What is left for a token to write are scenarios, with the scope `write:scenarios`, which the page does not give.
+- To deploy, after `/mcp` is on: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration.
+
+## 2026-12-23: Assistants can ask the API at /mcp, D-185 (code)
+
+- New: `https://<site>/mcp`, for Claude Code and other programs that speak the Model Context Protocol, with an API token. Nine tools that only read; each gives what the owner of the token may see. The page to make a token comes next.
+- The web site passes POST `/mcp` on to the API, and answers 404 under `/.well-known/` for what it does not know. Certificate challenges are served as before.
+- To deploy: pull; `uv pip install --python .venv\Scripts\python.exe "mcp==2.3.0"` (nine new packages on sentinel by the dry run of 23 December, none changed); `jobs restart api`, then `jobs restart dashboard`. No migration, no web build. Without the package the API runs as before and its log says that `/mcp` is off.
+
 ## 2026-12-23: The road feeds of NAP are asked in one round again (code)
 
 - Each of the 15 feeds was due at its own second, so a quarter of an hour was written as about ten rounds. When one is due, those due within a minute are now asked with it (`Poller.slack`); a feed that failed waits its whole period. For `nap` only: every other poller, `arso_live` among them, asks at the same times as before.
