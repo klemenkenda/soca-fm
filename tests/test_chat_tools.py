@@ -174,3 +174,17 @@ def test_directions_have_no_mean_and_wrong_calls_are_answers(twin):
 def test_units_as_people_write_them():
     given = ("Cel", "m3/s", "ug/m3", "{count}", "1", None, "km2")
     assert [tools.unit(u) for u in given] == ["°C", "m³/s", "µg/m³", "", "", "", "km²"]
+
+
+def test_bars_say_what_they_are(twin):
+    d = desk(twin, lang="sl")
+    analyse(d, "by", [1], period="month")
+    line = d.blocks[0]["series"][0]
+    assert "povprečje istega meseca čez vsa leta, 1. 1. \N{EN DASH} 3. 1. 2026" in line["name"]
+    assert [p[0] for p in line["points"]] == ["januar"] and line["few_values"] == []
+    assert d.blocks[1]["how"] == "mean_by_month"
+    twin.execute("UPDATE series SET statistic = 'sum' WHERE series_id = 2")
+    analyse(d, "by", [2], period="year")
+    assert "vsota vsakega leta" in d.blocks[2]["series"][0]["name"] and d.blocks[3]["how"] == "total_by_year"
+    analyse(d, "correlation", [1, 3])
+    assert d.blocks[-1]["notes"] == ["no_cause"]

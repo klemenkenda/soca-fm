@@ -29,7 +29,7 @@ from soca_fm.store.queries import dashboards, events, registry
 
 from . import compute
 from .pages import PAGES
-from .words import Result, Value
+from .words import Result, Value, shown, told
 
 Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
@@ -42,6 +42,24 @@ VALUES = 50_000  # read of one series, before means are taken
 SPAN = dt.timedelta(days=30)
 _NICE = ("10min", "15min", "30min", "1h", "3h", "6h", "12h", "1D", "2D", "7D", "30D", "90D", "365D")
 _WRITTEN = {"Cel": "°C", "deg": "°", "1": ""}
+
+
+_HEADS = {
+    "what": ("What", "Kaj"), "value": ("Value", "Vrednost"), "unit": ("Unit", "Enota"), "time": ("Time", "Čas"),
+    "from": ("From", "Od"), "to": ("To", "Do"), "length": ("Length", "Trajanje"), "type": ("Type", "Vrsta"),
+    "count": ("Number", "Število"),
+}  # fmt: skip
+
+
+_BARS = {
+    "mean_hour": ("mean by hour of the day, over all days", "povprečje po urah dneva, čez vse dni"),
+    "mean_weekday": ("mean by day of the week, over all weeks", "povprečje po dnevih v tednu, čez vse tedne"),
+    "mean_month": ("mean of the same month over all years", "povprečje istega meseca čez vsa leta"),
+    "mean_year": ("mean of each year", "povprečje vsakega leta"),
+    "mean_each_month": ("mean of every single month", "povprečje vsakega posameznega meseca"),
+    "total_year": ("sum of each year", "vsota vsakega leta"),
+    "total_each_month": ("sum of every single month", "vsota vsakega posameznega meseca"),
+}  # fmt: skip
 
 
 class Wrong(ValueError):
@@ -201,6 +219,12 @@ class Desk:
         what = row["name"] or self._name(self._quantities.get(row["quantity"] or ""), row["variable"] or row["key"])
         return f"{what}, {row['place']}" if row.get("place") else str(what)
 
+    def _heads(self, *titles: str, units: dict[str, str] | None = None) -> list[Row]:
+        return [{"title": _HEADS[t][self.lang == "sl"], "unit": (units or {}).get(t)} for t in titles]
+
+    def _when(self, at: Any) -> str | None:
+        return shown(Value(at, form="time"), self.lang) if at is not None else None
+
     def _tell(self, title: str) -> str:
         self.names.append(title)
         return title
@@ -314,12 +338,12 @@ class Desk:
             rows += seen.values()
             mine = registry.series(self.conn, self.access, **how)
             closed += [r for r in mine if r["series_id"] not in seen and r["source"] in self._sources]
-        told = [self._series(r) for r in rows if r["kind"] != "forecast"]
-        told += [self._closed(r) for r in closed if r["kind"] != "forecast"]
-        out: Row = {"series": told[:SERIES_SHOWN]}
-        if len(told) > SERIES_SHOWN:
+        listed = [self._series(r) for r in rows if r["kind"] != "forecast"]
+        listed += [self._closed(r) for r in closed if r["kind"] != "forecast"]
+        out: Row = {"series": listed[:SERIES_SHOWN]}
+        if len(listed) > SERIES_SHOWN:
             out["more"] = "not all are shown: name also the quantity"
-        return out if told else {"nothing": "no series there; near with a quantity finds stations around a place"}
+        return out if listed else {"nothing": "no series there; near with a quantity finds stations around a place"}
 
     def _series(self, r: Row) -> Row:
         out = {
@@ -365,16 +389,14 @@ class Desk:
             values = {"last": Value(float(x), one.unit), "last_at": Value(at, form="time")} if x is not None else {}
             key = self._add(Result(one.title, values, hidden=not one.open))
             out.append(self._told(key))
-            rows.append([one.title, x, one.row["unit"], at and at.isoformat()])
+            rows.append([one.title, x, one.unit, self._when(at)])
             used.append(self._item(one, at, at, 1 if x is not None else 0))
-        columns = [{"title": t, "unit": None} for t in ("what", "value", "unit", "time")]
+        columns = self._heads("what", "value", "unit", "time")
         self.blocks.append({"type": "table", "columns": columns, "rows": rows, "more": 0})
         self.blocks.append({"type": "method", "items": used, "how": "latest"})
         return {"results": out, "shown_on_the_page": ["table"]}
 
     def _told(self, key: str) -> Row:
-        from .words import told
-
         result = self.results[key]
         if not result.hidden:
             self._tell(result.title)
@@ -383,7 +405,7 @@ class Desk:
     def _item(self, one: One, lo: Any, hi: Any, n: int, missing: float | None = None) -> Row:
         s = self._sources[one.row["source"]]
         return {
-            "source": s["title"] or s["name"], "publisher": s["publisher"], "licence": s["licence"],
+            "source": s["name"], "title": s["title"] or s["name"], "publisher": s["publisher"], "licence": s["licence"],
             "licence_url": s["licence_url"], "quantity": one.title, "unit": one.row["unit"],
             "from": lo and lo.isoformat(), "to": hi and hi.isoformat(), "n": n, "missing": missing,
         }  # fmt: skip
@@ -436,14 +458,14 @@ class Desk:
             self._read(one, lo, hi, finest=a.kind == "gaps" or (a.kind == "by" and a.period == "hour"))
         hidden = not all(o.open for o in ones)  # one closed series closes a result that is made of two
         before = len(self.results)
-        how = a.kind
+        how: str = a.kind
         if a.kind in ("summary", "compare"):
             self._summaries(ones)
             if a.kind == "compare":
                 self._difference(ones[0], ones[1], hidden)
-            shown = self._lines(ones, lo, hi)
+            block = self._lines(ones, lo, hi)
         elif a.kind == "by":
-            shown, how = self._by(ones[0], a.period)
+            block, how = self._by(ones[0], a.period)
         elif a.kind == "trend":
             t = compute.trend(ones[0].frame)
             values = {"per_year": Value(t["per_year"], ones[0].unit)} if t else {}
@@ -451,21 +473,23 @@ class Desk:
                 values["clear"] = Value(int(t["clear"]))
                 values["years"] = Value(t["steps"])
             self._add(Result(ones[0].title, values, hidden))
-            shown = self._lines(ones, lo, hi)
+            block = self._lines(ones, lo, hi)
         elif a.kind == "correlation":
-            shown, how = self._correlation(ones[0], ones[1], hidden, lo, hi)
+            block, how = self._correlation(ones[0], ones[1], hidden, lo, hi)
         elif a.kind == "extremes":
-            shown = self._extremes(ones[0], a.lowest)
+            block = self._extremes(ones[0], a.lowest)
+            how = f"extremes_{'lowest' if a.lowest else 'highest'}"
         else:
-            shown = self._gaps(ones[0], lo, hi)
-        self.blocks.append(shown)
+            block = self._gaps(ones[0], lo, hi)
+        self.blocks.append(block)
         items = []
         for o in ones:
             n = int(o.frame["n"].sum()) if "n" in o.frame else len(o.frame)
             items.append(self._item(o, lo, hi, n, self._missing(o, lo, hi)))
-        self.blocks.append({"type": "method", "items": items, "how": how})
+        notes = ["no_cause"] if a.kind == "correlation" else []
+        self.blocks.append({"type": "method", "items": items, "how": how, "notes": notes})
         keys = list(self.results)[before:]
-        out: Row = {"results": [self._told(k) for k in keys], "shown_on_the_page": [shown["type"]]}
+        out: Row = {"results": [self._told(k) for k in keys], "shown_on_the_page": [block["type"]]}
         empty = [o for o in ones if o.frame.empty and o.open]
         if empty:
             out["no_values_in_this_time"] = [
@@ -520,12 +544,24 @@ class Desk:
             }  # fmt: skip
         self._add(Result(one.title, values, hidden=not one.open))
         kept = rows[-POINTS:]
-        points = [[str(x["key"]), float(f"{x['mean']:.6g}")] for x in kept]
-        line = {"series_id": one.id, "name": one.title, "unit": one.row["unit"], "points": points}
-        few = [str(x["key"]) for x in kept if x["thin"]]  # drawn, but not ranked
-        chart = {"type": "chart", "kind": "bars", "series": [line], "category": period, "few_values": few,
+        points = [[shown(Value(x["key"], form=form), self.lang), float(f"{x['mean']:.6g}")] for x in kept]
+        line = {"series_id": one.id, "name": self._bars(one, period, total), "unit": one.row["unit"], "points": points}
+        few = [shown(Value(x["key"], form=form), self.lang) for x in kept if x["thin"]]  # drawn, but not ranked
+        line["few_values"] = few
+        chart = {"type": "chart", "kind": "bars", "series": [line], "category": period,
                  "from": None, "to": None}  # fmt: skip
         return chart, f"{'total' if total else 'mean'}_by_{period}"
+
+    def _bars(self, one: One, period: str, total: bool) -> str:
+        """The name of a chart of bars says what they are: "July" is the mean of all Julys, not of one."""
+        if one.frame.empty:
+            return one.title
+        first, last = (t.astimezone(ZONE) for t in (one.frame["ts"].iloc[0], one.frame["ts"].iloc[-1]))
+        if first.year != last.year:
+            span = f"{first.year}\N{EN DASH}{last.year}"
+        else:
+            span = f"{first.day}. {first.month}. \N{EN DASH} {last.day}. {last.month}. {last.year}"
+        return f"{one.title}: {_BARS[f'{"total" if total else "mean"}_{period}'][self.lang == 'sl']}, {span}"
 
     def _correlation(self, a: One, b: One, hidden: bool, lo: Any, hi: Any) -> tuple[Row, str]:
         daily = max(self._step(a), self._step(b)) > pd.Timedelta(hours=1) or hi - lo > dt.timedelta(days=400)
@@ -548,8 +584,8 @@ class Desk:
             values[f"top{i}"] = Value(x["value"], one.unit)
             values[f"top{i}_at"] = Value(x["at"].to_pydatetime(), form="time")
         self._add(Result(one.title, values, hidden=not one.open))
-        columns = [{"title": "time", "unit": None}, {"title": "value", "unit": one.row["unit"]}]
-        rows = [[x["at"].isoformat(), x["value"]] for x in found]
+        columns = self._heads("time", "value", units={"value": one.row["unit"]})
+        rows = [[self._when(x["at"]), x["value"]] for x in found]
         return {"type": "table", "columns": columns, "rows": rows, "more": 0}
 
     def _gaps(self, one: One, lo: dt.datetime, hi: dt.datetime) -> Row:
@@ -562,8 +598,8 @@ class Desk:
                 values["longest"] = Value(g["longest"][0]["hours"], "h")
                 values["longest_from"] = Value(g["longest"][0]["from"].to_pydatetime(), form="time")
         self._add(Result(one.title, values, hidden=not one.open))
-        columns = [{"title": t, "unit": u} for t, u in (("from", None), ("to", None), ("length", "h"))]
-        rows = [[h["from"].isoformat(), h["to"].isoformat(), h["hours"]] for h in g.get("longest", [])]
+        columns = self._heads("from", "to", "length", units={"length": "h"})
+        rows = [[self._when(h["from"]), self._when(h["to"]), h["hours"]] for h in g.get("longest", [])]
         return {"type": "table", "columns": columns, "rows": rows, "more": max(0, g.get("count", 0) - len(rows))}
 
     # ------------------------------------------------------------------ events
@@ -581,19 +617,19 @@ class Desk:
         for r in rows:
             by_type[r["type"]] = by_type.get(r["type"], 0) + r["n"]
         top = sorted(by_type.items(), key=lambda x: -x[1])
-        told = []
+        found = []
         whole = "Vsi dogodki" if self.lang == "sl" else "All events"
-        told.append(self._told(self._add(Result(whole, {"n": Value(sum(by_type.values()))}))))
+        found.append(self._told(self._add(Result(whole, {"n": Value(sum(by_type.values()))}))))
         for code, n in top[:10]:
-            told.append(self._told(self._add(Result(self._name(kinds[code], code), {"n": Value(n)}))))
-        shown = [[self._name(kinds[c], c), n] for c, n in top[:ROWS]]
-        columns = [{"title": "type", "unit": None}, {"title": "count", "unit": None}]
-        self.blocks.append({"type": "table", "columns": columns, "rows": shown, "more": max(0, len(top) - ROWS)})
+            found.append(self._told(self._add(Result(self._name(kinds[code], code), {"n": Value(n)}))))
+        counted = [[self._name(kinds[c], c), n] for c, n in top[:ROWS]]
+        columns = self._heads("type", "count")
+        self.blocks.append({"type": "table", "columns": columns, "rows": counted, "more": max(0, len(top) - ROWS)})
         items = [
-            {"source": s["title"], "publisher": s["publisher"], "licence": s["licence"], "licence_url": s["licence_url"],
+            {"source": s["name"], "title": s["title"] or s["name"], "publisher": s["publisher"], "licence": s["licence"], "licence_url": s["licence_url"],
              "quantity": None, "unit": None, "from": lo.isoformat(), "to": hi.isoformat(),
              "n": sum(r["n"] for r in rows if r["source_id"] == i), "missing": None}
             for i, s in by_id.items() if any(r["source_id"] == i for r in rows)
         ]  # fmt: skip
         self.blocks.append({"type": "method", "items": items, "how": "events"})
-        return {"results": told, "only_public_events": True, "shown_on_the_page": ["table"]}
+        return {"results": found, "only_public_events": True, "shown_on_the_page": ["table"]}

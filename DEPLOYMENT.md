@@ -582,6 +582,10 @@ In the account at OpenRouter: "ZDR only" on, logging of prompts and use by OpenR
 
 To turn it off: empty `SOCA_FM_ASSIST_ON`, restart both. Answers stay readable.
 
+### 3.18 Helper on the pages (D-205)
+
+Job `chat` (`python -m soca_fm.chat worker`). It uses the key and the limits of §3.17 and may use 40 % of them. In `configs\secrets.env`: `SOCA_FM_CHAT_ON=1`, **only after the owner's yes to what leaves the server** (docs/DATA-PROTECTION.md §4); `SOCA_FM_CHAT_MODEL` for a model of its own (one with "ZDR", tools and tool choice), empty for that of the assistant. Then `jobs restart chat` and `jobs restart api`. To turn it off: empty `SOCA_FM_CHAT_ON`, restart both; what is kept can still be read and deleted, and goes after 7 days.
+
 ## 4. atena
 
 Ubuntu 20.04, 16 cores, 125 GB RAM, no NVIDIA driver, clock in UTC. We have no root there, and the system's Python is 3.8. The collector therefore runs on its own **Python 3.12** in `~/soca-fm/.venv312`, installed by `uv` in the user's home (`~/.local/bin/uv`); the same version as on sentinel. `.venv` (Python 3.8) is the old environment, used only if `.venv312` is missing.
