@@ -105,8 +105,12 @@ def cases(conn: Conn) -> list[Case]:
 
 
 def leaked(desk: Desk, sent: str) -> list[str]:
-    """Names of closed results whose value stands in what was sent, in any of the ways we write it."""
+    """Closed results whose value stands in what was sent, in any of the ways we write it, and closed series whose real
+    number does."""
     found = []
+    for number, real in desk._stands_for.items():
+        if re.search(rf"/series/{real}(?!\d)|series_ids?\W+(?:\d+\W+)*?{real}(?!\d)", sent):
+            found.append(f"the number behind {number}")
     for key, r in desk.results.items():
         for name, v in r.values.items() if r.hidden else ():
             if v.form != "number" or not isinstance(v.x, float):
@@ -145,6 +149,7 @@ def run(
         try:
             asked = {"question": case.question, "lang": case.lang, "page": case.page}
             done = worker.work(desk, limits, asked, [], names, use_id, note, transport)
+            del done["calls"]  # with the real numbers; as the model wrote them they stand in what was sent
         except worker.Stopped as e:
             done = {"stopped": e.why}
         hidden = any(r.hidden for r in desk.results.values())

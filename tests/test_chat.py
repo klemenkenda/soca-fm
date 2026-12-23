@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 
 import pytest
 
@@ -21,14 +22,15 @@ from soca_fm.api import deps, models  # noqa: E402
 from soca_fm.assist import ask  # noqa: E402
 from soca_fm.assist import setup as assist_setup  # noqa: E402
 from soca_fm.auth.access import Access  # noqa: E402
-from soca_fm.chat import store, talk, worker  # noqa: E402
+from soca_fm.chat import store, talk, tools, worker  # noqa: E402
 
 KEY = "sk-or-invented-0000000000"
 OURS = {"x-requested-with": "soca"}
 DAYS = {"first_day": "2026-01-01", "last_day": "2026-01-03"}
 FIND = ("find", {"text": "Station 1"})
 OPEN = ("analyse", {"kind": "summary", "series_ids": [1], **DAYS})
-CLOSED = ("analyse", {"kind": "summary", "series_ids": [25], **DAYS})
+MADE_UP = tools.MADE_UP + 1  # the first closed series of a question
+CLOSED = ("analyse", {"kind": "summary", "series_ids": [MADE_UP], **DAYS})
 
 
 @pytest.fixture(autouse=True)
@@ -167,9 +169,28 @@ def test_the_name_of_a_closed_place_stays_here_also_with_a_public_series(conn, t
     assert "Skrita" not in store.sent(conn, 21, turn["id"]) + store.sent(conn, 21, after["id"])
 
 
+def test_the_real_number_of_a_closed_series_never_leaves(conn):
+    """Listed, read, linked, on its own page, and in the question after it."""
+    real, listed = 26, ("series_of", {"source": "sunseed"})
+    said = answer("Here.", links=[f"/series/{MADE_UP + 1}"])
+    turn, first = one(conn, listed, ("latest", {"series_ids": [MADE_UP + 1]}), said, user=21)
+    assert turn["blocks"][-1]["items"][0]["path"] == f"/series/{real}"  # our page links to the right one
+    after, second = one(conn, answer("Yes."), user=21, after=turn["id"], page=f"/series/{real}")
+    sent = json.loads(second.sent[0]["messages"][1]["content"])
+    number = sent["person_is_on"]["series_id"]
+    assert number > tools.MADE_UP and sent["person_is_on"]["path"] == f"/series/{number}"
+    # the same made-up number within the question, so that the model knows it is the same series
+    assert sent["earlier"][0]["tools"][-1]["arguments"] == {"series_ids": [number]}
+    for text in (first.text, second.text, store.sent(conn, 21, turn["id"]), store.sent(conn, 21, after["id"])):
+        bare = re.sub(r"\d{4}-\d\d-\d\d|\d\d:\d\d", "", text)  # today's date and time
+        assert not re.search(rf"(?<!\d){real}(?!\d)", bare)
+    _, model = one(conn, answer("Yes."), user=21, page="/series/1")  # a public one keeps its number
+    assert json.loads(model.sent[0]["messages"][1]["content"])["person_is_on"]["series_id"] == 1
+
+
 def test_somebody_without_the_right_gets_nothing_of_it(conn):
     turn, model = one(conn, CLOSED, answer("Nothing was found.", outcome="nothing"))
-    assert turn["outcome"] == "nothing" and turn["blocks"] == [] and "series 25 is not there" in model.text
+    assert turn["outcome"] == "nothing" and turn["blocks"] == [] and f"series {MADE_UP} is not there" in model.text
 
 
 @pytest.mark.parametrize(

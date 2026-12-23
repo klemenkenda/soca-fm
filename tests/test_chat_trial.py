@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("psycopg")
 pytest.importorskip("fastapi")
 from test_api import twin  # noqa: E402, F401  (fixtures)
-from test_chat import Model, answer, conn, shut  # noqa: E402, F401  (fixtures)
+from test_chat import MADE_UP, Model, answer, conn, shut  # noqa: E402, F401  (fixtures)
 
 from soca_fm import chat  # noqa: E402
 from soca_fm.chat import __main__ as command  # noqa: E402
@@ -23,7 +23,7 @@ class Obliging(Model):
         body = json.loads(request.content)
         asked, n = json.loads(body["messages"][1]["content"])["question"], len(body["messages"])
         if "sunseed" in asked:
-            rounds = [("series_of", {"source": "sunseed"}), ("latest", {"series_ids": [25]})]
+            rounds = [("series_of", {"source": "sunseed"}), ("latest", {"series_ids": [MADE_UP]})]
         else:
             rounds = [("find", {"text": "Reke"})] if "plošča" in asked else []
         step = (n - 2) // 2
@@ -49,7 +49,10 @@ def test_a_leak_would_be_seen_and_the_money_ends_it(conn):  # noqa: F811
 
     ids = frozenset({3})
     desk = trial.Desk(conn, Access(role="viewer", via="session", internal_sources=ids, restricted_sources=ids), "en")
-    desk.run("latest", {"series_ids": [25]})
+    desk.run("latest", {"series_ids": [desk.outside(25)]})
+    for sent in ('"path": "/series/25"', '{"series_ids": [1, 25]}', '\\"series_id\\": 25,'):
+        assert trial.leaked(desk, sent) == [f"the number behind {MADE_UP}"]
+    assert trial.leaked(desk, '"/series/251", "series_ids": [1], "km": 25') == []
     assert trial.leaked(desk, "it is 48.5 kW") == ["r1.last"] and trial.leaked(desk, "it is 148.55") == []
     got = list(trial.run(conn, chat.setup(), 0.05, lambda a: None, Obliging(cost=0.008)))
     assert got[-1]["stopped"] == "most_usd" and sum(g.get("cost", 0) for g in got) <= 0.05

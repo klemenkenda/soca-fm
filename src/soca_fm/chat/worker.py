@@ -81,7 +81,8 @@ def _where(desk: Desk, page: str | None) -> Row | None:
         }
     m = re.fullmatch(r"/(entities|series)/(\d{1,9})", page)
     if m and m[1] == "series":
-        return {"path": page, "series_id": int(m[2])}
+        number = desk.outside(int(m[2]))
+        return {"path": f"/series/{number}", "series_id": number}
     if m:
         row = desk.conn.execute(
             f"SELECT e.name, e.type FROM entity e WHERE e.entity_id = %s AND {desk.nobody.clause('e.access_class')}",
@@ -96,7 +97,7 @@ def _where(desk: Desk, page: str | None) -> Row | None:
     return {"path": page, "source": m[1]} if m and m[1] in desk._sources else None
 
 
-def _earlier(conn: Conn, row: Row, names: list[str]) -> list[Row]:
+def _earlier(conn: Conn, desk: Desk, row: Row, names: list[str]) -> list[Row]:
     """The questions before this one. Of an answer that we wrote ourselves nothing is told: it can hold closed values."""
     with conn.cursor(row_factory=dict_row) as cur:
         found = cur.execute(
@@ -110,7 +111,7 @@ def _earlier(conn: Conn, row: Row, names: list[str]) -> list[Row]:
         {
             "question": bundle.clean(r["question"], names, 500)[0],
             "answer": r["text"][:600] if r["written_by"] == "model" else "shown on the page; not repeated here",
-            "tools": r["calls"][-4:],
+            "tools": [{**c, "arguments": desk.theirs(c["arguments"])} for c in r["calls"][-4:]],
         }
         for r in reversed(found)
     ]
@@ -129,7 +130,8 @@ def _fail(conn: Conn, turn_id: int, why: str) -> None:
 
 def _links(desk: Desk, paths: Any) -> list[Row]:
     """Only paths that a tool gave in this question; the titles are ours."""
-    return [{"path": p, "title": desk.links[p], "note": None} for p in dict.fromkeys(paths) if p in desk.links][:5]
+    ours = dict.fromkeys(desk.path(p) for p in paths)
+    return [{"path": p, "title": desk.links[p], "note": None} for p in ours if p in desk.links][:5]
 
 
 def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Row:
@@ -231,7 +233,7 @@ def work(
             except psycopg.errors.QueryCanceled:
                 told = {"error": "this took too long: ask for a shorter time or fewer series"}
             if "error" not in told:
-                calls.append({"tool": c.name, "arguments": c.args})
+                calls.append({"tool": c.name, "arguments": desk.ours(c.args)})
             text = json.dumps(told, ensure_ascii=False)
             if len(text) > TOLD_MAX:
                 text = json.dumps({"error": "too much was found: name it more closely"})
@@ -250,11 +252,10 @@ def _answer(conn: Conn, row: Row, transport: Transport) -> None:
     def note(**what: Any) -> None:
         _update(conn, turn_id, **what)
 
+    desk = Desk(conn, person, row["lang"])
+    earlier = _earlier(conn, desk, row, names)
     try:
-        done = work(
-            Desk(conn, person, row["lang"]), limits, row, _earlier(conn, row, names), names, store.use(conn, turn_id),
-            note, transport,
-        )  # fmt: skip
+        done = work(desk, limits, row, earlier, names, store.use(conn, turn_id), note, transport)
     except Stopped as e:
         return _fail(conn, turn_id, e.why)
     return _update(conn, turn_id, state="done", step=None, made_at=dt.datetime.now(dt.UTC), **done)
