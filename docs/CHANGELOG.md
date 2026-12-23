@@ -61,6 +61,11 @@ Times are local (CET) unless marked UTC.
 - The source page of `radioaktivnost` and its series that began before 3 September 2018 say so, in both languages. No stored value changes.
 - To deploy: pull, web build. No migration, no restart.
 
+## 2026-12-23: Tables of the statistical office stay up to date, D-162 (code)
+
+- New job `sistat_refresh`, once a week: one request for the office's list of tables, then only those of our 14 tables that were updated since our copy. They had not been asked for again since 18 December; none has changed since.
+- To deploy: pull. The scheduler reloads itself and starts the job. No migration.
+
 ## 2026-12-22: The value before the newest is never a hidden one (code)
 
 - `prev_value` of the API ignored the flag: for the buoy Vida it still gave 65.35 °C and 409 % humidity. The loader now keeps the last value that is not hidden. No page, rule or alert uses the field.

@@ -9,16 +9,24 @@ Tables with a "DAN V MESECU" (day of month) dimension are expanded to daily seri
 
 Default table set targets the environmental DT (covariates: traffic, tourism,
 energy, mortality) plus a few macro indicators for pretraining diversity.
+
+  tables     one file per table; a table on disk is not asked again
+  refresh    the job sistat_refresh, once a week: the list above gives the time of the last update of every
+             table, and only those updated since our copy are fetched, each whole (D-162)
 """
 
 from __future__ import annotations
 
+import dataclasses
+import datetime as dt
+import json
 import logging
+from pathlib import Path
 
 import pandas as pd
 
 from .chunks import Chunk, run_chunks
-from .common import RateLimiter, get_session, jsonstat_frame, write_series_meta
+from .common import RateLimiter, get_session, jsonstat_frame, out_path, source_dir, write_series_meta
 from .contract import Alias, Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta
 
@@ -60,6 +68,8 @@ DEFAULT_TABLES = {
     "1957407S": "construction",
 }
 DAY_DIM = "DAN V MESECU"
+LOCAL = "Europe/Ljubljana"  # the clock of ``updated`` in the list of tables
+SHRUNK = 0.9  # a new table with fewer rows than this share of ours does not replace it by itself
 log = logging.getLogger(__name__)
 
 
@@ -69,7 +79,20 @@ SPEC = Connector(
     title=DESCRIPTION,
     auth=AUTH,
     provenance=PROVENANCE,
-    products=[Product("tables", mode="backfill")],
+    products=[
+        Product("tables", mode="backfill"),
+        Product(
+            "refresh",
+            mode="periodic",
+            every=dt.timedelta(days=7),
+            job="sistat_refresh",
+            args="refresh",
+            title="Statistical office: tables updated since our copy",
+            timeout=dt.timedelta(hours=2),
+            chunked=False,
+        ),
+    ],
+    default=("tables",),
     options=[
         Opt("--list", action="store_true", help="print all table ids and titles (optionally filtered by --grep)"),
         Opt("--grep"),
@@ -89,10 +112,84 @@ def _tables(opts: Options) -> list[str]:
 
 def plan(product: str, opts: Options) -> list[Chunk]:
     """One file per table, named by the table id. A table on disk is not asked again (``--force`` does)."""
+    if product == "refresh":  # what is due is in the list of the provider: told by ``_refresh``
+        return []
     return [Chunk(t, item=t) for t in _tables(opts)]
 
 
+def _save_state(path: Path, state: dict) -> None:
+    path.parent.mkdir(exist_ok=True)
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_text(json.dumps(state), "utf-8")
+    tmp.replace(path)
+
+
+def _ours_is_older(table: str, updated: str) -> bool:
+    """For a copy fetched before this job began: by the time of its file."""
+    path = out_path(NAME, table)
+    if not path.exists():
+        return True
+    return pd.Timestamp(updated, tz=LOCAL).timestamp() > path.stat().st_mtime
+
+
+def _refresh(opts: Options) -> list[str]:
+    """Fetch the tables whose ``updated`` in the provider's list is not that of our copy.
+
+    A table that failed, is gone from the list or came back much smaller fails the run, after the others were
+    fetched. The scheduler would then try again every hour: until the next day the answer is the same error,
+    without a request."""
+    path = source_dir(NAME) / "_asked" / "updated.json"
+    try:
+        state = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError):
+        state = {}
+    have = state.setdefault("updated", {})
+    today = opts.today.isoformat()
+    if opts.dry_run:
+        return []
+    if state.get("error") and state.get("day") == today and not opts.force:
+        raise RuntimeError(state["error"])
+    sess, lim = get_session(), RateLimiter(1.0)
+    with lim:
+        r = sess.get(API, timeout=60)
+    r.raise_for_status()
+    listed = {t["id"].replace(".px", ""): t.get("updated") for t in r.json() if t.get("type") == "t"}
+    if not listed:
+        raise RuntimeError(f"[{NAME}] the list of tables is empty")
+    written, wrong = [], []
+    for table in _tables(opts):
+        updated = listed.get(table)
+        if not updated:
+            wrong.append(f"{table}: {'without a time of update' if table in listed else 'not'} in the list of tables")
+            continue
+        if not opts.force and (have[table] == updated if table in have else not _ours_is_older(table, updated)):
+            have[table] = updated
+            continue
+        try:
+            written += _fetch_tables([Chunk(table, item=table)], sess, lim, API, opts, replace=True)
+            have[table] = updated
+        except Exception as e:  # one table must not stop the others; the run fails at the end
+            log.error("[%s] %s: %s", NAME, table, e)
+            wrong.append(f"{table}: {e}")
+    state["day"], state["error"] = today, f"[{NAME}] " + "; ".join(wrong) if wrong else None
+    _save_state(path, state)
+    log.info("[%s] %d of %d tables updated since our copy", NAME, len(written), len(_tables(opts)))
+    if wrong:
+        raise RuntimeError(state["error"])
+    return written
+
+
+def _check_whole(table: str, df: pd.DataFrame) -> None:
+    """The file is replaced by what came: not by an empty table or one that lost much of what we have."""
+    path = out_path(NAME, table)
+    had = len(pd.read_parquet(path, columns=["value"])) if path.exists() else 0
+    if df.empty or len(df) < SHRUNK * had:
+        raise RuntimeError(f"{len(df)} values in place of {had}; ours is kept (--force replaces it)")
+
+
 def run(product: str, opts: Options) -> list[str] | None:
+    if product == "refresh":
+        return _refresh(opts)
     sess, lim = get_session(), RateLimiter(0.2)
     api = API.replace("/en/", f"/{opts.get('lang', 'en')}/")
     if opts.get("list"):
@@ -100,6 +197,11 @@ def run(product: str, opts: Options) -> list[str] | None:
             if not opts.get("grep") or opts.grep.lower() in t["text"].lower():
                 print(t["id"].replace(".px", ""), "|", t["text"], "|", t.get("updated"))
         return None
+    return _fetch_tables(plan(product, opts), sess, lim, api, opts)
+
+
+def _fetch_tables(chunks: list[Chunk], sess, lim, api: str, opts: Options, replace: bool = False) -> list[str]:
+    """Fetch and store tables. ``replace``: also those on disk, if what comes is whole."""
     found: dict[str, tuple] = {}
 
     def fetch_one(c: Chunk):
@@ -109,6 +211,8 @@ def run(product: str, opts: Options) -> list[str] | None:
             raise RuntimeError(f"HTTP {r.status_code} {r.text[:200]}")
         js = r.json()
         df, dims = jsonstat_frame(js, f"sistat:{c.item}", day_dim=DAY_DIM)
+        if replace and not opts.force:
+            _check_whole(c.item, df)
         found[c.name] = (js, dims)
         return df
 
@@ -130,4 +234,7 @@ def run(product: str, opts: Options) -> list[str] | None:
             ],
         )
 
-    return run_chunks(NAME, plan(product, opts), fetch_one, opts, after=after)
+    how = opts
+    if replace:
+        how = dataclasses.replace(opts, force=True)
+    return run_chunks(NAME, chunks, fetch_one, how, after=after)
