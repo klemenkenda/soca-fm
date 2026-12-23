@@ -25,10 +25,15 @@ export function SeriesForecast({ series }: { series: Series }) {
       </section>
     );
   // most series are not forecast: then the page says nothing about forecasts
-  if (!data || (!data.forecast && data.evaluation.length === 0)) return null;
+  if (!data || (!data.forecast && !data.left_out && data.evaluation.length === 0)) return null;
   const unit = formatUnit(series.unit);
   const model = t(`forecast.model.${data.model}`, { defaultValue: data.model ?? '' });
   const run = data.forecast;
+  const out = data.left_out;
+  const daily = (step: string) => step.startsWith('1 day');
+  // from which day a daily forecast starts, when that is not simply the last whole day before it
+  const start = run?.start && daily(run.step) ? run.start : null;
+  const day = start && formatDay(start.ts, lang);
   const tried = data.evaluation
     .map((part) => ({
       ...part,
@@ -41,17 +46,32 @@ export function SeriesForecast({ series }: { series: Series }) {
   return (
     <section className={page.section} aria-label={t('forecast.title')}>
       <h2>{t('forecast.title')}</h2>
+      {out && (
+        <p className={css.summary}>
+          {out.last_ts == null
+            ? t('forecast.leftOutNothing')
+            : t(out.known != null && daily(out.step) ? 'forecast.leftOutShort' : 'forecast.leftOut', {
+                last: formatInstant(out.last_ts, lang, series.time_label),
+                issued: formatInstant(out.issue_time, lang),
+                known: out.known,
+                needed: out.needed,
+              })}
+        </p>
+      )}
       {run && run.values.length > 0 ? (
         <p className={css.summary}>
+          {out && <>{t('forecast.older')} </>}
           {t('forecast.run', {
             model,
             issued: formatInstant(run.issue_time, lang),
             to: formatInstant(run.values.at(-1)!.ts, lang, series.time_label),
           })}{' '}
           {t('forecast.band')}
+          {start?.readings != null && <> {t('forecast.startPart', { day, n: start.readings })}</>}
+          {start && start.readings == null && start.behind > 0 && <> {t('forecast.startOld', { day })}</>}
         </p>
       ) : (
-        <p className={css.summary}>{t('forecast.none', { model })}</p>
+        !out && <p className={css.summary}>{t('forecast.none', { model })}</p>
       )}
       {tried.length > 0 && (
         <div className={css.evaluation}>

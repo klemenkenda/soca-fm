@@ -17,11 +17,28 @@ class ForecastStep(Model):
     p90: float | None = None
 
 
+class ForecastStart(Model):
+    ts: dt.datetime = Field(description="Start of the newest step that was known when the forecast was issued.")
+    behind: int = Field(description="Steps missing between it and the forecast; 0: none.")
+    readings: int | None = Field(
+        None, description="When only the first readings of that step were out: how many. Null: the step was whole."
+    )
+
+
+class ForecastLeftOut(Model):
+    issue_time: dt.datetime = Field(description="The newest run, which has no forecast for the series.")
+    last_ts: dt.datetime | None = Field(description="The newest value of the series.")
+    step: str = Field(examples=["1 days 00:00:00"])
+    known: int | None = Field(description="When the record is too short: its whole steps. Null: another reason.")
+    needed: int | None = Field(description="How many whole steps a forecast needs.")
+
+
 class ForecastRun(Model):
     issue_time: dt.datetime = Field(description="When the forecast was issued; it knows nothing later.")
     version: str
     kind: str = Field(examples=["baseline"])
     step: str = Field(examples=["0 days 01:00:00"])
+    start: ForecastStart | None = Field(None, description="What the forecast starts from; null for older runs.")
     values: list[ForecastStep]
 
 
@@ -57,6 +74,10 @@ class SeriesForecast(Model):
         None, description="When `group` is null: a series of the same quantity at the same place that is forecast."
     )
     forecast: ForecastRun | None = Field(description="The newest run; null when there is none yet.")
+    left_out: ForecastLeftOut | None = Field(
+        None,
+        description="Set when the newest run has no forecast for the series; `forecast` may then be of an older run.",
+    )
     evaluation: list[ForecastEvaluation]
 
 

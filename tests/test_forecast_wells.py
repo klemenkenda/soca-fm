@@ -7,9 +7,10 @@ import datetime as dt
 import numpy as np
 import pandas as pd
 import pytest
+from test_forecast import group
 
 from soca_fm import models
-from soca_fm.forecast import targets, wells
+from soca_fm.forecast import dataset, targets, wells
 from soca_fm.models.base import Context, SeriesInfo
 
 N = 4
@@ -187,3 +188,40 @@ def test_the_pages_are_asked_before_the_forecast():
         True,
         False,
     ]
+
+
+# ------------------------------------------------------------------ the first hours of a day
+def hourly(until, start="2026-11-20"):
+    ts = pd.date_range(f"{start} 01:00", until, freq="1h", tz="UTC")
+    return ts, np.where(ts > pd.Timestamp("2026-12-22", tz="UTC"), 7.0, 5.0)
+
+
+def context_of(first_readings, *untils, start="2026-11-20", **kw):
+    g = group(step=pd.Timedelta("1D"), horizon=7, context=42, min_context=25, max_stale=1, season=1, means=True,
+              first_readings=first_readings, **kw)  # fmt: skip
+    series = [SeriesInfo(i, f"w{i}", "arso_hydro", "groundwater", statistic="mean", period="1h") for i in range(len(untils))]
+    rows = pd.concat([pd.DataFrame({"series_id": i, "ts": ts, "value": v}) for i, u in enumerate(untils)
+                      for ts, v in [hourly(u, start)]], ignore_index=True)  # fmt: skip
+    ctx = dataset.build_context(g, series, "2026-12-23 08:20", reader=dataset.frame_reader(rows), lags=None)
+    return ctx, dataset.usable(ctx, g)
+
+
+def test_a_day_of_which_only_the_first_hours_are_out_is_a_start_and_is_marked():
+    ends = ("2026-12-22 23:00", "2026-12-22 05:00", "2026-12-22 04:00")
+    ctx, _ = context_of(0, *ends)
+    assert np.isnan(ctx.y[1:, -1]).all() and "part_of_step" not in ctx.inputs  # as for every other group
+    ctx, ok = context_of(5, *ends)
+    assert ctx.y[:2, -1] == pytest.approx([7, 7]) and np.isnan(ctx.y[2, -1])  # four readings are too few
+    assert ctx.inputs["part_of_step"] == {"1": 5}
+    assert list(ctx.inputs["stale_steps"].values()) == [0, 0, 1] and ok.all()
+    assert np.isnan(context_of(5, "2026-12-21 05:00")[0].y[0, -2])  # only the newest day
+
+
+def test_such_a_day_does_not_count_as_a_whole_one():
+    _, ok = context_of(5, "2026-12-22 23:00", "2026-12-22 05:00", start="2026-11-28")
+    assert list(ok) == [True, False]  # 25 whole days, and 24 and a part
+
+
+def test_the_wells_are_the_group_that_starts_so():
+    t = targets.load()
+    assert [g.name for g in t.groups.values() if g.first_readings] == ["groundwater"]

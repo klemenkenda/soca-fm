@@ -617,6 +617,12 @@
     "besideLink": "See the forecast",
     "band": "Its curve is in the chart above.",
     "none": "No current forecast of the model {{model}} is stored for this series.",
+    "startOld": "It starts from the daily mean of {{day}}, since newer measurements were not yet published when it was issued.",
+    "startPart": "It starts from the first hours of {{day}}: only those were published when it was issued (measurements: {{n}}).",
+    "leftOut": "No forecast, last measurement: {{last}}. The run of {{issued}} left this series out.",
+    "leftOutShort": "No forecast, since there are too few measurements: {{known}} whole days were known, {{needed}} are needed. Last measurement: {{last}}.",
+    "leftOutNothing": "No forecast, since there are no measurements.",
+    "older": "The last forecast there is:",
     "origin": {
       "backtest": "tried on history",
       "live": "forecasts issued"

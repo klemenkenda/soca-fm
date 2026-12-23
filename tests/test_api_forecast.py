@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import datetime as dt
 
 import pytest
@@ -287,3 +288,27 @@ def test_a_model_has_a_page_with_its_accuracy_beside_the_others(app, forecasts, 
         conn.execute("UPDATE series SET access_class = 'internal' WHERE series_id = %s", [PM10])
     app.state.cache.clear()
     assert anybody.get(V1 + "/forecasts/models/persistence").status_code == 404
+
+
+def test_it_says_from_when_a_forecast_starts_and_why_there_is_none(app, forecasts, twin):  # noqa: F811
+    url = V1 + f"/series/{PM10}/forecast"
+
+    def said(**inputs):
+        with twin.connect() as conn:
+            conn.execute("UPDATE forecast_run SET inputs = %s WHERE issue_time = '2026-12-16T06:20Z'",
+                         [json.dumps({"groups": {"air": inputs}})])  # fmt: skip
+        app.state.cache.clear()
+        return ok(TestClient(app).get(url), models.SeriesForecast)
+
+    body = said()  # a run from before this was kept
+    assert body["forecast"]["start"] is None and body["left_out"] is None
+    known = {"context": ["2026-12-14T06:00:00+00:00", "2026-12-16T06:00:00+00:00"], "stale_steps": {str(PM10): 2}}
+    start = said(**known)["forecast"]["start"]
+    assert (start["ts"], start["behind"], start["readings"]) == ("2026-12-16T03:00:00Z", 2, None)
+    assert said(**known, part_of_step={str(PM10): 5})["forecast"]["start"]["readings"] == 5
+
+    out = said(left_out=[PM10], left_out_known={str(PM10): 20})["left_out"]
+    assert (out["known"], out["needed"], out["issue_time"]) == (20, 24, "2026-12-16T06:20:00Z")
+    out = said(left_out=[PM10], left_out_known={str(PM10): 40})["left_out"]  # long enough: too old
+    assert out["known"] is None and out["needed"] is None
+    assert said(left_out=[PM10 + 1])["left_out"] is None

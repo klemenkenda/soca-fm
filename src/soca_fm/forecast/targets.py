@@ -76,6 +76,9 @@ class Group:
     runoff: bool = False  # river gauges: simulated flow and the gauges upstream as inputs (runoff.py)
     wells: bool = False  # groundwater: the weather at the wells as input (wells.py)
     means: bool = False  # a step is the mean of the readings in it, also where a reading is an instant
+    first_readings: int = (
+        0  # so many readings of the newest step are enough to start from (dataset.py); 0: a whole step
+    )
 
     def slot(self, now: pd.Timestamp) -> pd.Timestamp:
         """The newest scheduled issue time at or before ``now``."""
@@ -167,6 +170,7 @@ def parse(doc: dict[str, Any]) -> Targets:
             runoff=bool(g.get("runoff", False)),
             wells=bool(g.get("wells", False)),
             means=bool(g.get("means", False)),
+            first_readings=int(g.get("first_readings", 0)),
         )
         if group.runoff and RUNOFF_SOURCE not in lags:
             raise ValueError(f"group {name}: publication_lag must name {RUNOFF_SOURCE!r}, which drives the runoff")

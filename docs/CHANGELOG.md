@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The groundwater forecast starts from the first hours of yesterday, and says from which day, D-180 (code)
+
+- Half of the wells have only the first five or six hours of yesterday when the forecast is made. It now starts from their mean, not from the day before: a fifth less error on 101 wells in December. The run marks it (`part_of_step`).
+- The page of a series says from which day its forecast starts when that day is old or not whole. For a series that the newest run left out it says so, with the last measurement, or that too few days are known.
+- API: `forecast.start` and `left_out` in `/series/{id}/forecast`.
+- D-121 corrected: the wells that report once a day are not in at 06:40 UTC. No new requests to ARSO, no migration.
+- To deploy: pull; `jobs restart forecast`; `jobs restart api`; web build. The first forecast made this way is that of the next 08:20 UTC.
+
 ## 2026-12-23: Electricity prices of Austria, Hungary and northern Italy, and Energy-Charts once a day, D-179 (code)
 
 - `energy_charts` also brings the day-ahead price of AT, HU and IT-North, from 1 September 2025: `ec:at:price_day_ahead`, `ec:hu:price_day_ahead`, `ec:it_north:price_day_ahead`. Not of HR: Energy-Charts gives it for private and internal use only.

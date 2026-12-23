@@ -641,6 +641,12 @@
     "besideLink": "Poglej napoved",
     "band": "Njena krivulja je na zgornjem grafu.",
     "none": "Za to časovno vrsto ni shranjene trenutne napovedi modela {{model}}.",
+    "startOld": "Začne se z dnevnim povprečjem za {{day}}, ker novejše meritve ob izdaji še niso bile objavljene.",
+    "startPart": "Začne se z dnem {{day}}: od tega dne so bile ob izdaji objavljene le prve ure (število meritev: {{n}}).",
+    "leftOut": "Ni napovedi, zadnja meritev: {{last}}. Izračun {{issued}} je to vrsto izpustil.",
+    "leftOutShort": "Ni napovedi, ker je meritev premalo: znanih celih dni je bilo {{known}}, potrebnih je {{needed}}. Zadnja meritev: {{last}}.",
+    "leftOutNothing": "Ni napovedi, ker ni meritev.",
+    "older": "Zadnja napoved, ki obstaja:",
     "origin": {
       "backtest": "preizkus na preteklih podatkih",
       "live": "izdane napovedi"
