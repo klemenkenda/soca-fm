@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The assistant at the open problems, in Operations (D-203)
+
+- A button at each open problem on Servers and on Jobs and logs, and one for the whole state on Servers: what happened, the likely cause and how sure, how urgent, the next step, and similar cases with links. The reader says whether it was right, and can read exactly what was sent and what it cost.
+- Used and allowed cost, and how many answers were judged right, stand under the problems. Off, not set up, limit reached, thinking and failed each say so. Who may not use the assistant sees the list as before.
+- To deploy: the web build only.
+
 ## 2026-12-23: The tables of river quality are read with their real separator, D-182 (code)
 
 - The first run on sentinel (23:15) failed at the first table and stored nothing: the tables of GRQA are separated by semicolons, the connector and its test took commas. The separator is now read from the head of each table, and the test has the real head.
