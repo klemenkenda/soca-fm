@@ -6,7 +6,7 @@ import httpx
 import pytest
 from test_assist import Model, conn, on, past, shut, world  # noqa: F401
 
-from soca_fm.assist import cases, model, replay
+from soca_fm.assist import around, cases, model, replay
 
 LATE = {"key": "late:ecmwf_opendata", "job": "ecmwf_opendata"}
 QUIET = {"say": lambda _: None}
@@ -168,8 +168,34 @@ def test_an_answer_that_was_paid_for_is_kept_when_the_window_breaks(record, monk
 
     real = replay.compare
     monkeypatch.setattr(replay, "compare", lambda *a, **kw: real(*a, say=gone, **kw))
-    args = argparse.Namespace(models=["a/b", "c/d"], cases=2, most_usd=1.0, dry=False)
+    args = argparse.Namespace(models=["a/b", "c/d"], cases=2, most_usd=1.0, dry=False, again=False)
     with pytest.raises(BrokenPipeError):
         cli._compare(record, args)
     (kept,) = (tmp_path / "assist_compare.jsonl").read_text(encoding="utf-8").splitlines()
     assert json.loads(kept)["answer"]["what_sl"] == "Vir molči." and "molči" in kept
+
+
+def test_the_same_cases_again_after_a_change(record):
+    t = Models(yes=Model())
+    first = replay.compare(record, ["a/yes"], 2, 5.0, t, say=lambda _: None)
+    cost = record.execute("SELECT sum(cost)::float8 FROM assistant_replay").fetchone()[0]
+    again = replay.compare(record, ["a/yes"], 2, 5.0, t, say=lambda _: None, again=True)
+    assert {a["case"] for a in again["answers"]} == {a["case"] for a in first["answers"]} and len(again["answers"]) == 2
+    assert all(a["seconds"] >= 0 for a in again["answers"])
+    rows = record.execute("SELECT count(*), sum(cost)::float8, count(said) FROM assistant_replay").fetchone()
+    assert rows == (2, pytest.approx(2 * cost), 2)  # one row each, and both costs count
+
+
+def test_a_past_case_knows_what_was_open_then(record):
+    at = "now() - interval '40 days'"
+    record.execute(
+        "INSERT INTO problem_case (origin, ref, machine, key, kind, job, source, opened_at, closed_at, title) VALUES "
+        f"('scheduler', 'q1', 'sentinel', 'stale:q', 'stale', 'q', 'arso_live', {at}, now(), 'x'), "
+        f"('scheduler', 'q2', 'atena', 'stale:q', 'stale', 'q', 'arso_live', {at} - interval '2 hours', now(), 'x'), "
+        f"('scheduler', 'q3', 'sentinel', 'stale:r', 'stale', 'r', 'nap', {at} - interval '5 minutes', now(), 'x'), "
+        f"('scheduler', 'q4', 'sentinel', 'stale:s', 'stale', 's', 'nap', {at} + interval '5 minutes', now(), 'later')"
+    )
+    row = next(c for c in replay._known(record, ["scheduler"]) if c["ref"] == "q1")
+    got = around.then(record, row)
+    assert got["other_machine"]["same_problem_open"] and got["opened_together"]["n"] == 1  # not the one that came later
+    assert "opened_together" in replay.text_of(record, row, [])

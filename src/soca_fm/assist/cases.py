@@ -165,10 +165,10 @@ def refresh(conn: Conn, names: Iterable[str] = ()) -> int:
 
 # ------------------------------------------------------------------ similar ones, as they were known at a time
 # A lesson counts from the day after it was learnt; ``live``: at once, whenever the problem began. The same source tells more
-# than the same kind, and at most three lessons are taken, so that they do not crowd out what really happened.
+# than the same kind; but a lesson or an alert that shares only the source is about something else. At most three lessons are taken, so that they do not crowd out what really happened.
 _SIMILAR = """
 SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY origin = 'lesson' ORDER BY score DESC, opened_at DESC, case_id DESC) AS nth FROM (
-SELECT c.case_id, c.origin, c.kind, c.job, c.source, c.title, c.error, c.ended, c.really, c.opened_at,
+SELECT c.case_id, c.origin, c.machine, c.kind, c.job, c.source, c.title, c.error, c.ended, c.really, c.opened_at,
        CASE WHEN c.closed_at < %(at)s THEN extract(epoch FROM c.closed_at - c.opened_at)::float8 END AS lasted_s,
        a.assessment_id, a.verdict, a.really AS note, a.answer #>> '{cause,en}' AS thought,
        (c.kind = %(kind)s)::int * 4 + coalesce(c.job = %(job)s, false)::int * 3 + coalesce(c.source = %(source)s, false)::int * 5
@@ -182,7 +182,7 @@ LEFT JOIN LATERAL (
   ORDER BY x.judged_at DESC LIMIT 1) a ON c.origin = 'scheduler'
 WHERE CASE WHEN c.origin = 'lesson' THEN %(live)s OR c.opened_at + interval '1 day' <= %(at)s
            ELSE c.opened_at < %(at)s AND c.opened_at < %(since)s - interval '2 seconds' END
-  AND (c.kind = %(kind)s OR c.job = %(job)s OR c.source = %(source)s
+  AND (c.kind = %(kind)s OR (c.origin IN ('scheduler', 'run') AND (c.job = %(job)s OR c.source = %(source)s))
        OR (%(words)s <> '' AND c.words @@ to_tsquery('simple', %(words)s)))
 ) scored) counted
 WHERE origin <> 'lesson' OR nth <= %(lessons)s
@@ -201,8 +201,12 @@ GROUP BY 1
 """
 
 
+# words that stand in nearly every error and so make nothing alike
+_USUAL = set(["failed", "error", "errors", "runtimeerror", "valueerror", "exception", "nothing", "written", "chunk", "chunks", "first", "other", "with", "from", "that", "this", "none", "after", "while", "when", "could", "cannot", "have", "been", "without", "request", "response", "account", "address", "path", "machine"])  # fmt: skip
+
+
 def _words(text: str) -> str:
-    found = re.findall(r"[a-z]{4,}|\b[45]\d\d\b", text.lower())
+    found = [w for w in re.findall(r"[a-z]{4,}|\b[45]\d\d\b", text.lower()) if w not in _USUAL]
     return " | ".join(list(dict.fromkeys(found))[:20])
 
 
@@ -240,6 +244,7 @@ def for_model(c: dict[str, Any], names: Iterable[str] = ()) -> dict[str, Any]:
         "id": c["case_id"],
         "day": f"{c['opened_at']:%Y-%m-%d}",
         "what": c["title"],
+        "machine": bundle.MACHINES.get(c["machine"] or ""),
         "source": c["source"],
         "error": c["error"],
         "lasted_min": None if c["lasted_s"] is None else round(c["lasted_s"] / 60),

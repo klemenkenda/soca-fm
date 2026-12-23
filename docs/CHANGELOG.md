@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Better facts for the assistant, D-203 (code)
+
+- A run whose parts all failed says why: "360 chunk(s) failed and nothing was written: 340 x HTTPError 403, 20 x ReadTimeout. The first: ...". Before, only the number was kept, on the page and in the mails too.
+- The assistant also gets, for each problem: what opened within the same half hour, whether the other machine has the same problem and when its job last worked, and whether the code changed or the scheduler or job started within the hour before.
+- Lessons and past alerts that share only the source no longer go along. The question says to follow the counts from three cases on, and not to send an operator to the page they stand on.
+- `python -m soca_fm.assist compare --again` asks about the same cases once more; each answer has its seconds.
+- To deploy: pull, `jobs restart assist`, `jobs restart api`. Running downloads take the new words with their next run. No migration.
+
 ## 2026-12-24: Which data are missing, counted and shown to operators, D-204 (code)
 
 - New jobs `completeness` (each hour: today and yesterday) and `completeness_night` (03:30: the last 62 days, what is usual, how late each feed is, then up to 40 minutes of the history by month). They read raw values and write counts only.

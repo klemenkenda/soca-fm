@@ -5,6 +5,7 @@ No test calls anybody: the model is made up here, and the way out is shut. Every
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import socket
 import time
@@ -16,7 +17,7 @@ pytest.importorskip("fastapi")
 import httpx  # noqa: E402
 
 from soca_fm import assist  # noqa: E402
-from soca_fm.assist import ask, bundle, cases, lessons, model, replay, worker  # noqa: E402
+from soca_fm.assist import around, ask, bundle, cases, lessons, model, replay, worker  # noqa: E402
 
 KEY = "sk-or-invented-0000000000"
 
@@ -553,6 +554,81 @@ def test_old_assessments_of_such_a_source_lose_their_words_and_keep_their_cost(c
     assert len(left) == 2 and "arso_live" not in json.dumps(left) and ask.spent(conn)["day"] == 0.02
     for i in (first, whole):
         assert ask.one(conn, i)["state"] == "failed" and ask.sent(conn, i)["text"] is None
+
+
+def test_the_kinds_of_many_errors_are_counted():
+    import requests
+
+    from soca_fm import error_kinds
+
+    denied = '{"error":{"status":403,"reason":"Forbidden","message":"Insufficient processing units"}}'
+    errors = [requests.HTTPError("403 Client Error: Forbidden for url: https://x.example/a?key=1")] * 3
+    errors += [RuntimeError(denied)] * 5 + [TimeoutError("read")]
+    said = error_kinds.counted(errors)
+    assert (
+        said.startswith("5 x RuntimeError 403, 3 x HTTPError 403, 1 x TimeoutError. The first: {")
+        and denied[:60] in said
+    )
+    text = f"cdse_stats zonal failed: RuntimeError: [cdse_stats] 9 chunk(s) failed and nothing was written: {said}"
+    kinds = {"RuntimeError 403": 5, "HTTPError 403": 3, "TimeoutError": 1}
+    assert error_kinds.read(text) == kinds and error_kinds.read("2 chunk(s) failed") == {}
+    assert error_kinds.read("nothing was written: 4 x Ana Primer 58, 2 x HTTPError 502") == {
+        "other": 4,
+        "HTTPError 502": 2,
+    }
+    # of a source that is not public the numbers by kind go, the text does not
+    out = bundle.error(text, "entsoe")[0]
+    assert out["failed_parts_by_kind"] == kinds and "error_text" not in out and "Insufficient" not in json.dumps(out)
+    many = error_kinds.counted([type(f"Odd{c}Error", (Exception,), {})("x") for c in "abcdef"])
+    assert many.startswith("1 x OddaError") and "2 x other" in many
+
+
+def test_what_happened_around_a_problem(tmp_path, monkeypatch):
+    now = time.time()
+    since = now - 600
+    p, main = machine()
+    p["since"] = since
+    main |= {"here": True, "started": since - 1200, "age_s": 5}
+    job = {"fails": 2, "last_ok": now - 7200, "last_write": now - 3600}
+    other = {"role": "atena", "age_s": 30, "jobs": {"arso_live": job}, "alerts": [{**p, "title": "SECRET"}]}
+    near = {"key": "stale:nap", "job": "nap", "since": since + 60, "title": "SECRET", "text": "SECRET 58"}
+    old = {"key": "stale:nap", "job": "nap", "since": since - 9000}
+    (tmp_path / "logs").mkdir()
+    (tmp_path / "logs" / "HEAD").write_text("x")
+    machines, opened = [("sentinel", main), ("atena", other)], [("sentinel", main, p), ("atena", other, p)]
+    got = around.facts(
+        "sentinel", main, p, machines, [*opened, ("sentinel", main, near), ("atena", other, old)], now, tmp_path
+    )
+    assert got["opened_together"] == {"n": 1, "of_other_sources": 1,
+                                      "problems": [{"kind": "stale", "source": "nap", "machine": "main"}]}  # fmt: skip
+    assert got["other_machine"] == {"state": "runs this job too", "same_problem_open": True, "failed_runs_in_a_row": 2,
+                                    "last_good_run_min_ago": 120, "last_file_min_ago": 60}  # fmt: skip
+    assert got["scheduler_started_min_before"] == 20 and "SECRET" not in json.dumps(got)
+    assert "code_changed_min_before" not in got  # it changed after the problem opened
+    monkeypatch.setattr(bundle.sources, "ADMINS_ONLY", {"nap"}, raising=False)
+    assert "opened_together" not in around.facts(
+        "sentinel", main, p, machines, [("sentinel", main, near)], now, tmp_path
+    )
+    other["age_s"] = 7200
+    assert "not known" in around.facts("sentinel", main, p, machines, [], now, tmp_path)["other_machine"]["state"]
+    other |= {"age_s": 5, "jobs": {"arso_live": {"standby": True}}}
+    assert around.facts("sentinel", main, p, machines, [], now, tmp_path)["other_machine"] == {
+        "state": "does not run this job now"
+    }
+
+
+def test_a_lesson_or_an_alert_needs_more_than_the_same_source(conn, world):
+    cases.refresh(conn)
+    conn.execute(
+        "INSERT INTO problem_case (origin, ref, kind, source, opened_at, closed_at, title) VALUES "
+        "('alert', '1', 'range', 'arso_live', now() - interval '3 days', now() - interval '2 days', 'x'), "
+        "('alert', '2', 'stale', 'arso_live', now() - interval '3 days', now() - interval '2 days', 'x')"
+    )
+    now = dt.datetime.now(dt.UTC)
+    facts = {"kind": "stale", "job": "arso_live", "source": "arso_live"}
+    found = cases.similar(conn, facts, now, now, live=True, limit=50)
+    assert found and {c["kind"] for c in found} == {"stale"}
+    assert cases._words("RuntimeError: 36 chunk(s) failed and nothing was written") == ""
 
 
 def test_lessons_do_not_crowd_out_what_happened(conn, world):

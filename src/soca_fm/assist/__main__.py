@@ -24,14 +24,14 @@ from . import ask, bundle, cases, model, replay, worker
 
 def _compare(conn: psycopg.Connection[Any], args: argparse.Namespace) -> dict[str, Any]:
     if args.dry:
-        return replay.compare(conn, args.models, args.cases, args.most_usd, dry=True)
+        return replay.compare(conn, args.models, args.cases, args.most_usd, dry=True, again=args.again)
     with (C.JOBS / "assist_compare.jsonl").open("a", encoding="utf-8") as f:  # opened before anything is paid for
 
         def keep(answer: dict[str, Any]) -> None:
             f.write(json.dumps({"at": round(time.time()), **answer}, ensure_ascii=False) + "\n")
             f.flush()
 
-        return replay.compare(conn, args.models, args.cases, args.most_usd, keep=keep)
+        return replay.compare(conn, args.models, args.cases, args.most_usd, again=args.again, keep=keep)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--models", nargs="+", required=True)
     p.add_argument("--cases", type=int, default=8)
     p.add_argument("--most-usd", type=float, required=True)
+    p.add_argument("--again", action="store_true", help="the cases asked about first, once more")
     p.add_argument("--dry", action="store_true", help="ask nobody; show the first text and the highest cost")
     args = ap.parse_args(argv)
     if isinstance(sys.stdout, io.TextIOWrapper):

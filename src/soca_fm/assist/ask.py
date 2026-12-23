@@ -13,7 +13,7 @@ from psycopg.types.json import Jsonb
 
 from soca_fm.jobs import report
 
-from . import MAIL_SHARE, REPLAY_SHARE, Setup, bundle, model
+from . import MAIL_SHARE, REPLAY_SHARE, Setup, around, bundle, model
 
 Conn = psycopg.Connection[Any]
 WAIT = dt.timedelta(minutes=10)  # nobody took the request up: it is given up, and not paid for later
@@ -42,7 +42,8 @@ class Now:
 
     def __init__(self) -> None:
         self.at = dt.datetime.now(dt.UTC).timestamp()
-        self.open = [(role(m), m, p) for m in report.machines() for p in m["alerts"]]
+        self.machines = [(role(m), m) for m in report.machines()]
+        self.open = [(r, m, p) for r, m in self.machines for p in m["alerts"]]
 
     def prints(self) -> dict[tuple[str, str], tuple[dt.datetime | None, str]]:
         return {(r, str(p["key"])): (_time(p.get("since")), bundle.fingerprint(p, m, self.at)) for r, m, p in self.open}
@@ -73,7 +74,7 @@ def request(
     for r, m, p in order:
         found = bundle.facts(p, m, now.at, names)
         if found is not None and len(facts) < PROBLEMS_MAX:
-            facts.append(found[0])
+            facts.append(found[0] | around.facts(r, m, p, now.machines, now.open, now.at))
             covers.append({"machine": r, "key": p["key"], "title": p.get("title") or p["key"], "since": p.get("since")})
             took += found[1]
     if not facts:
