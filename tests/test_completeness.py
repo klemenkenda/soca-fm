@@ -5,7 +5,7 @@ import datetime as dt
 
 import pytest
 
-from soca_fm.completeness import ZONE, by_day, by_month, count, feed_of, month_number, pace, rule_of, usual_day
+from soca_fm.completeness import ZONE, Feed, by_day, by_month, count, feed_of, month_number, pace, rule_of, usual_day
 
 NOW = dt.datetime(2026, 12, 23, 22, tzinfo=ZONE)
 T = NOW.date().toordinal()
@@ -261,6 +261,40 @@ def test_history_is_counted_once_and_again_only_when_files_changed(db, store):
     assert holes[0] >= 3 and holes[1] == 70
     assert count.run(db, "history", NOW)["history"] == 0
     assert count.run(db, "history", NOW + dt.timedelta(days=40))["history"] == 0  # no new file
+
+
+def test_a_new_rule_counts_the_months_of_a_source_from_the_beginning(db, store, monkeypatch, capsys):
+    for i in range(3):  # with two whole years without a value: no file of them yet
+        gone = range(3000, 4000)
+        store("arhiv", f"arhiv:{i}", days=[d for d in range(1, 5000) if d not in gone], per_day=1, period="1 day")
+    store("drug", "drug:a", days=range(1, 100))
+    assert count.run(db, "history", NOW)["history"] == 2
+
+    def missing():
+        return sum(r["missing"] for k, r in rows(db, "month").items() if k[0] == "arhiv")
+
+    before = missing()
+    assert before > 2000
+    was = db.execute("SELECT counted_at FROM completeness_history ORDER BY source_id").fetchall()
+    monkeypatch.setattr(count, "rule_of", lambda source, feed: Feed("once"))
+    assert count.run(db, "history", NOW)["history"] == 0 and missing() == before  # nobody asked for it
+    # stopped after one part: what was counted before stays, and the next night goes on by itself
+    monkeypatch.setattr(count, "MANY", 1)
+    calls = iter([False, False, False, True])
+    guard = count.Guard()
+    monkeypatch.setattr(guard, "stop", lambda: next(calls, True))
+    count.run(db, "history", NOW, source="arhiv", again=True, guard=guard)
+    assert missing() == before and db.execute("SELECT count(*) FROM completeness_part").fetchone()[0] > 0
+    # asked for again in the middle: from the beginning, nothing twice
+    later = NOW + dt.timedelta(hours=1)
+    assert count.run(db, "history", later, source="arhiv", again=True)["history"] == 1
+    assert 0 < missing() < before
+    assert {r["series"] for k, r in rows(db, "month").items() if k[0] == "arhiv"} <= {0, 3}
+    now_ = db.execute("SELECT counted_at FROM completeness_history ORDER BY source_id").fetchall()
+    assert sum(a != b for a, b in zip(was, now_, strict=True)) == 1  # the other source was left alone
+    with pytest.raises(SystemExit):
+        count.main(["history", "--again"])
+    assert "--source" in capsys.readouterr().err
 
 
 def test_a_fault_in_one_source_does_not_stop_the_others(db, store, monkeypatch):

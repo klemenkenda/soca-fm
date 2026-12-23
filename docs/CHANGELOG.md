@@ -7,7 +7,8 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-24: Missing data: no car at a charging point is not a gap, D-204 (code)
 
 - NAP's charging points are counted by status, and a status is written only where it is above 0. Hours without a charging car looked like missing data. The feed is now judged by the hours in which anything of it came.
-- To deploy: pull, `jobs restart api`, then `python -m soca_fm.completeness night --source nap --days 400` once.
+- `python -m soca_fm.completeness history --source <name> --again` counts the months of one source from the beginning, as after a change of its rule. Without it they are counted again after 30 days at the earliest, and only if files came. The old months stay until the new ones are done.
+- To deploy: pull, `jobs restart api`, then once `python -m soca_fm.completeness night --days 400` and `python -m soca_fm.completeness history --source arso_meteo --again`.
 
 ## 2026-12-24: Why data are missing, D-204 (code)
 
