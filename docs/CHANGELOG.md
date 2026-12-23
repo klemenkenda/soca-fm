@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: A visitor's browser uses the answers it has kept, D-181 (code)
+
+- `Authorization` is no longer in `Vary` for requests without a token: because of it the browser asked for everything again at each reload. Who is logged in is asked for each time as before; an answer to a token is not to be stored at all. Nothing is `public` any more.
+- To deploy: pull, `jobs restart api`. No migration, no web build.
+
 ## 2026-12-23: The pages wait when the API refuses, and Slovenia now asks for less (code)
 
 - When the API says that there were too many requests, a page waits as long as it is told and asks again, one request after another, up to three times; a line at the foot of the window says so. Until now that part stayed empty or said that it failed. What writes is never sent again by itself.

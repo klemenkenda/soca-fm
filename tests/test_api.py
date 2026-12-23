@@ -927,8 +927,8 @@ def test_who_may_see_internal_data_sees_it_and_nobody_else_does(client, insider)
         assert (("supplies", "in", 9) in [(r["type"], r["direction"], r["entity_id"]) for r in relations]) is seen
     meter = ok(insider.get(f"{V1}/series/25"), models.SeriesDetail)
     assert meter["meta"] == {} and meter["access_class"] == "internal"  # who owns the meter stays in the store
-    assert insider.get(f"{V1}/sources").headers["cache-control"].startswith("private")
-    assert client.get(f"{V1}/sources").headers["cache-control"].startswith("public")
+    assert insider.get(f"{V1}/sources").headers["cache-control"] == "private, no-store"
+    assert client.get(f"{V1}/sources").headers["cache-control"].startswith("private, max-age=")
 
 
 def test_a_bad_token_is_401_and_a_dead_session_is_taken_back(client, monkeypatch):
@@ -967,7 +967,7 @@ def test_answers_are_cached_compressed_and_revalidated(app, client, monkeypatch)
     url, params = f"{V1}/series", {"limit": 1000}
     first = client.get(url, params=params)
     assert first.headers["x-cache"] == "miss" and first.headers["content-encoding"] == "gzip"
-    assert first.headers["cache-control"] == f"public, max-age={cache.TTL_LIST}"
+    assert first.headers["cache-control"] == f"private, max-age={cache.TTL_LIST}"
     assert "Cookie" in first.headers["vary"] and "Accept-Encoding" in first.headers["vary"]
 
     from soca_fm.store import db as store_db
@@ -988,12 +988,41 @@ def test_answers_are_cached_compressed_and_revalidated(app, client, monkeypatch)
     assert client.get(url, params={"limit": 999}).headers["x-cache"] == "miss"  # another question
 
 
+@pytest.mark.parametrize("path", ["/series", "/latest?quantity=pm10", "/map/base", "/sources", "/events/types"])
+def test_only_who_is_not_known_may_keep_an_answer(client, path, monkeypatch):
+    """The same address, asked by a visitor, a person with a session and a caller with a token (D-181)."""
+    from soca_fm.api.access import SESSION_COOKIE
+
+    def resolve(conn, session_cookie=None, bearer=None, ip=None):
+        return Access.anonymous(clear_cookie=True) if session_cookie == "old" else INSIDER
+
+    monkeypatch.setattr(deps, "resolve", resolve)
+    visitor = client.get(V1 + path)
+    assert visitor.headers["cache-control"].startswith("private, max-age=")
+    assert "Cookie" in visitor.headers["vary"] and "Authorization" not in visitor.headers["vary"]
+    for session in ("good", "old"):  # also one that has run out
+        person = client.get(V1 + path, headers={"Cookie": f"{SESSION_COOKIE}={session}"})
+        assert person.headers["cache-control"] == "private, no-cache" and "Cookie" in person.headers["vary"]
+    script = client.get(V1 + path, headers={"Authorization": "Bearer good"})
+    assert script.headers["cache-control"] == "private, no-store" and "Authorization" in script.headers["vary"]
+    same = client.get(V1 + path, headers={"Authorization": "Bearer good", "If-None-Match": script.headers["etag"]})
+    assert same.status_code == 304 and same.headers["cache-control"] == "private, no-store"
+
+
+def test_nothing_public_is_said_of_any_answer_and_alerts_are_asked_each_time(client):
+    assert client.get(f"{V1}/alerts").headers["cache-control"] == "private, no-cache"
+    for path in ("/auth/me", "/ready"):
+        assert "no-store" in client.get(V1 + path).headers["cache-control"]
+    for path in ("/sources", "/quantities", "/events", "/growth", "/map/base", "/alerts"):
+        assert "public" not in client.get(V1 + path).headers["cache-control"]
+
+
 def test_new_values_of_a_source_drop_what_was_made_from_it(app, client):
     latest, lists = f"{V1}/latest?quantity=air_temperature", f"{V1}/series"
     pm10 = f"{V1}/latest?quantity=pm10"
     for url in (latest, pm10, lists, f"{V1}/series/1/data", f"{V1}/series/1/data?start={DAY1}&end={DAY2}"):
         assert client.get(url).headers["x-cache"] == "miss"
-    assert client.get(latest).headers["cache-control"] == f"public, max-age={cache.TTL_LATEST}"
+    assert client.get(latest).headers["cache-control"] == f"private, max-age={cache.TTL_LATEST}"
     assert app.state.cache.invalidate(1) == 2  # arso_live: its latest values and its open-ended range
     assert client.get(latest).headers["x-cache"] == "miss"
     assert client.get(f"{V1}/series/1/data").headers["x-cache"] == "miss"
@@ -1052,7 +1081,7 @@ def test_an_answer_that_ran_out_is_made_by_the_next_who_asks():
 def test_the_base_map_is_the_same_for_everybody_and_made_once(client):
     first = client.get(f"{V1}/map/base")
     again = client.get(f"{V1}/map/base", headers={"If-None-Match": first.headers["etag"]})
-    assert first.headers["x-cache"] == "miss" and first.headers["cache-control"].startswith("public, max-age=")
+    assert first.headers["x-cache"] == "miss" and first.headers["cache-control"].startswith("private, max-age=")
     assert again.status_code == 304 and again.headers["x-cache"] == "hit"
 
 

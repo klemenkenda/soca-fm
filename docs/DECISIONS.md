@@ -2937,6 +2937,23 @@ With the 25 days of record that a live forecast has it is 18 %. Three weeks of o
 
 So the wells that start from a part of a day, and only those, have it widened (`calibration_part`): by 1.52 for today and by 1.33 for the six days after. The medians and the wells with a whole day are not touched. Each week was tried with the factors of the other two, late wells only:
 
+**To be looked at again in February 2027**, with a longer record, with the trial of D-173: the gain, the band, and 85040.
+
+## D-181: A visitor's browser may keep answers, that of a known person asks each time (2026-12-23)
+
+**Context.** Answers said how long they may be kept, but no page ever used a kept one: a reload of Slovenia now asked for all 24 again. `Vary` named `Authorization`, and Chromium then always asks. Each question counts towards the 60 a minute of a visitor, so a third quick reload was refused.
+
+**Decision.** `cache.keeping` decides by what the request carries:
+
+- **Neither session nor token:** `private, max-age`, as long as the answer is kept in the API itself, and no `Authorization` in `Vary`.
+- **A session cookie, also one that has run out:** `private, no-cache`. The browser asks each time, as before, so a login, a logout, another person or a changed grant counts at once.
+- **A token:** `private, no-store`, and `Authorization` stays in `Vary`.
+- **`Vary: Cookie` stays everywhere.** With it the browser does not give a visitor's answer to somebody who has logged in.
+- **Nothing is `public`,** so no proxy on the way keeps an answer.
+- **Alerts are asked for each time**, by visitors too. What was never kept (`/auth/me`, `/ready`, dashboards) stays so.
+
+**Consequences.** New values may reach a visitor's reloaded page up to 15 seconds later, as the API cannot take back what a browser holds. A script inside a browser that asks the same address first without and then with a token may get the visitor's answer until it runs out: it holds only what is open to everybody. The limit itself is unchanged.
+
 | Week left out | factors of the other two | within the band before | after |
 |---|---|---|---|
 | 3 to 9 December | 1.52 / 1.33 | 68 % | 80 % |
