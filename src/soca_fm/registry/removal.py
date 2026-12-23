@@ -81,7 +81,9 @@ def said(found: dict[str, Any], done: bool) -> str:
     lines += [f"  {p}" for p in found["paths"]]
     lines.append(f"  {found['files']} files, {found['bytes'] / 1e6:.1f} MB")
     lines += [f"  {n} rows of {table}" for table, n in found["rows"].items()]
-    lines.append("  Left: nightly dumps of the database, up to 14 days here and four weeks on the backup machine.")
+    lines.append(
+        "  Left: the dumps of the database made before hold its events, up to 14 days here and four weeks on the backup machine."
+    )
     if not done:
         lines.append("  This cannot be undone. Pause its job, then run the command again with --yes.")
     return "\n".join(lines)

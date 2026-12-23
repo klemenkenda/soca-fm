@@ -19,6 +19,8 @@ import time
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 
+from soca_fm import admins_only
+
 from . import common as C
 
 GAP_S = 600
@@ -55,8 +57,16 @@ def _hm(t: float) -> str:
     return time.strftime("%d %b %H:%M", time.localtime(t))
 
 
+def _said(p: dict) -> tuple[str, str]:
+    """Title and text of a problem in a mail. A mail can reach people who are not admins: of a source for admins
+    only it says no more than that there is something to look at."""
+    if p.get("admins_only") or any(admins_only.named(p.get(k)) for k in ("job", "title", "text")):
+        return "a source for admins only has a problem", "See the page of the jobs."
+    return p["title"], p["text"]
+
+
 def _more(head: str, ps: list) -> str:
-    return f"[SOCA-FM] {head}{ps[0]['title']}" + (f" and {len(ps) - 1} more" if len(ps) > 1 else "")
+    return f"[SOCA-FM] {head}{_said(ps[0])[0]}" + (f" and {len(ps) - 1} more" if len(ps) > 1 else "")
 
 
 class Alerts:
@@ -89,6 +99,7 @@ class Alerts:
         self.notes.append(text)
 
     def update(self, found: dict[str, dict]) -> None:
+        found = {k: {**p, "admins_only": True} if admins_only.named(k) else p for k, p in found.items()}
         now = time.time()
         for k, p in found.items():
             if k in self.open:
@@ -126,11 +137,11 @@ class Alerts:
         for head, ps in (("Needs attention", crit), ("Warnings", warn)):
             if ps:
                 parts.append(
-                    head + "\n" + "\n".join(f"- {p['title']} (since {_hm(p['since'])})\n  {p['text']}" for p in ps)
+                    head + "\n" + "\n".join(f"- {_said(p)[0]} (since {_hm(p['since'])})\n  {_said(p)[1]}" for p in ps)
                 )
         if self.closed:
             parts.append(
-                "Solved\n" + "\n".join(f"- {p['title']} ({_hm(p['since'])} to {_hm(p['until'])})" for p in self.closed)
+                "Solved\n" + "\n".join(f"- {_said(p)[0]} ({_hm(p['since'])} to {_hm(p['until'])})" for p in self.closed)
             )
         try:
             sent = send(subject, "\n\n".join([*parts, url]) + "\n")

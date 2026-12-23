@@ -20,7 +20,7 @@ from soca_fm.api import PREFIX, deps  # noqa: E402
 from soca_fm.assist import bundle  # noqa: E402
 from soca_fm.auth import Access  # noqa: E402
 from soca_fm.events import counts  # noqa: E402
-from soca_fm.jobs import backup  # noqa: E402
+from soca_fm.jobs import alerts, backup  # noqa: E402
 from soca_fm.jobs import common as jobs  # noqa: E402
 from soca_fm.registry import removal, sources  # noqa: E402
 from soca_fm.store.queries import registry  # noqa: E402
@@ -192,3 +192,30 @@ def test_the_command_shows_first_and_then_deletes_all_of_it(db, tmp_path, monkey
     assert db.execute("SELECT count(*) FROM source_grant").fetchone()[0] == 0
     assert db.execute("SELECT count(*) FROM event").fetchone()[0] == 1 and all(f.exists() for f in kept)
     removal.remove(db, NAME, tmp_path)  # a second run finds nothing and does no harm
+
+
+def test_a_mail_does_not_say_what_it_is_about(monkeypatch, tmp_path):
+    sent = []
+    monkeypatch.setattr(jobs, "JOBS", tmp_path)
+    monkeypatch.setattr(alerts, "send", lambda subject, body: sent.append(subject + body) or True)
+    a = alerts.Alerts()
+    found = {
+        f"failing:{NAME}": {
+            "level": "critical",
+            "title": "Cuts of C.: failed",
+            "text": "HTTP 500 at Laško",
+            "job": "x",
+        },
+        "late:nap": {"level": "critical", "title": "nap: no new data", "text": "since noon", "job": "nap"},
+    }
+    a.update(found)
+    a.mail("https://here")
+    assert "a source for admins only has a problem" in sent[0] and "nap: no new data" in sent[0]
+    a = alerts.Alerts(a.dump())  # survives a restart
+    a.update({})
+    a.last_mail = 0
+    a.mail("https://here")
+    assert len(sent) == 2 and "Solved" in sent[1]
+    assert not [w for m in sent for w in (NAME, "Cuts of C.", "HTTP 500", "Laško") if w in m]
+    # the page of the jobs has the words, for admins alone
+    assert "HTTP 500" in (tmp_path / "alerts.jsonl").read_text("utf-8")
