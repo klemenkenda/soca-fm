@@ -23,7 +23,7 @@ import psycopg
 from soca_fm.config import get_settings
 from soca_fm.store import db
 
-from . import inventory, licences, normalise, quantities, sync
+from . import inventory, licences, normalise, quantities, removal, sync
 
 log = logging.getLogger("soca_fm.registry")
 
@@ -146,6 +146,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", type=Path, default=inventory.OUT)
     p = sub.add_parser("licences", help="write docs/LICENCES.md anew from the connectors")
     p.add_argument("--check", action="store_true", help="only say whether the file is current")
+    p = sub.add_parser("remove", help="delete a source for admins only and all that was collected of it")
+    p.add_argument("source")
+    p.add_argument("--yes", action="store_true", help="delete; without it the command only shows what there is")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     if hasattr(sys.stdout, "reconfigure"):
@@ -203,6 +206,14 @@ def main(argv: list[str] | None = None) -> int:
         with db.connect() as conn:
             if a.command == "review":
                 print(review(conn, a.limit))
+                return 0
+            if a.command == "remove":
+                try:
+                    act = removal.remove if a.yes else removal.plan
+                    print(removal.said(act(conn, a.source, get_settings().data_dir), a.yes))
+                except removal.Refused as why:
+                    log.error("nothing was deleted: %s", why)
+                    return 1
                 return 0
             if a.command == "inventory":
                 log.info("wrote %s", inventory.write(conn, a.out))

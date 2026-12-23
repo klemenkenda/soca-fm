@@ -18,6 +18,7 @@ from typing import Any
 import psycopg
 import psycopg_pool
 
+from soca_fm import admins_only
 from soca_fm.jobs import report
 from soca_fm.store.queries import registry, system
 from soca_fm.store.queries.access import Access
@@ -43,6 +44,7 @@ COMPONENTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "cerknica": ("compute", ("cerknica",)),
     "battery": ("compute", ("battery",)),
     "scenarios": ("compute", ("scenarios", "road_breaks")),
+    "missing": ("compute", ("completeness", "completeness_night")),
     "assist": ("compute", ("assist",)),
     "site": ("serve", ("dashboard",)),
     "api": ("serve", ("api",)),
@@ -256,7 +258,7 @@ def build(conn_of: Callable[[], psycopg.Connection[Any]], access: Access) -> Row
             continue
         source = s.source_of(str(d.get("command", "")))
         if source not in visible:
-            hidden += 1
+            hidden += not admins_only.named(source)  # of such a source not even the number
             continue
         feed = {**s.job(name), "title": d.get("title") or name, "source": source, "only_now": bool(d.get("critical"))}
         feeds.append(feed)

@@ -1,0 +1,145 @@
+"""The page of missing data (D-204): the counts of ``soca_fm.completeness`` as rows of cells on one axis."""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections import defaultdict
+from typing import Any
+
+import psycopg
+
+from soca_fm import admins_only, completeness
+from soca_fm.store.queries import missing as queries
+
+from .access import Access
+
+Conn = psycopg.Connection[Any]
+SPANS = {"month": "day", "year": "week", "all": "year"}  # what a cell is
+LIVE = 90  # days: a source with values since then is live, else an archive
+MANY = 400  # cells of one answer at most
+
+
+def next_cell(day: dt.date, unit: str) -> dt.date:
+    if unit in ("day", "week"):
+        return day + dt.timedelta(days=1 if unit == "day" else 7)
+    if unit == "year":
+        return dt.date(day.year + 1, 1, 1)
+    return completeness.month_start(completeness.month_number(day) + 1)
+
+
+def cell_of(day: dt.date, unit: str) -> dt.date:
+    """The beginning of the cell a day is in."""
+    if unit == "week":
+        return day - dt.timedelta(days=day.weekday())
+    return day if unit == "day" else day.replace(day=1) if unit == "month" else day.replace(month=1, day=1)
+
+
+def axis(since: dt.date, until: dt.date, unit: str) -> list[dt.date]:
+    out: list[dt.date] = []
+    day = cell_of(since, unit)
+    while day < until and len(out) < MANY:
+        out.append(day)
+        day = next_cell(day, unit)
+    return out
+
+
+def _span(conn: Conn, access: Access, span: str, today: dt.date) -> list[dt.date]:
+    until = today + dt.timedelta(days=1)
+    if span == "month":
+        return axis(today - dt.timedelta(days=30), until, "day")
+    if span == "year":
+        return axis(today - dt.timedelta(days=52 * 7), until, "week")
+    return axis(queries.first_month(conn, access) or today, until, "year")
+
+
+def _share(row: dict[str, Any]) -> float | None:
+    return round(row["missing"] / row["due"], 4) if row["due"] else None
+
+
+def _hidden(access: Access) -> frozenset[str]:
+    """Sources only a logged in admin may know of (D-202). The queries leave them out already; this is the second lock."""
+    return frozenset() if access.everything and access.via != "token" else admins_only.NAMES
+
+
+def _cell(row: dict[str, Any], fewer: bool) -> dict[str, Any]:
+    keep = ("came", "due", "missing", "series", "short", "silent", "untold", "whole", "doubtful", "hidden")
+    return {"start": row["start"], **{k: row[k] for k in keep}, "fewer": fewer}
+
+
+def overview(conn: Conn, access: Access, span: str, now: dt.datetime) -> dict[str, Any]:
+    """A row per source and feed, those with the most missing first."""
+    today = now.astimezone(completeness.ZONE).date()
+    unit, starts = SPANS[span], _span(conn, access, span, today)
+    hidden, split = _hidden(access), sorted(completeness.split_sources())
+    late = {(r["source"], r["feed"]): r for r in queries.delays(conn, access)}
+    by: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for r in queries.cells(conn, access, unit, starts[0]):
+        by[r["source"], r["feed"]].append(r)
+    rows, irregular = [], []
+    for f in queries.feeds(conn, access, split):
+        source, feed = f["source"], f["feed"]
+        if source in hidden:
+            continue
+        name = {"source": source, "feed": feed, "title": f["title"], "first": f["first_ts"], "last": f["last_ts"]}
+        if completeness.rule_of(source, feed).how == "irregular":
+            irregular.append(name)
+            continue
+        mine = by.get((source, feed), [])
+        due, missing = sum(r["due"] for r in mine), sum(r["missing"] for r in mine)
+        delay = late.get((source, feed))
+        rows.append(
+            {
+                **name,
+                "live": f["last_ts"] >= now - dt.timedelta(days=LIVE),
+                "due": due,
+                "missing": missing,
+                "complete": missing <= completeness.COMPLETE * due,
+                "delay_h": round(delay["delay_s"] / 3600, 1) if delay else None,
+                "delay_from": delay["delay_from"] if delay else None,
+                # fewer than once: what is usual now is under 85 % of what the same series brought at their best
+                "cells": [_cell(r, r["usual"] < 0.85 * r["once"]) for r in mine],
+            }
+        )
+    rows.sort(key=lambda r: (not r["live"], -(r["missing"] / r["due"] if r["due"] else 0), r["source"], r["feed"]))
+    return {
+        "span": span, "unit": unit, "starts": starts, "counted_at": queries.counted_at(conn, access), "rows": rows,
+        "irregular": irregular,
+    }  # fmt: skip
+
+
+def detail(
+    conn: Conn, access: Access, source: str, feed: str, unit: str, since: dt.date, until: dt.date
+) -> dict[str, Any] | None:
+    """One source nearer: its own cells, and the places (or series without one) with something missing in them."""
+    known = [f for f in queries.feeds(conn, access, sorted(completeness.split_sources()), source) if f["feed"] == feed]
+    if not known or source in _hidden(access):
+        return None
+    starts = axis(since, until, unit)
+    whole = queries.cells(conn, access, unit, starts[0], until, source)
+    split = source in completeness.split_sources()
+    gaps = queries.places(conn, access, source, unit, starts[0], until, feed=feed if split else None)
+    of: dict[Any, dict[str, Any]] = {}
+    for g in gaps:
+        key = ("place", g["place"]) if g["place"] is not None and g["name"] else ("series", g["series_id"])
+        row = of.setdefault(
+            key,
+            {"place": g["place"] if key[0] == "place" else None, "name": g["name"] or g["key"], "series": set(),
+             "missing": 0, "cells": {}},
+        )  # fmt: skip
+        row["series"].add(g["series_id"])
+        row["missing"] += g["due"] - g["came"]
+        cell = row["cells"].setdefault(g["start"], {"start": g["start"], "due": 0, "came": 0, "missing": 0, "whole": 0})
+        cell["due"] += g["due"]
+        cell["came"] += g["came"]
+        cell["missing"] += g["due"] - g["came"]
+        cell["whole"] = max(cell["whole"], g["whole"])
+    places = sorted(of.values(), key=lambda r: (-r["missing"], r["name"]))
+    return {
+        "source": source, "feed": feed, "title": known[0]["title"], "unit": unit, "starts": starts,
+        "cells": [_cell(r, r["usual"] < 0.85 * r["once"]) for r in whole if r["feed"] == feed],
+        "n_places": len(places),
+        "places": [
+            {**p, "series": len(p["series"]), "cells": [p["cells"][k] for k in sorted(p["cells"])]}
+            for p in places[: queries.PLACES]
+        ],
+    }  # fmt: skip

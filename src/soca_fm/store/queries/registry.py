@@ -15,6 +15,7 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from soca_fm import admins_only
 from soca_fm.store.existing import existing
 
 from . import plants
@@ -44,6 +45,9 @@ _POINT = "CASE WHEN GeometryType({g}) = 'POINT' THEN {g} ELSE ST_PointOnSurface(
 # readings of a road section when a car drives over it are no time series: they are counted apart (D-126)
 _IS_SERIES = "s.kind IS DISTINCT FROM 'reading'"
 
+# what the totals count, which anybody may read: nothing of a source for admins only
+_COUNTED = "source_id NOT IN (SELECT source_id FROM source WHERE name = ANY(%(hidden)s))"
+
 
 # ------------------------------------------------------------------ sources, quantities
 def sources(conn: Conn, access: Access, *, name: str | None = None) -> list[Row]:
@@ -70,16 +74,18 @@ def totals(conn: Conn) -> Row:
     """How many sources, series and values the store holds in all, whatever their class, and what it holds
     that is no series: events, buildings, places and road sections. Numbers
     and nothing that names a source: anybody may know how much there is beyond what they see. The
-    values are the series' counts the loader and the lake keep (``n_obs``), not a count of rows."""
+    values are the series' counts the loader and the lake keep (``n_obs``), not a count of rows.
+    A source for admins only is in none of them."""
     return _rows(
         conn,
-        f"SELECT (SELECT count(*) FROM source) AS sources, count(*) FILTER (WHERE {_IS_SERIES}) AS series, "
+        f"SELECT (SELECT count(*) FROM source WHERE name <> ALL(%(hidden)s)) AS sources, count(*) FILTER (WHERE {_IS_SERIES}) AS series, "
         f"count(*) FILTER (WHERE NOT {_IS_SERIES}) AS road_sections, "
         "coalesce(sum(s.n_obs), 0)::bigint AS observations, "
-        "(SELECT count(*) FROM event) AS events, "
+        f"(SELECT count(*) FROM event WHERE {_COUNTED}) AS events, "
         f"(SELECT count(*) FROM entity e WHERE e.type <> 'road_segment' AND {existing('e')}) AS places, "
         "(SELECT coalesce(sum(rows), 0)::bigint FROM register_import WHERE register = 'gurs_kn:buildings') AS buildings "
-        "FROM series s",
+        f"FROM series s WHERE {_COUNTED}",
+        {"hidden": list(admins_only.NAMES)},
     )[0]
 
 
@@ -89,15 +95,15 @@ def growth(conn: Conn, days: int) -> dict[str, list[int]]:
     is still to come, are not counted; the values of the lake are not either (archives, nothing of now)."""
     span = "floor(extract(epoch FROM now() - {t}) / 86400)::int"
     found: dict[str, list[int]] = {}
-    for name, count, table, t in (
-        ("observations", "sum(n)", "obs_1h", "ts"),
-        ("events", "count(*)", "event", "t_start"),
+    for name, count, table, t, only in (
+        ("observations", "sum(n)", "obs_1h", "ts", "TRUE"),  # a source for admins only has no series
+        ("events", "count(*)", "event", "t_start", _COUNTED),
     ):
         rows = _rows(
             conn,
             f"SELECT {span.format(t=t)} AS ago, {count}::bigint AS n FROM {table} "
-            f"WHERE {t} > now() - make_interval(days => %(days)s) AND {t} <= now() GROUP BY 1",
-            {"days": days},
+            f"WHERE {t} > now() - make_interval(days => %(days)s) AND {t} <= now() AND {only} GROUP BY 1",
+            {"days": days, "hidden": list(admins_only.NAMES)},
         )
         by = {r["ago"]: int(r["n"] or 0) for r in rows}
         found[name] = [by.get(ago, 0) for ago in reversed(range(days))]

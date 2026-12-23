@@ -47,6 +47,8 @@ Rules 1 and 3 are not yet enforced by code: there are no public statistics over 
 
 Data that is not public is opened per source, to a named person or to an institution, by an admin (`source_grant`; DEPLOYMENT.md §3.10). `internal` data needs a grant that says so. A newly invited person sees what the public sees. Tests in CI call every endpoint as a person without grants and as nobody, and fail if anything hidden is returned.
 
+**A source for admins only** (D-202, `soca_fm/admins_only.py`) cannot be opened by a grant, and one written past that rule opens nothing. No token shows it, an admin's neither, so it does not reach an assistant. It is in no total; operators do not find it on their pages, and a mail of the scheduler says only that such a source has a problem.
+
 A person may let an assistant (Claude and similar) read with an API token of theirs, at `/mcp` (D-185). It gets what the person may see, and what it gets reaches the provider of the assistant: with the scope `read:restricted` also restricted and internal data. The owner allowed this on 2026-12-23. Whether the terms of each provider of data do is not settled (§6).
 
 **The assistant for problems (D-203)** sends, only when an operator asks, by the owner's consent of 2026-12-23: names of jobs and sources, times, counts, states, cleaned error texts, and operators' notes on what a cause really was. Mails that go out by themselves may ask too, once that is built, and it is tried on past problems by itself. It goes to OpenRouter and to the provider of the chosen model there, and only to providers that keep nothing and do not train on it. Of sources that are not public only the kind of an error is sent, never a text or a value, and an operator's note about them goes without digits. Names and logins of our accounts, e-mail addresses, addresses of machines, paths and secrets are taken out of every text first; a name of somebody without an account cannot be recognised by a program, which is why the page asks for none. Operators see exactly what was sent. Anything beyond this list needs a new consent.
@@ -63,6 +65,8 @@ When a provider withdraws permission, or a data set turns out to hold what it sh
 6. Delete what was derived: indicators, exports and scenario results that used the source; caches empty themselves within an hour.
 7. Backups: note the date. The local mirror drops the files at its next run; the off-machine copy and database dumps made before that date are deleted or left to expire, as agreed with the provider.
 8. Record what was removed, when and why as a decision, and tell the provider.
+
+**A source for admins only** has one command for steps 3 to 5: `python -m soca_fm.registry remove <source>` shows what there is, and with `--yes` deletes it once the job is paused. Its files are never copied to the backup. **The dumps of the database are not reached:** they hold its events up to 14 days on the main machine and up to four weeks on the backup machine. So a provider can be promised that the data are deleted at once from the running system, and from the dumps within four weeks.
 
 **This procedure has not been rehearsed.** Plan 17 step 37 asks for one trial on a small source in a scratch copy.
 

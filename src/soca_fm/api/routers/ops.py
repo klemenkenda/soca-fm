@@ -6,22 +6,23 @@ that scope). Nothing is cached, and nothing may be kept by a browser or a proxy.
 
 from __future__ import annotations
 
+import datetime as dt
 import time
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import psycopg
 from fastapi import APIRouter, Depends, Path, Query, Request
 from starlette.responses import Response
 
 import soca_fm.assist
-from soca_fm import auth
+from soca_fm import admins_only, auth
 from soca_fm.assist import ask
 from soca_fm.jobs import downloads, report
 from soca_fm.store.queries import flow as flow_queries
 from soca_fm.store.queries import ingest as ingest_queries
 from soca_fm.store.queries import system
 
-from .. import cache, errors, flow, models
+from .. import cache, errors, flow, missing, models
 from ..access import Access
 from ..deps import Database, require_scope
 from ..errors import not_found
@@ -40,6 +41,11 @@ router = APIRouter(
 )
 
 
+def _shown(access: Access, record: Any) -> Any:
+    """A record of the scheduler as this operator may read it: sources for admins only are not in it."""
+    return record if access.everything and access.via == "session" else admins_only.without(record)
+
+
 def _private(body: Any) -> Response:
     return Response(cache.dumps(body), media_type=cache.JSON, headers={"Cache-Control": "no-store"})
 
@@ -49,7 +55,7 @@ def jobs(access: Operator) -> Response:
     """The supervisor's record of this machine: every service and download with its state, the open
     problems, the last runs of each job and the problems that closed lately. `age_s` says how old
     the record is; over three minutes the supervisor itself is counted as a problem."""
-    return _private(report.snapshot())
+    return _private(_shown(access, report.snapshot()))
 
 
 @router.get(
@@ -65,7 +71,7 @@ def job_log(
 ) -> Response:
     """The last lines a job wrote, with tokens and passwords in addresses blanked. Only jobs the
     supervisor knows have a log here."""
-    if name not in report.job_names():
+    if name not in report.job_names() or _shown(access, [name]) == []:
         raise not_found("job")
     return _private(report.log_tail(name, lines))
 
@@ -77,7 +83,46 @@ def history(access: Operator) -> Response:
     """Every one-off download with its parts, by year: here, missing, still open at the provider, or nothing
     there; what it does now, why it waits and when it would end. The parts are counted every 30 minutes
     (`planned_at`). Gaps inside the files that are here are not looked for."""
-    return _private(downloads.history())
+    return _private(_shown(access, downloads.history()))
+
+
+@router.get("/missing", response_model=models.OpsMissing, summary="Which data are missing, by source and time")
+def missing_data(
+    db: Database,
+    access: Operator,
+    span: Annotated[
+        Literal["month", "year", "all"], Query(description="31 days by day, 53 weeks by week, or everything by year.")
+    ] = "month",
+) -> Response:
+    """How much came against how much was due, per source and feed. Due is what a series usually brings, and only
+    once the usual delay of its provider has passed. Counted each hour for today and yesterday, each night for the
+    last 62 days, and the history by month some hours a night. Series the caller may not see are not in the sums."""
+    return _private(missing.overview(db.conn, access, span, dt.datetime.now(dt.UTC)))
+
+
+@router.get(
+    "/missing/{source}",
+    response_model=models.OpsMissingDetail,
+    summary="What is missing of one source, by place",
+    responses=NOT_FOUND,
+)
+def missing_of(
+    source: str,
+    db: Database,
+    access: Operator,
+    since: Annotated[dt.date, Query(description="The first day.")],
+    until: Annotated[dt.date, Query(description="The day after the last one.")],
+    feed: Annotated[str, Query(max_length=60)] = "",
+    unit: Annotated[Literal["day", "week", "month", "year"], Query(description="What a cell is.")] = "day",
+) -> Response:
+    """The places of a source with something missing between two days, the worst first, at most 200; each with only
+    the cells in which something is missing. At most 400 cells."""
+    if until <= since:
+        raise errors.Problem(422, "until must be after since")
+    found = missing.detail(db.conn, access, source, feed, unit, since, until)
+    if found is None:
+        raise not_found("source")
+    return _private(found)
 
 
 @router.get("/ingest", response_model=models.OpsIngest, summary="What the loader did lately")
@@ -113,7 +158,7 @@ def data_flow(db: Database, access: Operator) -> Response:
             flow_queries.series_records(db.conn, access),
             flow_queries.event_records(db.conn, access),
             flow_queries.sources(db.conn, access),
-            (report.snapshot() or {}).get("downloads"),
+            (_shown(access, report.snapshot()) or {}).get("downloads"),
             flow_queries.aggregates(db.conn),
             flow_queries.file_rows(db.conn, access),
             flow_queries.forecast_records(db.conn, access),
@@ -136,7 +181,7 @@ def machines(db: Database, access: Operator) -> Response:
         }
     except Exception:  # the page is most needed when something is down
         database = None
-    return _private({"now": time.time(), "machines": report.machines(), "database": database})
+    return _private({"now": time.time(), "machines": _shown(access, report.machines()), "database": database})
 
 
 # ------------------------------------------------------------------ the assistant (D-203)
@@ -194,6 +239,8 @@ def assess(db: Database, access: OperatorChanging, body: models.AssessmentReques
     except ask.Unknown:
         raise not_found("open problem") from None
     except ask.LeftOut:
+        if not access.everything:  # that there is such a problem is for admins only
+            raise not_found("open problem") from None
         raise errors.Problem(409, "Nothing about this problem may leave the server.") from None
     return _assessment(db, made)
 

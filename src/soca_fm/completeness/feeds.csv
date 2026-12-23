@@ -1,0 +1,16 @@
+source,feed,how,delay_h,why
+arso_live,,split,,weather; waters and air come from different files
+entsoe,,split,,a country or zone each
+gie,,split,,storage and LNG are published apart
+nap,,split,,each file of NAP is a feed
+nap,fcd,hours,,travel times: the road sections change all the time
+nap,road_event,irregular,,counts of events per municipality
+nap,roadworks,irregular,,counts of events per municipality
+arso_potresi,,irregular,,earthquakes
+seismic,,irregular,,earthquakes
+calendar,,irregular,,computed here; not measured
+pis_permits,,irregular,,published when the register is
+drinking_water,,irregular,,samples taken now and then
+river_quality,,irregular,,samples taken now and then
+gurs_etn,,irregular,,sales of a month: none in a small municipality is no gap
+police_accidents,,irregular,,published some times a year
