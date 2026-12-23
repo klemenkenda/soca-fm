@@ -33,7 +33,7 @@ import { StoreStrip } from '../components/overview/StoreStrip';
 import { eventColour, quakeColour, shade } from '../colours';
 import { formatNumber, formatTime } from '../format';
 import { useNow } from '../hooks';
-import { groupOfImportant, IMPORTANT, isImportant, LEAST } from '../important';
+import { groupOfImportant, IMPORTANT, inWeek, isImportant, LEAST } from '../important';
 
 /** The layers of the map: quantities measured at stations, and where events happened. */
 const LAYERS = [
@@ -48,7 +48,7 @@ const LAYERS = [
 
 const HOUR = 3_600_000;
 /** What is only important from a severity on; the week's counts do not tell it, so these come one by one. */
-const GRADED = Object.entries(LEAST).map(([type, least]) => ({ types: [type], least }));
+const GRADED = Object.entries(LEAST).map(([type, least]) => ({ types: [type], least: least || undefined }));
 const SQUARE = 0.05; // degrees: a cell of the map
 /** So many kinds have a bar; the rest are one line of words. */
 const BARS = 6;
@@ -165,7 +165,7 @@ export function Overview() {
       const g = groupOfImportant(r.type);
       return g && !(g in LEAST);
     });
-    const single = graded.items.filter((e) => groupOfImportant(e.type)! in LEAST && isImportant(e) && Date.parse(e.t_start) <= now).map((e) => ({
+    const single = inWeek(graded.items).filter((e) => groupOfImportant(e.type)! in LEAST && Date.parse(e.t_start) <= now).map((e) => ({
       type: e.type,
       hour: new Date(Math.floor(Date.parse(e.t_start) / HOUR) * HOUR).toISOString(),
       n: 1,
