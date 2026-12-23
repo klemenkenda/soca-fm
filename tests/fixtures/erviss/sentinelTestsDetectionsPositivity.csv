@@ -1,0 +1,58 @@
+survtype,countryname,yearweek,pathogen,pathogentype,pathogensubtype,indicator,age,value
+primary care sentinel,Slovenia,2026-W50,Influenza,Influenza,total,detections,total,10
+primary care sentinel,Slovenia,2026-W50,Influenza,Influenza,total,positivity,total,16.9
+primary care sentinel,Slovenia,2026-W50,Influenza,Influenza,total,tests,total,59
+primary care sentinel,Slovenia,2026-W50,Influenza,Influenza A,A (unknown),detections,total,0
+primary care sentinel,Slovenia,2026-W50,Influenza,Influenza A,A(H1)pdm09,detections,total,10
+primary care sentinel,Slovenia,2026-W50,Influenza,Influenza A,A(H3),detections,total,0
+primary care sentinel,Slovenia,2026-W50,Influenza,Influenza B,B (unknown),detections,total,0
+primary care sentinel,Slovenia,2026-W50,Influenza,Influenza B,B/Vic,detections,total,0
+primary care sentinel,Slovenia,2026-W50,Influenza,Influenza B,B/Yam,detections,total,0
+primary care sentinel,Slovenia,2026-W50,RSV,RSV,RSV,detections,total,0
+primary care sentinel,Slovenia,2026-W50,RSV,RSV,RSV,positivity,total,0
+primary care sentinel,Slovenia,2026-W50,RSV,RSV,RSV,tests,total,59
+primary care sentinel,Slovenia,2026-W50,RSV,RSV untyped,NA,detections,total,0
+primary care sentinel,Slovenia,2026-W50,RSV,RSV-A,NA,detections,total,0
+primary care sentinel,Slovenia,2026-W50,RSV,RSV-B,NA,detections,total,0
+primary care sentinel,Slovenia,2026-W50,SARS-CoV-2,SARS-CoV-2,SARS-CoV-2,detections,total,12
+primary care sentinel,Slovenia,2026-W50,SARS-CoV-2,SARS-CoV-2,SARS-CoV-2,positivity,total,20.3
+primary care sentinel,Slovenia,2026-W50,SARS-CoV-2,SARS-CoV-2,SARS-CoV-2,tests,total,59
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza,total,detections,total,9
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza,total,detections,total,10
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza,total,positivity,total,17.6
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza,total,positivity,total,18.2
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza,total,tests,total,51
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza,total,tests,total,55
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza A,A (unknown),detections,total,0
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza A,A (unknown),detections,total,0
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza A,A(H1)pdm09,detections,total,9
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza A,A(H1)pdm09,detections,total,10
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza A,A(H3),detections,total,0
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza A,A(H3),detections,total,0
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza B,B (unknown),detections,total,0
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza B,B (unknown),detections,total,0
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza B,B/Vic,detections,total,0
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza B,B/Vic,detections,total,0
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza B,B/Yam,detections,total,0
+primary care sentinel,Slovenia,2026-W49,Influenza,Influenza B,B/Yam,detections,total,0
+primary care sentinel,Slovenia,2026-W49,RSV,RSV,RSV,detections,total,0
+primary care sentinel,Slovenia,2026-W49,RSV,RSV,RSV,detections,total,0
+primary care sentinel,Slovenia,2026-W49,RSV,RSV,RSV,positivity,total,0
+primary care sentinel,Slovenia,2026-W49,RSV,RSV,RSV,positivity,total,0
+primary care sentinel,Slovenia,2026-W49,RSV,RSV,RSV,tests,total,51
+primary care sentinel,Slovenia,2026-W49,RSV,RSV,RSV,tests,total,55
+primary care sentinel,Slovenia,2026-W49,RSV,RSV untyped,NA,detections,total,0
+primary care sentinel,Slovenia,2026-W49,RSV,RSV untyped,NA,detections,total,0
+primary care sentinel,Slovenia,2026-W49,RSV,RSV-A,NA,detections,total,0
+primary care sentinel,Slovenia,2026-W49,RSV,RSV-A,NA,detections,total,0
+primary care sentinel,Slovenia,2026-W49,RSV,RSV-B,NA,detections,total,0
+primary care sentinel,Slovenia,2026-W49,RSV,RSV-B,NA,detections,total,0
+primary care sentinel,Slovenia,2026-W49,SARS-CoV-2,SARS-CoV-2,SARS-CoV-2,detections,total,6
+primary care sentinel,Slovenia,2026-W49,SARS-CoV-2,SARS-CoV-2,SARS-CoV-2,detections,total,5
+primary care sentinel,Slovenia,2026-W49,SARS-CoV-2,SARS-CoV-2,SARS-CoV-2,positivity,total,10.9
+primary care sentinel,Slovenia,2026-W49,SARS-CoV-2,SARS-CoV-2,SARS-CoV-2,positivity,total,9.8
+primary care sentinel,Slovenia,2026-W49,SARS-CoV-2,SARS-CoV-2,SARS-CoV-2,tests,total,51
+primary care sentinel,Slovenia,2026-W49,SARS-CoV-2,SARS-CoV-2,SARS-CoV-2,tests,total,55
+primary care sentinel,Austria,2026-W50,Influenza,Influenza,total,detections,total,28
+primary care sentinel,Austria,2026-W50,Influenza,Influenza,total,positivity,total,18.2
+primary care sentinel,Austria,2026-W50,Influenza,Influenza,total,tests,total,154

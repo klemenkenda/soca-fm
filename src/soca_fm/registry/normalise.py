@@ -74,6 +74,8 @@ UNIT_SPELLINGS = {
     "people/day": "{persons}/d",
     "incidents/day": "{incidents}/d",
     "incidents/h": "{incidents}/h",
+    "samples/week": "{samples}/wk",
+    "consultations per 100000 people per week": "{consultations}/(100000.wk)",
     "accidents/day": "{accidents}/d",
     "interventions/day": "{interventions}/d",
     "flashes/10min": "{flashes}/(10.min)",
@@ -191,6 +193,7 @@ LOCAL_DAY = frozenset(
         "published",
         "sistat",
         "eurostat",
+        "erviss",
     }
 )
 # The feed has no time of its own: the collecting machine's clock is the time stamp (8.4).
