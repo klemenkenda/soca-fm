@@ -218,6 +218,52 @@ class OpsMissingAt(Model):
     series: list[OpsMissingSeries] = Field(description="Those with something missing, the worst first.")
 
 
+class OpsMissingHourPart(Model):
+    start: dt.datetime
+    due: int
+    came: int
+    missing: int
+
+
+class OpsMissingHour(OpsMissingHourPart):
+    series: int
+    short: int = Field(description="Series with something missing.")
+    silent: int = Field(description="Series of which nothing came.")
+
+
+class OpsMissingHoursRow(Model):
+    source: str
+    feed: str
+    due: int
+    missing: int
+    complete: bool
+    cells: list[OpsMissingHour] = Field(description="`due` 0: the usual delay of the feed has not passed yet.")
+
+
+class OpsMissingHours(Model):
+    """The last 24 hours. A feed that usually comes a day later or more is not here: only its days can be judged."""
+
+    starts: list[dt.datetime]
+    rows: list[OpsMissingHoursRow]
+
+
+class OpsMissingHoursPlace(Model):
+    place: int | None = Field(None, description="The entity; null: a series without one.")
+    name: str
+    series: int = Field(description="Its series with something missing.")
+    missing: int
+    cells: list[OpsMissingHourPart] = Field(description="Only those with something missing.")
+
+
+class OpsMissingHoursOf(Model):
+    source: str
+    feed: str
+    starts: list[dt.datetime]
+    waiting: list[dt.datetime] = Field(description="Hours that are not due yet.")
+    n_places: int
+    places: list[OpsMissingHoursPlace] = Field(description="The worst first, at most 200.")
+
+
 class IngestSource(Model):
     source: str
     last_loaded: dt.datetime | None = None

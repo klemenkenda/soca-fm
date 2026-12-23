@@ -7,8 +7,11 @@ import type { MissingUnit } from '../../api/queries';
 import { formatNumber, locale } from '../../format';
 import css from './missing.module.css';
 
+/** What a cell is; hours have an answer of their own. */
+export type CellUnit = MissingUnit | 'hour';
+
 export interface Cell {
-  start: string; came: number; due: number; missing: number; whole: number;
+  start: string; came: number; due: number; missing: number; whole?: number;
   why?: { code: string; n?: number | null; of?: number | null } | null;
   silent?: number; untold?: number; doubtful?: number; hidden?: number; fewer?: boolean;
 }
@@ -24,8 +27,17 @@ export function levelOf(cell: Cell | undefined): Level {
   return share <= 0.02 ? 'ok' : share < 0.1 ? 'p1' : share < 0.3 ? 'p2' : share < 0.6 ? 'p3' : 'p4';
 }
 
+/** "23 December, 14:00 – 15:00", in local time. */
+function hourName(start: string, lang: string): string {
+  const say = (at: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(lang), { ...o, timeZone: 'Europe/Ljubljana' }).format(at);
+  const from = Date.parse(start);
+  const time = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
+  return `${say(from, { day: 'numeric', month: 'long' })}, ${say(from, time)} – ${say(from + 3_600_000, time)}`;
+}
+
 /** "17 December 2026", "week from 14 December 2026", "December 2026", "2026". A date has no zone of its own. */
-export function cellName(start: string, unit: MissingUnit, lang: string): string {
+export function cellName(start: string, unit: CellUnit, lang: string): string {
+  if (unit === 'hour') return hourName(start, lang);
   const say = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale(lang), { ...o, timeZone: 'UTC' }).format(new Date(start));
   if (unit === 'year') return start.slice(0, 4);
   if (unit === 'month') return say({ month: 'long', year: 'numeric' });
@@ -39,7 +51,7 @@ export function shareText(missing: number, due: number, lang: string, under1: st
 }
 
 export function MissingStrip({ starts, cells, unit, label, single, absent, onNearer }: {
-  starts: string[]; cells: Cell[]; unit: MissingUnit; label: string;
+  starts: string[]; cells: Cell[]; unit: CellUnit; label: string;
   /** one place: a whole day without anything gets its mark; of a large source only what every place lacks */
   single?: boolean;
   /** what a cell without counts means; without it: nothing known */
@@ -116,7 +128,7 @@ export function MissingStrip({ starts, cells, unit, label, single, absent, onNea
         {starts.map((start, i) => {
           const cell = by.get(start);
           const level = cell ? levelOf(cell) : (absent?.(start) ?? 'off');
-          const whole = cell && level !== 'none' && (single ? cell.whole > 0 : cell.whole > 0 || (cell.silent ?? 0) > 0);
+          const whole = cell && level !== 'none' && (single ? (cell.whole ?? 0) > 0 : (cell.whole ?? 0) > 0 || (cell.silent ?? 0) > 0);
           return <i key={start} data-m={level} data-whole={whole || undefined} data-fewer={cell?.fewer || undefined} data-lit={i === at || undefined} />;
         })}
       </div>

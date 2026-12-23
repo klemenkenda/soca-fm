@@ -213,3 +213,36 @@ test('the page of a source shows its own row only', async () => {
   expect(screen.getAllByRole('slider')).toHaveLength(1);
   expect(screen.getByRole('link', { name: 'Missing data of all sources' })).toHaveAttribute('href', '/ops/missing');
 });
+
+test('the last 24 hours are told in local time, with the places of a source', async () => {
+  const hours = ['2026-12-23T07:00:00Z', '2026-12-23T08:00:00Z', '2026-12-23T09:00:00Z'];
+  const hour = (i: number, came: number, due: number) => ({ start: hours[i], came, due, missing: Math.max(0, due - came), series: 3, short: came < due ? 1 : 0, silent: 0 });
+  stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/ops/missing': { body: { span: 'month', unit: 'day', starts, counted_at: '2026-12-23T10:00:00Z', irregular: [], rows: [] } },
+    'GET /api/v1/ops/missing-hours': {
+      body: { starts: hours, rows: [
+        { source: 'test_gaps', feed: '', due: 24, missing: 8, complete: false, cells: [hour(0, 12, 12), hour(1, 4, 12), hour(2, 3, 0)] },
+        { source: 'test_whole', feed: '', due: 24, missing: 0, complete: true, cells: [hour(0, 12, 12)] },
+      ] },
+    },
+    'GET /api/v1/ops/missing-hours/test_gaps': {
+      body: { source: 'test_gaps', feed: '', starts: hours, waiting: [hours[2]], n_places: 1, places: [
+        { place: 7, name: 'Test place', series: 1, missing: 8, cells: [{ start: hours[1], due: 8, came: 0, missing: 8 }] },
+      ] },
+    },
+  });
+  await renderApp('/ops/missing');
+  await userEvent.click(await screen.findByRole('button', { name: '24 hours' }));
+  const strip = await screen.findByRole('slider', { name: 'test gaps, missing by time' });
+  act(() => strip.focus());
+  await userEvent.keyboard('{Home}{ArrowRight}');
+  expect(strip).toHaveAttribute('aria-valuetext', '23 December, 09:00 – 10:00: 4 of about 12 values came');
+  expect(screen.getByText('1 source complete').closest('details')).toHaveTextContent('test whole');
+  await userEvent.click(screen.getByRole('button', { name: 'test gaps' }));
+  const place = await screen.findByRole('slider', { name: 'Test place, missing by time' });
+  act(() => place.focus());
+  await userEvent.keyboard('{End}');
+  expect(place).toHaveAttribute('aria-valuetext', expect.stringContaining('not due yet'));
+});

@@ -40,6 +40,7 @@ from . import (
     by_day,
     by_month,
     feed_of,
+    hours,
     month_number,
     month_start,
     pace,
@@ -444,7 +445,7 @@ def forget_reclassed(conn: Conn) -> None:
         ).fetchall()
         if ids := sorted({r[0] for r in moved}):
             log.warning("access changed for %d series: the counts of their %d sources start anew", len(moved), len(ids))
-            for table in ("completeness", "completeness_part", "completeness_history"):
+            for table in ("completeness", "completeness_part", "completeness_history", "completeness_hour"):
                 conn.execute(f"DELETE FROM {table} WHERE source_id = ANY(%s)", [ids])
 
 
@@ -589,6 +590,9 @@ def run(
                 break
             with _source(conn, name, failed, LIMIT[what], guard):
                 counted += count_days(conn, name, own, span, now, learn=what == "night", every_s=every.get(name, 0))
+            if what == "hour" and not guard.stop():
+                with _source(conn, f"{name}, hours", failed, LIMIT[what], guard):
+                    hours.count_hours(conn, name, own, now)
     if what == "night":
         for table in ("completeness", "completeness_gap"):
             conn.execute(f"DELETE FROM {table} WHERE unit = 'day' AND start < %s", [dt.date.fromordinal(today - KEEP)])

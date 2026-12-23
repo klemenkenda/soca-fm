@@ -354,6 +354,23 @@ export function useOpsMissingOf(source: string, feed: string, unit: MissingUnit,
   });
 }
 
+/** The last 24 hours by source; without a source all of them, with one its places. */
+export function useOpsMissingHours() {
+  return useQuery({
+    queryKey: ['ops-missing-hours'],
+    queryFn: () => unwrap(api.GET('/api/v1/ops/missing-hours')),
+    refetchInterval: EVERY.missing,
+  });
+}
+
+export function useOpsMissingHoursOf(source: string, feed: string) {
+  return useQuery({
+    queryKey: ['ops-missing-hours', source, feed],
+    queryFn: () => unwrap(api.GET('/api/v1/ops/missing-hours/{source}', { params: { path: { source }, query: { feed } } })),
+    refetchInterval: EVERY.missing,
+  });
+}
+
 /** The series of a place with something missing in the last 31 days. */
 export function useOpsMissingAt(place: number) {
   return useQuery({

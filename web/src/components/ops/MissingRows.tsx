@@ -12,7 +12,7 @@ import en from '../../i18n/locales/missing/en.json';
 import sl from '../../i18n/locales/missing/sl.json';
 import { Answer } from '../states';
 import css from './missing.module.css';
-import { type Cell, type Level, MissingStrip, cellName, levelOf, shareText } from './MissingStrip';
+import { type Cell, type CellUnit, type Level, MissingStrip, cellName, levelOf, shareText } from './MissingStrip';
 
 for (const [lang, words] of [['en', en], ['sl', sl]] as const) i18n.addResourceBundle(lang, 'translation', { opsMissing: words }, true, false);
 
@@ -36,11 +36,12 @@ export function useSourceName() {
     t(`opsMissing.source.${r.source}${r.feed && `.${r.feed}`}`, { defaultValue: plainCode(r.feed ? `${r.source}: ${r.feed}` : r.source) });
 }
 
-export function Axis({ starts, unit }: { starts: string[]; unit: MissingUnit }) {
+export function Axis({ starts, unit }: { starts: string[]; unit: CellUnit }) {
   const { i18n } = useTranslation();
   const picks = [...new Set([0, 0.25, 0.5, 0.75, 1].map((x) => Math.round(x * (starts.length - 1))))];
   const short = (s: string) =>
     unit === 'year' ? s.slice(0, 4)
+      : unit === 'hour' ? new Intl.DateTimeFormat(locale(i18n.language), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Ljubljana' }).format(new Date(s))
       : new Intl.DateTimeFormat(locale(i18n.language), { month: 'short', timeZone: 'UTC', ...(unit === 'day' ? { day: 'numeric' } : { year: 'numeric' }) }).format(new Date(s));
   return (
     <div className={css.row} data-sub aria-hidden="true">
@@ -50,7 +51,7 @@ export function Axis({ starts, unit }: { starts: string[]; unit: MissingUnit }) 
   );
 }
 
-function Share({ missing, due, children }: { missing: number; due: number; children?: React.ReactNode }) {
+export function Share({ missing, due, children }: { missing: number; due: number; children?: React.ReactNode }) {
   const { t, i18n } = useTranslation();
   return (
     <span className={css.told}>

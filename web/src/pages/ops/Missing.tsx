@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { EVERY, type MissingSpan, useOpsMissing } from '../../api/queries';
 import css from '../../components/ops/missing.module.css';
+import { MissingHours } from '../../components/ops/MissingHours';
 import { Axis, MissingRow, useSourceName } from '../../components/ops/MissingRows';
 import { LEVELS } from '../../components/ops/MissingStrip';
 import { OpsTabs } from '../../components/ops/parts';
@@ -13,14 +14,15 @@ import { ageSeconds, formatAge, formatLocalDay } from '../../format';
 import { useNow } from '../../hooks';
 import page from '../page.module.css';
 
-const SPANS: MissingSpan[] = ['month', 'year', 'all'];
+type Shown = MissingSpan | 'day';
+const SPANS: Shown[] = ['day', 'month', 'year', 'all'];
 
 export function OpsMissingPage() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const [span, setSpan] = useState<MissingSpan>('month');
+  const [span, setSpan] = useState<Shown>('month');
   const [open, setOpen] = useState<string>();
-  const missing = useOpsMissing(span);
+  const missing = useOpsMissing(span === 'day' ? 'month' : span);
   const nameOf = useSourceName();
   const now = useNow(60_000);
   return (
@@ -48,12 +50,14 @@ export function OpsMissingPage() {
                   ))}
                 </div>
                 <span>
-                  {t(`opsMissing.each.${data.unit}`)}{' '}
+                  {span !== 'day' && t(`opsMissing.each.${data.unit}`)}{' '}
                   {data.counted_at && t('opsMissing.counted', { age: formatAge(ageSeconds(data.counted_at, now), lang) })}
                 </span>
               </div>
               {data.counted_at == null ? (
                 <p>{t('opsMissing.notYet')}</p>
+              ) : span === 'day' ? (
+                <MissingHours />
               ) : (
                 <>
                   <ul className={css.legend}>

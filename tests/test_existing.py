@@ -44,6 +44,7 @@ MAY = {
         "goes from a series, an alert or a result to its place; one with new values does not end",
     ),
     "store/queries/missing.py:places": "names the place of a series with a gap; after its end nothing is due",
+    "store/queries/missing.py:places_by_hour": "names the place of a series with a gap; after its end nothing is due",
     "store/queries/missing.py:judged_at": "the page of a place by its number",
     "completeness/count.py:_SERIES": "from a series to the end of its place, after which nothing is due",
     "infra/hazards.py:_EXPOSED": "``m``: the municipality asked for by its number",
@@ -71,7 +72,9 @@ MAY = {
     "store/queries/registry.py:network_stations": "from series with values to their place",
     "store/queries/water.py:areas": "supply areas of drinking water, with their settlement and municipality",
 }
-_USE = re.compile(r"\b(?:FROM|JOIN)\s+entity\b(?!_)(?:\s+(?:AS\s+)?(?!(?:WHERE|JOIN|GROUP|ON|USING|LEFT|CROSS|ORDER)\b)([a-z]\w*))?")
+_USE = re.compile(
+    r"\b(?:FROM|JOIN)\s+entity\b(?!_)(?:\s+(?:AS\s+)?(?!(?:WHERE|JOIN|GROUP|ON|USING|LEFT|CROSS|ORDER)\b)([a-z]\w*))?"
+)
 _TYPE = r"{a}type\s*(?:=|IN|= ANY)\s*\(?((?:'[a-z_]+'(?:,\s*)?)+)"
 
 
@@ -217,7 +220,9 @@ def test_an_ended_place_is_nowhere_but_on_its_own_page(db, places):
     def seen():
         types = {t["code"]: (t["n"], t["n_placed"]) for t in registry.entity_types(db, ALL)}
         exposure.refresh(db)
-        static = db.execute("SELECT n, n_all FROM exposure_static WHERE subject = 'entity' AND category = 'hospital'").fetchone()
+        static = db.execute(
+            "SELECT n, n_all FROM exposure_static WHERE subject = 'entity' AND category = 'hospital'"
+        ).fetchone()
         return {
             "list": [r["name"] for r in registry.entities(db, ALL, type="hospital")],
             "search": [r["name"] for r in registry.entities(db, ALL, q="a", best=True)],
@@ -227,7 +232,10 @@ def test_an_ended_place_is_nowhere_but_on_its_own_page(db, places):
             "tile": b"hospital" in tiles.tile(db, ALL, "entities", 12, *_tile(14.5, 46.0)),
             "from B": [n["name"] for n in registry.related(db, ALL, b)["nodes"]],
             "of B": len(registry.entity(db, ALL, b)["relations"]),
-            "chain": [r.entity_id for r in graph.cascade(db, [b], dt.datetime(2027, 1, 1, tzinfo=dt.UTC), dt.timedelta(days=9), False)],
+            "chain": [
+                r.entity_id
+                for r in graph.cascade(db, [b], dt.datetime(2027, 1, 1, tzinfo=dt.UTC), dt.timedelta(days=9), False)
+            ],
             "exposed": [n for _, _, n in hazards.exposed(db, town)],
             "static": static,
             "register": [r["records"] for r in flow.register_records(db, ALL)],
@@ -301,7 +309,12 @@ def test_a_sync_of_the_registry_between_two_files_does_not_forget_the_first(db):
 
 def test_a_file_without_many_places_of_one_kind_is_refused():
     """On 23 December 2026 the health register held 728 places: a tenth of all is more than all its hospitals."""
-    held = [("hospital", False)] * 31 + [("health_centre", False)] * 60 + [("care_home", False)] * 252 + [("pharmacy", False)] * 385
+    held = (
+        [("hospital", False)] * 31
+        + [("health_centre", False)] * 60
+        + [("care_home", False)] * 252
+        + [("pharmacy", False)] * 385
+    )
 
     def without(kind, n):
         k = [i for i, (t, _) in enumerate(held) if t == kind][:n]
@@ -312,7 +325,10 @@ def test_a_file_without_many_places_of_one_kind_is_refused():
         with pytest.raises(ValueError, match=f"f.zip lacks {most + 1} of the .* {kind}.*: not imported"):
             X.refuse_partial("f.zip", without(kind, most + 1))
     # a little of each kind, but too much of all
-    some = [(t, i % 9 == 0) for i, (t, _) in enumerate([("pharmacy", 0)] * 36 + [("care_home", 0)] * 36 + [("hospital", 0)] * 36)]
+    some = [
+        (t, i % 9 == 0)
+        for i, (t, _) in enumerate([("pharmacy", 0)] * 36 + [("care_home", 0)] * 36 + [("hospital", 0)] * 36)
+    ]
     with pytest.raises(ValueError, match="lacks 12 of the 108 places held"):
         X.refuse_partial("f.zip", some)
     X.refuse_partial("f.zip", [])

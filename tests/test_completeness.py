@@ -616,3 +616,69 @@ def test_a_place_tells_what_is_missing_of_its_series(db, store):
     assert seen["judged"] == 1 and seen["series"] == []  # not even that there is another one
     db.execute("UPDATE entity SET access_class = 'restricted' WHERE entity_id = %s", [place])
     assert missing.at_place(db, Access.anonymous(), place, NOW) is None
+
+
+# ------------------------------------------------------------------ the last 24 hours
+def test_the_last_hours_are_judged_by_the_same_hours_of_the_week_before(db, store):
+    from soca_fm.api import missing, models
+    from soca_fm.auth import Access
+    from soca_fm.completeness import hours
+
+    to = NOW.replace(minute=0, second=0, microsecond=0)
+    ids = {k: store("vzorec", f"vzorec:{k}", days=[]) for k in ("gap", "night", "whole")}
+    back = range(8 * 24)  # hours before the last whole hour
+    values = {
+        "whole": back,
+        "gap": [h for h in back if h not in (5, 6)],
+        "night": [h for h in back if (to - dt.timedelta(hours=h + 1)).hour >= 12],  # never brings anything before noon
+    }
+    for name, some in values.items():
+        for h in some:
+            at = to - dt.timedelta(hours=h + 1) + dt.timedelta(minutes=10)
+            db.execute("INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, %s, 1, 0)", [ids[name], at])
+        db.execute(
+            "UPDATE series SET first_ts = %s, last_ts = %s, n_obs = 1 WHERE series_id = %s",
+            [to - dt.timedelta(days=9), to, ids[name]],
+        )
+
+    everyone = Access.system()
+    assert count.run(db, "hour", NOW)["failed"] == []
+    assert missing.last_day(db, everyone, NOW)["rows"] == []  # nobody knows yet how late the feed is
+    source = db.execute("SELECT source_id FROM source WHERE name = 'vzorec'").fetchone()[0]
+
+    def seen(behind_h):
+        db.execute("DELETE FROM completeness_behind")
+        for h in range(1, hours.RUNS + 1):
+            db.execute(
+                "INSERT INTO completeness_behind VALUES (%s, '', %s, %s)",
+                [source, NOW - dt.timedelta(hours=h), behind_h * 3600],
+            )
+
+    seen(1)
+    assert count.run(db, "hour", NOW)["failed"] == []
+    body = missing.last_day(db, everyone, NOW)
+    models.OpsMissingHours.model_validate(body)
+    (row,) = body["rows"]
+    short = {
+        (to - c["start"]) // dt.timedelta(hours=1) - 1: (c["missing"], c["silent"])
+        for c in row["cells"]
+        if c["missing"]
+    }
+    assert short == {5: (1, 1), 6: (1, 1)}  # not the silent mornings of the second series
+    assert [c["due"] for c in row["cells"]][-1] == 0  # the last hour may still come
+    near = missing.last_day_of(db, everyone, "vzorec", "", NOW)
+    models.OpsMissingHoursOf.model_validate(near)
+    assert [(p["name"], p["missing"], len(p["cells"])) for p in near["places"]] == [("vzorec:gap", 2, 2)]
+    assert missing.last_day_of(db, everyone, "nobody", "", NOW) is None
+
+    seen(30)  # a feed that comes once a day: only its days are judged
+    assert count.run(db, "hour", NOW)["failed"] == []
+    assert missing.last_day(db, everyone, NOW)["rows"] == []
+
+    seen(1)
+    db.execute("UPDATE series SET access_class = 'restricted'")
+    db.execute("UPDATE source SET access_class = 'restricted'")
+    assert count.run(db, "hour", NOW)["failed"] == []
+    assert missing.last_day(db, everyone, NOW)["rows"] != []
+    assert missing.last_day(db, Access.anonymous(), NOW)["rows"] == []
+    assert missing.last_day_of(db, Access.anonymous(), "vzorec", "", NOW) is None

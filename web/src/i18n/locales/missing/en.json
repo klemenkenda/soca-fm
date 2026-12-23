@@ -3,6 +3,7 @@
   "lead": "How much came against what the series usually bring. Data that their provider publishes later are not counted as missing.",
   "span": {
     "label": "Time shown",
+    "day": "24 hours",
     "month": "31 days",
     "year": "A year",
     "all": "Everything"
@@ -143,5 +144,7 @@
     "unknown": "The reason is not known."
   },
   "wellHere": "Nothing is missing in the last 31 days.",
-  "all": "Missing data of all sources"
+  "all": "Missing data of all sources",
+  "hoursLead": "Each cell is an hour, judged by the same hour of the seven days before. Sources that come once a day or later are only under 31 days.",
+  "hoursNotYet": "Nothing can be told by the hour yet. The count needs about a day to learn how late each source comes."
 }

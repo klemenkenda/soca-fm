@@ -3,6 +3,7 @@
   "lead": "Koliko podatkov je prišlo v primerjavi s tem, kar nizi običajno prinesejo. Podatki, ki jih ponudnik objavi pozneje, ne štejejo za manjkajoče.",
   "span": {
     "label": "Prikazani čas",
+    "day": "24 ur",
     "month": "31 dni",
     "year": "Eno leto",
     "all": "Vse"
@@ -151,5 +152,7 @@
     "unknown": "Razlog ni znan."
   },
   "wellHere": "V zadnjih 31 dneh nič ne manjka.",
-  "all": "Manjkajoči podatki vseh virov"
+  "all": "Manjkajoči podatki vseh virov",
+  "hoursLead": "Vsak kvadratek je ena ura, primerjana z isto uro v prejšnjih sedmih dneh. Viri, ki pridejo enkrat na dan ali pozneje, so samo pod 31 dnevi.",
+  "hoursNotYet": "Po urah še ni mogoče nič povedati. Štetje potrebuje približno en dan, da spozna, s kakšno zamudo pride vsak vir."
 }

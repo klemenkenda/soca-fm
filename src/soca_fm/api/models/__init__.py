@@ -133,6 +133,8 @@ from .ops import (
     OpsMissing,
     OpsMissingAt,
     OpsMissingDetail,
+    OpsMissingHours,
+    OpsMissingHoursOf,
     VerdictRequest,
 )
 from .power_grid import PowerDay, PowerLines
@@ -341,6 +343,8 @@ __all__ = [
     "OpsMissing",
     "OpsMissingAt",
     "OpsMissingDetail",
+    "OpsMissingHours",
+    "OpsMissingHoursOf",
     "PasswordChange",
     "PasswordLogin",
     "PowerDay",

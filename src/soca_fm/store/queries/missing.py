@@ -52,6 +52,32 @@ def cells(conn: Conn, access: Access, unit: str, since: dt.date | None, until: d
     return _rows(conn, query, args)
 
 
+def hours(conn: Conn, access: Access, since: dt.datetime, source: str | None = None) -> list[Row]:
+    """Per source, feed and hour of the last day, as counted by the run of the hour."""
+    query = f"""
+        SELECT so.name AS source, h.feed, h.start, sum(h.series)::int AS series, sum(h.short)::int AS short,
+               sum(h.silent)::int AS silent, sum(h.due)::bigint AS due, sum(h.came)::bigint AS came, sum(h.missing)::bigint AS missing
+          FROM completeness_hour h JOIN source so ON so.source_id = h.source_id
+         WHERE h.start >= %(since)s AND {access.clause("h.access_class", "h.source_id")}
+           AND (%(source)s::text IS NULL OR so.name = %(source)s)
+         GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
+    """
+    return _rows(conn, query, {"since": since, "source": source})
+
+
+def places_by_hour(conn: Conn, access: Access, source: str, since: dt.datetime) -> list[Row]:
+    """The series of a source with something missing in an hour. A place the caller may not see has no name here."""
+    query = f"""
+        SELECT s.series_id, s.key, s.entity_id AS place, CASE WHEN {access.clause("e.access_class")} THEN e.name END AS name,
+               g.start, g.due, g.came
+          FROM completeness_hour_gap g JOIN series s ON s.series_id = g.series_id JOIN source so ON so.source_id = s.source_id
+          LEFT JOIN entity e ON e.entity_id = s.entity_id
+         WHERE so.name = %(source)s AND g.start >= %(since)s AND {access.clause("s.access_class", "s.source_id")}
+         ORDER BY s.series_id, g.start
+    """
+    return _rows(conn, query, {"source": source, "since": since})
+
+
 def first_month(conn: Conn, access: Access) -> dt.date | None:
     query = f"SELECT min(start) AS first FROM completeness c WHERE unit = 'month' AND {access.clause('c.access_class', 'c.source_id')}"
     first: dt.date | None = _rows(conn, query)[0]["first"]
