@@ -46,6 +46,8 @@ Rules 1 and 3 are not yet enforced by code: there are no public statistics over 
 
 Data that is not public is opened per source, to a named person or to an institution, by an admin (`source_grant`; DEPLOYMENT.md §3.10). `internal` data needs a grant that says so. A newly invited person sees what the public sees. Tests in CI call every endpoint as a person without grants and as nobody, and fail if anything hidden is returned.
 
+A person may let an assistant (Claude and similar) read with an API token of theirs, at `/mcp` (D-185). It gets what the person may see, and what it gets reaches the provider of the assistant: with the scope `read:restricted` also restricted and internal data. The owner allowed this on 2026-12-23. Whether the terms of each provider of data do is not settled (§6).
+
 ## 5. Removing a data set
 
 When a provider withdraws permission, or a data set turns out to hold what it should not:

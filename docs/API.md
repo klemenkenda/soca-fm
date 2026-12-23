@@ -51,7 +51,7 @@ People log in with GitHub, Google or a password, by invitation only; nobody regi
 
 - The session is a cookie (`__Host-sid`: `Secure`, `HttpOnly`, `SameSite=Lax`). It ends after 12 hours without a request and after 7 days in any case.
 - A request that changes something and rides on the cookie must carry the header `X-Requested-With: soca`, or it is refused with 403. Requests with a token do not need it.
-- A token has scopes (`read`, `read:restricted`, `write:scenarios`, `ops`) and never gives more than its owner may do. Without `read:restricted` it sees public data only. A token cannot make tokens or change accounts.
+- A token has scopes (`read`, `read:restricted`, `write:scenarios`, `ops`) and never gives more than its owner may do. Without `read:restricted` it sees public data only. A token cannot make or revoke tokens, change accounts, save dashboards or acknowledge alerts: the only thing it can write are scenarios, with `write:scenarios`.
 - A refused login always looks the same, whatever the cause.
 - An `operator` or `admin` who has a second factor (or must have one, `SOCA_FM_REQUIRE_SECOND_FACTOR`) is an `analyst` until it is given in the session: `/auth/me` then has `pending_role`, and the login sends the browser to `/login/code` first.
 
@@ -174,7 +174,25 @@ while True:                                                 # every page of a li
     params["cursor"] = page["next"]
 ```
 
+## For assistants: `/mcp`
+
+`https://<site>/mcp` (beside `/api/v1`, not under it) speaks the Model Context Protocol: Claude Code and similar programs
+find places and series by themselves and read values, events and alerts. It takes the same API tokens and gives the same
+data; without a token it gives nothing. With the scope `read` alone an assistant sees public data only. What it reads goes
+to the provider of the assistant, also restricted data (D-185).
+
+```sh
+claude mcp add --transport http soca-dt https://<site>/mcp --header "Authorization: Bearer <token>"
+```
+
+This keeps the token as plain text in the program's settings on that computer. Tools: `overview`, `search`, `sources`,
+`place`, `find_series`, `values`, `latest`, `events`, `alerts`; all only read. A long answer is cut, says `truncated`, and
+gives in `next` the arguments for the rest. Each tool asks one to seven routes of the API, and each counts as a request.
+
 ## For who changes the API
+
+- A new route is not offered to assistants by itself: `src/soca_fm/api/assistant/` lists what is asked (`ask.py`) and holds
+  the tools (`tools.py`).
 
 - A handler holds no SQL and no rule: it checks arguments, calls functions of `soca_fm.store` and serialises
   (`src/soca_fm/api/routers/`). Queries live in `src/soca_fm/store/queries/` and take the caller's `Access`.

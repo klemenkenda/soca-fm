@@ -1010,7 +1010,7 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 
 - **Hazard alerts are for everybody who may see the series they are about**, as the old site's banner of alerts was. An alert on a restricted series is as restricted as its values; a caller who may not see an alert is told it does not exist (404).
 - **System and data alerts are for callers with the scope `ops`** (operators): a silent feed or a sensor out of range is a matter of operation, and their titles name sources and stations of every class.
-- **Acknowledging** (`POST /alerts/{id}/ack`) needs the scope `ops`, and from a browser session the header of our own page; it is written to the audit log. It stops the reminders and leaves the alert open.
+- **Acknowledging** (`POST /alerts/{id}/ack`) needs an operator who is logged in (since 2026-12-23 no token does) and the header of our own page; it is written to the audit log. It stops the reminders and leaves the alert open.
 - **Answers for operators are not cached**; the others are, for ten seconds (an anonymous answer and an operator's never share an entry).
 - **CAP is public, with `status` Test** and a note that the operation is a test, until `SOCA_FM_RULES_OUTBOUND` is set; then `Actual`. Only hazard alerts of level warning and above have a CAP message. The area is a circle of 5 km round the station until municipalities are tied to stations (`located_in`, plan 12). The tests validate every message against the OASIS schema (CAP-v1.2.xsd, kept in `tests/fixtures/cap`).
 - **`/series/{id}/rules` lists every threshold that holds for a series**, with `alerts` false for a line that opens no alert there: a limit of level info, or an official limit on a series that is not official. A citizen's sensor is drawn against the same lines and alarms nobody.
@@ -2982,6 +2982,22 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 **The user confirmed on 23 December 2026 that the numbers stay limited to people with access.** Any page made from them is for those people only.
 
 **To be looked at again in March 2027.** How late acts are entered is not known: one file cannot tell it. The country's counts of each week are kept as made (`files/counts_<date>.csv`), and will say whether two months are right.
+
+## D-185: Assistants ask the API at `/mcp`, with the API's tokens (2026-12-23)
+
+**Context.** The user wants Claude and similar programs to find their way in the registry, the values and the events: "capabilities to get data from the registry and then obtain time series data too, events, everything that we offer, basically", protected with something they already have.
+
+**Decision.** `/mcp` speaks the Model Context Protocol (streamable HTTP, no sessions, POST only, JSON answers), in the process of the API (`src/soca_fm/api/assistant/`).
+
+- **No second way to the data.** A tool asks our own `/api/v1` inside the process, through the whole application, with the caller's token and address. `Access`, queries, hidden fields, allowance, audit and log are those of any request. A list names the routes that may be asked; all of them read, and only ids and plain names go into a path.
+- **Login: the API tokens (D-033), nothing new.** Without a token that is good at that moment everything is 401, also the list of tools, before anything of the body is read. A session cookie does not count. A foreign `Origin` is 403. All answers are `no-store`. A call of a tool costs as many requests of the 600 a minute as it asks routes, and one for the door. **Of all assistants together at most 3 questions run at once** in a process, which has 10 connections to the database: the pages keep the others.
+- **All that the owner of the token may see** goes through, restricted and internal data too, within the scopes of the token. The user on 23 December: "data can go through these endpoints as provided by user account". **What a tool answers therefore reaches the provider of the assistant.** Every value carries its class, and the server tells the assistant what the classes mean.
+- **Nine tools, not one per address:** overview, search, sources, place, find_series, values, latest, events, alerts. To come: counts of events, forecasts, dashboards, the state of the system. An answer holds at most 40,000 bytes and about 1,000 values; one that is cut says so and gives the arguments for the rest.
+- **Left out:** what writes, accounts and the audit log, drawings and tiles, files in bulk, scenarios (a next step), and the studies behind single dashboards ("no dashboard studies are needed").
+- **Package `mcp`, pinned to 2.3.0** (MIT, 2 October 2026): the newest that is more than two weeks old. Its project has published 12 advisories, some on this very part; all are fixed by 2.2.0. Only its low-level server is used, not its login. When it cannot be loaded, the API starts without `/mcp` and says so in its log.
+- **The web site before the API** passes on only POST, up to 256 KB, and answers 405 to the rest. Under `/.well-known/` it now answers 404 for what it does not know, in place of the application's page: a client that looks for a login there would read that page as an answer. Certificate challenges are served as before.
+
+**Consequences.** Flags of providers (provisional, estimated) are not given, as the API does not give them. A token used from changing addresses, as by an assistant on the web, writes a `token.new_ip` row into the audit log at each change; to be judged when it is seen. OAuth, which some clients want, is not built: Anthropic's documentation lets a fixed request header be entered instead, not tried yet.
 
 ## D-186: Drinking water is kept by supply area, without the place of the tap (2026-12-23)
 

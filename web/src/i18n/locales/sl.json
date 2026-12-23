@@ -2966,6 +2966,43 @@
       "current": "Trenutno geslo ni pravo."
     }
   },
+  "tokens": {
+    "title": "Žetoni API",
+    "lead": "Z žetonom lahko Claude Code in drugi programi berejo podatke v vašem imenu. Lahko samo berejo, ničesar ne spreminjajo.",
+    "new": "Nov žeton",
+    "name": "Ime",
+    "nameHint": "Čemu je namenjen, na primer: Claude Code na prenosniku.",
+    "until": "Velja do",
+    "days": "{{date}} ({{days}} dni)",
+    "opened": "Tudi podatki, ki so odprti meni",
+    "provider": "Kar prebere pomočnik, kot je Claude, dobi podjetje, ki ga ponuja. Nekaterih podatkov, ki niso javni, ne smemo posredovati naprej. Brez te izbire vidi žeton samo javne podatke.",
+    "ops": "Tudi Delovanje",
+    "opsHint": "Stanje sistema: opravila, dnevniki in nalagalnik.",
+    "create": "Ustvari žeton",
+    "made": "Žeton je pripravljen",
+    "once": "Kopirajte ga zdaj, ker pozneje ne bo več prikazan.",
+    "token": "Žeton",
+    "claude": "Za Claude Code v terminalu zaženite to vrstico:",
+    "line": "Vrstica za Claude Code",
+    "plain": "Claude Code shrani žeton kot navadno besedilo v svoje nastavitve na tem računalniku. Če bi ga lahko videl kdo drug, ga tukaj razveljavite.",
+    "done": "Končano",
+    "none": "Nimate veljavnih žetonov.",
+    "ended": "Potekli in razveljavljeni ({{n}})",
+    "used": "Zadnja uporaba",
+    "sees": {
+      "title": "Vidi",
+      "public": "javne podatke",
+      "opened": "javne podatke in podatke, odprte vam",
+      "ops": "Delovanje"
+    },
+    "revoke": "Razveljavi",
+    "sure": "Programi, ki ga uporabljajo, se bodo takoj ustavili.",
+    "revoked": "razveljavljen {{date}}",
+    "failed": {
+      "403": "To ni dovoljeno. Če ima vaš račun drugi faktor, najprej vpišite njegovo kodo.",
+      "other": "Ni uspelo. Poskusite znova."
+    }
+  },
   "account": {
     "title": "Moj račun",
     "connect": "Poveži {{name}}",

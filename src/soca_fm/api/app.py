@@ -20,7 +20,7 @@ from fastapi import FastAPI
 from soca_fm.config import Settings, get_settings, value
 from soca_fm.store import db as store_db
 
-from . import PREFIX, cache, errors, limits, routers
+from . import PREFIX, assistant, cache, errors, limits, routers
 from .access import SESSION_COOKIE
 
 log = logging.getLogger("soca_fm.api.request")
@@ -101,7 +101,8 @@ def create_app(settings: Settings | None = None, *, listen: bool = True) -> Fast
             for thread in threads:
                 thread.start()
         try:
-            yield
+            async with assistant.running(app):
+                yield
         finally:
             for thread in threads:
                 thread.stop()
@@ -126,5 +127,6 @@ def create_app(settings: Settings | None = None, *, listen: bool = True) -> Fast
     errors.install(app)
     for router in routers.ALL:
         app.include_router(router, prefix=PREFIX)
+    assistant.install(app)  # /mcp: the same questions for an assistant (D-185)
     app.add_middleware(Observe)
     return app
