@@ -10,6 +10,12 @@ Times are local (CET) unless marked UTC.
 - If the line has grown since the answer, the page marks the answer as old.
 - To deploy: the web build, after the endpoint for alerts.
 
+## 2026-12-24: Mails to the team about alerts carry an assessment, D-203 (code)
+
+- Under a mail to the team about an alert of our own system or data that opens or rises stands what the assistant thinks, in the language of the mail. Alerts of the same rule and source within half an hour are one question; an alert of the scheduler uses the answer its own mail had.
+- A message waits at most 28 seconds for it, and no other message waits with it; one about the same thing, such as its end, sends it off first. Hazards, webhooks, digests, reminders and people outside the team: as before.
+- To deploy: pull, `jobs restart notify`. No migration.
+
 ## 2026-12-23: The scheduler's mails carry an assessment, D-203 (code)
 
 - Above a mail about critical problems stands what the assistant thinks: what happened, the likely cause, how urgent, the next step. One request for each mail. The mail goes when the text is there, or after about 30 seconds without it, and then says why there is none.

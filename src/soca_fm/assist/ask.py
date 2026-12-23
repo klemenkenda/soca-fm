@@ -91,10 +91,13 @@ def request(
     return _put(conn, [about, machine, key, since, print_], facts, covers, dict(took), for_mail, by, None)
 
 
-def request_alerts(conn: Conn, access: Access, alert_ids: list[int], by: int | None) -> int:
-    """The same for alerts: one, or the whole group on a line of the page. One request for all of them."""
+def request_alerts(
+    conn: Conn, access: Access | None, alert_ids: list[int], by: int | None, *, for_mail: bool = False
+) -> int:
+    """The same for alerts: one, or the whole group on a line of the page. One request for all of them. ``access`` None:
+    our own program asks."""
     ids = sorted(set(alert_ids))
-    if not alerts.visible(conn, access, ids):
+    if access is not None and not alerts.visible(conn, access, ids):
         raise Unknown
     now, known = Now(), alerts.rows(conn, ids)
     print_ = alerts.fingerprint(ids, known, now)
@@ -103,7 +106,7 @@ def request_alerts(conn: Conn, access: Access, alert_ids: list[int], by: int | N
     facts, covers = alerts.facts(conn, ids, known, now, account_names(conn))
     if not facts:
         raise LeftOut
-    return _put(conn, ["alert", None, None, None, print_], facts, covers, {}, False, by, ids)
+    return _put(conn, ["alert", None, None, None, print_], facts, covers, {}, for_mail, by, ids)
 
 
 def _put(
