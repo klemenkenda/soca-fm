@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Missing data: the end of the ARSO weather archive is not a gap, D-204 (code)
+
+- The archive of `arso_meteo` asks an open year once per station, so its stations end between 17 and 19 December. The page showed the days after as missing. Such an archive (`once` in `feeds.csv`) is now judged up to the last value of each series, and a year without a file waits. The page says so.
+- To deploy: pull, `jobs restart api`, the web, then `python -m soca_fm.completeness night --source arso_meteo --days 400` once.
+
 ## 2026-12-24: Elektro Gorenjska without a notice is an empty list, not an error (code)
 
 - Since midnight Elektro Gorenjska answers `"data": null`, and the job `power_cuts` failed for it every quarter of an hour. Maribor and Primorska were read as before.

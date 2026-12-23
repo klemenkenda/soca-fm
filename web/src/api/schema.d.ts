@@ -8615,8 +8615,11 @@ export interface components {
              * @description Under 2 % missing.
              */
             complete: boolean;
-            /** Delay From */
-            delay_from?: ("published" | "learned" | "guess") | null;
+            /**
+             * Delay From
+             * @description `once`: an archive that is not asked again for newer values; judged to its last value.
+             */
+            delay_from?: ("published" | "learned" | "guess" | "once") | null;
             /**
              * Delay H
              * @description Hours after the end of a day until its values are usually here.

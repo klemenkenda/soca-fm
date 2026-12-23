@@ -3,6 +3,7 @@ arso_live,,split,,weather; waters and air come from different files
 entsoe,,split,,a country or zone each
 gie,,split,,storage and LNG are published apart
 nap,,split,,each file of NAP is a feed
+arso_meteo,,once,,the archive reads an open year once per station: the files end on different days
 nap,fcd,hours,,travel times: the road sections change all the time
 nap,road_event,irregular,,counts of events per municipality
 nap,roadworks,irregular,,counts of events per municipality
