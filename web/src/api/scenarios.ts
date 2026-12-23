@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, unwrap, type Schemas } from './client';
+import { retryRefused } from './refused';
 
 export type Scenario = Schemas['Scenario'];
 export type ScenarioSpec = Schemas['ScenarioNew']['spec'];
@@ -90,7 +91,7 @@ export function useScenarioShapes(run: number | undefined) {
     gcTime: Infinity,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
-    retry: false,
+    retry: retryRefused,
   });
 }
 

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 
 import { useAlerts, useExpected, useLogout, useMe, useStatus } from '../api/queries';
+import { useWaiting } from '../api/refused';
 import { codePath, hasRole } from '../auth';
 import { useOfficial } from '../components/alerts/useOfficial';
 import { useIncidents } from '../components/board/useIncidents';
@@ -29,6 +30,16 @@ export function Mark() {
       />
     </svg>
   );
+}
+
+/** Parts of the page that the API refused for now are still loading, which else nobody could tell from a slow page. */
+function Waiting() {
+  const { t } = useTranslation();
+  return useWaiting() ? (
+    <p className={css.waiting} role="status">
+      {t('state.waiting')}
+    </p>
+  ) : null;
 }
 
 function initials(login: string): string {
@@ -261,6 +272,7 @@ export function Shell({ pages }: { pages: Page[] }) {
           </p>
         )}
         <main className={css.content}>
+          <Waiting />
           <Outlet />
         </main>
       </div>

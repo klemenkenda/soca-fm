@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The pages wait when the API refuses, and Slovenia now asks for less (code)
+
+- When the API says that there were too many requests, a page waits as long as it is told and asks again, one request after another, up to three times; a line at the foot of the window says so. Until now that part stayed empty or said that it failed. What writes is never sent again by itself.
+- Slovenia now makes 20 requests in place of 24: it waits for the beginning of the week before it asks for its events, and asks for jams and outages together.
+- On Slovenia now the box that tells an hour of the chart was cut off at the top when the chart had few rows, and at its sides.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
 ## 2026-12-23: The band of the groundwater forecasts that start from a part of a day is widened, D-180 (code)
 
 - At the wells whose forecast starts from the first hours of yesterday the 80 % band held 68 % of the measured values. With two factors (`calibration_part`: 1.52 for today, 1.33 after) it held 80 % in December, each week tried with the factors of the other two. Wells with a whole day keep their band, and no median moves.

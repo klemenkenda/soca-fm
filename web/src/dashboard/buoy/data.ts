@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { api, unwrap, type Schemas } from '../../api/client';
 import { useLatestOf } from '../../api/queries';
+import { retryRefused } from '../../api/refused';
 
 export const DAY = 86_400_000;
 const SOURCE = 'nib_buoy';
@@ -65,7 +66,7 @@ export function useReadings(buoy: Buoy) {
     queryKey: ['buoy-arso'],
     queryFn: () => unwrap(api.GET('/api/v1/series/by-key', { params: { query: { key: ARSO_SURFACE } } })),
     refetchInterval: 300_000,
-    retry: false,
+    retry: retryRefused,
   });
   const readings = new Map<string, Reading>();
   /** Parts whose newest value came flagged as invalid, by its time: the API gives no number for it. */
