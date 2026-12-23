@@ -51,7 +51,9 @@ describe('the money of a battery', () => {
 });
 
 it('fills the battery and empties it, and never beyond', () => {
-  const power = [-1, -1, 0, 1, 1, null];
+  const power = [-1, -1, 0, 1, 0.62, null];
   const l = levels(power, 2, 0.81); // 0.9 of what is taken goes in, and what is given takes 1/0.9 out
   expect(l.map((v) => +v.toFixed(2))).toEqual([0, 0.45, 0.9, 0.9, 0.34, 0, 0]);
+  // hours that do not add up: still empty at midnight
+  expect(levels([-1, 0.5], 1, 0.81).at(-1)).toBeCloseTo(0, 9);
 });

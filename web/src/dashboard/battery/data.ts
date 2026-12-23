@@ -155,10 +155,13 @@ export function dearest(cases: Case[], choice: Pick<Choice, 'hours' | 'grid'>, s
   return free > 0 && each > 0 ? free / each : null;
 }
 
-/** How full the battery is at the start of each hour and at the end of the day, 0 to 1. `power` is a share of its power. */
+/** How full the battery is at the start of each hour and at the end of the day, 0 to 1. `power` is a share of its power.
+ *  Every plan ends the day empty, but the means of whole hours do not quite add up: what goes in is balanced with what comes out. */
 export function levels(power: readonly (number | null)[], hours: number, roundTrip: number): number[] {
   const way = Math.sqrt(roundTrip);
+  const sum = (sign: 1 | -1) => power.reduce<number>((a, p) => a + Math.max(0, sign * (p ?? 0)), 0);
+  const into = sum(-1) > 0 ? sum(1) / way / sum(-1) : way;
   const out = [0];
-  for (const p of power) out.push(Math.min(1, Math.max(0, out.at(-1)! - ((p ?? 0) / hours) * ((p ?? 0) > 0 ? 1 / way : way))));
+  for (const p of power) out.push(Math.min(1, Math.max(0, out.at(-1)! - ((p ?? 0) / hours) * ((p ?? 0) > 0 ? 1 / way : into))));
   return out;
 }
