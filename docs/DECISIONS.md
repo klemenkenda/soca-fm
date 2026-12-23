@@ -2399,3 +2399,16 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **An unplanned cut that lies ahead is called "power cut"**, without "unplanned", until it begins. Elektro Primorska lists such cuts (Bovec, 23 December, seen the evening before). Its page describes the kind as a failure that has happened and is being repaired, which does not explain a start in the future. The type is stored as the distributor gives it.
 
 **Consequences.** After six hours an intervention that still goes on stands under "over". Lightning is left out of the lists of the dashboard and of Slovenia now, as it comes in hundreds.
+
+## D-162: The tables of the statistical office are asked for once a week, only those updated (2026-12-23)
+
+**Context.** `sistat` was a download: a table on disk is not asked for again, so prices, tourism, employment and the rest would have stayed at 18 December 2026. The office's public list gives the time of the last update of every table in one answer.
+
+**Decision.**
+
+- **A job of its own, `sistat_refresh`, once a week.** One request for the list, then only the tables whose time of update is not that of our copy, one after the other. A week and not a month: a table is fetched only when it has changed, so the check costs one request, and new figures come within a week.
+- **The whole table is replaced**, because the office also corrects older months. The old file stays until the new one is whole. A table that comes back empty or with a tenth fewer values does not replace ours: the run fails, and `--force` takes it over after somebody has looked.
+- **A table that is gone from the list fails the run**, since the office may have given it a new number. The other tables are fetched all the same. After a failure of a table the office is not asked again until the next day.
+- The download stays as it is: it brings tables we do not have yet.
+
+**Consequences.** New values are read at once, on top of the lake. The dates in the catalogue follow with the next build of the lake, at most about a week later.
