@@ -149,7 +149,7 @@ test('every source has a name in both languages', () => {
 });
 
 test('every reason the API can give has its words', () => {
-  const codes = ['failed', 'not_asked', 'not_given', 'not_in_files', 'not_loaded', 'not_run', 'unknown'] satisfies NonNullable<OpsMissingCell['why']>['code'][];
+  const codes = ['failed', 'not_asked', 'not_given', 'not_in_files', 'not_loaded', 'not_run', 'unknown', 'unreadable'] satisfies NonNullable<OpsMissingCell['why']>['code'][];
   expect(Object.keys(en.why).sort()).toEqual(codes);
   expect(Object.keys(sl.why).sort()).toEqual(codes);
 });

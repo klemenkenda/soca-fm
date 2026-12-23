@@ -151,7 +151,8 @@
     "not_given": "Naš prenos je tekel po načrtu; ponudnik teh vrednosti ni poslal.",
     "not_in_files": "V prejetih datotekah jih ni.",
     "unknown": "Razlog ni znan.",
-    "not_asked": "Iz tega arhiva še ni preneseno."
+    "not_asked": "Iz tega arhiva še ni preneseno.",
+    "unreadable": "Prejete datoteke ni bilo mogoče naložiti; morda so v njej."
   },
   "wellHere": "V zadnjih 31 dneh nič ne manjka.",
   "all": "Manjkajoči podatki vseh virov",

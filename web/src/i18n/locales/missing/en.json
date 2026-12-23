@@ -143,7 +143,8 @@
     "not_given": "Our download ran as planned; they were not in what the provider gave.",
     "not_in_files": "They are not in the files we received.",
     "unknown": "The reason is not known.",
-    "not_asked": "Not fetched from this archive yet."
+    "not_asked": "Not fetched from this archive yet.",
+    "unreadable": "A file we received could not be loaded; they may be in it."
   },
   "wellHere": "Nothing is missing in the last 31 days.",
   "all": "Missing data of all sources",

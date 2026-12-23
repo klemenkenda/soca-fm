@@ -158,14 +158,16 @@ def judged_at(conn: Conn, access: Access, entity: int) -> list[Row] | None:
 
 
 def lookups(conn: Conn, access: Access, since: dt.date, until: dt.date, source: str | None = None) -> list[Row]:
-    """Per source, key and day the values missing: in our files, not in them, or not looked up. By key, as a feed is a
+    """Per source, key and day the values missing: in our files, not in them, maybe in one that
+    could not be read, or not looked up. By key, as a feed is a
     part of it; of a whole source the caller adds them up."""
     query = f"""
         SELECT so.name AS source, CASE WHEN so.name = ANY(%(split)s) THEN split_part(s.key, ':', 2) ELSE '' END AS feed,
                CASE WHEN %(source)s::text IS NULL THEN NULL ELSE g.series_id END AS series_id, g.start,
                sum(CASE WHEN c.in_files > g.came THEN least(c.in_files, g.due) - g.came ELSE 0 END)::bigint AS in_files,
                sum(CASE WHEN c.in_files > g.came THEN g.due - least(c.in_files, g.due) ELSE g.due - g.came END)
-                   FILTER (WHERE c.series_id IS NOT NULL)::bigint AS absent,
+                   FILTER (WHERE c.in_files IS NOT NULL)::bigint AS absent,
+               sum(g.due - g.came) FILTER (WHERE c.series_id IS NOT NULL AND c.in_files IS NULL)::bigint AS unread,
                sum(g.due - g.came) FILTER (WHERE c.series_id IS NULL)::bigint AS unknown
           FROM completeness_gap g JOIN series s ON s.series_id = g.series_id JOIN source so ON so.source_id = s.source_id
           LEFT JOIN completeness_check c ON c.series_id = g.series_id AND c.start = g.start AND c.came = g.came

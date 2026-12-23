@@ -20,8 +20,8 @@ def upgrade() -> None:
         CREATE TABLE completeness_check (               -- a gap of a day looked up in the files we received
           series_id  integer NOT NULL REFERENCES series ON DELETE CASCADE,
           start      date NOT NULL,
-          came       integer NOT NULL,                  -- as in completeness_gap then; another number: to be looked up again
-          in_files   integer NOT NULL,                  -- values of the day in the files
+          came       integer NOT NULL,                  -- as in completeness_gap then; another number: not looked up
+          in_files   integer,                           -- values of the day in the files; NULL: a file could not be read
           checked_at timestamptz NOT NULL,
           PRIMARY KEY (series_id, start)
         );

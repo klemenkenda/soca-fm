@@ -510,14 +510,15 @@ def test_a_source_for_admins_only_is_nowhere_for_an_operator(db, store, caplog):
 @pytest.mark.parametrize(
     ("counts", "runs", "code"),
     [
-        ((9, 1, 0), (24, 24, 0), "not_loaded"),  # ours, whatever the download did
-        ((0, 9, 0), (24, 10, 0), "not_run"),
-        ((0, 9, 0), (24, 24, 12), "failed"),
-        ((0, 9, 0), (24, 24, 1), "not_given"),
-        ((0, 9, 0), None, "not_in_files"),
-        ((0, 0, 9), (24, 24, 0), "unknown"),  # nobody looked into the files: no guess
-        ((0, 0, 9), None, "unknown"),
-        ((1, 3, 9), (24, 24, 0), "unknown"),
+        ((9, 1, 0, 0), (24, 24, 0), "not_loaded"),  # ours, whatever the download did
+        ((0, 9, 0, 0), (24, 10, 0), "not_run"),
+        ((0, 9, 0, 0), (24, 24, 12), "failed"),
+        ((0, 9, 0, 0), (24, 24, 1), "not_given"),
+        ((0, 9, 0, 0), None, "not_in_files"),
+        ((0, 0, 0, 9), (24, 24, 0), "unknown"),  # nobody looked into the files: no guess
+        ((0, 0, 0, 9), None, "unknown"),
+        ((1, 3, 0, 9), (24, 24, 0), "unknown"),
+        ((0, 4, 9, 0), (24, 24, 0), "unreadable"),  # the provider is not blamed for a file we cannot read
     ],
 )
 def test_a_reason_is_only_what_our_records_prove(counts, runs, code):
@@ -541,7 +542,9 @@ def test_the_runs_of_a_day_are_counted_from_the_journal():
 
 
 def test_the_night_looks_a_gap_up_in_the_files(db, store, monkeypatch, tmp_path):
-    """Three gaps of the day before yesterday: in a file but not loaded, nowhere, and in a file that cannot be read."""
+    """Gaps of the day before yesterday: in a file the loader refused, nowhere, and beside files nobody can read."""
+    import os
+
     import pyarrow as pa
     import pyarrow.parquet as pq
 
@@ -556,11 +559,12 @@ def test_the_night_looks_a_gap_up_in_the_files(db, store, monkeypatch, tmp_path)
     whole = [d for d in range(1, 40) if d != 2]
     ids = {k: store("vzorec", f"vzorec:{k}", days=whole) for k in ("in", "out")}
     broken = store("okvara", "okvara:a", days=whole)
+    store("stara", "stara:a", days=whole)
 
-    def file(source, rows):
+    def file(source, rows, status, name="a", late=30):
         sid = db.execute("SELECT source_id FROM source WHERE name = %s", [source]).fetchone()[0]
-        path = f"raw/{source}/a.parquet"
-        (tmp_path / path).parent.mkdir(parents=True)
+        path = f"raw/{source}/{name}.parquet"
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
         if rows is None:
             (tmp_path / path).write_bytes(b"no parquet")
         else:
@@ -568,36 +572,50 @@ def test_the_night_looks_a_gap_up_in_the_files(db, store, monkeypatch, tmp_path)
                 pa.table(dict(zip(("series_id", "timestamp", "value"), zip(*rows, strict=True), strict=True))),
                 tmp_path / path,
             )
+        at = begin + dt.timedelta(hours=late)
+        os.utime(tmp_path / path, (at.timestamp(), at.timestamp()))
+        if status is None:  # it waits for the loader
+            return
+        span = [begin, begin + dt.timedelta(hours=23)] if status == "loaded" else [None, None]
         db.execute(
-            """INSERT INTO ingest_file (path, source_id, sha256, status, first_ts, last_ts, loaded_at, mtime, host)
-               VALUES (%s, %s, 'x', 'loaded', %s, %s, now(), now(), 'test')""",
-            [path, sid, begin, begin + dt.timedelta(hours=23)],
+            """INSERT INTO ingest_file (path, source_id, sha256, status, first_ts, last_ts, loaded_at, mtime, bytes, host)
+               VALUES (%s, %s, 'x', %s, %s, %s, now(), %s, %s, 'test')""",
+            [path, sid, status, *span, at, (tmp_path / path).stat().st_size],
         )
 
     hours = [begin.astimezone(dt.UTC) + dt.timedelta(hours=h) for h in range(24)]
     twice = [("vzorec:in", t, 1.0) for t in hours] * 2  # the same instant twice is one value
-    file("vzorec", [*twice, ("vzorec:out", hours[0], None), ("vzorec:out", hours[0] - dt.timedelta(hours=1), 2.0)])
-    file("okvara", None)
+    file(
+        "vzorec",
+        [*twice, ("vzorec:out", hours[0], None), ("vzorec:out", hours[0] - dt.timedelta(hours=1), 2.0)],
+        "failed",
+    )
+    file("okvara", None, "failed")
+    file("stara", None, "loaded")  # what was loaded is in the database: nothing is hidden in it
+    file("stara", None, "failed", "b", late=-10)  # older than the day
     monkeypatch.setattr(reasons, "job_of", lambda name: ("vzorec", 3600.0) if name == "vzorec" else None)
     journal = [{"job": "vzorec", "started": begin.timestamp() + 3600 * h, "exit": 0} for h in range(-30, 90)]
     monkeypatch.setattr(reasons, "_journal", lambda: journal)
     out = count.run(db, "night", NOW)
-    assert out["failed"] == [] and out["explained"] == 2
+    assert out["failed"] == [] and out["explained"] == 4
     got = dict(db.execute("SELECT series_id, in_files FROM completeness_check WHERE start = %s", [day]).fetchall())
-    assert got == {ids["in"]: 24, ids["out"]: 0} and broken not in got
+    assert (got[ids["in"]], got[ids["out"]], got[broken]) == (24, 0, None)
 
     everyone = Access.system()
     body = missing.overview(db, everyone, "month", NOW)
     models.OpsMissing.model_validate(body)
     whys = {r["source"]: next(c["why"] for c in r["cells"] if c["start"] == day) for r in body["rows"]}
-    assert whys["okvara"]["code"] == "unknown"
+    assert whys["okvara"]["code"] == "unreadable" and whys["stara"]["code"] == "not_in_files"
     near = missing.detail(db, everyone, "vzorec", "", "day", day, day + dt.timedelta(days=1))
     models.OpsMissingDetail.model_validate(near)
     assert {p["name"]: p["cells"][0]["why"]["code"] for p in near["places"]} == {
         "vzorec:in": "not_loaded",
         "vzorec:out": "not_given",
     }
-    assert count.run(db, "night", NOW)["explained"] == 0  # looked up once; only the unreadable one is tried again
+    # a file that came later and waits for the loader is found the next night
+    file("vzorec", [("vzorec:out", t, 1.0) for t in hours], None, "c")
+    count.run(db, "night", NOW)
+    assert db.execute("SELECT in_files FROM completeness_check WHERE series_id = %s", [ids["out"]]).fetchone()[0] == 24
     # nobody learns of a gap, or of the runs, of a source they may not see
     db.execute("UPDATE series SET access_class = 'restricted'")
     db.execute("UPDATE source SET access_class = 'restricted'")

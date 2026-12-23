@@ -61,8 +61,10 @@ def _why(looked: list[dict[str, Any]], ran: tuple[int, int, int] | None) -> dict
     """The reason of a day from what was looked up of its gaps; None: it has none."""
     if not looked:
         return None
-    in_files, absent, unknown = (sum(r[k] or 0 for r in looked) for k in ("in_files", "absent", "unknown"))
-    return reasons.why(in_files, absent, unknown, ran)
+    in_files, absent, unread, unknown = (
+        sum(r[k] or 0 for r in looked) for k in ("in_files", "absent", "unread", "unknown")
+    )
+    return reasons.why(in_files, absent, unread, unknown, ran)
 
 
 def _hidden(access: Access) -> frozenset[str]:

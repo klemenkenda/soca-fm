@@ -120,10 +120,13 @@ class OpsHistory(Model):
 class OpsMissingWhy(Model):
     """Why most of the missing values of a day are missing, as far as our own records prove it."""
 
-    code: Literal["not_loaded", "not_run", "failed", "not_given", "not_in_files", "not_asked", "unknown"] = Field(
+    code: Literal[
+        "not_loaded", "not_run", "failed", "not_given", "not_in_files", "not_asked", "unreadable", "unknown"
+    ] = Field(
         description="`not_loaded`: they are in our files but not in the database. `not_run`: our download ran `n` of "
         "`of` times. `failed`: `n` of its `of` runs failed. `not_given`: it ran as planned and they were not in what "
         "it got. `not_in_files`: they are not in our files, and how the download ran is not recorded. "
+        "`unreadable`: a file we received could not be loaded, and they may be in it. "
         "`not_asked`: nothing is missing, as this archive has not been asked for the time of the cell yet."
     )
     n: int | None = None

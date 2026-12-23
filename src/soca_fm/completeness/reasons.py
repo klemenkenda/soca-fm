@@ -32,18 +32,22 @@ FEW = 0.8  # under this share of the planned runs the download did not run as pl
 FAILED = 0.2  # from this share of failed runs on it is worth telling
 
 _TODO = """
-SELECT so.name, so.source_id, s.key, g.series_id, g.start, g.came
+SELECT so.name, so.source_id, s.key, g.series_id, g.start, g.came  -- all of them each night: a file may come later
   FROM completeness_gap g JOIN series s USING (series_id) JOIN source so ON so.source_id = s.source_id
-  LEFT JOIN completeness_check c ON c.series_id = g.series_id AND c.start = g.start AND c.came = g.came
- WHERE g.unit = 'day' AND g.start >= %s AND g.start < %s AND c.series_id IS NULL AND (%s::text IS NULL OR so.name = %s)
+ WHERE g.unit = 'day' AND g.start >= %s AND g.start < %s AND (%s::text IS NULL OR so.name = %s)
 """
 
 
-def why(missing_in_files: int, absent: int, unknown: int, runs: tuple[int, int, int] | None) -> dict[str, Any]:
-    """The reason of a cell from the missing values that are in our files, are not in them, and were not looked up.
+def why(
+    missing_in_files: int, absent: int, unread: int, unknown: int, runs: tuple[int, int, int] | None
+) -> dict[str, Any]:
+    """The reason of a cell from the missing values that are in our files, are not in them, may be in one
+    that nobody could read, and were not looked up.
     ``runs``: planned, ran, failed."""
-    if missing_in_files > max(absent, unknown):
+    if missing_in_files > max(absent, unread, unknown):
         return {"code": "not_loaded", "n": missing_in_files, "of": None}
+    if unread and unread >= max(absent, unknown):  # it may be ours: never told as a fault of the provider
+        return {"code": "unreadable", "n": None, "of": None}
     if runs:
         planned, ran, failed = runs
         if ran < FEW * planned:
@@ -56,45 +60,84 @@ def why(missing_in_files: int, absent: int, unknown: int, runs: tuple[int, int, 
 
 
 # ------------------------------------------------------------------ the files we received
-def in_files(conn: Conn, source: str, source_id: int, wanted: Mapping[str, Iterable[dt.date]], stop: Callable[[], bool]) -> dict[tuple[str, dt.date], int] | None:  # fmt: skip
-    """{(key, day): values of the day in the files of the source}, for the keys and days wanted; None: not finished."""
+def _files(conn: Conn, source: str, source_id: int, lo: dt.datetime, hi: dt.datetime) -> list[tuple[Any, bool]]:
+    """[(file, loaded)] that may hold values of a time: every table on disk, not only what the loader could read. One
+    that is loaded as it is there tells its span; any other may hold what is older than itself."""
+    from soca_fm.store import loader
+
+    spans = {
+        (path, size, mtime): (first, last)
+        for path, size, mtime, first, last in conn.execute(
+            """SELECT path, bytes, mtime, first_ts, last_ts FROM ingest_file
+                WHERE source_id = %s AND status IN ('loaded', 'superseded') AND first_ts IS NOT NULL""",
+            [source_id],
+        ).fetchall()
+    }
+    out = []
+    for f in loader.bronze_files(source):
+        span = spans.get((f.path, f.bytes, f.mtime))
+        if span[0] < hi and span[1] >= lo if span else f.mtime >= lo:
+            out.append((f, span is not None))
+    return out
+
+
+def _values(path: Any, source: str, keys: list[str]) -> Any:
+    """key, ts, value of some series of a file; what the quick way cannot read is read as the loader does."""
     import pyarrow as pa
     import pyarrow.compute as pc
     import pyarrow.parquet as pq
 
     from soca_fm.store import loader
 
+    try:
+        t = pq.read_table(path, columns=["series_id", "timestamp", "value"], filters=[("series_id", "in", keys)])
+        return pa.table(
+            {"key": t["series_id"], "ts": loader._instants(t["timestamp"]), "value": loader._numbers(t["value"])}
+        )
+    except (pa.ArrowException, KeyError, ValueError):
+        parsed = loader.parse(path.read_bytes(), source)
+        if parsed.table is None:
+            return None
+        key = pc.take(pa.array(parsed.keys, pa.string()), parsed.table["k"])
+        t = pa.table({"key": key, "ts": parsed.table["ts"], "value": parsed.table["value"]})
+        return t.filter(pc.is_in(t["key"], pa.array(keys, pa.string())))
+
+
+def in_files(
+    conn: Conn, source: str, source_id: int, wanted: Mapping[str, Iterable[dt.date]], stop: Callable[[], bool]
+) -> tuple[dict[tuple[str, dt.date], int], dt.date | None] | None:
+    """{(key, day): values of the day in the files of the source}, for the keys and days wanted, and the last day of
+    which a file may hold values that neither the loader nor we could read. None: not finished."""
+    import pyarrow.compute as pc
+
+    from soca_fm.store import loader
+
     days = {d for some in wanted.values() for d in some}
     lo = dt.datetime.combine(min(days), dt.time(), ZONE)
     hi = dt.datetime.combine(max(days) + dt.timedelta(days=1), dt.time(), ZONE)
-    files = conn.execute(
-        """SELECT path FROM ingest_file WHERE source_id = %s AND status = 'loaded' AND path LIKE '%%.parquet'
-              AND first_ts < %s AND last_ts >= %s""",
-        [source_id, hi, lo],
-    ).fetchall()
     found: dict[tuple[str, dt.date], set[Any]] = defaultdict(set)
-    keys, t0 = sorted(wanted), time.monotonic()
-    for (path,) in files:
+    keys, t0, unread = sorted(wanted), time.monotonic(), None
+    for file, loaded in _files(conn, source, source_id, lo, hi):
         if stop() or time.monotonic() - t0 > SOURCE_S:
             return None
         try:
-            t = pq.read_table(
-                loader.data_dir() / path,
-                columns=["series_id", "timestamp", "value"],
-                filters=[("series_id", "in", keys)],
-            )
-            t = pa.table(
-                {"key": t["series_id"], "ts": loader._instants(t["timestamp"]), "value": loader._numbers(t["value"])}
-            )
-        except (pa.ArrowException, OSError, KeyError, ValueError) as e:
-            log.warning("a file of %s cannot be read: %s", admins_only.said(source), type(e).__name__)
-            return None  # else its values would count as never received
+            t = _values(loader.data_dir() / file.path, source, keys)
+        except FileNotFoundError:  # merged into the table of its day meanwhile
+            return None
+        except (loader.LoadError, OSError, ValueError) as e:
+            if not loaded:  # what was loaded is in the database, and counted there
+                log.warning("a file of %s cannot be read: %s", admins_only.said(source), type(e).__name__)
+                day = file.mtime.astimezone(ZONE).date()
+                unread = max(unread or day, day)
+            continue
+        if t is None:
+            continue
         t = t.filter(pc.and_(pc.is_valid(t["value"]), pc.and_(pc.greater_equal(t["ts"], lo), pc.less(t["ts"], hi))))
         for key, ts in zip(t["key"].to_pylist(), t["ts"].to_pylist(), strict=True):
             day = ts.astimezone(ZONE).date()
             if day in wanted[str(key)]:
                 found[str(key), day].add(ts)
-    return {(k, d): len(found.get((k, d), ())) for k, some in wanted.items() for d in some}
+    return {(k, d): len(found.get((k, d), ())) for k, some in wanted.items() for d in some}, unread
 
 
 # ------------------------------------------------------------------ the journal of our jobs
@@ -149,7 +192,7 @@ def explain(
     within: Callable[[str], AbstractContextManager[None]],
     source: str | None = None,
 ) -> int:
-    """Look up the gaps of the last days that nobody has looked up yet, the sources with few of them first. Returns how
+    """Look up the gaps of the last days, the sources with few of them first. Returns how
     many. ``conn`` in autocommit; ``within``: the transaction of a source, for writing only: reading files takes long."""
     today = now.astimezone(ZONE).date()
     since = today - dt.timedelta(days=DAYS)
@@ -164,7 +207,7 @@ def explain(
         wanted: dict[str, set[dt.date]] = defaultdict(set)
         for key, _, start, _ in gaps:
             wanted[key].add(start)
-        found = in_files(conn, name, source_id, wanted, stop)
+        read = in_files(conn, name, source_id, wanted, stop)
         told: dict[dt.date, tuple[int, int, int] | None] = {}
         if job := job_of(name):
             wait = float(waits.get(source_id, 0))
@@ -176,13 +219,18 @@ def explain(
                      SET planned = excluded.planned, ran = excluded.ran, failed = excluded.failed""",
                 [(source_id, d, *r) for d, r in told.items() if r],
             )
-            if found is None:
+            if read is None:
                 continue
+            found, unread = read
             conn.cursor().executemany(
                 """INSERT INTO completeness_check (series_id, start, came, in_files, checked_at)
                    VALUES (%s, %s, %s, %s, %s) ON CONFLICT (series_id, start) DO UPDATE
                      SET came = excluded.came, in_files = excluded.in_files, checked_at = excluded.checked_at""",
-                [(sid, start, came, found[key, start], now) for key, sid, start, came in gaps],
+                [
+                    (sid, start, came, None if unread and start <= unread and n <= came else n, now)
+                    for key, sid, start, came in gaps
+                    for n in (found[key, start],)
+                ],
             )
             done += len(gaps)
     return done
