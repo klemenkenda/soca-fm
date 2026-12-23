@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { useMapRoads, useMe, useReady, type Alert } from '../api/queries';
+import { LoadKey } from '../components/board/LoadKey';
 import { ClockFace } from '../components/board/ClockFace';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { glyphOf, shapeOf } from '../components/alerts/kinds';
@@ -70,7 +71,8 @@ export function BoardPicture({ data, line = null, clock, linked = false }: { dat
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const roads = useMapRoads();
-  const { base, now, alerts, expected, official, events: told, nowAtRisk: risks, centres, municipalityAt, daily } = data;
+  const { base, now, alerts, expected, official, events: told, nowAtRisk: risks, centres, municipalityAt, daily, loads, municipalities } = data;
+  const [chosen, setChosen] = useState<number | null>(null);
   // an accident or a closed road that its source has ended leaves the board, and so does an intervention of the 112
   // after six hours; /situation keeps them for the whole day
   const minute = Math.floor(now / 60_000) * 60_000;
@@ -267,6 +269,8 @@ export function BoardPicture({ data, line = null, clock, linked = false }: { dat
               key={m.entity_id}
               className={css.area}
               data-alert={alarmed.get(m.entity_id)}
+              data-load={loads.get(m.entity_id)?.step || undefined}
+              onClick={() => setChosen(chosen === m.entity_id ? null : m.entity_id)}
               d={pathOf(m.geometry)}
             />
           ))}
@@ -344,6 +348,14 @@ export function BoardPicture({ data, line = null, clock, linked = false }: { dat
           })}
         </ul>
       </div>
+      <LoadKey
+        loads={loads}
+        chosen={
+          chosen === null
+            ? null
+            : (loads.get(chosen) ?? { id: chosen, name: municipalities.get(chosen)?.name ?? '', n: 0, rate: null, step: 0 })
+        }
+      />
       <Link to="/licences" className={css.licences}>
         {t('board.licences')}
       </Link>
