@@ -46,6 +46,7 @@ const Power = lazy(() => import('./power/Power'));
 const Radiation = lazy(() => import('./radiation/Radiation'));
 const Snow = lazy(() => import('./snow/Snow'));
 const RiverBed = lazy(() => import('./bed/Bed'));
+const Arrivals = lazy(() => import('./arrivals/Arrivals'));
 
 /** `numbers`: the series of all the numbers on the dashboard, which are asked for together. */
 export function Widget({ widget: w, filters, numbers }: {
@@ -158,6 +159,16 @@ export function Widget({ widget: w, filters, numbers }: {
         <Frame widget={w} title={t(`bed.view.${view}`)}>
           <Suspense fallback={<Loading />}>
             <RiverBed view={view} />
+          </Suspense>
+        </Frame>
+      );
+    }
+    case 'source_arrivals': {
+      const view = w.view ?? 'timeline';
+      return (
+        <Frame widget={w} title={t(`arrivals.view.${view}`)}>
+          <Suspense fallback={<Loading />}>
+            <Arrivals view={view} />
           </Suspense>
         </Frame>
       );

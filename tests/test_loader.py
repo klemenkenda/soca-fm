@@ -556,6 +556,8 @@ def test_compression_and_aggregates_after_the_backfill(store):
             (old.to_pydatetime(), 2.0, 1.0, 3.0, 3), ((old + pd.Timedelta(hours=1)).to_pydatetime(), 4.5, 4.0, 5.0, 2)]
         assert conn.execute("SELECT mean, n FROM obs_1d").fetchall() == [(3.0, 5)]          # the invalid value is left out
         assert maintenance.aggregates(pause_s=0, conn=conn, first_day=dt.date(2026, 1, 5)) == {"obs_1h": 1, "obs_1d": 1}
+        span = {"first_day": dt.date(2025, 2, 28), "last_day": dt.date(2025, 3, 2)}
+        assert maintenance.aggregates(pause_s=0, conn=conn, **span) == {"obs_1h": 1, "obs_1d": 1}   # one year, not two
     # a late correction into a compressed chunk still works
     df.loc[0, "value"] = 1.5
     r = loader.load_file(write("goriva", "old", df), "goriva")

@@ -110,6 +110,12 @@
       "height": "Does height matter?"
     }
   },
+  "arrivals": {
+    "view": {
+      "timeline": "One source after another",
+      "table": "Table of the sources"
+    }
+  },
   "bed": {
     "view": {
       "scene": "The same flow, ever lower water",
@@ -719,6 +725,16 @@
     "relations": "Tied to",
     "series": "Measured here",
     "noSeries": "No series you may see are tied to this place.",
+    "plant": {
+      "none": "We have no measurements of the production of this plant.",
+      "noneSeen": "Among the data you may see there are no measurements of this plant's production. Where we have them, only users with access see them.",
+      "river": "River flow at the plant",
+      "country": {
+        "solar": "Solar production in all Slovenia",
+        "wind": "Wind production in all Slovenia",
+        "hydro": "Run-of-river hydro production in all Slovenia"
+      }
+    },
     "chart": "Chart",
     "nearby": "Latest events nearby"
   },
@@ -843,7 +859,7 @@
       "kind": "Kind",
       "address": "Address",
       "operator": "Operator",
-      "power": "Power",
+      "power": "Installed power",
       "certainty": "Certainty",
       "publisher": "Data of",
       "voltage": "Voltage",
@@ -1994,6 +2010,7 @@
       "lake": "Lake Cerknica",
       "snow": "Snow on Kredarica",
       "river_bed": "The Mura's sinking bed",
+      "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
       "power_grid": "Electricity on the grid",
       "burja": "Burja at Podnanos",

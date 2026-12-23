@@ -2376,7 +2376,7 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **A plant has a disc only if it has values of its own:** Krško, Šoštanj (units 5 and 6), Brestanica (gas units 4 and 5) and Avče. The others are dashed rings; their power is only in the sums by kind.
 - **The exchange is measured where all four borders have a value, else calculated** as production minus use and pumping, and the page says which. Over 60 days up to 21 December 2026 (some 5,650 quarters of an hour) the two differed by less than 1 MW in the middle case and by 4 MW at the 95th percentile. Without pumping in the sum the 95th percentile is 169 MW.
 - **Every part says until when it is known.** The day that opens is yesterday, the newest whole one.
-- **The old flows are a part of their own**, with their date beside the picture. Values above 3,000 MW are left out as errors of the source (the store has some near -5,000,000).
+- **The old flows are a part of their own**, with their date beside the picture. Values above 3,000 MW are left out as errors of the source (the store has some near -5,000,000; D-175 marks them invalid).
 
 **The direction of the old flows.** ELES does not document the sign. We set the lines that cross a border against ENTSO-E's flow over that border in the same hours, by least squares:
 
@@ -2545,6 +2545,44 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 
 **Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.
 
+## D-177: ENTSO-E is asked every hour for today, and once a day for the corrections (2026-12-23)
+
+**Context.** ENTSO-E came once a day and ended with yesterday, so border flows and outages were 19 to 43 hours old and no outage that goes on now could be shown.
+
+**Decision.**
+
+- **An hourly job for four things**: load, generation by kind, border flows, outages. At most 15 requests, one a second at most, so that with the daily run it stays under ENTSO-E's 400 a minute. Generation by unit stays with the daily run: ENTSO-E publishes it days late.
+- **Only what is newer is asked for**: from the last value of the series that is furthest behind. A series two days behind the others has ended and is not waited for. The job looks back ten days at most.
+- **The daily run has the last word.** The hourly values stand in tables of their own (`<query>_recent`) and leave out what the yearly file has, so that no older value is loaded over a corrected one.
+- **Outages are asked whole for yesterday and today**, since they are revised. Their hours go up to the one that is running, not into the future. The announced end is kept beside them and becomes the end of the event. A withdrawn outage is set to zero.
+
+**Consequences.** An outage that is announced but has not begun is still not shown. How late ENTSO-E has each of the four is known only after the first days.
+
+## D-175: What is measured at a unit belongs to its plant, and a plant without measurements says so (2026-12-23)
+
+**Context.** The user opened a wind turbine of 15 kW and found no series, though its power was shown. It has none, but ENTSO-E's series of single units (8 of production, 16 of outages) did hang on Slovenia instead of their plants, as "electricity market value".
+
+**Decision.**
+
+- **The unit's EIC code decides** (`events/eic.csv`, already used for outages as events). A code without a plant leaves the series with the country: 28W-G-000000061Q has no name at ENTSO-E either.
+- **The name is that of our table**, because ENTSO-E calls the whole plant Krško "NE Krško SLO" (D-166).
+- **Every dataset of ENTSO-E in megawatts has its row in the semantic table.** The row that catches the rest keeps imbalance and the content of reservoirs. Forecasts of load and of sun are of the kind `forecast`.
+- **Generation may go down to -50 MW**: a unit that stands still draws power for itself (Šoštanj 6 down to -35). A forecast is cut at the series' own lowest valid value where that is higher, so for ELES's series of Krško still at 0.
+- **A plant without production says so.** Only who sees everything reads that we have none. Everybody else reads one sentence, the same at every plant, so it does not tell where something is hidden.
+- **The link to the whole country uses Energy-Charts**, which is public, so every reader can open it.
+
+- **An impossible flow on a line is flagged `invalid` by the connector** (above 250, 500 and 2,000 MW at 110, 220 and 400 kV: limits set by us, not by ELES; the highest real flows are 98, 330 and 1,272). Values are masked by flag only (D-032), and the rule `range` judges only the newest value of a series.
+
+**Consequences.** Nothing sums the series of Slovenia by quantity, so no figure changes. The page of Slovenia loses the units and shows ENTSO-E's production beside that of Energy-Charts and ELES.
+
+## D-168: A series is late by its own pace, on the overview as in the alerts (2026-12-23)
+
+**Context.** A third of the wells report once a day. The rule `stale` waits 36 hours for them (`meta.silent_after_h`), but the overview's "Series that deliver" and "Silent the longest" waited only 6. On 23 December they counted 65 series of `arso_live` as late; 48 of them were wells on time.
+
+**Decision.** Both indicators wait as long as the rule does: three periods of the series, the least time of the rule, or the series' own `silent_after_h`, whichever is longest. Official daily values were already given three days by their period.
+
+**Consequences.** 17 series of `arso_live` stay late, and those really are: nine of Kredarica, which ARSO's answer has not had since 18 December, and eight single ones. Alerts do not change.
+
 ## D-172: The electricity grid is a view of its own on the map of objects, without flows (2026-12-23)
 
 **Context.** The owner asked to visualise the grid for the power of the plants. We hold 206 lines, the large substations and 32 large plants. The flows on single lines that we hold (ELES) are a closed archive, January 2015 to 16 January 2017, and ELES does not document their sign.
@@ -2559,3 +2597,17 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **One answer, `GET /map/grid`**, lines simplified to about 50 m, asked for only when the view is chosen.
 
 **Consequences.** The map says that it is from open data and does not know what is switched on. Flows at the borders and outages of now need ENTSO-E's data more often than once a day; until then they are not shown.
+
+## D-174: A source is added when its first file was in the system (2026-12-23)
+
+**Context.** The user asked for a dashboard of the recently added sources, with the time each was added. Nothing recorded it: the ledger's load times are mostly those of the move to the present store on 20 December.
+
+**Decision.**
+
+- **Added = the time of the oldest file kept of the source**, for all of them alike, and the page says so. The registry sync writes it once into `source.meta.added`; no request reads the disk, and a new source gets it by itself. A time before the project began is not believed.
+- **Forecasts** are read from the newest run of each model: its targets, and the inputs it names. A source whose older values only stand in where the target has none, also in the back-tests, is named as "past values".
+- **Dashboards** are found by asking what their widgets ask for, among values of the last 30 days, not from a list kept by hand.
+- **Nobody learns of what they may not see**: the sources, the forecasts and the dashboards are filtered by the access of the reader, the counts too.
+- **Nothing is fixed to the first five days.** The units of the axis, the steps of the zoom, what counts as new (24 hours, later 7 or 30 days) and the busiest day, week or month follow the length of the story. Marks that find no place are joined into one with their number.
+
+**Consequences.** The plain name and the half sentence of a source stand in `registry/plain.csv`; a source without a line there shows its title from the registry.

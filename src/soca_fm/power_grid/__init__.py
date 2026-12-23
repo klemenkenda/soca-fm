@@ -99,15 +99,22 @@ def _sources(found: Mapping[str, Any]) -> set[int]:
     return {int(s["source_id"]) for s in found.values()}
 
 
+def keys(view: str) -> list[str]:
+    """The series behind a part of the dashboard: "day" or "archive"."""
+    if view == "archive":
+        return [LINE + slug for slug in (*OUT, *OTHERS)]
+    flows = [k for z in BORDERS.values() for k in (f"{FLOW}si_to_{z}", f"{FLOW}{z}_to_si")]
+    units = {k for _, gives, takes in PLANTS.values() for k in (*gives, *takes)}
+    return sorted({*(PRODUCTION + k for k in KINDS), USE, PUMPING, *units, *flows})
+
+
 def day(conn: Any, access: Any, on: dt.date | None, now: dt.datetime) -> Answer:
     """One day; without ``on`` yesterday, the newest whole one."""
     today = now.astimezone(ZONE).date()
     on = on or today - dt.timedelta(days=1)
     kinds = {k: PRODUCTION + k for k in KINDS}
     flows = {c: (f"{FLOW}si_to_{z}", f"{FLOW}{z}_to_si") for c, z in BORDERS.items()}
-    units = {k for _, gives, takes in PLANTS.values() for k in (*gives, *takes)}
-    wanted = {*kinds.values(), USE, PUMPING, *units, *(k for pair in flows.values() for k in pair)}
-    found = registry.series_of_keys(conn, access, sorted(wanted))
+    found = registry.series_of_keys(conn, access, keys("day"))
     body: dict[str, Any] = {
         "allowed": bool(found), "date": on, "today": today, "first": bounds(on)[0], "step_s": int(QUARTER.total_seconds()),
         "kinds": {}, "use": [], "pumping": [], "borders": {}, "plants": [], "until": {},
@@ -137,8 +144,7 @@ def day(conn: Any, access: Any, on: dt.date | None, now: dt.datetime) -> Answer:
 
 def lines(conn: Any, access: Any, on: dt.date) -> Answer:
     """What ELES measured on its lines on one day of 2015 to 2017; both circuits of a line are added."""
-    keys = {LINE + slug: slug for slug in (*OUT, *OTHERS)}
-    found = registry.series_of_keys(conn, access, list(keys))
+    found = registry.series_of_keys(conn, access, keys("archive"))
     body: dict[str, Any] = {"allowed": bool(found), "first_day": FROM, "last_day": TO, "first": None, "step_s": 3600,
                             "lines": [], "borders": {}}  # fmt: skip
     if not found:
@@ -151,7 +157,7 @@ def lines(conn: Any, access: Any, on: dt.date) -> Answer:
     circuits: dict[tuple[int, str | None], list[str]] = {}
     for key, s in found.items():
         if int(s["entity_id"]) in drawn:
-            circuits.setdefault((int(s["entity_id"]), OUT.get(keys[key])), []).append(key)
+            circuits.setdefault((int(s["entity_id"]), OUT.get(key.removeprefix(LINE))), []).append(key)
     for (entity, out), of in sorted(circuits.items(), key=lambda c: c[0][0]):
         flow = _sum(frame, tuple(of))
         assert flow is not None

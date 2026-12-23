@@ -88,6 +88,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/arrivals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * When each source came, and what it is used for
+         * @description The sources the caller may see, the newest first, each with the moment its first data were in the
+         *     system (the time of the oldest file kept of it), what it brings in plain words, how much there is of it, and what
+         *     is made with it: the forecasts of its series, those that read it, and the dashboards that show it. Of these too
+         *     only what the caller may see. A source whose first data have not been found yet comes last, without a time.
+         */
+        get: operations["arrivals_api_v1_arrivals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/account": {
         parameters: {
             query?: never;
@@ -2560,6 +2583,89 @@ export interface components {
             /** Next */
             next?: string | null;
         };
+        /** Arrival */
+        Arrival: {
+            /**
+             * Access Class
+             * @enum {string}
+             */
+            access_class: "public" | "restricted" | "internal";
+            /**
+             * Added At
+             * @description When the first data of the source were in the system.
+             */
+            added_at?: string | null;
+            /**
+             * Brings
+             * @description What it brings, in half a sentence.
+             */
+            brings?: string | null;
+            /**
+             * Dashboards
+             * @default []
+             */
+            dashboards: components["schemas"]["UsedDashboard"][];
+            /**
+             * Domain
+             * @example hydro
+             */
+            domain: string;
+            /**
+             * Fetched At
+             * @description When a file of it was last fetched, where the loader keeps that.
+             */
+            fetched_at?: string | null;
+            /**
+             * First Ts
+             * @description The earliest value or event.
+             */
+            first_ts?: string | null;
+            /**
+             * Forecasts
+             * @default []
+             */
+            forecasts: components["schemas"]["UsedForecast"][];
+            /**
+             * Last Ts
+             * @description The latest value or event; it may lie ahead.
+             */
+            last_ts?: string | null;
+            /**
+             * N Events
+             * @default 0
+             */
+            n_events: number;
+            /**
+             * N Records
+             * @description Records of a register: buildings, roads, health care providers.
+             * @default 0
+             */
+            n_records: number;
+            /**
+             * N Series
+             * @description Series the caller may see, road sections included.
+             */
+            n_series: number;
+            /**
+             * Name
+             * @description The identifier of the source.
+             * @example arso_live
+             */
+            name: string;
+            /** Publisher */
+            publisher?: string | null;
+            /**
+             * Title
+             * @description Its name in plain words.
+             * @example ARSO, live measurements
+             */
+            title: string;
+        };
+        /** Arrivals */
+        Arrivals: {
+            /** Items */
+            items: components["schemas"]["Arrival"][];
+        };
         /** AuditEvent */
         AuditEvent: {
             /**
@@ -3087,7 +3193,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -8187,6 +8293,30 @@ export interface components {
              */
             title: string;
         };
+        /**
+         * SourceArrivalsWidget
+         * @description The sources of data in the order they came: a line of time to zoom and play, or the table that goes with it.
+         */
+        SourceArrivalsWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "source_arrivals";
+            /**
+             * View
+             * @default timeline
+             * @enum {string}
+             */
+            view: "timeline" | "table";
+        };
         /** SourceDetail */
         SourceDetail: {
             /**
@@ -8707,6 +8837,33 @@ export interface components {
             text_en?: string | null;
             /** Text Sl */
             text_sl?: string | null;
+        };
+        /** UsedDashboard */
+        UsedDashboard: {
+            /**
+             * Slug
+             * @example rivers
+             */
+            slug: string;
+            /** Title */
+            title: string;
+        };
+        /** UsedForecast */
+        UsedForecast: {
+            /**
+             * Group
+             * @description A group of `/forecasts`.
+             * @example rivers
+             */
+            group: string;
+            /**
+             * Role
+             * @description `target`: series of this source are forecast. `input`: the forecast reads it. `history`: its older values of the same quantity stand in where the target has none, also in the back-tests.
+             * @enum {string}
+             */
+            role: "target" | "input" | "history";
+            /** Title */
+            title: string;
         };
         /** User */
         User: {
@@ -9279,6 +9436,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    arrivals_api_v1_arrivals_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Arrivals"];
+                };
             };
             /** @description An argument cannot be used. */
             422: {

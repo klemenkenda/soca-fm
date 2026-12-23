@@ -32,7 +32,7 @@ earthquakes_felt,Earthquakes felt,Čuteni potresi,{events},seismic,0,10000,
 electric_current,Electric current,Električni tok,A,,0,5000,
 electric_energy,Electric energy,Električna energija,kWh,,0,300000,
 electric_exchange,Electric exchange,Izmenjava električne energije,MW,,-6000,,
-electric_generation,Electric generation,Proizvodnja električne energije,MW,power grid,0,5000,
+electric_generation,Electric generation,Proizvodnja električne energije,MW,power grid,-50,5000,a plant that stands still draws power for itself
 electric_load,Electric load,Električna obremenitev,MW,power grid,-1500,5000,
 electric_power,Electric power,Električna moč,MW,,-5000,12000,
 electrical_conductivity,Electrical conductivity,Električna prevodnost,uS/cm,surface water,0,5000,
