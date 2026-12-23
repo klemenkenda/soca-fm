@@ -11,6 +11,7 @@ import { Answer } from '../states';
 import { WaterOnMap } from '../WaterToday';
 import { placeName } from '../../placeName';
 import own from './entityMap.module.css';
+import { betweenOf } from './grid';
 import css from './map.module.css';
 import { TypeWord } from './PlantSign';
 
@@ -106,6 +107,7 @@ export function EntityDrawer({ id, onClose, nameOf, onPick }: Choice & { id: num
             <p className={css.drawerSub}>
               <TypeWord type={data.type} kind={data.plant_kind} nameOf={nameOf} />. <Link to={`/entities/${data.entity_id}`}>{t('entityMap.open')}</Link>
             </p>
+            {betweenOf(data).length === 2 && <p className={css.hint}>{t('grid.runs', { a: betweenOf(data)[0], b: betweenOf(data)[1] })}</p>}
             {data.lat == null && <p className={css.hint}>{t('entityMap.noPlace')}</p>}
             <Facts data={data} />
             <WaterOnMap data={data} />

@@ -66,6 +66,25 @@ def map_roads(request: Request, db: Database, access: Caller) -> Response:
     return cache.respond(request, access, ttl=TTL_BASE, build=build)
 
 
+@router.get("/map/grid", response_model=models.MapGrid, summary="The transmission grid, for a map of its own")
+def map_grid(request: Request, db: Database, access: Caller) -> Response:
+    """The lines of 110, 220 and 400 kV simplified to about 50 m, the substations and the large power
+    plants with their power. From open data; it is no operator's model and says nothing about switching."""
+
+    def build() -> tuple[Any, set[int]]:
+        grid = registry.map_grid(db.conn, access)
+        names = {n for rows in grid.values() for r in rows for n in r["source"]}
+        ids = set(registry.source_ids(db.conn, access, sorted(names)).values())
+        return {
+            "lines": _shapes(grid["lines"]),
+            "substations": grid["substations"],
+            "plants": grid["plants"],
+            "attribution": credits(request, db, ids),
+        }, ids
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+
+
 @router.get("/map/sites", response_model=models.MapSites, summary="Every place with series, for the map")
 def map_sites(request: Request, db: Database, access: Caller) -> Response:
     """The places the caller may see series of, with their position and their series counted by

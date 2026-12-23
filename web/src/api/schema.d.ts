@@ -1375,6 +1375,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/map/grid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The transmission grid, for a map of its own
+         * @description The lines of 110, 220 and 400 kV simplified to about 50 m, the substations and the large power
+         *     plants with their power. From open data; it is no operator's model and says nothing about switching.
+         */
+        get: operations["map_grid_api_v1_map_grid_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/map/roads": {
         parameters: {
             query?: never;
@@ -4549,6 +4570,66 @@ export interface components {
             /** Items */
             items: components["schemas"]["Grant"][];
         };
+        /** GridLine */
+        GridLine: {
+            /**
+             * Between
+             * @description Of an unnamed line tied to exactly two substations: their names.
+             */
+            between: string[];
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Geometry
+             * @description GeoJSON, simplified.
+             */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Name */
+            name: string;
+            /**
+             * Unnamed
+             * @description The register has no name for it; `name` is only its voltage.
+             */
+            unnamed: boolean;
+            /** Voltage Kv */
+            voltage_kv?: number | null;
+        };
+        /** GridPlace */
+        GridPlace: {
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+        };
+        /** GridPlant */
+        GridPlant: {
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Plant Kind */
+            plant_kind?: string | null;
+            /**
+             * Power Mw
+             * @description Empty where no source we hold has it.
+             */
+            power_mw?: number | null;
+            /**
+             * Power Source
+             * @description Whose number `power_mw` is.
+             */
+            power_source?: string | null;
+        };
         /** Group */
         Group: {
             /**
@@ -5425,6 +5506,20 @@ export interface components {
         MapFieldList: {
             /** Items */
             items: components["schemas"]["MapFieldItem"][];
+        };
+        /** MapGrid */
+        MapGrid: {
+            /** Attribution */
+            attribution: components["schemas"]["Credit"][];
+            /** Lines */
+            lines: components["schemas"]["GridLine"][];
+            /**
+             * Plants
+             * @description The large ones only.
+             */
+            plants: components["schemas"]["GridPlant"][];
+            /** Substations */
+            substations: components["schemas"]["GridPlace"][];
         };
         /** MapGroup */
         MapGroup: {
@@ -12738,6 +12833,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    map_grid_api_v1_map_grid_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapGrid"];
                 };
             };
             /** @description An argument cannot be used. */

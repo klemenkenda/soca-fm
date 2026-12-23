@@ -5918,6 +5918,151 @@
         "title": "GrantList",
         "type": "object"
       },
+      "GridLine": {
+        "additionalProperties": false,
+        "properties": {
+          "between": {
+            "description": "Of an unnamed line tied to exactly two substations: their names.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Between",
+            "type": "array"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "geometry": {
+            "additionalProperties": true,
+            "description": "GeoJSON, simplified.",
+            "title": "Geometry",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "unnamed": {
+            "description": "The register has no name for it; `name` is only its voltage.",
+            "title": "Unnamed",
+            "type": "boolean"
+          },
+          "voltage_kv": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voltage Kv"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "unnamed",
+          "between",
+          "geometry"
+        ],
+        "title": "GridLine",
+        "type": "object"
+      },
+      "GridPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat"
+        ],
+        "title": "GridPlace",
+        "type": "object"
+      },
+      "GridPlant": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "plant_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plant Kind"
+          },
+          "power_mw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty where no source we hold has it.",
+            "title": "Power Mw"
+          },
+          "power_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whose number `power_mw` is.",
+            "title": "Power Source"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat"
+        ],
+        "title": "GridPlant",
+        "type": "object"
+      },
       "Group": {
         "additionalProperties": false,
         "properties": {
@@ -8068,6 +8213,48 @@
           "items"
         ],
         "title": "MapFieldList",
+        "type": "object"
+      },
+      "MapGrid": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/GridLine"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "plants": {
+            "description": "The large ones only.",
+            "items": {
+              "$ref": "#/components/schemas/GridPlant"
+            },
+            "title": "Plants",
+            "type": "array"
+          },
+          "substations": {
+            "items": {
+              "$ref": "#/components/schemas/GridPlace"
+            },
+            "title": "Substations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "substations",
+          "plants",
+          "attribution"
+        ],
+        "title": "MapGrid",
         "type": "object"
       },
       "MapGroup": {
@@ -22226,6 +22413,58 @@
           }
         },
         "summary": "A quantity on a grid of the country",
+        "tags": [
+          "map"
+        ]
+      }
+    },
+    "/api/v1/map/grid": {
+      "get": {
+        "description": "The lines of 110, 220 and 400 kV simplified to about 50 m, the substations and the large power\nplants with their power. From open data; it is no operator's model and says nothing about switching.",
+        "operationId": "map_grid_api_v1_map_grid_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapGrid"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The transmission grid, for a map of its own",
         "tags": [
           "map"
         ]

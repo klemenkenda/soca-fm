@@ -1354,6 +1354,61 @@ test('the map draws the water of a lake that comes and goes, and none where it i
   await expect(drawn).toHaveCount(0);
 });
 
+test('the electricity grid is a view of its own: asked for only when chosen, nothing else on the map, a click says what it is', async ({ page }) => {
+  const line = (entity_id: number, name: string, voltage_kv: number, lat: number, between: string[] = []) => ({
+    entity_id, name, voltage_kv, between, unnamed: name.startsWith('Vod '), geometry: { type: 'MultiLineString', coordinates: [[[14.2, lat], [15.4, lat + 0.1]]] },
+  }); // prettier-ignore
+  const plant = (entity_id: number, name: string, power_mw: number | null, lon: number, plant_kind = 'hydro') => ({
+    entity_id, name, power_mw, power_source: power_mw ? 'ENTSO-E' : null, plant_kind, lon, lat: 46.4,
+  }); // prettier-ignore
+  const table = answers();
+  await serveApi(page, table);
+  let asked = 0;
+  await page.route('**/api/v1/map/grid', (route) => {
+    asked++;
+    return route.fulfill({
+      json: {
+        lines: [line(1, 'Vod 110 kV', 110, 45.8, ['RTP Ena', 'RTP Dva']), line(2, 'Ena-Tri', 400, 46.1)],
+        substations: [{ entity_id: 3, name: 'RTP Ena', lon: 14.2, lat: 45.8 }],
+        plants: [plant(4, 'HE Mala', 10, 14.4), plant(5, 'NE Velika', 696, 15.5, 'nuclear'), plant(6, 'HE Neznana', null, 14.8)],
+        attribution: [{ source: 'gurs_kgi', title: 'GURS', attribution: 'GURS, made up', licence: 'CC BY 4.0', licence_url: null }],
+      },
+    });
+  });
+  await page.goto('/objects');
+  await expect(page.getByRole('heading', { name: 'Map of objects' })).toBeVisible();
+  expect(asked).toBe(0);
+  await page.getByRole('button', { name: 'Electricity grid' }).click();
+  await expect(page).toHaveURL(/view=grid/);
+  const marks = page.locator('.leaflet-marker-icon[data-grid-plant]');
+  await expect(marks).toHaveCount(3);
+  await expect(page.locator('.leaflet-grid-pane path')).toHaveCount(5); // two lines, each with what a finger can hit, and a substation
+  const width = async (id: number) => (await page.locator(`[data-grid-plant="${id}"]`).boundingBox())!.width;
+  expect(await width(5)).toBeGreaterThan(await width(4));
+  expect(await width(4)).toBeGreaterThan(await width(6));
+  await expect(page.getByRole('button', { name: 'HE Neznana, hydropower plant, power not known' })).toBeVisible();
+  const side = page.getByRole('complementary', { name: 'Map of objects' });
+  await expect(side).toContainText('It does not say what is switched on');
+  await expect(side).toContainText('GURS, made up');
+
+  // a line can be chosen on the map and from the list; the address keeps the view
+  table['GET /api/v1/entities/1'] = {
+    body: {
+      entity_id: 1, type: 'power_line', name: 'Vod 110 kV', lon: 14.8, lat: 45.85, geom_quality: 'exact', access_class: 'public',
+      attrs: { register: { voltage_kv: 110, unnamed: true } }, xrefs: [], series: [], attribution: [],
+      relations: [3, 7].map((id) => ({ type: 'connects', direction: 'out', entity_id: id, name: id === 3 ? 'RTP Ena' : 'RTP Dva', entity_type: 'substation' })),
+    },
+  }; // prettier-ignore
+  await side.getByText('Lines as a list').click();
+  await side.getByRole('button', { name: 'Vod 110 kV: RTP Ena – RTP Dva' }).click();
+  const drawer = page.getByRole('complementary', { name: 'The chosen object' });
+  await expect(drawer).toContainText('A line without a name, tied to RTP Dva and RTP Ena.');
+  await expect(drawer).toContainText('110 kV');
+  await expect(page).toHaveURL(/view=grid&entity=1/);
+  await page.getByRole('button', { name: 'All objects' }).click();
+  await expect(marks).toHaveCount(0);
+});
+
 test('power cuts are on the map without being asked for: full now, an outline when announced; a click says all', async ({ page }) => {
   const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
   const cut = (id: number, kind: string, from: number, to: number, lon: number, station: string) => ({

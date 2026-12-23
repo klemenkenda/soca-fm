@@ -369,6 +369,16 @@ export function useMapRoads() {
   });
 }
 
+/** The electricity grid, asked for only when its map is chosen. */
+export function useMapGrid(on: boolean) {
+  return useQuery({
+    queryKey: ['map-grid'],
+    queryFn: () => unwrap(api.GET('/api/v1/map/grid')),
+    enabled: on,
+    staleTime: Infinity,
+  });
+}
+
 /** The newest value of a quantity at every place that measures it. */
 export function useLatest(quantity: string | undefined) {
   return useQuery({
