@@ -25,6 +25,7 @@ from . import (
     scenarios,
     series,
     sources,
+    sun_price,
     tiles,
 )
 
@@ -52,6 +53,7 @@ ALL = [
     burja.router,
     market.router,
     power_grid.router,
+    sun_price.router,
     auth.router,
     ops.router,
 ]

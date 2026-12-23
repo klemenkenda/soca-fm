@@ -253,6 +253,10 @@ groups:
     # half of the wells have only the first five or six hours of yesterday by then: the forecast starts from
     # their mean (a fifth less error than from the day before, D-180); it is marked and counts as no whole day
     first_readings: 5
+    # and their band is widened, that of the other wells is not: it held 68 % and with the factors 80 %, each of three
+    # weeks in December tried with those of the other two (D-180). To be set anew in February 2027
+    calibration_part:
+      groundwater_mix: {7: 1.52, 25: 1.33, 49: 1.33, 73: 1.33}
     select:
       - source: arso_hydro
         quantity: [groundwater_level_rel_surface]

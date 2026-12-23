@@ -2799,6 +2799,85 @@ With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net
 - **The page says how it was counted and checked**: about two thirds of all recorded sales of flats, and how far our averages are from those of GURS (D-159).
 - **From 2013 to 2015** the history has a band that says that GURS changed the reporting. The page also says that prices are not corrected for inflation.
 
+## D-156: Sun, water and the price of electricity: what may be shown, and what our own sun does not explain (2026-12-23)
+
+**Context.** The owner wants a dashboard on how much the output of sun, wind and water swings, and what goes together with it in the network and in the price. The study read what we hold and fetched nothing. The working title was "When the sun sets the price". The study does not support it for our own sun, so it is dropped.
+
+**Faults of the data that decide what can be compared.**
+
+- **The source counts more solar plants since 1 September 2025.** In `ec:si:public_power:solar` the highest hour goes from 374 MW in the last week of August to 835 MW on 1 September, while the installed power that ELES publishes hardly grew that month. The yearly sums (527 GWh in 2024, 783 in 2025, 1,705 in 2026 until 20 December) are therefore not growth. ENTSO-E has the same step.
+- **Load has two steps.** `ec:si:public_power:load` was raised in January 2018, and at midday on 1 September 2025 by about as much as solar.
+- **Load is wrong in single hours**, for example on 4 February 2026 at 17 and 18 UTC (127 MW at 18). Medians and the 10 to 90 % range are not moved by them; a maximum is. No record is shown.
+- Lignite has no value in 2,930 of the 11,400 hours since September 2025, solar shows a few MW at night in 2026, and single hours of solar before 2022 are far too high. We hold no price of gas.
+
+**Shown.**
+
+- **Swings, September 2025 to December 2026.** Sun gives 11 % of load, run-of-river water 21 %, wind 0.05 %. The middle daily range is 629 MW for sun, 527 for water, 651 for load.
+- **More sun means less import, and this is nearly bookkeeping.** With load, water and Krško held equal, the balance of the system almost forces 100 MW less import for 100 MW more sun. That the result is 93 MW says only that the other power plants hardly adapt. The page says it so: "Sun replaces imports almost entirely, because the other power plants hardly adapt" ("Sonce skoro v celoti nadomesti uvoz, ker se druge elektrarne komaj prilagodijo"). It is no finding about trade.
+- **The price falls with our sun, and falls about as much in the neighbouring countries.** The likely reason is that the sun shines on the whole region at once in one coupled market. Against the neighbours our own price moves little. Our load, sun, water, wind and Krško improve an estimate of the price only slightly on weeks that were not used for the fit. Before September 2025 no clear link is found.
+- **When Krško stood still, imports rose:** in all eight outages of four weeks or more since 2015, by 340 to 860 MW for nearly 700 MW gone, against the two weeks before and after. Our price against the neighbours' moved in both directions.
+- **The evening rise has grown** from 141 MW in 2018 and 178 in 2022 to 523 in 2026 (picture B).
+
+**Decision.**
+
+- **Title:** "Sun, water and the price of electricity".
+- **Four pictures, and one day to play.** All are of hourly means; a value of a quarter of an hour is never compared with one of an hour (the price has quarters since 1 October 2025).
+
+| | Sentence | Source, who sees it | Period | Kept or live |
+|---|---|---|---|---|
+| A | At noon the price is now far below the mean of the day, in the evening above it | `energy_charts`, public | April to September, 2018 to now | live by year |
+| B | In summer evenings the other sources and imports must rise about three times as much as in 2018 to 2022 | `energy_charts`, public | April to September, 2018 to now | live by year |
+| C | Sun replaces imports almost entirely, because the other power plants hardly adapt | `energy_charts`, public | 1 September 2025 to 19 December 2026 | fixed, with period, range and date |
+| D | When it is sunnier here, the price falls about as much in the neighbouring countries | `energy_charts`, public: Slovenia, Austria, Hungary, Italy North (D-179) | as C | fixed period, calculated from the store |
+| Day | Load, output by kind, border flows and price of one day | `energy_charts`, public | one day | live |
+
+- **No value of ENTSO-E or ELES is on the page.** They served only in the study, so the page needs no grant.
+- **The prices are open.** Energy-Charts gives the day-ahead prices of Slovenia, Austria, Hungary and Italy North under CC BY 4.0, from Bundesnetzagentur | SMARD.de, which the page names beside them. Its price of Croatia is for private use only, so Croatia is not in D.
+- **D is absent until the store has the prices of all three neighbours** since 1 September 2025; the page is whole without it.
+- **A year that is not over is marked unfinished.** For A and B that is any year until 30 September has passed; 2026 is complete.
+- **The study's numbers of D are not written here:** they came from ENTSO-E's prices, whose terms are not settled. Those on the page are calculated anew from Energy-Charts.
+- **No what-if for the price.** A simple rule was hardly better on unused months than "as yesterday". One for imports would only repeat the balance.
+
+**Why the step of 1 September 2025 does not touch B.** B uses load minus sun and wind. The output of a plant that the source does not count (much of it on the roofs of households) is used behind the meter or nearby, so it was missing on both sides: from solar, and from load, which looked smaller by as much. Since 1 September 2025 it is in both. In the difference it cancels: what the other plants and imports must deliver is the same quantity before and after. This holds as far as the source adds the same amount to both, which we checked: load minus sun and wind keeps its distance to ELES's own offtake from the transmission network at midday before and after the step, and that offtake, which knows nothing of the counting, shows the same growth of the evening rise. Load alone and sun alone must not be compared over the step.
+
+**B is largely the same sun, seen from the other side.** In the evening the other sources take over what the sun no longer gives. In 2026 the load itself rises in the middle by only 10 MW in those three hours; nearly all of the 523 MW is sun that goes. Before September 2025 the part from uncounted plants appears as a rise of load instead. B is therefore no second proof beside the sun, and it is no measure of danger: we know the rise, not the limit of the system.
+
+**Recipe.** Series are read from the store without masked values. First the mean of each UTC hour, then the local hour, day, month and year (Europe/Ljubljana) of that hour's start.
+
+- **A:** `ec:si:price_day_ahead`. For each year, April to September: mean by local hour, divided by the mean of the 24 hourly means, in %.
+- **B:** `ec:si:public_power:load` minus `:solar` minus `:wind_onshore`. For each hour its value minus the value three hours earlier; of the hours that begin at 16 to 22 local time the largest of each day; of the days of April to September the median and the 10 and 90 % quantiles (linear). 183 days a year (182 in 2019).
+- **C and D:** hours from 2025-08-31 22:00 to 2026-12-19 22:00 UTC. Inputs are `ec:si:public_power:` `solar`, `load`, `hydro_run_of_river` and `nuclear`. The outcome is, for C, `ec:si:cbpf:` `sum`, `austria`, `croatia`, `hungary`, `italy` times 1,000 (GW to MW, import is positive); for D, the prices of Slovenia, Austria, Hungary and Italy North (`NEAR` in `sun_price`). Only hours with all inputs and all outcomes of the picture. From each value the mean of its local year, month and hour is taken away. One least-squares fit without a constant on the four inputs together; the result is the coefficient of solar times 100 MW. So load, water and Krško are held equal, gas and lignite are not. **Range:** whole weeks of 7 local days from 1 September 2025 (68) are drawn with replacement, 1,000 times, and fitted again; the range is from the 2.5 to the 97.5 % quantile. The means by month and hour are not made anew. With the products X'X and X'y summed by week a draw is only a sum.
+- **Cost:** on the server 1.1 s to read all 14 series and under 0.1 s for each fit with 1,000 draws. It can be calculated in a request and kept.
+
+**To check against.**
+
+| B, MW | 2018 | 2019 | 2020 | 2021 | 2022 | 2023 | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|---|---|
+| 10 % | 44 | 35 | 67 | 81 | 93 | 152 | 205 | 230 | 257 |
+| median | 141 | 122 | 148 | 151 | 178 | 290 | 400 | 495 | 523 |
+| 90 % | 270 | 250 | 274 | 257 | 306 | 404 | 514 | 595 | 658 |
+
+| C, MW for 100 MW more sun | all borders | Austria | Croatia | Hungary | Italy |
+|---|---|---|---|---|---|
+| change of imports | −92.9 | −40.2 | −16.1 | −13.2 | −23.4 |
+| range | −98.7 to −87.2 | −68.2 to −15.9 | −41.9 to 11.8 | −22.3 to −3.1 | −40.0 to −6.9 |
+
+C has 11,397 hours. The ends of the ranges may differ by a few tenths, or by about 1 to 2 MW for a single border, with other random draws. The split by border is loose, and for Croatia even the direction is open.
+
+**Days to play** (local days, hourly means, imports as the mean of the day):
+
+| Day | Why | Sun, highest | Sun of load, highest | Water, mean | Imports, mean |
+|---|---|---|---|---|---|
+| 1 May 2026 (holiday) | much sun, little demand; price far below zero | 888 MW | 82 % | 268 MW | −277 MW |
+| 12 June 2026 | much water and sun; export | 1,034 MW | 62 % | 811 MW | −493 MW |
+| 5 June 2026 | a dull day in June; import | 202 MW | 11 % | 431 MW | 292 MW |
+| 1 October 2025 | Krško stands still; import | 660 MW | 38 % | 351 MW | 944 MW |
+| 26 July 2026 (Sunday) | steep evening, 763 MW in three hours | 836 MW | 66 % | 148 MW | 54 MW |
+
+**Must not be claimed.** That Slovenia's sun sets or lowers the price. That solar output doubled, or any growth from its yearly sums. How much gas matters. A price for a chosen amount of sun. That the network was in danger. That the neighbours cause our price: that prices agree shows a common market, no direction.
+
+**Not shown.** The sun of the neighbours, which we do not hold, so its share cannot be separated from ours. How much of our sun's effect spreads over the whole region through the coupled market. Which plants cover the evening rise: the parts we hold do not add up to it.
+
 ## D-179: Day-ahead prices of the neighbours from Energy-Charts, only where its licence is open (2026-12-23)
 
 **Context.** The page on renewables compares Slovenia's price with its neighbours'. ENTSO-E's prices of them are restricted with us. Energy-Charts states the licence per bidding zone, in the description of `/price` (version 2.0 of its documentation, read as the Internet Archive's copy of 22 October 2026, since the API did not answer on 23 December):
@@ -2848,14 +2927,23 @@ With the 25 days of record that a live forecast has it is 18 %. Three weeks of o
 - **Marked, and never a whole day.** The run keeps from how many readings it started (`part_of_step`). The day does not count towards the 25 whole days a forecast needs. Scores and fits read the measurements themselves and still ask for 18 readings. Every run reads the days anew, so the next one has the whole day if it is out by then; a stored forecast is not changed.
 - **The page says it**: from which day a daily forecast starts, when that is not the whole of yesterday; and for a series that the newest run left out, why, with its last measurement. No date is given from which there will be a forecast, since it depends on the well going on reporting.
 
-**The band is too narrow, and is left alone for now.** Share of measured values within the 80 % band:
+**The band.** It was set for a start from a whole day, and holds there. Share of measured values within the 80 % band:
 
 | | all wells | late wells |
 |---|---|---|
 | as it was | 61 % | 55 % |
-| **from the first hours** | 72 % | 68 % |
+| from the first hours | 72 % | 68 % |
 | if all of yesterday were known | 82 % | 79 % |
 
-It was set for a start from a whole day, and holds there. A factor for the wells that start from a part of a day (1.2 to 1.5, from the first two weeks) brought the late wells from 60 to 72 % in the third week, so it helps and is not enough. A factor today holds for a model and not for some of its series. Open.
+So the wells that start from a part of a day, and only those, have it widened (`calibration_part`): by 1.52 for today and by 1.33 for the six days after. The medians and the wells with a whole day are not touched. Each week was tried with the factors of the other two, late wells only:
 
-**To be looked at again in February 2027**, with a longer record, with the trial of D-173: the gain, the band, and 85040.
+| Week left out | factors of the other two | within the band before | after |
+|---|---|---|---|
+| 3 to 9 December | 1.52 / 1.33 | 68 % | 80 % |
+| 10 to 16 December | 1.59 / 1.37 | 70 % | 83 % |
+| 17 to 22 December | 1.46 / 1.30 | 60 % | 74 % |
+| together | | 68 % | 80 % |
+
+One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82 % on each day. The last week, with more movement and fewer cases, stays below 80 %. It is an average over the wells: before the factors a quarter of the late wells held less than 46 %, a quarter more than 87 %.
+
+**To be looked at again in February 2027**, with a longer record, with the trial of D-173: the gain, the factors of the band, which are then set anew, and 85040.

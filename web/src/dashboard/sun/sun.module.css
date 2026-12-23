@@ -1,0 +1,81 @@
+/* Sun, water and price. The valley keeps its own colours in both themes; gauge and curves follow the theme. */
+.stage { position: relative; }
+.picture { position: relative; overflow: hidden; border-radius: 10px; }
+.place, .place svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fall { stroke: #eef6f8; fill: none; }
+.foam { stroke: #f2f9fa; fill: none; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 26 24 12 38; animation: down 1.6s linear infinite; }
+.wire { fill: none; stroke-width: 1.4; }
+.current { stroke: #46e0ff; fill: none; stroke-linecap: round; stroke-dasharray: 5 45; animation: down 1.5s linear infinite; }
+.current[data-way='in'] { animation-direction: reverse; }
+@keyframes down { to { stroke-dashoffset: -100; } }
+@media (prefers-reduced-motion: reduce) { .foam, .current { animation: none; } }
+.over { position: absolute; inset: 14px auto auto 14px; display: flex; align-items: flex-start; gap: 12px; }
+.card { width: 204px; padding: 9px 13px; color: var(--fg); background: color-mix(in srgb, var(--panel-solid) 92%, transparent); border-radius: 10px; box-shadow: 0 4px 18px rgb(6 24 40 / 0.22); }
+.card p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.4; }
+.card .tag { margin: 0; font-size: 12px; font-weight: 650; color: var(--muted); }
+.card h3 { margin: 0 0 3px; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stage[data-narrow] .over { position: static; display: grid; margin-top: 10px; }
+.stage[data-narrow] .card { width: auto; box-shadow: none; border: 1px solid var(--line); }
+.sign { position: absolute; margin: 0; padding: 3px 10px; font-size: 13px; color: #fff; background: rgb(8 20 33 / 0.72); border-radius: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sign[data-at='solar'] { left: 23%; bottom: 3%; }
+.sign[data-at='hydro'] { left: 75%; bottom: 3%; }
+.sign[data-at='load'] { left: 36%; top: 60%; }
+.sign[data-at='border'] { right: 1%; top: 25%; }
+
+.gauge { margin: 0 auto; max-width: 184px; text-align: center; }
+.gauge svg { display: block; width: 100%; }
+.scale, .under { fill: none; stroke: var(--line-strong); stroke-width: 11; }
+.under { stroke: color-mix(in srgb, #bb4672 55%, var(--panel)); }
+.mean { fill: none; stroke: var(--fg); stroke-width: 2; stroke-dasharray: 3 2; }
+.tick { stroke: var(--line-strong); fill: none; }
+.gauge text { font: 500 10px var(--sans); fill: var(--muted); }
+.needle path { stroke: var(--fg); stroke-width: 3; stroke-linecap: round; }
+.needle circle { fill: var(--fg); }
+.gauge figcaption { margin-top: -8px; font-size: 13px; }
+.gauge figcaption strong { font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+.gauge figcaption small { display: block; min-height: 1.35em; margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+
+.reason { max-width: 780px; margin: 0 0 12px; font-size: 14.5px; line-height: 1.5; }
+.result { max-width: 780px; margin: 0 0 6px; font-size: 16.5px; font-weight: 650; line-height: 1.4; }
+.credit { max-width: 780px; margin: 6px 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.near { margin-top: 26px; }
+
+.course { margin-top: 8px; }
+.course svg { display: block; touch-action: pan-y; cursor: ew-resize; border-radius: 6px; }
+.course svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.course text, .chart text { font: 12px var(--sans); fill: var(--muted); user-select: none; }
+.course .panel, .chart .panel { font-weight: 650; fill: var(--fg); }
+.rule { stroke: var(--line); fill: none; }
+.rule[data-zero] { stroke: var(--line-strong); }
+.light { fill: #f0b429; fill-opacity: 0.3; }
+.line { fill: none; stroke: var(--fg); stroke-width: 2.2; stroke-linejoin: round; }
+.line[data-kind='solar'] { stroke: #c98a00; }
+.line[data-kind='hydro'] { stroke: #2f86d9; }
+.line[data-kind='imports'] { stroke: #12a594; stroke-dasharray: 6 4; }
+.bar { fill: color-mix(in srgb, var(--fg) 45%, var(--panel)); }
+.bar[data-below] { fill: #bb4672; }
+.now path { stroke: var(--fg); stroke-width: 1.6; }
+.now circle { fill: var(--fg); stroke: var(--panel); stroke-width: 2; }
+.key { display: flex; flex-wrap: wrap; gap: 5px 18px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; }
+.key li { display: flex; gap: 7px; align-items: center; }
+.key li::before { content: ''; width: 16px; border-top: 3px solid var(--fg); }
+.key li[data-kind='solar']::before { border-color: #c98a00; }
+.key li[data-kind='hydro']::before { border-color: #2f86d9; }
+.key li[data-kind='imports']::before { border-top: 3px dashed #12a594; }
+.key strong { min-width: 2.8em; font-variant-numeric: tabular-nums; }
+
+.faint { fill: none; stroke: var(--field-energy); stroke-width: 1.3; opacity: 0.32; }
+.bold { fill: none; stroke: var(--field-energy); stroke-width: 3; stroke-linejoin: round; }
+.dot { fill: var(--field-energy); stroke: var(--panel); stroke-width: 2; }
+.span { fill: color-mix(in srgb, var(--field-energy) 30%, var(--panel)); }
+.span[data-on] { fill: color-mix(in srgb, var(--field-energy) 48%, var(--panel)); }
+.chart .value { font-weight: 650; fill: var(--fg); paint-order: stroke; stroke: var(--panel); stroke-width: 4px; }
+.chart .halo { paint-order: stroke; stroke: var(--panel); stroke-width: 5px; }
+.chart .name { font-size: 13px; fill: var(--fg); }
+.less { fill: color-mix(in srgb, var(--field-energy) 48%, var(--panel)); }
+.less[data-own] { fill: var(--field-energy); }
+.range { stroke: var(--fg); stroke-width: 1.5; fill: none; }
+.years { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; margin-top: 6px; }
+.years label { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; flex: 1 1 200px; font-size: 14px; }
+.years output { font-weight: 700; font-variant-numeric: tabular-nums; }
+.years input { grid-column: 1 / -1; width: 100%; height: 28px; margin: 0; accent-color: var(--accent); cursor: pointer; }

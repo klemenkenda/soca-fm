@@ -2266,6 +2266,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sun-price/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Load, output, imports and price on one day
+         * @description By the hour. The source counts more solar plants since 1 September 2025: do not compare the sun over that day.
+         */
+        get: operations["day_api_v1_sun_price_day_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sun-price/sun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Imports and prices where there is more sun
+         * @description At the same load, water and nuclear output, against the usual for the month and hour. What goes together, not
+         *     what causes what.
+         */
+        get: operations["sun_api_v1_sun_price_sun_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sun-price/years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Price and evening rise in each summer since 2018
+         * @description April to September. Load less sun and wind may be compared over the years; load or sun alone may not.
+         */
+        get: operations["years_api_v1_sun_price_years_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tiles/{layer}/{z}/{x}/{y}.mvt": {
         parameters: {
             query?: never;
@@ -3230,7 +3291,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -3737,6 +3798,23 @@ export interface components {
              * @default []
              */
             networks: components["schemas"]["MapNetwork"][];
+        };
+        /** EveningRise */
+        EveningRise: {
+            /** Days */
+            days: number;
+            /**
+             * High
+             * @description MW; one day in ten has more.
+             */
+            high: number;
+            /**
+             * Low
+             * @description MW; one day in ten has less.
+             */
+            low: number;
+            /** Middle */
+            middle: number;
         };
         /** Event */
         Event: {
@@ -8808,6 +8886,176 @@ export interface components {
             state: "ok" | "warning" | "critical" | "off" | "unknown";
             /** Title */
             title: string;
+        };
+        /** SunChange */
+        SunChange: {
+            /**
+             * Change
+             * @description Where there is `more_mw` more sun: MW over the border, or EUR/MWh.
+             */
+            change: number;
+            /**
+             * High
+             * @description ... to here.
+             */
+            high: number;
+            /**
+             * Low
+             * @description The 95 % range, from here ...
+             */
+            low: number;
+            /**
+             * Place
+             * @description `all` borders, or a country; for the prices `IT` is the zone Italy North.
+             */
+            place: string;
+        };
+        /** SunPriceDay */
+        SunPriceDay: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Borders
+             * @description Over each border; above 0 into Slovenia.
+             */
+            borders: {
+                [key: string]: (number | null)[];
+            };
+            /**
+             * Date
+             * Format: date
+             * @description The day by the clock in Slovenia.
+             */
+            date: string;
+            /**
+             * First
+             * Format: date-time
+             * @description The time of the first value of each list; one follows every hour.
+             */
+            first: string;
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Imports
+             * @description Over all borders; above 0 into Slovenia.
+             */
+            imports: (number | null)[];
+            /**
+             * Kinds
+             * @description Output by kind.
+             */
+            kinds: {
+                [key: string]: (number | null)[];
+            };
+            /**
+             * Last Day
+             * @description The newest day with values; its last hours may be missing.
+             */
+            last_day: string | null;
+            /**
+             * Load
+             * @description Without the values below 450 MW, which are errors of the source.
+             */
+            load: (number | null)[];
+            /**
+             * Price
+             * @description The day-ahead price, as the mean of the hour.
+             */
+            price: (number | null)[];
+        };
+        /** SunPriceSun */
+        SunPriceSun: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * End
+             * Format: date-time
+             * @description ... to before here.
+             */
+            end: string;
+            /**
+             * First
+             * Format: date-time
+             * @description The hours from here ...
+             */
+            first: string;
+            /** Imports */
+            imports: components["schemas"]["SunChange"][];
+            /** More Mw */
+            more_mw: number;
+            /**
+             * Prices
+             * @description None while the prices of the neighbours are not in the store.
+             */
+            prices: components["schemas"]["SunChange"][] | null;
+            /**
+             * Studied
+             * Format: date
+             */
+            studied: string;
+        };
+        /**
+         * SunPriceWidget
+         * @description Sun, water and the price of electricity: a day by the hour, or one of the pictures that go with it.
+         */
+        SunPriceWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "sun_price";
+            /**
+             * View
+             * @default day
+             * @enum {string}
+             */
+            view: "day" | "price" | "evening" | "imports";
+        };
+        /**
+         * SunPriceYear
+         * @description One summer, April to September.
+         */
+        SunPriceYear: {
+            /** @description The largest rise of load less sun and wind in three hours of an evening. */
+            evening: components["schemas"]["EveningRise"];
+            /**
+             * Over
+             * @description False: this summer is not over yet.
+             */
+            over: boolean;
+            /**
+             * Price
+             * @description The mean price of each hour of the day, 0 to 23, in % of the mean of all 24.
+             */
+            price: (number | null)[];
+            /** Year */
+            year: number;
+        };
+        /** SunPriceYears */
+        SunPriceYears: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Years */
+            years: components["schemas"]["SunPriceYear"][];
         };
         /**
          * TableWidget
@@ -16189,6 +16437,150 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Status"];
+                };
+            };
+        };
+    };
+    day_api_v1_sun_price_day_get: {
+        parameters: {
+            query: {
+                /** @description By the clock in Slovenia, from 2015-01-01. */
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SunPriceDay"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sun_api_v1_sun_price_sun_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SunPriceSun"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    years_api_v1_sun_price_years_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SunPriceYears"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };

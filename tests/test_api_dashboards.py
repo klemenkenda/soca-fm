@@ -228,6 +228,7 @@ def _asks(widget, quantity):
         "snow": [f"/series/days?key={SNOW}sneg_skupni&key={SNOW}sneg_novi&key={SNOW}t2m_klima"],
         "burja": ["/burja/storms"],
         "property_market": ["/property"],
+        "sun_price": ["/sun-price/day?date=2026-05-01", "/sun-price/years", "/sun-price/sun"],
         "river_bed": [
             "/series/days?"
             + "&".join(f"key={MURA}{g}:{q}:daily" for g in (1070, 1060) for q in ("water_level_cm", "discharge_m3s"))
@@ -241,7 +242,7 @@ def _asks(widget, quantity):
     }[widget["type"]]
 
 
-def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, twin, people):  # noqa: F811
+def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, twin, people, monkeypatch):  # noqa: F811
     """Plan 16's check, over what the widgets of every public file ask for, as somebody who is not logged in."""
     from soca_fm.api import dashboards as files
     from soca_fm.infra import cerknica
@@ -324,6 +325,8 @@ def test_a_public_dashboard_holds_nothing_from_a_source_that_is_not_public(app, 
         conn.commit()
         assert {done[p.stem] for p in public} == {"made"}
         names = {r[0] for r in conn.execute("SELECT name FROM source WHERE access_class = 'public'")}
+    # all the pages at once, which no single visitor opens; the limit itself has its test in test_api.py
+    monkeypatch.setattr(people["nobody"].app.state, "anonymous_per_minute", 10_000)
     asked = 0
     for path in public:
         shown = people["nobody"].get(f"{V1}/dashboards/{path.stem}").json()["spec"]

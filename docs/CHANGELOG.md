@@ -11,6 +11,19 @@ Times are local (CET) unless marked UTC.
 - On Slovenia now the box that tells an hour of the chart was cut off at the top when the chart had few rows, and at its sides.
 - To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
 
+## 2026-12-23: The band of the groundwater forecasts that start from a part of a day is widened, D-180 (code)
+
+- At the wells whose forecast starts from the first hours of yesterday the 80 % band held 68 % of the measured values. With two factors (`calibration_part`: 1.52 for today, 1.33 after) it held 80 % in December, each week tried with the factors of the other two. Wells with a whole day keep their band, and no median moves.
+- To deploy: pull; `jobs restart forecast`; `jobs restart api`. No migration, no web build.
+
+## 2026-12-23: A dashboard of sun, water and the price of electricity, D-156 (code)
+
+- "Sun, water and the price of electricity": one day to play by the hour, with five days worth a look (1 May 2026 first) and any other since 2015; the price over the hours of a summer day since 2018; how steeply the other sources rise in the evening; and how much less is imported when there is more sun.
+- Everything is from Energy-Charts and public. That more sun goes with a lower price in the neighbouring countries too appears by itself once their prices of D-179 are in the store; until then nothing is said of it.
+- The evening rise and the change of imports were calculated again on the server and agree with the study.
+- The valley is painted by our own script, without a photograph. A new kind of widget, `sun_price`, and three endpoints under `/api/v1/sun-price`. The first load of the site does not grow. The cards of this dashboard and of the property prices have their pictures.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
+
 ## 2026-12-23: All earthquakes again in the week by hour of Slovenia now (code)
 
 - The row "earthquake" is back in the chart of the last seven days, with every one of them, coloured by magnitude. It had shown only those from magnitude 2, and there was none for ten days. One that both ARSO and EMSC have counts once. The rest of the page and the situation board are as before.
@@ -125,7 +138,6 @@ Times are local (CET) unless marked UTC.
 - The last 24 hours are asked for again at every run, and a later answer wins. ENTSO-E also sends single quarters of a border flow as a false 0, and had not corrected them hours later: a short 0 in both directions between large flows is therefore marked `suspect`. The first run starts 24 hours before the last stored value, so it puts that quarter right however long the job was paused; if the daily run has that day by then, its value counts.
 - A run takes about four minutes (244 s measured), not one: ENTSO-E answers most requests in 11 to 23 s, the outages of the lines in 58 s. The job counts as stuck after 45 minutes.
 - To deploy: see "All three in one deployment" above.
-
 
 ## 2026-12-23: The electricity page opens on today, and shows no unfinished or mistaken values (code)
 

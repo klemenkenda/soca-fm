@@ -72,6 +72,8 @@ class Group:
     shown: str = ""  # the model whose forecast the API and the pages show for the group's series
     # model -> lead bucket -> the factor its band is widened by (calibrate.py); none: as the model gives it
     calibration: dict[str, dict[int, float]] = dataclasses.field(default_factory=dict)
+    # the same for the series alone that start from the first readings of a step (``first_readings``), on top of it
+    calibration_part: dict[str, dict[int, float]] = dataclasses.field(default_factory=dict)
     covariates: Covariates | None = None  # weather forecasts as inputs, as issued (weather.py)
     runoff: bool = False  # river gauges: simulated flow and the gauges upstream as inputs (runoff.py)
     wells: bool = False  # groundwater: the weather at the wells as input (wells.py)
@@ -132,6 +134,10 @@ def _covariates(name: str, c: dict[str, Any] | None) -> Covariates | None:
     return Covariates(str(c["source"]), tuple(fields))
 
 
+def _factors(by_model: dict[str, dict[Any, Any]] | None) -> dict[str, dict[int, float]]:
+    return {str(m): {int(b): float(k) for b, k in by.items()} for m, by in (by_model or {}).items()}
+
+
 def parse(doc: dict[str, Any]) -> Targets:
     quantiles = tuple(float(q) for q in doc["quantiles"])
     if list(quantiles) != sorted(set(quantiles)) or not all(0 < q < 1 for q in quantiles):
@@ -163,9 +169,8 @@ def parse(doc: dict[str, Any]) -> Targets:
             history=tuple(_list(g.get("history"))),
             trial=tuple(_list(g.get("trial"))),
             shown=str(g.get("shown") or doc["reference"]),
-            calibration={
-                str(m): {int(b): float(k) for b, k in by.items()} for m, by in (g.get("calibration") or {}).items()
-            },
+            calibration=_factors(g.get("calibration")),
+            calibration_part=_factors(g.get("calibration_part")),
             covariates=_covariates(name, g.get("covariates")),
             runoff=bool(g.get("runoff", False)),
             wells=bool(g.get("wells", False)),
@@ -183,7 +188,9 @@ def parse(doc: dict[str, Any]) -> Targets:
             raise ValueError(f"group {name}: the model shown, {group.shown!r}, must be among its models")
         if set(group.trial) & set(group.models):
             raise ValueError(f"group {name}: a model on trial is not among its models, which the pages list")
-        for m, by in group.calibration.items():
+        if group.calibration_part and not group.first_readings:
+            raise ValueError(f"group {name}: calibration_part is for forecasts from the first readings of a step")
+        for m, by in [*group.calibration.items(), *group.calibration_part.items()]:
             if set(by) - set(LEAD_BUCKETS) or not all(0.2 <= k <= 5 for k in by.values()):
                 raise ValueError(f"group {name}: calibration of {m!r} needs lead buckets and factors from 0.2 to 5")
         if not 0 < group.min_context <= group.context or group.horizon < 1 or group.season < 1:

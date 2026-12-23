@@ -88,6 +88,14 @@
     "asOf": "{{time}} ({{age}})",
     "of": "od {{total}}"
   },
+  "sunPrice": {
+    "view": {
+      "day": "En dan: sonce, reke in cena",
+      "price": "Opoldne je cena daleč pod povprečjem dneva",
+      "evening": "Zvečer morajo drugi viri strmo navzgor",
+      "imports": "Več sonca, manj uvoza"
+    }
+  },
   "power": {
     "view": {
       "day": "En dan elektrike",
@@ -2090,7 +2098,7 @@
     "title": "Nadzorne plošče",
     "lead": "Strani, sestavljene iz zemljevidov, grafov in seznamov: za kraj, reko ali dežurstvo. Slike so primeri in ne kažejo današnjih vrednosti.",
     "example": "primer",
-    "credits": "Podatki v slikah: ARSO; Geodetska uprava Republike Slovenije, Register prostorskih enot, Kataster nepremičnin in Zbirni kataster gospodarske javne infrastrukture, december 2026; Direkcija Republike Slovenije za vode, Hidrografija; vsi CC BY 4.0. Cerkniško jezero: vsebuje spremenjene podatke Copernicus Sentinel 2018–2026. Greben Nanosa: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+    "credits": "Podatki v slikah: ARSO; Geodetska uprava Republike Slovenije, Register prostorskih enot, Kataster nepremičnin, Zbirni kataster gospodarske javne infrastrukture in Evidenca trga nepremičnin, december 2026; Direkcija Republike Slovenije za vode, Hidrografija; Energy-Charts.info, Fraunhofer ISE; cene elektrike: Bundesnetzagentur | SMARD.de; vsi CC BY 4.0. Cerkniško jezero: vsebuje spremenjene podatke Copernicus Sentinel 2018–2026. Greben Nanosa: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
     "warnings": "Opozorila, odprta in pričakovana",
     "none": "Drugih nadzornih plošč, ki bi jih lahko videli, ni. Nekatere so vidne šele po prijavi.",
     "new": "Nova plošča",
@@ -2138,6 +2146,7 @@
       "source_arrivals": "Novi viri podatkov",
       "buoy": "Boja Vida",
       "power_grid": "Elektrika v omrežju",
+      "sun_price": "Sonce, voda in cena",
       "burja": "Burja v Podnanosu",
       "radiation": "Naravno sevanje"
     },
