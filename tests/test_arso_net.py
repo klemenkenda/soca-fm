@@ -537,9 +537,3 @@ def test_meteo_years_of_a_station_that_is_listed_later_are_asked_then(webmet, mo
     monkeypatch.setattr(am, "LIST_AGE", {True: dt.timedelta(-1), False: dt.timedelta(-1)})
     webmet.run("daily")
     assert webmet.asked == [("11", 1995, 1999)] and webmet.years("daily_11") == list(range(1995, 2005))
-
-
-def test_meteo_the_short_archives_come_first():
-    from soca_fm.ingest import arso_meteo as am
-    kinds = [d.args.split()[1] for d in am.SPEC.downloads]
-    assert kinds == sorted(kinds, key="halfhourly".__eq__) and kinds.count("halfhourly") == 2

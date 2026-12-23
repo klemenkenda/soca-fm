@@ -58,9 +58,6 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     assert (buoy["args"], buoy["every"], buoy["late"]) == ("soca_fm.ingest nib_buoy", 1440.0, 4320.0)
     assert not any(s.pop("at") for s in now.values())            # a fixed hour (D-192): none of these has one
     assert now == expected
-    # daily and monthly of ARSO's archive before the long half-hourly one (24 December 2026)
-    meteo = before["lanes"]["noauth:arso_meteo"]
-    before["lanes"]["noauth:arso_meteo"] = [meteo[i] for i in (0, 2, 5, 4, 1, 3)]
     # Sentinel-1 and 5P come from Earth Engine (D-019)
     before["lanes"]["credentials:cdse"] = ["cdse_stats --products s2_ndvi"]
     before["lanes"]["noauth:geosphere"] = ["geosphere history"]  # new (D-131)

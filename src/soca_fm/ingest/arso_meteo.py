@@ -327,15 +327,14 @@ SPEC = Connector(
         Opt("--between", help="main: ask only between these times of the day (UTC), 10:00-20:00"),
     ],
     aliases=[Alias("--dataset", to="product")],
-    # the commands of the scheduler's download queue, in this order: daily and monthly need some thousand requests,
-    # half-hourly over a hundred thousand
+    # the commands of the scheduler's download queue
     downloads=[
         Download("--dataset daily --station-types 3", queue="noauth:arso_meteo"),
-        Download("--dataset daily --station-types 1,2 --start 2015-01-01", queue="noauth:arso_meteo"),
-        Download("--dataset monthly", queue="noauth:arso_meteo"),
-        Download("--dataset daily --station-types 1,2 --end 2014-12-31", queue="noauth:arso_meteo"),
         Download("--dataset halfhourly --start 2015-01-01", queue="noauth:arso_meteo"),
+        Download("--dataset daily --station-types 1,2 --start 2015-01-01", queue="noauth:arso_meteo"),
         Download("--dataset halfhourly --start 1991-01-01 --end 2014-12-31", queue="noauth:arso_meteo"),
+        Download("--dataset daily --station-types 1,2 --end 2014-12-31", queue="noauth:arso_meteo"),
+        Download("--dataset monthly", queue="noauth:arso_meteo"),
     ],
 )
 RECHECK = dt.timedelta(days=RECHECK_DAYS)
