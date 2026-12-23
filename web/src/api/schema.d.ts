@@ -742,7 +742,7 @@ export interface paths {
         };
         /**
          * The dashboards the caller may see
-         * @description Without their documents: names for a menu.
+         * @description Without their documents: names for a menu, and what a card says of each.
          */
         get: operations["dashboards_api_v1_dashboards_get"];
         put?: never;
@@ -1665,6 +1665,7 @@ export interface paths {
         /**
          * Production, use, borders and plants on one day
          * @description Every quarter of an hour. The parts end at different times: `until` says when each does.
+         *     The newest quarter of each series is left out, as the sources give it before it is complete.
          */
         get: operations["day_api_v1_power_grid_day_get"];
         put?: never;
@@ -3081,6 +3082,60 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** DashboardCard */
+        DashboardCard: {
+            /**
+             * About
+             * @description The question it answers, in the language asked for, else in the other.
+             */
+            about?: string | null;
+            /**
+             * Access Class
+             * @enum {string}
+             */
+            access_class: "public" | "restricted" | "internal";
+            /**
+             * Category
+             * @description As in its document; without one it stands under other.
+             */
+            category?: ("situation" | "environment" | "safety" | "infrastructure" | "system") | null;
+            /**
+             * Draft
+             * @description Nobody of its audience has used it yet.
+             */
+            draft: boolean;
+            /**
+             * May Edit
+             * @description Whether the caller may save a new version.
+             */
+            may_edit: boolean;
+            /**
+             * Slug
+             * @example rivers
+             */
+            slug: string;
+            /**
+             * Tiles
+             * @description From the top left to the bottom right.
+             */
+            tiles: components["schemas"]["Tile"][];
+            /**
+             * Title
+             * @description In the language asked for, else in the other.
+             */
+            title: string;
+            /** Title En */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
         /** DashboardChange */
         DashboardChange: {
             /**
@@ -3123,49 +3178,10 @@ export interface components {
              */
             quantity?: string | null;
         };
-        /** DashboardItem */
-        DashboardItem: {
-            /**
-             * Access Class
-             * @enum {string}
-             */
-            access_class: "public" | "restricted" | "internal";
-            /**
-             * Category
-             * @description As in its document; without one it stands under other.
-             */
-            category?: ("situation" | "environment" | "safety" | "infrastructure" | "system") | null;
-            /**
-             * May Edit
-             * @description Whether the caller may save a new version.
-             */
-            may_edit: boolean;
-            /**
-             * Slug
-             * @example rivers
-             */
-            slug: string;
-            /**
-             * Title
-             * @description In the language asked for, else in the other.
-             */
-            title: string;
-            /** Title En */
-            title_en?: string | null;
-            /** Title Sl */
-            title_sl?: string | null;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-            /** Version */
-            version: number;
-        };
         /** DashboardList */
         DashboardList: {
             /** Items */
-            items: components["schemas"]["DashboardItem"][];
+            items: components["schemas"]["DashboardCard"][];
             /** May Create */
             may_create: boolean;
         };
@@ -8669,6 +8685,22 @@ export interface components {
              * @enum {string}
              */
             type: "text";
+        };
+        /**
+         * Tile
+         * @description Where a widget stands and what kind it is: enough for a drawing of the dashboard.
+         */
+        Tile: {
+            /** H */
+            h: number;
+            /** Type */
+            type: string;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /**
          * TimeseriesWidget
@@ -14217,7 +14249,7 @@ export interface operations {
     day_api_v1_power_grid_day_get: {
         parameters: {
             query?: {
-                /** @description By the clock in Slovenia; without it yesterday. */
+                /** @description By the clock in Slovenia; without it today, or yesterday while today has less than an hour or its values are old. */
                 date?: string | null;
             };
             header?: never;

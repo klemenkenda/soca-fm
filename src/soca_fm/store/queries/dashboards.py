@@ -29,7 +29,7 @@ class Changed(Exception):
 def dashboards(conn: Conn, access: Access) -> list[Row]:
     with conn.cursor(row_factory=dict_row) as cur:
         return cur.execute(
-            f"SELECT {_COLUMNS} FROM dashboard d WHERE {access.clause('d.access_class')} ORDER BY d.slug"
+            f"SELECT {_COLUMNS}, d.spec FROM dashboard d WHERE {access.clause('d.access_class')} ORDER BY d.slug"
         ).fetchall()
 
 

@@ -24,9 +24,15 @@ def day(
     request: Request,
     db: Database,
     access: Caller,
-    date: Annotated[dt.date | None, Query(description="By the clock in Slovenia; without it yesterday.")] = None,
+    date: Annotated[
+        dt.date | None,
+        Query(
+            description="By the clock in Slovenia; without it today, or yesterday while today has less than an hour or its values are old."
+        ),
+    ] = None,
 ) -> Response:
-    """Every quarter of an hour. The parts end at different times: `until` says when each does."""
+    """Every quarter of an hour. The parts end at different times: `until` says when each does.
+    The newest quarter of each series is left out, as the sources give it before it is complete."""
 
     def build() -> tuple[Any, set[int]]:
         body, sources = power.day(db.conn, access, date, dt.datetime.now(dt.UTC))

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The page of dashboards asks for little (code)
+
+- It drew every dashboard small and live: 35 requests for a visitor, who has 60 a minute, so somebody who opened a few pages quickly was refused. Now `GET /dashboards` brings the sentence, the draft mark and the places of the widgets, and the cards show stored photographs, or a drawing where there is none. The page itself asks once, however many dashboards there are. The limit stays.
+- Pictures of dashboards that are not public have invented values. The page says that the pictures are examples. New ones: `web/scripts/cards.mjs`.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration.
+
 ## 2026-12-23: A dashboard of Kostanjevica na Krki, D-157 (code)
 
 - "Kostanjevica na Krki, the town on an island": the island drawn from our own data, and beside it a staff with the level of the Krka at Podbočje: now, on any day since 1947, or as the visitor asks. Below: the ten highest floods since 1959, the months of high water, and the forecast.
@@ -48,6 +54,13 @@ Times are local (CET) unless marked UTC.
 - The last 24 hours are asked for again at every run, and a later answer wins. ENTSO-E also sends single quarters of a border flow as a false 0, and had not corrected them hours later: a short 0 in both directions between large flows is therefore marked `suspect`. The first run starts 24 hours before the last stored value, so it puts that quarter right however long the job was paused; if the daily run has that day by then, its value counts.
 - A run takes about four minutes (244 s measured), not one: ENTSO-E answers most requests in 11 to 23 s, the outages of the lines in 58 s. The job counts as stuck after 45 minutes.
 - To deploy: see "All three in one deployment" above.
+
+
+## 2026-12-23: The electricity page opens on today, and shows no unfinished or mistaken values (code)
+
+- It opens on today at the newest value, or on yesterday while today has less than an hour or its newest value is more than four hours old. The newest quarter of an hour of each series is left out, because the sources give it before it is complete.
+- ENTSO-E sometimes gives 0 both ways for one quarter of an hour. Where production, use and pumping contradict it by more than 50 MW, the border now has no value and the exchange is calculated; true zeros stay (D-176).
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. No migration.
 
 ## 2026-12-23: The electricity page builds on Windows (code)
 

@@ -1962,6 +1962,124 @@
         "title": "Dashboard",
         "type": "object"
       },
+      "DashboardCard": {
+        "additionalProperties": false,
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The question it answers, in the language asked for, else in the other.",
+            "title": "About"
+          },
+          "access_class": {
+            "enum": [
+              "public",
+              "restricted",
+              "internal"
+            ],
+            "title": "Access Class",
+            "type": "string"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "enum": [
+                  "situation",
+                  "environment",
+                  "safety",
+                  "infrastructure",
+                  "system"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As in its document; without one it stands under other.",
+            "title": "Category"
+          },
+          "draft": {
+            "description": "Nobody of its audience has used it yet.",
+            "title": "Draft",
+            "type": "boolean"
+          },
+          "may_edit": {
+            "description": "Whether the caller may save a new version.",
+            "title": "May Edit",
+            "type": "boolean"
+          },
+          "slug": {
+            "examples": [
+              "rivers"
+            ],
+            "title": "Slug",
+            "type": "string"
+          },
+          "tiles": {
+            "description": "From the top left to the bottom right.",
+            "items": {
+              "$ref": "#/components/schemas/Tile"
+            },
+            "title": "Tiles",
+            "type": "array"
+          },
+          "title": {
+            "description": "In the language asked for, else in the other.",
+            "title": "Title",
+            "type": "string"
+          },
+          "title_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "access_class",
+          "version",
+          "updated_at",
+          "may_edit",
+          "draft",
+          "tiles"
+        ],
+        "title": "DashboardCard",
+        "type": "object"
+      },
       "DashboardChange": {
         "additionalProperties": false,
         "properties": {
@@ -2056,103 +2174,12 @@
         "title": "DashboardFilters",
         "type": "object"
       },
-      "DashboardItem": {
-        "additionalProperties": false,
-        "properties": {
-          "access_class": {
-            "enum": [
-              "public",
-              "restricted",
-              "internal"
-            ],
-            "title": "Access Class",
-            "type": "string"
-          },
-          "category": {
-            "anyOf": [
-              {
-                "enum": [
-                  "situation",
-                  "environment",
-                  "safety",
-                  "infrastructure",
-                  "system"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "As in its document; without one it stands under other.",
-            "title": "Category"
-          },
-          "may_edit": {
-            "description": "Whether the caller may save a new version.",
-            "title": "May Edit",
-            "type": "boolean"
-          },
-          "slug": {
-            "examples": [
-              "rivers"
-            ],
-            "title": "Slug",
-            "type": "string"
-          },
-          "title": {
-            "description": "In the language asked for, else in the other.",
-            "title": "Title",
-            "type": "string"
-          },
-          "title_en": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title En"
-          },
-          "title_sl": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title Sl"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          },
-          "version": {
-            "title": "Version",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "slug",
-          "title",
-          "access_class",
-          "version",
-          "updated_at",
-          "may_edit"
-        ],
-        "title": "DashboardItem",
-        "type": "object"
-      },
       "DashboardList": {
         "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/DashboardItem"
+              "$ref": "#/components/schemas/DashboardCard"
             },
             "title": "Items",
             "type": "array"
@@ -15574,6 +15601,41 @@
         "title": "TextWidget",
         "type": "object"
       },
+      "Tile": {
+        "additionalProperties": false,
+        "description": "Where a widget stands and what kind it is: enough for a drawing of the dashboard.",
+        "properties": {
+          "h": {
+            "title": "H",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "w": {
+            "title": "W",
+            "type": "integer"
+          },
+          "x": {
+            "title": "X",
+            "type": "integer"
+          },
+          "y": {
+            "title": "Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "title": "Tile",
+        "type": "object"
+      },
       "TimeseriesWidget": {
         "additionalProperties": false,
         "description": "A series over the dashboard's period, with its thresholds.",
@@ -20181,7 +20243,7 @@
     },
     "/api/v1/dashboards": {
       "get": {
-        "description": "Without their documents: names for a menu.",
+        "description": "Without their documents: names for a menu, and what a card says of each.",
         "operationId": "dashboards_api_v1_dashboards_get",
         "parameters": [
           {
@@ -24466,11 +24528,11 @@
     },
     "/api/v1/power-grid/day": {
       "get": {
-        "description": "Every quarter of an hour. The parts end at different times: `until` says when each does.",
+        "description": "Every quarter of an hour. The parts end at different times: `until` says when each does.\nThe newest quarter of each series is left out, as the sources give it before it is complete.",
         "operationId": "day_api_v1_power_grid_day_get",
         "parameters": [
           {
-            "description": "By the clock in Slovenia; without it yesterday.",
+            "description": "By the clock in Slovenia; without it today, or yesterday while today has less than an hour or its values are old.",
             "in": "query",
             "name": "date",
             "required": false,
@@ -24484,7 +24546,7 @@
                   "type": "null"
                 }
               ],
-              "description": "By the clock in Slovenia; without it yesterday.",
+              "description": "By the clock in Slovenia; without it today, or yesterday while today has less than an hour or its values are old.",
               "title": "Date"
             }
           }

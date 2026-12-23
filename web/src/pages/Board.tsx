@@ -62,7 +62,7 @@ export function Board() {
   );
 }
 
-/** The board as it is now; also the picture on its card among the dashboards. */
+/** The board as it is now. */
 export function LiveBoard({ problem = null }: { problem?: string | null }) {
   const { t, i18n } = useTranslation();
   const me = useMe();

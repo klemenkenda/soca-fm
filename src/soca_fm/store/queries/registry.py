@@ -7,6 +7,7 @@ A row that the caller may not see and a row that does not exist give the same an
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -691,6 +692,20 @@ def line_entities(conn: Conn, access: Access, ids: Sequence[int]) -> set[int]:
         [list(ids)],
     )
     return {r["entity_id"] for r in found}
+
+
+def marked(
+    conn: Conn, access: Access, keys: Sequence[str], flag: str, start: dt.datetime, end: dt.datetime
+) -> list[tuple[str, dt.datetime]]:
+    """The values of these series that carry this flag, ``start <= ts < end``: (key, time)."""
+    found = _rows(
+        conn,
+        f"""SELECT s.key, o.ts FROM series s JOIN obs o USING (series_id) JOIN flag f ON f.flag_id = o.flag
+             WHERE s.key = ANY(%s) AND f.code = %s AND o.ts >= %s AND o.ts < %s
+               AND {access.clause("s.access_class", "s.source_id")}""",
+        [list(keys), flag, start, end],
+    )
+    return [(r["key"], r["ts"]) for r in found]
 
 
 def network_stations(

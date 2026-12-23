@@ -49,6 +49,19 @@ def _item(row: dict[str, Any], access: Access, lang: str) -> dict[str, Any]:
     }
 
 
+def _card(row: dict[str, Any], access: Access, lang: str) -> dict[str, Any]:
+    """What the page of dashboards shows of one, so that it need not ask for each document."""
+    spec = row.pop("spec")
+    first, second = ("about_sl", "about_en") if lang == "sl" else ("about_en", "about_sl")
+    places = sorted(spec["layout"], key=lambda p: (p["y"], p["x"]))
+    return {
+        **_item(row, access, lang),
+        "about": spec.get(first) or spec.get(second),
+        "draft": bool(spec.get("draft")),
+        "tiles": [{"type": spec["widgets"][p["id"]]["type"], **{k: p[k] for k in "xywh"}} for p in places],
+    }
+
+
 def _send(payload: Any) -> Response:
     # not cached: it says what the caller may edit, and an editor wants to see what was just saved
     return Response(cache.dumps(payload), media_type=cache.JSON, headers={"Cache-Control": "no-store"})
@@ -56,8 +69,8 @@ def _send(payload: Any) -> Response:
 
 @router.get("/dashboards", response_model=models.DashboardList, summary="The dashboards the caller may see")
 def dashboards(db: Database, access: Caller, lang: Lang) -> Response:
-    """Without their documents: names for a menu."""
-    items = [_item(r, access, lang) for r in queries.dashboards(db.conn, access)]
+    """Without their documents: names for a menu, and what a card says of each."""
+    items = [_card(r, access, lang) for r in queries.dashboards(db.conn, access)]
     # one that is not for everybody has to be a class the maker sees, else it could not be saved
     may_create = access.has_role("admin") or access.may_see("restricted")
     return _send({"items": items, "may_create": may_create and _may_edit(access, "restricted")})
