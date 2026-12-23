@@ -11,6 +11,30 @@ Times are local (CET) unless marked UTC.
 - The API: `GET /demo/days` and `GET /demo/days/{day}` replace `GET /demo` and `GET /demo/{code}`.
 - To deploy: pull, `jobs restart api`, web build. No migration.
 
+## 2026-12-23: Slovenia now: a short column, and only what matters to everybody (code)
+
+- The column beside the map is as tall as the map's card and never taller; what does not fit is scrolled inside it. It has fewer rows (now 3, coming 2, over 1; 4 warnings, 2 expected ones), an event takes two lines and is whole after a click, and the sources of the whole page are named once, under it.
+- The page shows only important events, in its lists, the numbers of the day, the marks on its map and the week by hour: the kinds of the situation board, and official warnings, power cuts, dangerous weather on the road, passed thresholds, large outages of the grid and jams with a large effect. Technical help, help with the ill, false alarms, roadworks, obstacles, restrictions, weak earthquakes and lightning stay on the events dashboard, to which a line leads those who may open it. One list says so (`web/src/important.ts`), built on the board's.
+- Fog on the road is called fog where the road operator writes it, in every list of events; snow, ice, wind and water likewise. Smoke is never called fog.
+- To deploy: pull, web build. No migration, no restart.
+
+## 2026-12-23: Power cuts have a mark of their own on the map, D-167 (code)
+
+- On the map a crossed-out plug stands where power is off, in place of coloured squares: full for a cut of now, black and yellow when nobody planned it, an outline when it is announced. Those near each other are one mark with their number; a click says where, when, how long, who and why, the last as the reason given by the distributor. A broken ring: the place is known only by its settlement.
+- What goes on now and what begins within 24 hours is there without being asked for; the rest behind a box in the list of layers. The page Situation in detail lists the cuts of now.
+- Only for those with access to the source, as before: for the others nothing is asked for and nothing shown.
+- The situation board follows after the change of its demonstration.
+- To deploy: pull, web build. No migration, no restart.
+
+## 2026-12-23: Patches of land in Slovenian, the lake first in the search, credits on a phone (code)
+
+- The 442 patches of land seen from space are described in the page's language ("Mešani gozd, Kras").
+- Search on the map of objects: a lake or a town comes before the stations, counters, catchments, model points and patches of the same name, and a whole word before a part of one: "avče" finds the plant ČHE Avče before Moravče.
+- Data and licences: a credit no longer sends its reader to the page they are on, and on a phone the credit and the licence stand below the source instead of beside it.
+- The web server says `image/webp` for the pictures of the dashboards; before, it sent them as unknown files.
+- Tests of the web wait up to 8 s for what they look for, not 1 s: on a busy machine a sound test failed.
+- To deploy: pull, `jobs restart api`, `jobs restart dashboard` (the web server), web build. No migration.
+
 ## 2026-12-23: Eurostat's datasets are asked for once a week (code)
 
 - New job `eurostat_refresh`, D-162: every seven days one request for the table of contents, then only the datasets updated since our copy, each whole. On 23 December five of our 15 were: electricity and gas supply, construction, retail trade, unemployment.

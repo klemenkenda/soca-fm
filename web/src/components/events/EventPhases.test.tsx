@@ -63,7 +63,7 @@ test('many cuts of one distributor on a day are one line that opens, and the far
   const coming = part('Prihaja');
   expect(coming.getByText(/^3 načrtovani izklopi elektrike, Elektro Maribor, /)).toBeInTheDocument();
   expect(coming.getByText('TP B')).toBeInTheDocument();
-  expect(coming.getByText(/^3 načrtovani izklopi/)).toHaveTextContent(/\d\d:\d\d.*\d\d:\d\d/); // a fold says when, too
+  expect(coming.getByText(/^3 načrtovani izklopi/).closest('summary')).toHaveTextContent(/\d\d:\d\d.*\d\d:\d\d/); // a fold says when, too
   expect(coming.queryByText(/TP Drugje/)).not.toBeInTheDocument();
   await userEvent.click(coming.getByRole('button', { name: 'Pokaži več' }));
   expect(await coming.findByText(/TP Drugje/)).toBeInTheDocument();

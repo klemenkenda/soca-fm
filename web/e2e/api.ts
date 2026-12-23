@@ -363,6 +363,7 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
       },
     },
     'GET /api/v1/map/base': { body: { country: SI, municipalities: [], rivers: [], bands: [] } },
+    'GET /api/v1/dashboards': { body: { items: [] } },
     'GET /api/v1/growth': { body: { observations: [900000, 1261310, 1558386], events: [186, 257, 206] } },
     'GET /api/v1/events/summary': {
       body: {

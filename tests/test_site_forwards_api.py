@@ -122,3 +122,11 @@ def test_without_the_api_the_site_says_so(site, monkeypatch):
     assert status == 502 and b"does not answer" in body
     monkeypatch.setenv("SOCA_FM_API_UPSTREAM", "")  # switched off: as before this change
     assert ask(port, "GET", "/api/v1/health")[0] == 404
+
+
+def test_a_picture_says_what_it_is(site, tmp_path, monkeypatch):
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "scene.webp").write_bytes(b"RIFF")
+    monkeypatch.setattr(server.Handler, "dist", tmp_path)
+    status, headers, body = ask(site[0], "GET", "/assets/scene.webp")
+    assert (status, dict(headers)["Content-Type"], body) == (200, "image/webp", b"RIFF")

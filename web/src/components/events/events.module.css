@@ -8,3 +8,9 @@
 .list summary small { font-weight: 400; }
 .more { padding: 6px 0; font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; cursor: pointer; }
 .quiet { margin: 0; font-size: 13.5px; color: var(--muted); }
+/* a short list: two lines for each, cut where they are too long, and whole after a click */
+button.brief { display: block; width: 100%; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+button.brief > span { display: block; }
+button.brief[aria-expanded='false'] > *, details.brief:not([open]) > summary > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+details.brief > summary > span { display: inline-block; max-width: calc(100% - 20px); vertical-align: bottom; }
+.brief:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

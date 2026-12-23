@@ -674,6 +674,36 @@
     "water": "Reka ali voda",
     "waterKind": "Vrsta vode",
     "areaBy": "{{area}}, po vodnem katastru",
+    "cover": {
+      "alpineGrassland": "Alpski travnik",
+      "arable": "Njiva",
+      "bareOpen": "Odprto zemljišče brez rastja",
+      "builtUp": "Pozidano",
+      "dryOpen": "Suho odprto zemljišče z rastjem",
+      "broadleaf": "Listnati gozd",
+      "conifer": "Iglasti gozd",
+      "mixed": "Mešani gozd",
+      "hops": "Hmeljišče",
+      "marshMeadow": "Barjanski travnik",
+      "meadow": "Travnik",
+      "olives": "Oljčnik",
+      "orchardExtensive": "Ekstenzivni sadovnjak",
+      "orchardIntensive": "Intenzivni sadovnjak",
+      "wetland": "Drugo zamočvirjeno zemljišče",
+      "overgrown": "Zemljišče v zaraščanju",
+      "peatBog": "Barje",
+      "reed": "Trstičje",
+      "sea": "Morje",
+      "vineyard": "Vinograd",
+      "water": "Voda",
+      "at": "{{cover}}, {{place}}"
+    },
+    "patch": {
+      "lakeFloor": "Cerkniško jezero, dno",
+      "lakeNorth": "Cerkniško jezero, sever",
+      "lakePivka": "Presihajoče jezero pri Pivki",
+      "gulf": "Morje, Koprski zaliv"
+    },
     "given": {
       "lake": "Jezero brez imena",
       "oxbow": "Mrtvica brez imena",
@@ -938,12 +968,14 @@
     "magnitude": "Velikost"
   },
   "eventLine": {
+    "weather": { "fog": "Megla, zmanjšana vidljivost", "snow": "Sneg na cesti", "ice": "Poledica na cesti", "wind": "Močan veter na cesti", "water": "Voda na cesti" },
     "noEnd": "od {{from}}, konec ni znan",
     "depth": "globina {{v}} km",
     "felt": "čutili so ga",
     "megawatts": "ni na voljo do {{v}} MW",
     "peak": "največ {{v}}",
     "threshold": "prag {{v}}",
+    "reason": "razlog po navedbi distributerja: {{v}}",
     "early": "končano pred napovedanim časom",
     "units_one": "{{count}} enota",
     "units_two": "{{count}} enoti",
@@ -1448,7 +1480,7 @@
     "all": "vse vrednosti",
     "below": "pod {{v}}",
     "from": "{{v}} in več",
-    "eventsDay": "Kje so se v zadnjih 24 urah začeli dogodki",
+    "eventsDay": "Kje so se v zadnjih 24 urah začeli pomembni dogodki",
     "stations_one": "{{n}} postaja, merjeno v zadnjem dnevu",
     "stations_two": "{{n}} postaji, merjeno v zadnjem dnevu",
     "stations_few": "{{n}} postaje, merjeno v zadnjem dnevu",
@@ -1456,10 +1488,11 @@
     "asTable": "Pokaži kot tabelo",
     "station": "Postaja",
     "measured": "Izmerjeno",
-    "lastDay": "Zadnjih 24 ur",
-    "recent": "Dogodki",
-    "noEvents": "V tem času ni dogodkov.",
-    "activity": "Dogodki po urah, zadnjih 7 dni",
+    "lastDay": "Pomembni dogodki, zadnjih 24 ur",
+    "allEvents": "Vsi dogodki, tudi tehnična pomoč in dela na cesti",
+    "recent": "Kaj se dogaja",
+    "noEvents": "V tem času ni pomembnih dogodkov.",
+    "activity": "Pomembni dogodki po urah, zadnjih 7 dni",
     "eventCount_one": "{{n}} dogodek",
     "eventCount_two": "{{n}} dogodka",
     "eventCount_few": "{{n}} dogodki",
@@ -1590,7 +1623,6 @@
     },
     "seriousOnly": "samo z mrtvimi ali hudo poškodovanimi",
     "cutNoEnd": "konec ni znan",
-    "cutsMore": "in še {{n}}",
     "cutsHidden": "Izklope vidijo samo prijavljeni z dostopom do njih. Če ni nič narisano, to ne pomeni, da izklopov ni.",
     "cutsMissing": "Izklopi, ki trajajo ali so napovedani, pri podjetjih Elektro Maribor, Gorenjska in Primorska. Območji Elektra Ljubljana in Elektra Celje manjkata: prazen zemljevid tam ne pomeni, da izklopov ni.",
     "policeUntil": "Policijski podatki o nesrečah od {{from}} do {{to}}: policija jih objavi z nekajmesečnim zamikom.",
@@ -2544,6 +2576,18 @@
       "telecom_site": "Telekomunikacijski objekt"
     }
   },
+  "cuts": {
+    "title": "Izklopi elektrike",
+    "unplanned": "brez elektrike, nenačrtovano",
+    "planned": "brez elektrike, načrtovano",
+    "announced": "napovedano",
+    "near": "kraj je znan le po naselju",
+    "nowhere": "natančna lega ni znana",
+    "later": "tudi tisti čez več kot 24 ur",
+    "now": "Zdaj brez elektrike: {{n}}",
+    "coming": "Napovedano: {{n}}",
+    "none": "Zdaj ni znanega izklopa."
+  },
   "board": {
     "demo": {
       "start": "Demo",
@@ -2669,6 +2713,7 @@
     }
   },
   "provenance": {
+    "cuts": "Kakor izklope objavljajo distributerji na svojih straneh.",
     "title": "Od kod so podatki",
     "terms": "pogoji uporabe",
     "file": "datoteka z dne {{day}}",

@@ -33,6 +33,9 @@ import css from '../components/board/situation.module.css';
 import { coverOf, MAPPED_IN_PART, roundPeople, START } from '../components/exposure/choice';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer, Failed, Loading } from '../components/states';
+import { CutIcon } from '../components/cuts/CutIcon';
+import { useCutPoints } from '../components/cuts/useCutPoints';
+import { useCuts } from '../components/cuts/useCuts';
 import { useReader } from '../components/events/EventPhases';
 import { tell, type Reader } from '../eventLine';
 import { formatInstant, formatNumber, formatUnit, plainCode } from '../format';
@@ -68,6 +71,11 @@ export function SituationPage() {
   const ours = useMemo(() => [...live.alerts, ...live.expected], [live.alerts, live.expected]);
   const alert = ours.find((a) => a.alert.alert_id === alertId)?.alert;
   const events = live.events.filter((e) => eventIds.includes(e.event.event_id));
+  const power = useCuts({ centres: live.centres });
+  const cutsNow = useMemo(() => power.cuts.filter((c) => c.state !== 'announced'), [power.cuts]);
+  const { points: cutPoints, words: cutWords } = useCutPoints(cutsNow);
+  const listed = power.items.filter((c) => c.state !== 'announced');
+  const cuts = power.items.filter((c) => eventIds.includes(c.e.event_id));
   const warnings = live.official.filter((o) => warningIds.includes(o.id));
   const chosen = alertId !== null || warningIds.length > 0 || eventIds.length > 0 || (risk !== null && municipality !== null);
 
@@ -196,6 +204,26 @@ export function SituationPage() {
                   ))}
                 </List>
               )}
+              {(shown === 'all' || shown === 'events') && power.may && (
+                <>
+                  <List title={t('cuts.title')} empty={t('cuts.none')} n={listed.length}>
+                    {listed.map((c) => {
+                      const { name, where, when, more } = tell(c.e, reader);
+                      return (
+                        <Row
+                          key={c.e.event_id}
+                          icon={<CutIcon state={c.state} near={c.e.geom_quality !== 'exact'} />}
+                          title={where ? `${name}: ${where}` : name}
+                          more={[when, ...more].join(' · ')}
+                          chosen={eventIds.includes(c.e.event_id)}
+                          onClick={() => choose({ event: String(c.e.event_id) })}
+                        />
+                      );
+                    })}
+                  </List>
+                  <p className={css.quiet}>{t('map.cutsMissing')}</p>
+                </>
+              )}
               {(shown === 'all' || shown === 'risks') && (
                 <List title={t('live.shown.risks')} empty={t('state.noData')} n={live.risks.length}>
                   {live.risks.map((r) => (
@@ -223,6 +251,8 @@ export function SituationPage() {
                 onPickArea={(ids) => choose({ warning: ids.join(',') })}
                 dots={dots}
                 alerts={marks}
+                cuts={cutPoints}
+                cutWords={cutWords}
                 cells={[]}
                 cellDeg={0.05}
                 selected={events[0]?.event.event_id ?? null}
@@ -240,7 +270,13 @@ export function SituationPage() {
             (warnings.length ? <OfficialDetail key={warningIds.join()} warnings={warnings} live={live} /> : <Gone />)}
           {eventIds.length > 0 &&
             !live.loading &&
-            (events.length ? <EventDetail key={eventIds.join()} events={events} live={live} /> : <Gone />)}
+            (events.length ? (
+              <EventDetail key={eventIds.join()} events={events} live={live} />
+            ) : cuts.length ? (
+              <CutDetail key={eventIds.join()} cuts={cuts} at={cutsNow.find((c) => eventIds.includes(c.e.event_id))} live={live} />
+            ) : (
+              !power.pending && <Gone />
+            ))}
           {risk && municipality && <RiskDetail key={`${risk}${municipality}`} first={risk} id={municipality} live={live} />}
           <Attribution credits={[...new Map(live.credits.map((c) => [c.source, c])).values()]} />
         </div>
@@ -539,6 +575,37 @@ function EventDetail({ events, live }: { events: LiveEvent[]; live: Live }) {
         );
       })}
       <Around at={first} live={live} skipEvents={events.map((e) => e.event.event_id)} />
+    </>
+  );
+}
+
+function CutDetail({ cuts, at, live }: { cuts: { e: LiveEvent['event'] }[]; at?: At; live: Live }) {
+  const reader = useReader();
+  const { t, i18n } = useTranslation();
+  const newest = Math.max(...cuts.map((c) => Date.parse(c.e.last_seen)));
+  return (
+    <>
+      <section className={css.card}>
+        <h2>{t('cuts.title')}</h2>
+        <ul className={css.near}>
+          {cuts.map((c) => {
+            const { name, where, when, more } = tell(c.e, reader);
+            return (
+              <li key={c.e.event_id}>
+                <b>{where ? `${name}: ${where}` : name}</b>{' '}
+                <span>{[when, ...more, c.e.geom_quality !== 'exact' && t(c.e.lon == null ? 'cuts.nowhere' : 'cuts.near')].filter(Boolean).join(' · ')}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <SourceProvenance
+          source="power_cuts"
+          title={t('provenance.event')}
+          how={t('provenance.cuts')}
+          dates={[t('provenance.confirmed', { time: formatInstant(new Date(newest).toISOString(), i18n.language) })]}
+        />
+      </section>
+      {at && <Around at={at} live={live} />}
     </>
   );
 }
