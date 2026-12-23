@@ -205,6 +205,29 @@ def test_a_new_version_of_a_file_changes_only_what_differs(store):
     assert loader.exact_counts("goriva") == 1 and q(store, "SELECT n_obs, last_ts FROM series") == [(3, at(20))]
 
 
+def test_a_hidden_value_is_not_the_one_before_the_newest(store):
+    from soca_fm.store import loader
+
+    key, latest = "goriva:1:95", "SELECT ts, value, flag, prev_ts, prev_value FROM series_latest"
+
+    def load(name, *rows):
+        loader.load_file(write("goriva", name, frame([(key, *r) for r in rows])), "goriva")
+        return q(store, latest)[0]
+
+    assert load("a", (0, 1.0), (10, 2.0), (20, 60.0)) == (at(20), 60.0, 0, at(10), 2.0)
+    # the sensor goes on failing, and what it said is flagged afterwards, the newest and the ones before it
+    assert load("b", (30, 65.0), (40, 62.0)) == (at(40), 62.0, 0, at(30), 65.0)
+    assert load("b", (20, 60.0, "invalid"), (30, 65.0, "invalid"), (40, 62.0, "invalid")) == (at(40), 62.0, 4, at(10), 2.0)
+    assert load("c", (50, 61.0, "invalid")) == (at(50), 61.0, 4, at(10), 2.0)
+    assert load("d", (60, 3.0)) == (at(60), 3.0, 0, at(10), 2.0)                      # repaired
+    assert load("e", (70, 4.0)) == (at(70), 4.0, 0, at(60), 3.0)
+    # two values of one file, the older one hidden; and a series that never had a good one
+    assert load("f", (80, 99.0, "invalid"), (90, 5.0)) == (at(90), 5.0, 0, at(70), 4.0)
+    key = "goriva:2:95"
+    latest += " JOIN series USING (series_id) WHERE key = 'goriva:2:95'"
+    assert load("g", (0, 98.0, "invalid"), (10, 99.0, "invalid")) == (at(10), 99.0, 4, None, None)
+
+
 def test_the_latest_file_wins_and_a_file_found_late_only_fills(store):
     from soca_fm.store import loader
 
@@ -354,6 +377,27 @@ def test_a_notice_of_a_source_newer_than_the_loader_waits_for_its_next_start(sto
     monkeypatch.setattr(event_files, "load_file",
                         lambda p, source, **kw: read.append(p) or loader.LoadResult(p, source, "loaded"))
     assert loader.run(once=True) == 0 and len(read) == 1 and waiting() == ["20261222"]
+
+
+def test_the_notice_of_a_working_copy_is_ticked_off_and_one_set_aside_clears_itself(store, data, caplog):
+    from soca_fm.store import loader
+
+    live = frame([("radiation:krsko:dose", 0, 90.0)])
+    path = data / "raw" / "radioaktivnost" / "_polls" / "live" / "latest.parquet"
+    path.parent.mkdir(parents=True)
+    live.to_parquet(path, index=False)
+    outbox = data / "outbox"
+    note = json.dumps({"path": "raw/radioaktivnost/_polls/live/latest.parquet", "source": "radioaktivnost"})
+    other = json.dumps({"path": "raw/newfeed/_polls/live/latest.parquet", "source": "newfeed"})
+    for folder, name, text in (("unknown", "1_old.json", note), (".", "2_new.json", note), (".", "3_other.json", other)):
+        (outbox / folder).mkdir(parents=True, exist_ok=True)
+        (outbox / folder / name).write_text(text, encoding="utf-8")
+    assert loader.run(once=True) == 0
+    # the one an older loader set aside and the new one are done; the same place of a source not named still waits
+    assert [p.name for p in sorted((outbox / "unknown").glob("*.json"))] == ["3_other.json"]
+    assert {p.name for p in (outbox / "done").rglob("*.json")} == {"1_old.json", "2_new.json"}
+    assert "radioaktivnost" not in "".join(r.getMessage() for r in caplog.records if r.levelname == "WARNING")
+    assert obs(store) == []  # not read: its readings come with the tables of the days
 
 
 def test_without_the_database_the_notices_wait(store, data, monkeypatch, caplog):

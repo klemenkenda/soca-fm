@@ -1,6 +1,7 @@
 // The pictures that go with the snow: this winter against all others, the winters side by side, a date in all years.
 import { memo, useMemo, useState } from 'react';
 
+import { dateFormat } from '../../format';
 import board from '../dashboard.module.css';
 import { Key, Plot, Table, line, monthName } from '../buoy/parts';
 import css from '../lake/lake.module.css';
@@ -51,7 +52,7 @@ export function Winter({ snow }: { snow: Snow }) {
     const i = snow.indexOf(Date.UTC(year + (d.getUTCMonth() < BEGINS ? 1 : 0), d.getUTCMonth(), d.getUTCDate()));
     return i < 0 || i > snow.today ? null : i;
   };
-  const date = (slot: number) => new Intl.DateTimeFormat(lang === 'sl' ? 'sl-SI' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(dateAt(slot));
+  const date = (slot: number) => dateFormat(lang, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(dateAt(slot));
   return (
     <>
       <Plot
@@ -64,7 +65,7 @@ export function Winter({ snow }: { snow: Snow }) {
           if (slot === null)
             return (
               <p className={css.read}>
-                {t(winter.to === snow.today && !winter.whole ? 'snow.winterSoFar' : 'snow.winterSays', { winter: winterName(year), v: num(winter.deepest), day: new Intl.DateTimeFormat(lang === 'sl' ? 'sl-SI' : 'en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(snow.date(winter.on)) })}
+                {t(winter.to === snow.today && !winter.whole ? 'snow.winterSoFar' : 'snow.winterSays', { winter: winterName(year), v: num(winter.deepest), day: dateFormat(lang, { dateStyle: 'long', timeZone: 'UTC' }).format(snow.date(winter.on)) })}
               </p>
             );
           const [i, u] = [dayOf(slot), usual[slot]];
@@ -244,7 +245,7 @@ export function SameDay({ snow }: { snow: Snow }) {
   const { t, lang, day, depth } = useWords(snow);
   const index = useFollowing(snow);
   const d = snow.date(index);
-  const date = new Intl.DateTimeFormat(lang === 'sl' ? 'sl-SI' : 'en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(d);
+  const date = dateFormat(lang, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(d);
   const columns: Column[] = [];
   for (let y = snow.date(0).getUTCFullYear(); y <= snow.date(snow.today).getUTCFullYear(); y++) {
     const i = snow.indexOf(Date.UTC(y, d.getUTCMonth(), d.getUTCDate()));

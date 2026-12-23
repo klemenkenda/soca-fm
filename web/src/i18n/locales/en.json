@@ -87,6 +87,16 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "radiation": {
+    "view": {
+      "rain": "Rain: how high does it go?",
+      "whatif": "Try it: rain, snow and a still night",
+      "snow": "A winter under snow",
+      "night": "Still nights",
+      "front": "A rain front crosses the country",
+      "height": "Does height matter?"
+    }
+  },
   "snow": {
     "about": "How it is measured and what is drawn",
     "view": {
@@ -110,7 +120,18 @@
     "freshLong": "{{v}} cm of new snow in the 24 hours before",
     "noFresh": "No new snow in the 24 hours before",
     "mean": "Mean temperature of the day: {{v}} °C",
-    "usual": "usual",
+    "usualShort": "middle {{v}} cm",
+    "usualNone": "no snow cover, in at least 9 of 10 years",
+    "usualIs": "middle of all years: {{v}} cm",
+    "than": {
+      "muchLess": "much less than usual",
+      "muchMore": "much more than usual",
+      "less": "less than usual",
+      "about": "about usual",
+      "more": "more than usual"
+    },
+    "poleNote": "The pole is marked every half metre, up to 7 m. The hatched band beside it is what is usual around this date: 8 of 10 years lie within it, and the thick mark is the middle of all years. The words go by the place among the other years on the same date: the lowest and the highest tenth are “much less” and “much more than usual”, the middle third is “about usual”.",
+    "spread": "On this date the mean of the {{n}} other years is {{mean}} cm and the standard deviation {{sd}} cm. The band does not use them: the depths are lopsided, and the mean less the deviation can fall below zero.",
     "usualTitle": "Usual around this date",
     "usualRange": "{{middle}} cm; in 8 of 10 years between {{low}} and {{high}} cm",
     "less": "Less snow on this date in {{n}} of the {{of}} other years",
@@ -125,11 +146,15 @@
     },
     "measured": "The depth of the snow is measured at the station by the hut.",
     "lastIs": "The last value we have is of {{day}}.",
-    "behind": "That is not today's: the values reach us a day or more late.",
+    "behind": "That is {{n}} days ago: newer values have not reached us.",
+    "silent": "The station's live temperature and wind have been missing from ARSO's feed since {{time}}.",
     "more": "All about the station",
     "how": "ARSO's station Kredarica stands at 2513 m. The depth is read once a day, most likely at 7 in the morning; new snow is what fell in the 24 hours before. Since about 1985 depths are mostly rounded to 5 cm, so small differences mean nothing.",
     "zero": "“No snow cover” means that the ground at the station was not covered without a break. Patches may have been left, and snow may have lain elsewhere.",
-    "sceneNote": "The pole, the snow at the pole, the person (175 cm) and the usual range are to one scale. The hut and the mountain are scenery, not a likeness: the real house is larger. The white of the mountain and the falling flakes are scenery too. The wind makes the snow very uneven: a few metres away it can be much deeper or thinner.",
+    "sceneNote": "The scene is a photograph of the Triglavski dom hut on Kredarica, taken on 11 July 2015; people and a sign were taken out. The snow is calculated into it: it stands as deep as measured, on ground taken as level, against a scale we estimated from the hut (about 12.5 m from the terrace to the ridge). In truth the wind heaps it up very unevenly. The person is 175 cm tall. While it plays fast, some days are drawn together; on a day where you stop, the depth is exact.",
+    "weatherNote": "The weather in the picture follows ARSO's measurements of the day: as many flakes as there was new snow, as much sun as there was sunshine (or, where that is missing, as little cloud), and drops from the eaves when the snow got less on a day above zero. Snow also gets less by settling, wind and rain, in the cold too. The snow on the mountain and on the roof is drawn after the depth and the new snow measured at the hut; it is not measured itself.",
+    "photo": "Photo: Bojan Marušič, Wikimedia Commons, CC0; snow and weather calculated by us",
+    "metre": "{{n}} m",
     "noForecast": "There is no forecast here. One would need the snowfall of a weather model for this height and a model of settling and melting, tested on these seven decades.",
     "winterLabel": "Depth of the snow in the winter {{winter}}, and in all others",
     "winterSays": "In the winter {{winter}} the snow was deepest on {{day}}: {{v}} cm.",
@@ -261,6 +286,7 @@
     "daysKnown": "Days with a level"
   },
   "buoy": {
+    "unusable": "The newest value, of {{day}}, is marked as not usable.",
     "view": {
       "scene": "The sea at the buoy",
       "currents": "The current, from 2 to 19 metres deep",
@@ -348,7 +374,8 @@
     "roseWhole": "Readings of a year, every half hour: {{from}} to {{to}}. The longer a petal, the more often from there.",
     "roseNote": "Both are named by where they come from. Burja is the cold north-easterly from the land, jugo the warm south-easterly along the Adriatic. The names mark directions; a weak wind from there is not yet a burja.",
     "roseText": "{{title}}: most often from {{point}}, {{share}} % of the time. Last value on {{last}}.",
-    "stormsWhole": "The eight storms with the highest single waves, {{from}} to {{to}}.",
+    "stormsWhole_one": "The storm with the highest single wave, {{from}} to {{to}}.",
+    "stormsWhole_other": "The {{count}} storms with the highest single waves, {{from}} to {{to}}.",
     "stormWind": "wind up to {{v}} m/s",
     "noStorms": "No day with waves over 2 m and strong wind in these values.",
     "doubtful_one": "Left out: a wave of {{v}} m on {{day}}, with far too little wind for it: probably a fault of the sensor.",
@@ -366,6 +393,7 @@
     "ended": "NIB has sent no values since {{day}}."
   },
   "sourceNote": {
+    "radioaktivnost": "Until 2 September 2018 the source stamped its readings one hour late: shown for precipitation from 2006 on, very likely for the dose rate too. The values are kept as published. The older instruments also gave a new dose rate only every 60 to 90 minutes, until 2022 to 2024 depending on the station, so its rises after rain show up to about an hour late.",
     "eea_aq": "Hourly values of 2001 to 2004 are probably stamped one hour late, and ozone of 2000 has no usable course of the day; the reason is not known. The daily means and all later years are not affected.",
     "bike_share": "Bikes and free docks every 10 minutes, as the systems publish them. Bikes and docks that are out of order are not counted, so the two need not add up to the number of docks, and at some stations more bikes stand than there are docks. A station may be closed, for example for the winter, and still show bikes. For Ljubljana there are also values from January to October 2014, with nothing in between.",
     "lpt_parking": "Free spaces for visitors every 10 minutes, from the page of the city's company LPT. Only car parks that give a number are here: not the P+R sites, nor those for tenants only.",
@@ -585,7 +613,34 @@
     "period_backtest": "Tried on history: forecasts for {{from}} to {{to}}, compared with what was measured.",
     "period_live": "Issued: forecasts of {{from}} to {{to}}, compared with what was then measured."
   },
+  "setting": {
+    "air": "In the air",
+    "sea": "In the sea",
+    "surface water": "In rivers and lakes",
+    "ground water": "Under the ground",
+    "soil": "In the soil",
+    "snow": "Snow",
+    "land surface": "On the ground",
+    "road surface": "On the road",
+    "atmosphere column": "High in the air",
+    "traffic": "Traffic",
+    "power grid": "Electricity",
+    "gas grid": "Gas",
+    "market": "Market",
+    "seismic": "Earthquakes",
+    "public safety": "Safety",
+    "street lighting": "Street lighting",
+    "calendar": "Calendar",
+    "other": "Other"
+  },
   "entity": {
+    "folded_one": "{{count}} series.",
+    "folded_other": "{{count}} series.",
+    "foldedLast": "The newest value is of {{time}}.",
+    "dashboard": {
+      "buoy-vida": "See it as a picture: the sea off Piran",
+      "lake-cerknica": "See it as a picture: the lake through time"
+    },
     "name": "Name",
     "type": "Type",
     "position": "Position",
@@ -674,7 +729,33 @@
     "largest": "Largest extent",
     "largestBy": "{{area}} seen from space (contains modified Copernicus Sentinel data 2018–2026)"
   },
+  "plantKind": {
+    "solar": "Solar power plant",
+    "wind": "Wind power plant",
+    "hydro": "Hydropower plant",
+    "pumped": "Pumped storage plant",
+    "thermal": "Thermal power plant",
+    "nuclear": "Nuclear power plant",
+    "biomass": "Biomass power plant",
+    "biogas": "Biogas power plant",
+    "waste": "Waste-to-energy plant",
+    "other": "Power plant of another or unknown kind"
+  },
+  "plantKinds": {
+    "solar": "Solar",
+    "wind": "Wind",
+    "hydro": "Hydro",
+    "pumped": "Pumped storage",
+    "thermal": "Thermal",
+    "nuclear": "Nuclear",
+    "biomass": "Biomass",
+    "biogas": "Biogas",
+    "waste": "Waste",
+    "other": "Other or not known"
+  },
   "entityMap": {
+    "plants": "Power plants",
+    "megawatts": "{{n}} MW",
     "plantsHint": "Only some of them: of the solar plants about 1 in 90. Slovenia had 69,641 with 1,571 MW at the end of 2025 (Ministry of the Environment, Climate and Energy).",
     "supplyHint": "Assumed: the nearest substation of the distribution company, not data of the operator.",
     "title": "Map of objects",
@@ -857,6 +938,31 @@
     "type": "Event",
     "start": "Start",
     "magnitude": "Size"
+  },
+  "eventLine": {
+    "noEnd": "since {{from}}, end not known",
+    "depth": "{{v}} km deep",
+    "felt": "felt by people",
+    "megawatts": "up to {{v}} MW not available",
+    "peak": "highest {{v}}",
+    "threshold": "threshold {{v}}",
+    "early": "ended before the time announced",
+    "units_one": "{{count}} unit",
+    "units_other": "{{count}} units",
+    "accident": { "1": "material damage", "2": "minor injury", "3": "serious injury", "4": "death" },
+    "road": { "1": "small effect on traffic", "2": "medium effect on traffic", "3": "large effect on traffic", "4": "very large effect on traffic" },
+    "phase": { "now": "Now", "coming": "Coming", "over": "Over" },
+    "none": { "now": "Nothing is going on now.", "coming": "Nothing is announced.", "over": "Nothing has ended in this time." },
+    "planned_one": "{{count}} planned power cut",
+    "planned_other": "{{count}} planned power cuts",
+    "unplanned_one": "{{count}} unplanned power cut",
+    "unplanned_other": "{{count}} unplanned power cuts",
+    "cuts_one": "{{count}} power cut",
+    "cuts_other": "{{count}} power cuts",
+    "flashes_one": "{{count}} lightning flash",
+    "flashes_other": "{{count}} lightning flashes",
+    "others": "and {{n}} more",
+    "more": "Show more"
   },
   "eventType": {
     "lightning": "lightning",
@@ -1321,7 +1427,7 @@
     "station": "Station",
     "measured": "Measured",
     "lastDay": "Last 24 hours",
-    "recent": "Latest events",
+    "recent": "Events",
     "noEvents": "No events in this time.",
     "activity": "Events by hour, last 7 days",
     "eventCount_one": "{{n}} event",
@@ -1833,7 +1939,7 @@
       "indicator": "Indicator",
       "official_warnings": "Official warnings",
       "ranking": "Highest or lowest places",
-      "table": "Newest events",
+      "table": "Events",
       "bar": "Events counted",
       "heat_calendar": "A year by days",
       "text": "Text",
@@ -1843,7 +1949,8 @@
       "exposure_buildings": "Single buildings",
       "lake": "Lake Cerknica",
       "snow": "Snow on Kredarica",
-      "buoy": "Buoy Vida"
+      "buoy": "Buoy Vida",
+      "radiation": "Natural radiation"
     },
     "counts": {
       "open_alarms": "Open alarms",

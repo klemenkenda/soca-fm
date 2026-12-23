@@ -50,6 +50,7 @@ import { FieldLegend } from '../components/map/FieldLegend';
 import { busy, fieldOf } from '../components/map/fields';
 import { DOSE_LEVELS, doseColour, doseLevel, RADIATION_SOURCE } from '../components/map/radiation';
 import css from '../components/map/map.module.css';
+import { TypeWord } from '../components/map/PlantSign';
 import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
 import { impossible, insteadOf, LeftOut } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
@@ -64,6 +65,7 @@ import {
   formatUnit,
   plainCode, seriesLabel,
 } from '../format';
+import { lineOf, tell } from '../eventLine';
 import { useNow, useTheme } from '../hooks';
 import { Icon } from '../shell/icons';
 import { placeName } from '../placeName';
@@ -142,7 +144,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
             <>
               <h2 className={css.drawerTitle}>{placeName(data.name, t)}</h2>
               <p className={css.drawerSub}>
-                {t(`entityType.${data.type}`, { defaultValue: plainCode(data.type) })}
+                <TypeWord type={data.type} kind={data.plant_kind} />
                 {typeof data.attrs.water_body === 'string' && data.attrs.water_body && `, ${data.attrs.water_body}`}
                 {data.lat != null &&
                   data.lon != null &&
@@ -510,12 +512,7 @@ export function MapPage() {
   const mayCuts = sources.data?.items.some((s) => s.name === 'power_cuts') ?? false;
   const cuts = usePowerCuts(!long && mayCuts);
   const unplacedCuts = cuts.data?.filter((e) => e.lon == null).length ?? 0;
-  const cutLine = (e: EventItem) => {
-    const a = e.attrs as { station?: string; places?: string[]; town?: string; reason?: string; distributor?: string };
-    const where = a.station ?? [a.places?.join(', '), a.town].filter(Boolean).join(', ');
-    const until = e.t_end ? formatInstant(e.t_end, lang) : t('map.cutNoEnd');
-    return `${eventName(e.type)}: ${where}, ${formatInstant(e.t_start, lang)} – ${until}${a.reason ? ` (${a.reason})` : ''}, ${a.distributor}`;
-  };
+  const cutLine = (e: EventItem) => lineOf(tell(e, { t, lang, now: cuts.dataUpdatedAt, nameOf: eventName }));
   const cells: HeatCell[] = useMemo(() => {
     const found: { lon: number; lat: number; group: string; n: number; magnitude?: number | null }[] = [];
     if (long) {

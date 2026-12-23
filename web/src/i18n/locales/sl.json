@@ -87,6 +87,16 @@
     "asOf": "{{time}} ({{age}})",
     "of": "od {{total}}"
   },
+  "radiation": {
+    "view": {
+      "rain": "Dež: kako visoko gre?",
+      "whatif": "Preizkusite: dež, sneg in mirna noč",
+      "snow": "Zima pod snegom",
+      "night": "Mirne noči",
+      "front": "Deževna fronta gre čez državo",
+      "height": "Ali je višina pomembna?"
+    }
+  },
   "snow": {
     "about": "Kako je izmerjeno in kaj je narisano",
     "view": {
@@ -110,7 +120,18 @@
     "freshLong": "{{v}} cm novega snega v 24 urah pred tem",
     "noFresh": "V 24 urah pred tem ni bilo novega snega",
     "mean": "Povprečna temperatura dneva: {{v}} °C",
-    "usual": "običajno",
+    "usualShort": "sredina {{v}} cm",
+    "usualNone": "brez snežne odeje v vsaj 9 od 10 let",
+    "usualIs": "sredina vseh let: {{v}} cm",
+    "than": {
+      "muchLess": "precej manj kot običajno",
+      "muchMore": "precej več kot običajno",
+      "less": "manj kot običajno",
+      "about": "približno običajno",
+      "more": "več kot običajno"
+    },
+    "poleNote": "Drog je označen na vsakega pol metra, do 7 m. Šrafirani pas ob njem kaže, kaj je običajno okoli tega datuma: v njem je 8 od 10 let, debela črta pa je sredina vseh let. Besede povedo mesto med preostalimi leti na isti datum: najnižja in najvišja desetina sta »precej manj« in »precej več kot običajno«, srednja tretjina pa »približno običajno«.",
+    "spread": "Na ta datum je povprečje preostalih let (teh je {{n}}) {{mean}} cm, standardni odklon pa {{sd}} cm. Pas ju ne uporablja: debeline so porazdeljene nesimetrično in povprečje, zmanjšano za odklon, je lahko pod ničlo.",
     "usualTitle": "Običajno okoli tega datuma",
     "usualRange": "{{middle}} cm; v 8 od 10 let med {{low}} in {{high}} cm",
     "less": "Manj snega na ta datum: v {{n}} od {{of}} drugih let",
@@ -125,11 +146,15 @@
     },
     "measured": "Debelina snega je izmerjena na postaji ob koči.",
     "lastIs": "Zadnja vrednost, ki jo imamo, je za {{day}}.",
-    "behind": "To ni današnja: vrednosti pridejo do nas z zamudo dneva ali več.",
+    "behind": "Od takrat je minilo {{n}} dni: novejših vrednosti nismo prejeli.",
+    "silent": "Trenutnih meritev temperature in vetra s postaje v podatkih ARSO ni od {{time}}.",
     "more": "Vse o postaji",
     "how": "Postaja ARSO Kredarica stoji na 2513 m. Debelino odčitajo enkrat na dan, najverjetneje ob 7. uri zjutraj; novi sneg je tisti, ki je zapadel v 24 urah pred tem. Približno od leta 1985 so debeline večinoma zaokrožene na 5 cm, zato majhne razlike ne pomenijo nič.",
     "zero": "»Brez snežne odeje« pomeni, da tla ob postaji niso bila sklenjeno pokrita. Zaplate so lahko ostale, drugod pa je sneg lahko ležal.",
-    "sceneNote": "Palica, sneg ob njej, človek (175 cm) in običajni razpon so v enem merilu. Koča in gora sta kulisa in nista podobni pravima: prava hiša je večja. Kulisa so tudi belina gore in padajoče snežinke. Veter sneg zelo neenakomerno raznese: nekaj metrov stran je lahko precej debelejši ali tanjši.",
+    "sceneNote": "Prizor je fotografija Triglavskega doma na Kredarici z dne 11. julija 2015; ljudi in napis smo odstranili. Sneg je vanjo vrisan z izračunom: sega tako visoko, kot je bilo izmerjeno, na tleh, ki jih vzamemo za ravna, v merilu, ki smo ga ocenili po koči (približno 12,5 m od terase do slemena). V resnici ga veter nanosi zelo neenakomerno. Človek je visok 175 cm. Med hitrim predvajanjem je nekaj dni narisanih skupaj; na dnevu, kjer se ustavite, je debelina natančna.",
+    "weatherNote": "Vreme na sliki sledi meritvam ARSO za tisti dan: toliko snežink, kolikor je bilo novega snega, toliko sonca, kolikor ga je sijalo (ali, kjer tega podatka ni, kolikor malo je bilo oblakov), in kapljanje s streh, kadar se je sneg zmanjšal na dan nad ničlo. Snega je manj tudi zaradi posedanja, vetra in dežja, tudi v mrazu. Sneg na gori in na strehi je narisan po debelini in novem snegu, izmerjenih pri koči; sam ni izmerjen.",
+    "photo": "Fotografija: Bojan Marušič, Wikimedia Commons, CC0; sneg in vreme sta vrisana z našim izračunom",
+    "metre": "{{n}} m",
     "noForecast": "Napovedi tu ni. Zanjo bi potrebovali sneženje iz vremenskega modela za to višino ter model posedanja in taljenja, preizkušen na teh sedmih desetletjih.",
     "winterLabel": "Debelina snega v zimi {{winter}} in v vseh drugih",
     "winterSays": "V zimi {{winter}} je bilo snega največ {{day}}: {{v}} cm.",
@@ -267,6 +292,7 @@
     "daysKnown": "Dni z vodostajem"
   },
   "buoy": {
+    "unusable": "Zadnja vrednost ({{day}}) je označena kot neuporabna.",
     "view": {
       "scene": "Morje ob boji",
       "currents": "Morski tok od 2 do 19 metrov globoko",
@@ -354,7 +380,10 @@
     "roseWhole": "Meritve enega leta, vsake pol ure: od {{from}} do {{to}}. Daljši ko je list, pogosteje prihaja od tam.",
     "roseNote": "Oboje je poimenovano po smeri, od koder prihaja. Burja je hladen severovzhodnik s kopnega, jugo topel jugovzhodnik vzdolž Jadrana. Imeni označujeta smer; šibek veter od tam še ni burja.",
     "roseText": "{{title}}: najpogosteje smer {{point}}, {{share}} % časa. Zadnja vrednost {{last}}.",
-    "stormsWhole": "Osem viharjev z najvišjimi posameznimi valovi, od {{from}} do {{to}}.",
+    "stormsWhole_one": "Vihar z najvišjim posameznim valom, od {{from}} do {{to}}.",
+    "stormsWhole_two": "{{count}} viharja z najvišjimi posameznimi valovi, od {{from}} do {{to}}.",
+    "stormsWhole_few": "{{count}} viharji z najvišjimi posameznimi valovi, od {{from}} do {{to}}.",
+    "stormsWhole_other": "{{count}} viharjev z najvišjimi posameznimi valovi, od {{from}} do {{to}}.",
     "stormWind": "veter do {{v}} m/s",
     "noStorms": "V teh vrednostih ni dneva z valovi nad 2 m in močnim vetrom.",
     "doubtful_one": "Izpuščen {{count}} dan z valom {{v}} m ({{day}}), za katerega je bilo vetra veliko premalo, verjetno napaka senzorja.",
@@ -374,6 +403,7 @@
     "ended": "NIB od {{day}} ni poslal nobene vrednosti."
   },
   "sourceNote": {
+    "radioaktivnost": "Do 2. septembra 2018 je vir meritvam pripisoval za eno uro prepozen čas: za padavine je to potrjeno od leta 2006, za hitrost doze pa zelo verjetno. Vrednosti hranimo, kot so objavljene. Starejši merilniki so poleg tega novo hitrost doze dali le vsakih 60 do 90 minut, odvisno od postaje do let 2022 do 2024, zato se porast po dežju pokaže do približno eno uro pozneje.",
     "eea_aq": "Urne vrednosti od 2001 do 2004 imajo verjetno za eno uro prepozen čas, ozon leta 2000 pa nima uporabnega dnevnega poteka; vzrok ni znan. Dnevnih povprečij in poznejših let to ne zadeva.",
     "bike_share": "Kolesa in prosta stojala vsakih 10 minut, kot jih objavljajo sistemi. Pokvarjena kolesa in stojala niso všteta, zato vsota ni vedno enaka številu stojal, na nekaterih postajah pa je koles več kot stojal. Postaja je lahko zaprta, na primer pozimi, in vseeno kaže kolesa. Za Ljubljano so tudi podatki od januarja do oktobra 2014, vmes pa jih ni.",
     "lpt_parking": "Prosta mesta za dnevne uporabnike vsakih 10 minut, s strani podjetja LPT. Tu so samo parkirišča, ki objavijo število: ni parkirišč P+R in tistih samo za abonente.",
@@ -607,7 +637,36 @@
     "period_backtest": "Preizkus na preteklih podatkih: napovedi od {{from}} do {{to}}, primerjane z meritvami.",
     "period_live": "Izdane napovedi od {{from}} do {{to}}, primerjane s poznejšimi meritvami."
   },
+  "setting": {
+    "air": "V zraku",
+    "sea": "V morju",
+    "surface water": "V rekah in jezerih",
+    "ground water": "Podzemna voda",
+    "soil": "V tleh",
+    "snow": "Sneg",
+    "land surface": "Na tleh",
+    "road surface": "Na cesti",
+    "atmosphere column": "Višje v ozračju",
+    "traffic": "Promet",
+    "power grid": "Elektrika",
+    "gas grid": "Plin",
+    "market": "Trg",
+    "seismic": "Potresi",
+    "public safety": "Varnost",
+    "street lighting": "Javna razsvetljava",
+    "calendar": "Koledar",
+    "other": "Drugo"
+  },
   "entity": {
+    "folded_one": "{{count}} časovna vrsta.",
+    "folded_two": "{{count}} časovni vrsti.",
+    "folded_few": "{{count}} časovne vrste.",
+    "folded_other": "{{count}} časovnih vrst.",
+    "foldedLast": "Najnovejša vrednost: {{time}}.",
+    "dashboard": {
+      "buoy-vida": "Poglejte v sliki: morje pred Piranom",
+      "lake-cerknica": "Poglejte v sliki: jezero skozi čas"
+    },
     "name": "Ime",
     "type": "Vrsta",
     "position": "Lega",
@@ -696,7 +755,33 @@
     "largest": "Največji obseg",
     "largestBy": "{{area}}, viden iz vesolja (vsebuje spremenjene podatke Copernicus Sentinel 2018–2026)"
   },
+  "plantKind": {
+    "solar": "Sončna elektrarna",
+    "wind": "Vetrna elektrarna",
+    "hydro": "Hidroelektrarna",
+    "pumped": "Črpalna hidroelektrarna",
+    "thermal": "Termoelektrarna",
+    "nuclear": "Jedrska elektrarna",
+    "biomass": "Elektrarna na biomaso",
+    "biogas": "Elektrarna na bioplin",
+    "waste": "Elektrarna na odpadke",
+    "other": "Elektrarna druge ali neznane vrste"
+  },
+  "plantKinds": {
+    "solar": "Sončne",
+    "wind": "Vetrne",
+    "hydro": "Hidroelektrarne",
+    "pumped": "Črpalne",
+    "thermal": "Termoelektrarne",
+    "nuclear": "Jedrske",
+    "biomass": "Na biomaso",
+    "biogas": "Na bioplin",
+    "waste": "Na odpadke",
+    "other": "Druge ali neznane"
+  },
   "entityMap": {
+    "plants": "Elektrarne",
+    "megawatts": "{{n}} MW",
     "plantsHint": "Le del vseh: od sončnih elektrarn približno vsaka 90. Konec leta 2025 jih je bilo v Sloveniji 69.641 s 1.571 MW (Ministrstvo za okolje, podnebje in energijo).",
     "supplyHint": "Predpostavka: najbližja RTP distribucijskega podjetja, ne podatek upravljavca.",
     "title": "Zemljevid objektov",
@@ -881,6 +966,41 @@
     "type": "Dogodek",
     "start": "Začetek",
     "magnitude": "Velikost"
+  },
+  "eventLine": {
+    "noEnd": "od {{from}}, konec ni znan",
+    "depth": "globina {{v}} km",
+    "felt": "čutili so ga",
+    "megawatts": "ni na voljo do {{v}} MW",
+    "peak": "največ {{v}}",
+    "threshold": "prag {{v}}",
+    "early": "končano pred napovedanim časom",
+    "units_one": "{{count}} enota",
+    "units_two": "{{count}} enoti",
+    "units_few": "{{count}} enote",
+    "units_other": "{{count}} enot",
+    "accident": { "1": "materialna škoda", "2": "lažja poškodba", "3": "huda poškodba", "4": "smrtni izid" },
+    "road": { "1": "majhen vpliv na promet", "2": "srednji vpliv na promet", "3": "velik vpliv na promet", "4": "zelo velik vpliv na promet" },
+    "phase": { "now": "Zdaj", "coming": "Prihaja", "over": "Minilo" },
+    "none": { "now": "Zdaj ne traja nič.", "coming": "Nič ni napovedano.", "over": "V tem času ni minilo nič." },
+    "planned_one": "{{count}} načrtovan izklop elektrike",
+    "planned_two": "{{count}} načrtovana izklopa elektrike",
+    "planned_few": "{{count}} načrtovani izklopi elektrike",
+    "planned_other": "{{count}} načrtovanih izklopov elektrike",
+    "unplanned_one": "{{count}} nenačrtovan izpad elektrike",
+    "unplanned_two": "{{count}} nenačrtovana izpada elektrike",
+    "unplanned_few": "{{count}} nenačrtovani izpadi elektrike",
+    "unplanned_other": "{{count}} nenačrtovanih izpadov elektrike",
+    "cuts_one": "{{count}} izklop elektrike",
+    "cuts_two": "{{count}} izklopa elektrike",
+    "cuts_few": "{{count}} izklopi elektrike",
+    "cuts_other": "{{count}} izklopov elektrike",
+    "flashes_one": "{{count}} strela",
+    "flashes_two": "{{count}} streli",
+    "flashes_few": "{{count}} strele",
+    "flashes_other": "{{count}} strel",
+    "others": "in še {{n}}",
+    "more": "Pokaži več"
   },
   "eventType": {
     "lightning": "strela",
@@ -1367,7 +1487,7 @@
     "station": "Postaja",
     "measured": "Izmerjeno",
     "lastDay": "Zadnjih 24 ur",
-    "recent": "Zadnji dogodki",
+    "recent": "Dogodki",
     "noEvents": "V tem času ni dogodkov.",
     "activity": "Dogodki po urah, zadnjih 7 dni",
     "eventCount_one": "{{n}} dogodek",
@@ -1907,7 +2027,7 @@
       "indicator": "Kazalnik",
       "official_warnings": "Uradna opozorila",
       "ranking": "Najvišji ali najnižji kraji",
-      "table": "Najnovejši dogodki",
+      "table": "Dogodki",
       "bar": "Število dogodkov",
       "heat_calendar": "Leto po dnevih",
       "text": "Besedilo",
@@ -1917,7 +2037,8 @@
       "exposure_buildings": "Posamezne stavbe",
       "lake": "Cerkniško jezero",
       "snow": "Sneg na Kredarici",
-      "buoy": "Boja Vida"
+      "buoy": "Boja Vida",
+      "radiation": "Naravno sevanje"
     },
     "counts": {
       "open_alarms": "Odprti alarmi",

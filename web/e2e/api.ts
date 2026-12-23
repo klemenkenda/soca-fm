@@ -880,11 +880,29 @@ function lake(table: Record<string, Answer>) {
   };
 }
 
+/** Natural radiation, invented: one rain, one winter, one place at night, three stations; or, for who has no grant, nothing. */
+export function radiation(table: Record<string, Answer>, allowed = true) {
+  const usual = { low: 90, middle: 100, high: 110 };
+  const row = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => f(i));
+  const course = row(26, (i) => Math.max(0, 1 - Math.abs(i - 2) / 6));
+  const place = { entity_id: 1, name: 'Test place', usual, afternoon: 98, factor: 10 };
+  const answer = (body: object, none: object) => ({ body: { allowed, attribution: allowed ? [CREDIT] : [], ...(allowed ? body : none) } });
+  Object.assign(table, {
+    'GET /api/v1/radiation/rain': answer({ cases: [{ ...place, start: '2026-05-01T10:00:00Z', dose: row(73, (i) => 100 + 60 * Math.max(0, 1 - Math.abs(i - 30) / 15)), rain: row(24, (i) => (i === 6 || i === 7 ? 8 : 0)) }] }, { cases: [] }),
+    'GET /api/v1/radiation/snow': answer({ winters: [{ entity_id: 1, name: 'Test place', shows: true, year: 2025, first: '2025-10-01', dose: row(200, (i) => (i > 60 && i < 120 ? 70 : 100)), depth: row(200, (i) => (i > 60 && i < 120 ? 80 : 0)) }] }, { winters: [] }),
+    'GET /api/v1/radiation/nights': answer({ places: [{ entity_id: 1, name: 'Test place', start: '2026-10-01T10:00:00Z', dose: row(97, (i) => 110 - 10 * Math.cos((i / 24) * Math.PI)), wind: row(97, (i) => 2 + 2 * Math.cos((i / 24) * Math.PI)) }] }, { places: [] }),
+    'GET /api/v1/radiation/stations': answer({ start: '2026-09-17T03:00:00Z', stations: [14, 15, 16].map((lon, k) => ({ entity_id: k + 1, name: `Station ${k}`, lon, lat: 46, elevation_m: k === 2 ? null : 300 + 900 * k, usual, values: row(28, (i) => 100 + (i > 6 * k && i < 6 * k + 8 ? 80 : 0)) })) }, { start: null, stations: [] }),
+    'GET /api/v1/radiation/rules': answer({ places: [{ ...place, still: row(24, (i) => Math.round(10 * Math.sin((i / 23) * Math.PI))), still_range: [6, 14] }], courses: [1, 10].map((up_to_h) => ({ up_to_h, mean: course, low: course.map((v) => 0.6 * v), high: course.map((v) => 1.4 * v) })), rain_mm: [1, 50], snow_cm: [0, 130] }, { places: [], courses: [] }),
+  });
+  return table;
+}
+
 /** Kredarica, invented: snow that grows to 300 cm in April and is gone in July, up to 16 December 2026. */
 function snow(table: Record<string, Answer>) {
   const first = Date.UTC(1955, 0, 1);
   const n = Math.round((Date.UTC(2026, 11, 16) - first) / 86_400_000) + 1;
   const every = (f: (i: number) => number) => Array.from({ length: n }, (_, i) => Math.round(f(i)));
+  table['GET /api/v1/series/by-key'] = { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } };
   const parts = { sneg_skupni: every((i) => Math.max(0, 100 + 200 * Math.cos(((i - 100) / 365.25) * 2 * Math.PI))), sneg_novi: every((i) => (i % 9 ? 0 : 20)), t2m_klima: every((i) => (i % 21) - 12) };
   table['GET /api/v1/series/days'] = {
     body: {
@@ -932,6 +950,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'buoy-vida') buoy(table);
   if (slug === 'lake-cerknica') lake(table);
   if (slug === 'kredarica') snow(table);
+  if (slug === 'radioactivity') radiation(table);
   for (const widget of Object.values(file.spec.widgets)) {
     if (widget.code) table[`GET /api/v1/indicators/${widget.code}`] = { body: indicator(widget.code) };
     const key = widget.series_key;

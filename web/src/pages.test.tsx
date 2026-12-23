@@ -59,17 +59,19 @@ const GROUPS = [
   { domain: 'meteo', quantity: 'air_temperature', source: 'arso_live', n_series: 40, n_obs: 90_000 },
 ];
 
-test('the catalogue goes from a field to a source; a search finds places and series', async () => {
-  const calls = stubApi({
-    ...READER,
-    'GET /api/v1/sources': { body: { items: [SOURCE] } },
-    'GET /api/v1/catalogue': { body: { groups: GROUPS } },
-    'GET /api/v1/entities': { body: { items: [{ entity_id: 1049, type: 'monitoring_station', name: 'Bača pri Modreju', geom_quality: 'exact' }], attribution: [] } },
-    'GET /api/v1/series': { body: { items: [SERIES], next: null, attribution: [CREDIT] } },
-    'GET /api/v1/series/2': { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } },
-    'GET /api/v1/series/2/data': { body: DATA },
-    'GET /api/v1/series/2/rules': { body: { series_id: 2, items: [] } },
-  });
+const CATALOGUE = {
+  ...READER,
+  'GET /api/v1/sources': { body: { items: [SOURCE] } },
+  'GET /api/v1/catalogue': { body: { groups: GROUPS } },
+  'GET /api/v1/entities': { body: { items: [{ entity_id: 1049, type: 'monitoring_station', name: 'Bača pri Modreju', geom_quality: 'exact' }], attribution: [] } },
+  'GET /api/v1/series': { body: { items: [SERIES], next: null, attribution: [CREDIT] } },
+  'GET /api/v1/series/2': { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } },
+  'GET /api/v1/series/2/data': { body: DATA },
+  'GET /api/v1/series/2/rules': { body: { series_id: 2, items: [] } },
+};
+
+test('the catalogue goes from a field to a source', async () => {
+  const calls = stubApi(CATALOGUE);
   const { router } = await renderApp('/catalogue');
   // all sources, with licence and coverage, while nothing is chosen
   expect(await screen.findByRole('link', { name: 'ARSO rivers' })).toHaveAttribute('href', '/catalogue/sources/arso_hydro');
@@ -83,15 +85,20 @@ test('the catalogue goes from a field to a source; a search finds places and ser
   expect(water).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: /Field Water/ })).toBeInTheDocument(); // the choice as a chip
   // a series is described by its place and statistic, with a way to its place on the map
-  const choose = await screen.findByRole('button', { name: 'Discharge' });
+  await screen.findByRole('button', { name: 'Discharge' });
   expect(screen.getByRole('link', { name: 'Bača pri Modreju' })).toHaveAttribute('href', '/entities/1049');
   expect(screen.getByRole('link', { name: 'Show Bača pri Modreju on the map' })).toHaveAttribute('href', '/map?place=1049');
   expect(screen.getByText('mean, 1 d; official')).toBeInTheDocument();
   expect(calls.some((c) => c.url.includes('/api/v1/series?') && c.url.includes('domain=hydro'))).toBe(true);
   expect(screen.queryByRole('link', { name: /Download Parquet/ })).not.toBeInTheDocument(); // nobody may not
 
+});
+
+test('a series chosen in the catalogue shows a first look; a search finds places and series', async () => {
+  stubApi(CATALOGUE);
+  const { router } = await renderApp('/catalogue?domain=hydro');
   // choosing it shows a first look at it below the list, and the choice is in the address
-  await userEvent.click(choose);
+  await userEvent.click(await screen.findByRole('button', { name: 'Discharge' }));
   expect(router.state.location.search).toBe('?domain=hydro&series=2');
   const panel = within(await screen.findByRole('region', { name: 'Discharge at Bača pri Modreju' }));
   expect(await panel.findByTestId('chart')).toBeInTheDocument();
@@ -198,6 +205,20 @@ test('readings that nobody validates are said to be so, on the curve and with wh
   await renderApp('/series/2');
   expect(await screen.findByText(/automatic readings, not validated/)).toBeInTheDocument();
   expect(screen.getByRole('note')).toHaveTextContent('levels of two gauges cannot be compared');
+});
+
+test('a note about old values stands only on a series that has them', async () => {
+  const radiation = (id: number, first_ts: string) => ({
+    [`GET /api/v1/series/${id}`]: { body: { ...SERIES, source: 'radioaktivnost', first_ts, latest: LATEST, attribution: [CREDIT], meta: {} } },
+    [`GET /api/v1/series/${id}/data`]: { body: DATA },
+  });
+  stubApi({ ...BASE, ...radiation(2, '2006-03-13T00:00:00Z'), ...radiation(3, '2018-09-03T00:00:00Z') });
+  const { unmount } = await renderApp('/series/2');
+  expect(await screen.findByRole('note')).toHaveTextContent('one hour late');
+  unmount();
+  await renderApp('/series/3');
+  await screen.findByTestId('chart');
+  expect(screen.queryByRole('note')).not.toBeInTheDocument();
 });
 
 test('a source without a note shows none', async () => {
@@ -309,7 +330,6 @@ test('a place shows what is measured there by quantity, with the latest value, a
   const hourly = { ...SERIES, series_id: 7, period_s: 3600, time_label: 'period_end', last_ts: '2026-12-20T10:00:00Z', latest: { ts: '2026-12-20T10:00:00Z', value: 12.5 } };
   const calls = stubApi({
     ...BASE,
-    'GET /api/v1/events/types': { body: { items: [{ code: 'earthquake', parent: null, name: 'Potres' }] } },
     'GET /api/v1/entities/1049': {
       body: {
         entity_id: 1049, type: 'monitoring_station', name: 'Bača pri Modreju', lon: 13.77555, lat: 46.15559, geom_quality: 'approximate',
@@ -336,7 +356,7 @@ test('a place shows what is measured there by quantity, with the latest value, a
   expect(await screen.findByTestId('chart')).toHaveTextContent('Bača pri Modreju: Discharge'); // its chart is open
   expect(calls.some((c) => c.url.includes('/series/7/data'))).toBe(true);
   expect(calls.some((c) => c.url.includes('/series/2/data'))).toBe(false);
-  expect(await screen.findByText('Potres')).toBeInTheDocument(); // the kind of event as the API says it in the reader's language
+  expect((await screen.findAllByText('earthquake M 2.1'))[0]).toBeInTheDocument();
   // (the menu asks for the incidents of the day, without a box)
   expect(calls.map((c) => new URL(c.url)).filter((u) => u.pathname.endsWith('/events')).map((u) => u.searchParams.get('bbox'))).toContain('13.6756,46.0856,13.8756,46.2256');
 });

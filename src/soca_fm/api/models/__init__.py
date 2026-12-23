@@ -95,6 +95,7 @@ from .forecasts import (
 )
 from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
 from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
+from .radiation import RadiationNights, RadiationRain, RadiationRules, RadiationSnow, RadiationStations
 from .registry import (
     Catalogue,
     Citation,
@@ -258,6 +259,11 @@ __all__ = [
     "Quantity",
     "QuantityPage",
     "QueryData",
+    "RadiationNights",
+    "RadiationRain",
+    "RadiationRules",
+    "RadiationSnow",
+    "RadiationStations",
     "Ready",
     "Scenario",
     "ScenarioComparison",

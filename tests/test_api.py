@@ -538,6 +538,23 @@ def test_a_lake_comes_before_what_is_named_after_it(client, twin):
     assert got == ["water_body", "settlement", "traffic_counter", "monitoring_station", "catchment"]
 
 
+def test_a_whole_word_comes_before_a_part_of_a_word(client, twin):
+    names = ["Moravče", "Dravče (vas)", "ČHE Avče", "Avče"]
+    with twin.connect() as conn:
+        for name in names:
+            conn.execute(
+                "INSERT INTO entity (type, name, geom) VALUES ('station', %s, ST_GeomFromText('POINT(14 46)', 4326))",
+                [name],
+            )
+
+    def found(q):
+        answer = ok(client.get(f"{V1}/entities", params={"q": q, "order": "match"}), models.EntityPage)
+        return [e["name"] for e in answer["items"]]
+
+    assert found("avče") == ["Avče", "ČHE Avče", "Moravče", "Dravče (vas)"]
+    assert found("(vas") == ["Dravče (vas)"]  # signs in the word are only signs
+
+
 def test_quantities_in_the_language_asked_for(client):
     body = ok(client.get(f"{V1}/quantities"), models.QuantityPage)
     by_code = {q["code"]: q for q in body["items"]}

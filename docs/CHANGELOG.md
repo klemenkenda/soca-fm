@@ -4,11 +4,74 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-22: Object pages: events and patches of land in Slovenian, the lake first in the search (code)
+## 2026-12-23: Patches of land in Slovenian, the lake first in the search, credits on a phone (code)
 
-- Events near an object have the names the API gives in the page's language ("Opozorilo za poplave", not "warning flood"). The 442 patches of land seen from space are described in it too.
-- Search on the map of objects: a lake or a town comes before the stations, counters, catchments, model points and patches of the same name.
-- Tests of the web wait up to 8 s for what they look for, not 1 s: on a busy machine a sound test failed. Deploy: restart the API, build the web.
+- The 442 patches of land seen from space are described in the page's language ("Mešani gozd, Kras").
+- Search on the map of objects: a lake or a town comes before the stations, counters, catchments, model points and patches of the same name, and a whole word before a part of one: "avče" finds the plant ČHE Avče before Moravče.
+- Data and licences: a credit no longer sends its reader to the page they are on, and on a phone the credit and the licence stand below the source instead of beside it.
+- The web server says `image/webp` for the pictures of the dashboards; before, it sent them as unknown files.
+- Tests of the web wait up to 8 s for what they look for, not 1 s: on a busy machine a sound test failed.
+- To deploy: pull, `jobs restart api`, `jobs restart dashboard` (the web server), web build. No migration.
+
+## 2026-12-23: Rain, snow and natural radiation: a dashboard to learn from and to try out, D-155 (code)
+
+- New: `/dashboards/radioactivity`, six parts: rain (first a guess, then the measured course), a what-if with rain, snow and still or windy nights, a winter under snow, still nights, the rain front of 17 September over all stations, and height.
+- Closed: the dashboard is `restricted`, so it is neither listed nor opened without that data class, and its values, the what-if included, need a grant for `radioaktivnost`. New answers under `/api/v1/radiation`.
+- The scene is an illustration of the fields at Rateče, painted by a script from a photograph by Tiia Monto (CC BY-SA 3.0, named below the picture), in summer and under snow.
+- To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync`. No migration.
+
+## 2026-12-23: Events say where, when, how long and who; what goes on now stands first, D-164 (code)
+
+- One place in the web app (`web/src/eventLine.ts`) makes the line of an event, for all types: the events dashboard, Slovenia now, the map, the page of a place, the situation page and the incidents on the alerts page. What a source does not say is left out; an end that is not known is said.
+- The lists have three headings: now, coming (the nearest first) and over. Many cuts of one distributor on one day are one line that opens. The rest is behind "Show more".
+- The API: `/events` has a new parameter `phase` (`now`, `coming`, `over`), each with its own order and pages. Without it nothing changes. An intervention, whose end nobody states, counts as going on for six hours, as on the board; a record without an end that its source has not listed for a day counts as over.
+- A cut that its distributor calls unplanned but that lies ahead is called just "power cut" until it begins.
+- Power cuts stay for those with a grant, tested for each phase.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
+## 2026-12-23: An icon for every kind of power plant, D-163 (code)
+
+- On the map of objects the 859 power plants are told apart: 713 solar, 119 hydro, 16 wind, 3 thermal, 3 waste, 2 biogas, 1 biomass, 1 pumped storage (Avče), 1 nuclear (Krško). Each kind has an icon and a colour of its own and a switch in the list, with one switch for all.
+- The same icon and word stand in the popup, the search, the catalogue and on the page of the plant, with the power where the register has it (64 plants).
+- API: `plant_kind` and `power_mw` of an entity, `kinds` of the two types of plants, `plant` and `mw` in the tiles. No stored value changes.
+- To deploy: pull, `jobs restart api`, then the web build. No migration. The tiles are made when asked for; the web asks for them under a new address, so copies kept by browsers do no harm.
+
+## 2026-12-23: Kredarica plays smoothly on slow devices too (code)
+
+- When frames come late, the picture of the hut is drawn more lightly, step by step: fewer flakes, fewer points, numbers that change less often. It goes back only after a while. Date and number formats are made once instead of for every text.
+- Measured in a test browser with the processor slowed 4 times, on a phone's size, in Play: 51 to 55 frames a second instead of 13 to 30.
+- The cellar before the hut lies in a slope of snow instead of standing out of it like a block.
+- Tests of the web app that failed on a busy computer: the code of a page and the slow first look for a role no longer use up the second that a page has to appear.
+
+## 2026-12-22: The page of a place: long lists folded, air apart from sea (code)
+
+- More than 12 series of one quantity stand behind one line with their number and the time of the newest value: the 42 current series of the buoy Vida no longer push the rest away. Where a place measures in more than one setting (air, sea, rivers), each has a heading.
+- The chart that is open at first is of a series that still reports, where there is one.
+- The pages of Vida and of Lake Cerknica lead to their dashboards. On that of Vida, the sentence about the storms counts those that are listed, and a part whose newest value is marked as invalid says so (the air sensor). A page left open fetches new daily values, and the dashboard is no longer marked as a draft, as saved in the editor.
+
+- To deploy: pull, web build.
+
+## 2026-12-23: The loader ticks off the working copy of the radiation readings (code)
+
+- Since #291 the notice for `raw/radioaktivnost/_polls/live/latest.parquet` went into `outbox\unknown` at every poll, 48 a day, with a warning. No reading was lost: they come with the tables of the days. The loader now knows this one file and ticks it off. Notices it really does not know are kept aside as before.
+- To deploy: pull, `jobs restart loader`. The notices of this file already set aside clear themselves at that start. Nothing to delete.
+
+## 2026-12-22: Older radiation readings are labelled one hour late by the source, a note, D-158 (code)
+
+- The source page of `radioaktivnost` and its series that began before 3 September 2018 say so, in both languages. No stored value changes.
+- To deploy: pull, web build. No migration, no restart.
+
+## 2026-12-22: The value before the newest is never a hidden one (code)
+
+- `prev_value` of the API ignored the flag: for the buoy Vida it still gave 65.35 °C and 409 % humidity. The loader now keeps the last value that is not hidden. No page, rule or alert uses the field.
+- To deploy: pull, `jobs restart loader`. Rows of running series correct themselves; 9 rows of series that ended or pause stay as they are.
+
+## 2026-12-22: Kredarica: the real hut, with snow, sun and what is usual, D-149 (code)
+
+- The scene of `/dashboards/kredarica` is a photograph of the hut (Bojan Marušič, CC0) in which the snow stands as deep as measured, on the ground, the mountain and the roof. Snowfall, clouds, sun and thaw follow the measurements of the day and blend from one day to the next.
+- The pole to 7 m carries the depth of the day, the middle of all years, the range of 8 in 10 years, and a word such as "less than usual".
+- The page says when the last value is four or more days old, and since when the station's live values are missing.
+- To deploy: pull, web build.
 
 ## 2026-12-22: The 16-bit numbers are on the list for the hardening (plan)
 
