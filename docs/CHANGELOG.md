@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Patches of land in Slovenian, the lake first in the search, credits on a phone (code)
+
+- The 442 patches of land seen from space are described in the page's language ("Mešani gozd, Kras").
+- Search on the map of objects: a lake or a town comes before the stations, counters, catchments, model points and patches of the same name, and a whole word before a part of one: "avče" finds the plant ČHE Avče before Moravče.
+- Data and licences: a credit no longer sends its reader to the page they are on, and on a phone the credit and the licence stand below the source instead of beside it.
+- The web server says `image/webp` for the pictures of the dashboards; before, it sent them as unknown files.
+- Tests of the web wait up to 8 s for what they look for, not 1 s: on a busy machine a sound test failed.
+- To deploy: pull, `jobs restart api`, `jobs restart dashboard` (the web server), web build. No migration.
+
 ## 2026-12-23: Eurostat's datasets are asked for once a week (code)
 
 - New job `eurostat_refresh`, D-162: every seven days one request for the table of contents, then only the datasets updated since our copy, each whole. On 23 December five of our 15 were: electricity and gas supply, construction, retail trade, unemployment.
