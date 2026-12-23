@@ -99,10 +99,16 @@ def predict(
         **ctx.inputs,
         "n_series": len(kept),
         "left_out": [s.series_id for s, k in zip(ctx.series, ok, strict=True) if not k],
+        "left_out_known": {
+            str(s.series_id): int(np.isfinite(y).sum()) - (str(s.series_id) in ctx.inputs.get("part_of_step", {}))
+            for s, y, k in zip(ctx.series, ctx.y, ok, strict=True)
+            if not k
+        },
     }
     kept_ids = {str(s.series_id) for s in kept}
-    for name in ("missing_share", "from_history", "stale_steps"):
-        inputs[name] = {k: v for k, v in inputs[name].items() if k in kept_ids}
+    for name in ("missing_share", "from_history", "stale_steps", "part_of_step"):
+        if name in inputs:
+            inputs[name] = {k: v for k, v in inputs[name].items() if k in kept_ids}
     ctx = dataclasses.replace(
         ctx,
         series=kept,

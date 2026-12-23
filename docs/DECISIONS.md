@@ -1914,8 +1914,24 @@ wells with an hourly page that were in the archive the models learned from (at m
 - **Rain from the fifth day on is the mean of the season**, as it was tested. ECMWF's own days 5 to 7 are not used yet.
 - **Evaluated with numpy** (`forecast/wells.py`); LightGBM is needed only for the fit. The weights are too large for the
   repository: `data/forecast/groundwater_mix.npz`.
-- **The pages of the wells are asked between 06:40 and 08:10 UTC.** Half of the wells report once a day, at 06 UTC; asked
-  at night, their last whole day was two days old.
+- **The pages of the wells are asked between 06:40 and 08:10 UTC.** *Corrected on 23 December:* the reason given here
+  first, that the wells which report once a day, at 06 UTC, are in by then, was wrong. ARSO publishes their day only
+  around the next midnight: the page of the 23rd at 07 UTC ends on the 22nd at 05 or 06 UTC, as it does at night. The
+  hour is kept, since it does no harm (the live feeds waited 15 seconds at most).
+- **A forecast may start from the first hours of yesterday** (`first_readings: 5`, 23 December). Until then a well without
+  the rest of the day was forecast as if its level had stood still since the day before. Tried on 3 to 22
+  December (20 issue days, 101 wells, 55 of them late), later hours hidden where the late wells' pages end, rain as known then, by a criterion written beforehand:
+
+  | Mean error in cm, days ahead | 0 | 1 | 2 | 3 | 4 | 5 | 6 | all |
+  |---|---|---|---|---|---|---|---|---|
+  | held from the day before | 5.1 | 6.2 | 7.7 | 9.2 | 10.5 | 12.8 | 15.6 | 9.1 |
+  | from the first hours | 3.3 | 4.5 | 5.9 | 7.2 | 8.5 | 10.8 | 13.5 | 7.2 |
+  | if the whole day were known | 2.3 | 3.7 | 5.1 | 6.2 | 7.5 | 9.7 | 12.5 | 6.4 |
+
+  21 % less error (90 % range 15 to 26 %), less at 88 % of the wells, clearly more at one (85040); 22 % less on the tenth of cases
+  with the fastest change, before the forecast as after it; 18 % with the 25 days of record that a live forecast has. Three weeks of one December.
+  Such a day is marked in the run (`part_of_step`), counts as no whole day and is in no fit and no score. The page of the series says from which
+  day a forecast starts when that day is old or not whole, and why a series was left out.
 - **The height of the ground** (the pages give the depth, the models learned heights above the sea) is known to the centimetre for 65 wells, from the readings of summer 2020 (D-026). At the other 42 wells with a page the level counts as average for the well.
   Tried on 70 days of 2024 and 2025 with the height taken away: 2.4, 6.3, 9.9 and 14.9 cm instead of 2.1, 5.4, 8.7 and 13.6.
 - The time stamp of a value is the end of its day, as for every group.

@@ -481,7 +481,7 @@ SPEC = Connector(
             mode="periodic",
             every=dt.timedelta(minutes=30),
             job="arso_wells",
-            # half of the wells report once a day, at 06 UTC, and the forecast is made at 08:20 (D-121)
+            # before the forecast of 08:20; half of the wells have yesterday's first hours by then (D-121)
             args="--mode wells --between 06:40-08:10",
             title="ARSO groundwater: hourly record of the wells",
             timeout=dt.timedelta(hours=10),

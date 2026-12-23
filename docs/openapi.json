@@ -5836,6 +5836,70 @@
         "title": "ForecastLead",
         "type": "object"
       },
+      "ForecastLeftOut": {
+        "additionalProperties": false,
+        "properties": {
+          "issue_time": {
+            "description": "The newest run, which has no forecast for the series.",
+            "format": "date-time",
+            "title": "Issue Time",
+            "type": "string"
+          },
+          "known": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the record is too short: its whole steps. Null: another reason.",
+            "title": "Known"
+          },
+          "last_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The newest value of the series.",
+            "title": "Last Ts"
+          },
+          "needed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many whole steps a forecast needs.",
+            "title": "Needed"
+          },
+          "step": {
+            "examples": [
+              "1 days 00:00:00"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue_time",
+          "last_ts",
+          "step",
+          "known",
+          "needed"
+        ],
+        "title": "ForecastLeftOut",
+        "type": "object"
+      },
       "ForecastModel": {
         "additionalProperties": false,
         "properties": {
@@ -5888,6 +5952,17 @@
             ],
             "title": "Kind",
             "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastStart"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the forecast starts from; null for older runs."
           },
           "step": {
             "examples": [
@@ -6174,6 +6249,40 @@
           "n_series"
         ],
         "title": "ForecastSkill",
+        "type": "object"
+      },
+      "ForecastStart": {
+        "additionalProperties": false,
+        "properties": {
+          "behind": {
+            "description": "Steps missing between it and the forecast; 0: none.",
+            "title": "Behind",
+            "type": "integer"
+          },
+          "readings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When only the first readings of that step were out: how many. Null: the step was whole.",
+            "title": "Readings"
+          },
+          "ts": {
+            "description": "Start of the newest step that was known when the forecast was issued.",
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ts",
+          "behind"
+        ],
+        "title": "ForecastStart",
         "type": "object"
       },
       "ForecastStep": {
@@ -14316,6 +14425,17 @@
             ],
             "description": "The group of targets that forecasts the series; null: none does.",
             "title": "Group"
+          },
+          "left_out": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastLeftOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the newest run has no forecast for the series; `forecast` may then be of an older run."
           },
           "model": {
             "anyOf": [

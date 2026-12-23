@@ -313,6 +313,37 @@ test('a forecast is drawn only after the last measured value, and goes on from i
   expect(small).toEqual({ last: 2, p10: [null, null, 3, null, 4], p50: [null, null, 3, null, 5], p90: [null, null, 3, null, 6] });
 });
 
+test.each([
+  [{ behind: 0, readings: null }, null, /band|chart above/, /starts from/],
+  [{ behind: 1, readings: null }, null, /starts from the daily mean of 21 Dec 2026/, /first hours/],
+  [{ behind: 0, readings: 6 }, null, /starts from the first hours of 21 Dec 2026 \(measurements: 6\)/, /daily mean/],
+  [null, { known: 5, needed: 25 }, /^No forecast, since there are too few measurements: 5 whole days/, /issued 23/],
+  [null, { known: null, needed: null }, /^No forecast, last measurement: 21 Dec 2026/, /too few/],
+])('a daily forecast says from which day it starts, or why there is none (%j, %j)', async (start, out, there, absent) => {
+  const issue_time = '2026-12-23T08:20:00Z';
+  const step = '1 days 00:00:00';
+  stubApi({
+    ...BASE,
+    'GET /api/v1/series/2': { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } },
+    'GET /api/v1/series/2/data': { body: DATA },
+    'GET /api/v1/series/2/rules': { body: { series_id: 2, items: [] } },
+    'GET /api/v1/series/2/forecast': {
+      body: {
+        series_id: 2, group: 'groundwater', model: 'groundwater_mix', models: ['groundwater_mix'], reference: 'seasonal_naive', evaluation: [],
+        forecast: start && {
+          issue_time, version: '1', kind: 'statistical', step, start: { ts: '2026-12-21T00:00:00Z', ...start },
+          values: [{ ts: '2026-12-24T00:00:00Z', p10: 3, p50: 3.2, p90: 3.5 }],
+        },
+        left_out: out && { issue_time, step, last_ts: '2026-12-21T05:00:00Z', ...out },
+      },
+    },
+  });
+  await renderApp('/series/2');
+  const part = within(await screen.findByRole('region', { name: 'Forecast' }));
+  expect(part.getByText(there)).toBeInTheDocument();
+  expect(part.queryByText(absent)).not.toBeInTheDocument();
+});
+
 test('a series that nothing forecasts says nothing about forecasts', async () => {
   stubApi({
     ...BASE,

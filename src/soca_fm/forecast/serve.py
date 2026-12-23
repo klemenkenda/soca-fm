@@ -198,12 +198,23 @@ SELECT m.name FROM model m WHERE m.name = ANY(%(of_group)s)
 ORDER BY 1
 """
 _RUN = """
-SELECT r.run_id, r.issue_time, m.name, m.version, m.kind
+SELECT r.run_id, r.issue_time, m.name, m.version, m.kind, r.inputs->'groups'->%(group)s->'context'->>1 AS last_step,
+       (r.inputs->'groups'->%(group)s->'stale_steps'->>%(key)s)::int AS stale,
+       (r.inputs->'groups'->%(group)s->'part_of_step'->>%(key)s)::int AS readings
   FROM forecast_run r JOIN model m USING (model_id)
  WHERE r.scenario_run_id IS NULL AND r.status = 'done' AND r.inputs->'groups' ? %(group)s AND m.name = %(model)s
    AND NOT r.inputs ? 'thinned'
    AND EXISTS (SELECT 1 FROM forecast_value v WHERE v.run_id = r.run_id AND v.series_id = %(id)s)
  ORDER BY r.issue_time DESC LIMIT 1
+"""
+# The newest run of the model, whether or not it holds the series
+_LEFT_OUT = """
+SELECT r.issue_time, (r.inputs->'groups'->%(group)s->'left_out_known'->>%(key)s)::int AS known,
+       (SELECT s.last_ts FROM series s WHERE s.series_id = %(id)s) AS last_ts
+  FROM (SELECT r.issue_time, r.inputs FROM forecast_run r JOIN model m USING (model_id)
+         WHERE r.scenario_run_id IS NULL AND r.status = 'done' AND r.inputs->'groups' ? %(group)s AND m.name = %(model)s
+         ORDER BY r.issue_time DESC LIMIT 1) r
+ WHERE r.inputs->'groups'->%(group)s->'left_out' @> to_jsonb(%(id)s::int)
 """
 _VALUES = """
 SELECT valid_ts, q, value FROM forecast_value
@@ -247,6 +258,14 @@ def evaluation(conn: psycopg.Connection[Any], series_id: int, model: str) -> lis
     return [out[k] for k in sorted(out)]  # backtest, then live
 
 
+def _start(last: str | None, stale: int | None, readings: int | None, group: Group) -> dict[str, Any] | None:
+    """The step a forecast starts from: the newest one known when it was issued."""
+    if last is None or stale is None:
+        return None
+    ts = dt.datetime.fromisoformat(last) - (stale + 1) * group.step.to_pytimedelta()
+    return {"ts": ts, "behind": stale, "readings": readings}
+
+
 def of_series(
     conn: psycopg.Connection[Any],
     series_id: int,
@@ -266,6 +285,7 @@ def of_series(
         "models": [],
         "reference": t.reference,
         "forecast": None,
+        "left_out": None,
         "evaluation": [],
     }
     if group is None:
@@ -276,7 +296,13 @@ def of_series(
     body["models"] = [r[0] for r in conn.execute(_MODELS, {"id": series_id, "of_group": list(g.models)})]
     if name in g.trial:
         return body  # nothing is said of a model on trial
-    run = conn.execute(_RUN, {"group": group, "model": name, "id": series_id}).fetchone()
+    ask = {"group": group, "model": name, "id": series_id, "key": str(series_id)}
+    out = conn.execute(_LEFT_OUT, ask).fetchone()
+    if out is not None:
+        short = out[1] is not None and out[1] < g.min_context
+        body["left_out"] = {"issue_time": out[0], "last_ts": out[2], "step": str(g.step),
+                            "known": out[1] if short else None, "needed": g.min_context if short else None}  # fmt: skip
+    run = conn.execute(_RUN, ask).fetchone()
     if run is not None:
         steps: dict[Any, dict[str, Any]] = {}
         for ts, q, value in conn.execute(_VALUES, {"run": run[0], "id": series_id, "q": list(BAND)}):
@@ -286,6 +312,7 @@ def of_series(
             "version": run[3],
             "kind": run[4],
             "step": str(g.step),
+            "start": _start(run[5], run[6], run[7], g),
             "values": list(steps.values()),
         }
     if evaluated:

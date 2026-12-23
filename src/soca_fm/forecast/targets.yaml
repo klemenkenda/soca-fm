@@ -243,13 +243,16 @@ groups:
     max_stale: 1
     season: 1            # the reference is "no change since the last day": a level has no cycle of a day or a week
     every: 1D
-    offset: 500min       # 08:20 UTC: ECMWF's run of 00 UTC and the wells' readings of 06 UTC are in by then
+    offset: 500min       # 08:20 UTC: ECMWF's run of 00 UTC is in by then
     # the mean of an LSTM, a small network and trees fitted for each well (D-121): median R2 of the change
     # on 2024 and 2025 with ECMWF's own forecasts, and the comparison with two published models, are there
     models: [persistence, seasonal_naive, groundwater_mix]
     shown: groundwater_mix
     wells: true
     means: true          # the pages give a reading an hour; a day needs 18 of them
+    # half of the wells have only the first five or six hours of yesterday by then: the forecast starts from
+    # their mean (a fifth less error than from the day before, D-121); it is marked and counts as no whole day
+    first_readings: 5
     select:
       - source: arso_hydro
         quantity: [groundwater_level_rel_surface]
