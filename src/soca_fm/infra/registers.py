@@ -12,22 +12,31 @@ from the places counted again.
    a register has been imported since they were last made. That is kept in ``register_import`` under ``DERIVED``: when
    one of these steps fails, the next run makes them again though there is no new file.
 
+**When it fails** (no answer, a file that is refused), the provider is asked again the next day at the job's own hour,
+not at each try of the scheduler; by hand at once with ``--force``. A register without a newer file for longer than
+``QUIET`` days fails too, so that it shows (``ingest.recent.watched``, D-188).
+
 Each part is a transaction of its own, so that nothing is locked for longer than one of them takes.
 """
 
 from __future__ import annotations
 
+import dataclasses
+import datetime as dt
 import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import psycopg
 
 from soca_fm.ingest import cli as ingest
+from soca_fm.ingest import recent
 from soca_fm.ingest.contract import Options
 from soca_fm.registry import entities
 from soca_fm.store import db
+from soca_fm.store.existing import day_of
 
 from . import exposure, health, landslides, plants, road_access, stations, supply, wildfire
 
@@ -40,6 +49,7 @@ REGISTERS: dict[str, tuple[str, str, Callable[[Conn, Path], dict[str, Any]], str
     "stations": ("osm", "pois", stations.run, stations.REGISTER),
     "plants": ("osm", "power", plants.run, plants.REGISTER),
 }
+QUIET = {"health": 62, "stations": 62, "plants": 186}  # two runs that brought nothing
 AFTER: tuple[tuple[str, Callable[[Conn, Path], dict[str, Any]]], ...] = (
     ("supply", supply.run),
     ("road_access", lambda conn, _dir: road_access.run(conn)),
@@ -85,3 +95,31 @@ def again(name: str, data_dir: Path) -> dict[str, Any]:
             [DERIVED, state, len(AFTER)],
         )
     return done | {"after": [what for what, _step in AFTER]}
+
+
+def _file_day(name: str) -> pd.Timestamp | None:
+    """The date of the file that the database holds."""
+    with db.connect() as conn:
+        row = conn.execute("SELECT file FROM register_import WHERE register = %s", [REGISTERS[name][3]]).fetchone()
+    return pd.Timestamp(day_of(row[0]), tz="UTC") if row else None
+
+
+def job(name: str, data_dir: Path, force: bool = False, today: dt.date | None = None) -> dict[str, Any]:
+    """``again`` for the scheduler. ``force``: also when the last run failed today."""
+    done: dict[str, Any] = {}
+
+    def work() -> list[str]:
+        done.update(again(name, data_dir))
+        return []
+
+    opts = Options(force=force) if today is None else dataclasses.replace(Options(force=force), today=today)
+    recent.watched(
+        REGISTERS[name][0],
+        f"register_{name}",
+        opts,
+        work,
+        latest=lambda: {name: _file_day(name)},
+        quiet={name: QUIET[name]},
+        again=28,
+    )
+    return done

@@ -122,6 +122,7 @@ SYSTEM = [
         title="Hospitals, health centres, pharmacies and care homes: the register read again",
         group="system",
         timeout=120,
+        late=50400,
         at="13 04:30",
     ),
     Service(
@@ -131,6 +132,7 @@ SYSTEM = [
         title="Fire and police stations of OpenStreetMap read again",
         group="system",
         timeout=120,
+        late=50400,
         at="15 04:30",
     ),
     Service(
@@ -140,6 +142,7 @@ SYSTEM = [
         title="Power plants and airfields of OpenStreetMap read again",
         group="system",
         timeout=180,
+        late=136800,
         at="17 04:30",
     ),
     # the area of Lake Cerknica from the level of its gauge (D-143)

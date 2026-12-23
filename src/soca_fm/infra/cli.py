@@ -9,7 +9,7 @@
     python -m soca_fm.infra health [--again]                     RIZDDZ -> hospitals, health centres, pharmacies, care homes
     python -m soca_fm.infra stations [--again]                   OpenStreetMap -> fire and police stations
     python -m soca_fm.infra plants [--again]                     owners' lists, OpenStreetMap -> plants, airfields
-    python -m soca_fm.infra again REGISTER                       fetch and import health, stations or plants anew, then
+    python -m soca_fm.infra again REGISTER [--force]             fetch and import health, stations or plants anew, then
                                                                  count what hangs on the places (jobs, D-194)
     python -m soca_fm.infra floods [--layers L,..] [--again]     DRSV flood hazard map -> hazard_zone
     python -m soca_fm.infra exposed MUNICIPALITY [--scenario Q100]  critical entities in the flood zones
@@ -126,12 +126,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--hours", type=float, default=24)
     p = sub.add_parser("again", help="fetch and import a register, and count again what hangs on its places")
     p.add_argument("register", choices=list(registers.REGISTERS))
+    p.add_argument("--force", action="store_true", help="also when the last run failed today")
     sub.add_parser("check", help="the numbers of the acceptance checks")
     a = ap.parse_args(argv)
     if not logging.getLogger().handlers:
         logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     if a.cmd == "again":  # several transactions, each with a connection of its own
-        print(json.dumps(registers.again(a.register, get_settings().data_dir), ensure_ascii=False, default=str))
+        print(json.dumps(registers.job(a.register, get_settings().data_dir, a.force), ensure_ascii=False, default=str))
         return 0
     with db.connect() as conn:
         if a.cmd == "units":
