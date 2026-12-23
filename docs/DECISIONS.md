@@ -2687,7 +2687,7 @@ By lead time, all stations:
 
 With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net in use 37. That is one year with two wet spells, and the best of many combinations looks better than it is. ICON-EU's rain is collected from now on (D-178); ICON-D2 is not.
 
-**Decision.** Not shown yet. `river_mix_stations` runs beside `river_mix`: the same Chronos-2 forecast, moved towards the new net (`river_net_stations.npz`, fitted to the end of 2024) with the inputs of `station_rain.py`. The rain behind the issue time is that of the 99 stations with a live running total; what they do not have, as 18 to 21 December 2026, stays ECMWF's.
+**Decision.** Not shown yet. `river_mix_stations` runs beside `river_mix`: the same Chronos-2 forecast, moved towards the new net (`river_net_stations.npz`, fitted to the end of 2024) with the inputs of `station_rain.py`. The rain behind the issue time is that of the 99 stations with a live running total; what they do not have, as 18 to 21 December 2026, stays ECMWF's. Every run reads the last two years from the store anew, so half hours of the archive that come later are used from the next run on, without a change here. The daily job `arso_meteo_main` does not bring them: it asks for daily values of 13 stations. The archive's files of 2026 are asked for again once the year is settled, from February 2027.
 
 - **On trial means that nobody is told**: such a model is named under `trial` and not among the `models` of a group, from which every page and list is made; asked for by its name the API answers as for a model there is not.
 - **It cannot be in the way**: a job of its own that waits for the stored scheduled run.
