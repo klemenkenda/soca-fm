@@ -11,6 +11,7 @@ import { groupOfImportant, isImportant } from '../../important';
 import { Attribution } from '../Attribution';
 import { RoadIcon } from '../roadWeather/RoadIcon';
 import { useEventNames } from '../overview/eventNames';
+import { AccessNote, useNothing } from './Access';
 import css from './events.module.css';
 
 const PHASES: Phase[] = ['now', 'coming', 'over'];
@@ -37,6 +38,7 @@ export function EventPhases({ rows, filter = {}, brief = false }: { rows: Record
       {PHASES.map((phase) => (
         <Part key={phase} phase={phase} rows={rows[phase]} query={queries[phase]} brief={brief} />
       ))}
+      <AccessNote />
       <Attribution credits={PHASES.flatMap((phase) => queries[phase].data?.pages.flatMap((p) => p.attribution) ?? [])} />
     </>
   );
@@ -48,6 +50,7 @@ const planned = (line: Fold) => (/^(power_cut_planned|grid_outage)/.test(line.ev
 function Part({ phase, rows, query, brief }: { phase: Phase; rows: number; query: ReturnType<typeof useEventPhase>; brief: boolean }) {
   const reader = useReader();
   const { t } = reader;
+  const nothing = useNothing();
   const [shown, setShown] = useState(rows);
   const pages = query.data?.pages ?? [];
   const events = pages.flatMap((p) => p.items);
@@ -64,7 +67,7 @@ function Part({ phase, rows, query, brief }: { phase: Phase; rows: number; query
       ) : query.isError ? (
         <p className={css.quiet}>{t('state.failed')}</p>
       ) : lines.length === 0 ? (
-        <p className={css.quiet}>{t(`eventLine.none.${phase}`)}</p>
+        <p className={css.quiet}>{nothing(phase, t(`eventLine.none.${phase}`))}</p>
       ) : (
         <ul className={css.list}>
           {lines.slice(0, shown).map((line) => (

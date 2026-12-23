@@ -19,6 +19,7 @@ import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { Expected } from '../components/alerts/Expected';
 import { Attribution, CreditsBelow } from '../components/Attribution';
 import { Activity } from '../components/overview/Activity';
+import { useNothing } from '../components/events/Access';
 import { EventPhases } from '../components/events/EventPhases';
 import { useEventNames } from '../components/overview/eventNames';
 import { heatClass } from '../components/overview/geo';
@@ -87,6 +88,7 @@ export function Overview() {
   const [activityBox, activityWidth] = useWidth();
 
   const { nameOf } = useEventNames(lang);
+  const nothing = useNothing();
   const quantityName = (code: string) =>
     code === 'events' ? t('overview.eventsLayer') : (quantities.data?.get(code)?.name ?? code.replace(/_/g, ' '));
 
@@ -238,7 +240,7 @@ export function Overview() {
               <h2 id="day-title">{t('overview.lastDay')}</h2>
             </div>
             {dayGroups.length === 0 ? (
-              <p className={css.quiet}>{t(day.isPending ? 'state.loading' : day.isError ? 'state.failed' : 'overview.noEvents')}</p>
+              <p className={css.quiet}>{day.isPending ? t('state.loading') : day.isError ? t('state.failed') : nothing('important', t('overview.noEvents'))}</p>
             ) : (
               <ul className={css.kinds}>
                 {dayGroups.slice(0, BARS).map(([g, n]) => (

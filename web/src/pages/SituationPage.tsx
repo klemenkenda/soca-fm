@@ -36,6 +36,7 @@ import { Answer, Failed, Loading } from '../components/states';
 import { CutIcon } from '../components/cuts/CutIcon';
 import { useCutPoints } from '../components/cuts/useCutPoints';
 import { useCuts } from '../components/cuts/useCuts';
+import { useNothing } from '../components/events/Access';
 import { useReader } from '../components/events/EventPhases';
 import { tell, type Reader } from '../eventLine';
 import { formatInstant, formatNumber, formatUnit, plainCode } from '../format';
@@ -60,6 +61,7 @@ export function SituationPage() {
   const [theme] = useTheme();
   const [params, setParams] = useSearchParams();
   const [shown, setShown] = useState<Shown>('all');
+  const nothing = useNothing();
 
   const alertId = Number(params.get('alert')) || null;
   const eventIds = useMemo(() => idsIn(params.get('event')), [params]);
@@ -191,7 +193,7 @@ export function SituationPage() {
                 </List>
               )}
               {(shown === 'all' || shown === 'events') && (
-                <List title={t('live.shown.events')} empty={t(me.data?.anonymous ? 'incidents.loggedOut' : 'live.noEvents')} n={live.events.length}>
+                <List title={t('live.shown.events')} empty={me.data?.anonymous ? t('incidents.loggedOut') : nothing('incidents', t('live.noEvents'))} n={live.events.length}>
                   {[...live.events].sort((a, b) => Number(a.over) - Number(b.over)).map((e) => (
                     <Row
                       key={e.event.event_id}

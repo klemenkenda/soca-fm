@@ -2559,6 +2559,19 @@
     "none": "not stated",
     "terms": "terms"
   },
+  "notSeen": {
+    "public": "Among the public data",
+    "yours": "Among the data you may see,",
+    "login": "Log in to see them",
+    "who": "Interventions, road events and power cuts are shown to those logged in who have access.",
+    "none": {
+      "now": "{{among}} nothing is going on now.",
+      "coming": "{{among}} nothing is announced.",
+      "over": "{{among}} nothing has ended in this time.",
+      "important": "{{among}} there are no important events.",
+      "incidents": "{{among}} there are no incidents in the last 24 hours."
+    }
+  },
   "incidents": {
     "title": "Incidents of the last 24 hours",
     "none": "No incidents in the last 24 hours.",

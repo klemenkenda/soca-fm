@@ -2667,6 +2667,19 @@
     "none": "ni navedena",
     "terms": "pogoji"
   },
+  "notSeen": {
+    "public": "Med javnimi podatki",
+    "yours": "Med podatki, ki jih vidite,",
+    "login": "Prijavite se",
+    "who": "Intervencije, dogodke na cestah in izklope elektrike vidijo prijavljeni z dostopom.",
+    "none": {
+      "now": "{{among}} zdaj ne traja nič.",
+      "coming": "{{among}} ni nič napovedano.",
+      "over": "{{among}} v tem času ni nič minilo.",
+      "important": "{{among}} ni pomembnih dogodkov.",
+      "incidents": "{{among}} v zadnjih 24 urah ni dogodkov."
+    }
+  },
   "incidents": {
     "title": "Dogodki zadnjih 24 ur",
     "none": "V zadnjih 24 urah ni bilo dogodkov.",

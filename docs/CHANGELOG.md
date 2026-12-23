@@ -10,6 +10,7 @@ Times are local (CET) unless marked UTC.
 - The same sign stands before the event in the lists.
 - The situation board, the alerts page and the number in the menu take all events of the last day, up to 6,000, and not only the newest 1,000; the alerts page says so when there were more.
 - Only for those who may see the operator's data; the others' browsers do not ask for them.
+- An empty list no longer tells a reader without access that nothing goes on: Slovenia now, the lists of events, the alerts page and the situation in detail say that this is so among the data they may see, and who sees interventions, road events and power cuts. The words are the same whatever is hidden.
 
 ## 2026-12-23: Slovenia now counts the events of the day again (code)
 
