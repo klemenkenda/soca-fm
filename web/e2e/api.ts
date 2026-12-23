@@ -330,7 +330,6 @@ export function news(unread = 2) {
 export function answers(me: object = ANONYMOUS): Record<string, Answer> {
   return {
     'GET /api/v1/auth/me': { body: me },
-    'GET /api/v1/news': { body: { unread: 0, items: [] } },
     'GET /api/v1/auth/providers': { body: { providers: ['github'] } },
     'GET /api/v1/demo/days': { body: { items: [] } },
     'GET /api/v1/quantities': {

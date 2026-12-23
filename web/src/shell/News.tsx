@@ -4,27 +4,19 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { api, unwrap, type Schemas } from '../api/client';
-import { useMe } from '../api/queries';
+import { api, unwrap } from '../api/client';
+import { useMe, type Me } from '../api/queries';
 import { sayWhen } from '../format';
 import css from './News.module.css';
 
-type News = Schemas['News'];
 const QUARTER = 900_000;
 const FIRST = 3;
 
-/** Asked with the page and then every 15 minutes while the page is in sight; not at all for a visitor. */
-export function useNews(): News | undefined {
-  const { i18n } = useTranslation();
-  const me = useMe().data;
-  return useQuery({
-    queryKey: ['news', i18n.language],
-    queryFn: () => unwrap(api.GET('/api/v1/news')),
-    enabled: me?.via === 'session' && !me.anonymous,
-    staleTime: QUARTER,
-    refetchInterval: QUARTER,
-    refetchOnWindowFocus: false,
-  }).data;
+/** How many are unread. The number comes with the answer about the person, which every page has asked for already, and
+ * is asked again every 15 minutes while the page is in sight. Used once, in the frame. */
+export function useUnread(): number {
+  const me = useMe({ refetchInterval: QUARTER }).data;
+  return me?.news_unread ?? 0;
 }
 
 export function NewsCount({ n }: { n: number }) {
@@ -35,31 +27,32 @@ export function NewsCount({ n }: { n: number }) {
   ) : null;
 }
 
-/** The list. Being shown is being read: the number goes at once, the dots stay until the list is closed. */
-export function NewsList({ news, all = false, onLeave }: { news: News; all?: boolean; onLeave: () => void }) {
+/** The list, asked for when it is opened. Being shown is being read: the number goes at once, the dots stay until the
+ * list is closed. */
+export function NewsList({ all = false, onLeave }: { all?: boolean; onLeave: () => void }) {
   const { t, i18n } = useTranslation();
   const client = useQueryClient();
   const [open, setOpen] = useState(all);
   const [now] = useState(() => Date.now());
+  const news = useQuery({
+    queryKey: ['news', i18n.language],
+    queryFn: () => unwrap(api.GET('/api/v1/news')),
+    staleTime: Infinity, // it stays as it is while it is read
+    gcTime: 0, // and is asked for anew the next time
+  });
   const { mutate } = useMutation({
     mutationFn: (news_id: number) => unwrap(api.POST('/api/v1/news/seen', { body: { news_id } })),
-    onSuccess: () => client.setQueriesData<News>({ queryKey: ['news'] }, (was) => was && { ...was, unread: 0 }),
+    onSuccess: () => client.setQueryData<Me>(['me'], (was) => was && { ...was, news_unread: 0 }),
   });
-  const newest = Math.max(0, ...news.items.map((n) => n.news_id));
-  const unread = news.unread > 0;
+  const items = news.data?.items ?? [];
+  const newest = news.data?.unread ? Math.max(...items.map((n) => n.news_id)) : 0;
   useEffect(() => {
-    if (unread && newest > 0) mutate(newest);
-  }, [unread, newest, mutate]);
-  useEffect(
-    () => () => {
-      client.setQueriesData<News>(
-        { queryKey: ['news'] },
-        (was) => was && (was.unread > 0 ? was : { ...was, items: was.items.map((n) => ({ ...n, unread: false })) }),
-      );
-    },
-    [client],
-  );
-  const shown = open ? news.items : news.items.slice(0, FIRST);
+    if (newest > 0) mutate(newest);
+  }, [newest, mutate]);
+  if (news.isPending) return <p className={css.note}>{t('state.loading')}</p>;
+  if (news.isError) return <p className={css.note}>{t('news.failed')}</p>;
+  if (items.length === 0) return <p className={css.note}>{t('news.none')}</p>;
+  const shown = open ? items : items.slice(0, FIRST);
   return (
     <>
       <ul className={css.list}>
@@ -74,7 +67,7 @@ export function NewsList({ news, all = false, onLeave }: { news: News; all?: boo
           </li>
         ))}
       </ul>
-      {!open && news.items.length > FIRST && (
+      {!open && items.length > FIRST && (
         <button type="button" className={css.older} onClick={() => setOpen(true)}>
           {t('news.older')}
         </button>
@@ -84,9 +77,8 @@ export function NewsList({ news, all = false, onLeave }: { news: News; all?: boo
 }
 
 /** On a phone the person's icon is in the folded menu, so the news have it in the bar too. */
-export function BarNews({ who }: { who: string }) {
+export function BarNews({ who, unread }: { who: string; unread: number }) {
   const { t } = useTranslation();
-  const news = useNews();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -107,7 +99,6 @@ export function BarNews({ who }: { who: string }) {
       document.removeEventListener('keydown', escape);
     };
   }, [open]);
-  if (!news || news.items.length === 0) return null;
   const close = () => {
     setOpen(false);
     button.current?.focus();
@@ -120,11 +111,11 @@ export function BarNews({ who }: { who: string }) {
         className={css.bell}
         aria-expanded={open}
         aria-controls="bar-news"
-        aria-label={news.unread > 0 ? t('news.titleNew', { count: news.unread }) : t('news.title')}
+        aria-label={unread > 0 ? t('news.titleNew', { count: unread }) : t('news.title')}
         onClick={() => setOpen((was) => !was)}
       >
         <span aria-hidden="true">{who}</span>
-        <NewsCount n={news.unread} />
+        <NewsCount n={unread} />
       </button>
       {open && (
         <section id="bar-news" className={css.sheet} aria-labelledby="bar-news-title">
@@ -134,7 +125,7 @@ export function BarNews({ who }: { who: string }) {
               ✕
             </button>
           </header>
-          <NewsList news={news} all onLeave={() => setOpen(false)} />
+          <NewsList all onLeave={() => setOpen(false)} />
         </section>
       )}
     </div>

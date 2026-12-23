@@ -14,7 +14,7 @@ import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES, switchLanguage } from '../i18n';
 import type { Page } from '../pages';
 import { Icon } from './icons';
-import { BarNews, NewsCount, NewsList, useNews } from './News';
+import { BarNews, NewsCount, NewsList, useUnread } from './News';
 import css from './Shell.module.css';
 import { isWall, Wall } from './Wall';
 
@@ -49,13 +49,12 @@ function initials(login: string): string {
 }
 
 /** The person's menu: the account, for an admin people and groups, language, theme and leaving. Closes on Escape and outside. */
-function Account() {
+function Account({ news }: { news: number }) {
   const { t, i18n } = useTranslation();
   const me = useMe();
   const logout = useLogout();
-  const news = useNews();
   const narrow = useNarrow(); // there the bar has the news
-  const unread = narrow ? 0 : (news?.unread ?? 0);
+  const unread = narrow ? 0 : news;
   const [theme, setTheme] = useTheme();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -80,13 +79,13 @@ function Account() {
   return (
     <div className={css.account} ref={box}>
       {open && (
-        <div className={css.pop} id="account-menu" data-news={(!narrow && !!news?.items.length) || undefined}>
-          {!narrow && news && news.items.length > 0 && (
+        <div className={css.pop} id="account-menu" data-news={(!narrow && person?.via === 'session') || undefined}>
+          {!narrow && person?.via === 'session' && (
             <section aria-labelledby="menu-news">
               <h2 id="menu-news" className={css.popTitle}>
                 {t('news.title')}
               </h2>
-              <NewsList news={news} onLeave={() => setOpen(false)} />
+              <NewsList onLeave={() => setOpen(false)} />
             </section>
           )}
           {person && (
@@ -201,6 +200,7 @@ export function Shell({ pages }: { pages: Page[] }) {
   useEffect(() => localStorage.setItem(NAV_KEY, small ? 'mini' : 'full'), [small]);
   // on a narrow screen the menu opens over the page, with its words
   const narrow = useNarrow();
+  const unread = useUnread();
   const mini = narrow ? false : small;
   const location = useLocation();
   const here = location.pathname + location.search;
@@ -259,7 +259,7 @@ export function Shell({ pages }: { pages: Page[] }) {
           <Icon name="collapse" size={18} />
           <span className={css.label}>{t(mini ? 'nav.expand' : 'nav.minimize')}</span>
         </button>
-        <Account />
+        <Account news={unread} />
       </aside>
 
       <div className={css.main}>
@@ -278,7 +278,7 @@ export function Shell({ pages }: { pages: Page[] }) {
             <Mark />
             <span className={css.name}>{t('app.name')}</span>
           </Link>
-          {narrow && person && <BarNews who={initials(person.login ?? '?')} />}
+          {narrow && person && <BarNews who={initials(person.login ?? '?')} unread={unread} />}
         </header>
         {person?.pending_role && (
           <p className={css.notice} role="status">

@@ -31,6 +31,8 @@
     "titleNew_two": "Novosti, {{count}} novi",
     "titleNew_few": "Novosti, {{count}} nove",
     "titleNew_other": "Novosti, {{count}} novih",
+    "none": "Novosti še ni.",
+    "failed": "Novosti zdaj ni mogoče naložiti.",
     "isNew": "novo",
     "older": "Starejše novosti",
     "close": "Zapri novosti"

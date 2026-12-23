@@ -1361,7 +1361,7 @@ test('logging in with a password, and people and groups from the menu of the per
 });
 
 test('news at the icon of the person: opening them is reading them, with the menu folded and on a phone too', async ({ page }) => {
-  const table = board(answers(ANALYST));
+  const table = board(answers({ ...ANALYST, news_unread: 2 }));
   table['GET /api/v1/news'] = { body: news() };
   table['POST /api/v1/news/seen'] = { body: { status: 'ok' } };
   const api = await serveApi(page, table);
@@ -1370,6 +1370,7 @@ test('news at the icon of the person: opening them is reading them, with the men
   await page.goto('/licences');
   const me = page.getByRole('button', { name: /Menu of/ });
   await expect(me).toHaveAccessibleName(/2 new/);
+  expect(api.made.filter((r) => r.url().includes('/news'))).toEqual([]); // the number came with the person
   await page.getByRole('button', { name: 'Minimize the menu' }).click();
   await expect(me.getByText('2', { exact: true })).toBeVisible(); // the number stays with the menu folded
   await me.click();
@@ -1381,6 +1382,7 @@ test('news at the icon of the person: opening them is reading them, with the men
   await box.getByRole('button', { name: 'Older news' }).click();
   await expect(box.getByRole('listitem')).toHaveCount(5);
   await page.keyboard.press('Escape');
+  table['GET /api/v1/news'] = { body: news(0) };
   await me.click();
   await expect(box.getByRole('listitem')).toHaveCount(3);
   await expect(box.locator('li[data-new]')).toHaveCount(0);
@@ -1388,6 +1390,7 @@ test('news at the icon of the person: opening them is reading them, with the men
   await expect(page).toHaveURL(/\/dashboards$/);
   await expect(box).toHaveCount(0);
 
+  table['GET /api/v1/news'] = { body: news() };
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/licences');
   const bell = page.getByRole('button', { name: 'News, 2 new' });
@@ -1401,9 +1404,7 @@ test('news at the icon of the person: opening them is reading them, with the men
 });
 
 test('a visitor is not asked about news', async ({ page }) => {
-  const table = board(answers());
-  delete table['GET /api/v1/news'];
-  const api = await serveApi(page, table);
+  const api = await serveApi(page, board(answers()));
   await page.goto('/licences');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(api.made.filter((r) => r.url().includes('/news'))).toEqual([]);
