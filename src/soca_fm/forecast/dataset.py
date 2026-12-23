@@ -99,11 +99,13 @@ def to_grid(
     *,
     known_at: pd.Timestamp | None = None,
     lags: Lags | None = None,
+    least: int | None = None,
 ) -> Array:
     """Rows (series_id, ts, value) on the grid: [series, len(ends)], NaN where nothing is known.
 
     ``known_at``: leave out every value whose time ends after it, or, with ``lags``, was not yet
-    published by then. Values outside the valid range of the quantity count as missing.
+    published by then. Values outside the valid range of the quantity count as missing. ``least``: a step
+    needs only so many readings (``_part``).
     """
     out = np.full((len(series), len(ends)), np.nan)
     if not len(rows) or not len(series):
@@ -142,7 +144,8 @@ def to_grid(
         cell = grouped.agg(rule)
         if info.period and info.statistic in MIN_COVERAGE:
             expected = step / pd.Timedelta(info.period)
-            cell = cell[grouped.count() >= MIN_COVERAGE[info.statistic] * expected - 1e-9]
+            enough = least if least is not None else MIN_COVERAGE[info.statistic] * expected
+            cell = cell[grouped.count() >= enough - 1e-9]
         out[int(i), column.loc[cell.index].to_numpy()] = cell.to_numpy()
     return out
 
@@ -155,19 +158,42 @@ def stitched(
     *,
     known_at: pd.Timestamp | None = None,
     lags: Lags | None = None,
+    least: int | None = None,
 ) -> tuple[Array, Array]:
     """The targets on the grid, gaps filled from their history series; and which cells were filled."""
-    y = to_grid(rows, series, step, ends, known_at=known_at, lags=lags)
+    y = to_grid(rows, series, step, ends, known_at=known_at, lags=lags, least=least)
     filled = np.zeros(y.shape, dtype=bool)
     depth = max((len(s.history) for s in series), default=0)
     for level in range(depth):
         have = [(i, s.history[level]) for i, s in enumerate(series) if len(s.history) > level]
-        older = to_grid(rows, [h for _, h in have], step, ends, known_at=known_at, lags=lags)
+        older = to_grid(rows, [h for _, h in have], step, ends, known_at=known_at, lags=lags, least=least)
         for j, (i, _) in enumerate(have):
             take = np.isnan(y[i]) & np.isfinite(older[j])
             y[i, take] = older[j, take]
             filled[i] |= take
     return y, filled
+
+
+def _part(
+    rows: pd.DataFrame,
+    series: Sequence[SeriesInfo],
+    step: pd.Timedelta,
+    last: pd.Timestamp,
+    least: int,
+    y: Array,
+    known_at: pd.Timestamp,
+    lags: Lags | None,
+) -> dict[str, int]:
+    """Fill the newest step of ``y`` from its first readings where the rest is not published yet, and say from how
+    many: {series: readings}. Only the start of a forecast: such a step is no measured mean, so it does not
+    count towards ``min_context``, and neither ``score.py`` nor a fit ever sees it."""
+    few, _ = stitched(rows, series, step, pd.DatetimeIndex([last]), known_at=known_at, lags=lags, least=least)
+    take = np.isnan(y[:, -1]) & np.isfinite(few[:, 0])
+    y[take, -1] = few[take, 0]
+    n = rows[(rows["ts"] > last - step) & (rows["ts"] <= last) & rows["value"].notna()].groupby("series_id").size()
+    return {
+        str(s.series_id): max(int(n.get(i, 0)) for i in all_ids([s])) for s, t in zip(series, take, strict=True) if t
+    }
 
 
 def all_ids(series: Sequence[SeriesInfo]) -> list[int]:
@@ -203,6 +229,7 @@ def build_context(
     future = pd.date_range(start=last + step, periods=group.horizon, freq=step)
     rows = reader(all_ids(series), index[0] - read_margin(series, step), issue)
     y, filled = stitched(rows, series, step, index, known_at=issue, lags=lags)
+    part = _part(rows, series, step, index[-1], group.first_readings, y, issue, lags) if group.first_readings else {}
     known = np.isfinite(y)
     newest = np.where(known.any(axis=1), group.context - 1 - np.argmax(known[:, ::-1], axis=1), -1)
     inputs = {
@@ -215,6 +242,8 @@ def build_context(
         "stale_steps": {str(s.series_id): int(group.context - 1 - newest[i]) for i, s in enumerate(series)},
         "covariate_runs": [],
     }
+    if part:
+        inputs["part_of_step"] = part
     past: dict[str, Array] = {}
     coming: dict[str, Array] = {}
     if weather is not None:
@@ -240,9 +269,9 @@ def usable(ctx: Context, group: Group) -> np.ndarray[Any, np.dtype[np.bool_]]:
     known = np.isfinite(ctx.y)
     newest = np.where(known.any(axis=1), ctx.y.shape[1] - 1 - np.argmax(known[:, ::-1], axis=1), -1)
     stale = ctx.y.shape[1] - 1 - newest
-    ok: np.ndarray[Any, np.dtype[np.bool_]] = (
-        (known.sum(axis=1) >= group.min_context) & (newest >= 0) & (stale <= group.max_stale)
-    )
+    part = ctx.inputs.get("part_of_step", {})
+    whole = known.sum(axis=1) - np.array([str(s.series_id) in part for s in ctx.series], dtype=int)
+    ok: np.ndarray[Any, np.dtype[np.bool_]] = (whole >= group.min_context) & (newest >= 0) & (stale <= group.max_stale)
     return ok
 
 

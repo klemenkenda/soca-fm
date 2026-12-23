@@ -80,7 +80,7 @@ function Shapes({ years }: { years: Year[] }) {
           <input type="range" min={0} max={end} step={1} value={Math.round(player.time)} aria-valuetext={String(chosen.year)} onChange={(e) => player.choose(Number(e.target.value))} />
         </label>
       </div>
-      <p className={css.credit}>{t('sunPrice.shapeNote')}{!chosen.over && ` ${t('sunPrice.running')}`}</p>
+      <p className={css.credit}>{t('sunPrice.shapeNote')}{!chosen.over && ` ${t('sunPrice.running', { year: chosen.year })}`}</p>
       <Table head={[t('sunPrice.hour'), ...years.map((s) => String(s.year))]} rows={Array.from({ length: 24 }, (_, h) => [hourName(h), ...years.map((s) => num(s.price[h]!))])} />
     </>
   ); // prettier-ignore
@@ -99,7 +99,7 @@ export function Evenings() {
             <p className={css.credit}>{t('sunPrice.riseNote')} {t('sunPrice.riseSun')}</p>
             <Table
               head={[t('sunPrice.year'), t('sunPrice.middle'), t('sunPrice.lowest'), t('sunPrice.highest'), t('sunPrice.days')]}
-              rows={d.years.map((y) => [`${y.year}${y.over ? '' : ` (${t('sunPrice.running')})`}`, num(y.evening.middle), num(y.evening.low), num(y.evening.high), y.evening.days])}
+              rows={d.years.map((y) => [`${y.year}${y.over ? '' : ` (${t('sunPrice.unfinished')})`}`, num(y.evening.middle), num(y.evening.low), num(y.evening.high), y.evening.days])}
             />
             <Attribution credits={d.attribution} />
           </>

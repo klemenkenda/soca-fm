@@ -12,6 +12,14 @@ Times are local (CET) unless marked UTC.
 - The valley is painted by our own script, without a photograph. A new kind of widget, `sun_price`, and three endpoints under `/api/v1/sun-price`. The first load of the site does not grow. The cards of this dashboard and of the property prices have their pictures.
 - To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
 
+## 2026-12-23: The groundwater forecast starts from the first hours of yesterday, and says from which day, D-180 (code)
+
+- Half of the wells have only the first five or six hours of yesterday when the forecast is made. It now starts from their mean, not from the day before: a fifth less error on 101 wells in December. The run marks it (`part_of_step`).
+- The page of a series says from which day its forecast starts when that day is old or not whole. For a series that the newest run left out it says so, with the last measurement, or that too few days are known.
+- API: `forecast.start` and `left_out` in `/series/{id}/forecast`.
+- D-121 corrected: the wells that report once a day are not in at 06:40 UTC. No new requests to ARSO, no migration.
+- To deploy: pull; `jobs restart forecast`; `jobs restart api`; web build. The first forecast made this way is that of the next 08:20 UTC.
+
 ## 2026-12-23: Electricity prices of Austria, Hungary and northern Italy, and Energy-Charts once a day, D-179 (code)
 
 - `energy_charts` also brings the day-ahead price of AT, HU and IT-North, from 1 September 2025: `ec:at:price_day_ahead`, `ec:hu:price_day_ahead`, `ec:it_north:price_day_ahead`. Not of HR: Energy-Charts gives it for private and internal use only.
@@ -113,7 +121,6 @@ Times are local (CET) unless marked UTC.
 - The last 24 hours are asked for again at every run, and a later answer wins. ENTSO-E also sends single quarters of a border flow as a false 0, and had not corrected them hours later: a short 0 in both directions between large flows is therefore marked `suspect`. The first run starts 24 hours before the last stored value, so it puts that quarter right however long the job was paused; if the daily run has that day by then, its value counts.
 - A run takes about four minutes (244 s measured), not one: ENTSO-E answers most requests in 11 to 23 s, the outages of the lines in 58 s. The job counts as stuck after 45 minutes.
 - To deploy: see "All three in one deployment" above.
-
 
 ## 2026-12-23: The electricity page opens on today, and shows no unfinished or mistaken values (code)
 

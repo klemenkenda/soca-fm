@@ -54,7 +54,7 @@
   "year": "Leto",
   "hour": "Ura",
   "shapeNote": "Tanke črte so druga leta od 2018. V odstotkih lahko leta primerjamo, čeprav je bila elektrika v nekaterih precej dražja.",
-  "running": "še ni končano",
+  "running": "Poletje {{year}} še ni končano.",
   "rise": "Na običajen poletni večer so morali drugi viri v treh urah navzgor za {{a}} MW leta {{first}}, leta {{last}} pa za {{b}} MW.",
   "riseTitle": "Največji dvig v treh večernih urah, od aprila do septembra, MW",
   "riseAt": "{{year}}: v sredini {{v}} MW, v 8 od 10 dni od {{low}} do {{high}} MW",
@@ -87,5 +87,6 @@
   "period": "Obdobje: {{first}} – {{last}}. Študija: {{studied}}.",
   "fit": "Vsako uro primerjamo z običajno za njen mesec in čas dneva. Izračun upošteva enako porabo, vodo v rekah in moč Krškega; plina in premoga ne. Pokaže, kaj gre skupaj, ne kaj kaj povzroči.",
   "range": "Tanka črta je razpon, v katerem je rezultat s 95-odstotno zanesljivostjo. Dobimo ga s 1000 ponovitvami z naključno izbranimi tedni.",
-  "unit": "EUR/MWh"
+  "unit": "EUR/MWh",
+  "unfinished": "še ni končano"
 }

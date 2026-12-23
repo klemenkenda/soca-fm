@@ -54,7 +54,7 @@
   "year": "Year",
   "hour": "Hour",
   "shapeNote": "The thin lines are the other years since 2018. In percent the years can be compared, although electricity was much dearer in some of them.",
-  "running": "not over yet",
+  "running": "The summer of {{year}} is not over yet.",
   "rise": "On a usual summer evening of {{first}} the other sources had to rise by {{a}} MW in three hours, in {{last}} by {{b}} MW.",
   "riseTitle": "Largest rise in three hours of an evening, April to September, MW",
   "riseAt": "{{year}}: {{v}} MW in the middle, on 8 of 10 days from {{low}} to {{high}} MW",
@@ -87,5 +87,6 @@
   "period": "Hours from {{first}} to {{last}}; studied on {{studied}}.",
   "fit": "Each hour is compared with what is usual for its month and time of day. One calculation holds use, river water and the output of Krško equal; gas and coal are not held. It shows what goes together, not what brings about what.",
   "range": "The thin line is the range in which the result lies with a certainty of 95 %. It comes from 1,000 repetitions with weeks drawn anew.",
-  "unit": "EUR/MWh"
+  "unit": "EUR/MWh",
+  "unfinished": "not over yet"
 }

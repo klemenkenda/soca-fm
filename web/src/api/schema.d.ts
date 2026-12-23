@@ -4820,6 +4820,35 @@ export interface components {
              */
             skill: number | null;
         };
+        /** ForecastLeftOut */
+        ForecastLeftOut: {
+            /**
+             * Issue Time
+             * Format: date-time
+             * @description The newest run, which has no forecast for the series.
+             */
+            issue_time: string;
+            /**
+             * Known
+             * @description When the record is too short: its whole steps. Null: another reason.
+             */
+            known: number | null;
+            /**
+             * Last Ts
+             * @description The newest value of the series.
+             */
+            last_ts: string | null;
+            /**
+             * Needed
+             * @description How many whole steps a forecast needs.
+             */
+            needed: number | null;
+            /**
+             * Step
+             * @example 1 days 00:00:00
+             */
+            step: string;
+        };
         /** ForecastModel */
         ForecastModel: {
             /** Groups */
@@ -4846,6 +4875,8 @@ export interface components {
              * @example baseline
              */
             kind: string;
+            /** @description What the forecast starts from; null for older runs. */
+            start?: components["schemas"]["ForecastStart"] | null;
             /**
              * Step
              * @example 0 days 01:00:00
@@ -4930,6 +4961,25 @@ export interface components {
              * @description 0.4: the error was 40 % smaller than the reference model's.
              */
             skill: number;
+        };
+        /** ForecastStart */
+        ForecastStart: {
+            /**
+             * Behind
+             * @description Steps missing between it and the forecast; 0: none.
+             */
+            behind: number;
+            /**
+             * Readings
+             * @description When only the first readings of that step were out: how many. Null: the step was whole.
+             */
+            readings?: number | null;
+            /**
+             * Ts
+             * Format: date-time
+             * @description Start of the newest step that was known when the forecast was issued.
+             */
+            ts: string;
         };
         /** ForecastStep */
         ForecastStep: {
@@ -8230,6 +8280,8 @@ export interface components {
              * @description The group of targets that forecasts the series; null: none does.
              */
             group: string | null;
+            /** @description Set when the newest run has no forecast for the series; `forecast` may then be of an older run. */
+            left_out?: components["schemas"]["ForecastLeftOut"] | null;
             /**
              * Model
              * @description The model shown.
