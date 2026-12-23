@@ -73,13 +73,13 @@ function Drawing({ thing, ms }: { thing: Thing; ms: number }) {
           <circle cx="100" cy="148" r="12" className={css.head} />
         </g>
       ) : (
-        <g transform={`rotate(${thing === 'person' ? Math.min(60, tilt) : 0} 78 158)`}>
+        <g transform={thing === 'person' ? `rotate(${Math.min(60, tilt)} 78 158)` : 'translate(40 0)'}>
           <circle cx="78" cy="58" r="12" className={css.head} />
-          <path d={`M78 78V118M78 118L66 156M78 118L90 156${thing === 'person' ? 'M78 86L64 108M78 86L94 106' : 'M78 86L100 82L104 74'}`} className={css.ink} />
+          <path d={`M78 78V118M78 118L66 156M78 118L90 156${thing === 'person' ? 'M78 86L64 108M78 86L94 106' : 'M78 86L64 84L54 76'}`} className={css.ink} />
           {thing === 'umbrella' && (
-            <g transform="rotate(62 104 74)">
-              <path d="M104 78V34" className={css.ground} />
-              <path d="M60 38A44 40 0 0 1 148 38Z" className={css.cloth} />
+            <g>
+              <path d="M54 76H2" className={css.ground} />
+              <path d="M10 32A42 44 0 0 0 10 120Z" className={css.cloth} />
             </g>
           )}
         </g>

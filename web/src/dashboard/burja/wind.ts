@@ -22,7 +22,8 @@ export function swell(seconds: number): number {
 
 /** kg/m³, air at 10 °C at the height of Podnanos. */
 export const AIR = 1.23;
-/** What the wind pushes: the area that faces it, m², and the drag coefficient of its shape. Rounded, usual values. */
+/** What the wind pushes: the area that faces it, m², and the drag coefficient of its shape. Assumed and
+ *  rounded; the umbrella with its open side to the wind, as a hollow half-sphere. */
 export const THINGS = {
   person: { area: 0.7, drag: 1.1 },
   umbrella: { area: 0.8, drag: 1.3 },
