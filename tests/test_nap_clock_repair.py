@@ -243,3 +243,20 @@ def test_a_restart_noted_too_late_is_refused(stored, tmp_path, late):
     with pytest.raises(repair.Refused, match="last poll before"):
         repair.work(folder, RESTART + late * MIN)
     assert len(repair.work(folder, RESTART).rows)
+
+
+def test_a_silent_station_whose_late_time_is_that_of_a_poll_is_moved_all_the_same(store, tmp_path):  # noqa: F811
+    """Station 205 on 23 December: silent since 15:35:47, and a poll at 16:35:47. A value without a time of its own
+    has the time of the poll too, but that time is in no other poll."""
+    folder, key, none = tmp_path / "copy", f"nap:{repair.FEED}:1:airTemperature", f"nap:{repair.FEED}:2:airTemperature"
+    late = START + 60 * MIN
+    for n in range(7):  # every quarter of an hour; the fifth poll falls on the late time to the second
+        at = START + n * 15 * MIN
+        rows = [(key, late, 5.0), (none, at, 1.0)] + [(f"nap:{repair.FEED}:{s}:airTemperature", at + 55 * MIN, 2.0) for s in (3, 4, 5)]
+        df = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]).assign(fetched=at)
+        nap.Nap(session=object())._stage(repair.FEED, df, at)
+    repair.copy(folder)
+    w = repair.work(folder, START + 100 * MIN)
+    assert list(w.right.loc[w.right["series_id"] == key, "timestamp"]) == [START]
+    assert list(w.right.loc[w.right["series_id"] == none, "timestamp"]) == [START + n * 15 * MIN for n in range(7)]
+    assert w.no_time == 7

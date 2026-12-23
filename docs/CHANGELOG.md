@@ -63,6 +63,7 @@ Times are local (CET) unless marked UTC.
 - The NAP feed `weather_drsi2` (146 stations) writes local time and marks it as UTC, so its values were stored one hour late since 18 December. The reader now takes them as local time, and sees by itself when the provider repairs the mark.
 - To deploy: pull, restart the poller `nap`, on atena too, and note the time in UTC. No migration.
 - The stored values are not changed by this. Their repair is `python -m soca_fm.store.nap_clock_repair`: `copy` on the evening of the restart, before midnight UTC; `check`, which writes nothing; `apply` only with the owner's yes.
+- Corrected the same evening, before any `apply`: a silent station whose late time is, to the second, that of a poll was taken for one without a time of its own and would have stayed an hour late (6 values). To deploy: pull, no restart. Then `copy` again, `check`, and only then `apply`.
 
 ## 2026-12-23: Missing data are told by station, not by measurement, D-198 (code)
 
