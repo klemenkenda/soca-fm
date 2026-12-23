@@ -25,6 +25,16 @@
     "toLight": "Light theme",
     "toDark": "Dark theme"
   },
+  "news": {
+    "title": "News",
+    "titleNew_one": "News, {{count}} new",
+    "titleNew_other": "News, {{count}} new",
+    "none": "There is no news yet.",
+    "failed": "The news cannot be loaded now.",
+    "isNew": "new",
+    "older": "Older news",
+    "close": "Close the news"
+  },
   "user": {
     "login": "Log in",
     "logout": "Log out",

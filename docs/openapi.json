@@ -10062,6 +10062,12 @@
             "title": "May Download",
             "type": "boolean"
           },
+          "news_unread": {
+            "default": 0,
+            "description": "News not read yet (`/news`); 0 for a visitor or a token.",
+            "title": "News Unread",
+            "type": "integer"
+          },
           "org": {
             "anyOf": [
               {
@@ -10848,6 +10854,92 @@
           "org"
         ],
         "title": "NewUser",
+        "type": "object"
+      },
+      "News": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "The newest 30, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/NewsItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "unread": {
+            "description": "How many the caller has not read; only of those they may see.",
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread",
+          "items"
+        ],
+        "title": "News",
+        "type": "object"
+      },
+      "NewsItem": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "description": "An address within the site.",
+            "examples": [
+              "/dashboards/rivers"
+            ],
+            "title": "Link",
+            "type": "string"
+          },
+          "news_id": {
+            "title": "News Id",
+            "type": "integer"
+          },
+          "sent_at": {
+            "format": "date-time",
+            "title": "Sent At",
+            "type": "string"
+          },
+          "text": {
+            "description": "One or two sentences; text only.",
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "news_id",
+          "title",
+          "text",
+          "link",
+          "sent_at",
+          "unread"
+        ],
+        "title": "NewsItem",
+        "type": "object"
+      },
+      "NewsSeen": {
+        "additionalProperties": false,
+        "properties": {
+          "news_id": {
+            "description": "Read up to this message. Never goes back, nor beyond the newest.",
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "News Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "news_id"
+        ],
+        "title": "NewsSeen",
         "type": "object"
       },
       "NightPlace": {
@@ -25795,6 +25887,144 @@
         "summary": "Time blocks and tariffs, against load and price",
         "tags": [
           "network-charge"
+        ]
+      }
+    },
+    "/api/v1/news": {
+      "get": {
+        "description": "The newest messages that the caller may see, and how many of all are unread.",
+        "operationId": "news_api_v1_news_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/News"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What is new on the site",
+        "tags": [
+          "news"
+        ]
+      }
+    },
+    "/api/v1/news/seen": {
+      "post": {
+        "description": "Counts this message and all before it as read, for the caller's own account. An older number changes nothing,\nand one beyond the newest that the caller sees counts as that one.",
+        "operationId": "seen_api_v1_news_seen_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewsSeen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Read up to a message",
+        "tags": [
+          "news"
         ]
       }
     },

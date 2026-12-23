@@ -9,6 +9,19 @@ Times are local (CET) unless marked UTC.
 - The daily job `entsoe` also asks for the load of the four neighbouring zones, from 2022: 20 requests at its first run (some 5 minutes more), then 4 a day. Restricted, like all of ENTSO-E.
 - To deploy: pull; nothing to start, the next daily run does it. After that run and the loader's: `jobs restart registry`, then `jobs restart api`. No migration.
 
+## 2026-12-23: News at the icon of the person (code, D-190)
+
+- The number of unread news stands at the person's icon, also with the menu folded; a click opens the menu with the newest three on top and the older ones below. On a phone the icon is in the bar and opens the list over the whole width.
+- Opening the list marks all as read. The number comes with `GET /auth/me` (`news_unread`), which every page asks for anyway; the list is asked for when it is opened.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`. **Migration 0026 must be live before this API starts**: `GET /auth/me` asks its table.
+
+## 2026-12-23: News for people who are logged in: the table and the command (code, D-190)
+
+- Migration 0026: `news` and `news_seen`. The application may read `news`, not write it.
+- `python -m soca_fm.news add | list | withdraw`, on the machine itself; `add` sends only with `--yes`.
+- API: `GET /news`, `POST /news/seen`, for a person who is logged in. The page shows them with the next change.
+- To deploy: pull, `alembic upgrade head`, `jobs restart api`. No web build.
+
 ## 2026-12-23: The clock of the network charge: do its time blocks hit the right hours? (code, D-191)
 
 - New public dashboard "Network charge: do the time blocks hit the right hours?": a clock of the day with the blocks, the price on the exchange and what the grid has to bring in or people use, for each year since 2019 and three versions of the rules; the network charge of a home to set oneself, under the old rules and in 2025 to 2027; and eight claims, each with what the data say and where they end.

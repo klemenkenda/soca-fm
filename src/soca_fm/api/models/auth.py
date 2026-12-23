@@ -73,6 +73,7 @@ class Me(Model):
     pending_role: Role | None = Field(
         None, description="The role this session gets once the second factor is given at `/auth/second-factor`."
     )
+    news_unread: int = Field(0, description="News not read yet (`/news`); 0 for a visitor or a token.")
 
 
 class Token(Model):

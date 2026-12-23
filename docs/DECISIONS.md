@@ -3064,6 +3064,19 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 **What cannot be said.** The load of single transformers and local lines is not in our data. It may be the better reason for blocks, and at noon the sun can load such a line in the other direction.
 
+## D-190: News are for people who are logged in, and are sent only on the machine itself (2026-12-23)
+
+**Context.** The owner wants to be told on the site what is new, with a link, at the icon of the person.
+
+**Decision.**
+
+- **A table of its own.** `news` holds a title and one or two sentences in both languages, a link within the site and when it was sent; `news_seen` up to which message each account has read. This is not `notification`, which records mails and calls about alerts (`rules/notify.py`): news are never a warning, and nothing is mailed.
+- **Sent with a command** (`python -m soca_fm.news`), as the owner of the tables. The application may read `news` and no more, so a fault in it cannot put words before everybody. There is no route for sending and no new secret.
+- **Who sees it is asked at every reading**: the class and source as for data, a least role that follows from the page the link leads to, and for a dashboard whether the caller sees that dashboard now. What one may not open is neither listed nor counted. For a dashboard that shows closed data the sender must name the source.
+- **Read means read up to a message.** It never goes back and never beyond the newest that the caller sees. If a person is given a right later, older messages about it appear in the list and are not counted when a newer one was read.
+- **Not counted** are messages sent quietly, for what was new before there were news, and those from before the account was made.
+- **Text only**, at most 90 and 300 letters. The list holds the newest 30; nothing is deleted.
+
 ## D-193: The load of the neighbouring countries comes with the daily run of ENTSO-E (2026-12-23)
 
 **Context.** The study of the network charge (D-191) has to tell the effect of the time blocks from that of the weather and the economy. Countries without such a change are the comparison, and the store had none.

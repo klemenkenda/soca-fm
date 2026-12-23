@@ -35,6 +35,7 @@ from starlette.responses import RedirectResponse, Response
 from soca_fm import auth
 from soca_fm.auth import groups, invitations, login, passwords, providers, secret, sessions, tokens, totp, users
 from soca_fm.config import get_settings
+from soca_fm.store.queries import news
 
 from .. import PREFIX, cache, models
 from ..deps import Caller, Database
@@ -423,7 +424,7 @@ def logout(request: Request, db: Database, access: Caller) -> Response:
 
 
 @router.get("/me", response_model=models.Me, summary="Who the caller is")
-def me(access: Caller) -> Response:
+def me(db: Database, access: Caller) -> Response:
     """The account, role and scopes behind the session cookie or the token; for nobody, `anonymous`."""
     return _json(
         {
@@ -437,6 +438,8 @@ def me(access: Caller) -> Response:
             "sees_everything": access.everything,
             "may_download": access.may_download,
             "pending_role": access.pending_role,
+            # with this answer, which every page asks for, so that no page needs one more request
+            "news_unread": news.unread(db.conn, access) if access.via == "session" else 0,
         }
     )
 
