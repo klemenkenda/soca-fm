@@ -1,6 +1,7 @@
 """The newest value of one quantity at every entity that measures it: the map's main question.
 
-One statement over ``series_latest``, which the loader keeps: nothing is computed from ``obs``.
+One statement over ``series_latest``, which the loader keeps. Only for a series that reaches into the future (tomorrow's
+price, a day-ahead forecast) the value of now is looked up in ``obs``.
 """
 
 from __future__ import annotations
@@ -15,6 +16,16 @@ from .registry import _POINT, Box
 
 LEVELS = ("info", "warning", "alarm")  # alert levels, the mildest first
 LATEST_MAX = 20_000  # entities in one answer
+AHEAD = "interval '1 hour'"  # a time stamp may be the end of its period; further ahead it is not of now
+# the newest value of each series of the quantity that is not of the future
+_NOW = f"""(
+    SELECT series_id, ts, value, flag FROM series_latest WHERE ts <= now() + {AHEAD}
+    UNION ALL
+    SELECT a.series_id, o.ts, o.value, o.flag
+      FROM series_latest a JOIN series x ON x.series_id = a.series_id AND x.quantity_id = %(quantity)s
+     CROSS JOIN LATERAL (SELECT ts, value, flag FROM obs WHERE series_id = a.series_id AND value IS NOT NULL
+                            AND ts <= now() AND ts > now() - interval '7 days' ORDER BY ts DESC LIMIT 1) o
+     WHERE a.ts > now() + {AHEAD})"""
 
 
 def latest(
@@ -28,7 +39,8 @@ def latest(
 ) -> list[dict[str, Any]]:
     """One row per entity: its newest value of the quantity, from an official series if it has one,
     and the highest level of the alerts open on that series (``alert_level``, None without one).
-    Of two series of the same time the mean goes before the maximum: the wind, not its gust.
+    Of two series of the same time the mean goes before the maximum: the wind, not its gust. A forecast stands
+    only where nothing was measured in the day before it. Values of the future are not of now.
     A value whose flag masks is left out; its time stays."""
     where = [
         "s.quantity_id = %(quantity)s",
@@ -50,12 +62,13 @@ def latest(
                    e.entity_id, e.name, e.type, e.attrs->>'country' AS country, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
                    s.series_id, s.source_id, s.unit, s.official, l.ts,
                    CASE WHEN f.masks THEN NULL ELSE l.value END AS value
-            FROM series s JOIN series_latest l ON l.series_id = s.series_id
+            FROM series s JOIN {_NOW} l ON l.series_id = s.series_id
             JOIN entity e ON e.entity_id = s.entity_id
             LEFT JOIN flag f ON f.flag_id = l.flag
             CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
             WHERE {" AND ".join(where)}
-            ORDER BY e.entity_id, s.official DESC, l.ts DESC, s.statistic = 'max', s.series_id
+            ORDER BY e.entity_id, s.official DESC,
+                     l.ts - CASE WHEN s.kind = 'forecast' THEN interval '1 day' ELSE interval '0' END DESC, s.statistic = 'max', s.series_id
         ) t
         ORDER BY t.entity_id LIMIT %(limit)s
     """

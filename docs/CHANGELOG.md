@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: ENTSO-E's day-ahead prices and forecasts come for tomorrow (code)
+
+- The daily run asked everything only up to yesterday, so the price reached the end of today at best, though tomorrow's is out since about noon. The prices of all zones and the day-ahead forecasts of load, sun and wind, and generation are now asked to the end of tomorrow; what is measured still ends with yesterday. The number of requests stays the same, but for 31 December, when the files of the new year begin.
+- The map of the newest values shows the price of now, not tomorrow's last, and a forecast only where nothing was measured in the day before it.
+- The pages on sun and price and on the network charge read the price of Energy-Charts, not this one: for them nothing changes.
+- To deploy: pull, `jobs restart api`; the next daily run of `entsoe` does the rest. No migration.
+
 ## 2026-12-23: Large supply areas of drinking water are no longer placed by their name alone (correction to D-197)
 
 - The number of users was read from the wrong place, so the rule for areas of 2,000 users and more never applied and the box showed no number. 11 areas had a place they should not have (Lesce, Fram, Pijava Gorica, Šmarje Sap, Kostanjevica, Smlednik, Krmelj, Kamniška Bistrica - Godič, Kropa - Kamna Gorica, Osek - Vitovlje, Trebija - Todraž). The import now stops when no area has a number of users.
