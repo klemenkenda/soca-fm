@@ -340,48 +340,117 @@ def test_an_unfinished_newest_quarter_is_not_kept_and_one_that_was_is_put_right(
     assert ("load_actual", "23T03:00") not in table("load_actual_recent")
 
 
-def italy(hour, now, out, back, start="2026-12-22T12:00"):
+def border(hour, now, out, back, start="2026-12-09T05:00"):
     names = [q for q, *_ in entsoe.jobs_for(["flows"])]
-    given = {"flow_si_to_IT_NORD": out, "flow_IT_NORD_to_si": back}
+    given = {"flow_si_to_HU": out, "flow_HU_to_si": back}
     written, _ = hour(now, "flows", *[document(curve("", start, given[n], minutes=15)) if given.get(n) else NOTHING for n in names])
     marks = {}
     for n in given:
         d = pd.read_parquet(common.out_path("entsoe", f"{n}_recent"))
         marks[n] = [f"{t:%H:%M}" for t in d.loc[d["quality_flag"] == "suspect", "timestamp"]]
         assert (d.loc[d["quality_flag"] == "suspect", "value"] == 0).all()
-    return written, marks["flow_si_to_IT_NORD"], marks["flow_IT_NORD_to_si"]
+    return written, marks["flow_si_to_HU"], marks["flow_HU_to_si"]
 
 
 def test_a_zero_both_ways_between_large_flows_is_doubtful_until_corrected(hour):
     """ENTSO-E sends single quarters as 0 both ways. The values are made up."""
     out, back = [700, 710, 0, 0, 730, 740], [0] * 6
-    _, a, b = italy(hour, "2026-12-22 14:00", out, back)
-    assert a == b == ["12:30", "12:45"]
+    _, a, b = border(hour, "2026-12-09 07:00", out, back)
+    assert a == b == ["05:30", "05:45"]
     # one direction is corrected: the other one's zeros are real then, though its own values are as before
     out[2:4] = [715, 725]
-    written, a, b = italy(hour, "2026-12-22 15:00", out, back)
-    assert a == b == [] and set(written) == {"flow_si_to_IT_NORD_recent", "flow_IT_NORD_to_si_recent"}
-    assert italy(hour, "2026-12-22 16:00", out, back)[0] == []
+    written, a, b = border(hour, "2026-12-09 08:00", out, back)
+    assert a == b == [] and set(written) == {"flow_si_to_HU_recent", "flow_HU_to_si_recent"}
+    assert border(hour, "2026-12-09 09:00", out, back)[0] == []
 
 
 @pytest.mark.parametrize("out, back, marked", [
     ([300, 40, 0, 0, 0, 0], [0, 0, 0, 30, 250, 300], []),          # the flow turns round: small before and after
     ([500, 0, 0, 0, 0, 0, 480], [0] * 7, []),                      # an hour and more: the line may be out
-    ([500, 0, 0, 0, 0], [0, 0, 480, 490, 500], ["12:15"]),         # it may turn round, but not from 500 to -480 through a full 0
-    ([500, 490, 0], [0, 0, 0], ["12:30"]),                         # the newest: the flow before decides
+    ([500, 0, 0, 0, 0], [0, 0, 480, 490, 500], ["05:15"]),         # it may turn round, but not from 500 to -480 through a full 0
+    ([500, 490, 0], [0, 0, 0], ["05:30"]),                         # the newest: the flow before decides
     ([0, 500, 490], [0, 0, 0], []),                                # nothing known before
 ])  # fmt: skip
 def test_which_zeros_are_doubtful(hour, out, back, marked):
-    _, a, b = italy(hour, "2026-12-22 14:30", out, back)
+    _, a, b = border(hour, "2026-12-09 07:30", out, back)
     assert a == b == marked
 
 
 def test_the_daily_run_has_the_last_word_on_a_doubtful_zero(hour):
-    italy(hour, "2026-12-22 14:00", [700, 0, 730], [0, 0, 0])
-    for n, v in (("si_to_IT_NORD", 860.0), ("IT_NORD_to_si", 0.0)):
-        daily(f"flow_{n}_2026", [(f"entsoe:si:flow_{n}", t, x) for t, x in (("2026-12-22T12:15Z", v), ("2026-12-22T23:45Z", v))])
-    _, a, b = italy(hour, "2026-12-23 01:00", [820, 810], [0, 0], start="2026-12-23T00:00")
-    assert a == b == [] and min(pd.read_parquet(common.out_path("entsoe", "flow_si_to_IT_NORD_recent"))["timestamp"]).day == 23
+    border(hour, "2026-12-09 07:00", [700, 0, 730], [0, 0, 0])
+    for n, v in (("si_to_HU", 860.0), ("HU_to_si", 0.0)):
+        daily(f"flow_{n}_2026", [(f"entsoe:si:flow_{n}", t, x) for t, x in (("2026-12-09T05:15Z", v), ("2026-12-09T23:45Z", v))])
+    _, a, b = border(hour, "2026-12-10 01:00", [820, 810], [0, 0], start="2026-12-10T00:00")
+    assert a == b == [] and min(pd.read_parquet(common.out_path("entsoe", "flow_si_to_HU_recent"))["timestamp"]).day == 10
+
+
+class Flows:
+    """ENTSO-E with made-up flows of 9 December 2026 at the border with Hungary, and nothing at the others."""
+
+    def __init__(self, out, back, tag=""):
+        self.given, self.tag = {entsoe.NEIGHBOURS["HU"]: out, entsoe.SI: back}, tag
+
+    def request(self, method, url, params, **kw):
+        if entsoe.NEIGHBOURS["HU"] not in (params["in_Domain"], params["out_Domain"]):
+            return NOTHING
+        return document(curve(self.tag, "2026-12-09T05:00", self.given[params["in_Domain"]], minutes=15))
+
+
+def flows_of_the_day(monkeypatch, out, back, tag=""):
+    """The daily run of the flows; the times it marked in each direction, and the tables it stored on the way."""
+    saved, real = [], common.save_frame
+    with monkeypatch.context() as m:
+        m.setattr(entsoe, "get_session", lambda: Flows(out, back, tag))
+        m.setattr(common, "save_frame", lambda d, source, name: (saved.append(name), real(d, source, name))[1])
+        o = default_options(entsoe.SPEC, today=dt.date(2026, 12, 10), only=("flows",), start=dt.date(2026, 1, 1), force=True)
+        entsoe.run("queries", o)
+    marks = []
+    for q in ("flow_si_to_HU", "flow_HU_to_si"):
+        d = pd.read_parquet(common.out_path("entsoe", f"{q}_2026"))
+        assert d["value"].tolist() == (out if q.startswith("flow_si") else back)  # a mark changes no value
+        marks.append([f"{t:%H:%M}" for t in d.loc[d["quality_flag"] == "suspect", "timestamp"]])
+    return marks[0], marks[1], saved
+
+
+def test_the_daily_run_marks_the_same_doubtful_zeros_as_the_hourly_one(hour, monkeypatch):
+    out, back = [700, 710, 0, 0, 730, 740, 0], [0] * 7
+    _, a, b = border(hour, "2026-12-09 07:00", out, back)
+    assert a == b == ["05:30", "05:45", "06:30"]
+    assert flows_of_the_day(monkeypatch, out, back)[:2] == (a, b)
+    # what comes later at the hourly job is a neighbour of the last value: the flow goes on, then it is small
+    for later, last in ((900, ["06:30"]), (20, [])):
+        border(hour, "2026-12-09 07:20", [later], [0], start="2026-12-09T06:45")
+        assert flows_of_the_day(monkeypatch, out, back)[:2] == (["05:30", "05:45", *last],) * 2
+    # the day after nothing is new: the marks stand from the first table on, none is stored a second time
+    a, b, saved = flows_of_the_day(monkeypatch, out, back)
+    assert a == b == ["05:30", "05:45"] and sorted(saved) == ["flow_HU_to_si_2026", "flow_si_to_HU_2026"]
+    # a corrected value takes the mark away in both directions
+    out[2:4] = [715, 725]
+    assert flows_of_the_day(monkeypatch, out, back)[:2] == ([], [])
+
+
+def test_one_direction_alone_is_not_judged(hour, monkeypatch):
+    names = [q for q, *_ in entsoe.jobs_for(["flows"])]
+    assert all(entsoe._mark_year(q, "2026") == {} for q in names)
+    d = pd.DataFrame({"series_id": "x", "timestamp": pd.date_range("2026-12-09", periods=3, freq="15min", tz="UTC"), "value": [500.0, 0, 500]})
+    assert entsoe._mark_year("flow_si_to_HU", "2026", d) == {}
+
+
+def test_the_curve_type_and_what_is_filled_are_told_and_change_nothing(hour, monkeypatch, caplog):
+    text = lambda tag: (
+        f'<GL_MarketDocument xmlns="urn:x"><TimeSeries>{tag}<Period><timeInterval><start>2026-12-09T00:00Z</start>'
+        "<end>2026-12-09T02:00Z</end></timeInterval><resolution>PT15M</resolution><Point><position>2</position><quantity>5</quantity></Point>"
+        "<Point><position>4</position><quantity>0</quantity></Point></Period></TimeSeries></GL_MarketDocument>"
+    )
+    seen, plain = {}, entsoe.parse_xml(text(""), "load_actual")
+    for tag in ("<curveType>A01</curveType>", "<curveType>A03</curveType>", ""):
+        assert entsoe.parse_xml(text(tag), "load_actual", seen=seen).equals(plain)
+    # eight places: the first is not known, 3 repeats a 5, 5 to 8 repeat a 0
+    assert seen == {"A01": [1, 8, 5, 4], "A03": [1, 8, 5, 4], "not given": [1, 8, 5, 4]} and len(plain) == 7
+    caplog.set_level(logging.INFO)
+    flows_of_the_day(monkeypatch, [700, 0, 730], [0, 0, 0], tag="<curveType>A01</curveType>")
+    assert "flow_si_to_HU_2026: curve type A01, 1 periods, 3 places, 0 filled, 0 of them with 0" in caplog.text
+    assert "TOKEN123" not in caplog.text
 
 
 def test_the_daily_run_puts_an_unfinished_quarter_right_too(hour):

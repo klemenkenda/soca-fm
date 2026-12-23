@@ -1129,7 +1129,7 @@ def test_a_jump_of_nine_degrees_is_a_spike_and_suppresses_nothing_else(store):
 
 
 def test_a_source_whose_series_all_jump_is_one_alarm(db_schema):
-    """22 December 2026, 12:45 UTC: ELES's report put nearly every series at zero and left it there."""
+    """A report can put nearly every series of a source at zero and leave it there. The numbers are made up."""
     store = Store(db_schema)  # the rules as they are in the file, with ``together``
     try:
         keys = [f"e:{i}" for i in range(6)]

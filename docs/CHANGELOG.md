@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The daily run of ENTSO-E marks doubtful zeros too, D-177 (code)
+
+- A 0 in both directions of a border between large flows is `suspect` in the yearly files as in the hourly ones, by one function. No value changes. With the next daily run about 46 quarters of 2026 get the mark, 44 of them at the border with Italy.
+- The daily run logs the curve type of each table and how many places it filled with the value before.
+- To deploy: pull; the next runs use it. No request more, no migration.
+
 ## 2026-12-23: Countries are named in the language of the page (code)
 
 - Austria, Croatia, Hungary, Italy, Italy North, Slovenia and the European Union had English names on the Slovenian page. The load of the neighbours (D-193) stands at them since today.
@@ -929,7 +935,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-22: Plan 21 begun: a level that changes at once is an alert, D-130 (code)
 
-- At 13:45 ELES's report put most of its series at or near zero and left them there (Slovenia's consumption from 1,849 to 347 MW). No rule saw it. New rule kind `jump`: a warning for each consumption series of ELES, and one alarm for the source when four or more series jump within an hour.
+- ELES's report put most of its series at or near zero and left them there; Slovenia's consumption fell to about a fifth. No rule saw it. New rule kind `jump`: a warning for each consumption series of ELES, and one alarm for the source when four or more series jump within an hour.
 - Deployed on sentinel at 15:29 (1b79b43): pull, web build, `rules sync`, `jobs restart rules`.
 
 ## 2026-12-22: The Italian gauges in the web application (code)
