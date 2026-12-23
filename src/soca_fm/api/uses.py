@@ -17,7 +17,7 @@ from typing import Any
 
 import psycopg
 
-from soca_fm import burja, power_grid, radiation, sun_price
+from soca_fm import basin, burja, power_grid, radiation, sun_price
 from soca_fm.infra import cerknica
 from soca_fm.store.queries import arrivals as queries
 from soca_fm.store.queries import exposure, registry
@@ -125,6 +125,7 @@ _ASKS: dict[str, Callable[[_Reader, dict[str, Any], dict[str, Any]], set[int]]] 
     "river_town": lambda r, w, f: r.keys(KRKA),
     "radiation": _Reader.radiates,
     "burja": lambda r, w, f: r.keys([burja.STATION + v for v in burja.KEYS.values()]),
+    "basin": lambda r, w, f: r.keys(basin.keys()),
     "power_grid": lambda r, w, f: r.keys(power_grid.keys(w.get("view") or "day")),
     "sun_price": lambda r, w, f: r.keys(sun_price.keys(w.get("view") or "day")),
     "alert_list": _none,
