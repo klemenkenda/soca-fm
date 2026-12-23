@@ -2463,4 +2463,4 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **The pages say that Elektro Ljubljana and Elektro Celje are missing**, since an empty map there would read as "no cuts".
 - **Without access to the source nothing is asked for**, so no number or gap can tell of it.
 
-**Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; that comes as a change of its own.
+**Consequences.** The board gets the same marks, the planned ones small and without a name, so that they never cover a fire or a flood; the same holds there for fog and other dangerous weather on the roads. The demonstration (D-165) shows none of them.
