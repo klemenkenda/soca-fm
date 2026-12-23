@@ -14,6 +14,7 @@ import soca_fm
 from soca_fm.auth.access import Access
 from soca_fm.infra import exposure, graph, hazards
 from soca_fm.registry import entities
+from soca_fm.registry.normalise import Place
 from soca_fm.store import existing as X
 from soca_fm.store.queries import arrivals, flow, registry, tiles
 
@@ -241,3 +242,19 @@ def _tile(lon, lat, z=12):
     n = 2**z
     r = math.radians(lat)
     return int((lon + 180) / 360 * n), int((1 - math.log(math.tan(r) + 1 / math.cos(r)) / math.pi) / 2 * n)
+
+
+def test_a_sync_of_the_registry_between_two_files_does_not_forget_the_first(db):
+    """A place that also has series is written by the registry, which makes its ``attrs`` anew."""
+    entities.sync_types(db)
+
+    def sync(name):
+        entities.apply(db, entities.clusters([Place("power_plant", "x", "1", name, None, 46.0, 14.5, "exact")]))
+        return db.execute("SELECT entity_id, name, attrs->>'missing_since', valid_to FROM entity").fetchone()
+
+    (number, *_rest) = sync("A")
+    first, second = dt.date(2027, 1, 17), dt.date(2027, 4, 17)
+    assert X.settle(db, LOG, first, [], [number], twice=True)["missed"] == 1
+    assert sync("B") == (number, "B", "2027-01-17", None)
+    assert X.settle(db, LOG, second, [], [number], twice=True)["ended"] == 1
+    assert sync("C") == (number, "C", None, first)  # nor does a sync bring back what has ended

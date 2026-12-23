@@ -62,8 +62,8 @@ SAME_NAME_KINDS = frozenset({"meteo", "hydro", "groundwater", "air_quality", "se
 PRIORITY = ("arso_hydro", "arso_meteo", "arso_aq", "nib_buoy", "arso_live_meteo", "eea_station")
 _QUALITY = {"exact": 0, "approximate": 1, "settlement": 2, "unknown": 3}
 # set by hand, by an earlier merge or by an importer of a register (soca_fm.infra; ``power`` is of ``infra.plants``):
-# a sync leaves them
-KEPT_ATTRS = ("locked", "note", "merged_into", "register", "power")
+# a sync leaves them. ``missing_since`` is of ``store.existing``: without it a place would never end
+KEPT_ATTRS = ("locked", "note", "merged_into", "missing_since", "register", "power")
 
 
 def distance_m(a: Place, b: Place) -> float:
