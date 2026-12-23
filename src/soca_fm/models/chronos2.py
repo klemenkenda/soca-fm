@@ -31,7 +31,7 @@ from typing import Any
 
 import numpy as np
 
-from .base import CATCHMENT, RIVER, Context, QuantileForecast, last_valid
+from .base import CATCHMENT, RIVER, STATIONS, Context, QuantileForecast, last_valid
 
 WEIGHTS = "amazon/chronos-2"
 MIN_VALUES = 32  # a series with fewer known values in its context is not forecast
@@ -99,7 +99,8 @@ class Chronos2:
         names: list[str] = []
         behind: list[str] = []  # inputs known up to the issue time only
         if self.covariates:
-            mine = [k for k in ctx.past_covariates if (k in self.fields if self.fields else k not in RIVER + CATCHMENT)]
+            others = RIVER + CATCHMENT + STATIONS
+            mine = [k for k in ctx.past_covariates if (k in self.fields if self.fields else k not in others)]
             names = sorted(set(mine) & set(ctx.future_covariates))
             behind = sorted(set(mine) - set(names)) if self.fields else []
             if not names:

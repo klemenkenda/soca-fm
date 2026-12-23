@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: The river forecast with the rain of ARSO's stations, on trial and shown nowhere, D-173 (code)
+
+- A second net for the rivers, fitted on the rain that ARSO's stations measured in place of ERA5-Land's, runs beside the forecast in use as `river_mix_stations`. No page, no alert and no list of the API names it.
+- Models on trial are a thing of their own: `trial` of a group in `targets.yaml`, the command `python -m soca_fm.forecast trial` and the job `forecast_trial`, every hour. It makes only what the scheduled run has already made, and takes that run's stored Chronos-2 forecast, so it needs no graphics card and cannot hold the scheduled runs up. The operators' page of jobs says whether it ran.
+- They are scored every day with the others. What will count as better was written down before (D-173).
+- No new requests to any provider. No migration.
+- To deploy: pull; `jobs restart forecast`; `jobs restart api`. The supervisor starts the new job `forecast_trial` by itself; its log should say `"failed": 0`. No web build.
+
 ## 2026-12-23: All three in one deployment: hot spots, respiratory viruses, the repair of ENTSO-E (code)
 
 - The supervisor starts itself again after the pull and would start three new jobs at once: `firms`, `firms_history` and `erviss`. So they are paused before it.

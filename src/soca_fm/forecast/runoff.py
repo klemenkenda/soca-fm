@@ -40,10 +40,10 @@ import numpy as np
 import pandas as pd
 import psycopg
 
-from soca_fm.models.base import CATCHMENT, Array, SeriesInfo
+from soca_fm.models.base import CATCHMENT, STATIONS, Array, SeriesInfo
 from soca_fm.store import db
 
-from . import _hbv
+from . import _hbv, station_rain
 from .targets import RUNOFF_SOURCE as SOURCE
 from .weather import _IN_KEY, Leak
 
@@ -72,6 +72,7 @@ class Gauges:
 class Runoff:
     gauges: Gauges
     runs: list[tuple[pd.Timestamp, pd.Timestamp, Array, Array]]  # named by, end of the first step, rain, temperature
+    stations: station_rain.StationRain | None = None  # for the models that read what the stations measured
 
 
 def parse(doc: dict[str, Any]) -> Gauges:
@@ -162,6 +163,7 @@ def loaded(
     last: pd.Timestamp,
     spin: pd.Timedelta = SPIN,
     g: Gauges | None = None,
+    stations: bool = False,
 ) -> Runoff:
     """Every run that issue times from ``first`` to ``last`` may need."""
     series = db.fetch_df(_SERIES, {"source": SOURCE}, conn=conn)
@@ -176,18 +178,28 @@ def loaded(
     rows = db.fetch_df(_RUNS, params, conn=conn)
     for c in ("valid_ts", "issue_time"):
         rows[c] = pd.to_datetime(rows[c], utc=True)
-    return of_runs(g or gauges(), rows, series)
+    out = of_runs(g or gauges(), rows, series)
+    if stations:
+        out.stations = station_rain.loaded(out.gauges.points, conn, first - spin - STEP * 4, last)
+    return out
 
 
-def from_store(horizon: pd.Timedelta, conn: psycopg.Connection[Any] | None, issue: pd.Timestamp) -> Runoff:
-    return loaded(horizon, conn, issue, issue)
+def from_store(
+    horizon: pd.Timedelta, conn: psycopg.Connection[Any] | None, issue: pd.Timestamp, stations: bool = False
+) -> Runoff:
+    return loaded(horizon, conn, issue, issue, stations=stations)
 
 
 def flow(
-    r: Runoff, first: pd.Timestamp, last: pd.Timestamp, cutoff: pd.Timestamp | None
+    r: Runoff,
+    first: pd.Timestamp,
+    last: pd.Timestamp,
+    cutoff: pd.Timestamp | None,
+    measured: pd.Timestamp | None = None,
 ) -> tuple[pd.DatetimeIndex, Array, dict[str, Array], dict[str, Any]]:
     """The flow (m3/s) of every catchment, and its weather (``snow`` in mm of water, ``rain`` in mm a step, ``temp`` in °C), at the step ends from ``first - SPIN``
-    (or the first run there is) to ``last``, from the newest runs named at or before ``cutoff``."""
+    (or the first run there is) to ``last``, from the newest runs named at or before ``cutoff``. ``measured``: the steps up to then have the rain of
+    the stations, brought to the total the catchments were fitted to."""
     used = [x for x in r.runs if cutoff is None or x[0] <= cutoff]
     if not used or used[0][1] > first:
         raise ValueError(f"no ECMWF runs from before {first}")
@@ -204,12 +216,22 @@ def flow(
     missing = np.isnan(temp[0])
     if missing.mean() > 0.2 or missing[-4:].all():
         raise ValueError(f"no ECMWF runs for {missing.mean():.0%} of the steps from {ends[0]} to {ends[-1]}")
+    info: dict[str, Any] = {"steps_measured": 0, "newest_measured": None} if measured is not None else {}
+    if measured is not None and r.stations is not None:
+        ratio = np.array([station_rain.ratios().get(c, 1.0) for c in r.gauges.codes])[:, None]
+        fell = r.stations.over(r.gauges.weights, ends, measured) / ratio
+        known = np.isfinite(fell).all(axis=0)
+        rain = np.where(known, fell, rain)
+        info = {
+            "steps_measured": int(known.sum()),
+            "newest_measured": ends[known][-1].isoformat() if known.any() else None,
+        }
     at = np.arange(len(ends))
     temp = np.stack([np.interp(at, at[~missing], row[~missing]) for row in temp])
     evap = _hbv.pet(temp, (ends - STEP / 2).day_of_year.to_numpy())
     mm, _state, snow = _hbv.simulate(np, r.gauges.params, np.nan_to_num(rain), temp, evap)
     names = [used[k][0] for k in sorted(set(of_run[of_run >= 0].tolist()))]
-    info = {"newest_run": max(names).isoformat(), "steps_without_run": int(missing.sum())}
+    info |= {"newest_run": max(names).isoformat(), "steps_without_run": int(missing.sum())}
     weather = {"rain": np.nan_to_num(rain), "temp": temp, "snow": snow}
     return ends, mm * r.gauges.scale[:, None], weather, info
 
@@ -236,26 +258,19 @@ def upstream(g: Gauges, series: Sequence[SeriesInfo], y: Array) -> Array:
     return out
 
 
-def on_grid(
-    r: Runoff,
+def _of_series(
+    g: Gauges,
     series: Sequence[SeriesInfo],
-    y: Array,
-    index: pd.DatetimeIndex,
-    future: pd.DatetimeIndex,
-    *,
-    issue: pd.Timestamp,
-    cutoff: pd.Timestamp | None,
-) -> tuple[dict[str, Array], dict[str, Array], dict[str, Any]]:
-    """``runoff`` and ``upstream`` over the context, ``runoff`` over the steps ahead, and what was used."""
-    grid = index.append(future)
-    ends, q, weather, used = flow(r, index[0], future[-1], cutoff)
-    newest = pd.Timestamp(used["newest_run"])
-    if cutoff is not None and newest > min(cutoff, issue):
-        raise Leak(f"the runoff of {issue} was driven by a run of {newest}; the newest it may read is of {cutoff}")
+    grid: pd.DatetimeIndex,
+    ends: pd.DatetimeIndex,
+    q: Array,
+    weather: dict[str, Array],
+) -> tuple[Array, dict[str, Array], dict[int, int]]:
+    """The flow and the weather of the catchment of every series on ``grid``, and which catchment each is of."""
     # a value is the mean of its six hours: it stands in their middle, and is read along straight lines between
     middle = (ends - STEP / 2 - ends[0]) / pd.Timedelta("1h")
     at = (grid - ends[0]) / pd.Timedelta("1h")
-    row = {c: i for i, c in enumerate(r.gauges.codes)}
+    row = {c: i for i, c in enumerate(g.codes)}
     values = np.full((len(series), len(grid)), np.nan)
     which = {i: row[c] for i, s in enumerate(series) if (c := code_of(s)) in row}
     for i, k in which.items():
@@ -267,6 +282,29 @@ def on_grid(
         fields[name] = np.full(values.shape, np.nan)
         for i, k in which.items():
             fields[name][i] = x[k, step]
+    return values, fields, which
+
+
+def on_grid(
+    r: Runoff,
+    series: Sequence[SeriesInfo],
+    y: Array,
+    index: pd.DatetimeIndex,
+    future: pd.DatetimeIndex,
+    *,
+    issue: pd.Timestamp,
+    cutoff: pd.Timestamp | None,
+    measured: pd.Timestamp | None = None,
+) -> tuple[dict[str, Array], dict[str, Array], dict[str, Any]]:
+    """``runoff`` and ``upstream`` over the context, ``runoff`` over the steps ahead, and what was used.
+    With the rain of the stations in ``r`` the same once more (``STATIONS``), measured up to
+    ``measured`` or the issue time."""
+    grid = index.append(future)
+    ends, q, weather, used = flow(r, index[0], future[-1], cutoff)
+    newest = pd.Timestamp(used["newest_run"])
+    if cutoff is not None and newest > min(cutoff, issue):
+        raise Leak(f"the runoff of {issue} was driven by a run of {newest}; the newest it may read is of {cutoff}")
+    values, fields, which = _of_series(r.gauges, series, grid, ends, q, weather)
     now = int(np.searchsorted(ends, index[-1]))
     lying = weather["snow"][:, min(now, len(ends) - 1)]
     info = {
@@ -282,4 +320,12 @@ def on_grid(
     above = upstream(r.gauges, series, y)
     info["with_upstream"] = int(np.isfinite(above).any(axis=1).sum())
     behind = {"runoff": values[:, :length], "upstream": above, **{k: v[:, :length] for k, v in fields.items()}}
-    return behind, {"runoff": values[:, length:], **{k: v[:, length:] for k, v in fields.items()}}, info
+    coming = {"runoff": values[:, length:], **{k: v[:, length:] for k, v in fields.items()}}
+    if r.stations is not None:
+        ends, q, weather, seen = flow(r, index[0], future[-1], cutoff, min(measured or issue, issue))
+        ratio = np.array([station_rain.ratios().get(c, 1.0) for c in r.gauges.codes])[:, None]
+        again, fields, _ = _of_series(r.gauges, series, grid, ends, q, {**weather, "rain": weather["rain"] * ratio})
+        for name, v in zip(STATIONS, (again, *(fields[k] for k in CATCHMENT)), strict=True):
+            behind[name], coming[name] = v[:, :length], v[:, length:]
+        info["stations"] = {k: seen[k] for k in ("steps_measured", "newest_measured")}
+    return behind, coming, info

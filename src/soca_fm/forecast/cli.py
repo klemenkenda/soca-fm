@@ -33,7 +33,7 @@ import pandas as pd
 from soca_fm.config import get_settings
 from soca_fm.store import db
 
-from . import backtest, dataset, retain, run, runoff, score, targets, weather, wells, worker
+from . import backtest, dataset, retain, run, runoff, score, targets, trial, weather, wells, worker
 
 log = logging.getLogger("soca_fm.forecast")
 
@@ -138,6 +138,12 @@ def cmd_due(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_trial(args: argparse.Namespace) -> int:
+    report = trial.issue(targets.load())
+    print(json.dumps(report))
+    return 1 if report["failed"] else 0
+
+
 def cmd_backtest(args: argparse.Namespace) -> int:
     t = targets.load()
     g = t.group(args.group)
@@ -177,6 +183,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--issue", help="an issue time (UTC) instead of the newest scheduled one")
     p.add_argument("--dry", action="store_true", help="store nothing")
     p.set_defaults(f=cmd_run)
+    sub.add_parser("trial", help="the models on trial, after the scheduled runs").set_defaults(f=cmd_trial)
     p = sub.add_parser("score", help="score the stored forecasts")
     p.add_argument("--group")
     p.add_argument("--days", type=int, default=10, help="issue days to score again, counted back from today")

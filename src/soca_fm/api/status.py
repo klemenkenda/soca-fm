@@ -59,6 +59,8 @@ SURROUNDINGS = {
     "disk": ("server", "disk"),
     "clock": ("server", "clock"),
 }
+# Jobs that only the operators' page of jobs names: what they do is on trial and no visitor is told of it (D-173).
+ON_TRIAL = ("forecast_trial",)
 ORDER = ("ok", "off", "unknown", "warning", "critical")
 SUPERVISOR_SILENT_S = 180  # it writes every 15 s
 
@@ -203,7 +205,7 @@ def build(conn_of: Callable[[], psycopg.Connection[Any]], access: Access) -> Row
         answers = False
 
     parts: dict[str, list[Row]] = {name: [s.job(j) for j in jobs] for name, (_, jobs) in COMPONENTS.items()}
-    known = {j for _, jobs in COMPONENTS.values() for j in jobs}
+    known = {j for _, jobs in COMPONENTS.values() for j in jobs} | set(ON_TRIAL)
     parts["other"] = [s.job(n) for n, d in s.services.items() if d.get("group") == "system" and n not in known]
     parts["scheduler"] = [
         _part(

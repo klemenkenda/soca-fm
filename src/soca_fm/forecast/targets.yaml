@@ -105,6 +105,9 @@ groups:
     # gauge's own record alone, is no longer run: its back-tests stay in forecast_score
     models: [persistence, seasonal_naive, chronos2_runoff, river_mix]
     shown: river_mix
+    # on trial since D-173, named by no page: river_mix with the rain of ARSO's stations. To be judged by what D-173
+    # says, not before six weeks and at the latest after twelve
+    trial: [river_mix_stations]
     runoff: true
     # at the grid point nearest to the gauge, which is not the rain over its catchment. No model of
     # the group reads these: chronos2_nwp gained nothing in a quiet month (D-088); for back-tests

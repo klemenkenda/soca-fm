@@ -2644,3 +2644,58 @@ The day also showed what the live board does in a great flood: with 45 gauges in
 - **Nothing is fixed to the first five days.** The units of the axis, the steps of the zoom, what counts as new (24 hours, later 7 or 30 days) and the busiest day, week or month follow the length of the story. Marks that find no place are joined into one with their number.
 
 **Consequences.** The plain name and the half sentence of a source stand in `registry/plain.csv`; a source without a line there shows its title from the registry.
+
+## D-173: The river net learns from the rain of ARSO's stations, and is on trial beside the one in use (2026-12-23)
+
+The user would like a finer forecast of rain, so that the river warnings catch more floods such as that of August 2023. D-105 had found that better rain ahead did not help, and named the likely reason: the net had learnt on ERA5-Land, which has about half of the stations' rain on the days that make floods. This is the study that followed, on past data only.
+
+**The rain.** Over 151 catchments, on days with 20, 40, 60 and 100 mm at the stations, ERA5-Land has 69, 61, 56 and 48 % of it.
+
+**The test.** The net of D-104 alone (daily mean flow, not `river_mix`), fitted to the end of 2022 from 1995, five nets averaged; 685 issue days of 2023 and 2024; the first high-water level was passed within three days 502 times. ARSO's archive has the stations from 2015, about 50 a year to 2022 and over 100 since 2024; before 2015 stands ERA5-Land, brought to their total. "As now" was given ERA5-Land's own rain for the past days, which the live system does not have in time: it is flattered, if anything.
+
+With ECMWF's rain ahead, less error than persistence on day 1, 2 and 3, and warnings within three days:
+
+| Net | all days | highest 5 % of flows | at 50 %: right / missed / for nothing |
+|---|---|---|---|
+| as now (ERA5-Land) | 42 / 47 / 46 % | 41 / 42 / 38 % | 148 / 354 / 188 |
+| rain of the stations, past and ahead | 45 / 48 / 46 % | 44 / 43 / 37 % | 154 / 348 / 207 |
+| **the same, and the runoff model driven by it** | 51 / 50 / 48 % | 52 / 44 / 39 % | 147 / 355 / 145 |
+| **the same, only stations that report live** | 51 / 50 / 48 % | 51 / 44 / 39 % | 149 / 353 / 145 |
+
+By lead time, all stations:
+
+| Net | day 1 | day 2 | day 3 |
+|---|---|---|---|
+| as now | 62 / 108 / 64 | 67 / 172 / 79 | 49 / 227 / 113 |
+| with the runoff model | 75 / 95 / 57 | 66 / 173 / 65 | 45 / 231 / 88 |
+
+- **The error** is 7.4 % smaller with the stations that report live (90 % range, drawn by weeks, 6.0 to 8.8), in 2023 as in 2024. Asked for beforehand were 4 %, with the range above 2 %.
+- **The warnings** are as many right ones; the fewer for nothing are within chance and all of 2023. Not proven.
+- Station rain only for the past days, or without the runoff model, gains next to nothing.
+
+**August 2023.** 56 gauges passed the first level. Warned at least a day before at 50 %: 6 as now, 10 with the live stations; never: 40 and 36. **Had the rain been known, the net would have warned 47 of the 56 a day before (48 with the live stations) and missed 8 (7).** The net in use would have missed 28 even then. So the net can now make use of better rain, and what limits such a flood is the forecast of the rain.
+
+**Finer rain**, February to December 2024 only, 120 crossings, all stations:
+
+| Rain ahead | at 50 %: right / missed / for nothing | error against as now with ECMWF |
+|---|---|---|
+| as now, ECMWF | 29 / 91 / 26 | – |
+| ECMWF | 32 / 88 / 36 | 7.6 % less |
+| mean of ECMWF and ICON-EU | 52 / 68 / 51 | 7.2 % less |
+| ICON-D2 on day 1, then the mean | 50 / 70 / 59 | 6.1 % less |
+| ICON-EU | 55 / 65 / 103 | 5.4 % more |
+
+With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net in use 37. That is one year with two wet spells, and the best of many combinations looks better than it is. ICON-EU's rain is collected from now on (D-178); ICON-D2 is not.
+
+**Decision.** Not shown yet. `river_mix_stations` runs beside `river_mix`: the same Chronos-2 forecast, moved towards the new net (`river_net_stations.npz`, fitted to the end of 2024) with the inputs of `station_rain.py`. The rain behind the issue time is that of the 99 stations with a live running total; what they do not have, as 18 to 21 December 2026, stays ECMWF's.
+
+- **On trial means that nobody is told**: such a model is named under `trial` and not among the `models` of a group, from which every page and list is made; asked for by its name the API answers as for a model there is not.
+- **It cannot be in the way**: a job of its own that waits for the stored scheduled run.
+
+**What will count**, written down before it was built. The same hours and gauges, discharge:
+
+- Not judged before six weeks, nor before ten days on which five gauges or more at least double their flow within three days. Reported after twelve weeks in any case.
+- **Better, and then shown instead**: the error over all quantiles and 72 hours at least 2 % smaller, the 90 % range above 0; no worse on the highest 5 % of flows; at 50 % not fewer right warnings and at most 20 % more for nothing. 2 % and not 7 %, since only 25 to 50 % of the net goes into the mixture.
+- **Worse, and then switched off**: a larger error, the whole range on that side.
+
+**Not known.** The gain in the mixture could not be tested: the hourly flow begins on 17 November 2026. The shipped net was fitted on a PC from copies of the same data with the functions of `river_net_fit.py`; its command does not yet read the stations, to be added if the trial succeeds.
