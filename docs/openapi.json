@@ -1390,6 +1390,57 @@
         "title": "BurjaUsual",
         "type": "object"
       },
+      "BurjaWidget": {
+        "additionalProperties": false,
+        "description": "The burja at Podnanos: one storm in the valley under Nanos, or one of the pictures that go with it.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "burja",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "scene",
+            "enum": [
+              "scene",
+              "force",
+              "year"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "BurjaWidget",
+        "type": "object"
+      },
       "Catalogue": {
         "additionalProperties": false,
         "properties": {
@@ -2027,6 +2078,7 @@
                     "alert_list": "#/components/schemas/AlertListWidget",
                     "bar": "#/components/schemas/BarWidget",
                     "buoy": "#/components/schemas/BuoyWidget",
+                    "burja": "#/components/schemas/BurjaWidget",
                     "exposure_buildings": "#/components/schemas/ExposureBuildingsWidget",
                     "exposure_map": "#/components/schemas/ExposureMapWidget",
                     "exposure_ranking": "#/components/schemas/ExposureRankingWidget",
@@ -2100,6 +2152,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/RadiationWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BurjaWidget"
                   },
                   {
                     "$ref": "#/components/schemas/TextWidget"

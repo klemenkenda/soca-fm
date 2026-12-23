@@ -87,6 +87,13 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "burja": {
+    "view": {
+      "scene": "One storm under Nanos",
+      "force": "How hard does it push?",
+      "year": "When in the year?"
+    }
+  },
   "radiation": {
     "view": {
       "rain": "Rain: how high does it go?",
@@ -1954,6 +1961,7 @@
       "lake": "Lake Cerknica",
       "snow": "Snow on Kredarica",
       "buoy": "Buoy Vida",
+      "burja": "Burja at Podnanos",
       "radiation": "Natural radiation"
     },
     "counts": {

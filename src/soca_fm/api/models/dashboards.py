@@ -168,6 +168,13 @@ class RadiationWidget(Widget):
     view: Literal["rain", "whatif", "snow", "night", "front", "height"] = "rain"
 
 
+class BurjaWidget(Widget):
+    """The burja at Podnanos: one storm in the valley under Nanos, or one of the pictures that go with it."""
+
+    type: Literal["burja"]
+    view: Literal["scene", "force", "year"] = "scene"
+
+
 class TextWidget(Widget):
     """Words: paragraphs, headings, lists, bold and links in Markdown; never HTML."""
 
@@ -195,6 +202,7 @@ AnyWidget = Annotated[
     | LakeWidget
     | SnowWidget
     | RadiationWidget
+    | BurjaWidget
     | TextWidget,
     Field(discriminator="type"),
 ]

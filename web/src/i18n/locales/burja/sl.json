@@ -1,0 +1,70 @@
+{
+  "unit": "km/h",
+  "kmh": "{{v}} km/h",
+  "none": "Trenutno ni meritev s postaje.",
+  "lead": "Burja je hladen, sunkovit veter, ki se čez rob Nanosa spušča v Vipavsko dolino. Predvajajte vihar in poglejte, kaj počne.",
+  "which": "Kateri vihar",
+  "kind": {
+    "strongest": "Najmočnejši sunek: {{day}}",
+    "longest": "Najdaljši: {{day}}",
+    "newest": "Zadnji: {{day}}"
+  },
+  "at": "Podnanos, {{day}}",
+  "wind": "Povprečni veter {{mean}} km/h, smer: {{side}}",
+  "side": {
+    "0": "severni",
+    "1": "severovzhodni",
+    "2": "vzhodni",
+    "3": "jugovzhodni",
+    "4": "južni",
+    "5": "jugozahodni",
+    "6": "zahodni",
+    "7": "severozahodni"
+  },
+  "gap": "Za ta čas ni meritve",
+  "warm": "Zrak {{v}} °C",
+  "usual": "najmočnejši sunek v 10 minutah; običajno od {{low}} do {{high}}",
+  "fromStart": "Od začetka",
+  "toTop": "Na najmočnejši sunek",
+  "slider": "Čas v viharju",
+  "say": "{{time}}, sunki {{v}} km/h",
+  "courseTitle": "Sunki in povprečni veter (črtkano), km/h",
+  "legend": "Risba. Obris grebena je izračunan iz višin površja:",
+  "terrain": "Copernicus DEM",
+  "all": {
+    "title": "Ta vihar med vsemi drugimi",
+    "text": "Najmočnejši sunek je bil močnejši kot pri {{weaker}} od {{others}} drugih viharjev, trajal pa je dlje kot {{shorter}} od njih. Izberite drugo piko in poglejte tisti vihar.",
+    "label": "Vsi viharji po času",
+    "here": "{{day}}: {{v}} km/h, {{h}} h",
+    "up": "Najmočnejši sunek, km/h",
+    "along": "Trajanje, ure"
+  },
+  "measured": "Izmerjeno:",
+  "how": "Postaja ARSO v Podnanosu vsakih deset minut poda povprečni veter in najmočnejši sunek. Vetrna vreča, drevesa in trava na sliki sledijo tem meritvam. V sivem pasu pod krivuljama je 8 od 10 vseh sunkov od začetka meritev.",
+  "more": "Več o tem",
+  "rule": "Kaj šteje za en vihar, je naše pravilo in ne pravilo ARSO: sunki vsaj {{gust}} km/h iz smeri med {{from}}° in {{to}}°, in sicer v vsaj {{least}} desetminutnih meritvah. Vihar se konča po {{pause}} urah brez takega sunka. Po drugem pravilu bi bilo število viharjev drugačno.",
+  "since": "Meritve od {{first}} do {{last}}.",
+  "drawn": "Narisano in ne izmerjeno: oblak na grebenu, ki burjo pogosto spremlja, nihanje vetra med dvema meritvama, listje, tovornjak in vas. Iz meritev ni razvidno, ali je bila katera cesta zaprta.",
+  "force": {
+    "lead": "Dvakrat hitrejši veter potiska štirikrat močneje. Premaknite drsnik in poglejte, koliko je to.",
+    "wind": "Hitrost vetra",
+    "usual": "Močan veter: {{v}} km/h",
+    "storm": "Običajen vihar: {{v}} km/h",
+    "strongest": "Najmočnejši sunek: {{v}} km/h",
+    "kg": "{{v}} kg",
+    "person": "Človek",
+    "personText": "Kot bi vas nekdo potiskal s to težo ({{n}} N). Človek s {{weight}} kg bi se moral nagniti proti vetru za {{lean}}°.",
+    "umbrella": "Odprt dežnik",
+    "umbrellaText": "Tako močno vleče roko, če ga držite proti vetru ({{n}} N).",
+    "lorry": "Bok tovornjaka",
+    "lorryText": "Potisk na priklopnik z bokom {{area}} m² ({{n}} N).",
+    "calculated": "Izračunano in ne izmerjeno:",
+    "how": "sila = ½ × gostota zraka × hitrost² × površina × količnik upora. Sila je podana kot teža, ki pritiska enako močno.",
+    "values": "Gostota zraka 1,23 kg/m³. Površina in količnik upora: človek {{person}} m² in 1,1, dežnik {{umbrella}} m² in 1,3, bok priklopnika {{lorry}} m² in 1,1. To so zaokrožene, privzete vrednosti.",
+    "limits": "Velja za enakomeren veter, ki piha naravnost v predmet. Sunek traja le nekaj sekund, tovornjak pa ima še svojo težo in tovor, zato to ne pove, ali bi se prevrnil."
+  },
+  "year": {
+    "text": "Povprečno število viharjev na leto je {{all}}, med oktobrom in marcem pa se jih začne {{cold}}.",
+    "label": "Povprečno število viharjev na leto po mesecih"
+  }
+}

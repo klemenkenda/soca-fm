@@ -190,6 +190,7 @@ def _asks(widget, quantity):
         "indicator": [f"/indicators/{widget.get('code')}"],
         "lake": ["/lakes/cerknica/history"],
         "snow": [f"/series/days?key={SNOW}sneg_skupni&key={SNOW}sneg_novi&key={SNOW}t2m_klima"],
+        "burja": ["/burja/storms"],
         "text": [],
     }[widget["type"]]
 

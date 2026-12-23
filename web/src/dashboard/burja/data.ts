@@ -24,6 +24,27 @@ export function chosenOf(storms: readonly Storm[]): { kind: 'strongest' | 'longe
   return all.filter((a, i) => all.findIndex((b) => b.storm.start === a.storm.start) === i);
 }
 
+/** The strongest gust of the storm in the middle, and of the strongest one, m/s. */
+export function gustsOf(storms: readonly Storm[]): { middle: number; most: number } | null {
+  const all = storms.map((s) => s.gust).sort((a, b) => a - b);
+  return all.length ? { middle: (all[Math.floor((all.length - 1) / 2)]! + all[Math.floor(all.length / 2)]!) / 2, most: all.at(-1)! } : null;
+}
+
+/** Storms a year by the month in which they began, January first: some months have been measured in more years. */
+export function months(storms: readonly Storm[], first: string, last: string): number[] {
+  const [from, to] = [Date.parse(first), Date.parse(last)];
+  const measured = (year: number, month: number) => Date.UTC(year, month, 15) >= from && Date.UTC(year, month, 15) <= to;
+  return Array.from({ length: 12 }, (_, m) => {
+    let years = 0;
+    for (let y = new Date(from).getUTCFullYear(); y <= new Date(to).getUTCFullYear(); y++) if (measured(y, m)) years++;
+    const begun = storms.filter((s) => {
+      const d = new Date(s.start);
+      return d.getUTCMonth() === m && measured(d.getUTCFullYear(), m);
+    });
+    return years ? begun.length / years : 0;
+  });
+}
+
 /** How many of the others had a weaker strongest gust, and how many were shorter. */
 export const standing = (storm: Storm, storms: readonly Storm[]) => ({
   weaker: storms.filter((s) => s.gust < storm.gust).length,

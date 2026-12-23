@@ -37,8 +37,8 @@ export function stand(tree: readonly Branch[], push: number, side: number, shake
     const [x, y, way] = b.parent < 0 ? [0, 0, 0] : [into[at]!, into[at + 1]!, into[at + 2]!];
     let angle = way + b.turn;
     // each branch turns towards where the wind goes, the thin ones more, and never beyond it
-    const give = push * (0.03 + 0.055 * b.level);
-    angle += (side * 1.45 - angle) * give * Math.abs(side) + shake(i) * push * 0.035 * b.level;
+    const give = Math.min(0.6, push * (0.09 + 0.085 * b.level));
+    angle += (side * 1.5 - angle) * give * Math.abs(side) + shake(i) * push * 0.035 * b.level;
     into[i * 3] = x + Math.sin(angle) * b.length;
     into[i * 3 + 1] = y - Math.cos(angle) * b.length;
     into[i * 3 + 2] = angle;
