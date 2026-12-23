@@ -979,3 +979,46 @@ def test_an_alert_of_the_scheduler_says_what_the_problem_says(app, insider, grou
     assert made.status_code == 200 and "error_kind" in m.text and "Primer" not in m.text and "SECRET" not in m.text
     monkeypatch.setattr(bundle.sources, "ADMINS_ONLY", {"arso_live"}, raising=False)
     assert op.post(url, json={"about": "alert", "alert_ids": [one]}).status_code == 409
+
+
+@pytest.mark.parametrize("alone", [True, False])
+def test_a_mail_and_its_assessment_do_not_name_a_source_for_admins(conn, world, on, monkeypatch, alone):
+    """The whole way with the real list: the scheduler's problem, the request, the model's text, the mail, the store."""
+    from soca_fm import admins_only
+    from soca_fm.assist import mail
+    from soca_fm.jobs import alerts
+
+    name, sent, m = sorted(admins_only.NAMES)[0], [], Model()
+    assert set(bundle.secret_names()) == set(admins_only.NAMES)
+    monkeypatch.setattr(alerts, "send", lambda subject, body: sent.append(f"{subject}\n{body}") or True)
+    monkeypatch.setattr(mail.time, "sleep", lambda _: worker.answer_next(conn, m))
+
+    class Here:  # in place of a program of its own
+        def on(self):
+            return True
+
+        def start(self, key):
+            self.key = key
+
+        def text(self):
+            return mail.assess(conn, self.key)
+
+        def stop(self):
+            pass
+
+    bad = {"level": "critical", "job": name, "title": f"{name}: no new data", "text": f"{name}: nothing for 60 min."}
+    problems = {f"stale:{name}": bad}
+    if not alone:
+        problems["stale:arso_live"] = {k: world[0][k] for k in ("job", "title", "text")} | {"level": "critical"}
+    a = alerts.Alerts()
+    a.assessor = Here()
+    a.update(problems)
+    world[1]["alerts"][:] = [{"key": k, **p} for k, p in a.open.items()]
+    a.mail("url")
+    a.mail("url")
+    assert len(sent) == 1 and name not in sent[0].lower() and len(m.sent) == (0 if alone else 1)
+    assert ("may leave the server" in sent[0]) == alone and (alone or name not in m.text.lower())
+    kept = conn.execute(
+        "SELECT to_jsonb(a) FROM assessment a UNION ALL SELECT to_jsonb(c) FROM problem_case c"
+    ).fetchall()
+    assert name not in json.dumps(kept).lower()
