@@ -55,7 +55,8 @@ class Product:
     mode: str
     every: dt.timedelta | None = None  # poll: between two polls; periodic: between two runs
     critical: bool = False  # only current data at the provider: a gap is lost for good
-    # periodic, a day or longer: the local time of the runs, as "15:00" or "Thu 03:10" (``jobs.services.Service.at``);
+    # periodic, a day or longer: the local time of the runs, as "15:00", "Thu 03:10" or, on the 3rd of every
+    # month, "3 13:00" (``jobs.services.Service.at``);
     # without it the hour is that of the first run
     at: str = ""
     feed_limit: dt.timedelta | None = None  # time without a write before we worry (all feeds of the product)

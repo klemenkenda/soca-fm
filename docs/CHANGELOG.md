@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Four archives are kept up to date, D-188 (code)
+
+- New jobs for the open parts of archives that stood still at 17 and 18 December: `eea_aq_recent` (Thursday 03:10), `gee_recent` (Friday 03:10), `cmems_recent` (Sunday 03:10), `eo_sites_recent` (the 3rd of a month, 13:00). They ask only for what changed or is new. How every archive is refreshed stands in D-135.
+- `gee`, `cmems` and `eo_sites` without a product no longer refresh their open parts; `gee recent` and so on do.
+- To deploy, after D-192: pull, then restart the supervisor. Nothing starts at once: the jobs page shows the first run of each. No migration, no web build.
+
 ## 2026-12-23: New places have the class of their source, D-195 (code)
 
 - A place that the loader or the registry makes for series takes the class of their source. It is public only when a public source has series there or when it is a municipality, a country or the like. Until now it was public unless the code said otherwise.
