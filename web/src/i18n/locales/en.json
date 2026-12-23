@@ -1522,7 +1522,6 @@
     },
     "seriousOnly": "only with dead or badly injured",
     "cutNoEnd": "end not known",
-    "cutsMore": "and {{n}} more",
     "cutsHidden": "Power cuts are shown only to signed-in people with access to them. That nothing is drawn does not mean that there are no cuts.",
     "cutsMissing": "Cuts that last or are announced, from Elektro Maribor, Gorenjska and Primorska. The areas of Elektro Ljubljana and Elektro Celje are missing: an empty map there does not mean that there are no cuts.",
     "policeUntil": "Police accidents from {{from}} to {{to}}: the police publish them months later.",
@@ -2440,6 +2439,18 @@
       "telecom_site": "Telecommunications site"
     }
   },
+  "cuts": {
+    "title": "Power cuts",
+    "unplanned": "no power, unplanned",
+    "planned": "no power, planned",
+    "announced": "announced",
+    "near": "the place is known only by its settlement",
+    "nowhere": "the exact position is not known",
+    "later": "also those more than 24 hours ahead",
+    "now": "Without power now: {{n}}",
+    "coming": "Announced: {{n}}",
+    "none": "No cut is known of now."
+  },
   "board": {
     "title": "SOČA-DT",
     "licences": "Data and licences",
@@ -2543,6 +2554,7 @@
     }
   },
   "provenance": {
+    "cuts": "As the distributors publish the cuts on their own pages.",
     "title": "Where the data come from",
     "terms": "terms of use",
     "file": "file of {{day}}",

@@ -1590,7 +1590,6 @@
     },
     "seriousOnly": "samo z mrtvimi ali hudo poškodovanimi",
     "cutNoEnd": "konec ni znan",
-    "cutsMore": "in še {{n}}",
     "cutsHidden": "Izklope vidijo samo prijavljeni z dostopom do njih. Če ni nič narisano, to ne pomeni, da izklopov ni.",
     "cutsMissing": "Izklopi, ki trajajo ali so napovedani, pri podjetjih Elektro Maribor, Gorenjska in Primorska. Območji Elektra Ljubljana in Elektra Celje manjkata: prazen zemljevid tam ne pomeni, da izklopov ni.",
     "policeUntil": "Policijski podatki o nesrečah od {{from}} do {{to}}: policija jih objavi z nekajmesečnim zamikom.",
@@ -2544,6 +2543,18 @@
       "telecom_site": "Telekomunikacijski objekt"
     }
   },
+  "cuts": {
+    "title": "Izklopi elektrike",
+    "unplanned": "brez elektrike, nenačrtovano",
+    "planned": "brez elektrike, načrtovano",
+    "announced": "napovedano",
+    "near": "kraj je znan le po naselju",
+    "nowhere": "natančna lega ni znana",
+    "later": "tudi tisti čez več kot 24 ur",
+    "now": "Zdaj brez elektrike: {{n}}",
+    "coming": "Napovedano: {{n}}",
+    "none": "Zdaj ni znanega izklopa."
+  },
   "board": {
     "title": "SOČA-DT",
     "licences": "Podatki in licence",
@@ -2651,6 +2662,7 @@
     }
   },
   "provenance": {
+    "cuts": "Kakor izklope objavljajo distributerji na svojih straneh.",
     "title": "Od kod so podatki",
     "terms": "pogoji uporabe",
     "file": "datoteka z dne {{day}}",

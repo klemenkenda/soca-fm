@@ -1,0 +1,32 @@
+.cut { --ink: var(--panel-solid); --of: var(--ev-power-cut); display: block; }
+.cut svg { display: block; width: 100%; height: 100%; }
+.edge { fill: var(--map-land); }
+.body { fill: var(--of); stroke: var(--of); stroke-width: 2; }
+.near { fill: none; stroke: var(--of); stroke-width: 1.8; stroke-dasharray: 4 3.3; }
+.line, .gap { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.solid { fill: var(--ink); }
+.gap { stroke: var(--of); stroke-width: 6.5; }
+/* nobody planned it: the one mark in black and yellow, in both themes */
+.unplanned { --ink: #ffcf33; --of: #17191f; }
+.unplanned .edge { fill: #ffcf33; }
+.unplanned .near { stroke: #17191f; }
+.announced { --ink: var(--ev-power-cut); }
+.announced .body { fill: var(--panel-solid); }
+.announced .gap { stroke: var(--panel-solid); }
+
+/* on the map */
+.mark { cursor: pointer; }
+.mark:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 50%; }
+.count {
+  position: absolute; top: -6px; right: -8px; min-width: 17px; box-sizing: border-box; padding: 0 4px; font-size: 11px; font-weight: 700; line-height: 17px;
+  text-align: center; color: var(--panel-solid); background: var(--ev-power-cut); border-radius: 9px;
+}
+.unplanned .count { color: #ffcf33; background: #17191f; }
+.popup { font-size: 13px; line-height: 1.4; }
+.popup b { display: block; margin: 2px 0 4px; }
+.popup ul { margin: 0 0 8px; padding: 0; list-style: none; }
+.popup li { padding: 5px 0; border-top: 1px solid var(--border); }
+.popup small { display: block; opacity: 0.75; }
+.legend { display: grid; gap: 3px; margin: 4px 0 4px 26px; padding: 0; font-size: 12px; color: var(--muted); list-style: none; }
+.legend li { display: flex; gap: 7px; align-items: center; }
+.legend li > span:first-child { flex: none; width: 19px; height: 19px; }

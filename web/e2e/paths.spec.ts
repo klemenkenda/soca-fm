@@ -1258,3 +1258,44 @@ test('the map draws the water of a lake that comes and goes, and none where it i
   await expect(drawer).toContainText('Below 250 cm');
   await expect(drawn).toHaveCount(0);
 });
+
+test('power cuts are on the map without being asked for: full now, an outline when announced; a click says all', async ({ page }) => {
+  const at = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const cut = (id: number, kind: string, from: number, to: number, lon: number, station: string) => ({
+    event_id: id, type: `power_cut_${kind}`, source: 'power_cuts', ext_id: String(id), t_start: at(from), t_end: at(to), lon, lat: 46.05, geom_quality: 'exact',
+    entity_id: null, severity: null, magnitude: null, first_seen: at(-20), last_seen: at(0), attrs: { station, distributor: 'Elektro Maribor', reason: 'Revizija' },
+  }); // prettier-ignore
+  const table = answers(OPERATOR);
+  const sources = (table['GET /api/v1/sources']!.body as { items: object[] }).items;
+  table['GET /api/v1/sources'] = { body: { items: [...sources, { ...sources[0], name: 'power_cuts' }] } };
+  table['GET /api/v1/events/types'] = {
+    body: {
+      items: [
+        { code: 'power_cut', parent: null, name: 'Power cut', severity_scale: null },
+        { code: 'power_cut_planned', parent: 'power_cut', name: 'Planned power cut', severity_scale: null },
+      ],
+    },
+  };
+  await serveApi(page, table);
+  await page.route(/\/api\/v1\/events\?.*phase=/, (route) => {
+    const now = route.request().url().includes('phase=now');
+    const items = now
+      ? [cut(1, 'planned', -1, 3, 14.5, 'LIPA'), cut(2, 'planned', -1, 2, 14.501, 'HRAST')]
+      : [cut(3, 'planned', 5, 7, 15.4, 'BUKEV'), cut(4, 'planned', 90, 92, 13.9, 'JELKA')];
+    return route.fulfill({ json: { items, next: null, attribution: [] } });
+  });
+  await page.goto('/map');
+  const marks = page.locator('.leaflet-marker-icon[data-cut]');
+  await expect(marks).toHaveCount(2); // two near ones together, and not yet the one of the day after tomorrow
+  const now = page.getByRole('button', { name: 'Without power now: 2' });
+  await expect(now).toHaveAttribute('data-cut', 'planned');
+  await expect(page.getByRole('button', { name: 'Announced: 1' })).toHaveAttribute('data-cut', 'announced');
+  await now.click();
+  const popup = page.locator('.leaflet-popup-content');
+  await expect(popup).toContainText(/Planned power cut: TP Lipa.*Elektro Maribor · revizija/);
+  await expect(popup).toContainText('TP Hrast');
+  await page.getByRole('checkbox', { name: 'also those more than 24 hours ahead' }).check();
+  await expect(marks).toHaveCount(3);
+  await page.getByRole('checkbox', { name: /^Power cut/ }).uncheck();
+  await expect(marks).toHaveCount(0);
+});
