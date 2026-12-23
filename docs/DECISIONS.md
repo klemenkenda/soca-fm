@@ -3024,7 +3024,7 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **Two readings.** In winter the roads marked in the road events as closed for the winter are closed already, Vršič included although it can be open with snow chains. They are closed at one place, so that whoever lives along them still gets out.
 - **Each row says how firm it is**, by the residents at 9 and 11 minutes, and what the same break does in the other reading.
 - **Computed by a job once a day, only when a register or the winter closures changed**, and stored whole (`road_break_run`, `road_break`; migration 0027).
-- **Shown only to people with internal data who may also see the road events**, until the owner decides otherwise.
+- **Shown only to people with internal data who may also see the road events**, until the owner decides otherwise. The read-only role of the database does not see the tables.
 
 **Consequences.** Only the homes whose quickest way leads over a place can be affected by it, so only those are looked at again; a test holds this against the full search. On the registers of 2026-12-23: 24,113 places, 94 seconds to read, 57 to compute both readings (on a development PC), below 300 MB. The planned night window and resuming were therefore left out. 16 lines of roads with two carriageways, where the other one was not found, are left out and counted.
 
