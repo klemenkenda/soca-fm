@@ -2103,7 +2103,47 @@ The end of a download is given as a span between its speed over the last day and
 - **`arso_meteo` asks only for the days since**, from a week before its newest value, and adds them to the file: about 125 requests in place of 1,500 for the half-hourly stations.
 - A file of a Copernicus grid is replaced only when the new one has arrived.
 
-**Left for later** (the owner's to decide): how often open parts are refreshed during the year.
+**Left for later** (the owner's to decide): how often open parts are refreshed during the year. Decided on 23 December 2026 (D-188):
+
+### How each archive is kept up to date (the table that D-135 left open)
+
+Decided by the owner on 23 December 2026: every archive is refreshed, also those that no page uses. The rule for all: a connector fetches what is new, and whole histories only where there is no other way. Sizes and dates are those of 23 December.
+
+**A. Stood still, a job is or will be made**
+
+| Archive | Newest value | One run asks | How often | State |
+|---|---|---|---|---|
+| `eea_aq` E2a | 18 Dec | 4 lists, 75 files if all changed, about 40 MB | weekly, Thursday 03:10 | this decision |
+| `gee` | 17 Dec | about 15 computations, 1 MB; compute quota by the month | weekly, Friday 03:10 | this decision |
+| `cmems` | 17 Dec | the catalogue 5 times; new days of what was updated, at most 15 MB | weekly, Sunday 03:10 | this decision |
+| `eo_sites` | 17 Dec | 3 computations, 5 MB; same quota as `gee` | monthly, on the 3rd at 13:00 | this decision |
+| `nasa_power` | 16 Dec | 32 requests, 27 MB with the whole history | monthly | after a change that asks for new days alone |
+| `open_meteo` archive, air quality | 17 Dec | 8 parts, 12 MB; 10,000 calls a day | monthly | the same |
+| `cdse_stats` NDVI | 7 Dec | 12 parts, 0.1 MB; about 10,000 units a month, ran out before | monthly | the same |
+| `copernicus_cds` points | 11 Dec | 96 requests, 3 GB, over an hour | monthly | the same, not before |
+
+**B. Registers, fetched by hand; an importer has to follow the file**
+
+| Register | One run | How often |
+|---|---|---|
+| `zzzs_rizddz` | 2 requests, 0.5 MB | monthly |
+| `osm` places; power lines | 3 requests, 5 MB; 0.3 GB | monthly; half-yearly |
+| `gurs_rn`, `gurs_kn` | 3 requests each, 109 and 94 MB | quarterly |
+| `gurs_kgi`, `gurs_rpe` | 15 and 16 requests, 536 and 19 MB | half-yearly |
+| `drsv_hidro` | 12 requests, 525 MB; only files with a new date | half-yearly |
+| `traffic` counts by year, bicycles | about 40 files, 10 MB | yearly |
+| `calendar` | reaches to 2028 | yearly |
+| `zgs` | 90 MB | every few years |
+
+What happens to an entity that is gone from the new file is decided with each register, before its first run.
+
+**C. Goes on by itself:** `open_meteo` past forecasts, `geosphere` history, `cams_eu_forecast`, `efas_forecast`, `efas_historical`, `glofas_historical`; the weekly jobs of `sistat`, `eurostat`, `firms`, `gurs_etn` and `elektro_ljubljana`.
+
+**D. Versions and closed series:** `eobs` (38 GB) only when a new version is wanted; `eea_aq` E1a once a year, when a year is verified; Airbase is closed; `published` is looked through every half year (`provenance --published`). Never: `modis_ornl`, `atena`, `sunseed`, `census_grid`, `static`.
+
+**E. Waits:** `arso_meteo` beyond its 13 main stations and `arso_hydro` (ends in 2024), whose queue of over 200,000 parts needs an order of its own; `police_accidents` for the owner; `ehyd_daily` and `energetika-portal` are not in the repository.
+
+**Order:** A in the order above, then `zzzs_rizddz` and `osm`, GURS and DRSV last.
 
 ## D-136: Lakes from the state water cadastre (2026-12-22)
 
@@ -3159,3 +3199,47 @@ A station's measurements of one quantity go by the series' own names (`series_na
 - **The stored values are repaired from a copy of the files** (`store.nap_clock_repair`), series by series in one transaction each, and the files after them. They cannot be moved in place: often the instant an hour earlier is taken by another value.
 
 **Consequences.** Until the repair, charts of these stations have an hour of overlap at the restart. Alerts on unusual values that were opened with the late times stay as they are.
+
+## D-195: A new place has the class of the source that reports about it
+
+**Date.** 2026-12-23. **Status.** accepted.
+
+**Context.** Who may see a series follows its source, and a source that the code does not know is `restricted`. A place was `public` unless a rule said otherwise, in the code (`Place.access_class`) and as the default of the table. When the drinking water was brought to the server, a loader with older code would have made 972 places of a restricted source public. A person noticed in time.
+
+**Decision.** For a place that the loader or the registry makes new:
+
+- What the place itself says goes first (the areas of the drinking water: `restricted`). Of several statements the strictest holds.
+- Else it is `public` when a public source has series there, or when its type is one whose names and outlines everybody knows: country, statistical region, municipality, settlement, bidding zone, administrative unit (`entities.COMMON`).
+- Else it has the most open class of its sources. A source that the code does not know counts as `restricted`.
+- **A place that exists keeps its class**, unless a public source comes to it, it says another itself, or only internal sources have it. A sync of the whole registry decides the last, never the loader, which sees one source at a time. The database must agree: a sync goes on when the file of a source is missing or cannot be read, and the series of that source in the database then keep the place as it was. A place that a register describes does not become internal either.
+- The importers of registers write the class of what they make; a test fails for a statement that makes an entity without one.
+
+**Consequences.** On 23 December 2026, 4,807 places were public although all their series were restricted or internal.
+
+- 1,871 of them are stations, car parks and charging sites of NAP, public by D-108: the code states it, also for new ones.
+- 52 are administrative units, or carry the data of a public register.
+- Six hang on internal sources only (four wells and a counter of `atena`, a grid point of `sunseed`): the first sync after the deploy makes them internal.
+- 2,878 stay as they are until the owner decides, among them 1,697 traffic counters, 602 fuel stations and 442 land patches. Until then a new fuel station is hidden from who is not logged in while the older ones are shown.
+
+A process that still runs older code is not held back by this: after a deploy the loader has to be restarted.
+
+## D-188: Archives are kept up to date by asking for what is new (2026-12-23)
+
+**Context.** A download ends when its closed parts are here, and an open part (the running year or month) was then never asked for again. So the archives of the first download stood still at 17 and 18 December. How often they are refreshed was left to the owner in D-135.
+
+**Decision, for `eea_aq`, `cmems`, `gee` and `eo_sites`.**
+
+- **A job of its own for the open parts** (`eea_aq_recent`, `cmems_recent`, `gee_recent`, `eo_sites_recent`). The download queue fetches a part whole, once, after it has closed, and leaves the open ones of `cmems`, `gee` and `eo_sites` to the jobs.
+- **Asked first whether anything changed.** The EEA by the ETag of each file (the first time by the date of ours); Copernicus Marine by the date of the last update in its catalogue. Earth Engine offers nothing of the kind for a computation.
+- **Only new days**, with those before our newest value that may still change: 10 days for `gee` and the daily sea temperature, 31 for the reanalyses of the sea, 10 for `eo_sites` (30 for Landsat). The EEA has whole files only.
+- **A corrected value replaces ours, one that is gone is taken back**, within the days asked for. Corrections further back come when the part closes.
+- **An answer that lacks more than a tenth of our values of its days (and more than 24) is not believed**: ours stay, and the job fails.
+- **Unverified never replaces verified.** Days that E1a has are left out of E2a. When a file of the EEA begins later than before, as may happen in January, the older values stay in a file of their own (`E2a_<file>_to_<year>`).
+- **When the quota of Earth Engine is used up, nothing more is asked until the 2nd of the next month**, by neither connector, and the run counts as good with a note in the log. The quota is known by the words of the refusal, which we have never seen; another refusal ends the run as a failure.
+- **After a failure the provider is asked again the next day**, not every hour.
+- **Silence shows.** A job fails when a product has had no newer value for longer than usual: 13 days for the EEA and the daily sea temperature, 21 to 45 for most of `gee`, 62 for `eo_sites`, 120 for the reanalyses, 430 for the yearly evaporation of MODIS. These are first guesses.
+- **Each has a fixed hour** (`Product.at`, local time; D-192). These four are apart from each other and from the backup, the loader's nightly check and the forecasts.
+
+**Their means.** The new days are older than the 3 days for which the hourly means refresh themselves; the nightly job of D-192 makes them.
+
+**Not covered.** The reanalyses of the sea for the end of a year come in March, when the year is fetched whole. MODIS evaporation (`mod16a2`) is published once a year, and ten windows of 2026 are already marked as empty for good: they need to be cleared when the year 2026 comes out.

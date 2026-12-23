@@ -4,6 +4,25 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Four archives are kept up to date, D-188 (code)
+
+- New jobs for the open parts of archives that stood still at 17 and 18 December: `eea_aq_recent` (Thursday 03:10), `gee_recent` (Friday 03:10), `cmems_recent` (Sunday 03:10), `eo_sites_recent` (the 3rd of a month, 13:00). They ask only for what changed or is new. How every archive is refreshed stands in D-135.
+- `gee`, `cmems` and `eo_sites` without a product no longer refresh their open parts; `gee recent` and so on do.
+- To deploy, after D-192: pull, then restart the supervisor. Nothing starts at once: the jobs page shows the first run of each. No migration, no web build.
+
+## 2026-12-23: New places have the class of their source, D-195 (code)
+
+- A place that the loader or the registry makes for series takes the class of their source. It is public only when a public source has series there or when it is a municipality, a country or the like. Until now it was public unless the code said otherwise.
+- The places that exist keep their class, except six that hang on internal sources only: the first sync makes them internal.
+- To deploy: pull, restart the supervisor and the loader with it: a loader that still runs the older code makes public places as before. No migration, no web build.
+
+## 2026-12-23: Energy-Charts' day-ahead prices come for tomorrow (code)
+
+- The prices of Slovenia, Austria, Hungary and northern Italy are asked to the end of tomorrow; load, generation and flows still end with yesterday. The same one try a day and not a request more.
+- The job runs at 15:00, as the prices are settled about noon; until now it kept the hour of its first run. After no answer it is left alone for 24 hours, not 20, or each bad day would move the try four hours towards the morning. A connector can state such an hour (`Product.at`).
+- The pages on sun and price and on the network charge take their last day from the load, so they show the same days as before.
+- To deploy, after the try of 23 December at about 18:00 has ended: pull, then the supervisor has to take in the new hour of the job. No migration. Look at the first run: how the API answers to an end ahead of what it has is not known.
+
 ## 2026-12-23: Four more tools at /mcp: counts of events, forecasts, dashboards, the system (code)
 
 - `event_counts`: how many events, by type, day or hour, or of one type over a longer time with the places where most happened. `forecast`: the groups, a group in short, or the curve of a series with its band and accuracy. `dashboards`: what the dashboards show, and the indicators with their definitions and values. `system`: what is not well; with the scope `ops` also jobs, logs, the loader, archives and machines.

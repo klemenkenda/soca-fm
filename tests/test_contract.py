@@ -184,7 +184,7 @@ ALLOWED_WRITES = {
     ("arso_meteo", "stations", "write_text"), ("arso_meteo", "_save_asked", "write_text"),
     ("atena", "fetch", "open:a"), ("atena", "fetch", "open:wb"),
     ("ecmwf_opendata", "process_run", "write_bytes"),
-    ("eea_aq", "run", "to_csv"),
+    ("eea_aq", "_run", "to_csv"),
     ("eles_slovenija", "_find", "write_text"),   # the address of the report, remembered for a day
     ("eobs", "download", "open:wb"),
     ("nib_buoy", "_ca_bundle", "write_text"),

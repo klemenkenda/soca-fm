@@ -22,6 +22,10 @@ timestamp of an hourly value is the END of its hour in UTC, and the hourly serie
 ``period_end`` (D-140). 2001-2004 are probably one hour later still. Daily values are
 stamped 00:00 of their date.
 
+The job ``eea_aq_recent`` (product ``e2a``, weekly, D-188) asks for the list of files and for each file only
+whether it changed (ETag, or the time of our copy). When a file no longer begins where ours did (a new year), the
+older values stay in ``E2a_<file>_to_<year>``. E2a gives nothing for days that the verified E1a has.
+
 Requires pyarrow to convert to tidy form (raw parquet is always stored).
 Station coordinates (--stations-only refreshes them without downloading data):
   1. EEA PanEuropean_metadata.csv (complete, but often 403/503), else
@@ -36,11 +40,22 @@ import datetime as dt
 import io
 import json
 import logging
+from email.utils import format_datetime
 
 import pandas as pd
 
-from .chunks import SAVED, Chunk, run_chunks
-from .common import HAS_PARQUET, RateLimiter, get_session, save_raw, source_dir, write_series_meta
+from . import recent
+from .chunks import SAVED, SKIPPED, Chunk, run_chunks
+from .common import (
+    HAS_PARQUET,
+    RateLimiter,
+    get_session,
+    out_path,
+    save_frame,
+    save_raw,
+    source_dir,
+    write_series_meta,
+)
 from .contract import Alias, Connector, Download, Opt, Options, Product
 from .meta import SeriesMeta, period
 
@@ -87,7 +102,13 @@ SPEC = Connector(
         Product(
             "e2a",
             mode="periodic",
-            every=dt.timedelta(days=1),  # dataset 1, current year: grows daily
+            every=dt.timedelta(days=7),  # dataset 1, current year: grows daily
+            job="eea_aq_recent",
+            args="e2a",
+            title="EEA air quality: the current year, files that changed",
+            at="Thu 03:10",
+            timeout=dt.timedelta(hours=2),
+            late=dt.timedelta(days=9),
             plan_needs_network=True,
         ),
         Product("stations", mode="import", chunked=False),  # refresh station coordinates only
@@ -106,7 +127,8 @@ SPEC = Connector(
         Download("--datasets 1,2,3", queue="noauth:eea_aq"),
     ],
 )
-REFRESH_OPEN = dt.timedelta(0)  # E2a files grow daily: asked again at every run
+REFRESH_OPEN = dt.timedelta(0)  # E2a files grow daily: asked at every run whether they changed
+QUIET = {"E2a": 13}  # days without a newer value before the job reports it: two runs that brought nothing
 
 
 def years(dataset: int, today: dt.date) -> range:
@@ -285,7 +307,52 @@ def meta_of(sid: str, label: str) -> SeriesMeta:
     )
 
 
+def verified_until(name: str) -> pd.Timestamp | None:
+    """The newest time in the verified file (E1a) of the sampling point of an E2a file."""
+    return recent.newest(NAME, ["E1a_" + name.removeprefix("E2a_")])
+
+
+def keep_older(name: str, old: pd.DataFrame) -> None:
+    """Values from before the beginning of the provider's new file: they stay, in a file of their own."""
+    if old.empty:
+        return
+    own = f"{name}_to_{old['timestamp'].max().year}"
+    if out_path(NAME, own).exists():
+        old = pd.concat([recent.held(NAME, Chunk(own)), old]).drop_duplicates(recent.KEY, keep="last")
+    save_frame(old, NAME, own)
+    log.info("%s begins later than before: %d older values kept in %s", name, len(old), own)
+
+
+def current(c: Chunk, content: bytes, force: bool):
+    """The table of a newer E2a file: with what it takes back, without the days that are verified."""
+    new, verified = to_tidy(io.BytesIO(content)), verified_until(c.name)
+    have = recent.held(NAME, c)
+    if verified is not None:  # or the unverified values would replace the verified ones in the store
+        new = new[new["timestamp"] > verified]
+        have = None if have is None else have[have["timestamp"] > verified]
+    if have is None or new.empty:
+        return new
+    first = new["timestamp"].min()
+    out = recent.joined(have, new, first, careful=not force)
+    keep_older(c.name, have[have["timestamp"] < first])
+    return out if out is SKIPPED else out[out["timestamp"] >= first]
+
+
 def run(product: str, opts: Options) -> list[str] | None:
+    if product != "e2a":
+        return _run(product, opts)
+    return recent.watched(
+        NAME,
+        "eea_aq_recent",
+        opts,
+        lambda: _run(product, opts) or [],
+        latest=lambda: {"E2a": recent.newest(NAME, [p.stem for p in source_dir(NAME).glob("E2a_*.parquet")])},
+        quiet=QUIET,
+        again=7,
+    )
+
+
+def _run(product: str, opts: Options) -> list[str] | None:
     sess, lim = get_session(), RateLimiter(0.2)
     if product == "stations":
         meta = station_metadata(sess)
@@ -307,18 +374,51 @@ def run(product: str, opts: Options) -> list[str] | None:
     if opts.dry_run:
         return run_chunks(NAME, chunks, None, opts, refresh_open_after=REFRESH_OPEN)
     label_series()
-    if not opts.extra.get("_stations_listed"):  # once per command, whatever the number of datasets
+    # once per command, whatever the number of datasets; not every week with the current year
+    if not opts.extra.get("_stations_listed") and not (
+        product == "e2a" and (source_dir(NAME) / "stations_eea.csv").exists()
+    ):
         opts.extra["_stations_listed"] = True
         meta = station_metadata(sess)
         if meta is not None:
             meta.to_csv(source_dir(NAME) / "stations_eea.csv", index=False)
     force = opts.force
+    versions = recent.read_state(NAME, "versions")  # {E2a file: the ETag of our copy}
+    came: dict[str, str] = {}
+
+    def has_changed(c: Chunk, local):
+        """The answer for an E2a file, None if ours is still the newest."""
+        ask = {}
+        if local.exists() and out_path(NAME, c.name).exists() and not force:
+            if local.name in versions:
+                ask = {"If-None-Match": versions[local.name]}
+            else:  # fetched before the ETags were kept
+                at = dt.datetime.fromtimestamp(local.stat().st_mtime, dt.timezone.utc)
+                ask = {"If-Modified-Since": format_datetime(at, usegmt=True)}
+        with lim:
+            r = sess.get(c.item, headers=ask, timeout=300)
+        if r.status_code == 304:
+            return None
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code} {c.item}")
+        if r.headers.get("ETag"):
+            came[c.name] = r.headers["ETag"]
+        return r
 
     def fetch_one(c: Chunk):
         fname = c.item.rsplit("/", 1)[-1]
         label = c.name.split("_", 1)[0]
         local = source_dir(NAME) / "files" / label / fname
-        if not local.exists() or force or c.open:  # E2a files grow daily; verified/historical are static
+        if c.open and HAS_PARQUET:  # E2a files grow daily
+            r = has_changed(c, local)
+            if r is None:
+                return SKIPPED
+            frame = current(c, r.content, force)
+            save_raw(r.content, NAME, f"{label}/{fname}")
+            if frame is SKIPPED:
+                keep_version(c)
+            return frame
+        if not local.exists() or force or c.open:  # verified/historical are static
             with lim:
                 r = sess.get(c.item, timeout=300)
             if r.status_code != 200:
@@ -328,7 +428,14 @@ def run(product: str, opts: Options) -> list[str] | None:
             return SAVED
         return to_tidy(local)
 
+    def keep_version(c: Chunk):
+        """Only after its table is written: a run that stops before that asks for the file again."""
+        if c.name in came:
+            versions[c.item.rsplit("/", 1)[-1]] = came.pop(c.name)
+            recent.save_state(NAME, "versions", versions)
+
     def after(c: Chunk, df):
+        keep_version(c)
         if df is not None:
             write_series_meta(NAME, [meta_of(sid, c.name.split("_", 1)[0]) for sid in df["series_id"].unique()])
 
