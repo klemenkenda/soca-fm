@@ -96,6 +96,7 @@ from .forecasts import (
     SeriesForecast,
 )
 from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
+from .market import Property
 from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .radiation import RadiationNights, RadiationRain, RadiationRules, RadiationSnow, RadiationStations
 from .registry import (
@@ -269,6 +270,7 @@ __all__ = [
     "PasswordChange",
     "PasswordLogin",
     "Problem",
+    "Property",
     "Providers",
     "Quantity",
     "QuantityPage",
