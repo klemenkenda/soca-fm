@@ -8,7 +8,7 @@ Times are local (CET) unless marked UTC.
 
 - "New sources of data": a line of time with one mark per source, at the moment its first data were in the system, and below it the same sources as a table. Each names the forecasts and the dashboards made with it. To filter, zoom, drag and play; the line and the table are one choice.
 - New: `GET /api/v1/arrivals`, a kind of widget `source_arrivals`, and `source.meta.added`, written once per source by the registry sync. Everybody sees only the sources, forecasts and dashboards open to them.
-- To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync`, `jobs restart registry`. The next registry sync (every 30 minutes) fills the times; until then the line is empty. No migration.
+- To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, `python -m soca_fm.api.dashboards sync`, `jobs restart registry`. The next registry sync (every 30 minutes) fills the times; until then the line is empty. No migration.
 
 ## 2026-12-23: What a visitor does not see is named whole (code)
 
