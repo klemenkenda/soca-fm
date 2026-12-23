@@ -8,7 +8,6 @@ import {
   useAlerts,
   useEventSummary,
   useExpected,
-  useNewestEvents,
   useQuantities,
   useLatestOf,
   useSeriesChart,
@@ -19,7 +18,8 @@ import {
 import { AlertList } from '../components/alerts/AlertList';
 import { OfficialList } from '../components/alerts/OfficialWarnings';
 import { Attribution } from '../components/Attribution';
-import { useEventNames } from '../components/overview/eventNames';
+import { EventPhases } from '../components/events/EventPhases';
+import { useCalmTypes, useEventNames } from '../components/overview/eventNames';
 import { diverging, sequential, WIND } from '../components/overview/geo';
 import overview from '../components/overview/overview.module.css';
 import { abroad, QuantityMap, useNewest } from '../components/overview/QuantityMap';
@@ -28,7 +28,6 @@ import curve from '../components/SeriesChart.module.css';
 import { Answer, Failed, Forbidden, Loading, NoData } from '../components/states';
 import { Value } from '../components/Value';
 import { formatAge, formatDay, formatNumber, formatTime, formatUnit, plainCode, seriesLabel } from '../format';
-import { useNow } from '../hooks';
 import { eventColour, quantityColour } from '../colours';
 import { Titled } from './Titled';
 import { indicatorOf, ofSeries } from './about';
@@ -42,6 +41,7 @@ import { placeName } from '../placeName';
 /** Drawings that only one dashboard has: loaded by who opens it. */
 const Buoy = lazy(() => import('./buoy/Buoy'));
 const Lake = lazy(() => import('./lake/Lake'));
+const Radiation = lazy(() => import('./radiation/Radiation'));
 const Snow = lazy(() => import('./snow/Snow'));
 
 /** `numbers`: the series of all the numbers on the dashboard, which are asked for together. */
@@ -105,6 +105,16 @@ export function Widget({ widget: w, filters, numbers }: {
         <Frame widget={w} title={t(`lake.view.${view}`)}>
           <Suspense fallback={<Loading />}>
             <Lake view={view} />
+          </Suspense>
+        </Frame>
+      );
+    }
+    case 'radiation': {
+      const view = w.view ?? 'rain';
+      return (
+        <Frame widget={w} title={t(`radiation.view.${view}`)}>
+          <Suspense fallback={<Loading />}>
+            <Radiation view={view} />
           </Suspense>
         </Frame>
       );
@@ -366,30 +376,12 @@ function Alerts({ widget: w }: { widget: Of<'alert_list'> }) {
 }
 
 function Events({ widget: w }: { widget: Of<'table'> }) {
-  const { t, i18n } = useTranslation();
-  const events = useNewestEvents(w.top ?? 10);
-  const { nameOf } = useEventNames(i18n.language);
-  const now = useNow();
+  const { t } = useTranslation();
+  const types = useCalmTypes();
+  const third = Math.max(2, Math.ceil((w.top ?? 10) / 3));
   return (
     <Frame widget={w} title={t('dashboard.types.table')}>
-      <Answer query={events} isEmpty={(page) => page.items.length === 0}>
-        {(page) => (
-          <>
-            <ul className={css.rows}>
-              {page.items.map((e) => (
-                <li key={e.event_id}>
-                  <span>{nameOf(e.type)}</span>
-                  <span className={css.number}>
-                    {e.severity != null && e.severity > 0 && t('overview.severity', { n: e.severity })}
-                  </span>
-                  <span className={css.age}>{formatAge((now - Date.parse(e.t_start)) / 1000, i18n.language)}</span>
-                </li>
-              ))}
-            </ul>
-            <Attribution credits={page.attribution} />
-          </>
-        )}
-      </Answer>
+      {types !== null && <EventPhases rows={{ now: third + 1, coming: third, over: third }} filter={{ type: types }} />}
     </Frame>
   );
 }

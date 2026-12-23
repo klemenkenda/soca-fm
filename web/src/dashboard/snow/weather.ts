@@ -65,6 +65,15 @@ export type Norms = readonly (Usual | null)[];
 
 /** One day as it was. */
 export function weatherOf(snow: Snow, m: Measured, norms: Norms, i: number): Weather {
+  // at speed the same days are asked for again and again
+  if (known.of[0] !== snow || known.of[1] !== m || known.of[2] !== norms) known = { of: [snow, m, norms], days: new Map() };
+  let day = known.days.get(i);
+  if (!day) known.days.set(i, (day = lookUp(snow, m, norms, i)));
+  return day;
+}
+let known: { of: unknown[]; days: Map<number, Weather> } = { of: [], days: new Map() };
+
+function lookUp(snow: Snow, m: Measured, norms: Norms, i: number): Weather {
   const depth = snow.value(i);
   const before = i > 0 ? snow.value(i - 1) : null;
   let fell = 0;

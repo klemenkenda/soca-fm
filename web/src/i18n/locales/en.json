@@ -87,6 +87,16 @@
     "asOf": "{{time}} ({{age}})",
     "of": "of {{total}}"
   },
+  "radiation": {
+    "view": {
+      "rain": "Rain: how high does it go?",
+      "whatif": "Try it: rain, snow and a still night",
+      "snow": "A winter under snow",
+      "night": "Still nights",
+      "front": "A rain front crosses the country",
+      "height": "Does height matter?"
+    }
+  },
   "snow": {
     "about": "How it is measured and what is drawn",
     "view": {
@@ -638,6 +648,36 @@
     "water": "River or water",
     "waterKind": "Kind of water",
     "areaBy": "{{area}}, by the state water cadastre",
+    "cover": {
+      "alpineGrassland": "Alpine grassland",
+      "arable": "Arable",
+      "bareOpen": "Bare open",
+      "builtUp": "Built up",
+      "dryOpen": "Dry open vegetated",
+      "broadleaf": "Forest broadleaf",
+      "conifer": "Forest conifer",
+      "mixed": "Forest mixed",
+      "hops": "Hops",
+      "marshMeadow": "Marsh meadow",
+      "meadow": "Meadow",
+      "olives": "Olive grove",
+      "orchardExtensive": "Orchard extensive",
+      "orchardIntensive": "Orchard intensive",
+      "wetland": "Other wetland",
+      "overgrown": "Overgrown",
+      "peatBog": "Peat bog",
+      "reed": "Reed",
+      "sea": "Sea",
+      "vineyard": "Vineyard",
+      "water": "Water",
+      "at": "{{cover}}, {{place}}"
+    },
+    "patch": {
+      "lakeFloor": "Cerkniško jezero, lake floor",
+      "lakeNorth": "Cerkniško jezero, north",
+      "lakePivka": "Intermittent lake near Pivka",
+      "gulf": "Sea, Gulf of Koper"
+    },
     "given": {
       "lake": "Unnamed lake",
       "oxbow": "Unnamed oxbow",
@@ -689,7 +729,33 @@
     "largest": "Largest extent",
     "largestBy": "{{area}} seen from space (contains modified Copernicus Sentinel data 2018–2026)"
   },
+  "plantKind": {
+    "solar": "Solar power plant",
+    "wind": "Wind power plant",
+    "hydro": "Hydropower plant",
+    "pumped": "Pumped storage plant",
+    "thermal": "Thermal power plant",
+    "nuclear": "Nuclear power plant",
+    "biomass": "Biomass power plant",
+    "biogas": "Biogas power plant",
+    "waste": "Waste-to-energy plant",
+    "other": "Power plant of another or unknown kind"
+  },
+  "plantKinds": {
+    "solar": "Solar",
+    "wind": "Wind",
+    "hydro": "Hydro",
+    "pumped": "Pumped storage",
+    "thermal": "Thermal",
+    "nuclear": "Nuclear",
+    "biomass": "Biomass",
+    "biogas": "Biogas",
+    "waste": "Waste",
+    "other": "Other or not known"
+  },
   "entityMap": {
+    "plants": "Power plants",
+    "megawatts": "{{n}} MW",
     "plantsHint": "Only some of them: of the solar plants about 1 in 90. Slovenia had 69,641 with 1,571 MW at the end of 2025 (Ministry of the Environment, Climate and Energy).",
     "supplyHint": "Assumed: the nearest substation of the distribution company, not data of the operator.",
     "title": "Map of objects",
@@ -872,6 +938,33 @@
     "type": "Event",
     "start": "Start",
     "magnitude": "Size"
+  },
+  "eventLine": {
+    "weather": { "fog": "Fog, reduced visibility", "snow": "Snow on the road", "ice": "Ice on the road", "wind": "Strong wind on the road", "water": "Water on the road" },
+    "noEnd": "since {{from}}, end not known",
+    "depth": "{{v}} km deep",
+    "felt": "felt by people",
+    "megawatts": "up to {{v}} MW not available",
+    "peak": "highest {{v}}",
+    "threshold": "threshold {{v}}",
+    "reason": "reason given by the distributor: {{v}}",
+    "early": "ended before the time announced",
+    "units_one": "{{count}} unit",
+    "units_other": "{{count}} units",
+    "accident": { "1": "material damage", "2": "minor injury", "3": "serious injury", "4": "death" },
+    "road": { "1": "small effect on traffic", "2": "medium effect on traffic", "3": "large effect on traffic", "4": "very large effect on traffic" },
+    "phase": { "now": "Now", "coming": "Coming", "over": "Over" },
+    "none": { "now": "Nothing is going on now.", "coming": "Nothing is announced.", "over": "Nothing has ended in this time." },
+    "planned_one": "{{count}} planned power cut",
+    "planned_other": "{{count}} planned power cuts",
+    "unplanned_one": "{{count}} unplanned power cut",
+    "unplanned_other": "{{count}} unplanned power cuts",
+    "cuts_one": "{{count}} power cut",
+    "cuts_other": "{{count}} power cuts",
+    "flashes_one": "{{count}} lightning flash",
+    "flashes_other": "{{count}} lightning flashes",
+    "others": "and {{n}} more",
+    "more": "Show more"
   },
   "eventType": {
     "lightning": "lightning",
@@ -1329,16 +1422,18 @@
     "all": "all values",
     "below": "below {{v}}",
     "from": "{{v}} and more",
-    "eventsDay": "Where events began in the last 24 hours",
+    "eventsDay": "Where important events began in the last 24 hours",
     "stations_one": "{{n}} station, measured in the last day",
     "stations_other": "{{n}} stations, measured in the last day",
     "asTable": "Show as a table",
     "station": "Station",
     "measured": "Measured",
-    "lastDay": "Last 24 hours",
-    "recent": "Latest events",
-    "noEvents": "No events in this time.",
-    "activity": "Events by hour, last 7 days",
+    "lastDay": "Important events, last 24 hours",
+    "onlyNewest": "Only the newest events are counted ({{n}}); there were more.",
+    "allEvents": "All events, also technical help and roadworks",
+    "recent": "What is going on",
+    "noEvents": "No important events in this time.",
+    "activity": "Important events by hour, last 7 days",
     "eventCount_one": "{{n}} event",
     "eventCount_other": "{{n}} events",
     "severity": "severity {{n}}",
@@ -1461,7 +1556,6 @@
     },
     "seriousOnly": "only with dead or badly injured",
     "cutNoEnd": "end not known",
-    "cutsMore": "and {{n}} more",
     "cutsHidden": "Power cuts are shown only to signed-in people with access to them. That nothing is drawn does not mean that there are no cuts.",
     "cutsMissing": "Cuts that last or are announced, from Elektro Maribor, Gorenjska and Primorska. The areas of Elektro Ljubljana and Elektro Celje are missing: an empty map there does not mean that there are no cuts.",
     "policeUntil": "Police accidents from {{from}} to {{to}}: the police publish them months later.",
@@ -1848,7 +1942,7 @@
       "indicator": "Indicator",
       "official_warnings": "Official warnings",
       "ranking": "Highest or lowest places",
-      "table": "Newest events",
+      "table": "Events",
       "bar": "Events counted",
       "heat_calendar": "A year by days",
       "text": "Text",
@@ -1858,7 +1952,8 @@
       "exposure_buildings": "Single buildings",
       "lake": "Lake Cerknica",
       "snow": "Snow on Kredarica",
-      "buoy": "Buoy Vida"
+      "buoy": "Buoy Vida",
+      "radiation": "Natural radiation"
     },
     "counts": {
       "open_alarms": "Open alarms",
@@ -2378,7 +2473,43 @@
       "telecom_site": "Telecommunications site"
     }
   },
+  "cuts": {
+    "title": "Power cuts",
+    "unplanned": "no power, unplanned",
+    "planned": "no power, planned",
+    "announced": "announced",
+    "near": "the place is known only by its settlement",
+    "nowhere": "the exact position is not known",
+    "later": "also those more than 24 hours ahead",
+    "now": "Without power now: {{n}}",
+    "coming": "Announced: {{n}}",
+    "none": "No cut is known of now."
+  },
   "board": {
+    "load": {
+      "title": "112 interventions in 24 hours per 1,000 inhabitants, from 3 on",
+      "count_one": "{{n}} intervention",
+      "count_other": "{{n}} interventions",
+      "rate": "{{rate}} per 1,000 inhabitants"
+    },
+    "demo": {
+      "start": "Demo",
+      "hint": "Plays a busy day of the past: the floods of August 2023",
+      "band": "DEMO · {{date}} · not live",
+      "clock": "Time of that day",
+      "mean": "mean of the day",
+      "pause": "Pause",
+      "play": "Play",
+      "time": "Time of the day",
+      "back": "Back to live",
+      "about": "What is shown",
+      "what": "The board as it would have looked that day, by the same rules as now: interventions of 112 for six hours, near ones of a kind together.",
+      "levels": "The rivers were worked out afterwards. Of 2023 we keep only the mean of a day, so their warnings stand all day: at what hour a level was passed is not known. The numbers of people at risk are today's estimate, not the number of people hit that day.",
+      "missing": "We do not hold ARSO's official warnings of that day, so they are missing here.",
+      "model_day": "our model: on {{day}}",
+      "model_level": "above {{threshold}} ({{p}} %)",
+      "model": "Our model would have missed most of this flood: a replay made afterwards warns at 4 gauges by the morning of 4 August, at 5 more a day later, and never at 47 of the 56. Neither the model nor this system was running in 2023."
+    },
     "title": "SOČA-DT",
     "licences": "Data and licences",
     "incomplete": "Some of the data could not be loaded: the map is not complete.",
@@ -2481,6 +2612,7 @@
     }
   },
   "provenance": {
+    "cuts": "As the distributors publish the cuts on their own pages.",
     "title": "Where the data come from",
     "terms": "terms of use",
     "file": "file of {{day}}",

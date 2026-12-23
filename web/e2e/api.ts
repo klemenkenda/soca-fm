@@ -1,5 +1,6 @@
 // The API as the end-to-end paths see it: answers from a table, inside the browser (no database,
 // no server). A request nobody expected is answered 404 and listed, so a path that needs more says so.
+import { refusal } from '../src/test/limits';
 import { readFileSync } from 'node:fs';
 import type { Page, Request } from '@playwright/test';
 import { PbfWriter } from 'pbf';
@@ -324,6 +325,7 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
   return {
     'GET /api/v1/auth/me': { body: me },
     'GET /api/v1/auth/providers': { body: { providers: ['github'] } },
+    'GET /api/v1/demo/days': { body: { items: [] } },
     'GET /api/v1/quantities': {
       body: {
         items: [
@@ -362,6 +364,7 @@ export function answers(me: object = ANONYMOUS): Record<string, Answer> {
       },
     },
     'GET /api/v1/map/base': { body: { country: SI, municipalities: [], rivers: [], bands: [] } },
+    'GET /api/v1/dashboards': { body: { items: [] } },
     'GET /api/v1/growth': { body: { observations: [900000, 1261310, 1558386], events: [186, 257, 206] } },
     'GET /api/v1/events/summary': {
       body: {
@@ -880,6 +883,23 @@ function lake(table: Record<string, Answer>) {
   };
 }
 
+/** Natural radiation, invented: one rain, one winter, one place at night, three stations; or, for who has no grant, nothing. */
+export function radiation(table: Record<string, Answer>, allowed = true) {
+  const usual = { low: 90, middle: 100, high: 110 };
+  const row = (n: number, f: (i: number) => number) => Array.from({ length: n }, (_, i) => f(i));
+  const course = row(26, (i) => Math.max(0, 1 - Math.abs(i - 2) / 6));
+  const place = { entity_id: 1, name: 'Test place', usual, afternoon: 98, factor: 10 };
+  const answer = (body: object, none: object) => ({ body: { allowed, attribution: allowed ? [CREDIT] : [], ...(allowed ? body : none) } });
+  Object.assign(table, {
+    'GET /api/v1/radiation/rain': answer({ cases: [{ ...place, start: '2026-05-01T10:00:00Z', dose: row(73, (i) => 100 + 60 * Math.max(0, 1 - Math.abs(i - 30) / 15)), rain: row(24, (i) => (i === 6 || i === 7 ? 8 : 0)) }] }, { cases: [] }),
+    'GET /api/v1/radiation/snow': answer({ winters: [{ entity_id: 1, name: 'Test place', shows: true, year: 2025, first: '2025-10-01', dose: row(200, (i) => (i > 60 && i < 120 ? 70 : 100)), depth: row(200, (i) => (i > 60 && i < 120 ? 80 : 0)) }] }, { winters: [] }),
+    'GET /api/v1/radiation/nights': answer({ places: [{ entity_id: 1, name: 'Test place', start: '2026-10-01T10:00:00Z', dose: row(97, (i) => 110 - 10 * Math.cos((i / 24) * Math.PI)), wind: row(97, (i) => 2 + 2 * Math.cos((i / 24) * Math.PI)) }] }, { places: [] }),
+    'GET /api/v1/radiation/stations': answer({ start: '2026-09-17T03:00:00Z', stations: [14, 15, 16].map((lon, k) => ({ entity_id: k + 1, name: `Station ${k}`, lon, lat: 46, elevation_m: k === 2 ? null : 300 + 900 * k, usual, values: row(28, (i) => 100 + (i > 6 * k && i < 6 * k + 8 ? 80 : 0)) })) }, { start: null, stations: [] }),
+    'GET /api/v1/radiation/rules': answer({ places: [{ ...place, still: row(24, (i) => Math.round(10 * Math.sin((i / 23) * Math.PI))), still_range: [6, 14] }], courses: [1, 10].map((up_to_h) => ({ up_to_h, mean: course, low: course.map((v) => 0.6 * v), high: course.map((v) => 1.4 * v) })), rain_mm: [1, 50], snow_cm: [0, 130] }, { places: [], courses: [] }),
+  });
+  return table;
+}
+
 /** Kredarica, invented: snow that grows to 300 cm in April and is gone in July, up to 16 December 2026. */
 function snow(table: Record<string, Answer>) {
   const first = Date.UTC(1955, 0, 1);
@@ -933,6 +953,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'buoy-vida') buoy(table);
   if (slug === 'lake-cerknica') lake(table);
   if (slug === 'kredarica') snow(table);
+  if (slug === 'radioactivity') radiation(table);
   for (const widget of Object.values(file.spec.widgets)) {
     if (widget.code) table[`GET /api/v1/indicators/${widget.code}`] = { body: indicator(widget.code) };
     const key = widget.series_key;
@@ -951,13 +972,27 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   return table;
 }
 
+/** Requests that the real API would refuse, by page: also those that a test answers itself. */
+const refused = new WeakMap<Page, string[]>();
+export const refusedOn = (page: Page): string[] => refused.get(page) ?? [];
+
 export async function serveApi(page: Page, table: Record<string, Answer>) {
+  if (!refused.has(page)) {
+    const list: string[] = [];
+    refused.set(page, list);
+    page.on('request', (r) => {
+      const not = new URL(r.url()).pathname.startsWith('/api/v1/') && refusal(r.method(), r.url());
+      if (not) list.push(not);
+    });
+  }
   const made: Request[] = [];
   const unexpected: string[] = [];
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     made.push(request);
     const url = new URL(request.url());
+    const not = refusal(request.method(), request.url());
+    if (not) return route.fulfill({ status: 422, json: { title: not, status: 422 } });
     const key = `${request.method()} ${url.pathname}`;
     if (key === 'GET /api/v1/series/2/data') return route.fulfill({ json: DATA });
     if (key === 'GET /api/v1/series/latest') {

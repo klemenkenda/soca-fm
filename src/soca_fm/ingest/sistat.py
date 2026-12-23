@@ -9,14 +9,21 @@ Tables with a "DAN V MESECU" (day of month) dimension are expanded to daily seri
 
 Default table set targets the environmental DT (covariates: traffic, tourism,
 energy, mortality) plus a few macro indicators for pretraining diversity.
+
+  tables     one file per table; a table on disk is not asked again
+  refresh    the job sistat_refresh, once a week: the list above gives the time of the last update of every
+             table, and only those updated since our copy are fetched, each whole (D-162)
 """
 
 from __future__ import annotations
 
+import dataclasses
+import datetime as dt
 import logging
 
 import pandas as pd
 
+from . import updates
 from .chunks import Chunk, run_chunks
 from .common import RateLimiter, get_session, jsonstat_frame, write_series_meta
 from .contract import Alias, Connector, Download, Opt, Options, Product
@@ -60,6 +67,7 @@ DEFAULT_TABLES = {
     "1957407S": "construction",
 }
 DAY_DIM = "DAN V MESECU"
+LOCAL = "Europe/Ljubljana"  # the clock of ``updated`` in the list of tables
 log = logging.getLogger(__name__)
 
 
@@ -69,7 +77,20 @@ SPEC = Connector(
     title=DESCRIPTION,
     auth=AUTH,
     provenance=PROVENANCE,
-    products=[Product("tables", mode="backfill")],
+    products=[
+        Product("tables", mode="backfill"),
+        Product(
+            "refresh",
+            mode="periodic",
+            every=dt.timedelta(days=7),
+            job="sistat_refresh",
+            args="refresh",
+            title="Statistical office: tables updated since our copy",
+            timeout=dt.timedelta(hours=2),
+            chunked=False,
+        ),
+    ],
+    default=("tables",),
     options=[
         Opt("--list", action="store_true", help="print all table ids and titles (optionally filtered by --grep)"),
         Opt("--grep"),
@@ -89,10 +110,33 @@ def _tables(opts: Options) -> list[str]:
 
 def plan(product: str, opts: Options) -> list[Chunk]:
     """One file per table, named by the table id. A table on disk is not asked again (``--force`` does)."""
+    if product == "refresh":  # what is due is in the list of the provider: told by ``updates.refresh``
+        return []
     return [Chunk(t, item=t) for t in _tables(opts)]
 
 
+def _refresh(opts: Options) -> list[str]:
+    sess, lim = get_session(), RateLimiter(1.0)
+
+    def listed() -> dict[str, str | None]:
+        with lim:
+            r = sess.get(API, timeout=60)
+        r.raise_for_status()
+        return {t["id"].replace(".px", ""): t.get("updated") for t in r.json() if t.get("type") == "t"}
+
+    return updates.refresh(
+        NAME,
+        _tables(opts),
+        opts,
+        listed=listed,
+        older=lambda table, updated: updates.fetched_before(NAME, table, pd.Timestamp(updated, tz=LOCAL)),
+        fetch=lambda table: _fetch_tables([Chunk(table, item=table)], sess, lim, API, opts, replace=True),
+    )
+
+
 def run(product: str, opts: Options) -> list[str] | None:
+    if product == "refresh":
+        return _refresh(opts)
     sess, lim = get_session(), RateLimiter(0.2)
     api = API.replace("/en/", f"/{opts.get('lang', 'en')}/")
     if opts.get("list"):
@@ -100,6 +144,11 @@ def run(product: str, opts: Options) -> list[str] | None:
             if not opts.get("grep") or opts.grep.lower() in t["text"].lower():
                 print(t["id"].replace(".px", ""), "|", t["text"], "|", t.get("updated"))
         return None
+    return _fetch_tables(plan(product, opts), sess, lim, api, opts)
+
+
+def _fetch_tables(chunks: list[Chunk], sess, lim, api: str, opts: Options, replace: bool = False) -> list[str]:
+    """Fetch and store tables. ``replace``: also those on disk, if what comes is whole."""
     found: dict[str, tuple] = {}
 
     def fetch_one(c: Chunk):
@@ -109,6 +158,8 @@ def run(product: str, opts: Options) -> list[str] | None:
             raise RuntimeError(f"HTTP {r.status_code} {r.text[:200]}")
         js = r.json()
         df, dims = jsonstat_frame(js, f"sistat:{c.item}", day_dim=DAY_DIM)
+        if replace and not opts.force:
+            updates.check_whole(NAME, c.item, df)
         found[c.name] = (js, dims)
         return df
 
@@ -130,4 +181,7 @@ def run(product: str, opts: Options) -> list[str] | None:
             ],
         )
 
-    return run_chunks(NAME, plan(product, opts), fetch_one, opts, after=after)
+    how = opts
+    if replace:
+        how = dataclasses.replace(opts, force=True)
+    return run_chunks(NAME, chunks, fetch_one, how, after=after)

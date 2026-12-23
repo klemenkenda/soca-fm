@@ -1,0 +1,23 @@
+/* What says that the board is not live, and the controls: over the board, which itself looks as always. */
+.frame { position: fixed; inset: 0; z-index: 2001; border: 4px solid #6a2fa0; pointer-events: none; }
+.band {
+  position: fixed; z-index: 2002; top: 0; left: 50%; transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: 92%; margin: 0; padding: 0.4em 1.2em;
+  font-size: clamp(14px, 1.2vw, 28px); font-weight: 700; text-align: center; color: #fff; background: #6a2fa0; border-radius: 0 0 10px 10px;
+}
+.controls {
+  position: fixed; z-index: 2002; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 0.6em; width: min(620px, 92%);
+  font-size: 13px; color: var(--muted);
+}
+.controls input { flex: 1; min-width: 0; height: 3px; accent-color: #8a4fc4; }
+.controls button { padding: 0.25em 0.7em; font: inherit; color: var(--fg); background: var(--panel-solid); border: 1px solid var(--map-edge); border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.controls details { position: relative; }
+.controls summary { cursor: pointer; white-space: nowrap; }
+.controls details > div {
+  position: absolute; right: 0; bottom: 2.2em; width: min(400px, 84vw); padding: 0.4em 1em; color: var(--fg); background: var(--panel-solid); border: 1px solid var(--map-edge); border-radius: 8px;
+}
+.controls details p { margin: 0.5em 0; }
+@media (max-width: 899px) {
+  .band { top: auto; bottom: 118px; border-radius: 10px; } /* the title is at the top */
+  .controls { bottom: 44px; flex-wrap: wrap; }
+  .controls input { order: -1; flex-basis: 100%; }
+}

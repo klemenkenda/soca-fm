@@ -9,11 +9,99 @@ Times are local (CET) unless marked UTC.
 - `python -m soca_fm.api.dashboards sync --only <slug>`; `--force` (over what somebody saved in the editor) is refused without `--only`.
 - To deploy: pull. No restart.
 
+## 2026-12-23: The situation board colours the municipalities by interventions per inhabitant, D-170 (code)
+
+- The interventions of 112 in the last 24 hours per 1,000 inhabitants, from three on, in four fixed steps. A quiet day stays without colour. A click on a municipality gives its numbers.
+- The board now reads all events of the last 24 hours; before, at most the newest 1,000.
+- The API: `GET /map/base` gives the inhabitants of every municipality.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
+## 2026-12-23: The demonstration is the real situation board, fed with 4 August 2023, D-165 (code)
+
+- The day plays on the board itself, with its own marks, colours and rules; only the data and the clock are those of that day. The gauges are in alarm by the mean of the day, and say so. Four warnings that our model would have given are marked as the model's.
+- The live board gains from it: in a great flood warnings lie over the events, an alarm keeps its name, and names no longer lie on each other.
+- The API: `GET /demo/days` and `GET /demo/days/{day}` replace `GET /demo` and `GET /demo/{code}`.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
+## 2026-12-23: Slovenia now counts the events of the day again (code)
+
+- The page asked for 2,000 events at once and the API gives 1,000, so the numbers of the day, the marks on the map and part of the week were missing. It now asks page by page, up to 6,000, and says so when there were more.
+- The made-up API of the web tests refuses what the real one refuses, by the limits in `docs/openapi.json`; the browser tests check every request.
+- To deploy: pull, web build. No migration, no restart.
+
+## 2026-12-23: Slovenia now: a short column, and only what matters to everybody (code)
+
+- The column beside the map is as tall as the map's card and never taller; what does not fit is scrolled inside it. It has fewer rows (now 3, coming 2, over 1; 4 warnings, 2 expected ones), an event takes two lines and is whole after a click, and the sources of the whole page are named once, under it.
+- The page shows only important events, in its lists, the numbers of the day, the marks on its map and the week by hour: the kinds of the situation board, and official warnings, power cuts, dangerous weather on the road, passed thresholds, large outages of the grid and jams with a large effect. Technical help, help with the ill, false alarms, roadworks, obstacles, restrictions, weak earthquakes and lightning stay on the events dashboard, to which a line leads those who may open it. One list says so (`web/src/important.ts`), built on the board's.
+- Fog on the road is called fog where the road operator writes it, in every list of events; snow, ice, wind and water likewise. Smoke is never called fog.
+- To deploy: pull, web build. No migration, no restart.
+
+## 2026-12-23: Power cuts have a mark of their own on the map, D-167 (code)
+
+- On the map a crossed-out plug stands where power is off, in place of coloured squares: full for a cut of now, black and yellow when nobody planned it, an outline when it is announced. Those near each other are one mark with their number; a click says where, when, how long, who and why, the last as the reason given by the distributor. A broken ring: the place is known only by its settlement.
+- What goes on now and what begins within 24 hours is there without being asked for; the rest behind a box in the list of layers. The page Situation in detail lists the cuts of now.
+- Only for those with access to the source, as before: for the others nothing is asked for and nothing shown.
+- The situation board follows after the change of its demonstration.
+- To deploy: pull, web build. No migration, no restart.
+
+## 2026-12-23: Patches of land in Slovenian, the lake first in the search, credits on a phone (code)
+
+- The 442 patches of land seen from space are described in the page's language ("Mešani gozd, Kras").
+- Search on the map of objects: a lake or a town comes before the stations, counters, catchments, model points and patches of the same name, and a whole word before a part of one: "avče" finds the plant ČHE Avče before Moravče.
+- Data and licences: a credit no longer sends its reader to the page they are on, and on a phone the credit and the licence stand below the source instead of beside it.
+- The web server says `image/webp` for the pictures of the dashboards; before, it sent them as unknown files.
+- Tests of the web wait up to 8 s for what they look for, not 1 s: on a busy machine a sound test failed.
+- To deploy: pull, `jobs restart api`, `jobs restart dashboard` (the web server), web build. No migration.
+
+## 2026-12-23: Eurostat's datasets are asked for once a week (code)
+
+- New job `eurostat_refresh`, D-162: every seven days one request for the table of contents, then only the datasets updated since our copy, each whole. On 23 December five of our 15 were: electricity and gas supply, construction, retail trade, unemployment.
+- The rules it shares with `sistat_refresh` moved into `ingest/updates.py`.
+- To deploy: pull; the supervisor starts the job by itself.
+
+## 2026-12-23: The situation board plays the floods of 4 August 2023 as a demonstration, D-165 (code)
+
+- A small button "Demo" at the top right of the board, for those who may see interventions. The day runs in two minutes: interventions by municipality, the rain at the stations, and at the end the rivers above a high-water level, worked out from daily means.
+- Marked as not live the whole time; back to the live board at once when something grave happens there, and by itself after one run or ten minutes.
+- The API: `GET /demo` and `GET /demo/{code}`. They only read; no alert is written and nobody is told.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
+## 2026-12-23: Rain, snow and natural radiation: a dashboard to learn from and to try out, D-155 (code)
+
+- New: `/dashboards/radioactivity`, six parts: rain (first a guess, then the measured course), a what-if with rain, snow and still or windy nights, a winter under snow, still nights, the rain front of 17 September over all stations, and height.
+- Closed: the dashboard is `restricted`, so it is neither listed nor opened without that data class, and its values, the what-if included, need a grant for `radioaktivnost`. New answers under `/api/v1/radiation`.
+- The scene is an illustration of the fields at Rateče, painted by a script from a photograph by Tiia Monto (CC BY-SA 3.0, named below the picture), in summer and under snow.
+- To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync`. No migration.
+
+## 2026-12-23: Events say where, when, how long and who; what goes on now stands first, D-164 (code)
+
+- One place in the web app (`web/src/eventLine.ts`) makes the line of an event, for all types: the events dashboard, Slovenia now, the map, the page of a place, the situation page and the incidents on the alerts page. What a source does not say is left out; an end that is not known is said.
+- The lists have three headings: now, coming (the nearest first) and over. Many cuts of one distributor on one day are one line that opens. The rest is behind "Show more".
+- The API: `/events` has a new parameter `phase` (`now`, `coming`, `over`), each with its own order and pages. Without it nothing changes. An intervention, whose end nobody states, counts as going on for six hours, as on the board; a record without an end that its source has not listed for a day counts as over.
+- A cut that its distributor calls unplanned but that lies ahead is called just "power cut" until it begins.
+- Power cuts stay for those with a grant, tested for each phase.
+- To deploy: pull, `jobs restart api`, web build. No migration.
+
+## 2026-12-23: An icon for every kind of power plant, D-163 (code)
+
+- On the map of objects the 859 power plants are told apart: 713 solar, 119 hydro, 16 wind, 3 thermal, 3 waste, 2 biogas, 1 biomass, 1 pumped storage (Avče), 1 nuclear (Krško). Each kind has an icon and a colour of its own and a switch in the list, with one switch for all.
+- The same icon and word stand in the popup, the search, the catalogue and on the page of the plant, with the power where the register has it (64 plants).
+- API: `plant_kind` and `power_mw` of an entity, `kinds` of the two types of plants, `plant` and `mw` in the tiles. No stored value changes.
+- To deploy: pull, `jobs restart api`, then the web build. No migration. The tiles are made when asked for; the web asks for them under a new address, so copies kept by browsers do no harm.
+
+## 2026-12-23: Kredarica plays smoothly on slow devices too (code)
+
+- When frames come late, the picture of the hut is drawn more lightly, step by step: fewer flakes, fewer points, numbers that change less often. It goes back only after a while. Date and number formats are made once instead of for every text.
+- Measured in a test browser with the processor slowed 4 times, on a phone's size, in Play: 51 to 55 frames a second instead of 13 to 30.
+- The cellar before the hut lies in a slope of snow instead of standing out of it like a block.
+- Tests of the web app that failed on a busy computer: the code of a page and the slow first look for a role no longer use up the second that a page has to appear.
+
 ## 2026-12-22: The page of a place: long lists folded, air apart from sea (code)
 
 - More than 12 series of one quantity stand behind one line with their number and the time of the newest value: the 42 current series of the buoy Vida no longer push the rest away. Where a place measures in more than one setting (air, sea, rivers), each has a heading.
 - The chart that is open at first is of a series that still reports, where there is one.
 - The pages of Vida and of Lake Cerknica lead to their dashboards. On that of Vida, the sentence about the storms counts those that are listed, and a part whose newest value is marked as invalid says so (the air sensor). A page left open fetches new daily values, and the dashboard is no longer marked as a draft, as saved in the editor.
+
 - To deploy: pull, web build.
 
 ## 2026-12-23: The loader ticks off the working copy of the radiation readings (code)
@@ -25,6 +113,11 @@ Times are local (CET) unless marked UTC.
 
 - The source page of `radioaktivnost` and its series that began before 3 September 2018 say so, in both languages. No stored value changes.
 - To deploy: pull, web build. No migration, no restart.
+
+## 2026-12-23: Tables of the statistical office stay up to date, D-162 (code)
+
+- New job `sistat_refresh`, once a week: one request for the office's list of tables, then only those of our 14 tables that were updated since our copy. They had not been asked for again since 18 December; none has changed since.
+- To deploy: pull. The scheduler reloads itself and starts the job. No migration.
 
 ## 2026-12-22: The value before the newest is never a hidden one (code)
 

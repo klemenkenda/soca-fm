@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react';
 import type { MapBase } from '../../api/queries';
 import { alertSvg, levelClass } from '../alerts/AlertIcon';
 import type { Glyph, Shape } from '../alerts/kinds';
+import { useCutLayer, type CutPoint, type CutWords } from '../cuts/useCutLayer';
 import css from './map.module.css';
 
 export const BASEMAPS = {
@@ -159,6 +160,9 @@ interface Props {
   /** the last lies on top */
   traffic?: TrafficDot[];
   alerts?: AlertMark[];
+  /** power cuts, and the words for them */
+  cuts?: CutPoint[];
+  cutWords?: CutWords;
   cells: HeatCell[];
   cellDeg: number;
   selected: number | null;
@@ -178,6 +182,8 @@ export function LeafletMap({
   dots,
   traffic,
   alerts,
+  cuts,
+  cutWords,
   cells,
   cellDeg,
   selected,
@@ -476,6 +482,8 @@ export function LeafletMap({
       marker.addTo(group);
     }
   }, [alerts]);
+
+  useCutLayer(map, cuts, cutWords);
 
   return <div ref={box} className={css.leaflet} role="region" aria-label={label} />;
 }

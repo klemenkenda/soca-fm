@@ -6,10 +6,24 @@ export function locale(lang: string): string {
   return LOCALES[lang] ?? 'en-GB';
 }
 
+// To make a format takes far longer than to use one, and pages that play write the same few many times a second.
+const dates = new Map<string, Intl.DateTimeFormat>();
+/** A format of dates, made once for each language and set of options. */
+export function dateFormat(lang: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = lang + JSON.stringify(options);
+  let made = dates.get(key);
+  if (!made) dates.set(key, (made = new Intl.DateTimeFormat(locale(lang), options)));
+  return made;
+}
+const numbers = new Map<string, Intl.NumberFormat>();
+
 /** A number as people read it; a dash for what is no number: "NaN" is never shown. */
 export function formatNumber(value: number, lang: string, maxDigits = 2): string {
   if (!Number.isFinite(value)) return '–';
-  return new Intl.NumberFormat(locale(lang), { maximumFractionDigits: maxDigits }).format(value);
+  const key = `${lang}${maxDigits}`;
+  let made = numbers.get(key);
+  if (!made) numbers.set(key, (made = new Intl.NumberFormat(locale(lang), { maximumFractionDigits: maxDigits })));
+  return made.format(value);
 }
 
 /** An instant, shown in Slovenian time whatever the zone of the browser. */
@@ -76,6 +90,16 @@ export function formatDuration(seconds: number, lang: string): string {
     unitDisplay: 'long',
     maximumFractionDigits: 0,
   }).format(n);
+}
+
+/** "45 min", "4 h", "4 h 45 min", "3 dni": how long, short enough to stand in brackets. */
+export function formatSpan(seconds: number, lang: string): string {
+  const say = (n: number, unit: 'minute' | 'hour' | 'day') =>
+    new Intl.NumberFormat(locale(lang), { style: 'unit', unit, unitDisplay: unit === 'day' ? 'long' : 'short', maximumFractionDigits: 0 }).format(n);
+  const minutes = Math.round(seconds / 60);
+  if (minutes >= 48 * 60) return say(minutes / 1440, 'day');
+  const [hours, rest] = [Math.floor(minutes / 60), minutes % 60];
+  return [hours > 0 && say(hours, 'hour'), (rest > 0 || hours === 0) && say(rest, 'minute')].filter(Boolean).join(' ');
 }
 
 /** Units as the registry writes them (UCUM in plain letters), as people write them. */

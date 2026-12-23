@@ -12,7 +12,6 @@ import {
   useEntity,
   useEventDensities,
   useMe,
-  usePowerCuts,
   useEventSummary,
   useEventTypes,
   useLatest,
@@ -23,7 +22,6 @@ import {
   useMapTraffic,
   useQuantities,
   useSources,
-  type EventItem,
   type LongPeriod,
   type MapSite,
 } from '../api/queries';
@@ -46,10 +44,16 @@ import {
   type HeatCell,
   type TrafficDot,
 } from '../components/map/Leaflet';
+import { CutIcon } from '../components/cuts/CutIcon';
+import { SOON, STATES } from '../components/cuts/cuts';
+import { useCutPoints } from '../components/cuts/useCutPoints';
+import { useCuts } from '../components/cuts/useCuts';
 import { FieldLegend } from '../components/map/FieldLegend';
 import { busy, fieldOf } from '../components/map/fields';
 import { DOSE_LEVELS, doseColour, doseLevel, RADIATION_SOURCE } from '../components/map/radiation';
+import cutCss from '../components/cuts/cuts.module.css';
 import css from '../components/map/map.module.css';
+import { TypeWord } from '../components/map/PlantSign';
 import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
 import { impossible, insteadOf, LeftOut } from '../components/possible';
 import { SeriesChart } from '../components/SeriesChart';
@@ -142,7 +146,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
             <>
               <h2 className={css.drawerTitle}>{placeName(data.name, t)}</h2>
               <p className={css.drawerSub}>
-                {t(`entityType.${data.type}`, { defaultValue: plainCode(data.type) })}
+                <TypeWord type={data.type} kind={data.plant_kind} />
                 {typeof data.attrs.water_body === 'string' && data.attrs.water_body && `, ${data.attrs.water_body}`}
                 {data.lat != null &&
                   data.lon != null &&
@@ -237,6 +241,8 @@ export function MapPage() {
   const [liveOnly, setLiveOnly] = useState(false);
   const [heat, setHeat] = useState<Set<string>>(new Set());
   const [seriousOnly, setSeriousOnly] = useState(false);
+  const [cutsOn, setCutsOn] = useState(true); // there without being asked for, unlike the other events
+  const [laterCuts, setLaterCuts] = useState(false);
   const shownLayers = useMemo(() => EVENT_LAYERS.filter((g) => heat.has(g)), [heat]);
   const serious = useMemo(() => new Set(seriousOnly ? ['traffic_accident'] : []), [seriousOnly]);
   const densityData = useEventDensities(long ? shownLayers : [], long, serious);
@@ -507,15 +513,14 @@ export function MapPage() {
     return by;
   }, [summary.data, groupOf]);
   // without access there is no answer to count: a 0 would read as "no cuts"
-  const mayCuts = sources.data?.items.some((s) => s.name === 'power_cuts') ?? false;
-  const cuts = usePowerCuts(!long && mayCuts);
-  const unplacedCuts = cuts.data?.filter((e) => e.lon == null).length ?? 0;
-  const cutLine = (e: EventItem) => {
-    const a = e.attrs as { station?: string; places?: string[]; town?: string; reason?: string; distributor?: string };
-    const where = a.station ?? [a.places?.join(', '), a.town].filter(Boolean).join(', ');
-    const until = e.t_end ? formatInstant(e.t_end, lang) : t('map.cutNoEnd');
-    return `${eventName(e.type)}: ${where}, ${formatInstant(e.t_start, lang)} – ${until}${a.reason ? ` (${a.reason})` : ''}, ${a.distributor}`;
-  };
+  const { may: mayCuts, cuts: allCuts, items: cutItems, known: cutsKnown, now: cutsNow } = useCuts({ on: !long });
+  const liveCuts = !long && mayCuts;
+  const cuts = useMemo(
+    () => (liveCuts && cutsOn ? allCuts.filter((c) => laterCuts || Date.parse(c.e.t_start) < cutsNow + SOON) : []),
+    [allCuts, liveCuts, cutsOn, laterCuts, cutsNow],
+  );
+  const { points: cutPoints, words: cutWords } = useCutPoints(cuts);
+  const unplacedCuts = liveCuts ? cutItems.length - allCuts.length : 0;
   const cells: HeatCell[] = useMemo(() => {
     const found: { lon: number; lat: number; group: string; n: number; magnitude?: number | null }[] = [];
     if (long) {
@@ -524,7 +529,7 @@ export function MapPage() {
       const by = new Map<string, (typeof found)[number]>();
       for (const c of summary.data?.cells ?? []) {
         const group = groupOf(c.type);
-        if (!heat.has(group) || group === 'power_cut') continue; // the cuts of now and later: below
+        if (!heat.has(group) || group === 'power_cut') continue; // they have marks of their own
         const k = `${group}|${c.lon}|${c.lat}`;
         const cell = by.get(k) ?? { lon: c.lon, lat: c.lat, group, n: 0, magnitude: null };
         cell.n += c.n;
@@ -541,24 +546,7 @@ export function MapPage() {
       else counts.set(c.group, [c.n]);
     }
     const top = new Map([...counts].map(([group, n]) => [group, busy(n)]));
-    const now: HeatCell[] = [];
-    if (!long && heat.has('power_cut')) {
-      const size = summary.data?.cell_deg ?? 0.05;
-      const by = new Map<string, { x: number; y: number; list: EventItem[] }>();
-      for (const e of cuts.data ?? []) {
-        if (e.lon == null || e.lat == null) continue;
-        const [x, y] = [Math.floor(e.lon / size), Math.floor(e.lat / size)];
-        const cell = by.get(`${x}|${y}`) ?? { x, y, list: [] };
-        cell.list.push(e);
-        by.set(`${x}|${y}`, cell);
-      }
-      for (const { x, y, list } of by.values()) {
-        const lines = list.slice(0, 5).map(cutLine);
-        if (list.length > 5) lines.push(t('map.cutsMore', { n: formatNumber(list.length - 5, lang) }));
-        now.push({ lon: x * size, lat: y * size, colour: eventColour('power_cut'), strength: 1, tip: lines });
-      }
-    }
-    return now.concat(found.map((c) => ({
+    return found.map((c) => ({
       lon: c.lon,
       lat: c.lat,
       colour: c.group === 'earthquake' ? quakeColour(c.magnitude) : eventColour(c.group),
@@ -568,14 +556,14 @@ export function MapPage() {
         t('overview.eventCount', { count: c.n, n: formatNumber(c.n, lang) }),
         c.magnitude != null ? `${t('overview.magnitude')} ${c.n > 1 ? '≤ ' : ''}${formatNumber(c.magnitude, lang, 1)}` : '',
       ].filter(Boolean),
-    })));
+    }));
     // eventName reads types.data, which groupOf already follows
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [summary.data, long, densityData, heat, groupOf, cuts.data, t, lang]);
+  }, [summary.data, long, densityData, heat, groupOf, t, lang]);
   const cellDeg = (long ? densityData.find(Boolean)?.cell_deg : summary.data?.cell_deg) ?? 0.05;
   /** What is known of a layer's number: of a long period only once the layer is on. */
   const totalOf = (g: string) =>
-    g === 'power_cut' && !mayCuts ? undefined : long ? densityData.find((d) => d?.type === g)?.n : g === 'power_cut' ? cuts.data?.length : (eventTotals.get(g) ?? 0);
+    g === 'power_cut' && !mayCuts ? undefined : long ? densityData.find((d) => d?.type === g)?.n : g === 'power_cut' ? (cutsKnown ? cutItems.length : undefined) : (eventTotals.get(g) ?? 0);
   const police = long ? densityData.find((d) => d?.type === 'traffic_accident') : undefined;
   const picture = useMemo(
     () =>
@@ -911,9 +899,9 @@ export function MapPage() {
                 <label className={css.check}>
                   <input
                     type="checkbox"
-                    checked={heat.has(g)}
+                    checked={g === 'power_cut' && liveCuts ? cutsOn : heat.has(g)}
                     onChange={(e) =>
-                      setHeat((h) => {
+                      g === 'power_cut' && liveCuts ? setCutsOn(e.target.checked) : setHeat((h) => {
                         const n = new Set(h);
                         if (e.target.checked) n.add(g);
                         else n.delete(g);
@@ -930,7 +918,27 @@ export function MapPage() {
                   <span className={css.n}>{totalOf(g) === undefined ? '' : formatCount(totalOf(g)!, lang)}</span>
                 </label>
                 {g === 'earthquake' && heat.has(g) && <QuakeLegend />}
-                {g === 'power_cut' && heat.has(g) && (
+                {g === 'power_cut' && liveCuts && cutsOn && (
+                  <>
+                    <ul className={cutCss.legend}>
+                      {STATES.map((s) => (
+                        <li key={s}>
+                          <CutIcon state={s} />
+                          <span>{t(`cuts.${s}`)}</span>
+                        </li>
+                      ))}
+                      <li>
+                        <CutIcon state="planned" near />
+                        <span>{t('cuts.near')}</span>
+                      </li>
+                    </ul>
+                    <label className={`${css.check} ${css.sub}`}>
+                      <input type="checkbox" checked={laterCuts} onChange={(e) => setLaterCuts(e.target.checked)} />
+                      <span className={css.srcName}>{t('cuts.later')}</span>
+                    </label>
+                  </>
+                )}
+                {g === 'power_cut' && (liveCuts ? cutsOn : heat.has(g)) && (
                   <p className={css.hint}>
                     {t(mayCuts ? 'map.cutsMissing' : 'map.cutsHidden')}
                     {unplacedCuts > 0 && ` ${t('map.eventsUnplaced', { n: formatNumber(unplacedCuts, lang) })}`}
@@ -1016,6 +1024,8 @@ export function MapPage() {
           dots={plainDots}
           traffic={flowDots}
           alerts={allMarks}
+          cuts={cutPoints}
+          cutWords={cutWords}
           areas={areas}
           cells={cells}
           cellDeg={cellDeg}

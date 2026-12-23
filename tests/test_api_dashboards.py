@@ -186,14 +186,15 @@ def test_a_file_names_its_series_by_key(twin, tmp_path):  # noqa: F811
         assert made["spec"]["widgets"]["w2"] == {"type": "stat", "series": number}
 
 
-def test_the_buoy_is_only_on_dashboards_that_are_not_public():
-    """NIB states no licence for the buoy Vida: its values are for people who were given the source."""
+@pytest.mark.parametrize(("kind", "source"), [("buoy", "nib_buoy"), ("radiation", "radioaktivnost")])
+def test_what_is_closed_is_only_on_dashboards_that_are_not_public(kind, source):
+    """No licence is stated for the buoy Vida and for the network of radiation: both are for people who were given the source."""
     from soca_fm.api import dashboards as files
     from soca_fm.registry.sources import ACCESS
 
-    assert ACCESS["nib_buoy"][0] == "restricted"
+    assert ACCESS[source][0] == "restricted"
     documents = [files.read(p) for p in files.FOLDER.glob("*.json")]
-    shown = [d for d in documents if any(w.type == "buoy" for w in d.spec.widgets.values())]
+    shown = [d for d in documents if any(w.type == kind for w in d.spec.widgets.values())]
     assert shown and all(d.access_class != "public" for d in shown)
 
 

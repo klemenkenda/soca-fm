@@ -7,12 +7,14 @@ A row that the caller may not see and a row that does not exist give the same an
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
 import psycopg
 from psycopg.rows import dict_row
 
+from . import plants
 from .access import Access
 
 Conn = psycopg.Connection[Any]
@@ -113,6 +115,10 @@ def quantity_id(conn: Conn, code: str) -> int | None:
 
 
 # ------------------------------------------------------------------ entities
+# kinds of things that carry the name of what they measure or belong to
+_NAMED_AFTER = ("monitoring_station", "traffic_counter", "grid_point", "catchment", "land_patch")
+
+
 def entities(
     conn: Conn,
     access: Access,
@@ -129,7 +135,8 @@ def entities(
 ) -> list[Row]:
     """Entities by type, place, name and what is measured at them. ``within``: those that touch the
     geometry of that entity. ``geometry``: also the geometry as GeoJSON text. ``best``: those that are called
-    just as ``q`` first, and what has a place before what has none; else in the order of their id."""
+    just as ``q`` first, what has a place before what has none, and a lake or a town before what is only named
+    after it (``_NAMED_AFTER``), and ``q`` as a whole word before a part of a word; else in the order of their id."""
     where = [access.clause("e.access_class"), "e.entity_id > %(after)s"]
     params: dict[str, Any] = {"after": after, "limit": limit}
     if type is not None:
@@ -156,11 +163,12 @@ def entities(
         params["has_quantity"] = has_quantity
     order = "e.entity_id"
     if best and q:
-        order = "lower(e.name) <> lower(%(word)s), e.geom IS NULL, e.entity_id"
-        params["word"] = q.strip()
+        order = "lower(e.name) <> lower(%(word)s), e.geom IS NULL, e.type = ANY(%(after_it)s), e.name !~* %(whole)s, e.entity_id"
+        params |= {"word": q.strip(), "after_it": list(_NAMED_AFTER), "whole": rf"\m{re.escape(q.strip())}\M"}
     query = f"""
         SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, e.geom_quality,
-               e.elevation_m, e.parent_id{", ST_AsGeoJSON(e.geom, 6) AS geometry" if geometry else ""}
+               e.elevation_m, e.parent_id, {plants.kind()} AS plant_kind,
+               {plants.power()} AS power_mw{", ST_AsGeoJSON(e.geom, 6) AS geometry" if geometry else ""}
         FROM (SELECT e.* FROM entity e WHERE {" AND ".join(where)} ORDER BY {order} LIMIT %(limit)s) e
         CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
         ORDER BY {order}
@@ -176,14 +184,21 @@ def entity_types(conn: Conn, access: Access) -> list[Row]:
         conn,
         f"""
         SELECT t.code, t.name_en, t.name_sl, t.geom_kind, t.critical, coalesce(n.n, 0) AS n,
-               coalesce(n.n_placed, 0) AS n_placed, coalesce(n.origins, '{{}}') AS origins
+               coalesce(n.n_placed, 0) AS n_placed, coalesce(n.origins, '{{}}') AS origins,
+               coalesce(k.kinds, '[]') AS kinds
         FROM entity_type t
         LEFT JOIN (SELECT e.type, count(*) AS n, count(e.geom) AS n_placed,
                           array_remove(array_agg(DISTINCT split_part(e.attrs->>'origin', ':', 1))
                                        || array_agg(DISTINCT e.attrs->'register'->>'source'), NULL) AS origins
                    FROM entity e WHERE {access.clause("e.access_class")} GROUP BY e.type) n ON n.type = t.code
+        LEFT JOIN (SELECT type, jsonb_agg(jsonb_build_object('code', kind, 'n', n, 'n_placed', n_placed)
+                                          ORDER BY n DESC, kind) AS kinds
+                   FROM (SELECT e.type, {plants.kind()} AS kind, count(*) AS n, count(e.geom) AS n_placed
+                         FROM entity e WHERE e.type = ANY(%(plants)s) AND {access.clause("e.access_class")}
+                         GROUP BY 1, 2) x GROUP BY type) k ON k.type = t.code
         ORDER BY t.code
         """,
+        {"plants": list(plants.TYPES)},
     )
 
 
@@ -211,7 +226,8 @@ def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
         conn,
         f"""
         SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, e.geom_quality, e.elevation_m,
-               e.parent_id, e.valid_from, e.valid_to, e.access_class, e.attrs, ST_AsGeoJSON(e.geom, 6) AS geometry
+               e.parent_id, e.valid_from, e.valid_to, e.access_class, e.attrs, ST_AsGeoJSON(e.geom, 6) AS geometry,
+               {plants.kind()} AS plant_kind, {plants.power()} AS power_mw
         FROM entity e CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
         WHERE e.entity_id = %(id)s AND {access.clause("e.access_class")}
         """,
@@ -227,10 +243,10 @@ def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
     out["relations"] = _rows(
         conn,
         f"""
-        SELECT r.type, 'out' AS direction, o.entity_id, o.name, o.type AS entity_type, r.weight
+        SELECT r.type, 'out' AS direction, o.entity_id, o.name, o.type AS entity_type, r.weight, {plants.kind("o")} AS plant_kind
         FROM relation r JOIN entity o ON o.entity_id = r.dst_id WHERE r.src_id = %(id)s AND {seen}
         UNION ALL
-        SELECT r.type, 'in', o.entity_id, o.name, o.type, r.weight
+        SELECT r.type, 'in', o.entity_id, o.name, o.type, r.weight, {plants.kind("o")}
         FROM relation r JOIN entity o ON o.entity_id = r.src_id WHERE r.dst_id = %(id)s AND {seen}
         ORDER BY 1, 2, 3 LIMIT 500
         """,
@@ -388,7 +404,11 @@ def map_base(conn: Conn, access: Access, *, tolerance: float = 0.003) -> dict[st
     municipalities = _rows(
         conn,
         f"""
-        SELECT e.entity_id, e.name, ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, %(tol)s), 5) AS geometry
+        SELECT e.entity_id, e.name, ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, %(tol)s), 5) AS geometry,
+               (SELECT round(sum(g.total * CASE WHEN ST_Within(g.geom, e.geom) THEN 1
+                                    ELSE ST_Area(ST_Intersection(g.geom, e.geom)) / ST_Area(g.geom) END))::int
+                  FROM pop_grid g WHERE g.geom && e.geom AND ST_Intersects(g.geom, e.geom)
+                   AND g.year = (SELECT max(year) FROM pop_grid)) AS residents
         FROM entity e WHERE e.type = 'municipality' AND {clause} ORDER BY e.entity_id
         """,
         {"tol": tolerance},
@@ -585,6 +605,52 @@ def visible_series(conn: Conn, access: Access, series_ids: Sequence[int]) -> lis
     )
 
 
+def series_of_keys(conn: Conn, access: Access, keys: Sequence[str]) -> dict[str, Row]:
+    """The series of these keys that the caller sees: {key: series_id, source_id, entity_id, unit}."""
+    found = _rows(
+        conn,
+        f"""SELECT s.key, s.series_id, s.source_id, s.entity_id, s.unit FROM series s
+             WHERE s.key = ANY(%s) AND {access.clause("s.access_class", "s.source_id")}""",
+        [list(keys)],
+    )
+    return {r["key"]: r for r in found}
+
+
+def network_stations(
+    conn: Conn,
+    access: Access,
+    source: str,
+    variable: str,
+    start: Any,
+    end: Any,
+    fewest: int,
+    entities: Sequence[int] | None = None,
+) -> list[Row]:
+    """The stations of a network that the caller sees, west first, each with the middle of its readings between two
+    times and where 8 of 10 lie (``low``, ``middle``, ``high``), and the middle from 12 to 15 UTC
+    (``afternoon``). Stations with fewer readings than ``fewest`` are left out."""
+    return _rows(
+        conn,
+        f"""WITH s AS (SELECT s.series_id, s.source_id, s.entity_id FROM series s JOIN source so USING (source_id)
+                        WHERE so.name = %(source)s AND s.variable = %(variable)s AND {access.clause("s.access_class", "s.source_id")}
+                          AND (%(entities)s::bigint[] IS NULL OR s.entity_id = ANY(%(entities)s::bigint[]))),
+                 m AS (SELECT o.series_id, percentile_cont(ARRAY[0.1, 0.5, 0.9]) WITHIN GROUP (ORDER BY o.value) AS p,
+                              percentile_cont(0.5) WITHIN GROUP (ORDER BY o.value)
+                                FILTER (WHERE extract(hour FROM o.ts AT TIME ZONE 'UTC') BETWEEN 12 AND 14) AS afternoon
+                         FROM obs o LEFT JOIN flag f ON f.flag_id = o.flag
+                        WHERE o.series_id = ANY(ARRAY(SELECT series_id FROM s)) AND o.ts >= %(start)s AND o.ts < %(end)s
+                          AND o.value IS NOT NULL AND NOT coalesce(f.masks, false)
+                        GROUP BY 1 HAVING count(*) >= %(fewest)s)
+            SELECT s.series_id, s.source_id, e.entity_id, e.name, ST_X(e.geom) AS lon, ST_Y(e.geom) AS lat,
+                   m.p[1] AS low, m.p[2] AS middle, m.p[3] AS high, m.afternoon
+              FROM s JOIN m USING (series_id) JOIN entity e USING (entity_id)
+             WHERE GeometryType(e.geom) = 'POINT' AND {access.clause("e.access_class")}
+             ORDER BY ST_X(e.geom), s.series_id""",
+        {"source": source, "variable": variable, "start": start, "end": end, "fewest": fewest,
+         "entities": None if entities is None else list(entities)},
+    )  # fmt: skip
+
+
 __all__ = [
     "RELATED_MAX",
     "catalogue",
@@ -593,10 +659,12 @@ __all__ = [
     "like",
     "map_base",
     "map_sites",
+    "network_stations",
     "quantities",
     "quantity_id",
     "related",
     "series",
+    "series_of_keys",
     "series_one",
     "sources",
     "variables",

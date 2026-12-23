@@ -287,17 +287,6 @@ export function useSeriesChart(id: number, days: number, lang: string, maxPoints
   });
 }
 
-/** The newest events in a box around a place: "lon,lat,lon,lat". */
-export function useEventsNear(bbox: string | undefined) {
-  return useQuery({
-    queryKey: ['events-near', bbox],
-    queryFn: () =>
-      unwrap(api.GET('/api/v1/events', { params: { query: { bbox, limit: 10 } } })) as Promise<Schemas['EventPage']>,
-    enabled: !!bbox,
-    staleTime: 60_000,
-  });
-}
-
 // ---------------------------------------------------------------- operations (operators only)
 export function useOpsJobs() {
   return useQuery({
@@ -411,6 +400,43 @@ export function useEventTypes(lang: string) {
   });
 }
 
+const PAGE = 1000; // what the API gives at once as JSON
+const PAGES = 10; // the busiest day so far, 4 August 2023, had 5,793 interventions alone
+
+/** The events of some types that began in a time, one by one, newest first; `least` severity for each group of types.
+ * `more`: there were still others, and the oldest are missing. */
+export function useEventsBetween(groups: { types: string[]; least?: number }[], start: string, end: string) {
+  return useQueries({
+    queries: groups.map(({ types, least }) => ({
+      queryKey: ['events-between', types.join(), least, start, end],
+      queryFn: async () => {
+        const items: Schemas['Event'][] = [];
+        const attribution: Schemas['EventPage']['attribution'] = [];
+        let cursor: string | undefined;
+        for (let page = 0; page < PAGES; page++) {
+          const got = (await unwrap(
+            api.GET('/api/v1/events', { params: { query: { type: types, start, end, min_severity: least, limit: PAGE, cursor } } }),
+          )) as Schemas['EventPage'];
+          items.push(...got.items);
+          attribution.push(...got.attribution);
+          cursor = got.next ?? undefined;
+          if (!cursor) break;
+        }
+        return { items, attribution, more: cursor !== undefined };
+      },
+      refetchInterval: 120_000,
+      placeholderData: <T,>(before: T | undefined) => before,
+    })),
+    combine: (answers) => ({
+      items: answers.flatMap((a) => a.data?.items ?? []),
+      attribution: answers.flatMap((a) => a.data?.attribution ?? []),
+      more: answers.some((a) => a.data?.more),
+      isPending: answers.some((a) => a.isPending),
+      isError: answers.some((a) => a.isError),
+    }),
+  });
+}
+
 /** The earthquakes since a time, each with its place and magnitude. */
 export function useQuakes(start: string, enabled = true) {
   return useQuery({
@@ -419,16 +445,6 @@ export function useQuakes(start: string, enabled = true) {
       unwrap(api.GET('/api/v1/events', { params: { query: { type: ['earthquake'], start, limit: 500 } } })) as Promise<Schemas['EventPage']>,
     enabled,
     refetchInterval: 300_000,
-  });
-}
-
-/** The newest events since a time. */
-export function useRecentEvents(start: string) {
-  return useQuery({
-    queryKey: ['events-recent', start],
-    queryFn: () =>
-      unwrap(api.GET('/api/v1/events', { params: { query: { start, limit: 200 } } })) as Promise<Schemas['EventPage']>,
-    refetchInterval: 120_000,
   });
 }
 
@@ -644,11 +660,22 @@ export function useSaveDashboard() {
   });
 }
 
-/** The newest events, whatever and wherever they are. */
-export function useNewestEvents(limit: number) {
-  return useQuery({
-    queryKey: ['events-newest', limit],
-    queryFn: () => unwrap(api.GET('/api/v1/events', { params: { query: { limit } } })) as Promise<Schemas['EventPage']>,
+export interface EventFilter {
+  start?: string;
+  bbox?: string;
+  type?: string[];
+}
+
+/** The events that go on now, that come or that are over, page by page in the order of that phase. */
+export function useEventPhase(phase: 'now' | 'coming' | 'over', filter: EventFilter) {
+  return useInfiniteQuery({
+    queryKey: ['events-phase', phase, filter],
+    queryFn: ({ pageParam }) =>
+      unwrap(
+        api.GET('/api/v1/events', { params: { query: { phase, limit: 100, ...filter, cursor: pageParam ?? undefined } } }),
+      ) as Promise<Schemas['EventPage']>,
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.next ?? null,
     refetchInterval: 120_000,
   });
 }
@@ -764,6 +791,19 @@ export function useExposures(wanted: { risk: Hazard; degree: Extent }[]) {
   return useQueries({ queries: wanted.map((x) => exposureOf(x.risk, x.degree, 'municipality')), combine: together });
 }
 
+/** The days of the past that the board can play for this caller; none for whoever may not see interventions. */
+export function useDemoDays() {
+  return useQuery({ queryKey: ['demo-days'], queryFn: () => unwrap(api.GET('/api/v1/demo/days')), staleTime: Infinity });
+}
+
+export function useDemoDay(day: string) {
+  return useQuery({
+    queryKey: ['demo-days', day],
+    queryFn: () => unwrap(api.GET('/api/v1/demo/days/{day}', { params: { path: { day } } })),
+    staleTime: Infinity,
+  });
+}
+
 /** Every single building of a municipality in a hazard. The API gives them to admins only. */
 export function useExposedBuildings(
   hazard: NonNullable<BuildingsQuery['hazard']>,
@@ -805,33 +845,44 @@ export function useOfficialWarnings(at: string) {
   });
 }
 
-/** Power cuts that last or are announced. The provider's list looks ahead, so what begins later counts as well;
- * an unplanned cut may have no end yet. Empty for who may not see them. */
+/** Power cuts that go on now and those announced, the nearest first. Only for who may see them (`useCuts`). */
 export function usePowerCuts(on: boolean) {
   return useQuery({
     queryKey: ['power-cuts'],
     queryFn: async () => {
-      const now = Date.now();
-      const start = new Date(now - 14 * 86_400_000).toISOString();
-      const page = (await unwrap(
-        api.GET('/api/v1/events', { params: { query: { type: ['power_cut'], start, limit: 1000 } } }),
-      )) as Schemas['EventPage'];
-      return page.items.filter((e) => e.t_end == null || Date.parse(e.t_end) > now);
+      const of = (phase: 'now' | 'coming') =>
+        unwrap(api.GET('/api/v1/events', { params: { query: { type: ['power_cut'], phase, limit: 1000 } } })) as Promise<
+          Schemas['EventPage']
+        >;
+      const [now, coming] = await Promise.all([of('now'), of('coming')]);
+      return [...now.items, ...coming.items];
     },
     enabled: on,
-    refetchInterval: 300_000,
+    refetchInterval: 60_000,
     placeholderData: (before) => before,
   });
 }
 
-/** The events of some types since a time, for the board. */
+/** The events of some types since a time, for the board: all of them, page by page. One page is enough on nearly every
+ * day; on 4 August 2023 it would have held only the last hours. */
 export function useBoardEvents(types: string[], start: string) {
   return useQuery({
     queryKey: ['board-events', types.join(), start],
-    queryFn: () =>
-      unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, limit: 1000 } } })) as Promise<
-        Schemas['EventPage']
-      >,
+    queryFn: async () => {
+      const page = (cursor?: string) =>
+        unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, limit: PAGE, cursor } } })) as Promise<
+          Schemas['EventPage']
+        >;
+      const first = await page();
+      const items = [...first.items];
+      let next = first.next;
+      for (let i = 1; next && i < PAGES; i++) {
+        const more = await page(next);
+        items.push(...more.items);
+        next = more.next;
+      }
+      return { ...first, items, next };
+    },
     refetchInterval: 60_000,
     placeholderData: (before) => before, // the next quarter of an hour must not empty the board
   });
