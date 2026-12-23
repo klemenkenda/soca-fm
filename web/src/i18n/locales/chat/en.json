@@ -27,5 +27,33 @@
   "values": "Number of values",
   "missing": "{{n}}% missing",
   "licence": "licence {{name}}",
-  "method": { "as_is": "The values as the source published them.", "mean_by_month": "The mean of all values in the month." }
+  "method": {
+    "latest": "The last value published.",
+    "summary": "A summary of all values in the period.",
+    "compare": "The same measures for each series or period.",
+    "mean_by_hour": "The mean for each hour of the day, over all days.",
+    "mean_by_weekday": "The mean for each day of the week, over all weeks.",
+    "mean_by_month": "The mean for the same month, over all years in the period.",
+    "mean_by_year": "The mean for each year.",
+    "mean_by_each_month": "The mean for every single month.",
+    "total_by_year": "The total for each year.",
+    "total_by_each_month": "The total for every single month.",
+    "trend": "The straight line that fits the values in the period best.",
+    "correlation_hours": "How two series go together, by hours.",
+    "correlation_days": "How two series go together, by days.",
+    "extremes_highest": "The highest values in the period.",
+    "extremes_lowest": "The lowest values in the period.",
+    "gaps": "Stretches without data in the period.",
+    "events": "Events recorded in the period."
+  },
+  "note": {
+    "no_cause": "Going together shows no cause."
+  },
+  "few": "Pale bars have too few values to compare.",
+  "error": {
+    "timeout": "The answer took too long. Try again, or ask something shorter.",
+    "limit": "The limit is reached, so there is no answer to this question."
+  },
+  "refusedAsk": "The question could not be sent now. Try again.",
+  "sent": "What went to the language model"
 }

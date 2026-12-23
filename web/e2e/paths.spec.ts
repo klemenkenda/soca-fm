@@ -2545,3 +2545,51 @@ test('the assistant at a line of alerts: one question for the whole line, and no
   await expect(page.getByText('The assistant gets no names')).toHaveCount(0);
   expect(api.unexpected).toEqual([]);
 });
+
+const HELPER = { body: { ready: true, why: null, left_today: 20, opens_at: null } };
+
+test('the helper has a button on the pages of the frame, and none on the board, on a screen on a wall or for a visitor', async ({ page }) => {
+  const table = board(answers(OPERATOR));
+  table['GET /api/v1/chat'] = HELPER;
+  const api = await serveApi(page, table);
+  const asked = () => api.made.filter((r) => new URL(r.url()).pathname.startsWith('/api/v1/chat')).length;
+  const button = page.getByRole('button', { name: 'Ask', exact: true });
+  await page.goto('/');
+  await expect(button).toBeVisible();
+  const before = asked();
+  expect(before).toBeGreaterThan(0);
+  for (const path of ['/board', '/?kiosk=1&cycle=none', '/map?kiosk=1&cycle=none', '/alerts?kiosk=1&cycle=none']) {
+    await page.goto(path);
+    await expect(page.getByRole('main')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(button).toHaveCount(0);
+  }
+  expect(asked()).toBe(before); // not even a question whether it is there
+  table['GET /api/v1/auth/me'] = { body: ANONYMOUS };
+  await page.goto('/');
+  await expect(page.getByRole('main')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(button).toHaveCount(0);
+  expect(asked()).toBe(before);
+});
+
+for (const path of ['/map', '/objects'])
+  test(`the button of the helper covers no control on ${path}`, async ({ page }) => {
+    const table = answers(OPERATOR);
+    table['GET /api/v1/chat'] = HELPER;
+    await serveApi(page, table);
+    await page.goto(path);
+    await expect(page.locator('.leaflet-container').first()).toBeVisible();
+    const button = page.getByRole('button', { name: 'Ask', exact: true });
+    await expect(button).toBeVisible();
+    const over = await button.evaluate((el) => {
+      const a = el.getBoundingClientRect();
+      return [...document.querySelectorAll('main button, main a, main input, main select, main summary')]
+        .filter((other) => {
+          const b = other.getBoundingClientRect();
+          return b.width > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+        })
+        .map((other) => other.textContent || other.getAttribute('aria-label'));
+    });
+    expect(over).toEqual([]);
+  });

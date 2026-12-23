@@ -12,7 +12,7 @@ import { Icon } from '../../shell/icons';
 import { BlockView } from './Blocks';
 import css from './chat.module.css';
 import type { ChatState, Turn } from './types';
-import { useConversation } from './useConversation';
+import { useConversation, useSent } from './useConversation';
 
 for (const [lang, words] of [['en', en], ['sl', sl]] as const) i18n.addResourceBundle(lang, 'translation', { chat: words }, true, false);
 
@@ -20,7 +20,7 @@ const EXAMPLES = ['find', 'show', 'analyse', 'follow'] as const;
 
 export default function Chat({ state, onClose }: { state: ChatState; onClose: () => void }) {
   const { t, i18n: { language: lang } } = useTranslation();
-  const { turns, ask, clear } = useConversation();
+  const { turns, ask, refused, clear } = useConversation();
   const [text, setText] = useState('');
   const field = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLLIElement>(null);
@@ -34,8 +34,7 @@ export default function Chat({ state, onClose }: { state: ChatState; onClose: ()
   }, [last?.id]);
   const put = (question: string) => {
     if (!question.trim() || busy || !state.ready) return;
-    ask(question.trim());
-    setText('');
+    ask(question.trim(), { onSuccess: () => setText('') });
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -65,6 +64,7 @@ export default function Chat({ state, onClose }: { state: ChatState; onClose: ()
         ))}
       </ol>
       <form onSubmit={submit}>
+        {refused && state.ready && <p className={css.failed} role="alert">{t('chat.refusedAsk')}</p>}
         {state.ready ? (
           <div className={css.field}>
             <textarea
@@ -79,7 +79,7 @@ export default function Chat({ state, onClose }: { state: ChatState; onClose: ()
             <button type="submit" aria-label={t('chat.send')} title={t('chat.send')} disabled={busy || !text.trim()}><Icon name="send" size={18} /></button>
           </div>
         ) : (
-          <p className={css.closed}>{state.why && state.why !== 'off' && state.opens_at ? t(`chat.limit.${state.why}`, { time: formatTime(state.opens_at, lang) }) : t('chat.off')}</p>
+          <p className={css.closed}>{state.why && state.why !== 'off' && state.why !== 'no_key' && state.opens_at ? t(`chat.limit.${state.why}`, { time: formatTime(state.opens_at, lang) }) : t('chat.off')}</p>
         )}
         <small>{t('chat.always')}{state.ready && ` ${t('chat.left', { n: state.left_today })}.`}</small>
       </form>
@@ -96,13 +96,28 @@ function Reply({ turn }: { turn: Turn }) {
         <small>{t('chat.takes')}</small>
       </div>
     );
-  if (turn.state === 'failed') return <p className={css.failed}>{t('chat.failed')}</p>;
+  if (turn.state === 'failed') return <p className={css.failed}>{t(turn.error === 'timeout' ? 'chat.error.timeout' : turn.error === 'day' || turn.error === 'month' ? 'chat.error.limit' : 'chat.failed')}</p>;
   return (
-    <div className={css.reply} data-outcome={turn.outcome}>
+    <div className={css.reply} data-outcome={turn.outcome} lang={turn.lang}>
       <p className={css.words}>{turn.text ?? t('chat.nothing')}</p>
-      {turn.written_by === 'server' && turn.why && <p className={css.server}>{t(`chat.server.${turn.why}`)}</p>}
+      {turn.written_by === 'server' && (turn.why === 'hidden' || turn.why === 'numbers') && <p className={css.server}>{t(`chat.server.${turn.why}`)}</p>}
       {turn.blocks.map((b, i) => <BlockView key={i} block={b} />)}
+      <Sent id={turn.id} />
     </div>
+  );
+}
+
+/** What left our server for this answer, word for word; asked for only when somebody opens it. */
+function Sent({ id }: { id: number }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const sent = useSent(id, open);
+  return (
+    <details className={css.sent} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>{t('chat.sent')}</summary>
+      {sent.data && <pre tabIndex={0}>{sent.data.text}</pre>}
+      {sent.isError && <p>{t('states.error')}</p>}
+    </details>
   );
 }
 

@@ -54,27 +54,33 @@ function Line({ s }: { s: ChartSeries }) {
 
 const TALL = 130;
 function Bars({ s }: { s: ChartSeries }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const known = s.points.map((p) => p[1]).filter((v): v is number => v != null);
   if (known.length === 0) return null;
   const [low, high] = [Math.min(0, ...known), Math.max(0, ...known)];
   const reach = high - low || 1;
   const y = (v: number) => ((high - v) / reach) * TALL;
   const say = (v: number | null) => (v == null ? '' : `${formatNumber(v, i18n.language, 1)} ${formatUnit(s.unit)}`);
-  const most = Math.max(...known);
+  const few = new Set(s.few_values);
+  const ranked = s.points.filter(([name]) => !few.has(name)).map((p) => p[1]).filter((v): v is number => v != null);
+  const most = ranked.length > 0 ? Math.max(...ranked) : null;
+  // where there are many bars their names thin out, longer names more
+  const fit = s.points.length > 12 && s.points.some(([name]) => name.length > 2) ? 6 : 12;
+  const every = Math.ceil(s.points.length / fit);
   return (
     <figure className={css.figure}>
       <Caption s={s} />
-      <ol className={css.bars}>
-        {s.points.map(([name, v]) => (
-          <li key={name} title={`${name}: ${say(v)}`} data-most={v === most || undefined}>
+      <ol className={css.bars} data-many={s.points.length > 24 || undefined}>
+        {s.points.map(([name, v], i) => (
+          <li key={name} title={`${name}: ${say(v)}`} data-most={(v != null && v === most && !few.has(name)) || undefined} data-few={few.has(name) || undefined}>
             <span className={css.column} style={{ height: TALL + 18 }}>
-              {v != null && <i style={{ top: 18 + y(Math.max(v, 0)), height: Math.max(1, Math.abs(y(v) - y(0))) }}>{v === most && <b>{formatNumber(v, i18n.language, 1)}</b>}</i>}
+              {v != null && <i style={{ top: 18 + y(Math.max(v, 0)), height: Math.max(1, Math.abs(y(v) - y(0))) }}>{v === most && !few.has(name) && <b>{formatNumber(v, i18n.language, 1)}</b>}</i>}
             </span>
-            <span>{name}</span>
+            <span>{i % every === 0 ? name : ''}</span>
           </li>
         ))}
       </ol>
+      {few.size > 0 && <small>{t('chat.few')}</small>}
     </figure>
   );
 }
@@ -104,12 +110,12 @@ function How({ m }: { m: Method }) {
   return (
     <section className={css.how} aria-label={t('chat.how')}>
       <h3>{t('chat.how')}</h3>
-      <p>{t(`chat.method.${m.how}`)}</p>
+      <p>{t(`chat.method.${m.how}`)}{m.notes?.map((n) => <strong key={n}> {t(`chat.note.${n}`)}</strong>)}</p>
       {m.items.map((x) => (
         <dl key={`${x.source} ${x.from}`}>
           <dt>{t('chat.source')}</dt>
           <dd>
-            <Link to={`/catalogue/${x.source}`}>{x.publisher}</Link>
+            <Link to={`/catalogue/${x.source}`}>{x.title}</Link>, {x.publisher}
             {x.licence && <>, {x.licence_url && /^https:\/\//.test(x.licence_url) ? <a href={x.licence_url} target="_blank" rel="noreferrer noopener">{t('chat.licence', { name: x.licence })}</a> : t('chat.licence', { name: x.licence })}</>}
           </dd>
           <dt>{t('chat.period')}</dt>

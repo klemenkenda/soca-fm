@@ -27,5 +27,33 @@
   "values": "Število vrednosti",
   "missing": "manjka {{n}} %",
   "licence": "licenca {{name}}",
-  "method": { "as_is": "Vrednosti, kot jih je objavil vir.", "mean_by_month": "Povprečje vseh vrednosti v mesecu." }
+  "method": {
+    "latest": "Zadnja objavljena vrednost.",
+    "summary": "Povzetek vseh vrednosti v obdobju.",
+    "compare": "Primerjava istih mer za vsako vrsto ali obdobje.",
+    "mean_by_hour": "Povprečje za vsako uro dneva, čez vse dni.",
+    "mean_by_weekday": "Povprečje za vsak dan v tednu, čez vse tedne.",
+    "mean_by_month": "Povprečje za isti mesec, čez vsa leta v obdobju.",
+    "mean_by_year": "Povprečje za vsako leto.",
+    "mean_by_each_month": "Povprečje za vsak posamezen mesec.",
+    "total_by_year": "Vsota za vsako leto.",
+    "total_by_each_month": "Vsota za vsak posamezen mesec.",
+    "trend": "Premica, ki se najbolje prilega vrednostim v obdobju.",
+    "correlation_hours": "Povezanost dveh vrst po urah.",
+    "correlation_days": "Povezanost dveh vrst po dnevih.",
+    "extremes_highest": "Najvišje vrednosti v obdobju.",
+    "extremes_lowest": "Najnižje vrednosti v obdobju.",
+    "gaps": "Odseki brez podatkov v obdobju.",
+    "events": "Dogodki, zabeleženi v obdobju."
+  },
+  "note": {
+    "no_cause": "Povezanost ne pokaže vzroka."
+  },
+  "few": "Bledi stolpci imajo premalo vrednosti za primerjavo.",
+  "error": {
+    "timeout": "Odgovor je trajal predolgo. Poskusite znova ali vprašajte krajše.",
+    "limit": "Omejitev je dosežena, zato na to vprašanje ni odgovora."
+  },
+  "refusedAsk": "Vprašanja zdaj ni bilo mogoče poslati. Poskusite znova.",
+  "sent": "Kaj je šlo k jezikovnemu modelu"
 }

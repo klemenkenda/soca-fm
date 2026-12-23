@@ -50,6 +50,15 @@
 .figure figcaption small { font-weight: 400; color: var(--muted); }
 .bars { display: flex; gap: 3px; margin: 0; padding: 0; list-style: none; }
 .bars li { flex: 1; min-width: 0; font-size: 11px; text-align: center; color: var(--muted); }
+/* many bars: no room between them for more than a hair */
+.bars[data-many] { gap: 1px; }
+.bars li > span:last-child { display: block; white-space: nowrap; }
+.bars li[data-few] i { opacity: 0.18; }
+.figure > small { color: var(--muted); font-size: 12.5px; }
+.how strong { font-weight: 600; color: var(--fg); }
+.sent { margin-top: 10px; font-size: 13px; color: var(--muted); }
+.sent summary { cursor: pointer; }
+.sent pre { max-height: 240px; padding: 10px 12px; overflow: auto; font-size: 12px; white-space: pre-wrap; background: var(--panel-2); border-radius: var(--radius-s); }
 .column { position: relative; display: block; margin-bottom: 4px; border-bottom: 1px solid var(--line-strong); }
 .column i { position: absolute; left: 0; right: 0; background: var(--accent); opacity: 0.45; border-radius: 4px 4px 0 0; }
 .bars li[data-most] i, .bars li:hover i { opacity: 1; }
