@@ -28,6 +28,7 @@ gee,NASA and Copernicus satellites by region,Sateliti NASA in Copernicus po regi
 geosphere,Weather in southern Austria,Vreme na jugu Avstrije,"rain, snow, temperature and wind across the border, every ten minutes","dež, sneg, temperatura in veter čez mejo, vsakih deset minut"
 gie,Gas storage in Europe,Zaloge plina v Evropi,how full the storages of our neighbours and the terminals for liquid gas are,kako polna so skladišča pri sosedah in terminali za utekočinjeni plin
 goriva,Fuel prices,Cene goriv,prices of petrol and diesel at Slovenian stations,cene bencina in dizla na slovenskih črpalkah
+gurs_etn,"GURS, sales of flats and houses","GURS, prodaje stanovanj in hiš","how many used flats and houses are sold and for what price, by municipality, since 2008","koliko rabljenih stanovanj in hiš se proda in za koliko, po občinah, od leta 2008"
 gurs_kgi,"GURS, roads and pipes","GURS, ceste in vodi","roads, power lines, gas, sewage and airports as drawn in the cadastre","ceste, daljnovodi, plin, kanalizacija in letališča, kot so vrisani v kataster"
 gurs_kn,"GURS, buildings","GURS, stavbe","every building with its use, size and age, without owners","vsaka stavba z rabo, velikostjo in starostjo, brez lastnikov"
 gurs_rn,"GURS, addresses","GURS, naslovi",every address in Slovenia with its place on the map,vsak naslov v Sloveniji z mestom na karti
