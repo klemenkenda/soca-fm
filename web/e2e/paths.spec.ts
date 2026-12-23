@@ -1358,3 +1358,48 @@ test('Slovenia now on a busy evening: the column stays as short as the map besid
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/now-${width}.png`, fullPage: true });
   }
 });
+
+test('fog on the road has a mark on both maps, told once for both directions; without access it is not even asked for', async ({ page }) => {
+  const since = new Date(Date.now() - 30 * 3_600_000).toISOString(); // longer than a day: it still goes on
+  const weather = (id: number, lon: number, lat: number, text_en: string) => ({
+    event_id: id, type: 'weather_condition', source: 'nap', ext_id: String(id), t_start: since, t_end: null, lon, lat, geom_quality: 'exact',
+    entity_id: null, severity: null, magnitude: null, first_seen: since, last_seen: since, attrs: { road: `A9, Example ${id}`, text_en, open: true },
+  }); // prettier-ignore
+  const items = [weather(1, 14.6, 45.9, 'fog, reduced visibility'), weather(2, 14.601, 45.9, 'fog, reduced visibility'), weather(3, 15.6, 46.4, 'snow condition, road closed'), weather(4, 14.1, 46.3, 'smoke')];
+  let asked = 0;
+  await serveApi(page, answers());
+  await page.route(/\/api\/v1\/events\?type=weather_condition&phase=now/, (route) => {
+    asked++;
+    return route.fulfill({ json: { items, next: null, attribution: [] } });
+  });
+  await page.goto('/map');
+  await expect(page.getByRole('checkbox', { name: /^Road event|^road event|^Traffic accident/ }).first()).toBeVisible();
+  await expect(page.getByText('fog and other dangerous weather, now')).toHaveCount(0);
+  expect(asked).toBe(0);
+
+  const table = answers(OPERATOR);
+  const sources = (table['GET /api/v1/sources']!.body as { items: object[] }).items;
+  table['GET /api/v1/sources'] = { body: { items: [...sources, { ...sources[0], name: 'nap' }] } };
+  table['GET /api/v1/events/types'] = { body: { items: [{ code: 'road_event', parent: null, name: 'Road event' }, { code: 'weather_condition', parent: 'road_event', name: 'Road conditions from weather' }] } };
+  await page.unrouteAll();
+  await serveApi(page, table);
+  await page.route(/\/api\/v1\/events\?type=weather_condition&phase=now/, (route) => route.fulfill({ json: { items, next: null, attribution: [] } }));
+  await page.goto('/map');
+  const marks = page.locator('.leaflet-marker-icon[data-road]');
+  await expect(marks).toHaveCount(3);
+  await expect(page.locator('.leaflet-marker-icon[data-road="other"]')).toHaveAttribute('aria-label', /^Road conditions from weather: A9, Example 4/); // smoke is no fog
+  await page.locator('.leaflet-marker-icon[data-road="fog"]').click();
+  const popup = page.locator('.leaflet-popup-content');
+  await expect(popup).toContainText('Fog, reduced visibility: A9, Example 1');
+  await expect(popup).toContainText('Fog, reduced visibility: A9, Example 2');
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/road-map.png` });
+  await page.getByRole('checkbox', { name: 'fog and other dangerous weather, now' }).uncheck();
+  await expect(marks).toHaveCount(0);
+
+  await page.goto('/?layer=events');
+  const small = page.getByRole('img', { name: 'Map of Slovenia: Events' });
+  await expect(small.locator('path[class*="sign"]')).toHaveCount(4);
+  await small.locator('g').filter({ has: page.locator('path[class*="sign"]') }).nth(2).hover();
+  await expect(page.getByRole('status').filter({ hasText: 'Snow on the road: A9, Example 3' })).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/road-now.png`, fullPage: true });
+});

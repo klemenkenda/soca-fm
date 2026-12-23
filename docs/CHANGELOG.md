@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Fog and other dangerous weather on the road have marks (code)
+
+- On the map, and on the map of Slovenia now under Events: a disc with a sign for fog, snow, ice, wind or water where the road operator names it, an exclamation where it does not. What goes on now is there without being asked for; a box under "road events" puts it away. A click says road, since when and what the operator writes. Both directions of a road are one mark.
+- The same sign stands before the event in the lists.
+- Only for those who may see the operator's data; the others' browsers do not ask for them.
+- To deploy: pull, web build. No migration, no restart.
+
 ## 2026-12-23: Slovenia now: a short column, and only what matters to everybody (code)
 
 - The column beside the map is as tall as the map's card and never taller; what does not fit is scrolled inside it. It has fewer rows (now 3, coming 2, over 1; 4 warnings, 2 expected ones), an event takes two lines and is whole after a click, and the sources of the whole page are named once, under it.

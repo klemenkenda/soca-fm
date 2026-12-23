@@ -1506,6 +1506,7 @@
     "cellHint": "bolj bledo pomeni manj dogodkov v kvadratu"
   },
   "map": {
+    "roadWeather": "megla in druge nevarne razmere, zdaj",
     "title": "Zemljevid",
     "layers": "Plasti",
     "search": "Išči kraje",

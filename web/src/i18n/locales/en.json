@@ -1444,6 +1444,7 @@
     "cellHint": "the paler, the fewer events in the square"
   },
   "map": {
+    "roadWeather": "fog and other dangerous weather, now",
     "title": "Map",
     "layers": "Layers",
     "search": "Search places",

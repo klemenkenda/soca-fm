@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next';
 
 import { useEventPhase, useMapBase, type EventFilter } from '../../api/queries';
 import { eventColour, quakeColour } from '../../colours';
-import { countedAs, dayWord, fold, sumOf, tell, type Fold, type Phase, type Reader } from '../../eventLine';
+import { countedAs, dayWord, fold, roadWeather, sumOf, tell, type Fold, type Phase, type Reader } from '../../eventLine';
 import { useNow } from '../../hooks';
 import { groupOfImportant, isImportant } from '../../important';
 import { Attribution } from '../Attribution';
+import { RoadIcon } from '../roadWeather/RoadIcon';
 import { useEventNames } from '../overview/eventNames';
 import css from './events.module.css';
 
@@ -114,9 +115,11 @@ function Line({ line, reader, brief }: { line: Fold; reader: ReturnType<typeof u
   }
   const told = tell(first, reader);
   const where = line.places.length > 1 ? line.places.join(', ') : told.where;
+  const weather = first.type === 'weather_condition' && (roadWeather(first) ?? 'other');
   const said = (
     <>
       <span>
+        {weather && <RoadIcon kind={weather} inline />}
         <b>{told.name}</b>
         {where && `: ${where}`}
       </span>

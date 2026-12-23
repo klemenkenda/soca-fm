@@ -26,6 +26,8 @@ import { QuakeLegend } from '../components/overview/QuakeLegend';
 import css from '../components/overview/overview.module.css';
 import { QuantityMap } from '../components/overview/QuantityMap';
 import { SloveniaMap, type Cell, type Station } from '../components/overview/SloveniaMap';
+import { ROAD_GLYPHS } from '../components/roadWeather/glyphs';
+import { useRoadWeather } from '../components/roadWeather/useRoadWeather';
 import { StoreStrip } from '../components/overview/StoreStrip';
 import { eventColour, quakeColour, shade } from '../colours';
 import { formatNumber, formatTime } from '../format';
@@ -92,7 +94,7 @@ export function Overview() {
   const cells: Cell[] = useMemo(() => {
     const by = new Map<string, { lon: number; lat: number; n: number; types: Map<string, number> }>();
     for (const e of events) {
-      if (e.type === 'earthquake' || e.lon == null || e.lat == null) continue; // a quake is drawn by its magnitude
+      if (e.type === 'earthquake' || e.type === 'weather_condition' || e.lon == null || e.lat == null) continue; // these have marks of their own
       const [lon, lat] = [Math.floor(e.lon / SQUARE) * SQUARE, Math.floor(e.lat / SQUARE) * SQUARE];
       const k = `${lon.toFixed(2)},${lat.toFixed(2)}`;
       const cell = by.get(k) ?? { lon, lat, n: 0, types: new Map<string, number>() };
@@ -141,6 +143,10 @@ export function Overview() {
           ),
         },
   );
+
+  // dangerous weather on the roads: what lasts now, also when it began before the last day
+  const road = useRoadWeather(isEvents);
+  const signs: Station[] = road.points.map((p) => ({ key: p.id, lon: p.lon, lat: p.lat, colour: eventColour('weather_condition'), glyph: ROAD_GLYPHS[p.kind], tip: <span>{p.line}</span> }));
 
   // the last day by kind
   const dayGroups = useMemo(() => {
@@ -197,7 +203,7 @@ export function Overview() {
               <SloveniaMap
                 base={base.data}
                 cells={cells}
-                stations={shocks}
+                stations={[...shocks, ...signs]}
                 cellDeg={SQUARE}
                 label={t('overview.mapLabel', { layer: quantityName(layer) })}
               />
