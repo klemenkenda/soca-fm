@@ -59,6 +59,8 @@ def public_alerts(a: dict) -> dict:
     }
 
 
+# Python 3.12 does not know it, and with nosniff a picture has to say what it is
+mimetypes.add_type("image/webp", ".webp")
 PACKED = ("text/", "application/json", "application/javascript", "image/svg", "application/geo+json")
 _packed: dict = {}  # static file -> (mtime_ns, size, gzip bytes)
 

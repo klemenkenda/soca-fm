@@ -11,6 +11,9 @@ import css from './page.module.css';
 
 const isWeb = (url: string | null | undefined): url is string => !!url && /^https?:\/\//i.test(url);
 
+/** A credit that sends its reader to this page for the DOIs: here they stand right below it. */
+const here = (credit: string, listed: boolean) => (listed ? credit.replace('on the page Data and licences', 'listed below') : credit);
+
 /** The rules' own events are ours: there is nobody to credit. */
 const OWN = 'soca_rules';
 
@@ -25,7 +28,7 @@ export function Licences() {
       <Answer query={sources}>
         {(page) => (
           <div className={css.scroll}>
-            <table className={css.table}>
+            <table className={`${css.table} ${css.stacked}`}>
               <thead>
                 <tr>
                   <th>{t('licences.source')}</th>
@@ -40,8 +43,8 @@ export function Licences() {
                       {insider ? <Link to={`/catalogue/sources/${s.name}`}>{s.title}</Link> : s.title}
                       {s.publisher && <span className={css.sub}>{s.publisher}</span>}
                     </td>
-                    <td className={css.credit}>
-                      {creditOf(s)}
+                    <td className={css.credit} data-head={t('licences.credit')}>
+                      {here(creditOf(s), !!s.citations?.length)}
                       {!!s.citations?.length && ( // an older API or a page left open has no list
                         <details>
                           <summary>{t('licences.cited', { count: s.citations.length })}</summary>
@@ -62,7 +65,7 @@ export function Licences() {
                         </details>
                       )}
                     </td>
-                    <td>
+                    <td data-head={t('licences.licence')}>
                       {s.licence ?? t('licences.none')}
                       {isWeb(s.licence_url) && (
                         <span className={css.sub}>
