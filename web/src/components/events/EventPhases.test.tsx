@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 
 import i18n from '../../i18n';
+import { refusal } from '../../test/limits';
 import { EventPhases } from './EventPhases';
 
 const HOUR = 3_600_000;
@@ -18,6 +19,8 @@ const cut = (station: string, from: number, to: number, distributor = 'Elektro M
 function events(pages: Record<string, object[][]>) {
   const asked: URLSearchParams[] = [];
   vi.stubGlobal('fetch', async (request: Request) => {
+    const not = refusal(request.method, request.url);
+    if (not) throw new Error(not);
     const url = new URL(request.url);
     const q = url.searchParams;
     let body: object = { items: [], municipalities: [], attribution: [] };

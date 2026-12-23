@@ -18,6 +18,12 @@ Times are local (CET) unless marked UTC.
 - The API: `GET /demo/days` and `GET /demo/days/{day}` replace `GET /demo` and `GET /demo/{code}`.
 - To deploy: pull, `jobs restart api`, web build. No migration.
 
+## 2026-12-23: Slovenia now counts the events of the day again (code)
+
+- The page asked for 2,000 events at once and the API gives 1,000, so the numbers of the day, the marks on the map and part of the week were missing. It now asks page by page, up to 6,000, and says so when there were more.
+- The made-up API of the web tests refuses what the real one refuses, by the limits in `docs/openapi.json`; the browser tests check every request.
+- To deploy: pull, web build. No migration, no restart.
+
 ## 2026-12-23: Slovenia now: a short column, and only what matters to everybody (code)
 
 - The column beside the map is as tall as the map's card and never taller; what does not fit is scrolled inside it. It has fewer rows (now 3, coming 2, over 1; 4 warnings, 2 expected ones), an event takes two lines and is whole after a click, and the sources of the whole page are named once, under it.
