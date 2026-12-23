@@ -78,6 +78,10 @@ ACCESS: dict[str, tuple[str, str]] = {
     "atena": ("internal", "crawls of 2014 and 2020 with licences that were never settled"),
     "zzzs_rizddz": ("restricted", "public register by law, but the licence of its publication is not stated"),
     "zgs": ("public", "no licence named; the manual allows use when the source is named"),
+    "celje_cuts": (
+        "internal",
+        "Elektro Celje: non-commercial only, copying only with written permission, not given yet: admins only (D-202)",
+    ),
     "power_cuts": (
         "restricted",
         "non-commercial use only (Elektro Gorenjska, Elektro Primorska): with a login only (D-145)",

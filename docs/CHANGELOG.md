@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Power cuts of Elektro Celje, for admins only, D-202 (code)
+
+- New source `celje_cuts`: announced cuts by area, asked once an hour. Only an admin who is logged in sees them; no grant and no token opens them. The company has not given permission yet.
+- New: a list of sources for admins only, and `python -m soca_fm.registry remove <source>`, which shows and with `--yes` deletes all of such a source. Dumps of the database made before keep its events up to four weeks.
+- To deploy: pull; `python -m soca_fm.registry sync --source celje_cuts`; restart the scheduler, the loader and the API, the API first. No migration.
+
 ## 2026-12-23: The comparison of models shows and keeps every answer, D-203 (code)
 
 - `python -m soca_fm.assist compare` gives each answer beside what really happened, and says which past cases a model made up. Each answer is added to `data/jobs/assist_compare.jsonl` as it comes, before anything is printed.

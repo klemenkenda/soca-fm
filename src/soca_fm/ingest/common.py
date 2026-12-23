@@ -394,6 +394,7 @@ EVENT_FILES = re.compile(
     r"|sos112/files/interventions_\d{4}\.json\.gz|sos112/files/live_events\.parquet"
     r"|meteoalarm/files/\d{8}/warnings_\d{8}T\d{6}\.json\.gz"
     r"|firms/files/hotspots\.csv"
+    r"|celje_cuts/files/\d{8}/celje_\d{8}T\d{6}\.json\.gz"
     r"|power_cuts/files/\d{8}/(?:maribor|gorenjska|primorska)_\d{8}T\d{6}\.json\.gz)$"
 )
 

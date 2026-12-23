@@ -204,7 +204,11 @@ def test_a_text_cannot_close_its_block_or_become_an_order():
 def test_every_job_and_lesson_can_be_sent():
     from soca_fm.jobs.services import SERVICES, lanes, slug
 
-    jobs = [s.name for s in SERVICES] + [slug(c) for cmds in lanes().values() for c in cmds]
+    every = [s.name for s in SERVICES] + [slug(c) for cmds in lanes().values() for c in cmds]
+    jobs = [j for j in every if not bundle.hidden(j)]
+    for j in set(every) - set(jobs):  # for admins only: refused
+        with pytest.raises(bundle.NotToBeSent):
+            bundle.compose([{"job": j, "source": j}], [], None, 1e9)
     bundle.compose([{"job": j, "source": bundle.source_of("late:" + j, j)} for j in jobs], [], None, 1e9)
     for n in lessons.lessons():
         bundle.check(json.dumps([n.title, n.really, n.signs, n.source]))
