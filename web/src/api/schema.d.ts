@@ -1614,7 +1614,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Read up to a message */
+        /**
+         * Read up to a message
+         * @description Counts this message and all before it as read, for the caller's own account. An older number changes nothing,
+         *     and one beyond the newest that the caller sees counts as that one.
+         */
         post: operations["seen_api_v1_news_seen_post"];
         delete?: never;
         options?: never;

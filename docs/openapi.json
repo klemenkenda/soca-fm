@@ -25962,6 +25962,7 @@
     },
     "/api/v1/news/seen": {
       "post": {
+        "description": "Counts this message and all before it as read, for the caller's own account. An older number changes nothing,\nand one beyond the newest that the caller sees counts as that one.",
         "operationId": "seen_api_v1_news_seen_post",
         "requestBody": {
           "content": {
