@@ -12,7 +12,10 @@ its samples count for the country only.
 used. The values of the ``MAIN`` parameters are of one size in all years, and their units are written here.
 
 **Below detection.** "<2" is kept as the value 2 with the flag ``below_detection``, never as 0; ">100" as 100 with
-``above_range``. Of several samples of an area on one day the highest measured value is kept.
+``above_range``. **Bacteria are another matter:** they are counted, and "<4" says that some were found, fewer than 4. Every
+such sample that has a verdict in the tables (2019 to 2026) is non-compliant. It is kept as 4 with ``fewer_than`` and is
+above the limit of 0. Only "<1" says none: 0 with ``below_detection`` (there is none in the tables so far). ">0" is 1.
+Of several samples of an area on one day the highest measured value is kept.
 
 Series: ``drinking_water:<area>:<parameter>`` by day of sampling, where an area has at least ``FEWEST`` days with a value;
 ``drinking_water:SI:<parameter>_samples`` and ``..._above`` (share above the limit in percent) by year. The site is looked at
@@ -89,6 +92,7 @@ OTHER_COLUMNS = (
     "priprava", "ime mesta", "naslov", "koordinat", "opomba", "število uporabnikov",
 )  # fmt: skip
 COLUMNS = ["area", "area_name", "users", "day", "parameter", "value", "flag"]
+BACTERIA = ("escherichia coli", "enterokoki")
 _LINK = re.compile(r'href="(/assets/docs/[^"]+\.(?:xlsx?|csv))"[^>]*>(.*?)</a>', re.S)
 _VALUE = re.compile(r"^([<>]?)\s*(\d+(?:[.,]\d+)?)$")
 log = logging.getLogger(__name__)
@@ -197,10 +201,10 @@ def reduce(rows: list[list[Any]], year: int) -> pd.DataFrame:
         for i in values:
             m = _VALUE.match(str(r[i]).strip()) if i < len(r) else None
             if m:
-                flag = {"<": "below_detection", ">": "above_range"}.get(m[1], "")
+                value, flag = _reading(m[1], float(m[2].replace(",", ".")), _column(head[i]))
                 out.append(
                     ("" if number is None else str(int(number)), " ".join(str(r[area]).split()), n, when,
-                     _column(head[i]), float(m[2].replace(",", ".")), flag)
+                     _column(head[i]), value, flag)
                 )  # fmt: skip
     if elsewhere:
         log.warning("[%s] %s: %d samples of another year, left out", NAME, year, elsewhere)
@@ -211,6 +215,15 @@ def reduce(rows: list[list[Any]], year: int) -> pd.DataFrame:
     df.loc[small, ["area", "area_name"]] = ""
     df.loc[small, "users"] = np.nan
     return df
+
+
+def _reading(sign: str, number: float, column: str) -> tuple[float, str]:
+    """(value, flag) of what a cell says."""
+    if column in BACTERIA:
+        if sign == "<":
+            return (0.0, "below_detection") if number <= 1 else (number, "fewer_than")
+        return (max(number, 1.0), "above_range") if sign else (number, "")
+    return number, {"<": "below_detection", ">": "above_range"}.get(sign, "")
 
 
 def _column(head: str) -> str:

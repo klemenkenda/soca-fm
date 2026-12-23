@@ -98,9 +98,28 @@ def test_below_detection_is_marked_and_never_zero(site):
     run()
     got = rows(site, "7:lead")
     assert got[0] == ("2025-01-05", 2.0, "below_detection") and got[-1] == ("2025-08-05", 3.1, "")
-    for f in ("below_detection", "above_range"):
+    for f in ("below_detection", "above_range", "fewer_than"):
         code, known = flag_of("drinking_water", f)
         assert known and code != 0
+
+
+def test_fewer_than_four_bacteria_are_some_bacteria(site):
+    e = "Escherichia coli (E. coli)"
+    said = ["0", "<1", "<4", ">0", ">100", "3"]
+    site.tables = {2025: csv_of([sample(f"2025-0{i + 1}-05", **{e: v, "Enterokoki": v}) for i, v in enumerate(said)])}
+    run()
+    for p in ("ecoli", "enterococci"):
+        got = [(v, f) for _, v, f in rows(site, f"7:{p}")]
+        assert got == [(0, ""), (0, "below_detection"), (4, "fewer_than"), (1, "above_range"), (100, "above_range"), (3, "")]
+        assert rows(site, f"SI:{p}_above")[0][1] == round(100 * 4 / 6, 3)
+
+
+def test_what_people_read_says_what_a_value_below_detection_is():
+    by_key = semantics.rows()[0]
+    notes = {p: by_key["drinking_water", p]["note"] for p in dw.MAIN}
+    for p in dw.MAIN:
+        bacteria = p in ("ecoli", "enterococci")
+        assert ("some were found" if bacteria else "given as the limit of detection") in notes[p]
 
 
 def test_the_highest_measured_value_of_a_day(site):
