@@ -57,7 +57,7 @@ jobs:
         if: needs.changes.outputs.docs_only != 'true' || runner.os == 'Linux'
         run: |
           uv venv --python 3.12
-          uv pip install -e ".[dev,parquet,dashboard,db,lake,api,forecast,models]"
+          uv pip install -e ".[dev,parquet,dashboard,db,lake,api,forecast,models,battery]"
       - name: Known vulnerabilities in the installed packages
         # plan 17 step 22. An advisory without a fixed release that does not concern us is
         # excepted here with --ignore-vuln ID and a line in docs/DECISIONS.md, never silently.
@@ -110,7 +110,7 @@ jobs:
       - name: Install
         run: |
           uv venv --python 3.12
-          uv pip install -e ".[dev,parquet,db,lake,api,forecast]"
+          uv pip install -e ".[dev,parquet,db,lake,api,forecast,battery]"
       - name: Roles, databases, extensions
         run: uv run --no-sync python -m soca_fm.store.admin bootstrap
       - name: Migrations up, down and up again
@@ -120,7 +120,7 @@ jobs:
           uv run --no-sync alembic upgrade head
           uv run --no-sync python -m soca_fm.store.admin check
       - name: Tests
-        run: uv run --no-sync pytest -q -rs tests/test_mcp.py tests/test_schema.py tests/test_store.py tests/test_registry.py tests/test_loader.py tests/test_lake.py tests/test_api.py tests/test_auth.py tests/test_api_auth.py tests/test_api_alerts.py tests/test_api_dashboards.py tests/test_api_status.py tests/test_fields.py tests/test_rules.py tests/test_notify.py tests/test_access_rules.py tests/test_api_fuzz.py tests/test_events.py tests/test_infra_units.py tests/test_infra_rivers.py tests/test_infra_roads.py tests/test_infra_health.py tests/test_infra_stations.py tests/test_infra_hazards.py tests/test_infra_population.py tests/test_infra_utilities.py tests/test_infra_buildings.py tests/test_infra_landslides.py tests/test_infra_catchments.py tests/test_event_counts.py tests/test_warnings.py tests/test_infra_reservoirs.py tests/test_infra_wildfire.py tests/test_infra_eic.py tests/test_infra_dependencies.py tests/test_tiles.py tests/test_forecast.py tests/test_api_forecast.py tests/test_scenarios.py
+        run: uv run --no-sync pytest -q -rs tests/test_mcp.py tests/test_schema.py tests/test_store.py tests/test_registry.py tests/test_loader.py tests/test_lake.py tests/test_api.py tests/test_auth.py tests/test_api_auth.py tests/test_api_alerts.py tests/test_api_dashboards.py tests/test_api_status.py tests/test_fields.py tests/test_rules.py tests/test_notify.py tests/test_access_rules.py tests/test_api_fuzz.py tests/test_events.py tests/test_infra_units.py tests/test_infra_rivers.py tests/test_infra_roads.py tests/test_infra_health.py tests/test_infra_stations.py tests/test_infra_hazards.py tests/test_infra_population.py tests/test_infra_utilities.py tests/test_infra_buildings.py tests/test_infra_landslides.py tests/test_infra_catchments.py tests/test_event_counts.py tests/test_warnings.py tests/test_infra_reservoirs.py tests/test_infra_wildfire.py tests/test_infra_eic.py tests/test_infra_dependencies.py tests/test_tiles.py tests/test_forecast.py tests/test_api_forecast.py tests/test_scenarios.py tests/test_scenario_closure.py tests/test_road_breaks.py tests/test_battery.py
 
   web:                                          # the web application (plan 15)
     needs: changes

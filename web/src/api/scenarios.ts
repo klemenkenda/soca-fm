@@ -6,11 +6,16 @@ import { retryRefused } from './refused';
 
 export type Scenario = Schemas['Scenario'];
 export type ScenarioSpec = Schemas['ScenarioNew']['spec'];
+/** What lies inside a flood area or an outline: the type that has pages of its own so far. */
+export type ExposureSpec = Extract<ScenarioSpec, { footprint: unknown }>;
+export const isExposure = (spec: ScenarioSpec): spec is ExposureSpec => 'footprint' in spec;
 export type ScenarioRun = Schemas['ScenarioRun'];
 export type ScenarioRunItem = Schemas['ScenarioRunItem'];
 export type ScenarioTotal = Schemas['ScenarioTotal'];
 export type ScenarioResults = Schemas['ScenarioResults'];
 export type ResultRow = Schemas['ScenarioResultRow'];
+export type RoadBreaks = Schemas['RoadBreaks'];
+export type RoadBreak = Schemas['RoadBreak'];
 
 const POLL_MS = 2_000;
 
@@ -28,6 +33,27 @@ export function useScenarioTypes(lang: string) {
       kinds: new Map(kinds.items.map((k) => [k.code, k])),
       indicators: new Map(kinds.items.flatMap((k) => k.indicators).map((i) => [i.code, i])),
     }),
+  });
+}
+
+/** The name of a section of a road, by its number. */
+export function useRoadName(section: string) {
+  return useQuery({
+    queryKey: ['scenario-roads', section],
+    queryFn: () => unwrap(api.GET('/api/v1/scenario-roads', { params: { query: { q: section } } })),
+    staleTime: Infinity,
+    select: (roads) => roads.items.find((r) => r.section === section)?.name,
+  });
+}
+
+/** The state roads on which one break does the most. "Not found" for those who may not see it, and before the first list. */
+export function useRoadBreaks(reading: RoadBreaks['reading'], facility: RoadBreaks['facility']) {
+  return useQuery({
+    queryKey: ['scenario-breaks', reading, facility],
+    queryFn: () => unwrap(api.GET('/api/v1/scenario-breaks', { params: { query: { reading, facility } } })),
+    staleTime: 3_600_000, // computed once a day at the most
+    placeholderData: (before) => before, // the map stays while the next view loads
+    refetchOnWindowFocus: false,
   });
 }
 

@@ -14,7 +14,7 @@ export function Guard({ least, children }: { least: Role; children: ReactNode })
       {(who) => {
         if (hasRole(who, least)) return <>{children}</>;
         if (who.anonymous) {
-          const here = location.pathname + location.search;
+          const here = location.pathname + location.search + location.hash;
           return <Navigate to={`/login?next=${encodeURIComponent(here)}`} replace />;
         }
         return <Forbidden />;

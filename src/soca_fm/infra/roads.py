@@ -170,8 +170,8 @@ UPDATE _struct s SET entity_id = x.entity_id FROM entity_xref x WHERE x.scheme =
 """
 _STRUCT_CREATE = f"""
 WITH made AS (
-  INSERT INTO entity (type, name, geom, geom_quality, attrs)
-  SELECT s.type, s.name, s.geom, 'exact', jsonb_build_object('origin', '{SOURCE}:' || s.eid, 'register', s.register)
+  INSERT INTO entity (type, name, geom, geom_quality, access_class, attrs)
+  SELECT s.type, s.name, s.geom, 'exact', 'public', jsonb_build_object('origin', '{SOURCE}:' || s.eid, 'register', s.register)
     FROM _struct s WHERE s.entity_id IS NULL ORDER BY s.eid
   RETURNING entity_id, attrs->'register'->>'eid' AS eid
 )

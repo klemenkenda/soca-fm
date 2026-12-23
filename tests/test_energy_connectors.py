@@ -1,12 +1,14 @@
 """jao, entsog, gie and entsoe on the connector contract: plans, open chunks, secrets, failures (offline)."""
 import datetime as dt
 import logging
+import os
 
 import pandas as pd
 import pytest
 
 from soca_fm.ingest import common, entsoe, entsog, gie, jao
 from soca_fm.ingest.contract import default_options
+from soca_fm.semantics import lookup
 
 
 class Resp:
@@ -64,6 +66,88 @@ def test_entsoe_all_and_default_queries():
     assert "gen_units" not in default and "gen_units" in every and default < every
 
 
+# ---------------------------------------------------------------- tomorrow, for what is published the day before
+class DayAhead:
+    """ENTSO-E with made-up numbers: whole market days (midnight to midnight here) that touch the time asked for,
+    those of tomorrow included, later ones not yet."""
+
+    def __init__(self, today):
+        self.last, self.asked = today + dt.timedelta(days=1), []
+
+    def request(self, method, url, params=None, **kw):
+        a, b = (pd.Timestamp(params[k], tz="UTC") for k in ("periodStart", "periodEnd"))
+        self.asked.append((params["documentType"], params.get("processType"), a, b))
+        days = pd.date_range(a.date() - dt.timedelta(days=2), b.date() + dt.timedelta(days=1)).date
+        out = ""
+        for d in days:
+            lo, hi = (pd.Timestamp(x, tz="Europe/Ljubljana").tz_convert("UTC") for x in (d, d + dt.timedelta(days=1)))
+            if d <= self.last and lo < b and hi > a:
+                out += (
+                    f"<TimeSeries><Period><timeInterval><start>{lo:%Y-%m-%dT%H:%MZ}</start><end>{hi:%Y-%m-%dT%H:%MZ}</end>"
+                    "</timeInterval><resolution>PT60M</resolution><Point><position>1</position><price.amount>1</price.amount>"
+                    "</Point></Period></TimeSeries>"
+                )
+        text = f'<D xmlns="urn:x">{out}</D>'
+        return Resp(200, text=text, content=text.encode()) if out else Resp(400, text="No matching data found")
+
+
+@pytest.mark.parametrize(
+    ("today", "hours"),  # of tomorrow: 23 and 25 on the days when the clock changes
+    [("2026-12-23", 24), ("2026-12-31", 24), ("2027-01-01", 24), ("2027-03-27", 23), ("2027-03-28", 24), ("2026-10-24", 25), ("2026-10-25", 24)],
+)
+def test_entsoe_brings_the_price_to_the_end_of_tomorrow(monkeypatch, tmp_path, today, hours):
+    today = dt.date.fromisoformat(today)
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(entsoe, "get_secret", lambda name: "T")
+    monkeypatch.setattr(entsoe, "RateLimiter", lambda seconds: None)
+    monkeypatch.setattr(entsoe, "write_series_meta", lambda source, found: None)
+    fake = DayAhead(today)
+    monkeypatch.setattr(entsoe, "get_session", lambda: fake)
+    o = default_options(entsoe.SPEC, today=today, only=("price_day_ahead",), start=dt.date(today.year, 1, 1) - dt.timedelta(days=60))
+    written = entsoe.run("queries", o)
+    ts = pd.concat([pd.read_parquet(common.out_path("entsoe", n)) for n in written])["timestamp"].dt.tz_convert("Europe/Ljubljana")
+    tomorrow = today + dt.timedelta(days=1)
+    assert ts.max() == pd.Timestamp(tomorrow, tz="Europe/Ljubljana") + pd.Timedelta(hours=hours - 1)
+    assert (ts[ts.dt.date == tomorrow].drop_duplicates()).size == hours
+    assert f"price_day_ahead_{tomorrow.year}" in written
+
+
+def test_entsoe_only_what_is_known_the_day_before_reaches_into_tomorrow():
+    def ends(**kw):
+        plan = entsoe.plan("queries", opts(entsoe, only=("all",), start=dt.date(2026, 1, 1), **kw))
+        return {(c.item[0], c.item[4]): c.end for c in plan}
+
+    ahead = {k for k, end in ends().items() if end == dt.date(2026, 12, 21)}
+    zones = {("price_day_ahead", z.lower()) for z in entsoe.NEIGHBOURS}
+    assert ahead == zones | {(q, "si") for q in entsoe.DAY_AHEAD}
+    assert {end for k, end in ends().items() if k not in ahead} == {dt.date(2026, 12, 19)}
+    # who names an end gets that end
+    assert set(ends(end=dt.date(2026, 12, 10)).values()) == {dt.date(2026, 12, 10)}
+
+
+def test_entsoe_at_the_turn_of_the_year(monkeypatch, tmp_path):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+
+    def parts(today, query="price_day_ahead"):
+        o = default_options(entsoe.SPEC, today=today, only=(query,), start=dt.date(2025, 1, 1))
+        return [(c.name.rsplit("_", 1)[1], c.start, c.end, c.open) for c in entsoe.plan("queries", o)]
+
+    first, last = dt.date(2026, 1, 1), dt.date(2026, 12, 31)
+    new = dt.date(2027, 1, 1)
+    assert parts(last)[1:] == [("2026", first, last, True), ("2027", new, new, True)]
+    assert parts(last, "load_actual")[1:] == [("2026", first, dt.date(2026, 12, 30), True)]
+    # the old year stays open as long as before, whatever tomorrow holds, and is then whole (D-135)
+    for query in ("price_day_ahead", "load_actual"):
+        is_open = {d: parts(new + dt.timedelta(days=d), query)[1][3] for d in range(15)}
+        assert [d for d, still in is_open.items() if still] == list(range(10)), query
+    # the first of January is asked again on every run, also when 31 December found nothing of it
+    monkeypatch.setattr(entsoe, "get_secret", lambda name: "T")
+    monkeypatch.setattr(entsoe, "RateLimiter", lambda seconds: None)
+    monkeypatch.setattr(entsoe, "get_session", lambda: Fake(Resp(400, text="No matching data found")))
+    entsoe.run("queries", default_options(entsoe.SPEC, today=last, only=("price_day_ahead",), start=first))
+    assert not (tmp_path / "entsoe" / "_empty" / "price_day_ahead_2027").exists()
+
+
 def test_entsoe_token_never_logged_and_401_fails_the_run(monkeypatch, tmp_path, caplog):
     monkeypatch.setattr(common, "RAW_DIR", tmp_path)
     monkeypatch.setattr(entsoe, "get_secret", lambda name: "TOKEN123")
@@ -84,6 +168,58 @@ def test_entsoe_no_matching_data_marks_closed_chunks_empty(monkeypatch, tmp_path
     assert names == []
     assert (tmp_path / "entsoe" / "_empty" / "load_actual_2024").exists()
     assert not (tmp_path / "entsoe" / "_empty" / "load_actual_2026").exists()      # the open year
+
+
+LOAD = """<GL_MarketDocument xmlns="urn:x"><TimeSeries><outBiddingZone_Domain.mRID>Z</outBiddingZone_Domain.mRID>
+<Period><timeInterval><start>2022-01-01T00:00Z</start><end>2022-01-01T02:00Z</end></timeInterval>
+<resolution>PT60M</resolution><Point><position>1</position><quantity>10</quantity></Point>
+<Point><position>2</position><quantity>20</quantity></Point></Period></TimeSeries></GL_MarketDocument>"""
+
+
+class ByZone:
+    """Answers with a made-up load, and with nothing for Italy North."""
+
+    def __init__(self):
+        self.asked = []
+
+    def request(self, method, url, params, **kw):
+        zone = next(cc for cc, eic in entsoe.NEIGHBOURS.items() if eic == params["outBiddingZone_Domain"])
+        self.asked.append((zone, params["periodStart"][:4]))
+        if zone == "IT_NORD":
+            return Resp(400, text="No matching data found")
+        return Resp(200, content=LOAD.replace("2022-", params["periodStart"][:4] + "-").encode())
+
+
+def test_entsoe_load_of_the_neighbours_from_2022_and_a_zone_without_any(monkeypatch, tmp_path):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(entsoe, "get_secret", lambda name: "T")
+    monkeypatch.setattr(entsoe, "RateLimiter", lambda seconds: None)
+    metas = []
+    monkeypatch.setattr(entsoe, "write_series_meta", lambda source, found: metas.extend(found))
+
+    def asked(**kw):
+        fake = ByZone()
+        monkeypatch.setattr(entsoe, "get_session", lambda: fake)
+        entsoe.run("queries", opts(entsoe, only=("load_neighbours",), **kw))
+        return fake.asked
+
+    first = asked()
+    assert len(first) == 20 and {y for _, y in first} == {"2022", "2023", "2024", "2025", "2026"}
+    d = pd.read_parquet(common.out_path("entsoe", "load_actual_at_2022"))
+    assert d["series_id"].unique().tolist() == ["entsoe:at:load_actual"] and d["value"].tolist() == [10, 20]
+    m = next(m for m in metas if m.series_id == "entsoe:at:load_actual")
+    assert (m.extra["region"], m.extra["dataset"]) == ("AT", "load_neighbours")
+    row = lookup("entsoe", {"series_id": m.series_id, **m.extra})
+    assert row["long_name"] == "Total load (AT)" and row["valid_max"] == 60000
+    assert lookup("entsoe", {"series_id": "entsoe:si:load_actual", "dataset": "load_actual"})["valid_max"] == 5000
+
+    for f in (tmp_path / "entsoe").glob("load_actual_*_2026.parquet"):  # a day later
+        os.utime(f, (f.stat().st_mtime - 90000,) * 2)
+    empty = tmp_path / "entsoe" / "_empty_open" / "load_actual_it_nord_2026"
+    os.utime(empty, (empty.stat().st_mtime - 90000,) * 2)
+    assert asked() == [("AT", "2026"), ("HR", "2026"), ("HU", "2026")]     # Italy North is left alone
+    os.utime(empty, (empty.stat().st_mtime - 31 * 86400,) * 2)
+    assert asked() == [("IT_NORD", "2026")]                                 # and asked again after 30 days
 
 
 def test_entsog_busy_is_an_error_after_eight_tries(monkeypatch, tmp_path):

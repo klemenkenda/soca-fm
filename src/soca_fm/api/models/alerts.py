@@ -43,6 +43,11 @@ class Alert(Model):
     lon: float | None = None
     lat: float | None = None
     quantity: str | None = None
+    series_name: str | None = Field(
+        None,
+        description="The series' own name, where its source gives one; in Slovenian for some.",
+        examples=["Wind gust"],
+    )
     unit: str | None = None
     opened_at: dt.datetime = Field(description="When the values first passed the rule: the time of the data.")
     closed_at: dt.datetime | None = None
@@ -86,6 +91,57 @@ class AlertAreas(Model):
     by: Literal["region", "municipality"]
     items: list[AlertArea]
     attribution: list[Credit] = []
+
+
+class MissingPlace(Model):
+    """What does not come from one station, for one cause."""
+
+    entity_id: int | None = None
+    place: str | None = None
+    lon: float | None = None
+    lat: float | None = None
+    kind: str | None = Field(None, description="Kind of station.", examples=["meteo"])
+    source: str | None = Field(None, examples=["arso_live"])
+    cause: Literal["silent", "gap"] = Field(description="silent: no new values; gap: many of the last day are missing.")
+    whole: bool = Field(description="Nothing of this source comes from the station any more.")
+    last_value_at: dt.datetime | None = None
+    opened_at: dt.datetime
+    level: Literal["info", "warning", "alarm"]
+    state: Literal["open", "acknowledged"]
+    back: int = Field(description="Measurements that came back while others are still missing.")
+    alerts: list[Alert] = Field(description="One per measurement.")
+
+
+class MissingSource(Model):
+    """A source that lost many stations: the fault is there and not at each of them."""
+
+    source: str = Field(examples=["arso_live"])
+    kind: str | None = Field(None, description="Kind of the stations; null: all of the source.", examples=["meteo"])
+    silent: int = Field(description="Stations from which nothing comes.")
+    stations: int = Field(description="Stations of the source and kind with a value in the last 7 days.")
+    first_at: dt.datetime | None = Field(None, description="The last value of the station that is silent for longest.")
+    last_at: dt.datetime | None = Field(None, description="The last value of the station that went silent last.")
+    opened_at: dt.datetime
+    level: Literal["info", "warning", "alarm"]
+    state: Literal["open", "acknowledged"]
+    alerts: list[Alert] = Field(description="The alert on the source as a whole, if the rules opened one.")
+    places: list[MissingPlace]
+
+
+class AlertsMissing(Model):
+    count: int = Field(description="Lines: sources, and stations that are in none of them.")
+    sources: list[MissingSource]
+    places: list[MissingPlace]
+    attribution: list[Credit] = []
+
+
+class AcknowledgeMany(Model):
+    alert_ids: list[int] = Field(min_length=1, max_length=5000)
+    note: str = Field("", max_length=500, description="What was seen or done.")
+
+
+class Acknowledged(Model):
+    acknowledged: list[int] = Field(description="The alerts that were open and are acknowledged now.")
 
 
 class AlertDetail(Alert):

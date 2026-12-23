@@ -48,6 +48,14 @@ MAY = {
     "infra/rivers.py:_DOWNSTREAM": "watercourses",
     "infra/road_access.py:_write": "counts the links just made",
     "infra/supply.py:_ENTITIES": "``s``: substations",
+    "infra/water_places.py:_AREAS": "supply areas of drinking water",
+    "infra/water_places.py:_POINT": "a settlement or municipality, by its number",
+    "infra/water_places.py:_MIDDLE": "settlements, by their numbers",
+    "scenarios/breaks.py:read": "the names in a stored result, by their numbers",
+    "scenarios/closure.py:_STRUCTURE": "the bridge or tunnel asked for by its number",
+    "scenarios/closure.py:_asked": "the road, bridge or tunnel asked for by its number",
+    "scenarios/closure.py:_POINTS": "settlements of a result, by their numbers",
+    "scenarios/closure.py:_NAMES": "the facilities of a result, by their numbers",
     "scenarios/exposure.py:_SHAPE": "around the entity that was asked for by its number",
     "store/queries/exposure.py:exposure": "``m``: municipalities",
     "store/queries/registry.py:entity": "the page by its number",
@@ -58,6 +66,7 @@ MAY = {
     "store/queries/registry.py:entities_of_codes": "from the code in an event to its place",
     "store/queries/registry.py:by_code": "from the code in an event to its place",
     "store/queries/registry.py:network_stations": "from series with values to their place",
+    "store/queries/water.py:areas": "supply areas of drinking water, with their settlement and municipality",
 }
 _USE = re.compile(r"\b(?:FROM|JOIN)\s+entity\b(?!_)(?:\s+(?:AS\s+)?(?!(?:WHERE|JOIN|GROUP|ON|USING|LEFT|CROSS|ORDER)\b)([a-z]\w*))?")
 _TYPE = r"{a}type\s*(?:=|IN|= ANY)\s*\(?((?:'[a-z_]+'(?:,\s*)?)+)"
@@ -234,6 +243,33 @@ def test_an_ended_place_is_nowhere_but_on_its_own_page(db, places):
     page = registry.entity(db, ALL, a)
     assert page["valid_to"] == DAY and page["name"] == "A" and len(page["relations"]) == 3
     assert arrivals.since(db, ALL) is not None
+
+
+def test_ending_and_coming_back_does_not_open_a_place_that_became_internal(db, places):
+    """D-195 made some places internal; who sees only public data must not find them, whatever a register says."""
+    a = places["A"]
+    db.execute("UPDATE entity SET access_class = 'internal' WHERE entity_id = %s", [a])
+    db.execute(
+        "INSERT INTO relation (src_id, dst_id, type, source) VALUES (%s, %s, 'depends_on', 'x')", [places["B"], a]
+    )
+
+    def seen(access):
+        return {
+            "list": [r["name"] for r in registry.entities(db, access, type="hospital")],
+            "search": [r["name"] for r in registry.entities(db, access, q="a", best=True)],
+            "types": {t["code"]: t["n"] for t in registry.entity_types(db, access)}["hospital"],
+            "tile": b"hospital" in tiles.tile(db, access, "entities", 12, *_tile(14.5, 46.0)),
+            "from B": [n["name"] for n in registry.related(db, access, places["B"])["nodes"]],
+            "page": registry.entity(db, access, a) is not None,
+        }
+
+    hidden = {"list": ["B", "C"], "search": [], "types": 2, "tile": False, "from B": ["B"], "page": False}
+    assert seen(Access.anonymous()) == hidden
+    assert seen(ALL)["list"] == ["A", "B", "C"] and seen(ALL)["tile"]
+    X.settle(db, LOG, DAY, [], [a])
+    assert seen(Access.anonymous()) == hidden and seen(ALL)["list"] == ["B", "C"]
+    X.settle(db, LOG, DAY, [a], [])
+    assert seen(Access.anonymous()) == hidden and seen(ALL)["list"] == ["A", "B", "C"]
 
 
 def _tile(lon, lat, z=12):

@@ -2,12 +2,15 @@
 
 import datetime as dt
 import json
+import os
+import time
 
 import pytest
 import requests
 
 from soca_fm.ingest import common, energy_charts, http
 from soca_fm.ingest.contract import default_options
+from soca_fm.jobs import services, supervisor
 from soca_fm.registry import normalise
 
 OPEN = "CC BY 4.0 (creativecommons.org/licenses/by/4.0) from Bundesnetzagentur | SMARD.de"
@@ -61,6 +64,32 @@ def test_neighbours_begin_in_september_2025_and_slovenia_keeps_its_names():
     assert energy_charts.plan("archive", early)[0].start == dt.date(2025, 9, 1)
 
 
+def test_prices_reach_the_end_of_tomorrow_and_the_rest_ends_with_yesterday():
+    for today in (dt.date(2026, 12, 23), dt.date(2026, 12, 31), dt.date(2027, 3, 27), dt.date(2027, 3, 28), dt.date(2026, 10, 24)):
+        plan = energy_charts.plan("archive", default_options(energy_charts.SPEC, today=today))
+        ends = {c.item: c.end for c in plan}  # local dates, as the API takes them: a change of the clock moves nothing
+        assert {k for k, end in ends.items() if end == today + dt.timedelta(days=1)} == {k for k in ends if k.startswith("price")}
+        assert {ends["public_power"], ends["cbpf"]} == {today - dt.timedelta(days=1)}
+    named = default_options(energy_charts.SPEC, today=today, end=dt.date(2026, 10, 1))
+    assert {c.end for c in energy_charts.plan("archive", named) if c.open or c.end > dt.date(2026, 9, 25)} == {dt.date(2026, 10, 1)}
+
+
+def test_a_day_costs_one_request_and_a_new_file_one_more(api, monkeypatch):
+    """Two months, a run a day: no request more than when the prices ended with yesterday."""
+    monkeypatch.setattr(energy_charts, "REFRESH_OPEN", dt.timedelta(0))
+    first = dt.date(2026, 12, 20)
+    api(Answer(), today=first)
+    asked = []
+    for n in range(1, 63):
+        today = first + dt.timedelta(days=n)
+        written = api(Answer(), today=today)
+        asked.append(len(api.asked))
+        noon = time.mktime((today.year, today.month, today.day, 15, 0, 0, 0, 0, -1))
+        for name in written:  # as if it had been written on that day
+            os.utime(common.out_path("energy_charts", name), (noon, noon))
+    assert set(asked) == {1, 2} and asked.count(2) == 2
+
+
 def test_only_zones_named_as_open_are_asked_for():
     zones = {p["bzn"] for path, p, _ in energy_charts.ENDPOINTS.values() if path == "price"}
     assert zones == {"SI", "AT", "HU", "IT-North"}  # never HR: private and internal use only
@@ -110,6 +139,25 @@ def test_it_waits_as_long_as_it_is_told(api, monkeypatch):
     with pytest.raises(RuntimeError):
         api(Answer(), only=("price_hu",))
     assert api.asked == []
+
+
+def test_the_try_of_the_day_stays_after_noon_also_after_days_without_an_answer():
+    job = next(s for s in services.services("sentinel") if s.name == "energy_charts")
+    assert job.at == "15:00"
+    # the last run of before had no fixed hour: the next is at 15:00 of the day after
+    evening = dt.datetime(2026, 12, 23, 18, 5).timestamp()
+    now = supervisor.next_due(job, {"last_start": evening, "last_end": evening + 300}, evening)
+    assert dt.datetime.fromtimestamp(now) == dt.datetime(2026, 12, 24, 15, 0)
+    asked, fails = [], 0
+    while len(asked) < 7:  # a week without an answer; the scheduler starts the job again within minutes, then hourly
+        if not asked or now - asked[-1] >= energy_charts.LEAVE_ALONE.total_seconds():
+            asked.append(now)
+        fails += 1
+        now = supervisor.next_due(job, {"last_start": now, "last_end": now + 20, "fails": fails}, now)
+    times = [dt.datetime.fromtimestamp(t) for t in asked]
+    assert len({t.date() for t in times}) == 7 and all(15 <= t.hour < 17 for t in times)
+    good = {"last_start": asked[-1], "last_end": asked[-1] + 300}
+    assert dt.datetime.fromtimestamp(supervisor.next_due(job, good, asked[-1])).hour == 15
 
 
 def test_two_requests_a_minute_at_most():

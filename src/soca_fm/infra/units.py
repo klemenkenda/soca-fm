@@ -131,9 +131,9 @@ UPDATE _unit SET geom = ST_Multi(ST_CollectionExtract(ST_MakeValid(
 """
 _CREATE = """
 WITH made AS (
-  INSERT INTO entity (type, name, geom, geom_quality, attrs)
+  INSERT INTO entity (type, name, geom, geom_quality, access_class, attrs)
   SELECT u.type, u.name, u.geom, 'exact',
-         jsonb_build_object('origin', 'gurs_rpe:' || u.eid, 'register', u.register)
+         'public', jsonb_build_object('origin', 'gurs_rpe:' || u.eid, 'register', u.register)
     FROM _unit u WHERE u.entity_id IS NULL ORDER BY u.eid
   RETURNING entity_id, attrs->'register'->>'eid' AS eid
 )

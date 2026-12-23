@@ -26,6 +26,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/alerts/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that somebody has seen several alerts
+         * @description For operators: all alerts of a group with one note. Those that were acknowledged before or have
+         *     ended are left as they are; one that the caller may not see makes the whole request fail.
+         */
+        post: operations["acknowledge_many_api_v1_alerts_ack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts/areas": {
         parameters: {
             query?: never;
@@ -40,6 +61,29 @@ export interface paths {
          *     the caller may see are counted. Warnings from forecasts and official warnings are not here.
          */
         get: operations["areas_api_v1_alerts_areas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/missing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Missing data, one line per station
+         * @description The open alerts of class `data`, put together: one item per station and cause with the
+         *     measurements inside it, and one per source that lost many stations at once, with its stations
+         *     inside. For callers with the scope `ops`; others get empty lists. The alerts themselves are those
+         *     of `/alerts`.
+         */
+        get: operations["missing_api_v1_alerts_missing_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -645,6 +689,89 @@ export interface paths {
          * @description For a lost phone. The person's sessions end; they can set up a new one.
          */
         delete: operations["reset_second_factor_api_v1_auth_users__user_id__second_factor_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/basin/winter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of these winters by the hour
+         * @description Hourly means at three heights, wind, rain and dust from 1 November. An hour without a value is null, not filled.
+         *
+         *     Up to 2025 the dust is known by the day only: its hours are null, and the days are in `/basin/winters`.
+         *     `forecast_of` is the series whose forecast goes on where the dust ends.
+         */
+        get: operations["winter_api_v1_basin_winter_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/basin/winters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Temperature inversions and dust in Ljubljana
+         * @description Every day from November to February since 2023. An inversion is a day with `mountain` above `city`.
+         */
+        get: operations["winters_api_v1_basin_winters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/battery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a battery earns in a year, for each kWh of it
+         * @description The last 365 days of prices, by the rules of the network charge that hold today. Not financial advice.
+         */
+        get: operations["earnings_api_v1_battery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/battery/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plan of every day, by the hour
+         * @description Of the plans made after the prices are out. An hour that the day does not have is null.
+         */
+        get: operations["days_api_v1_battery_days_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1522,6 +1649,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/map/water-areas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Supply areas of drinking water, with an approximate place
+         * @description For those who may see the samples of drinking water; everybody else gets 401 or 403. The samples are of the
+         *     past and do not say whether the water is safe today. The places are approximate (D-197).
+         */
+        get: operations["map_water_areas_api_v1_map_water_areas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/network-charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Time blocks and tariffs, against load and price
+         * @description The hours of the blocks in three versions, what a household is billed, and the usual day of each year.
+         */
+        get: operations["network_charge_api_v1_network_charge_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is new on the site
+         * @description The newest messages that the caller may see, and how many of all are unread.
+         */
+        get: operations["news_api_v1_news_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/news/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read up to a message
+         * @description Counts this message and all before it as read, for the caller's own account. An older number changes nothing,
+         *     and one beyond the newest that the caller sees counts as that one.
+         */
+        post: operations["seen_api_v1_news_seen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ops/flow": {
         parameters: {
             query?: never;
@@ -1861,6 +2070,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/scenario-breaks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * State roads on which one break does the most
+         * @description A result of our model, not a warning: it does not say how likely a break is. Computed when the roads,
+         *     the places or the winter closures change. For people with internal data.
+         */
+        get: operations["road_breaks_api_v1_scenario_breaks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scenario-roads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Roads, bridges and tunnels by name
+         * @description What can be closed in a scenario of the type `road_closure`, the important roads first.
+         */
+        get: operations["roads_api_v1_scenario_roads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/scenario-runs/compare": {
         parameters: {
             query?: never;
@@ -2079,7 +2329,8 @@ export interface paths {
         /**
          * Several series with their latest values
          * @description For the numbers of a dashboard, in one call. A series that does not exist, or is not the
-         *     caller's to see, is left out.
+         *     caller's to see, is left out. Of a series that reaches into the future, such as tomorrow's price, the
+         *     value that holds now.
          */
         get: operations["series_latest_api_v1_series_latest_get"];
         put?: never;
@@ -2352,6 +2603,25 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AcknowledgeMany */
+        AcknowledgeMany: {
+            /** Alert Ids */
+            alert_ids: number[];
+            /**
+             * Note
+             * @description What was seen or done.
+             * @default
+             */
+            note: string;
+        };
+        /** Acknowledged */
+        Acknowledged: {
+            /**
+             * Acknowledged
+             * @description The alerts that were open and are acknowledged now.
+             */
+            acknowledged: number[];
+        };
         /** Acknowledgement */
         Acknowledgement: {
             /**
@@ -2440,6 +2710,12 @@ export interface components {
             rule: string;
             /** Series Id */
             series_id?: number | null;
+            /**
+             * Series Name
+             * @description The series' own name, where its source gives one; in Slovenian for some.
+             * @example Wind gust
+             */
+            series_name?: string | null;
             /**
              * State
              * @enum {string}
@@ -2604,6 +2880,12 @@ export interface components {
             /** Series Id */
             series_id?: number | null;
             /**
+             * Series Name
+             * @description The series' own name, where its source gives one; in Slovenian for some.
+             * @example Wind gust
+             */
+            series_name?: string | null;
+            /**
              * State
              * @enum {string}
              */
@@ -2665,6 +2947,23 @@ export interface components {
             items: components["schemas"]["Alert"][];
             /** Next */
             next?: string | null;
+        };
+        /** AlertsMissing */
+        AlertsMissing: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Count
+             * @description Lines: sources, and stations that are in none of them.
+             */
+            count: number;
+            /** Places */
+            places: components["schemas"]["MissingPlace"][];
+            /** Sources */
+            sources: components["schemas"]["MissingSource"][];
         };
         /** Arrival */
         Arrival: {
@@ -2818,6 +3117,436 @@ export interface components {
              * @enum {string}
              */
             type: "bar";
+        };
+        /** BasinDays */
+        BasinDays: {
+            /**
+             * City
+             * @description Temperature in Bežigrad, 299 m, °C.
+             */
+            city: (number | null)[];
+            /**
+             * First
+             * Format: date
+             * @description The day of the first values; the others follow day by day.
+             */
+            first: string;
+            /**
+             * Hill
+             * @description Temperature at Topol, 692 m, °C.
+             */
+            hill: (number | null)[];
+            /**
+             * Mountain
+             * @description Temperature on Krvavec, 1742 m, °C.
+             */
+            mountain: (number | null)[];
+            /**
+             * Pm10
+             * @description PM10 in Bežigrad, µg/m³.
+             */
+            pm10: (number | null)[];
+            /**
+             * Rain
+             * @description Rain or melted snow in Bežigrad, mm.
+             */
+            rain: (number | null)[];
+            /**
+             * Wind
+             * @description Mean wind in Bežigrad, m/s.
+             */
+            wind: (number | null)[];
+            /**
+             * Year
+             * @description The winter begins in November of this year.
+             */
+            year: number;
+        };
+        /**
+         * BasinUsual
+         * @description The daily mean of PM10 from November to February: the middle, and where 8 of 10 days lie.
+         */
+        BasinUsual: {
+            /**
+             * First
+             * @description The year in which the first winter of these begins.
+             */
+            first: number;
+            /** High */
+            high: number;
+            /**
+             * Last
+             * @description The year in which the last one ends.
+             */
+            last: number;
+            /** Low */
+            low: number;
+            /** Middle */
+            middle: number;
+        };
+        /**
+         * BasinWidget
+         * @description The Ljubljana basin under a temperature inversion: a winter as a scene, or the days compared.
+         */
+        BasinWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "basin";
+            /**
+             * View
+             * @default scene
+             * @enum {string}
+             */
+            view: "scene" | "why" | "days";
+        };
+        /** BasinWinter */
+        BasinWinter: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * City
+             * @description Temperature in Bežigrad, 299 m, °C.
+             */
+            city: (number | null)[];
+            /**
+             * First
+             * Format: date-time
+             * @description The hour of the first values; the others follow hour by hour.
+             */
+            first: string;
+            /**
+             * Forecast Of
+             * @description The series that `/series/{series_id}/forecast` goes on with; None for a winter that is over.
+             */
+            forecast_of: number | null;
+            /**
+             * Hill
+             * @description Temperature at Topol, 692 m, °C.
+             */
+            hill: (number | null)[];
+            /**
+             * Mountain
+             * @description Temperature on Krvavec, 1742 m, °C.
+             */
+            mountain: (number | null)[];
+            /**
+             * Pm10
+             * @description PM10 in Bežigrad, µg/m³.
+             */
+            pm10: (number | null)[];
+            /**
+             * Rain
+             * @description Rain or melted snow in Bežigrad, mm.
+             */
+            rain: (number | null)[];
+            /**
+             * Wind
+             * @description Mean wind in Bežigrad, m/s.
+             */
+            wind: (number | null)[];
+            /** Year */
+            year: number;
+        };
+        /** BasinWinters */
+        BasinWinters: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            usual: components["schemas"]["BasinUsual"] | null;
+            /**
+             * Winters
+             * @description November to February, by the day in Slovenia; the oldest first.
+             */
+            winters: components["schemas"]["BasinDays"][];
+        };
+        /** Battery */
+        Battery: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            battery: components["schemas"]["BatteryAssumed"];
+            /** Cases */
+            cases: components["schemas"]["BatteryCase"][];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /**
+             * Days
+             * @description Days with all prices.
+             */
+            days: number;
+            /** Defaults */
+            defaults: components["schemas"]["BatteryDefault"][];
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             */
+            last_day: string;
+            /**
+             * Missing
+             * @description Days in between without them; nothing is put in their place.
+             */
+            missing: string[];
+            /**
+             * Prices Of
+             * @description The year whose prices of the network charge are used, for all the days.
+             */
+            prices_of: number;
+            /**
+             * Rules
+             * @description Of the network charge, as in `/network-charge`; for all the days.
+             * @enum {string}
+             */
+            rules: "before" | "2024" | "2027";
+            /**
+             * Rules Since
+             * Format: date
+             */
+            rules_since: string;
+            /**
+             * Whole Year
+             * @description False: too many days are missing, and there are no cases.
+             */
+            whole_year: boolean;
+        };
+        /** BatteryAssumed */
+        BatteryAssumed: {
+            /**
+             * Cycles A Day
+             * @description At most.
+             */
+            cycles_a_day: number;
+            /**
+             * Fee
+             * @description EUR/MWh bought that the plans reckon with.
+             */
+            fee: number;
+            /**
+             * Round Trip
+             * @description Share of the energy that comes out again.
+             */
+            round_trip: number;
+            /**
+             * Smallest Kw
+             * @description And never less than this. Smaller batteries do not scale.
+             */
+            smallest_kw: number;
+            /**
+             * Smallest Power
+             * @description Least agreed power in block 1, as a share of the connection above 43 kW.
+             */
+            smallest_power: number;
+        };
+        /** BatteryCase */
+        BatteryCase: {
+            /** Bought */
+            bought: number;
+            /** Charged Kwh */
+            charged_kwh: number;
+            /** Cycles */
+            cycles: number;
+            /**
+             * Grid
+             * @description `lv_line`: on a low-voltage line (group 0); `lv`: directly at the low-voltage busbar of a transformer station (group 1); `mv`: on a medium-voltage line (group 2); `mv_free`: the same in the first three years without network charge.
+             * @enum {string}
+             */
+            grid: "lv_line" | "lv" | "mv" | "mv_free";
+            /**
+             * Hours
+             * @description In how many hours the battery is empty at full power: 1, 2 or 4.
+             */
+            hours: number;
+            /**
+             * Limits
+             * @description Agreed power in blocks 1 to 5, as a share of the battery's power; null without a network charge.
+             */
+            limits: number[] | null;
+            /** Months */
+            months: components["schemas"]["BatteryMonth"][];
+            /**
+             * Network Energy
+             * @description Network charge for the energy bought.
+             */
+            network_energy: number;
+            /**
+             * Network Power
+             * @description Network charge for the agreed power.
+             */
+            network_power: number;
+            /** Sold */
+            sold: number;
+            /**
+             * Strategy
+             * @description `published`: a plan for each day after its prices are out, empty at midnight. `max`: all prices of the year known on its first day; nobody can reach it.
+             * @enum {string}
+             */
+            strategy: "published" | "max";
+        };
+        /** BatteryDay */
+        BatteryDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Income
+             * @description Sold less bought, EUR for a kWh of battery.
+             */
+            income: number;
+            /**
+             * Power
+             * @description Share of the battery's power: above zero it sells, below it buys.
+             */
+            power: (number | null)[];
+            /**
+             * Price
+             * @description EUR/MWh in the hours 0 to 23 by the clock in Slovenia.
+             */
+            price: (number | null)[];
+        };
+        /** BatteryDays */
+        BatteryDays: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /** Days */
+            days: components["schemas"]["BatteryDay"][];
+        };
+        /** BatteryDefault */
+        BatteryDefault: {
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Basis En */
+            basis_en: string;
+            /** Basis Sl */
+            basis_sl: string;
+            /**
+             * Code
+             * @description Fixed.
+             * @example battery_price
+             */
+            code: string;
+            /**
+             * Estimate
+             * @description An estimate, not taken from a rule or a price list.
+             */
+            estimate: boolean;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
+        };
+        /** BatteryMonth */
+        BatteryMonth: {
+            /**
+             * Income
+             * @description Sold less bought.
+             */
+            income: number;
+            /**
+             * Month
+             * @description A month begun in one year and ended in the next is one.
+             */
+            month: number;
+        };
+        /**
+         * BatteryWidget
+         * @description What a battery at the grid earns: a calculator, one day of it, the income by month, or what it stands on.
+         */
+        BatteryWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "battery";
+            /**
+             * View
+             * @default money
+             * @enum {string}
+             */
+            view: "money" | "day" | "months" | "basis";
+        };
+        /**
+         * BreakEffect
+         * @description Residents to the nearest ten; null: fewer than ten.
+         */
+        BreakEffect: {
+            /**
+             * At
+             * @description The same for other limits, in minutes.
+             */
+            at: {
+                [key: string]: number | null;
+            };
+            /**
+             * Longer
+             * @description With a way at least `limit_min` minutes longer.
+             */
+            longer: number | null;
+            /**
+             * Minutes
+             * @description Half of those with a longer way have at least this much more.
+             */
+            minutes?: number | null;
+            /**
+             * None
+             * @description Without a way on public roads in Slovenia.
+             */
+            none: number | null;
+        };
+        /** BreakSettlement */
+        BreakSettlement: {
+            /** Entity Id */
+            entity_id: number;
+            /** Name */
+            name: string;
+            /** People */
+            people: number;
         };
         /**
          * BufferFootprint
@@ -3082,6 +3811,129 @@ export interface components {
              */
             variable: string;
         };
+        /**
+         * ChargeBefore
+         * @description The tariff of January to September 2024.
+         */
+        ChargeBefore: {
+            /** Day */
+            day: number;
+            /** Kw */
+            kw: number;
+            /** Night */
+            night: number;
+        };
+        /** ChargeBilled */
+        ChargeBilled: {
+            /** Months */
+            months: components["schemas"]["ChargeMonth"][];
+            /**
+             * Rules
+             * @enum {string}
+             */
+            rules: "before" | "2024" | "2027";
+            /** Year */
+            year: number;
+        };
+        /**
+         * ChargeDay
+         * @description The usual day of a kind in one year: the middle value of each hour, 0 to 23 by the clock in Slovenia.
+         */
+        ChargeDay: {
+            /**
+             * Grid
+             * @description Load less sun and wind: what the grid has to bring in.
+             */
+            grid: (number | null)[];
+            /**
+             * Kind
+             * @description Winter is November to February; `off` are weekends and days free of work.
+             * @enum {string}
+             */
+            kind: "winter_work" | "winter_off" | "summer_work" | "summer_off";
+            /**
+             * Price
+             * @description The day-ahead price.
+             */
+            price: (number | null)[];
+            /**
+             * Use
+             * @description Load. Not to be compared over 1 September 2025: since then more sun is counted.
+             */
+            use: (number | null)[];
+        };
+        /** ChargeHits */
+        ChargeHits: {
+            /**
+             * Grid
+             * @description By rules: of the highest hours of what the grid brings in, those in block 1.
+             */
+            grid: {
+                [key: string]: number;
+            };
+            /**
+             * Use
+             * @description The same of what people use.
+             */
+            use: {
+                [key: string]: number;
+            };
+        };
+        /** ChargeMonth */
+        ChargeMonth: {
+            /**
+             * Off
+             * @description Days off.
+             */
+            off: number;
+            /**
+             * Prices
+             * @description Of blocks 1 to 5, as billed to a household.
+             */
+            prices: components["schemas"]["ChargePrice"][];
+            /**
+             * Work
+             * @description Working days.
+             */
+            work: number;
+        };
+        /** ChargePrice */
+        ChargePrice: {
+            /**
+             * Kw
+             * @description EUR for a kW of agreed power in a month.
+             */
+            kw: number;
+            /** Kwh */
+            kwh: number;
+        };
+        /** ChargeRules */
+        ChargeRules: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "before" | "2024" | "2027";
+            /** First */
+            first: string | null;
+            /**
+             * Hours
+             * @description The block of each hour; under the rules `before`, 1 is the higher daily tariff and 2 the lower.
+             */
+            hours: {
+                [key: string]: number[];
+            };
+            /** Last */
+            last: string | null;
+        };
+        /** ChargeYear */
+        ChargeYear: {
+            /** Days */
+            days: components["schemas"]["ChargeDay"][];
+            hits: components["schemas"]["ChargeHits"];
+            /** Year */
+            year: number;
+        };
         /** Citation */
         Citation: {
             /**
@@ -3095,6 +3947,48 @@ export interface components {
              * @description Who made the product and what it is called.
              */
             text: string;
+        };
+        /**
+         * ClosedEntity
+         * @description A bridge, a tunnel, or a stretch of road that is the only way in.
+         */
+        ClosedEntity: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "entity";
+        };
+        /**
+         * ClosedLine
+         * @description One line of the cadastre, as a road event names it (`road_edge.ext_id`).
+         */
+        ClosedLine: {
+            /** Ext Id */
+            ext_id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "line";
+        };
+        /**
+         * ClosedSection
+         * @description A section of a public road, whole. `GET /scenario-roads` finds its number by name.
+         */
+        ClosedSection: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "section";
+            /**
+             * Section
+             * @example 1028
+             */
+            section: string;
         };
         /**
          * Credit
@@ -3192,15 +4086,15 @@ export interface components {
              */
             may_edit: boolean;
             /**
+             * Quantities
+             * @description The quantity of each widget that shows one, from the top left: what the dashboard is about.
+             */
+            quantities: string[];
+            /**
              * Slug
              * @example rivers
              */
             slug: string;
-            /**
-             * Tiles
-             * @description From the top left to the bottom right.
-             */
-            tiles: components["schemas"]["Tile"][];
             /**
              * Title
              * @description In the language asked for, else in the other.
@@ -3291,7 +4185,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["BasinWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["NetworkChargeWidget"] | components["schemas"]["BatteryWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -6180,6 +7074,26 @@ export interface components {
              */
             time?: string | null;
         };
+        /** MapWaterAreas */
+        MapWaterAreas: {
+            /** Attribution */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Items
+             * @description With and without a place.
+             */
+            items: components["schemas"]["WaterArea"][];
+            /**
+             * Sampled Since
+             * @description Areas without a sample since the beginning of this year are left out.
+             */
+            sampled_since: number;
+            /**
+             * Since
+             * @description The year from which days are counted.
+             */
+            since: number;
+        };
         /**
          * MapWidget
          * @description The newest value of a quantity at every place.
@@ -6218,6 +7132,12 @@ export interface components {
              * @default false
              */
             may_download: boolean;
+            /**
+             * News Unread
+             * @description News not read yet (`/news`); 0 for a visitor or a token.
+             * @default 0
+             */
+            news_unread: number;
             /** Org */
             org?: string | null;
             /**
@@ -6248,6 +7168,128 @@ export interface components {
              * @example session
              */
             via: string;
+        };
+        /**
+         * MissingPlace
+         * @description What does not come from one station, for one cause.
+         */
+        MissingPlace: {
+            /**
+             * Alerts
+             * @description One per measurement.
+             */
+            alerts: components["schemas"]["Alert"][];
+            /**
+             * Back
+             * @description Measurements that came back while others are still missing.
+             */
+            back: number;
+            /**
+             * Cause
+             * @description silent: no new values; gap: many of the last day are missing.
+             * @enum {string}
+             */
+            cause: "silent" | "gap";
+            /** Entity Id */
+            entity_id?: number | null;
+            /**
+             * Kind
+             * @description Kind of station.
+             * @example meteo
+             */
+            kind?: string | null;
+            /** Last Value At */
+            last_value_at?: string | null;
+            /** Lat */
+            lat?: number | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "info" | "warning" | "alarm";
+            /** Lon */
+            lon?: number | null;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Place */
+            place?: string | null;
+            /**
+             * Source
+             * @example arso_live
+             */
+            source?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "acknowledged";
+            /**
+             * Whole
+             * @description Nothing of this source comes from the station any more.
+             */
+            whole: boolean;
+        };
+        /**
+         * MissingSource
+         * @description A source that lost many stations: the fault is there and not at each of them.
+         */
+        MissingSource: {
+            /**
+             * Alerts
+             * @description The alert on the source as a whole, if the rules opened one.
+             */
+            alerts: components["schemas"]["Alert"][];
+            /**
+             * First At
+             * @description The last value of the station that is silent for longest.
+             */
+            first_at?: string | null;
+            /**
+             * Kind
+             * @description Kind of the stations; null: all of the source.
+             * @example meteo
+             */
+            kind?: string | null;
+            /**
+             * Last At
+             * @description The last value of the station that went silent last.
+             */
+            last_at?: string | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "info" | "warning" | "alarm";
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /** Places */
+            places: components["schemas"]["MissingPlace"][];
+            /**
+             * Silent
+             * @description Stations from which nothing comes.
+             */
+            silent: number;
+            /**
+             * Source
+             * @example arso_live
+             */
+            source: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "open" | "acknowledged";
+            /**
+             * Stations
+             * @description Stations of the source and kind with a value in the last 7 days.
+             */
+            stations: number;
         };
         /** ModelGroup */
         ModelGroup: {
@@ -6425,6 +7467,55 @@ export interface components {
              */
             truncated: boolean;
         };
+        /** NetworkCharge */
+        NetworkCharge: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            before: components["schemas"]["ChargeBefore"];
+            /**
+             * Billed
+             * @description Without VAT and levies.
+             */
+            billed: components["schemas"]["ChargeBilled"][];
+            /** Last Day */
+            last_day: string | null;
+            /** Rules */
+            rules: components["schemas"]["ChargeRules"][];
+            /**
+             * Top
+             * @description How many highest hours of a year are looked at.
+             */
+            top: number;
+            /** Years */
+            years: components["schemas"]["ChargeYear"][];
+        };
+        /**
+         * NetworkChargeWidget
+         * @description The time blocks of the network charge: a clock of the day, the bill of a household, or what holds and what does not.
+         */
+        NetworkChargeWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "network_charge";
+            /**
+             * View
+             * @default clock
+             * @enum {string}
+             */
+            view: "clock" | "household" | "claims";
+        };
         /** NetworkStation */
         NetworkStation: {
             /**
@@ -6500,6 +7591,58 @@ export interface components {
              * @enum {string}
              */
             role: "viewer" | "analyst" | "operator" | "admin";
+        };
+        /** News */
+        News: {
+            /**
+             * Items
+             * @description The newest 30, newest first.
+             */
+            items: components["schemas"]["NewsItem"][];
+            /**
+             * Unread
+             * @description How many the caller has not read; only of those they may see.
+             */
+            unread: number;
+        };
+        /** NewsItem */
+        NewsItem: {
+            /**
+             * Kind
+             * @description What the message is about.
+             * @enum {string}
+             */
+            kind: "dashboard" | "source" | "fix" | "feature";
+            /**
+             * Link
+             * @description An address within the site.
+             * @example /dashboards/rivers
+             */
+            link: string;
+            /** News Id */
+            news_id: number;
+            /**
+             * Sent At
+             * Format: date-time
+             */
+            sent_at: string;
+            /**
+             * Text
+             * @description One or two sentences; text only.
+             */
+            text: string;
+            /** Title */
+            title: string;
+            /** Unread */
+            unread: boolean;
+        };
+        /** NewsSeen */
+        NewsSeen: {
+            /**
+             * News Id
+             * @description Read up to this message. Never goes back, nor beyond the newest.
+             */
+            news_id: number;
         };
         /** NightPlace */
         NightPlace: {
@@ -7591,6 +8734,148 @@ export interface components {
              */
             view: "scene" | "floods" | "months";
         };
+        /** RoadBreak */
+        RoadBreak: {
+            /**
+             * Because
+             * @description Sections in `winter_roads` that make the difference: any one of them open would take back at least half of what the winter adds.
+             */
+            because: string[];
+            /** Class */
+            class: number;
+            /**
+             * Facilities Apart
+             * @description Facilities that the break itself takes off the network.
+             */
+            facilities_apart: string[];
+            /**
+             * Geometry
+             * @description GeoJSON geometry.
+             */
+            geometry?: {
+                [key: string]: unknown;
+            } | null;
+            here: components["schemas"]["BreakEffect"];
+            /**
+             * Km
+             * @description Length of the closed place, from junction to junction.
+             */
+            km: number;
+            /**
+             * Name
+             * @description The section of the road.
+             */
+            name: string;
+            /**
+             * Other
+             * @description The same break in the other reading.
+             */
+            other: {
+                [key: string]: components["schemas"]["BreakEffect"];
+            };
+            /**
+             * People
+             * @description Residents to the nearest ten; the lists are ordered by it.
+             */
+            people: number;
+            /**
+             * Perhaps
+             * @description Where most of them might have a way.
+             */
+            perhaps: ("abroad" | "forest_road")[];
+            /** Rank */
+            rank: number;
+            /** Sections */
+            sections: string[];
+            /**
+             * Settlements
+             * @description Those with the most residents concerned.
+             */
+            settlements: components["schemas"]["BreakSettlement"][];
+            /**
+             * Shaky
+             * @description With all speeds a tenth higher less than half of the residents remain.
+             */
+            shaky: boolean;
+        };
+        /** RoadBreaks */
+        RoadBreaks: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /**
+             * Facility
+             * @enum {string}
+             */
+            facility: "hospital" | "fire_station";
+            /** Limit Min */
+            limit_min: number;
+            /**
+             * Longer
+             * @description Breaks that make the way longer, the worst place of a section.
+             */
+            longer: components["schemas"]["RoadBreak"][];
+            /**
+             * No Way Before
+             * @description Residents without a known way already before any break.
+             */
+            no_way_before: number | null;
+            /**
+             * None
+             * @description Breaks that leave residents without a way, the worst place of a section.
+             */
+            none: components["schemas"]["RoadBreak"][];
+            /**
+             * Places
+             * @description How many places were closed, one at a time.
+             */
+            places: number;
+            /**
+             * Places Left Out
+             * @description Of roads with two carriageways, where the other one was not found.
+             */
+            places_left_out: number;
+            /**
+             * Reading
+             * @enum {string}
+             */
+            reading: "summer" | "winter";
+            /**
+             * Readings
+             * @description Without winter closures in the road events there is no winter reading.
+             */
+            readings: string[];
+            /** Registers */
+            registers: {
+                [key: string]: unknown;
+            }[];
+            /** Speeds Kmh */
+            speeds_kmh: {
+                [key: string]: number;
+            };
+            /** Winter Roads */
+            winter_roads: components["schemas"]["WinterRoad"][];
+            /**
+             * Winter Unmatched
+             * @description Winter closures that fit no state road, by the name of the event.
+             */
+            winter_unmatched: string[];
+        };
+        /**
+         * RoadClosureSpec
+         * @description The assumptions of the type `road_closure`: which roads are closed, for everybody and in both directions.
+         */
+        RoadClosureSpec: {
+            /** Closed */
+            closed: (components["schemas"]["ClosedSection"] | components["schemas"]["ClosedLine"] | components["schemas"]["ClosedEntity"])[];
+        };
         /** Scenario */
         Scenario: {
             /**
@@ -7616,7 +8901,8 @@ export interface components {
             runs: components["schemas"]["ScenarioRunItem"][];
             /** Scenario Id */
             scenario_id: number;
-            spec: components["schemas"]["ExposureSpec"];
+            /** Spec */
+            spec: components["schemas"]["ExposureSpec"] | components["schemas"]["RoadClosureSpec"];
             /** Title */
             title: string;
             /** Type */
@@ -7779,14 +9065,18 @@ export interface components {
         ScenarioNew: {
             /** Description */
             description?: string | null;
-            spec: components["schemas"]["ExposureSpec"];
+            /**
+             * Spec
+             * @description The assumptions, after the `spec_schema` of the type.
+             */
+            spec: components["schemas"]["ExposureSpec"] | components["schemas"]["RoadClosureSpec"];
             /** Title */
             title: string;
             /**
              * Type
-             * @constant
+             * @enum {string}
              */
-            type: "exposure";
+            type: "exposure" | "road_closure";
         };
         /** ScenarioPage */
         ScenarioPage: {
@@ -7804,7 +9094,7 @@ export interface components {
         ScenarioResultRow: {
             /**
              * Attrs
-             * @description `use` of buildings, `class` of roads, `type` and `inside` of facilities.
+             * @description `use` of buildings, `class` of roads, `type` and `inside` of facilities; of a longer way the minutes and kilometres before and after.
              */
             attrs: {
                 [key: string]: unknown;
@@ -7826,7 +9116,7 @@ export interface components {
             entity?: string | null;
             /**
              * Entity Id
-             * @description The municipality or the facility the row is about.
+             * @description The municipality, settlement or facility the row is about.
              */
             entity_id?: number | null;
             /** Indicator */
@@ -7848,6 +9138,50 @@ export interface components {
             /** Items */
             items: components["schemas"]["ScenarioResultRow"][];
             run: components["schemas"]["ScenarioRun"];
+        };
+        /** ScenarioRoad */
+        ScenarioRoad: {
+            /**
+             * Entity Id
+             * @description For `closed`: `{kind: entity, entity_id}`.
+             */
+            entity_id?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "section" | "bridge" | "tunnel";
+            /** Km */
+            km: number;
+            /**
+             * Municipality
+             * @description The one it lies in; of a section the one it begins in.
+             */
+            municipality?: string | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Road
+             * @description The class of the road.
+             * @example regional road I
+             */
+            road: string;
+            /**
+             * Section
+             * @description For `closed`: `{kind: section, section}`.
+             * @example 1028
+             */
+            section?: string | null;
+        };
+        /** ScenarioRoads */
+        ScenarioRoads: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Items */
+            items: components["schemas"]["ScenarioRoad"][];
         };
         /** ScenarioRun */
         ScenarioRun: {
@@ -7922,7 +9256,8 @@ export interface components {
          * @description What a result may not be shown without.
          */
         ScenarioSummary: {
-            assumptions: components["schemas"]["ExposureSpec"];
+            /** Assumptions */
+            assumptions: components["schemas"]["ExposureSpec"] | components["schemas"]["RoadClosureSpec"];
             /**
              * Base Time
              * Format: date-time
@@ -9115,22 +10450,6 @@ export interface components {
             type: "text";
         };
         /**
-         * Tile
-         * @description Where a widget stands and what kind it is: enough for a drawing of the dashboard.
-         */
-        Tile: {
-            /** H */
-            h: number;
-            /** Type */
-            type: string;
-            /** W */
-            w: number;
-            /** X */
-            x: number;
-            /** Y */
-            y: number;
-        };
-        /**
          * TimeseriesWidget
          * @description A series over the dashboard's period, with its thresholds.
          */
@@ -9465,6 +10784,93 @@ export interface components {
                 number
             ];
         };
+        /** WaterArea */
+        WaterArea: {
+            /**
+             * By Source
+             * @description False: by the name of the area alone, not checked.
+             */
+            by_source?: boolean | null;
+            /**
+             * Code
+             * @description The number of the supply area in the national monitoring.
+             */
+            code: string;
+            /**
+             * Counts
+             * @description A row for each quantity with a series here.
+             */
+            counts: components["schemas"]["WaterCount"][];
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * How
+             * @description Codes; new ones may come. How the place was found: the main settlement served, shown by a source; the middle of the settlements served; only the municipality is known; the settlement of that name, not checked. None: no place is known.
+             * @example source
+             * @example middle
+             * @example municipality
+             * @example name
+             */
+            how?: string | null;
+            /**
+             * Last Sample
+             * Format: date
+             */
+            last_sample: string;
+            /**
+             * Lat
+             * @description Approximate: of `place`, never of a tap or a water source.
+             */
+            lat?: number | null;
+            /**
+             * Level
+             * @description What the point is of.
+             */
+            level?: ("settlement" | "municipality") | null;
+            /** Lon */
+            lon?: number | null;
+            /**
+             * Municipality
+             * @description None also where the area lies in several.
+             */
+            municipality?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Place
+             * @description The settlement or municipality; none for `middle`.
+             */
+            place?: string | null;
+            /**
+             * Source Day
+             * @description The day on which the source was read.
+             */
+            source_day?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /** Users */
+            users?: number | null;
+        };
+        /** WaterCount */
+        WaterCount: {
+            /**
+             * Above
+             * @description Those of them with a value above the limit; None: it has no limit.
+             */
+            above?: number | null;
+            /**
+             * Days
+             * @description Days with a sample since `since`.
+             */
+            days: number;
+            /** @description The newest value there is, also from before `since`; the highest of its day. */
+            last: components["schemas"]["WaterValue"];
+            /**
+             * Quantity
+             * @example water_ecoli
+             */
+            quantity: string;
+        };
         /**
          * WaterCourse
          * @description What the lake did in an earlier year from a similar level at this time of the year: not a forecast.
@@ -9651,6 +11057,35 @@ export interface components {
              */
             why_not?: ("no_level" | "old" | "too_high") | null;
         };
+        /** WaterValue */
+        WaterValue: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Flag
+             * @description below_detection: `value` is the limit of detection, nothing was measured. not_exact: of bacteria, fewer or more than `value`; which of the two is not kept.
+             */
+            flag?: ("below_detection" | "not_exact") | null;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number;
+        };
+        /** WinterRoad */
+        WinterRoad: {
+            /**
+             * Chains
+             * @description Open with snow chains on some days; counted as closed.
+             */
+            chains: boolean;
+            /** Name */
+            name: string;
+            /** Section */
+            section: string;
+        };
         /** Xref */
         Xref: {
             /** Code */
@@ -9763,6 +11198,73 @@ export interface operations {
             };
         };
     };
+    acknowledge_many_api_v1_alerts_ack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgeMany"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Acknowledged"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description None of the alerts is open. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     areas_api_v1_alerts_areas_get: {
         parameters: {
             query?: {
@@ -9786,6 +11288,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertAreas"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    missing_api_v1_alerts_missing_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertsMissing"];
                 };
             };
             /** @description An argument cannot be used. */
@@ -11777,6 +13329,202 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    winter_api_v1_basin_winter_get: {
+        parameters: {
+            query: {
+                /** @description The year in which the winter begins. */
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasinWinter"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    winters_api_v1_basin_winters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasinWinters"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    earnings_api_v1_battery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Battery"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    days_api_v1_battery_days_get: {
+        parameters: {
+            query?: {
+                /** @description In how many hours the battery is empty. */
+                hours?: "1" | "2" | "4";
+                /** @description As in `/battery`. */
+                grid?: "lv_line" | "lv" | "mv" | "mv_free";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatteryDays"];
                 };
             };
             /** @description An argument cannot be used. */
@@ -14265,6 +16013,201 @@ export interface operations {
             };
         };
     };
+    map_water_areas_api_v1_map_water_areas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapWaterAreas"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    network_charge_api_v1_network_charge_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NetworkCharge"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    news_api_v1_news_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["News"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    seen_api_v1_news_seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewsSeen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     data_flow_api_v1_ops_flow_get: {
         parameters: {
             query?: never;
@@ -15131,6 +17074,144 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ready"];
+                };
+            };
+        };
+    };
+    road_breaks_api_v1_scenario_breaks_get: {
+        parameters: {
+            query?: {
+                /** @description `winter`: with the winter closures. */
+                reading?: "summer" | "winter";
+                facility?: "hospital" | "fire_station";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadBreaks"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    roads_api_v1_scenario_roads_get: {
+        parameters: {
+            query: {
+                /** @description Part of the name, or the number of a section. */
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScenarioRoads"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The caller may not do this. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };

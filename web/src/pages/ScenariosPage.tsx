@@ -1,10 +1,12 @@
 // The saved scenarios, and the way to a new one for those who may make it.
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { useScenarios, useScenarioTypes } from '../api/scenarios';
+import { useRoadBreaks, useScenarios, useScenarioTypes } from '../api/scenarios';
 import { Answer } from '../components/states';
 import { formatTime, plainCode } from '../format';
+import { seasonOf } from '../components/scenarios/breaks';
 import own from '../components/scenarios/scenarios.module.css';
 import css from './page.module.css';
 
@@ -15,10 +17,18 @@ export function ScenariosPage() {
   const lang = i18n.language;
   const list = useScenarios();
   const types = useScenarioTypes(lang);
+  const [season] = useState(() => seasonOf(new Date()));
+  const roads = useRoadBreaks(season, 'hospital'); // the way there is shown to those whom it answers
   return (
     <>
       <h1>{t('scenario.title')}</h1>
       <p className={css.lead}>{t('scenario.lead')}</p>
+      {roads.data && (
+        <Link className={own.roads} to="/scenarios/roads">
+          <b>{t('roadBreaks.title')}</b>
+          <span>{t('roadBreaks.short')}</span>
+        </Link>
+      )}
       <Answer query={list}>
         {(data) => (
           <>

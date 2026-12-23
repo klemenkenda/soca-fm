@@ -159,9 +159,9 @@ SELECT p.watercourse, p.name, w.geom,
 """
 _CREATE = f"""
 WITH made AS (
-  INSERT INTO entity (type, name, geom, geom_quality, attrs)
+  INSERT INTO entity (type, name, geom, geom_quality, access_class, attrs)
   SELECT 'watercourse', w.name, w.geom, 'exact',
-         jsonb_build_object('origin', '{SOURCE}:' || w.watercourse, 'register', w.register)
+         'public', jsonb_build_object('origin', '{SOURCE}:' || w.watercourse, 'register', w.register)
     FROM _wc w WHERE w.entity_id IS NULL ORDER BY w.watercourse
   RETURNING entity_id, attrs->'register'->>'code' AS code
 )

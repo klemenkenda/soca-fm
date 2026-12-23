@@ -17,7 +17,7 @@ from typing import Any
 
 import psycopg
 
-from soca_fm import burja, power_grid, radiation, sun_price
+from soca_fm import basin, battery, burja, network_charge, power_grid, radiation, sun_price
 from soca_fm.infra import cerknica
 from soca_fm.store.queries import arrivals as queries
 from soca_fm.store.queries import exposure, registry
@@ -125,7 +125,10 @@ _ASKS: dict[str, Callable[[_Reader, dict[str, Any], dict[str, Any]], set[int]]] 
     "river_town": lambda r, w, f: r.keys(KRKA),
     "radiation": _Reader.radiates,
     "burja": lambda r, w, f: r.keys([burja.STATION + v for v in burja.KEYS.values()]),
+    "basin": lambda r, w, f: r.keys(basin.keys()),
     "power_grid": lambda r, w, f: r.keys(power_grid.keys(w.get("view") or "day")),
+    "battery": lambda r, w, f: r.keys([battery.PRICE]),
+    "network_charge": lambda r, w, f: r.keys(list(network_charge.KEYS)),
     "sun_price": lambda r, w, f: r.keys(sun_price.keys(w.get("view") or "day")),
     "alert_list": _none,
     "source_arrivals": _none,
@@ -167,15 +170,22 @@ def _forecasts(conn: Conn, access: Access, ids: dict[str, int]) -> dict[int, lis
     return found
 
 
+def _behind(reader: _Reader, spec: dict[str, Any]) -> set[int]:
+    return {n for w in spec.get("widgets", {}).values() for n in reader.shown(w, spec.get("filters") or {})}
+
+
+def sources_of(conn: Conn, access: Access, spec: dict[str, Any]) -> set[int]:
+    """The sources behind the document of one dashboard."""
+    ids = {r["name"]: r["source_id"] for r in registry.sources(conn, access)}
+    return _behind(_Reader(conn, access, ids), spec)
+
+
 def _dashboards(conn: Conn, access: Access, ids: dict[str, int], lang: str) -> dict[int, list[dict[str, str]]]:
     reader = _Reader(conn, access, ids)
     found: dict[int, list[dict[str, str]]] = {}
     for d in queries.specs(conn, access):
         first, second = ("title_sl", "title_en") if lang == "sl" else ("title_en", "title_sl")
-        shown: set[int] = set()
-        for widget in d["spec"].get("widgets", {}).values():
-            shown |= reader.shown(widget, d["spec"].get("filters") or {})
-        for n in sorted(shown):
+        for n in sorted(_behind(reader, d["spec"])):
             found.setdefault(n, []).append({"slug": d["slug"], "title": d[first] or d[second] or d["slug"]})
     return found
 

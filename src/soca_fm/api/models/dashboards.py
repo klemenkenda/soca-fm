@@ -196,6 +196,13 @@ class BurjaWidget(Widget):
     view: Literal["scene", "force", "year"] = "scene"
 
 
+class BasinWidget(Widget):
+    """The Ljubljana basin under a temperature inversion: a winter as a scene, or the days compared."""
+
+    type: Literal["basin"]
+    view: Literal["scene", "why", "days"] = "scene"
+
+
 class PowerGridWidget(Widget):
     """The electricity of one day on a map of the grid, or the measured flows on lines of 2015 and 2016."""
 
@@ -208,6 +215,20 @@ class SunPriceWidget(Widget):
 
     type: Literal["sun_price"]
     view: Literal["day", "price", "evening", "imports"] = "day"
+
+
+class NetworkChargeWidget(Widget):
+    """The time blocks of the network charge: a clock of the day, the bill of a household, or what holds and what does not."""
+
+    type: Literal["network_charge"]
+    view: Literal["clock", "household", "claims"] = "clock"
+
+
+class BatteryWidget(Widget):
+    """What a battery at the grid earns: a calculator, one day of it, the income by month, or what it stands on."""
+
+    type: Literal["battery"]
+    view: Literal["money", "day", "months", "basis"] = "money"
 
 
 class SourceArrivalsWidget(Widget):
@@ -248,8 +269,11 @@ AnyWidget = Annotated[
     | PropertyMarketWidget
     | RadiationWidget
     | BurjaWidget
+    | BasinWidget
     | PowerGridWidget
     | SunPriceWidget
+    | NetworkChargeWidget
+    | BatteryWidget
     | SourceArrivalsWidget
     | TextWidget,
     Field(discriminator="type"),
@@ -326,22 +350,14 @@ class DashboardItem(Model):
     may_edit: bool = Field(description="Whether the caller may save a new version.")
 
 
-class Tile(Model):
-    """Where a widget stands and what kind it is: enough for a drawing of the dashboard."""
-
-    type: str
-    x: int
-    y: int
-    w: int
-    h: int
-
-
 class DashboardCard(DashboardItem):
     about: str | None = Field(
         None, description="The question it answers, in the language asked for, else in the other."
     )
     draft: bool = Field(description="Nobody of its audience has used it yet.")
-    tiles: list[Tile] = Field(description="From the top left to the bottom right.")
+    quantities: list[str] = Field(
+        description="The quantity of each widget that shows one, from the top left: what the dashboard is about."
+    )
 
 
 class DashboardList(Model):

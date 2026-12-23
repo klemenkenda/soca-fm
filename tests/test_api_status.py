@@ -114,6 +114,14 @@ def test_a_database_that_is_down_is_told_not_thrown(said):
     assert by["database"] == "critical" and by["averages"] == "unknown" and body["sources"] == []
 
 
+def test_means_that_are_not_made_show_with_the_averages(reader, said):  # noqa: F811
+    problem = {"key": "stale_means", "job": "stale_means", "level": "warning", "title": "t", "text": "x"}
+    said["snapshot"] = snapshot(alerts={"open": [problem]})
+    parts = {c["id"]: c for c in ok(reader.get(f"{V1}/status"), models.Status)["components"]}["averages"]["parts"]
+    states = {p["id"]: p["state"] for p in parts}
+    assert states["late_values"] == "warning" and states["stale_means"] == "ok"  # the job itself ran well
+
+
 def test_the_averages_are_judged_by_their_own_timer():
     import datetime as dt
 

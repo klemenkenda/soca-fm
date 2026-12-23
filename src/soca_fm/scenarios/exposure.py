@@ -27,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from soca_fm.store.existing import existing
 
-from .base import FEW, BadSpec, Conn, Outcome, Row, common_limits, limit
+from .base import FEW, BadSpec, Conn, Outcome, Row, common_limits, limit, pop_estimate
 
 MAX_KM2 = 2000.0
 MAX_POINTS = 5000
@@ -373,17 +373,7 @@ class Exposure:
                     "Obris je narisal uporabnik; ni karta nevarnosti.",
                 )
             )
-        out.append(
-            limit(
-                "L-POP-ESTIMATE",
-                f"Residents are an estimate: those of the {year} census, counted per square kilometre, spread over the "
-                "residential area of the buildings there. They are people registered as living there, not those present: "
-                "workplaces, schools, tourists and the time of day are not taken into account.",
-                f"Število prebivalcev je ocena: prebivalci po popisu {year}, šteti na kvadratni kilometer, so "
-                "porazdeljeni po stanovanjski površini tamkajšnjih stavb. Šteti so po prijavljenem prebivališču, ne po "
-                "dejanski prisotnosti: delovna mesta, šole, turisti in ura dneva niso upoštevani.",
-            )
-        )
+        out.append(pop_estimate(year))
         if no_age > 0:
             some = "" if spec.drawn and no_age < FEW else f" ({no_age:.0f})"
             out.append(

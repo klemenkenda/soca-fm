@@ -21,6 +21,7 @@ from soca_fm.api import __main__ as api_main
 from soca_fm.api import cache, deps, limits, models
 from soca_fm.api.access import Access
 from soca_fm.api.app import create_app
+from soca_fm.store.queries.latest import latest
 
 V1 = "/api/v1"
 TWIN = Path(__file__).parent / "fixtures" / "twin_small.sql"
@@ -559,6 +560,25 @@ def test_the_grid_has_voltages_powers_and_names_the_ends_of_a_line_without_a_nam
     ok(client.get(f"{V1}/map/grid"), models.MapGrid)
 
 
+def test_the_water_areas_are_refused_without_the_grant(app, twin, client, insider, monkeypatch):
+    url = f"{V1}/map/water-areas"
+    assert client.get(url).status_code == 401
+    assert insider.get(url).status_code == 403  # the twin holds no such source yet
+    with twin.connect() as conn:
+        source = conn.execute(
+            "INSERT INTO source (name, title, domain, publisher, access_class) "
+            "VALUES ('drinking_water', 'Drinking water', 'socio', 'x', 'restricted') RETURNING source_id"
+        ).fetchone()[0]
+        conn.commit()
+    refused = insider.get(url)  # a grant, but on another source
+    assert refused.status_code == 403 and "items" not in refused.json()
+    granted = Access(user_id=9, login="g", role="viewer", via="session", restricted_sources=frozenset({source}))
+    monkeypatch.setattr(deps, "resolve", lambda conn, session_cookie=None, bearer=None, ip=None: granted)
+    answer = TestClient(app).get(url, headers={"Authorization": "Bearer x"})
+    body = ok(answer, models.MapWaterAreas)
+    assert body["items"] == [] and body["since"] == 2024
+
+
 def test_exposure_answers_by_category_and_by_municipality(client):
     body = ok(client.get(f"{V1}/exposure"), models.Exposure)
     assert body["scenario"] == "Q100" and body["people_are"] == "estimate"
@@ -786,6 +806,27 @@ def test_several_series_with_their_latest_values(client):
     assert client.get(f"{V1}/series/latest").status_code == 422
 
 
+def test_of_a_series_that_reaches_into_the_future_the_value_of_now(client, twin):
+    """The price of tomorrow is known at noon today: a tile shows what holds now, and the series still ends tomorrow."""
+    with twin.connect() as conn:
+        conn.execute("DELETE FROM obs WHERE series_id IN (1, 2)")
+        conn.execute(
+            "INSERT INTO obs (series_id, ts, value) SELECT 1, now() + h * interval '1 hour' - interval '10 minutes', 100 + h "
+            "FROM generate_series(-30, 30) h UNION ALL SELECT 2, now() + d * interval '1 day', d FROM generate_series(20, 21) d"
+        )
+        conn.execute("DELETE FROM series_latest WHERE series_id IN (1, 2)")
+        conn.execute(
+            "INSERT INTO series_latest (series_id, ts, value) "
+            "SELECT DISTINCT ON (series_id) series_id, ts, value FROM obs WHERE series_id IN (1, 2) ORDER BY series_id, ts DESC"
+        )
+        conn.commit()
+    price, far, other = ok(client.get(f"{V1}/series/latest", params={"id": [1, 2, 7]}))["items"]
+    assert (price["latest"]["value"], price["latest"]["prev_value"]) == (100, 99)
+    assert price["last_ts"] > price["latest"]["ts"]
+    assert far["latest"]["value"] == 21  # nothing in the past week: the newest there is
+    assert other["latest"] == ok(client.get(f"{V1}/series/7"))["latest"]
+
+
 def test_a_chart_is_the_other_answers_in_one(client):
     def chart(series, **params):
         return ok(client.get(f"{V1}/series/{series}/chart", params=params), models.SeriesChart)
@@ -896,6 +937,38 @@ def test_the_latest_value_of_a_quantity_at_every_entity(client):
     # a value the database cannot take is the caller's mistake, not ours (found by the fuzz run)
     assert client.get(f"{V1}/latest", params={"quantity": "a\x00b"}).status_code == 422
     assert client.get(f"{V1}/series/99999999999").status_code == 404
+
+
+def test_values_of_the_future_are_not_the_newest_and_a_forecast_gives_way_to_a_measurement(twin):
+    now = dt.datetime.now(dt.UTC).replace(minute=0, second=0, microsecond=0)
+    hour = dt.timedelta(hours=1)
+
+    def put(series, ts, value):
+        with twin.connect() as c:
+            c.execute("INSERT INTO obs (series_id, ts, value) VALUES (%s, %s, %s)", [series, ts, value])
+            c.execute(
+                "UPDATE series_latest SET ts = %s, value = %s, flag = 0 WHERE series_id = %s", [ts, value, series]
+            )
+
+    def here():
+        items = latest(conn, Access.system(), quantity)
+        return {i["entity_id"]: (i["series_id"], i["ts"], i["value"]) for i in items}
+
+    with twin.connect(autocommit=True) as conn:
+        quantity = conn.execute("SELECT quantity_id FROM quantity WHERE code = 'air_temperature'").fetchone()[0]
+        put(1, now - hour, 10.0)
+        put(1, now, 11.0)
+        put(1, now + 26 * hour, 99.0)
+        assert here()[1] == (1, now, 11.0)
+        # the same place gets a forecast that is as new and also reaches into tomorrow
+        conn.execute("UPDATE series SET kind = 'forecast', entity_id = 1, official = true WHERE series_id = 3")
+        put(3, now, 50.0)
+        put(3, now + 26 * hour, 60.0)
+        assert here()[1] == (1, now, 11.0)
+        # with nothing measured for longer than a day the forecast stands, with the value of now
+        conn.execute("DELETE FROM obs WHERE series_id = 1 AND ts > now() - interval '2 days'")
+        conn.execute("UPDATE series_latest SET ts = now() - interval '2 days', value = 9 WHERE series_id = 1")
+        assert here()[1] == (3, now, 50.0)
 
 
 def test_the_newest_value_names_the_country_abroad_and_is_the_mean_not_the_gust(client, twin):

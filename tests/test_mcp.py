@@ -18,6 +18,7 @@ pytest.importorskip("mcp")
 from fastapi.testclient import TestClient  # noqa: E402
 from test_access_rules import hidden  # noqa: E402, F401  (fixture)
 from test_api import app, bare, twin  # noqa: E402, F401  (fixtures)
+from test_api_forecast import PM10, forecasts  # noqa: E402, F401  (fixture)
 
 from soca_fm import auth, config  # noqa: E402
 from soca_fm.api.app import create_app  # noqa: E402
@@ -64,6 +65,7 @@ def call(client, token, tool, **arguments):
     assert r.status_code == 200, r.text
     result = r.json()["result"]
     text = result["content"][0]["text"]
+    assert "wrong on our side" not in text, (tool, arguments)  # an error of ours is never the right answer
     assert len(text.encode()) <= tools.BYTES_MAX
     return (text, True) if result["isError"] else (json.loads(text), False)
 
@@ -215,6 +217,10 @@ def test_the_tools_are_described_and_only_read(world):
         "latest",
         "events",
         "alerts",
+        "event_counts",
+        "forecast",
+        "dashboards",
+        "system",
     ]
     for t in listed:
         assert len(t["description"]) > 80 and t["annotations"]["readOnlyHint"] is True
@@ -235,7 +241,7 @@ def test_a_tool_asks_only_reading_routes_that_exist():
     for wrong in ("../auth/users", "..", "1/../../auth/users", "1%2f2", "%2e%2e", "1?x=1", "1#", "", "a b", "1\n", "é"):
         with pytest.raises(ask.Refused):
             ask.path_of("/series/{id}/rules", id=wrong)
-    for route in ("/auth/users", "/auth/tokens", "/ops/jobs", "/series/{id}/../x"):
+    for route in ("/auth/users", "/auth/tokens", "/ops/flow", "/scenarios", "/series/{id}/../x"):
         with pytest.raises(ValueError):
             ask.path_of(route, id=1)
 
@@ -263,6 +269,18 @@ def test_arguments_that_are_not_what_they_should_be(world):
         ("sources", {"source": "../../auth/users"}),
         ("find_series", {"cursor": "nonsense"}),
         ("overview", {"unknown": 1}),
+        ("event_counts", {"days": 32}),
+        ("event_counts", {"period": "year"}),
+        ("event_counts", {"period": "year", "types": ["../sources"]}),
+        ("event_counts", {"min_severity": 1}),
+        ("forecast", {"group": "../../auth/users"}),
+        ("forecast", {"model": "x"}),
+        ("dashboards", {"slug": "../auth/users"}),
+        ("dashboards", {"slug": "a", "indicator": "b"}),
+        ("dashboards", {"indicator": "no_such"}),
+        ("system", {"view": "log"}),
+        ("system", {"view": "log", "job": "../../secrets"}),
+        ("system", {"view": "users"}),
         ("drop_everything", {}),
     ):
         text, wrong = call(client, tokens["root"], tool, **arguments)
@@ -302,6 +320,17 @@ def _questions(values, words):
         yield "events", {"event_id": i}
     for view in ("list", "areas", "expected"):
         yield "alerts", {"view": view, "state": "all"}
+    for by in ("type", "day", "hour"):
+        yield "event_counts", {"days": 31, "by": by}
+    yield "event_counts", {"types": ["test_secret"], "period": "all"}
+    yield "forecast", {}
+    for i in values["hidden_series"]:
+        yield "forecast", {"series_id": i}
+    yield "dashboards", {}
+    yield "dashboards", {"slug": "hidden-dashboard"}
+    yield "dashboards", {"what": "indicators"}
+    yield "dashboards", {"indicator": "open_warnings"}
+    yield "system", {"everything": True}
 
 
 def test_without_grants_no_tool_gives_anything_hidden(world):
@@ -324,7 +353,47 @@ def test_without_grants_no_tool_gives_anything_hidden(world):
                 shown[tool] = shown[tool] or bool(found)
             else:
                 assert not found, f"{who}: {tool} {arguments} shows {found}"
+    shown.pop("event_counts")  # numbers only: the test below
     assert asked == set(tools.ALL) and all(shown.values()), f"the admin saw nothing hidden by {shown}"
+
+
+def test_counts_are_of_what_the_caller_may_see(world):
+    client, _, _, connect, *_, tokens = world
+    asked = {"types": ["test_secret"], "period": "all"}
+    n = {
+        who: ok(client, tokens[who], "event_counts", **asked)["n"] for who in ("root", "nobody", "root_public", "root")
+    }
+    assert n == {"root": 3, "nobody": 1, "root_public": 1}
+    with connect() as conn:  # one of today for everybody, one for those with a grant
+        conn.execute(
+            "INSERT INTO event (type, source_id, ext_id, t_start, access_class) VALUES "
+            "('test_secret', 1, 'today-open', now(), 'public'), ('test_secret', 3, 'today-hidden', now(), 'internal')"
+        )
+    for who, n, sources in (("root", 2, ["arso_live", "sunseed"]), ("nobody", 1, ["arso_live"]), ("root", 2, None)):
+        for by in ("type", "day", "hour"):
+            body = ok(client, tokens[who], "event_counts", types=["test_secret"], by=by)
+            assert body["n"] == n == sum(r["n"] for r in body["items"])
+            named = [c["source"] for c in body["attribution"]]
+            assert sources is None or set(sources) <= set(named), (who, named)
+            assert ("sunseed" in named) is (who == "root")
+
+
+def test_operation_only_with_the_scope_ops(world, monkeypatch):
+    client, *_, connect, nobody, root, tokens = world
+    views = ("jobs", "log", "loader", "history", "machines")
+    monkeypatch.setattr("soca_fm.jobs.report.job_names", lambda: {"nap"})
+    monkeypatch.setattr("soca_fm.jobs.report.log_tail", lambda name, n: {"job": name, "lines": ["one", "two"][-n:]})
+    with connect() as conn:
+        ops = token_of(conn, root, (*BOTH, "ops"))[0]
+    for view in views:
+        arguments = {"view": view, **({"job": "nap"} if view == "log" else {})}
+        for who in ("nobody", "root"):  # also an administrator, when the token was made without it
+            text, wrong = call(client, tokens[who], "system", **arguments)
+            assert wrong and "scope ops" in text, (who, view, text)
+        assert "items" in ok(client, ops, "system", **arguments), view
+    assert ok(client, ops, "system", view="log", job="nap")["items"] == [{"line": "one"}, {"line": "two"}]
+    assert call(client, ops, "system", view="log", job="other")[1]
+    assert "items" in ok(client, tokens["nobody"], "system")
 
 
 def test_the_hidden_answers_as_what_does_not_exist(world):
@@ -334,6 +403,7 @@ def test_the_hidden_answers_as_what_does_not_exist(world):
         ("events", "event_id", values["hidden_event"][0]),
         ("alerts", "series_id", values["hidden_series"][0]),
         ("values", "series_ids", values["hidden_series"][0]),
+        ("forecast", "series_id", values["hidden_series"][0]),
     ):
         more = {"view": "thresholds"} if tool == "alerts" else {}
         said = []
@@ -447,6 +517,51 @@ def test_the_values_are_those_of_the_api(world):
     body = ok(client, tokens["root"], "place", entity_id=1)
     assert [s["series_id"] for s in body["series"]] == [s["series_id"] for s in api["series"]]
     assert body["name"] == api["name"] and len(body["relations"]) == len(api["relations"])
+
+
+def test_forecasts_are_those_of_the_api(forecasts, world, monkeypatch):  # noqa: F811
+    client, *_, tokens = world
+    token = tokens["nobody"]
+    groups = ok(client, token, "forecast")["items"]
+    assert [(g["id"], g["model"], g["n_series"]) for g in groups] == [("air", "persistence", 1)]
+    short = ok(client, token, "forecast", group="air")
+    assert short["issue_time"] and [i["series_id"] for i in short["items"]] == [PM10]
+    assert short["attribution"][0]["access_class"] == "public"
+    api = client.get(f"{V1}/series/{PM10}/forecast", headers=bearer(token)).json()
+    body = ok(client, token, "forecast", series_id=PM10)
+    assert body["items"] == api["forecast"]["values"] and len(body["items"]) == 3
+    assert body["forecast"]["issue_time"] == api["forecast"]["issue_time"] and body["series"]["unit"]
+    assert [e["origin"] for e in body["accuracy"]] == ["backtest", "live"] and body["attribution"]
+    other = ok(client, token, "forecast", series_id=PM10, model="seasonal_naive")
+    assert other["model"] == "seasonal_naive" and other["items"][0]["p50"] == 31
+    assert ok(client, token, "forecast", series_id=1)["forecast"] is None  # nothing forecasts it
+
+
+def test_dashboards_and_indicators_are_those_of_the_api(world):
+    client, *_, connect, _, _, tokens = world
+    widgets = {"b": {"type": "stat", "series": 1}, "a": {"type": "ranking", "quantity": "pm10"}}
+    layout = [{"id": "b", "x": 0, "y": 3, "w": 2, "h": 2}, {"id": "a", "x": 0, "y": 0, "w": 2, "h": 2}]
+    spec = {"layout": layout, "filters": {}, "widgets": widgets, "about_en": "About it"}
+    with connect() as conn:
+        conn.execute("UPDATE dashboard SET spec = %s WHERE slug = 'public-dashboard'", [json.dumps(spec)])
+    token = tokens["nobody"]
+    assert [d["slug"] for d in ok(client, token, "dashboards")["items"]] == ["public-dashboard"]
+    body = ok(client, token, "dashboards", slug="public-dashboard")
+    assert body["about"] == "About it" and [w["type"] for w in body["items"]] == ["ranking", "stat"]
+    said = {}
+    for slug in ("hidden-dashboard", "no-such"):
+        said[slug] = call(client, token, "dashboards", slug=slug)
+    assert said["hidden-dashboard"] == said["no-such"] and said["no-such"][1]
+
+    listed, _ = _all(client, token, "dashboards", {"what": "indicators"}, lambda b: b["items"])
+    api = client.get(f"{V1}/indicators", headers=bearer(token)).json()["items"]
+    assert [i["code"] for i in listed] == [i["code"] for i in api]
+    for about in api:
+        text, wrong = call(client, token, "dashboards", indicator=about["code"])
+        assert wrong is (about["kind"] != "query" or bool(about["scope"])), about["code"]
+        if not wrong:
+            one = client.get(f"{V1}/indicators/{about['code']}", headers=bearer(token)).json()
+            assert (text["value"], text["total"]) == (one["value"], len(one["items"])) and text["definition"]
 
 
 def _all(client, token, tool, arguments, rows):

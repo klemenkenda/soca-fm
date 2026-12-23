@@ -1,5 +1,12 @@
 import { seriesLabel, axisLabel, formatAge, formatCompact,
-  formatCount, formatDay, formatNumber, formatTime, formatDuration } from './format';
+  formatCount, formatDay, formatNumber, formatTime, formatDuration, sayWhen } from './format';
+
+test('news of today and yesterday are named so, by the day in Slovenia', () => {
+  const now = Date.parse('2026-12-23T23:30:00Z'); // 24 December, half past midnight
+  expect(sayWhen('2026-12-23T23:10:00Z', 'sl', now)).toBe('danes, 00:10');
+  expect(sayWhen('2026-12-23T15:20:00Z', 'en', now)).toBe('yesterday, 16:20');
+  expect(sayWhen('2026-12-22T15:20:00Z', 'en', now)).toBe(formatTime('2026-12-22T15:20:00Z', 'en'));
+});
 
 test('numbers follow the language', () => {
   expect(formatNumber(12345.6, 'sl')).toBe('12.345,6');
@@ -37,6 +44,8 @@ test('units are written as people write them', () => {
   expect(formatUnit('hPa')).toBe('hPa');
   expect(formatUnit('W/m2')).toBe('W/m²');
   expect(formatUnit(null)).toBe('');
+  expect(formatUnit('{NTU}')).toBe('NTU');
+  expect(formatUnit('{CFU}/(100.mL)')).toBe('CFU/100 mL');
   expect([900, 3600, 86400, 45].map(formatPeriod)).toEqual(['15 min', '1 h', '1 d', '45 s']);
 });
 

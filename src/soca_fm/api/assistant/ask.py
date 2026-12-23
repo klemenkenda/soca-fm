@@ -40,6 +40,20 @@ ROUTES = frozenset(
         "/series/{id}/rules",
         "/sources",
         "/dashboards",
+        "/dashboards/{id}",
+        "/events/density",
+        "/events/summary",
+        "/forecasts",
+        "/forecasts/{id}/series",
+        "/indicators",
+        "/indicators/{id}",
+        "/ops/history",
+        "/ops/ingest",
+        "/ops/jobs",
+        "/ops/jobs/{id}/log",
+        "/ops/machines",
+        "/series/{id}/forecast",
+        "/status",
     }
 )
 QUERY = "/data/query"  # the one POST: it reads, its question is only too long for an address

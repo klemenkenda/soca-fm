@@ -79,7 +79,7 @@ def test_every_endpoint_asks_who_is_calling():
 # tables whose rows have a class, or hang on rows that have one
 CLASSED = (
     "source|series|series_latest|entity|entity_xref|relation|event|obs|obs_1h|obs_1d|forecast_run|forecast_value|"
-    "alert|scenario|scenario_run|scenario_result|dashboard|ingest_file"
+    "alert|scenario|scenario_run|scenario_result|dashboard|ingest_file|water_place"
 )
 READS = re.compile(rf"\b(?:FROM|JOIN)\s+(?:{CLASSED})\b")
 # function -> why it reads a classed table without asking who calls
@@ -90,6 +90,7 @@ NO_ACCESS = {
     "soca_fm.store.queries.arrivals.run_inputs": (
         "what a run was given, of a group whose series the caller sees; `uses` keeps of it only names of sources the caller sees"
     ),
+    "soca_fm.store.queries.water.source_id": "the number of one source by its name, to ask whether the caller has its grant",
     "soca_fm.store.queries.system.loader_state": "when the loader last finished a file: one time stamp, no rows",
     "soca_fm.store.queries.registry.totals": (
         "how many sources, series, values, events, places, buildings and road sections there are in all, numbers and no row or name: the first page says "
@@ -177,7 +178,9 @@ REQUIRED = {
     "a": "hidden_run",
     "b": "hidden_run",
     "start": "2020-01-03T02:00:00Z",  # of a storm of burja: public, and none begins then
+    "year": "2023",  # of a winter in the basin
     "date": "2016-01-01",  # of the measured flows on lines
+    "q": "SECRET",
 }
 # Arguments that point an endpoint at hidden things; each is tried on its own.
 PROBES = {
@@ -419,6 +422,7 @@ EVENT_READERS = {
     "store/queries/registry.py": "the number of all events, for the front page",
     "registry/inventory.py": "a table for the repository: numbers per source",
     "infra/eic.py": "links ENTSO-E's outages to plants",
+    "scenarios/breaks.py": "roads closed for the winter: served only to who sees internal data and the source of the events",
     "rules/alerts.py": "writes the events of its own alerts",
     "rules/replay.py": "rules tried on the past: a temporary table of its own",
 }

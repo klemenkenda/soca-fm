@@ -4,7 +4,8 @@ docs/SCENARIOS.md says what a result may claim. The rules that are kept here, fo
 
 - a type writes only indicators of ``indicators.csv`` that are listed for it;
 - totals come from the rows, and only of indicators whose rows may be added up;
-- residents of a drawn shape below ``FEW`` are stored as "fewer than ten", never as the number.
+- residents of a drawn shape below ``FEW`` are stored as "fewer than ten", never as the number; a type
+  that gives ``people_to`` does so always, and tells the others to the nearest of these.
 
 ``worker.compute`` refuses a result without limits.
 """
@@ -82,6 +83,7 @@ class Outcome:
     inputs: dict[str, Any]
     excluded: list[dict[str, Any]] = dataclasses.field(default_factory=list)
     headline: tuple[str, ...] = ()  # indicators for the row of tiles, in order
+    people_to: int | None = None  # residents are told to the nearest of these, and fewer than FEW never as a number
 
 
 class ScenarioType(Protocol):
@@ -133,10 +135,25 @@ def common_limits(base_time: dt.datetime, now: dt.datetime, excluded: Iterable[d
     return out
 
 
-def _shown(value: float | None, unit: str, drawn: bool) -> tuple[float | None, dict[str, Any]]:
+def pop_estimate(year: int | None) -> dict[str, str]:
+    """What the number of residents is, for every type that counts them."""
+    return limit(
+        "L-POP-ESTIMATE",
+        f"Residents are an estimate: those of the {year} census, counted per square kilometre, spread over the "
+        "residential area of the buildings there. They are people registered as living there, not those present: "
+        "workplaces, schools, tourists and the time of day are not taken into account.",
+        f"Število prebivalcev je ocena: prebivalci po popisu {year}, šteti na kvadratni kilometer, so "
+        "porazdeljeni po stanovanjski površini tamkajšnjih stavb. Šteti so po prijavljenem prebivališču, ne po "
+        "dejanski prisotnosti: delovna mesta, šole, turisti in ura dneva niso upoštevani.",
+    )
+
+
+def _shown(value: float | None, unit: str, drawn: bool, to: int | None = None) -> tuple[float | None, dict[str, Any]]:
     """The value as it may be stored, and what is said in its place when it may not."""
-    if drawn and unit == "persons" and value is not None and 0 < value < FEW:
+    if (drawn or to) and unit == "persons" and value is not None and 0 < value < FEW:
         return None, {"below": FEW}
+    if to and unit == "persons" and value is not None:
+        return float(to * round(value / to)), {}
     return value, {}
 
 
@@ -148,7 +165,7 @@ def headline(outcome: Outcome, drawn: bool) -> list[dict[str, Any]]:
         if not ind.additive:
             raise ValueError(f"the rows of {code} may not be added up")
         total = round(sum(r.value or 0.0 for r in outcome.rows if r.indicator == code), 3)
-        value, instead = _shown(total, ind.unit, drawn)
+        value, instead = _shown(total, ind.unit, drawn, outcome.people_to)
         out.append({"indicator": code, "unit": ind.unit, "claim": ind.claim, "value": value, **instead})
     return out
 
@@ -160,7 +177,7 @@ def store(conn: Conn, run_id: int, kind: ScenarioType, outcome: Outcome, drawn: 
         ind = INDICATORS.get(r.indicator)
         if ind is None or kind.code not in ind.types:
             raise ValueError(f"{kind.code} may not write the indicator {r.indicator}")
-        value, instead = _shown(r.value, ind.unit, drawn)
+        value, instead = _shown(r.value, ind.unit, drawn, outcome.people_to)
         rows.append((run_id, r.indicator, r.entity_id, value, Jsonb({**r.attrs, "claim": ind.claim, **instead}), r.wkb))
     with conn.cursor() as cur:
         cur.executemany(
