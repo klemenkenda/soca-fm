@@ -3052,7 +3052,7 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **Both carriageways or none.** The cadastre does not say which way a line is driven, so closing one would silently let the other carry both directions. The other is found by the name of its section; if it is not found, the closure is refused.
 - **Roads are named by section, line or entity**, not by our edge numbers, which change with every import. `GET /scenario-roads` finds them by name.
 - **Who had no way before is told** and not counted as cut off.
-- **A hospital or fire station that the closure itself takes off the network is named.** The section past the hospital of Murska Sobota gave 94,000 residents a way longer by ten minutes or more, which says nothing about that road.
+- **A hospital or fire station that the closure itself takes off the network is named.** One section past a hospital gave a very large number of residents a longer way, which says nothing about that road.
 
 **Consequences.** Checked on the live registers, read only: 40 stored single accesses, picked at random and closed one by one with this code, cut off as many residents as `road_access` has for them. Each of the 3,180 lines of motorways and expressways, closed alone, closes its other side as well, or is refused (9 lines, all of which can be closed as whole sections), or is a slip road, rest area or the like. The first run after a start of the worker or an import reads the network and places the homes, which took about a minute and a half; the next ones take about two seconds. That is over the 30 seconds of D-122, once. The type has no page yet; the present pages show its totals, limits, closed roads by name and speeds.
 
@@ -3065,7 +3065,7 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 - **Single places are ranked**, from junction to junction, and each section is shown with its worst place. Two lists for hospitals and two for fire stations: residents without a way, and residents with a way at least 10 minutes longer (SCENARIOS.md §7.6).
 - **Two readings.** In winter the roads marked in the road events as closed for the winter are closed already, Vršič included although it can be open with snow chains. They are closed at one place, so that whoever lives along them still gets out.
 - **Each row says how firm it is**, by the residents at 9 and 11 minutes, what the same break does in the other reading, and which winter road makes the difference.
-- **Computed by a job once a day, only when a register or the winter closures changed**, and stored whole (`road_break_run`, `road_break`; migration 0027).
+- **Computed by a job once a day, only when a register or the winter closures changed**, and stored whole (`road_break_run`, `road_break`; migration 0030).
 - **Shown only to people with internal data who may also see the road events**, until the owner decides otherwise. The read-only role of the database does not see the tables.
 
 **Consequences.** Only the homes whose quickest way leads over a place can be affected by it, so only those are looked at again; a test holds this against the full search. On the registers of 2026-12-23: 24,113 places, 94 seconds to read, 57 to compute both readings (on a development PC), below 300 MB. The planned night window and resuming were therefore left out. 16 lines of roads with two carriageways, where the other one was not found, are left out and counted.

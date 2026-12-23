@@ -9,7 +9,7 @@
 Begun; four of the six acceptance checks are met. The other two wait for types 2 to 4 and for the validation of type 1. Built in `src/soca_fm/scenarios/` (D-098): the framework of part A (types, worker, indicators, results, API) and **type 1** (part B, steps 8 to 11). It is shown as *experimental*: its validation (step 12) is not done.
 
 - **Type 2** (part C) is built since 2026-12-23, without a page (D-187, `scenarios/closure.py`), and *experimental*: neither case of its validation is done.
-- **Which roads matter most** (D-196, `scenarios/breaks.py`): computed and served since 2026-12-23, without a page.
+- **Which roads matter most** (D-196, `scenarios/breaks.py`): computed and served since 2026-12-23, with the page `/scenarios/roads`.
 - **Not built:** types 3 and 4, chaining (F), costs (no `unit_cost` table), PDF (with the page, plan 15). For type 3 the dependency model is agreed (D-089) and the cascade runs in memory (D-091); a scenario type around it is not written. For type 4 forecasts take weather since D-088; its gate (step 26) is not passed.
 - The design is `docs/SCENARIOS.md` (D-044), still to be reviewed by the owner. Where it differs from the steps below, it holds: indicators are named by what was counted, not "affected" or "isolated"; `load_unserved_mw` is dropped; each indicator says whether its rows may be added up; both cascade answers (with and without assumed links) are always computed.
 
