@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-query';
 
 import { api, ApiError, unwrap, type Schemas } from './client';
+import type { WaterAreas } from '../components/map/waterAreas';
 import { retry, retryDelay } from './refused';
 import type { paths } from './schema';
 
@@ -376,6 +377,16 @@ export function useMapGrid(on: boolean) {
   return useQuery({
     queryKey: ['map-grid'],
     queryFn: () => unwrap(api.GET('/api/v1/map/grid')),
+    enabled: on,
+    staleTime: Infinity,
+  });
+}
+
+/** The supply areas of drinking water with their approximate places, asked for only when their layer is on. */
+export function useWaterAreas(on: boolean) {
+  return useQuery({
+    queryKey: ['map-water-areas'],
+    queryFn: () => unwrap(api.GET('/api/v1/map/water-areas' as never)) as unknown as Promise<WaterAreas>, // TODO types of the API
     enabled: on,
     staleTime: Infinity,
   });

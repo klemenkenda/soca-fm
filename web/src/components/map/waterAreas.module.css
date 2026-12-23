@@ -1,0 +1,23 @@
+/* The supply areas of drinking water on the map of objects: their marks, the key to them and the box of an area. */
+.touch { display: grid; place-items: center; cursor: pointer; }
+.mark {
+  display: inline-grid; flex: none; place-items: center; box-sizing: border-box; min-width: 11px; height: 11px; font: 700 11px/1 var(--sans);
+  color: var(--water-mark); background: var(--panel-solid); border: 2px solid var(--water-mark); border-radius: 99px;
+  --water-mark: var(--cat-1);
+}
+.mark:not(:empty) { min-width: 20px; height: 20px; padding: 0 4px; }
+.mark[data-square='true'] { border-radius: 3px; }
+.mark[data-full='true'] { color: var(--panel-solid); background: var(--water-mark); border-color: var(--water-mark); }
+.touch .mark { box-shadow: 0 0 0 1px var(--panel-solid); }
+.touch[data-chosen] .mark { outline: 3px solid var(--fg); outline-offset: 2px; }
+.key { list-style: none; margin: 4px 0 8px; padding: 0 0 0 24px; font-size: 13px; }
+.key li { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
+.key li > span:first-child { display: grid; flex: 0 0 24px; place-items: center; }
+.past { margin: 0 0 14px; padding: 10px 12px; font-size: 13.5px; background: var(--panel-2); border-left: 3px solid var(--cat-1); border-radius: 0 var(--radius-s) var(--radius-s) 0; }
+.counts { width: 100%; margin: 0 0 6px; font-size: 13.5px; border-collapse: collapse; }
+.counts caption { padding: 0 0 6px; font-weight: 650; text-align: left; }
+.counts th { font-weight: 400; text-align: left; }
+.counts th, .counts td { padding: 6px 0; border-top: 1px solid var(--line); }
+.counts td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.counts tr[data-above] td { font-weight: 700; }
+.back { padding: 0; margin: 0 0 10px; font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; cursor: pointer; }

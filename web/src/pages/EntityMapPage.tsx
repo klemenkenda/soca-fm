@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { Schemas } from '../api/client';
-import { useEntity, useEntitySearch, useEntityTypes, useMapBase, useMapGrid, useWaterNow } from '../api/queries';
+import { useEntity, useEntitySearch, useEntityTypes, useMapBase, useMapGrid, useSources, useWaterAreas, useWaterNow } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { EntityDrawer } from '../components/map/EntityDrawer';
 import { corners, FIRST, GROUPS, lookOf, SECTIONS_FROM, type Look } from '../components/map/entityKinds';
@@ -23,6 +23,9 @@ import css from '../components/map/map.module.css';
 import { useEntityLayer } from '../components/map/useEntityLayer';
 import { useGridLayer } from '../components/map/useGridLayer';
 import { VectorTiles } from '../components/map/vectorTiles';
+import { placesOf, type WaterArea, type WaterPlace } from '../components/map/waterAreas';
+import { WaterAreaDrawer, WaterAreasPanel, type WaterChoice } from '../components/map/WaterAreas';
+import { useWaterAreaLayer } from '../components/map/useWaterAreaLayer';
 import { Answer } from '../components/states';
 import { formatCount, formatNumber, plainCode } from '../format';
 import { useTheme } from '../hooks';
@@ -45,6 +48,8 @@ type Network = (typeof NETWORKS)[number];
 const FLOODS: Flood[] = ['Q10', 'Q100', 'Q500', 'valid'];
 const NETWORK_COLOUR: Record<Network, string> = { roads: 'var(--dim)', rivers: 'var(--seq-4)' };
 const NONE: never[] = [];
+const WATER_AREA = 'drinking_water_area';
+const NO_PLACES: WaterPlace[] = [];
 const WATER_PANE = 'water-today';
 const LAKE_M = 11_000; // the width of the map that holds the whole of Lake Cerknica
 
@@ -146,6 +151,12 @@ export function EntityMapPage() {
   const [plantsOpen, setPlantsOpen] = useState(true);
   const [networks, setNetworks] = useState<Set<Network>>(new Set());
   const [flood, setFlood] = useState<Flood | null>(null);
+  const sources = useSources(lang);
+  const mayWater = sources.data?.items.some((s) => s.name === 'drinking_water') ?? false;
+  const [waterOn, setWaterOn] = useState(false);
+  /** the supply areas of the chosen mark, or the one from a list, and which of them is open */
+  const [water, setWater] = useState<{ ids: number[]; open: number | null } | null>(null);
+  const waterAreas = useWaterAreas(mayWater && waterOn);
   const [folded, setFolded] = useState<Set<string>>(new Set(['measuring']));
   const [search, setSearch] = useState('');
   const [basemap, setBasemap] = useState<Basemap>(() => {
@@ -181,10 +192,11 @@ export function EntityMapPage() {
       const place = (x: EntityType) => (g.types.includes(x.code) ? g.types.indexOf(x.code) : g.types.length);
       return {
         id: g.id,
-        types: some.filter((x) => lookOf(x.code).group === g.id).sort((a, b) => place(a) - place(b)),
+        types: some.filter((x) => lookOf(x.code).group === g.id && !(mayWater && x.code === WATER_AREA)) // a layer of its own below
+          .sort((a, b) => place(a) - place(b)),
       };
     }).filter((g) => g.types.length > 0);
-  }, [types.data]);
+  }, [types.data, mayWater]);
   const missing = useMemo(
     () =>
       (types.data?.items ?? [])
@@ -262,10 +274,39 @@ export function EntityMapPage() {
   }, [map, networks, flood, dark, grid]);
 
   const pick = useCallback(
-    (id: number) => setParams({ ...(grid && { view: 'grid' }), entity: String(id) }, { replace: true }),
+    (id: number) => {
+      setWater(null);
+      setParams({ ...(grid && { view: 'grid' }), entity: String(id) }, { replace: true });
+    },
     [setParams, grid],
   );
-  const close = () => setParams(grid ? { view: 'grid' } : {}, { replace: true });
+  const close = () => {
+    setWater(null);
+    setParams(grid ? { view: 'grid' } : {}, { replace: true });
+  };
+  const waterPlaces = useMemo(
+    () => (!grid && waterOn && waterAreas.data ? placesOf(waterAreas.data.items) : NO_PLACES),
+    [grid, waterOn, waterAreas.data],
+  );
+  const pickWater = useCallback(
+    (ids: number[]) => {
+      setParams({}, { replace: true });
+      setWater({ ids, open: ids.length === 1 ? ids[0]! : null });
+    },
+    [setParams],
+  );
+  const pickPlace = useCallback((p: WaterPlace) => pickWater(p.areas.map((a) => a.entity_id)), [pickWater]);
+  const waterChoice = useMemo<WaterChoice | null>(() => {
+    if (!water || !waterAreas.data) return null;
+    const byId = new Map(waterAreas.data.items.map((a) => [a.entity_id, a]));
+    return { areas: water.ids.flatMap((id) => byId.get(id) ?? []), open: water.open == null ? null : byId.get(water.open) ?? null };
+  }, [water, waterAreas.data]);
+  const waterAt = waterChoice?.areas[0];
+  useWaterAreaLayer(map, waterPlaces, { chosen: waterAt ? `${waterAt.lat},${waterAt.lon}` : null, onPick: pickPlace });
+  const pickFromList = (a: WaterArea) => {
+    pickWater([a.entity_id]);
+    if (map && a.lat != null && a.lon != null && !map.getBounds().pad(-0.1).contains([a.lat, a.lon])) map.panTo([a.lat, a.lon]);
+  };
   useGridLayer(map, grid ? gridData.data : undefined, { dark, chosen: selected, onPick: pick });
 
   // what is under the pointer
@@ -325,8 +366,8 @@ export function EntityMapPage() {
   }, [map, lat, lon, comesAndGoes]);
 
   // the water that is there now, over the largest extent of a lake that comes and goes
-  const water = useWaterNow(selected ?? 0, selected != null && comesAndGoes);
-  const outline = water.data?.outline;
+  const waterNow = useWaterNow(selected ?? 0, selected != null && comesAndGoes);
+  const outline = waterNow.data?.outline;
   useEffect(() => {
     if (!map || !outline) return;
     const colour = resolve('var(--obj-lake)', map.getContainer());
@@ -350,6 +391,13 @@ export function EntityMapPage() {
 
   const word = search.trim();
   const found = useEntitySearch(word, lang);
+  const pickFound = (e: { entity_id: number; type: string }) => {
+    if (grid || e.type !== WATER_AREA || !mayWater) return pick(e.entity_id);
+    setWaterOn(true);
+    pickWater([e.entity_id]);
+  };
+  // an area that has no recent sample is not in the layer: its general box
+  const other = selected ?? (water && waterChoice && !waterAt ? water.ids[0]! : null);
   const [full, setFull] = useState(false);
   useEffect(() => {
     if (!full) return;
@@ -367,7 +415,10 @@ export function EntityMapPage() {
           <button type="button" aria-pressed={!grid} onClick={() => setParams({}, { replace: true })}>
             {t('grid.allObjects')}
           </button>
-          <button type="button" aria-pressed={grid} onClick={() => setParams({ view: 'grid' }, { replace: true })}>
+          <button type="button" aria-pressed={grid} onClick={() => {
+              setWater(null);
+              setParams({ view: 'grid' }, { replace: true });
+            }}>
             {t('grid.title')}
           </button>
         </div>
@@ -383,7 +434,7 @@ export function EntityMapPage() {
           <ul className={`${css.unplaced} ${own.found}`} aria-label={t('entityMap.found')}>
             {found.data.items.map((e) => (
               <li key={e.entity_id}>
-                <button type="button" aria-pressed={e.entity_id === selected} onClick={() => pick(e.entity_id)}>
+                <button type="button" aria-pressed={e.entity_id === selected} onClick={() => pickFound(e)}>
                   <span className={css.srcName}>{placeName(e.name, t)}</span>
                   <span className={css.n}>
                     <TypeWord type={e.type} kind={e.plant_kind} nameOf={nameOf} />
@@ -560,6 +611,26 @@ export function EntityMapPage() {
                 {flood && Math.round(zoom) < FLOODS_FROM && <p className={css.hint}>{t('entityMap.zoomIn')}</p>}
               </section>
 
+              {mayWater && (
+                <section className={css.block} aria-label={t('waterAreas.title')}>
+                  <label className={css.check}>
+                    <input
+                      type="checkbox"
+                      checked={waterOn}
+                      onChange={(e) => {
+                        setWaterOn(e.target.checked);
+                        setWater(null);
+                      }}
+                    />
+                    <b>{t('waterAreas.title')}</b>
+                  </label>
+                  {waterOn && waterAreas.isError && <p className={css.hint} role="alert">{t('waterAreas.failed')}</p>}
+                  {waterOn && waterAreas.data && (
+                    <WaterAreasPanel areas={waterAreas.data.items} since={waterAreas.data.since} onPick={pickFromList} />
+                  )}
+                </section>
+              )}
+
               {missing.length > 0 && (
                 <section className={css.block} aria-labelledby="missing-title">
                   <h2 id="missing-title">{t('entityMap.missing')}</h2>
@@ -605,14 +676,23 @@ export function EntityMapPage() {
             </button>
           ))}
         </div>
-        {(areas.busy || things.busy || (grid && gridData.isPending)) && (
+        {(areas.busy || things.busy || (waterOn && waterAreas.isLoading) || (grid && gridData.isPending)) && (
           <p className={css.wait} role="status">
             {t('state.loading')}
           </p>
         )}
       </div>
 
-      {selected != null && <EntityDrawer key={selected} id={selected} nameOf={nameOf} onClose={close} onPick={pick} />}
+      {!grid && water && waterChoice && waterAreas.data && waterAt && (
+        <WaterAreaDrawer
+          choice={waterChoice}
+          since={waterAreas.data.since}
+          credits={waterAreas.data.attribution}
+          onOpen={(a) => setWater({ ...water, open: a?.entity_id ?? null })}
+          onClose={() => setWater(null)}
+        />
+      )}
+      {other != null && (grid || !waterAt) && <EntityDrawer key={other} id={other} nameOf={nameOf} onClose={close} onPick={pick} />}
     </div>
   );
 }
