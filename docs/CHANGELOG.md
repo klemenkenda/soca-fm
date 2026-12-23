@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Network charge: use moved less than the page said (D-191 corrected)
+
+- The page said that winter evenings, 17 to 20 h against 20 to 22 h, were about 3 % lower than the winter before the time blocks. It is 1.6 %: one evening with faulty values in the public load had made most of the difference. The other claims that rest on load were counted again and stand.
+- The claim on moved use now reads "use moved after the blocks came in" and holds in part, in place of "cannot be told": compared with four neighbouring countries, use probably moved to the cheaper side where the block changes, but only a little. It is no proof, and the page says why.
+- The method, the rule for outlying days and the doubts are in D-191. No numbers of the neighbours are given: their load is restricted.
+- To deploy: `python scripts/web_deploy.py`. No migration, no restart.
+
 ## 2026-12-23: Water quality of rivers 1995 to 2021, D-182 (code)
 
 - New source `river_quality`: nitrate, ammonium, nitrogen, phosphorus, BOD5, organic carbon and suspended solids at 24 river stations, 162 series. History only; public, CC BY 4.0. The page of a station says "last sample" with its day and age.
