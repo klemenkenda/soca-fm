@@ -191,3 +191,13 @@ def test_a_station_gets_the_providers_name_once_a_day_and_keeps_it_when_the_tabl
     broken.names = None
     assert nap.Nap(broken).run(["weather_dars"], once=True) == {"weather_dars": 1}        # a new process, no table
     assert named(raw) == ["Lemberg"]
+
+
+def test_the_feed_of_drsi_in_local_time_keeps_its_reading_over_a_restart(raw):
+    """'11:11Z' read at 10:15 UTC is 10:11 UTC; still there two hours later, it is the same reading."""
+    page = weather(-2.5, "2026-12-19T11:11:00Z")
+    for when in ("2026-12-19 10:15:03", "2026-12-19 12:30:03"):
+        poller(when, page).run(["weather_drsi2", "weather_drsi1"], once=True)       # a new process each time
+    got = {f: pd.concat(pd.read_parquet(p) for p in (raw / "_polls" / "20261219").glob(f"{f}_*")) for f in ("weather_drsi2", "weather_drsi1")}
+    assert set(got["weather_drsi2"]["timestamp"]) == {pd.Timestamp("2026-12-19 10:11", tz="UTC")}
+    assert set(got["weather_drsi1"]["timestamp"]) == {pd.Timestamp("2026-12-19 11:11", tz="UTC")}  # the others as they say

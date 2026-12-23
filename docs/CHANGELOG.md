@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Road weather of DRSI stored an hour late, D-201 (code)
+
+- The NAP feed `weather_drsi2` (146 stations) writes local time and marks it as UTC, so its values were stored one hour late since 18 December. The reader now takes them as local time, and sees by itself when the provider repairs the mark.
+- To deploy: pull, restart the poller `nap`, on atena too, and note the time in UTC. No migration.
+- The stored values are not changed by this. Their repair is `python -m soca_fm.store.nap_clock_repair`: `copy` on the evening of the restart, before midnight UTC; `check`, which writes nothing; `apply` only with the owner's yes.
+
 ## 2026-12-23: Missing data are told by station, not by measurement, D-198 (code)
 
 - Alerts page, Operations, the map and the number in the menu: one line per station and cause, with its measurements inside. A source that lost five or more stations of one kind is one line with its stations inside. The 109 alerts of 23 December are 7 lines.

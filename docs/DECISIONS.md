@@ -3144,3 +3144,18 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 **Consequences.** Messages to subscribers are still sent per series, grouped by the limits of `rules.notify`. Unusual values (class `values`) stay by measurement: there it matters which one.
 A station's measurements of one quantity go by the series' own names (`series_name`, with Slovenian in `registry.series_names`).
+
+## D-201: Local time that a feed marks as UTC, and the values stored by it
+
+**Date.** 2026-12-23. **Status.** accepted; the repair of the stored values waits for the owner.
+
+**Context.** The road weather of DRSI's second network (`nap`, `weather_drsi2`) gives times such as 16:36:07Z at 15:47 UTC, under a right `publicationTime`. It is Slovenian local time with the mark of UTC. All 876 series were stored an hour late since the first poll on 18 December 2026; in summer it would be two.
+
+**Decision.**
+
+- **New times of this feed are read as local time** (`nap.right_times`), not moved by a fixed hour, so both changes of the clock are right.
+- **A time that was in the last poll keeps what it was read as.** A feed that stands still for an hour no longer lies ahead of its poll and looks like UTC; without this rule its readings would be stored a second time.
+- **The provider's repair is seen when the times of most stations step back by more than half an hour without lying ahead of the poll.** A late feed never steps back. The decision is kept in the poller's state. A repair during an interruption longer than the shift is not seen; then the feed is taken out of `LOCAL_AS_UTC` by hand.
+- **The stored values are repaired from a copy of the files** (`store.nap_clock_repair`), series by series in one transaction each, and the files after them. They cannot be moved in place: often the instant an hour earlier is taken by another value.
+
+**Consequences.** Until the repair, charts of these stations have an hour of overlap at the restart. Alerts on unusual values that were opened with the late times stay as they are.

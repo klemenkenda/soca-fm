@@ -221,7 +221,7 @@ Sentinel on the new code, atena on the old (`98c8cb5`). Read from both machines,
 - The machines poll some minutes apart, so feeds that stamp each answer anew have no instant in common. For those the distance between a value's time and its poll was compared per feed: the same on both machines within a minute, and the same number of rows per poll. No shift by an hour anywhere.
 - `arso_live` has no copy on atena. Its last poll on the old code against its first on the new one is under "On the machines" above (all 12,880 common values equal); its next rounds at 17:30 and 18:00 were complete.
 - The `goriva` snapshot runs on sentinel only; its run at 16:10 on the new code ended ok.
-- Seen on the way, the same on both machines and so not from this plan: the times of `nap` weather_drsi2 lie 45 to 57 minutes after the poll that read them. It looks like local time marked as UTC by the provider; to be looked at with the registry's rules for time.
+- Seen on the way, the same on both machines and so not from this plan: the times of `nap` weather_drsi2 lie 45 to 57 minutes after the poll that read them. It looks like local time marked as UTC by the provider; to be looked at with the registry's rules for time. (Done: D-201.)
 
 ### Moved to hardening (owner's decision, 2026-12-20)
 
