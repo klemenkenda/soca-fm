@@ -12,6 +12,11 @@ Times are local (CET) unless marked UTC.
 - The valley is painted by our own script, without a photograph. A new kind of widget, `sun_price`, and three endpoints under `/api/v1/sun-price`. The first load of the site does not grow. The cards of this dashboard and of the property prices have their pictures.
 - To deploy: pull, `jobs restart api`, `python scripts/web_deploy.py`, and only when that succeeded `python -m soca_fm.api.dashboards sync`. No migration.
 
+## 2026-12-23: All earthquakes again in the week by hour of Slovenia now (code)
+
+- The row "earthquake" is back in the chart of the last seven days, with every one of them, coloured by magnitude. It had shown only those from magnitude 2, and there was none for ten days. One that both ARSO and EMSC have counts once. The rest of the page and the situation board are as before.
+- To deploy: pull, `python scripts/web_deploy.py`. No migration, no restart.
+
 ## 2026-12-23: The groundwater forecast starts from the first hours of yesterday, and says from which day, D-180 (code)
 
 - Half of the wells have only the first five or six hours of yesterday when the forecast is made. It now starts from their mean, not from the day before: a fifth less error on 101 wells in December. The run marks it (`part_of_step`).

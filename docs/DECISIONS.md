@@ -2506,6 +2506,7 @@ The differences were not traced. Two likely reasons: GURS's areas may not be the
 - **An intervention counts as going on for six hours.** Nobody publishes its end; the board uses the same time.
 - **An event without an end that its source has not listed for a day is over.** One that is still listed goes on, however long ago it began.
 - **An unplanned cut that lies ahead is called "power cut"**, without "unplanned", until it begins. Elektro Primorska lists such cuts (Bovec, 23 December, seen the evening before). Its page describes the kind as a failure that has happened and is being repaired, which does not explain a start in the future. The type is stored as the distributor gives it.
+- **The week by hour of Slovenia now has every earthquake** (the owner, 23 December), coloured by its magnitude; one that both ARSO and EMSC have counts once for who may see both. The rest of that page and the situation board keep to magnitude 2 and more.
 
 **Consequences.** After six hours an intervention that still goes on stands under "over". Lightning is left out of the lists of the dashboard and of Slovenia now, as it comes in hundreds.
 

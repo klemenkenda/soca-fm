@@ -1741,6 +1741,8 @@ test('Slovenia now on a busy evening: the column stays as short as the map besid
   const coming = many(50, (i) => event('power_cut_planned', 20 + i / 10, 26, { station: `TP ${i}`, distributor: 'Elektro Primorska' }));
   const over = [...many(8, (i) => event(i % 2 ? 'intervention_fire' : 'intervention_transport', -8, null, { municipality: 'Primer', subtype_name: long })), event('earthquake', -5, null, { place: 'PRIMER' }, { magnitude: 1.1 })];
   const table = answers(OPERATOR);
+  const hour = Math.ceil(Date.now() / 3_600_000) * 3_600_000; // the week by hour ends now
+  table['GET /api/v1/events/summary'] = { body: { start: new Date(hour - 168 * 3_600_000).toISOString(), end: new Date(hour).toISOString(), cell_deg: 0.05, by_hour: [], cells: [], attribution: [] } };
   const credit = (i: number) => ({ source: `s${i}`, title: `Source ${i}`, publisher: `Publisher ${'of long names '.repeat(5)}${i}`, attribution: null, licence: 'CC BY 4.0', licence_url: null });
   const attribution = many(12, credit);
   table['GET /api/v1/alerts'] = { body: { items: many(25, (i) => ({ ...ALERT, alert_id: i, title: `${ALERT.title} ${'and again '.repeat(i)}` })), next: null, attribution } };
@@ -1759,6 +1761,10 @@ test('Slovenia now on a busy evening: the column stays as short as the map besid
     await expect(events.getByText('Fog, reduced visibility')).toBeVisible();
     await expect(events.getByText(/^25 planned power cuts, Elektro/)).toHaveCount(1);
     await expect(events).not.toContainText(/roadworks: |technical help$|earthquake/i);
+    // the week by hour has the weak earthquake too, in the colour of its magnitude
+    const week = page.getByRole('region', { name: 'Important events by hour, last 7 days' });
+    await expect(week.locator('svg text', { hasText: /^Earthquake$/ })).toHaveCount(1);
+    await expect(week.locator('svg rect[fill="var(--quake-2)"]')).toHaveCount(1);
     const seen = await page.evaluate(() => {
       const day = document.getElementById('day-title')!.closest('section')!;
       const column = day.parentElement!;
