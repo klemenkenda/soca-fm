@@ -17,6 +17,7 @@ from soca_fm.api.access import Access
 from soca_fm.api.app import create_app
 from soca_fm.battery import plan
 from soca_fm.battery.defaults import DEFAULTS
+from soca_fm.store.queries import battery as store
 
 NEW_YEAR = dt.date(2027, 1, 1)
 
@@ -33,6 +34,9 @@ def test_the_rules_and_the_prices_change_on_the_first_of_january():
     assert charge.rules_on(dt.date(2024, 9, 30)) == "before"
     assert charge.direct(1, 2026, 12)[0] == (3.43287, 0.01432) and charge.direct(1, 2027, 1)[0] == (2.83251, 0.01407)
     assert charge.direct(2, 2026, 1)[0] == (1.87985, 0.01282) and charge.direct(2, 2027, 12)[0] == (2.94295, 0.01224)
+    assert all(
+        charge.direct(0, y, m) == charge.billed(y, m) for y in (2026, 2027) for m in range(1, 13)
+    )  # a household's
     assert charge.direct(1, 2028, 1) == charge.direct(1, 2027, 1)  # until there is a list for it
     times = pd.date_range("2026-07-01", periods=96, freq="15min", tz=battery.ZONE)  # a Wednesday before the change
     old, new = battery.network(times, 1, dt.date(2026, 12, 31)), battery.network(times, 1, NEW_YEAR)
@@ -108,7 +112,7 @@ def test_the_sums_are_those_of_the_days_and_a_gap_is_told(short):
     about = parts["about"]
     assert (about["days"], about["missing"], about["whole_year"]) == (9, ["2026-12-18"], True)
     assert (about["rules"], about["rules_since"], about["prices_of"]) == ("2024", "2024-10-01", 2026)
-    assert len(about["cases"]) == 18
+    assert len(about["cases"]) == 24
     by = {(c["hours"], c["grid"], c["strategy"]): c for c in about["cases"]}
     for (hours, grid, strategy), c in by.items():
         assert (c["limits"] is None) == (c["network_power"] == 0) == (grid == "mv_free")
@@ -145,7 +149,7 @@ def test_the_job_stores_and_the_page_reads(short, twin, monkeypatch):  # noqa: F
             [battery.PRICE, source, place],
         ).fetchone()[0]
 
-        def store(of):
+        def fill(of):
             with conn.cursor() as cur:
                 cur.executemany(
                     "INSERT INTO obs (series_id, ts, value) VALUES (%s, %s, %s)",
@@ -153,7 +157,7 @@ def test_the_job_stores_and_the_page_reads(short, twin, monkeypatch):  # noqa: F
                 )
             conn.commit()
 
-        store(rows(dt.date(2026, 11, 28), dt.date(2026, 12, 20)))
+        fill(rows(dt.date(2026, 11, 28), dt.date(2026, 12, 20)))
         client = TestClient(create_app(listen=False))
         assert client.get(f"{V1}/battery").status_code == 404
         said = battery.refresh(conn, Access.system(), today)
@@ -164,15 +168,36 @@ def test_the_job_stores_and_the_page_reads(short, twin, monkeypatch):  # noqa: F
         assert battery.refresh(conn, Access.system(), today) == "nothing new since 2026-12-20"
         client = TestClient(create_app(listen=False))
         body = ok(client.get(f"{V1}/battery"), models.Battery)
-        assert body["last_day"] == "2026-12-20" and body["missing"] == [] and len(body["cases"]) == 18
+        assert body["last_day"] == "2026-12-20" and body["missing"] == [] and len(body["cases"]) == 24
         days = ok(client.get(f"{V1}/battery/days?hours=4&grid=mv"), models.BatteryDays)["days"]
         assert len(days) == 10 and days[0]["price"][17] == 100 and min(days[0]["power"]) < 0 < max(days[0]["power"])
-        store(rows(dt.date(2026, 12, 21), dt.date(2026, 12, 22)))
+        fill(rows(dt.date(2026, 12, 21), dt.date(2026, 12, 22)))
         assert "to 2026-12-22" in battery.refresh(conn, Access.system(), today)  # all days that were missing, at once
         assert "rules of 2027-01-01" in battery.refresh(conn, Access.system(), NEW_YEAR)
         conn.execute("UPDATE series SET access_class = 'restricted' WHERE series_id = %s", [number])
         conn.commit()
         assert TestClient(create_app(listen=False)).get(f"{V1}/battery").status_code == 404
+
+
+@pytest.mark.parametrize("autocommit", [False, True])
+def test_a_write_that_stops_half_way_changes_nothing(db_schema, autocommit):
+    with db_schema.connect(autocommit=autocommit) as conn, db_schema.connect(autocommit=True) as reader:
+        store.replace(conn, {"about": {"n": 1}, "days:lv:1": [1], "days:lv:2": [1]})
+        conn.commit()
+        seen = lambda: [
+            store.part(reader, p) and store.part(reader, p)["body"] for p in ("about", "days:lv:1", "days:lv:2")
+        ]  # noqa: E731
+
+        class Watch(dict):
+            def items(self):
+                yield "about", {"n": 2}
+                assert seen() == [{"n": 1}, [1], [1]]  # written, but nobody else sees it, nor that a part is gone
+                yield "days:lv:1", object()  # cannot be stored
+
+        with pytest.raises(TypeError):
+            store.replace(conn, Watch.fromkeys(["about", "days:lv:1"]))
+        conn.commit()
+        assert seen() == [{"n": 1}, [1], [1]]
 
 
 def test_the_defaults_say_what_is_an_estimate():

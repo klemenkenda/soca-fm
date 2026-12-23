@@ -28,7 +28,7 @@ PRICE = "ec:si:price_day_ahead"  # CC BY 4.0. Never another: the page is public
 DAYS = 365
 MISSING = 5  # with more days without a price there is no figure for a year
 HOURS = (1, 2, 4)  # in which the battery is empty at full power
-GRIDS: dict[str, int | None] = {"lv": 1, "mv": 2, "mv_free": None}  # the group of the network charge
+GRIDS: dict[str, int | None] = {"lv_line": 0, "lv": 1, "mv": 2, "mv_free": None}  # the group of the network charge
 FEE = 11.0  # EUR/MWh bought: what the plans reckon with
 SMALLEST = 0.15  # of the connection, in block 1, above 43 kW: the act on the network charge, article 12, paragraph 4
 SMALLEST_KW = 8.6
@@ -154,8 +154,8 @@ def compute(rows: pd.DataFrame, last: dt.date, today: dt.date) -> dict[str, Any]
     for hours in HOURS:
         kw = plan.KWH / hours
         for grid, group in GRIDS.items():
-            net = network(times, group, today) if group else None
-            limits = agreed(before if len(before) else prices, hours, group, today) if group else None
+            net = None if group is None else network(times, group, today)
+            limits = None if group is None else agreed(before if len(before) else prices, hours, group, today)
             made = plan.by_day(price, number, kw, FEE / 1000, net, limits)
             cases.append(case(prices, made, hours, grid, "published", net))
             parts[f"days:{grid}:{hours}"] = days_of(prices, made, hours)
@@ -205,7 +205,8 @@ def compute_key(rows: pd.DataFrame, last: dt.date, today: dt.date) -> str:
 
     used = rows[["ts", "value"]].sort_values("ts")
     text = (
-        used.to_csv(index=False) + f"|{last}|{today.year}|{charge.rules_on(today)}|{charge.DIRECT}|{FEE}|{SMALLEST}|1"
+        used.to_csv(index=False)
+        + f"|{last}|{today.year}|{charge.rules_on(today)}|{charge.LISTS}{charge.DIRECT}|{FEE}|{SMALLEST}|2"
     )
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 

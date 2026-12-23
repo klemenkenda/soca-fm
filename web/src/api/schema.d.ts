@@ -3237,10 +3237,10 @@ export interface components {
             cycles: number;
             /**
              * Grid
-             * @description `lv`: at the low-voltage busbar of a transformer station (group 1); `mv`: on a medium-voltage line (group 2); `mv_free`: the same in the first three years without network charge.
+             * @description `lv_line`: on a low-voltage line (group 0); `lv`: directly at the low-voltage busbar of a transformer station (group 1); `mv`: on a medium-voltage line (group 2); `mv_free`: the same in the first three years without network charge.
              * @enum {string}
              */
-            grid: "lv" | "mv" | "mv_free";
+            grid: "lv_line" | "lv" | "mv" | "mv_free";
             /**
              * Hours
              * @description In how many hours the battery is empty at full power: 1, 2 or 4.
@@ -12831,7 +12831,7 @@ export interface operations {
                 /** @description In how many hours the battery is empty. */
                 hours?: "1" | "2" | "4";
                 /** @description As in `/battery`. */
-                grid?: "lv" | "mv" | "mv_free";
+                grid?: "lv_line" | "lv" | "mv" | "mv_free";
             };
             header?: never;
             path?: never;
