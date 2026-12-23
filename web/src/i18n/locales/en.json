@@ -2471,6 +2471,28 @@
     }
   },
   "board": {
+    "demo": {
+      "start": "Demo",
+      "hint": "Plays a busy day of the past: the floods of August 2023",
+      "band": "DEMO · {{date}} · not live",
+      "clock": "Time of that day",
+      "since": "interventions of 112 since midnight",
+      "middle": "An ordinary day of {{year}}: {{n}}",
+      "pause": "Pause",
+      "play": "Play",
+      "time": "Time of the day",
+      "back": "Back to live",
+      "end": "The day is over",
+      "rivers_one": "{{count}} gauge above a high-water level (1 to 3)",
+      "rivers_other": "{{count}} gauges above a high-water level (1 to 3)",
+      "risk": "People living where a 10-year or 100-year flood can reach, in municipalities with high rivers (today's estimate)",
+      "notHit": "Not the number of people hit that day",
+      "afterwards": "Worked out afterwards from the day's means. At what hour a river passed its level is not known.",
+      "about": "What is shown",
+      "what": "Interventions of 112 stand in their municipality, by the ten minutes in which they began; the darker, the more. The rain was measured at {{stations}} stations every half hour: a drop stands for 1 mm, and nothing is drawn where nothing was measured.",
+      "levels": "The rivers come only at the end: of 2023 we keep their daily means, not their hours. The numbers of people are those of today.",
+      "missing": "We do not hold ARSO's official warnings and the lightning of that day, so they are missing here. The rain of Kredarica is left out, as its half hours do not fit its daily total."
+    },
     "title": "SOČA-DT",
     "licences": "Data and licences",
     "incomplete": "Some of the data could not be loaded: the map is not complete.",
