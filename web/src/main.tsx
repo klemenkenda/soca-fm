@@ -16,5 +16,9 @@ initTheme();
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 const { element } = createApp(PAGES, (routes) => createBrowserRouter(routes, { basename }));
 const root = createRoot(document.getElementById('root')!);
-// nothing is drawn before its words are there
-void firstLanguage().then(() => root.render(<StrictMode>{element}</StrictMode>));
+// nothing is drawn before its words are there; without any, index.html says so in both languages (a second later, as
+// the page may just be loading again: reload.ts)
+void firstLanguage().then(
+  () => root.render(<StrictMode>{element}</StrictMode>),
+  () => setTimeout(() => document.documentElement.classList.add('failed'), 1000),
+);

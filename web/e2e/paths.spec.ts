@@ -283,6 +283,33 @@ test('a page from before an update, whose language files are gone, loads again o
   expect(loads).toBe(2);
 });
 
+for (const missing of ['the texts', 'the first script'])
+  test(`without ${missing} the page says so in both languages, and its button tries again`, async ({ page }) => {
+    let gone = true;
+    const files = missing === 'the texts' ? /\/assets\/(sl|en)-[\w-]+\.js$/ : /\/assets\/index-[\w-]+\.js$/;
+    await page.route(files, (route) => (gone ? route.fulfill({ status: 404, body: 'not found' }) : route.continue()));
+    await page.clock.install();
+    await serveApi(page, answers());
+    await page.goto('/series/2').catch(() => undefined);
+    const line = page.getByText('The page is being updated');
+    await expect(line).toBeAttached();
+    if (missing === 'the texts') {
+      await expect(async () => {
+        await page.clock.runFor(1100);
+        await expect(line).toBeVisible({ timeout: 200 });
+      }).toPass();
+    } else {
+      await expect(line).toBeHidden(); // a slow start does not flash it
+      await page.evaluate(() => document.getAnimations().forEach((a) => a.finish())); // 20 seconds later
+      await expect(line).toBeVisible();
+    }
+    await expect(page.getByText('Stran se posodablja')).toBeVisible();
+    gone = false;
+    await page.getByRole('link', { name: /Try again/ }).click();
+    await expect(page.getByRole('navigation').getByRole('link', { name: 'Map', exact: true })).toBeVisible();
+    await expect(line).toHaveCount(0);
+  });
+
 test('an analyst builds a dashboard with five widgets in the editor; it is there after a reload', async ({ page }) => {
   const api = await serveApi(page, board(dashboards(answers(ANALYST))));
   await page.goto('/dashboards');
