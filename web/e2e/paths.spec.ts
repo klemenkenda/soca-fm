@@ -2445,6 +2445,9 @@ for (const colorScheme of ['light', 'dark'] as const)
     await expect(panel).toContainText('A language model wrote this, and it can be wrong');
     await expect(panel).toContainText('fairly likely');
     await expect(panel).toContainText('Earlier problems of this kind in this job: 14, over within 6 hours: 11.');
+    await expect(panel).toContainText('It will probably not be over within 6 hours.');
+    await expect(panel).toContainText('lesson, usually needs somebody to act, D-123');
+    await expect(panel.locator('[lang=en]', { hasText: 'A feed is silent' })).toHaveCount(1);
     await expect(panel.getByRole('link', { name: '#123' })).toHaveAttribute('href', /\/pull\/123$/);
     await expect(panel.getByRole('textbox', { name: 'A command that you run yourself' })).toHaveValue('python -m soca_fm.jobs log vzorec_postaje');
     // asked for only when somebody wants to read it
@@ -2470,7 +2473,7 @@ for (const colorScheme of ['light', 'dark'] as const)
     const strip = page.getByRole('complementary', { name: 'The assistant: use and reliability' });
     await expect(strip).toContainText('0.04 of 0.50 USD');
     await expect(strip).toContainText('7 of 9 judged');
-    await expect(strip).toContainText('too few cases for a share: 8');
+    await expect(strip).toContainText('Forecast whether it is over within 6 hours');
     // a similar case leads to its own assessment, though the problem is long over
     await feeds.getByRole('button', { name: /^Show/ }).click();
     await feeds.getByRole('link', { name: /2 of 4 feeds/ }).click();

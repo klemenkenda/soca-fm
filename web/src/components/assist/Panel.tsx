@@ -71,7 +71,7 @@ function Said({ a, answer }: { a: Assessment; answer: AssistAnswer }) {
       {a.about === 'state' && a.covers.length > 0 && (
         <>
           <dt>{t('assist.covers')}</dt>
-          <dd><ul className={css.cases}>{a.covers.map((c) => <li key={`${c.machine} ${c.key}`}>{c.title}</li>)}</ul></dd>
+          <dd><ul className={css.cases}>{a.covers.map((c) => <li key={`${c.machine} ${c.key}`} lang="en">{c.title}</li>)}</ul></dd>
         </>
       )}
       {a.about === 'problem' && (
@@ -94,18 +94,20 @@ function Case({ c }: { c: AssistCase }) {
   const lang = i18n.language;
   const lesson = c.origin === 'lesson';
   const pull = c.decision?.match(/^#(\d+)$/)?.[1];
+  // our own records and lessons are in English; what a reader wrote may be in either language
   return (
     <li>
-      {c.assessment_id != null ? <Link to={`/ops/machines?assessment=${c.assessment_id}`}>{c.title}</Link> : c.title}
+      <span lang="en">{c.assessment_id != null ? <Link to={`/ops/machines?assessment=${c.assessment_id}`}>{c.title}</Link> : c.title}</span>
       <small>
         {[
           formatLocalDay(c.date, lang),
           lesson ? t('assist.case.lesson') : c.lasted_s != null ? t('assist.case.lasted', { time: formatDuration(c.lasted_s, lang) }) : t('assist.case.stillOpen'),
-          !lesson && c.ended !== 'unknown' && t(`assist.case.${c.ended}`),
+          // the record of a problem does not say why it ended; only a lesson knows
+          lesson && c.ended !== 'unknown' && t(`assist.case.${c.ended}`),
         ].filter(Boolean).join(', ')}
         {c.decision && <>{', '}{pull ? <a href={PULLS + pull} target="_blank" rel="noreferrer">{c.decision}</a> : c.decision}</>}
       </small>
-      {c.really && <span className={css.really}>{t('assist.case.really', { text: c.really })}</span>}
+      {c.really && <span className={css.really}>{t('assist.case.really', { text: '' })}<span lang={lesson ? 'en' : undefined}>{c.really}</span></span>}
     </li>
   );
 }
@@ -168,7 +170,7 @@ function Sent({ id }: { id: number }) {
             {(s) => (
               <>
                 <p>{t(s.text == null ? 'assist.sent.nothing' : 'assist.sent.lead')}</p>
-                {s.text != null && <pre className={page.log} tabIndex={0}>{s.text}</pre>}
+                {s.text != null && <pre className={page.log} tabIndex={0} lang="en">{s.text}</pre>}
                 <p>
                   {[
                     s.tokens_in != null && s.tokens_out != null && t('assist.sent.tokens', { in: n(s.tokens_in), out: n(s.tokens_out) }),

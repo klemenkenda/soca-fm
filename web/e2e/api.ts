@@ -1535,8 +1535,8 @@ export function assistant(table: Record<string, Answer>, now = Date.now()): Reco
       next: inBoth('Poglejte dnevnik opravila in preverite, ali vir še objavlja te tri datoteke.', 'Look at the log of the job and check whether the source still publishes these three files.'),
       command: { id: 'log', text: 'python -m soca_fm.jobs log vzorec_postaje' },
       cases: [
-        { id: 41, origin: 'scheduler', title: 'vzorec_postaje: no new data in 2 of 4 feeds', date: '2026-12-18', ended: 'by_hand', lasted_s: 19800, really: 'The source had moved the files to a new folder.', decision: '#123', assessment_id: 5 },
-        { id: 12, origin: 'lesson', title: 'A feed is silent though the job runs', date: '2026-12-11', ended: 'unknown', lasted_s: null, really: 'Rows without a time were left out.', decision: 'D-123', assessment_id: null },
+        { id: 41, origin: 'scheduler', title: 'vzorec_postaje: no new data in 2 of 4 feeds', date: '2026-12-18', ended: 'unknown', lasted_s: 19800, really: 'The source had moved the files to a new folder.', decision: '#123', assessment_id: 5 },
+        { id: 12, origin: 'lesson', title: 'A feed is silent though the job runs', date: '2026-12-11', ended: 'by_hand', lasted_s: null, really: 'Rows without a time were left out.', decision: 'D-123', assessment_id: null },
         { id: 38, origin: 'run', title: 'vzorec_postaje: no new data in 1 of 4 feeds', date: '2026-12-16', ended: 'unknown', lasted_s: 5400, really: null, decision: null, assessment_id: null },
       ],
     },

@@ -23,7 +23,7 @@
   "sure": { "low": "a weak guess", "medium": "fairly likely", "high": "very likely", "unknown": "I do not know" },
   "urgent": "How urgent it is",
   "urgency": { "nothing": "Nothing to do", "watch": "Keep an eye on it", "today": "Deal with it today", "now": "Act now" },
-  "passes": { "yes": "It will probably pass by itself within 6 hours.", "no": "It will probably not pass by itself within 6 hours." },
+  "passes": { "yes": "It will probably be over within 6 hours.", "no": "It will probably not be over within 6 hours." },
   "next": "Next step",
   "command": "A command that you run yourself",
   "before": "What it rests on",
@@ -39,8 +39,8 @@
     "lesson": "lesson",
     "lasted": "lasted {{time}}",
     "stillOpen": "still open then",
-    "by_itself": "passed by itself",
-    "by_hand": "settled by hand",
+    "by_itself": "usually passes by itself",
+    "by_hand": "usually needs somebody to act",
     "really": "Really: {{text}}",
     "assessment": "assessment"
   },
@@ -96,9 +96,9 @@
     "judged": "Was right",
     "judgedOf": "{{right}} of {{n}} judged",
     "judgedNone": "none judged yet",
-    "replay": "Whether a problem passes by itself",
+    "replay": "Forecast whether it is over within 6 hours",
     "replayOf": "right in {{right}} of {{n}}, a simple rule in {{rule}}",
-    "replayFew": "too few cases for a share: {{n}}",
+    "replayFew": "too few cases ({{n}})",
     "cases": "Cases in memory"
   }
 }

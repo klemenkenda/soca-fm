@@ -38,10 +38,10 @@ export function ProblemList({ items, side, below }: { items: OpenProblem[]; side
         <li key={`${p.role ?? p.machine}-${p.key ?? p.title}-${i}`} data-level={p.level}>
           <div className={page.problem}>
             <div>
-              {p.title}
+              <span lang="en">{p.title}</span>
               <small>
                 {p.machine && <><span className={page.chip}>{p.machine}</span>{' '}</>}
-                {p.text}
+                <span lang="en">{p.text}</span>
                 {p.since != null && ` (${formatTime(p.since * 1000, i18n.language)})`}
               </small>
             </div>

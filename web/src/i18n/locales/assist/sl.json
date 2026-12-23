@@ -23,7 +23,7 @@
   "sure": { "low": "šibka domneva", "medium": "precej verjetno", "high": "zelo verjetno", "unknown": "ne vem" },
   "urgent": "Kako nujno je",
   "urgency": { "nothing": "Ni treba ukrepati", "watch": "Spremljajte", "today": "Uredite danes", "now": "Ukrepajte takoj" },
-  "passes": { "yes": "Verjetno bo v 6 urah minilo samo.", "no": "V 6 urah verjetno ne bo minilo samo." },
+  "passes": { "yes": "V 6 urah bo verjetno končano.", "no": "V 6 urah verjetno ne bo končano." },
   "next": "Naslednji korak",
   "command": "Ukaz, ki ga poženete sami",
   "before": "Na čem sloni",
@@ -39,8 +39,8 @@
     "lesson": "izkušnja",
     "lasted": "trajalo {{time}}",
     "stillOpen": "takrat še odprto",
-    "by_itself": "minilo samo",
-    "by_hand": "urejeno ročno",
+    "by_itself": "navadno mine samo",
+    "by_hand": "navadno je treba ukrepati",
     "really": "V resnici: {{text}}",
     "assessment": "ocena"
   },
@@ -96,9 +96,9 @@
     "judged": "Držalo",
     "judgedOf": "{{right}} od {{n}} ocenjenih",
     "judgedNone": "ocenjenih še ni",
-    "replay": "Ali težava mine sama",
+    "replay": "Napoved, ali se konča v 6 urah",
     "replayOf": "pravilno {{right}} od {{n}}, preprosto pravilo {{rule}}",
-    "replayFew": "premalo primerov za delež: {{n}}",
+    "replayFew": "premalo primerov ({{n}})",
     "cases": "Primeri v spominu"
   }
 }
