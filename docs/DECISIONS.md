@@ -3324,3 +3324,16 @@ A process that still runs older code is not held back by this: after a deploy th
 **Their means.** The new days are older than the 3 days for which the hourly means refresh themselves; the nightly job of D-192 makes them.
 
 **Not covered.** The reanalyses of the sea for the end of a year come in March, when the year is fetched whole. MODIS evaporation (`mod16a2`) is published once a year. Ten windows of 2026 were marked as empty for good before it could be there. Such a marker no longer counts as the last word: the windows are asked for once more in May 2027.
+
+## D-199: Values that are not measured exactly have flags of their own (2026-12-23)
+
+**Context.** "<2" is stored as 2 and ">100" as 100, each with a remark. The files keep the remark; the store turned every remark outside its short list into 9, "other". So a chart could not tell a limit of detection from a measured value, nor "<4" bacteria (some were found) from ">100".
+
+**Decision.** Three flags more: 6 `below_detection`, 7 `fewer_than` (counted, some were found), 8 `above_range`. None hides a value, so the means stay as they are. For now only `drinking_water` uses them; its 25,400 values were 9 until now (25,142, 67 and 191).
+
+- **No code groups flags by number.** What hides a value is asked by `flag.masks` or `flags.MASKING`, still 4 alone; checked in the code before the numbers were chosen.
+- **Old values are flagged again from the file, without a download:** `python -m soca_fm.store.loader flags --file raw/drinking_water/samples.parquet`. A loaded file is never loaded twice, so a new flag would not reach them otherwise. It changes flags only, and none where the store holds another value than the file. It can be repeated. Until it has run, the loader leaves such a 9 alone where the value is the same: a newer table holds all years, and would name them all in one transaction (tried: 298 months of means to make again, for 20 new values).
+- **A transaction for every day.** TimescaleDB notes the first and the last instant that a transaction writes, and the means of all series between them are made again at night (D-192). Tried with all values of the source beside 3 million others, all compressed: 9.5 s for 2,073 days, then 23 s to make the means again. One transaction for all took 4 s, but 78 s for the means.
+- **The answer on water areas** reads old and new flags alike and stays as it is (`not_exact`) until the page knows the three words.
+
+**Consequences.** After the command some 290 months of the views are in the list of stale means again; the nights work them off.
