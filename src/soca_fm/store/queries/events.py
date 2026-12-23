@@ -166,16 +166,17 @@ def event(conn: Conn, access: Access, event_id: int) -> Row | None:
 CELL_DEG = 0.05  # the grid of the density map: about 4 km by 5.5 km in Slovenia
 
 
-def summary(conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime) -> dict[str, list[Row]]:
+def summary(conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime) -> dict[str, Any]:
     """How many events began in ``[start, end)``: per type and hour, and per type and cell of a
-    ``CELL_DEG`` grid (the cell's south-west corner). Polygons count at a point on their surface."""
+    ``CELL_DEG`` grid (the cell's south-west corner). Polygons count at a point on their surface. With the sources they are from."""
     clause = access.clause("e.access_class", "e.source_id")
     params = {"start": start, "end": end, "cell": CELL_DEG}
     by_hour = _rows(
         conn,
         f"""
         SELECT e.type, date_trunc('hour', e.t_start) AS hour, count(*) AS n,
-               max(e.magnitude) FILTER (WHERE e.type = 'earthquake') AS magnitude
+               max(e.magnitude) FILTER (WHERE e.type = 'earthquake') AS magnitude,
+               array_agg(DISTINCT e.source_id) AS sources
         FROM event e
         WHERE {clause} AND e.t_start >= %(start)s AND e.t_start < %(end)s
         GROUP BY 1, 2 ORDER BY 2, 1
@@ -193,7 +194,8 @@ def summary(conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime)
         """,
         params,
     )
-    return {"by_hour": by_hour, "cells": cells}
+    sources = {s for row in by_hour for s in row.pop("sources")}
+    return {"by_hour": by_hour, "cells": cells, "sources": sources}
 
 
 DENSITY_DEG = 0.025  # cells of the map over longer periods: about 2 km by 2.8 km
