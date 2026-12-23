@@ -34,10 +34,15 @@ DAY = dt.timedelta(days=1)
 @dataclass(frozen=True)
 class Feed:
     """How a feed is judged: ``time`` by its values, ``hours`` by the hours in which anything of it came (its series
-    come and go), ``irregular`` not at all. ``delay_h``: a delay the provider publishes, else it is learned."""
+    come and go), ``once`` by its values up to the last one, as an archive that is not asked again for what is newer,
+    ``irregular`` not at all. ``delay_h``: a delay the provider publishes, else it is learned."""
 
     how: str = "time"
     delay_h: float | None = None
+
+    @property
+    def by_values(self) -> bool:
+        return self.how in ("time", "once")
 
 
 @cache
@@ -132,10 +137,11 @@ def _state(came: int, usual: int, over: bool) -> Unit:
 def by_day(
     counts: Mapping[int, int], days: Sequence[int], *, first: int, end: int | None, period_s: float | None,
     now: dt.datetime, delay_s: float, usual: int | None = None, last: int | None = None, season: bool = False,
-    step: int | None = None,
+    step: int | None = None, asked: int | None = None,
 ) -> list[Unit]:  # fmt: skip
     """A series on each of ``days`` (ordinals). ``counts``: values per local day, of these days and ``LEARN`` before.
-    ``usual``, ``step`` and ``last`` (the last day with values) are what the night's run learned, for one of two days."""
+    ``usual``, ``step`` and ``last`` (the last day with values) are what the night's run learned, for one of two days.
+    ``asked``: from this day on nobody asked the provider for more, so nothing is missing."""
     step = step or pace([d for d, n in counts.items() if n], (period_s or 0) / 86400)
     out = []
     for day in days:
@@ -144,7 +150,7 @@ def by_day(
             [d for d, n in counts.items() if n and d <= day] + ([last] if last and last <= day else []), default=None
         )
         midnight = dt.datetime.combine(dt.date.fromordinal(day + 1), dt.time(), ZONE)
-        over = midnight + dt.timedelta(seconds=delay_s) <= now
+        over = midnight + dt.timedelta(seconds=delay_s) <= now and (asked is None or day < asked)
         outside = day <= first or (end is not None and day >= end)  # the first day is seldom whole
         if outside or (not came and (season or seen is None or day - seen > max(GONE, 3 * step))):
             out.append(OFF)
@@ -179,15 +185,20 @@ def _season(counts: Mapping[int, int], month: int, first: int, last: int) -> boo
 
 
 def by_month(
-    counts: Mapping[int, int], *, first: dt.date, last: dt.date, period_s: float | None
+    counts: Mapping[int, int], *, first: dt.date, last: dt.date, period_s: float | None, once: bool = False
 ) -> list[tuple[int, Unit]]:
     """The history of a series from its first value to its last: [(number of the month, unit)]. A hole inside is
-    missing; what the provider never had cannot be told from the values."""
+    missing; what the provider never had cannot be told from the values. ``once``: an archive with a file per year; of a year
+    without any value there is no file (yet), so it waits."""
     a, b = month_number(first), month_number(last)
     step = pace([m for m, n in counts.items() if n], (period_s or 0) / (30.4 * 86400))
     out, seen = [], a
+    held = {m // 12 for m, n in counts.items() if n}
     for m in range(a, b + 1):
         came = counts.get(m, 0)
+        if once and m // 12 not in held:
+            out.append((m, Unit("wait")))
+            continue
         seen = m if came else seen
         if step > 1:
             out.append((m, Unit("ok", 1, 1) if came else Unit("none", 0, 1) if _late(m - seen, step) else Unit("wait")))

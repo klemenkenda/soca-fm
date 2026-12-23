@@ -78,6 +78,7 @@ Every connector declares what it is and how it runs in one form, uses the same h
 - **No change to file names, series keys or values of data already on disk**, unless a step says so and names the migration.
 - One connector per pull request after the framework lands. Each keeps its tests green and adds the contract test.
 - The three "current data only" pollers are migrated last, one at a time, with atena still running the old code as cover; deploy to atena only after sentinel ran the new one for 48 h.
+- **Before the first request to a new site, a probe too, read its `robots.txt` and its terms.** A path closed to programs is left out, even if the page opens without a login: a person downloads by hand, or asks the provider. The licence is read for each part of the data, since one API can pass on data of several owners.
 
 ## A. Shared helpers
 

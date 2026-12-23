@@ -52,6 +52,32 @@ def cells(conn: Conn, access: Access, unit: str, since: dt.date | None, until: d
     return _rows(conn, query, args)
 
 
+def hours(conn: Conn, access: Access, since: dt.datetime, source: str | None = None) -> list[Row]:
+    """Per source, feed and hour of the last day, as counted by the run of the hour."""
+    query = f"""
+        SELECT so.name AS source, h.feed, h.start, sum(h.series)::int AS series, sum(h.short)::int AS short,
+               sum(h.silent)::int AS silent, sum(h.due)::bigint AS due, sum(h.came)::bigint AS came, sum(h.missing)::bigint AS missing
+          FROM completeness_hour h JOIN source so ON so.source_id = h.source_id
+         WHERE h.start >= %(since)s AND {access.clause("h.access_class", "h.source_id")}
+           AND (%(source)s::text IS NULL OR so.name = %(source)s)
+         GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
+    """
+    return _rows(conn, query, {"since": since, "source": source})
+
+
+def places_by_hour(conn: Conn, access: Access, source: str, since: dt.datetime) -> list[Row]:
+    """The series of a source with something missing in an hour. A place the caller may not see has no name here."""
+    query = f"""
+        SELECT s.series_id, s.key, s.entity_id AS place, CASE WHEN {access.clause("e.access_class")} THEN e.name END AS name,
+               g.start, g.due, g.came
+          FROM completeness_hour_gap g JOIN series s ON s.series_id = g.series_id JOIN source so ON so.source_id = s.source_id
+          LEFT JOIN entity e ON e.entity_id = s.entity_id
+         WHERE so.name = %(source)s AND g.start >= %(since)s AND {access.clause("s.access_class", "s.source_id")}
+         ORDER BY s.series_id, g.start
+    """
+    return _rows(conn, query, {"source": source, "since": since})
+
+
 def first_month(conn: Conn, access: Access) -> dt.date | None:
     query = f"SELECT min(start) AS first FROM completeness c WHERE unit = 'month' AND {access.clause('c.access_class', 'c.source_id')}"
     first: dt.date | None = _rows(conn, query)[0]["first"]
@@ -88,22 +114,22 @@ def counted_at(conn: Conn, access: Access) -> dt.datetime | None:
     return at
 
 
-def places(conn: Conn, access: Access, source: str, unit: str, since: dt.date, until: dt.date, *,
+def places(conn: Conn, access: Access, source: str | None, unit: str, since: dt.date, until: dt.date, *,
            feed: str | None = None, entity: int | None = None) -> list[Row]:  # fmt: skip
     """The series of a source with something missing from ``since`` until before ``until``, by place and cell.
     Only cells with a gap. A place the caller may not see has no name here."""
     query = f"""
-        SELECT s.series_id, s.key, s.entity_id AS place,
+        SELECT s.series_id, s.key, so.name AS source, s.entity_id AS place,
                CASE WHEN {access.clause("e.access_class")} THEN e.name END AS name,
                date_trunc(%(unit)s, g.start::timestamp)::date AS start, sum(g.due)::bigint AS due, sum(g.came)::bigint AS came,
                count(*) FILTER (WHERE g.came = 0)::int AS whole
           FROM completeness_gap g JOIN series s ON s.series_id = g.series_id JOIN source so ON so.source_id = s.source_id
           LEFT JOIN entity e ON e.entity_id = s.entity_id
-         WHERE so.name = %(source)s AND g.unit = %(of)s AND g.start >= %(since)s AND g.start < %(until)s
+         WHERE (%(source)s::text IS NULL OR so.name = %(source)s) AND g.unit = %(of)s AND g.start >= %(since)s AND g.start < %(until)s
            AND {access.clause("s.access_class", "s.source_id")}
            AND (%(entity)s::bigint IS NULL OR s.entity_id = %(entity)s)
            AND (%(feed)s::text IS NULL OR split_part(s.key, ':', 2) = %(feed)s)
-         GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 5
+         GROUP BY 1, 2, 3, 4, 5, 6 ORDER BY 1, 6
     """
     args = {
         "source": source,
@@ -117,4 +143,67 @@ def places(conn: Conn, access: Access, source: str, unit: str, since: dt.date, u
     return _rows(conn, query, args)
 
 
-__all__ = ["OF", "PLACES", "cells", "counted_at", "delays", "feeds", "first_month", "places"]
+def judged_at(conn: Conn, access: Access, entity: int) -> list[Row] | None:
+    """The series of a place that are counted (``usual`` is known); None: the caller sees no such place."""
+    if not _rows(
+        conn, f"SELECT 1 FROM entity e WHERE e.entity_id = %(e)s AND {access.clause('e.access_class')}", {"e": entity}
+    ):
+        return None
+    query = f"""
+        SELECT so.name AS source, s.key FROM series s JOIN source so ON so.source_id = s.source_id
+          JOIN completeness_series k ON k.series_id = s.series_id AND k.usual IS NOT NULL
+         WHERE s.entity_id = %(e)s AND {access.clause("s.access_class", "s.source_id")}
+    """
+    return _rows(conn, query, {"e": entity})
+
+
+def lookups(conn: Conn, access: Access, since: dt.date, until: dt.date, source: str | None = None) -> list[Row]:
+    """Per source, key and day the values missing: in our files, not in them, maybe in one that
+    could not be read, or not looked up. By key, as a feed is a
+    part of it; of a whole source the caller adds them up."""
+    query = f"""
+        SELECT so.name AS source, CASE WHEN so.name = ANY(%(split)s) THEN split_part(s.key, ':', 2) ELSE '' END AS feed,
+               CASE WHEN %(source)s::text IS NULL THEN NULL ELSE g.series_id END AS series_id, g.start,
+               sum(CASE WHEN c.in_files > g.came THEN least(c.in_files, g.due) - g.came ELSE 0 END)::bigint AS in_files,
+               sum(CASE WHEN c.in_files > g.came THEN g.due - least(c.in_files, g.due) ELSE g.due - g.came END)
+                   FILTER (WHERE c.in_files IS NOT NULL)::bigint AS absent,
+               sum(g.due - g.came) FILTER (WHERE c.series_id IS NOT NULL AND c.in_files IS NULL)::bigint AS unread,
+               sum(g.due - g.came) FILTER (WHERE c.series_id IS NULL)::bigint AS unknown
+          FROM completeness_gap g JOIN series s ON s.series_id = g.series_id JOIN source so ON so.source_id = s.source_id
+          LEFT JOIN completeness_check c ON c.series_id = g.series_id AND c.start = g.start AND c.came = g.came
+         WHERE g.unit = 'day' AND g.start >= %(since)s AND g.start < %(until)s AND {access.clause("s.access_class", "s.source_id")}
+           AND (%(source)s::text IS NULL OR so.name = %(source)s)
+         GROUP BY 1, 2, 3, 4
+    """
+    from soca_fm import completeness
+
+    args = {"since": since, "until": until, "source": source, "split": sorted(completeness.split_sources())}
+    return _rows(conn, query, args)
+
+
+def runs(conn: Conn, access: Access, since: dt.date, until: dt.date) -> dict[tuple[str, dt.date], tuple[int, int, int]]:
+    """{(source, day): how often its download was to run, ran, and failed}, of the sources the caller sees."""
+    query = f"""
+        SELECT so.name AS source, r.start, r.planned, r.ran, r.failed
+          FROM completeness_runs r JOIN source so ON so.source_id = r.source_id
+         WHERE r.start >= %(since)s AND r.start < %(until)s AND {access.clause("so.access_class", "so.source_id")}
+    """
+    return {
+        (r["source"], r["start"]): (r["planned"], r["ran"], r["failed"])
+        for r in _rows(conn, query, {"since": since, "until": until})
+    }
+
+
+__all__ = [
+    "OF",
+    "PLACES",
+    "cells",
+    "counted_at",
+    "delays",
+    "feeds",
+    "first_month",
+    "judged_at",
+    "lookups",
+    "places",
+    "runs",
+]

@@ -65,7 +65,7 @@ export function useAssess() {
   // the answer to the click stands in the list at once, in place of the older one of the same problem
   const put = (a: Assessment) =>
     client.setQueryData<Schemas['Assessments']>(['assessments', 'open'], (old) => ({
-      items: [a, ...(old?.items ?? []).filter((o) => !(o.about === a.about && o.machine === a.machine && o.key === a.key))],
+      items: [a, ...(old?.items ?? []).filter((o) => o.id !== a.id && !(a.about !== 'alert' && o.about === a.about && o.machine === a.machine && o.key === a.key))],
     }));
   return useMutation({ onSuccess: put, mutationFn: (body: Asked) => unwrap(api.POST('/api/v1/ops/assessments', { body })), onSettled: again });
 }
