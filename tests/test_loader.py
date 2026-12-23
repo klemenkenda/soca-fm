@@ -205,6 +205,21 @@ def test_a_new_version_of_a_file_changes_only_what_differs(store):
     assert loader.exact_counts("goriva") == 1 and q(store, "SELECT n_obs, last_ts FROM series") == [(3, at(20))]
 
 
+def test_a_value_taken_back_is_gone_also_as_the_newest(store):
+    from soca_fm.store import loader
+
+    def load(*rows):
+        loader.load_file(write("goriva", "p", frame([("goriva:1:95", *r) for r in rows])), "goriva")
+        return q(store, "SELECT ts, value, prev_ts, prev_value FROM series_latest")
+
+    assert load((0, 1.0), (10, 2.0), (20, 3.0), (30, 4.0)) == [(at(30), 4.0, at(20), 3.0)]
+    assert load((0, 1.0), (10, 2.0), (20, 3.0), (30, None, "invalid")) == [(at(20), 3.0, at(10), 2.0)]
+    assert [v for _, _, v, _ in obs(store)] == [1.0, 2.0, 3.0, None]
+    assert load((0, 1.0), (10, None, "invalid"), (20, 3.0), (30, None, "invalid")) == [(at(20), 3.0, at(0), 1.0)]
+    assert load(*((m, None, "invalid") for m in (0, 10, 20, 30))) == []
+    assert load((0, 1.0), (10, None, "invalid")) == [(at(0), 1.0, None, None)]
+
+
 def test_a_hidden_value_is_not_the_one_before_the_newest(store):
     from soca_fm.store import loader
 

@@ -2437,16 +2437,35 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 **Decision.**
 
 - **Only counts and medians per municipality and month are stored.** Single deals stay in the raw files: not in the database, the API, the map, the search or this repository, tests included. A median needs at least 5 sales.
-- **No median may give a single deal away.** Two overlapping windows that differ by one sale do: in the files of 2025 and 2026, 18 of 1,532 pairs of neighbour windows gave the exact price of one sale. So the next 12-month median of a municipality is written only when at least 5 sales have come in and at least 5 dropped out since the last one written, which leaves small municipalities one value a year, in December. Medians of a single month are for the country only. Prices are rounded, flats to 10 EUR per m² and houses to 5,000 EUR, as the median of an odd number of sales is the price of one of them. Still possible: who keeps old copies can compare them after a late deal came in; the rounding blurs that.
+- **No median may give a single deal away.** Two overlapping windows that differ by one sale do: in the files of 2025 and 2026, 18 of 1,532 pairs of neighbour windows gave the exact price of one sale. So the next 12-month median of a municipality is written only when at least 5 sales have come in and at least 5 dropped out since the last one written, which leaves small municipalities one value a year, in December. Medians of a single month are for the country only. Prices are rounded, flats to 10 EUR per m² and houses to 5,000 EUR, as the median of an odd number of sales is the price of one of them. What a newer table no longer gives is taken back from the database, so an old window never stands beside new ones. Still possible: who keeps old copies can compare them after a late deal came in; the rounding blurs that.
 - **One to four sales are never given as a number**, nor written into the database. A municipality has one number of sales a year, that of the calendar year: 0, or 5 and more; otherwise the API says `<5`. There are no monthly numbers per municipality, from which one could be worked out.
 - **The municipalities are those of today.** Two that older files name in short are joined to their names of today. Ankaran and Mirna, younger than the register, have nothing before their first whole year in the files (2015 and 2012), not a 0. The files write names in capitals, so a municipality keeps the name that another source gives it. A sale under a name that is no municipality of today counts for the country only.
-- **Which deals count:** free market and voluntary auctions, without those GURS marks as another kind of deal or with unsuitable data; the whole of one flat or one house. A deal with several flats, or with a shop beside the flat, is left out, as its price cannot be divided; parking spaces, garages, side rooms and land may come with it. Newly built ones are left out, as they are sold with VAT and at other prices.
+- **Which deals count:** free market and voluntary auctions, without those GURS marks as another kind of deal; the whole of one flat or one house. A deal with several flats, or with a shop beside the flat, is left out, as its price cannot be divided; parking spaces, garages, side rooms and land may come with it. Newly built ones are left out, as they are sold with VAT and at other prices.
 - **The price** is that of the contract, for flats per m² of **usable** area (without balconies, cellars and garages), as GURS does it. Left out as errors: usable area under 10 m²; under 200 or over 20,000 EUR per m²; houses under 5,000 or over 5 million EUR. For houses with land GURS gives no price per m², so we give the median price of a house.
+- **Market deals "with unsuitable data" count** (since 23 December 2026). GURS gave that mark to 68 % of all deals of 2021, but to about a tenth of the sales of flats of 2019. Without them 270 flats would have been sold in 2021 in place of 7,380. GURS marks deals only since 2015: before, deals that are none of the market cannot be told apart.
+- **A sale reported twice counts once.** From 2008 to 2013 about a quarter of the sales of single flats is in the register twice, under two numbers, as two parties reported them. The same home sold again within 60 days is one sale.
+- **From 2010.** In 2008 three flats in five have no usable area, in 2009 one in five, and the prices of the others lie above those GURS published.
+- **The job stops when a year falls out of line**: with less than half the sales of the years beside it no table is written, and somebody looks at the codes in the files.
 - **Few municipalities have 5 sales in a month**, so there is also the median of the last twelve months, for flats and for houses.
 - **The month is that of the contract. It is written 120 days after its end**, and only when the files of all that time are here. Of the contracts of 2025, 83 % were registered within 60 days of the end of the month and 94 % within 120. The newest months are therefore left out by rule, not shown as a fall in sales.
 - **Looked for once a week**: this year's and last year's file, fetched only when their date is new; older years once. The date of the database is kept and shown.
 
-**Checked** against published medians for used flats in 2025. Those of Ljubljana and Maribor were found in press reports on GURS's yearly report; those of Kranj and Celje only at Global Property Guide. The yearly report itself was not opened.
+**Checked** against GURS's own yearly reports for 2014 and 2017, for the whole country (23 December 2026). "Sample" is what GURS made its averages from; we compare the same average, though the page shows medians, which are lower.
+
+| | flats, sample | ours | EUR per m², GURS | ours | houses, sample | ours | EUR, GURS | ours |
+|---|---|---|---|---|---|---|---|---|
+| 2010 | 5,435 | 6,021 | 1,740 | 1,765 | 1,964 | 1,847 | 124,000 | 123,900 |
+| 2011 | 5,457 | 5,995 | 1,710 | 1,740 | 2,059 | 2,017 | 120,000 | 117,200 |
+| 2012 | 5,328 | 5,683 | 1,630 | 1,618 | 2,162 | 1,946 | 119,000 | 114,500 |
+| 2013 | 4,902 | 5,060 | 1,510 | 1,509 | 1,750 | 1,884 | 114,000 | 107,300 |
+| 2014 | 5,967 | 5,938 | 1,460 | 1,423 | 2,144 | 2,204 | 105,000 | 105,300 |
+| 2015 | 5,745 | 6,495 | 1,450 | 1,449 | 2,133 | 2,195 | 108,000 | 109,700 |
+| 2016 | 6,884 | 7,696 | 1,520 | 1,521 | 2,697 | 2,563 | 113,000 | 111,800 |
+| 2017 | 7,136 | 8,059 | 1,610 | 1,633 | 2,958 | 2,780 | 117,000 | 115,800 |
+
+The half-year reports give medians: flats 2,350 in the first half of 2022 (ours 2,308) and 3,070 in that of 2025 (ours 3,041); houses 136,000 (130,000) and 180,000 (175,000). GURS counts more sales than we do, 10,836 flats in 2021 to our 7,380, as it also counts new ones, shares and deals with several flats. Prices of 2018 to 2021, 2023 and 2024 were not compared: those reports were too large to open.
+
+**Checked before that** against published medians for used flats in 2025. Those of Ljubljana and Maribor were found in press reports on GURS's yearly report; those of Kranj and Celje only at Global Property Guide. The yearly report of 2025 itself was not opened.
 
 | EUR per m² | published | ours |
 |---|---|---|
