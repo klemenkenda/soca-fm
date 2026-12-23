@@ -149,6 +149,24 @@ def test_closed_values_are_shown_but_never_sent(conn):
     assert "36,8" not in model.text and "shown on the page" in model.text and "sunseed" in model.text
 
 
+@pytest.mark.parametrize(
+    "tool",
+    [
+        ("latest", {"series_ids": [1, 2]}),
+        *(("analyse", {"kind": k, "series_ids": [1], **DAYS}) for k in ("summary", "by", "trend", "extremes", "gaps")),
+        *(("analyse", {"kind": k, "series_ids": [1, 2], **DAYS}) for k in ("compare", "correlation")),
+    ],
+)
+def test_the_name_of_a_closed_place_stays_here_also_with_a_public_series(conn, tool):
+    conn.execute("UPDATE entity SET name = 'Skrita dolina', access_class = 'internal' WHERE entity_id = 1")
+    series = ("series_of", {"source": "arso_live"})
+    turn, model = one(conn, series, tool, answer("See the page."), user=21, page="/series/1")
+    assert "Skrita" in json.dumps(turn["blocks"], ensure_ascii=False) and turn["written_by"] == "model"
+    after, second = one(conn, answer("Yes."), user=21, after=turn["id"], page="/entities/1")
+    assert "Skrita" not in model.text + second.text
+    assert "Skrita" not in store.sent(conn, 21, turn["id"]) + store.sent(conn, 21, after["id"])
+
+
 def test_somebody_without_the_right_gets_nothing_of_it(conn):
     turn, model = one(conn, CLOSED, answer("Nothing was found.", outcome="nothing"))
     assert turn["outcome"] == "nothing" and turn["blocks"] == [] and "series 25 is not there" in model.text
