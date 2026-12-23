@@ -29,6 +29,8 @@ PRIVATE = (
     "user_group",
     "user_group_member",
     "dashboard_version",  # who saved what
+    "road_break_run",
+    "road_break",  # a list of weak points
     "news",  # some of it is about things that are not public
     "news_seen",
 )

@@ -3039,6 +3039,39 @@ One factor for all days (1.36) held 76 % on the first day; the two hold 75 to 82
 
 **Consequences.** Flags of providers (provisional, estimated) are not given, as the API does not give them. A token used from changing addresses, as by an assistant on the web, writes a `token.new_ip` row into the audit log at each change; to be judged when it is seen. OAuth, which some clients want, is not built: Anthropic's documentation lets a fixed request header be entered instead, not tried yet.
 
+## D-187: What a closed road does: ways to hospitals and fire stations, with both carriageways closed (2026-12-23)
+
+**Context.** Type 2 of the scenarios (plan 14 part C) was specified before the road graph existed (D-044). The graph has it all but for 0.08 % of the residents. The proposals below are used until the owner decides otherwise; each is one line or one file.
+
+**Decision.**
+
+- **Counted from the homes, not from one point per settlement.** We have the homes; a long valley is not one point. Told only per settlement: residents to the nearest ten, fewer than ten never as a number, the length of a way only for at least 10 residents in at least 5 homes.
+- **Twelve hospitals:** the general ones and the two university centres, in `scenarios/hospitals.csv`. Health centres are left out, since the register has one address per organisation, without its branches.
+- **Minutes rest on one assumed speed per class of road**, are "about", and stand beside the kilometres. The table is part of every result.
+- **No thresholds.** Only how much longer the way gets.
+- **Both carriageways or none.** The cadastre does not say which way a line is driven, so closing one would silently let the other carry both directions. The other is found by the name of its section; if it is not found, the closure is refused.
+- **Roads are named by section, line or entity**, not by our edge numbers, which change with every import. `GET /scenario-roads` finds them by name.
+- **Who had no way before is told** and not counted as cut off.
+- **A hospital or fire station that the closure itself takes off the network is named.** One section past a hospital gave a very large number of residents a longer way, which says nothing about that road.
+
+**Consequences.** Checked on the live registers, read only: 40 stored single accesses, picked at random and closed one by one with this code, cut off as many residents as `road_access` has for them. Each of the 3,180 lines of motorways and expressways, closed alone, closes its other side as well, or is refused (9 lines, all of which can be closed as whole sections), or is a slip road, rest area or the like. The first run after a start of the worker or an import reads the network and places the homes, which took about a minute and a half; the next ones take about two seconds. That is over the 30 seconds of D-122, once. The type has no page yet; the present pages show its totals, limits, closed roads by name and speeds.
+
+## D-196: The state roads on which one break does the most, in a summer and a winter reading (2026-12-23)
+
+**Context.** Once closures can be computed (D-187), the first question is which roads matter most. Ranking whole sections gave a wrong answer: at the top stood long sections whose side streets were cut off with them, and one that closes in a hospital.
+
+**Decision.**
+
+- **Single places are ranked**, from junction to junction, and each section is shown with its worst place. Two lists for hospitals and two for fire stations: residents without a way, and residents with a way at least 10 minutes longer (SCENARIOS.md §7.6).
+- **Two readings.** In winter the roads marked in the road events as closed for the winter are closed already, Vršič included although it can be open with snow chains. They are closed at one place, so that whoever lives along them still gets out.
+- **Each row says how firm it is**, by the residents at 9 and 11 minutes, what the same break does in the other reading, and which winter road makes the difference.
+- **Computed by a job once a day, only when a register or the winter closures changed**, and stored whole (`road_break_run`, `road_break`; migration 0030).
+- **Shown only to people with internal data who may also see the road events**, until the owner decides otherwise. The read-only role of the database does not see the tables.
+
+**Consequences.** Only the homes whose quickest way leads over a place can be affected by it, so only those are looked at again; a test holds this against the full search. On the registers of 2026-12-23: 24,113 places, 94 seconds to read, 57 to compute both readings (on a development PC), below 300 MB. The planned night window and resuming were therefore left out. 16 lines of roads with two carriageways, where the other one was not found, are left out and counted.
+
+The winter reading changes the picture: with the passes closed, a break that is a long detour in summer can leave no way at all. The places themselves are not named here, since this repository is public.
+
 ## D-186: Drinking water is kept by supply area, without the place of the tap (2026-12-23)
 
 **Context.** The user asked for water quality, also of drinking water. The national monitoring (mpv.si) publishes a table a year since 2013, a row per sample, about 45,000 samples in all. Most are taken in homes, and the tables give their address and position.

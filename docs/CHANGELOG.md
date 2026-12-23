@@ -4,6 +4,20 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: Which state roads matter most, D-196 (code)
+
+- A new job `road_breaks` (`python -m soca_fm.scenarios breaks`) closes every state road at one place at a time and lists the places that leave the most residents without a way to a hospital or a fire station, or make it at least 10 minutes longer; once for summer and once with the winter closures. It computes only when something changed.
+- `GET /scenario-breaks` gives the lists to people with internal data; nobody else learns that they exist.
+- The page `/scenarios/roads` shows them on a map and as a list, by summer or winter, hospital or fire station. The link to it appears only for whom the API answers. Each row names the winter closure that makes the difference, and says where the result is not firm.
+- To deploy, after D-187: pull; the migration 0030; `jobs restart api`; the scheduler takes up the new job when it is restarted. The first run takes about three minutes.
+
+## 2026-12-23: What a closed road does, D-187 (code)
+
+- A second type of what-if, `road_closure`: closed roads, bridges or tunnels go in; out come the residents of each settlement who lose the way to a hospital or a fire station, and how much longer it gets for others. *Experimental*, with a login only, and without a page of its own yet: scenarios are saved over the API, and the present page shows their totals and limits.
+- A motorway is always closed in both directions. A road that does not exist or is not connected is an error.
+- `GET /scenario-roads` finds roads, bridges and tunnels by name.
+- To deploy: pull; `jobs restart scenarios`, then `jobs restart api`; `python scripts/web_deploy.py`. No migration, no import.
+
 ## 2026-12-23: A battery at the grid: what it earns, and whether it pays itself back (code, D-200)
 
 - New dashboard `battery` (draft): the reader sets a battery with sliders and number fields, or types in a written quote. The result is always a range over 70 to 100 % of the income of the last 365 days, every estimate says so, and it is no financial advice. No seller is named.

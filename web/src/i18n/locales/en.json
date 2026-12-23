@@ -1814,6 +1814,98 @@
     "invalidHere": "The newest value is marked as not usable: the sensor has failed, or it cannot measure in these conditions. It is not shown here or in the chart; the files keep it as it came from the source.",
     "here": "The newest value is outside the range that is possible for this quantity. It is not shown here or in the chart; the files keep it as it came from the source."
   },
+  "roadBreaks": {
+    "title": "Which roads matter most",
+    "short": "Where a break of a road would affect the most residents",
+    "lead": "What happens when a state road breaks at one single place? For each road the page shows the place where a break would affect the most residents. This is a calculation, not a warning.",
+    "notThere": "This list does not exist, or you may not see it.",
+    "pick": {
+      "reading": "Season",
+      "facility": "Way to",
+      "list": "Effect of the break"
+    },
+    "reading": {
+      "summer": "Summer",
+      "winter": "Winter"
+    },
+    "in": {
+      "summer": "in summer",
+      "winter": "in winter"
+    },
+    "facility": {
+      "hospital": "Way to a hospital",
+      "fire_station": "Way to a fire station"
+    },
+    "list": {
+      "none": "No way",
+      "longer": "Longer way"
+    },
+    "head": {
+      "none": "Residents without a way on public roads in Slovenia",
+      "longer": "Residents with a way at least {{min}} minutes longer"
+    },
+    "to": {
+      "hospital": "To the nearest general hospital, rounded to 10",
+      "fire_station": "To the nearest fire station, rounded to 10"
+    },
+    "empty": "No break has such an effect.",
+    "all": "Show all {{n}}",
+    "shaky": "uncertain",
+    "other": {
+      "same": "{{when}} the same",
+      "none": "{{when}} {{n}} without a way",
+      "longer": "{{when}} {{n}} with a longer way",
+      "few": "{{when}} fewer than 10",
+      "nobody": "{{when}} nobody",
+      "closed": "{{when}} closed already"
+    },
+    "maybe": {
+      "abroad": "perhaps a way abroad",
+      "forest_road": "perhaps forest roads"
+    },
+    "perhaps": {
+      "abroad": "Perhaps through a neighbouring country.",
+      "forest_road": "Perhaps over forest roads."
+    },
+    "oneBreak": "One break, from junction to junction ({{km}} km)",
+    "without": "residents without a way on public roads in Slovenia",
+    "further": "residents with a way at least {{min}} minutes longer.",
+    "half": "For half of them it is {{minutes}} minutes longer or more.",
+    "few": "Fewer than 10 residents are affected.",
+    "nobody": "Nobody is affected by this break then.",
+    "underTen": "fewer than 10",
+    "closedAlready": "This road is closed already at that time.",
+    "why": "Difference in winter",
+    "because": "Because of the winter closure: {{roads}}",
+    "noneAlone": "No single winter closure explains it.",
+    "lessInWinter": "Fewer residents are affected in winter: because of the winter closures, some have a longer way even without this break.",
+    "firm": "How firm the number is",
+    "atLeast": "at least {{min}} min: {{n}}",
+    "shakyWhy": "Speeds only 10 % higher would reduce the number by more than half.",
+    "settlements": "Settlements",
+    "way": "Another way",
+    "apart": "Facilities without a connection",
+    "map": "Map of the most important roads",
+    "mark": "{{rank}}, {{name}}: {{n}} residents",
+    "nearer": "Zoom to place {{rank}}",
+    "whole": "All of Slovenia",
+    "limits": "What the list does not say",
+    "limit": {
+      "likely": "How likely a break is.",
+      "minutes": "The minutes are approximate and rest on assumed speeds.",
+      "register": "Roads that are not in the register are unknown to the calculation.",
+      "winter": "In winter all roads marked with a winter closure count as closed, also those that are open with snow chains at times.",
+      "noWinter": "There are no winter closures in the data now, so there is no reading for winter.",
+      "before": "Even without a break the calculation finds no way for this many residents: {{n}}.",
+      "leftOut": "Places left out on roads with separate carriageways, where the other one was not found: {{n}}."
+    },
+    "winterRoads": "Roads closed in winter",
+    "chains": "Of these, open with snow chains at times",
+    "unmatched": "Winter closures for which we found no road",
+    "computed": "Computed",
+    "computedAt": "{{time}}, for {{n}} places, one at a time",
+    "speeds": "Assumed speeds, km/h"
+  },
   "scenario": {
     "title": "What-if scenarios",
     "lead": "Choose a flood zone or draw an area and see who and what lies inside it: residents, buildings, facilities and roads. A computation on stated assumptions, not a forecast.",
@@ -1858,6 +1950,24 @@
     "notStarted": "The run could not be started.",
     "waitShort": "Usually a few seconds. The result appears here by itself.",
     "waitLong": "The whole country takes about two minutes. The result appears here by itself; you may leave the page.",
+    "waitRoads": "This takes a few seconds, or up to two minutes when the road network has to be read first. The result appears here by itself; you may leave the page.",
+    "closed": "Closed roads",
+    "speeds": "Assumed speeds in km/h: {{list}}.",
+    "road": {
+      "motorway": "motorway",
+      "expressway": "expressway",
+      "main road I": "main road I",
+      "main road II": "main road II",
+      "regional road I": "regional road I",
+      "regional road II": "regional road II",
+      "regional road III": "regional road III",
+      "tourist road": "tourist road",
+      "local road": "local road",
+      "public path": "public path",
+      "main urban road": "main urban road",
+      "urban collector road": "urban collector road",
+      "urban road": "urban road"
+    },
     "failed": "The last run failed. {{reason}}",
     "result": "Result",
     "computed": "Computed {{time}}, for the state of {{base}}.",
@@ -1865,6 +1975,8 @@
     "experimental": "Experimental: this type of scenario has not been checked against a past event yet.",
     "excluded": {
       "asset_without_position": "Left out, without a known position: {{n}} ({{type}}).",
+      "facility_without_road": "Left out, too far from any public road: {{n}} ({{type}}).",
+      "hospital_not_in_register": "General hospitals that are missing in the register: {{n}}.",
       "building_without_municipality": "Left out, buildings without a municipality: {{n}}."
     },
     "map": "Map of the result",

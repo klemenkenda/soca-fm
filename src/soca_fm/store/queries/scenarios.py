@@ -100,3 +100,25 @@ def source_ids(conn: Conn, access: Access, names: list[str]) -> list[int]:
         [names],
     ).fetchall()
     return [int(r[0]) for r in rows]
+
+
+def sees_all(conn: Conn, access: Access, names: list[str]) -> bool:
+    """Whether the caller may see every one of these sources."""
+    row = conn.execute("SELECT count(*) FROM source WHERE name = ANY(%s)", [names]).fetchone()
+    return row is not None and len(source_ids(conn, access, names)) == row[0]
+
+
+def road_breaks(conn: Conn, reading: str, facility: str) -> tuple[Row, list[Row]] | None:
+    """(the last computation, its rows); None while there is none. For ``ACCESS_CLASS`` only."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        run = cur.execute(
+            "SELECT run_id, computed_at, inputs FROM road_break_run ORDER BY run_id DESC LIMIT 1"
+        ).fetchone()
+        if run is None:
+            return None
+        rows = cur.execute(
+            "SELECT list, rank, name, km, people, attrs, ST_AsGeoJSON(geom, 5)::json AS geometry FROM road_break "
+            "WHERE run_id = %s AND reading = %s AND facility = %s ORDER BY list, rank",
+            [run["run_id"], reading, facility],
+        ).fetchall()
+    return run, rows
