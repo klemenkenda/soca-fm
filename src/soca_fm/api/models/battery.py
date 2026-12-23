@@ -9,7 +9,7 @@ from pydantic import Field
 
 from .common import Credit, Model
 
-Grid = Literal["lv", "mv", "mv_free"]
+Grid = Literal["lv_line", "lv", "mv", "mv_free"]
 
 
 class BatteryAssumed(Model):
@@ -30,7 +30,7 @@ class BatteryMonth(Model):
 class BatteryCase(Model):
     hours: int = Field(description="In how many hours the battery is empty at full power: 1, 2 or 4.")
     grid: Grid = Field(
-        description="`lv`: at the low-voltage busbar of a transformer station (group 1); `mv`: on a medium-voltage line "
+        description="`lv_line`: on a low-voltage line (group 0); `lv`: directly at the low-voltage busbar of a transformer station (group 1); `mv`: on a medium-voltage line "
         "(group 2); `mv_free`: the same in the first three years without network charge."
     )
     strategy: Literal["published", "max"] = Field(

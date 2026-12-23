@@ -6,7 +6,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-23: What a battery at the grid earns: calculation, job and API, D-200 (code)
 
-- New daily job `battery` (20:45): the plans of a battery for the last 365 days of day-ahead prices, for 1, 2 and 4 hours and three kinds of connection, by the rules of the network charge that hold today. `python -m soca_fm.battery`; `--force` also when nothing is new.
+- New daily job `battery` (20:45): the plans of a battery for the last 365 days of day-ahead prices, for 1, 2 and 4 hours and four kinds of connection, by the rules of the network charge that hold today. `python -m soca_fm.battery`; `--force` also when nothing is new.
 - API: `GET /battery` (sums for each kWh, defaults with their basis) and `GET /battery/days` (the plan of each day). 404 until the job has run. The page follows.
 - The prices of the network charge for user groups 1 and 2 stand beside those of households.
 - New package `highspy` 1.16.1 (HiGHS, MIT, needs only numpy), in the extra `battery`. Only the job needs it. No advisories were found on 23 December 2026 (PyPI, OSV, GitHub).

@@ -115,8 +115,8 @@ def rules_on(day: dt.date) -> str:
 
 
 def direct(group: int, year: int, month: int) -> Prices:
-    """What a user of group 1 or 2 is billed in a month, block by block, from 2026 on. After the last list: as in its year."""
-    lists = DIRECT[group]
+    """What a user of group 0, 1 or 2 is billed in a month, block by block, from 2026 on. After the last list: as in its year."""
+    lists = LISTS if group == 0 else DIRECT[group]
     on = dt.date(min(year, lists[-1][0].year), month, 1)
     return [p for first, p in lists if first <= on][-1]
 
