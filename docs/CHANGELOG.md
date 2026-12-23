@@ -11,6 +11,13 @@ Times are local (CET) unless marked UTC.
 - The API: `GET /demo` and `GET /demo/{code}`. They only read; no alert is written and nobody is told.
 - To deploy: pull, `jobs restart api`, web build. No migration.
 
+## 2026-12-23: Rain, snow and natural radiation: a dashboard to learn from and to try out, D-155 (code)
+
+- New: `/dashboards/radioactivity`, six parts: rain (first a guess, then the measured course), a what-if with rain, snow and still or windy nights, a winter under snow, still nights, the rain front of 17 September over all stations, and height.
+- Closed: the dashboard is `restricted`, so it is neither listed nor opened without that data class, and its values, the what-if included, need a grant for `radioaktivnost`. New answers under `/api/v1/radiation`.
+- The scene is an illustration of the fields at Rateče, painted by a script from a photograph by Tiia Monto (CC BY-SA 3.0, named below the picture), in summer and under snow.
+- To deploy: pull, `jobs restart api`, web build, `python -m soca_fm.api.dashboards sync`. No migration.
+
 ## 2026-12-23: Events say where, when, how long and who; what goes on now stands first, D-164 (code)
 
 - One place in the web app (`web/src/eventLine.ts`) makes the line of an event, for all types: the events dashboard, Slovenia now, the map, the page of a place, the situation page and the incidents on the alerts page. What a source does not say is left out; an end that is not known is said.

@@ -36,11 +36,14 @@ export const NEW: { [K in Kind]: { widget: Of<K>; w: number; h: number } } = {
   buoy: { widget: { type: 'buoy', view: 'scene' }, w: 12, h: 9 },
   lake: { widget: { type: 'lake', view: 'scene' }, w: 12, h: 12 },
   snow: { widget: { type: 'snow', view: 'scene' }, w: 12, h: 11 },
+  radiation: { widget: { type: 'radiation', view: 'rain' }, w: 12, h: 12 },
 };
 /** What the buoy's widget can show. */
 export const BUOY_VIEWS = ['scene', 'currents', 'year', 'layers', 'rose', 'storms'] as const;
 /** What the widget of Lake Cerknica can show. */
 export const LAKE_VIEWS = ['scene', 'weeks', 'sameday', 'year', 'years'] as const;
+/** What the widget of the natural radiation can show. */
+export const RADIATION_VIEWS = ['rain', 'whatif', 'snow', 'night', 'front', 'height'] as const;
 /** What the widget of the snow at Kredarica can show. */
 export const SNOW_VIEWS = ['scene', 'winter', 'winters', 'sameday', 'years'] as const;
 export const KINDS = Object.keys(NEW) as Kind[];

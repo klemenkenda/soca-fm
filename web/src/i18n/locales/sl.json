@@ -87,6 +87,16 @@
     "asOf": "{{time}} ({{age}})",
     "of": "od {{total}}"
   },
+  "radiation": {
+    "view": {
+      "rain": "Dež: kako visoko gre?",
+      "whatif": "Preizkusite: dež, sneg in mirna noč",
+      "snow": "Zima pod snegom",
+      "night": "Mirne noči",
+      "front": "Deževna fronta gre čez državo",
+      "height": "Ali je višina pomembna?"
+    }
+  },
   "snow": {
     "about": "Kako je izmerjeno in kaj je narisano",
     "view": {
@@ -1997,7 +2007,8 @@
       "exposure_buildings": "Posamezne stavbe",
       "lake": "Cerkniško jezero",
       "snow": "Sneg na Kredarici",
-      "buoy": "Boja Vida"
+      "buoy": "Boja Vida",
+      "radiation": "Naravno sevanje"
     },
     "counts": {
       "open_alarms": "Odprti alarmi",
