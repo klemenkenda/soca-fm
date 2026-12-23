@@ -101,6 +101,7 @@ from .forecasts import (
 )
 from .indicators import Indicator, IndicatorAbout, IndicatorItem, IndicatorList
 from .market import Property
+from .news import News, NewsItem, NewsSeen
 from .ops import OpsFlow, OpsHistory, OpsIngest, OpsJobs, OpsLog, OpsMachines
 from .power_grid import PowerDay, PowerLines
 from .radiation import RadiationNights, RadiationRain, RadiationRules, RadiationSnow, RadiationStations
@@ -271,6 +272,9 @@ __all__ = [
     "Neighbourhood",
     "NewToken",
     "NewUser",
+    "News",
+    "NewsItem",
+    "NewsSeen",
     "OpenInvitation",
     "OpsFlow",
     "OpsHistory",

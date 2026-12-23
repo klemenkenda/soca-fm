@@ -307,6 +307,8 @@ Once per installation:
 | Let a person or an institution see a source that is not public | `python -m soca_fm.auth grant <source> (--user <login> \| --org "...") [--internal]` |
 | Take that back | `python -m soca_fm.auth revoke <source> (--user <login> \| --org "...")` |
 | A lost phone: let the person set the second factor up again | `python -m soca_fm.auth user set <login> --reset-second-factor` |
+| Tell people who are logged in what is new (D-190) | `python -m soca_fm.news add --sl-title "..." --sl "..." --en-title "..." --en "..." --link /dashboards/<name>`: shows the message and how many accounts see it; with `--yes` it is sent. Several at once: `add --file news.json`, all or none |
+| See or take back what was sent | `python -m soca_fm.news list`, `python -m soca_fm.news withdraw <number>` |
 | Every six months: accounts nobody used for 90 days | `python -m soca_fm.auth review [--days 90]` |
 | Once a week: what was unusual (refusals, tokens from new addresses, changes) | `python -m soca_fm.auth digest [--days 7]` |
 | Read the audit log | `python -m soca_fm.auth audit [--action login.] [-n 50]`; as an admin also `GET /api/v1/auth/audit`, with `format=csv` for a spreadsheet |

@@ -168,15 +168,22 @@ def _forecasts(conn: Conn, access: Access, ids: dict[str, int]) -> dict[int, lis
     return found
 
 
+def _behind(reader: _Reader, spec: dict[str, Any]) -> set[int]:
+    return {n for w in spec.get("widgets", {}).values() for n in reader.shown(w, spec.get("filters") or {})}
+
+
+def sources_of(conn: Conn, access: Access, spec: dict[str, Any]) -> set[int]:
+    """The sources behind the document of one dashboard."""
+    ids = {r["name"]: r["source_id"] for r in registry.sources(conn, access)}
+    return _behind(_Reader(conn, access, ids), spec)
+
+
 def _dashboards(conn: Conn, access: Access, ids: dict[str, int], lang: str) -> dict[int, list[dict[str, str]]]:
     reader = _Reader(conn, access, ids)
     found: dict[int, list[dict[str, str]]] = {}
     for d in queries.specs(conn, access):
         first, second = ("title_sl", "title_en") if lang == "sl" else ("title_en", "title_sl")
-        shown: set[int] = set()
-        for widget in d["spec"].get("widgets", {}).values():
-            shown |= reader.shown(widget, d["spec"].get("filters") or {})
-        for n in sorted(shown):
+        for n in sorted(_behind(reader, d["spec"])):
             found.setdefault(n, []).append({"slug": d["slug"], "title": d[first] or d[second] or d["slug"]})
     return found
 

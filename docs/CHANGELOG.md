@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-23: News for people who are logged in: the table and the command (code, D-190)
+
+- Migration 0026: `news` and `news_seen`. The application may read `news`, not write it.
+- `python -m soca_fm.news add | list | withdraw`, on the machine itself; `add` sends only with `--yes`.
+- API: `GET /news`, `POST /news/seen`, for a person who is logged in. The page shows them with the next change.
+- To deploy: pull, `alembic upgrade head`, `jobs restart api`. No web build.
+
 ## 2026-12-23: Ljubljana under a temperature inversion, a dashboard (code)
 
 - `/dashboards/basin`: the Ljubljana basin from above, painted from terrain heights. The haze in it follows the dust and three thermometers, hour by hour through a winter, and the dust three days ahead.
