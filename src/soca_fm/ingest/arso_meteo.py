@@ -18,7 +18,8 @@ Politeness: one worker by default and a pause of --pause seconds (default 15, so
 most 4 requests a minute) after every response; a failed chunk is retried once, at the
 same pace. After OUTAGE_AFTER consecutive failures the run pauses OUTAGE_PAUSE_MIN
 minutes and sends one request; each further failure doubles the pause, up to
-OUTAGE_PAUSE_MAX_MIN. All requests also pass the gate shared by every ARSO job
+OUTAGE_PAUSE_MAX_MIN. How much is asked for at once follows the time ARSO needs, after errors it is left in
+peace for a day, and after a refusal until a person lets it go on (_arso_calm). All requests also pass the gate shared by every ARSO job
 (_arso_net: 20 s apart, daily limit, fallback through atena) (the backend was down most of 2026-12-18, and ARSO then stopped
 answering sentinel altogether), rather than walking through every station.
 Order: newest years first, for all stations, then back in time; daily and monthly are
@@ -39,11 +40,14 @@ import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import pandas as pd
+import requests
 
 from . import chunks
+from ._arso_calm import Calm
 from ._arso_net import arso_session, backfill, long_sleep, turn
 from .chunks import Chunk
 from .common import (
@@ -100,6 +104,8 @@ OUTAGE_AFTER = 5  # consecutive failed requests that count as a backend outage
 OUTAGE_PAUSE_MIN = 15  # minutes to wait before trying again; doubles while the outage lasts
 OUTAGE_PAUSE_MAX_MIN = 240
 RECHECK_DAYS = 30  # a still-open year without data (closed station) is asked again after this
+TIMEOUT_S = 60.0
+PAIR_YEARS = 2  # daily: two stations in a request only for so many years (2 s; five years: 7 to 15 s)
 ATTEMPTS = 2  # per chunk, each paced like any other request
 STATION_TYPES = {"1": "precipitation", "2": "climatological", "3": "main", "4": "automatic"}
 log = logging.getLogger(__name__)
@@ -147,7 +153,9 @@ def stations(sess, d1: dt.date, d2: dt.date, types: str, timeout: float = 120) -
         f"{BASE}/locations.xml",
         params={"d1": d1.isoformat(), "d2": d2.isoformat(), "type": types, "lang": "si"},
         timeout=timeout,
+        allow_redirects=False,
     )
+    _sent_elsewhere(r)
     r.raise_for_status()
     r.encoding = "utf-8"
     pts = js_literal_to_obj(r.text).get("points", {})
@@ -241,6 +249,7 @@ class Pacer:
     def __init__(self, pause: float):
         self.pause = pause
         self.fails = 0
+        self.took = 0.0  # seconds of the last answer, without the pauses
         self.outage_min = OUTAGE_PAUSE_MIN
         self.lock = threading.Lock()
 
@@ -266,6 +275,7 @@ class Pacer:
 def fetch(sess, lim, dataset: str, vars_: str, station: str, a: dt.date, b: dt.date):
     group = DATASETS[dataset][0]
     with lim:
+        lim.took = TIMEOUT_S  # until there is an answer
         r = sess.get(
             f"{BASE}/data.xml",
             params={
@@ -277,14 +287,23 @@ def fetch(sess, lim, dataset: str, vars_: str, station: str, a: dt.date, b: dt.d
                 "d1": a.isoformat(),
                 "d2": b.isoformat(),
             },
-            timeout=60,
+            timeout=TIMEOUT_S,
+            allow_redirects=False,
         )
+        lim.took = r.elapsed.total_seconds()
         if r.status_code == 502:
             raise TimeoutError(f"502 for {station} {a}..{b} (backend timeout or outage)")
+        _sent_elsewhere(r)
         r.raise_for_status()
     r.encoding = "utf-8"
     obj = js_literal_to_obj(r.text)
     return obj, parse_data(obj, dataset)
+
+
+def _sent_elsewhere(r: requests.Response) -> None:
+    """A redirect is not followed: the archive answers by itself, a page that turns us away does not."""
+    if 300 <= r.status_code < 400:
+        raise requests.HTTPError(f"HTTP {r.status_code}: sent elsewhere", response=r)
 
 
 # --------------------------------------------------------------------------- #
@@ -327,14 +346,14 @@ SPEC = Connector(
         Opt("--between", help="main: ask only between these times of the day (UTC), 10:00-20:00"),
     ],
     aliases=[Alias("--dataset", to="product")],
-    # the commands of the scheduler's download queue
+    # the commands of the scheduler's download queue, in this order: half-hourly needs by far the most requests
     downloads=[
         Download("--dataset daily --station-types 3", queue="noauth:arso_meteo"),
-        Download("--dataset halfhourly --start 2015-01-01", queue="noauth:arso_meteo"),
         Download("--dataset daily --station-types 1,2 --start 2015-01-01", queue="noauth:arso_meteo"),
-        Download("--dataset halfhourly --start 1991-01-01 --end 2014-12-31", queue="noauth:arso_meteo"),
-        Download("--dataset daily --station-types 1,2 --end 2014-12-31", queue="noauth:arso_meteo"),
         Download("--dataset monthly", queue="noauth:arso_meteo"),
+        Download("--dataset daily --station-types 1,2 --end 2014-12-31", queue="noauth:arso_meteo"),
+        Download("--dataset halfhourly --start 2015-01-01", queue="noauth:arso_meteo"),
+        Download("--dataset halfhourly --start 1991-01-01 --end 2014-12-31", queue="noauth:arso_meteo"),
     ],
 )
 RECHECK = dt.timedelta(days=RECHECK_DAYS)
@@ -415,20 +434,21 @@ def _wanted(listed: dict[str, set[int]], opts: Options) -> dict[str, set[int]]:
 
 def _pairs(product: str, blocks: list[list[Chunk]], light: set[str]) -> list[list[list[Chunk]]]:
     """Blocks that go into one request: two stations with the same years. Monthly: any two that began and ended at
-    about the same time. Daily: only stations that measure little (``light``), so that no answer takes long."""
+    about the same time. Daily: only stations that measure little (``light``) and PAIR_YEARS at most, so that no answer takes long."""
     out: list[list[list[Chunk]]] = []
     open_: dict[object, list[list[Chunk]]] = {}
     if product == "monthly":
         blocks = sorted(blocks, key=lambda b: (-b[-1].item[1], -b[0].item[1]))
     for b in blocks:
-        years = "any" if product == "monthly" else (b[0].item[1], b[-1].item[1])
-        if product == "halfhourly" or (product == "daily" and b[0].item[0] not in light):
+        years = (b[0].item[1], b[-1].item[1])
+        alone = b[0].item[0] not in light or years[1] - years[0] >= PAIR_YEARS
+        if product == "halfhourly" or (product == "daily" and alone):
             out.append([b])
-        elif years in open_:
-            open_.pop(years).append(b)
+        elif (same := "any" if product == "monthly" else years) in open_:
+            open_.pop(same).append(b)
         else:
-            open_[years] = [b]
-            out.append(open_[years])
+            open_[same] = [b]
+            out.append(open_[same])
     return out
 
 
@@ -510,6 +530,10 @@ def _run_main(opts: Options) -> list[str]:
         if "new" in asked and opts.today - dt.date.fromisoformat(asked["new"]) > MAIN_QUIET:
             raise RuntimeError(f"[{NAME}] main: no station has had a new value since {asked['new']}")
         return []
+    calm = Calm("main")
+    if calm.hold()[0]:  # after a refusal /ops says so (jobs/supervisor.py)
+        log.warning("main: nothing is asked: %s", calm.hold()[1])
+        return []
     if "new" not in asked:  # the first round: counted from today, or a job that never brings anything stays unnoticed
         note(new=today)
     pause = opts.get("pause", 15.0)
@@ -519,6 +543,8 @@ def _run_main(opts: Options) -> list[str]:
     for sid in todo:
         if not _within(span):
             log.info("main: the time of the day is over, %s and later stations wait for tomorrow", sid)
+            break
+        if calm.hold()[0]:
             break
         with turn(NAME, yield_after=True):  # waits for one unit of work of the archive, not for its end
             note(**{sid: today})
@@ -532,7 +558,7 @@ def _run_main(opts: Options) -> list[str]:
             if first > end:
                 continue
             try:
-                obj, df = fetch(sess, lim, "daily", DATASETS["daily"][1], sid, first, end)
+                obj, df = calm.ask(partial(fetch, sess, lim, "daily", DATASETS["daily"][1], sid, first, end))
             except Exception as e:
                 failed, in_a_row = failed + 1, in_a_row + 1
                 log.error("main: station %s %s..%s: %s", sid, first, end, e)
@@ -609,13 +635,14 @@ def _run(product: str, opts: Options) -> list[str] | None:
         with turn(NAME):
             print(stations(sess, start, end, types).to_string())
         return None
+    calm = Calm(product)
     lists: dict[int, list[dict] | None] = {}
     for y0 in _periods(start, end):
         wait = OUTAGE_PAUSE_MIN
         while (kept := _listed_cached(types, y0, opts.today)) is None:  # from WebMet too: wait out an outage
             try:
                 with turn(NAME):
-                    kept = _ask_listed(sess, types, y0, opts.today)
+                    kept = calm.ask(partial(_ask_listed, sess, types, y0, opts.today))
                 break
             except Exception as e:
                 log.warning("WebMet station list unavailable (%s); retrying in %d min", str(e)[:120], wait)
@@ -630,19 +657,21 @@ def _run(product: str, opts: Options) -> list[str] | None:
     light = {i for i, r in rows.items() if str(r.get("type")) == "1"}
     groups = _pairs(product, blocks, light)
     log.info("%d stations, %s → %s: %d files in %d requests or more", len(rows), start, end, len(left), len(groups))
+    kinds = {i: calm.kind(str(r.get("type"))) for i, r in rows.items()}
     written: list[str] = []
     failed_blocks = [0]
     meta_lock = threading.Lock()
 
     def do_group(group: list[list[Chunk]]):
         """The years that are missing of one station or two."""
-        if len(group) == 2 and all(_begun(todo, opts).empty for todo in group):
+        if len(group) == 2 and calm.pairs(kinds[group[0][0].item[0]]) and all(_begun(todo, opts).empty for todo in group):
             a = max(start, dt.date(min(todo[0].item[1] for todo in group), 1, 1))
             b = min(end, dt.date(max(todo[-1].item[1] for todo in group), 12, 31))
             sids = [todo[0].item[0] for todo in group]
             with turn(NAME, yield_after=True):
                 try:
-                    obj, df = fetch(sess, lim, product, vars_, ",".join(sids), a, b)
+                    ask = partial(fetch, sess, lim, product, vars_, ",".join(sids), a, b)
+                    obj, df = calm.ask(ask, lambda: lim.took, kinds[sids[0]], pair=True)
                 except Exception as e:  # each by itself then, with the second try there
                     log.error("stations %s %s..%s: %s", " and ".join(sids), a, b, e)
                     obj, df = {}, pd.DataFrame()
@@ -679,10 +708,11 @@ def _run(product: str, opts: Options) -> list[str] | None:
             if got is not None:
                 note(*got)
             while got is None and cur <= last:
-                nxt = min(cur + dt.timedelta(days=chunk - 1), last)
+                nxt = min(cur + dt.timedelta(days=chunk - 1), calm.until(kinds[sid], cur), last)
                 for attempt in range(1, ATTEMPTS + 1):
                     try:
-                        obj, df = fetch(sess, lim, product, vars_, sid, cur, nxt)
+                        ask = partial(fetch, sess, lim, product, vars_, sid, cur, nxt)
+                        obj, df = calm.ask(ask, lambda: lim.took, kinds[sid])
                         break
                     except Exception as e:
                         log.error("station %s %s..%s (attempt %d/%d): %s", sid, cur, nxt, attempt, ATTEMPTS, e)

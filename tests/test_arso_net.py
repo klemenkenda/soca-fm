@@ -218,15 +218,15 @@ def test_meteo_blocks_newest_first_one_file_per_year(tmp_path, monkeypatch):
                                               "--pause", "0"])
     assert product == "daily"
     am.run(product, opts)
-    assert asked == [("1", 2015, 2019), ("2", 2015, 2019), ("1", 2010, 2014), ("2", 2010, 2014),
-                     ("1", 2008, 2009), ("2", 2008, 2009)]   # one request per block
+    parts = [(2015, 2016), (2017, 2018), (2019, 2019), (2010, 2011), (2012, 2013), (2014, 2014), (2008, 2009)]
+    assert asked == [(i, *p) for block in (parts[:3], parts[3:6], parts[6:]) for i in "12" for p in block]
     files = sorted(f.name.split(".")[0] for f in (tmp_path / "raw/arso_meteo").glob("daily_1_*"))
     assert files == [f"daily_1_{y}" for y in range(2008, 2020) if y != 2012]
     assert (tmp_path / "raw/arso_meteo/_empty/daily_1_2012").exists()
     recs = [json.loads(x) for f in (tmp_path / "provenance").rglob("*.jsonl") for x in f.read_text().splitlines()]
-    assert len(recs) == 24 and all(len(r["requests"]) == 1 for r in recs)
+    assert len(recs) == 24 and all(len(r["requests"]) in (1, 3) for r in recs)   # those of its block
     assert am.run(product, opts) == []
-    assert len(asked) == 6                                   # nothing is asked twice
+    assert len(asked) == 14                                  # nothing is asked twice
 
 
 def test_meteo_closed_station_is_not_asked_again_for_the_open_year(tmp_path, monkeypatch):
@@ -443,7 +443,7 @@ def webmet(tmp_path, monkeypatch):
     """ARSO's archive as it answers: stations by period, and data of the first two stations asked for, no more."""
     import datetime as dt
     import pandas as pd
-    from soca_fm.ingest import arso_meteo as am
+    from soca_fm.ingest import _arso_calm as calm, arso_meteo as am
     for name, folder in (("RAW_DIR", "raw"), ("DATA_DIR", ""), ("CACHE_DIR", "_cache"), ("PROVENANCE_DIR", "provenance")):
         monkeypatch.setattr(common, name, tmp_path / folder)
     monkeypatch.setattr(net, "YIELD_S", 0)
@@ -453,7 +453,7 @@ def webmet(tmp_path, monkeypatch):
         there = {"11": (1, 1990, 2004, range(1992, 2003)), "12": (1, 1990, 2004, range(1990, 2005)),
                  "13": (1, 2000, 2004, range(2000, 2005)), "21": (2, 1995, 2004, range(1995, 2005)),
                  "14": (1, 1990, 1994, ())}
-        lists, asked, down = [], [], set()
+        lists, asked, down, rests, slow = [], [], set(), [], {}
 
         def stations(self, sess, a, b, types, timeout=120):
             self.lists.append(a.year)
@@ -463,6 +463,7 @@ def webmet(tmp_path, monkeypatch):
         def fetch(self, sess, lim, dataset, vars_, ids, a, b):
             self.asked.append((ids, a.year, b.year))
             common.note_request({"url": f"u/{ids}/{a}"})
+            lim.took = self.slow.get((ids, b.year - a.year + 1), 1.0)
             if ids in self.down:
                 raise TimeoutError("502")
             days = pd.date_range(a, b, freq="MS" if dataset == "monthly" else "D", tz="UTC")
@@ -480,9 +481,16 @@ def webmet(tmp_path, monkeypatch):
         def years(self, name, where=""):
             return sorted(int(f.name.split(".")[0][-4:]) for f in (tmp_path / "raw/arso_meteo" / where).glob(name + "_*"))
     w = W()
-    w.lists, w.asked, w.down, w.root = [], [], set(), tmp_path
+    w.lists, w.asked, w.down, w.root, w.rests, w.slow = [], [], set(), tmp_path, [], {}
     monkeypatch.setattr(am, "stations", w.stations)
     monkeypatch.setattr(am, "fetch", w.fetch)
+    monkeypatch.setattr(am, "PAIR_YEARS", 5)          # two stations with a whole block, for the tests of joint answers
+
+    def rested(seconds, why=""):
+        w.rests.append(why)
+        c = calm.Calm("")
+        c._save({**c.load(), "rest": {}, "stopped": None})
+    monkeypatch.setattr(calm, "long_sleep", rested)
     return w
 
 
@@ -491,8 +499,9 @@ def test_meteo_asks_a_station_only_when_it_was_listed_and_small_ones_in_pairs(we
     import pandas as pd
     webmet.run("daily")
     assert webmet.lists == [2000, 1995, 1990]
-    assert webmet.asked == [("11,12", 2000, 2004), ("13", 2000, 2004), ("21", 2000, 2004), ("11,12", 1995, 1999),
-                            ("21", 1995, 1999), ("11,12", 1990, 1994), ("14", 1990, 1994)]
+    assert webmet.asked == [("11,12", 2000, 2004), ("13", 2000, 2004), ("21", 2000, 2001), ("21", 2002, 2003),
+                            ("21", 2004, 2004), ("11,12", 1995, 1999), ("21", 1995, 1996), ("21", 1997, 1998),
+                            ("21", 1999, 1999), ("11,12", 1990, 1994), ("14", 1990, 1994)]
     assert webmet.years("daily_11") == list(range(1992, 2003)) and webmet.years("daily_12") == list(range(1990, 2005))
     assert webmet.years("daily_11", "_empty") == [1990, 1991, 2003, 2004]
     assert webmet.years("daily_13", "_empty") == []                       # not listed: neither asked nor marked
@@ -515,6 +524,7 @@ def test_meteo_a_joint_request_that_fails_is_tried_one_by_one(webmet):
     webmet.down = {"11,12", "11"}
     webmet.run("daily")
     assert webmet.asked == [("11,12", 2000, 2004), ("11", 2000, 2004), ("11", 2000, 2004), ("12", 2000, 2004)]
+    assert webmet.rests == ["3 server errors or timeouts within 20 requests"]    # before the last one
     assert webmet.years("daily_11") == [] == webmet.years("daily_11", "_empty") and len(webmet.years("daily_12")) == 5
 
 
@@ -537,3 +547,159 @@ def test_meteo_years_of_a_station_that_is_listed_later_are_asked_then(webmet, mo
     monkeypatch.setattr(am, "LIST_AGE", {True: dt.timedelta(-1), False: dt.timedelta(-1)})
     webmet.run("daily")
     assert webmet.asked == [("11", 1995, 1999)] and webmet.years("daily_11") == list(range(1995, 2005))
+
+
+def test_meteo_two_stations_in_a_daily_request_only_for_two_years(webmet, monkeypatch):
+    from soca_fm.ingest import arso_meteo as am
+    monkeypatch.setattr(am, "PAIR_YEARS", 2)
+    webmet.there = {"11": (1, 2000, 2004, range(2000, 2005)), "12": (1, 2000, 2004, range(2000, 2005))}
+    webmet.run("daily")
+    assert webmet.asked == [("11", 2000, 2004), ("12", 2000, 2004)]
+    a, b = ([[am.Chunk(f"{i}_{y}", None, None, False, (i, y)) for y in (2025, 2026)]] for i in ("11", "12"))
+    assert am._pairs("daily", a + b, {"11", "12"}) == [a + b]
+
+
+def test_meteo_slow_answers_make_the_next_requests_smaller_also_after_a_restart(webmet):
+    ids = [str(i) for i in range(11, 16)]
+    webmet.there = {i: (1, 2000, 2004, range(2000, 2005)) for i in ids[:4]}
+    webmet.slow = {(i, 5): 9.0 for i in ids} | {("11,12", 5): 9.0, ("13,14", 5): 9.0}
+    webmet.run("daily")
+    assert webmet.asked == [("11,12", 2000, 2004), ("13,14", 2000, 2004)] and not webmet.rests
+    webmet.there = {"15": (1, 2000, 2004, range(2000, 2005))}
+    (webmet.root / "_cache").joinpath("arso_meteo_listed_1+2+3_2000.json").unlink()
+    webmet.run("daily")
+    assert webmet.asked == [("15", 2000, 2001), ("15", 2002, 2003), ("15", 2004, 2004)]
+    assert webmet.years("daily_15") == list(range(2000, 2005))
+
+
+def test_meteo_one_slow_pair_ends_the_pairs_of_monthly(webmet):
+    webmet.there = {i: (1, 1990, 2004, range(1990, 2005)) for i in ("11", "12", "13", "14")}
+    webmet.slow = {("11,12", 15): 9.0}
+    webmet.run("monthly")
+    assert [i for i, _, _ in webmet.asked] == ["11,12", "13", "14"] and len(webmet.years("monthly_14")) == 15
+
+
+@pytest.fixture
+def archive(tmp_path, monkeypatch):
+    """The archive's own brake with a clock; ``answer`` is what ARSO says next."""
+    from soca_fm.ingest import _arso_calm as calm
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path)
+
+    class A:
+        now, slept, sent, Calm = 1_800_000_000.0, 0.0, 0, calm.Calm
+
+        def ask(self, answer=None, product="daily", took=1.0, kind=""):
+            def call():
+                self.sent += 1
+                if isinstance(answer, Exception):
+                    raise answer
+            try:
+                calm.Calm(product).ask(call, lambda: took, kind)        # each time a new one, as after a restart
+            except Exception as e:
+                assert e is answer
+
+        def held(self, product="daily"):
+            return calm.Calm(product).hold()[0] > 0
+    a = A()
+
+    def sleep(seconds, why=""):
+        a.now, a.slept = a.now + seconds, a.slept + seconds
+        if a.slept > 100 * 3600:
+            raise TimeoutError("still waiting")
+    monkeypatch.setattr(calm.time, "time", lambda: a.now)
+    monkeypatch.setattr(calm, "long_sleep", sleep)
+    return a
+
+
+def _http(code):
+    r = requests.Response()
+    r.status_code = code
+    return requests.HTTPError(str(code), response=r)
+
+
+def test_meteo_scattered_errors_rest_only_the_product_they_concern(archive):
+    from soca_fm.ingest import _arso_calm as calm
+    for i in range(19):
+        archive.ask(_http(500) if i in (0, 9) else None, "halfhourly")
+    assert not archive.held("halfhourly")
+    archive.ask(TimeoutError("502"), "halfhourly")                       # the third within 20
+    assert archive.held("halfhourly") and not archive.held("daily") and not archive.held("monthly") and not archive.held("main")
+    archive.ask(None, "daily")
+    assert archive.slept == 0
+    archive.ask(_http(500), "halfhourly")                                # waits a day; still so: the next rest at once
+    assert archive.slept == calm.REST_H * 3600 and archive.held("halfhourly")
+
+
+@pytest.mark.parametrize("answer", [_http(401), _http(403), _http(429), _http(302), ValueError("unexpected WebMet payload")])
+def test_meteo_a_refusal_stops_the_whole_archive_until_a_person_lets_it_go_on(archive, answer, capsys):
+    from soca_fm.ingest import _arso_calm as calm
+    from soca_fm.jobs import supervisor
+    assert "arso_archive" not in supervisor.arso_route(archive.now)
+    archive.ask(answer)
+    archive.now += 30 * 86400                                            # it does not pass by itself
+    assert all(archive.held(p) for p in ("daily", "monthly", "halfhourly", "main"))
+    with pytest.raises(TimeoutError):
+        calm.Calm("monthly").ask(lambda: pytest.fail("a request was sent"))
+    got = supervisor.arso_route(archive.now)["arso_archive"]
+    why = "a page in place of data" if isinstance(answer, ValueError) else str(answer)
+    assert why in got["text"] and "resume" in got["text"]
+    assert calm.main([]) == 0 and why in capsys.readouterr().out
+    assert calm.main(["resume"]) == 0 and not archive.held() and "arso_archive" not in supervisor.arso_route(archive.now)
+
+
+def test_meteo_two_dropped_connections_in_a_row_are_a_refusal_one_is_an_error(archive):
+    drop = requests.ConnectionError("dropped")
+    for answer in (drop, None, requests.ConnectTimeout("no way"), requests.ReadTimeout("slow")):
+        archive.ask(answer)
+    assert archive.held("daily") and not archive.held("monthly")          # three errors: a rest, by product
+    archive.ask(drop, "monthly")
+    archive.ask(net.TunnelError("atena"), "monthly")                      # not ARSO's: neither counted nor an answer
+    assert not archive.held("main")
+    archive.ask(drop, "halfhourly")                                       # another product, the same firewall
+    assert archive.held("main") and archive.held("monthly")
+
+
+def test_meteo_a_redirect_is_not_followed_and_a_page_is_no_data(archive):
+    import datetime as dt
+    from soca_fm.ingest import arso_meteo as am
+    for code, text in ((302, b""), (200, b"<html>are you a robot?")):
+        r = requests.Response()
+        r.status_code, r._content = code, text
+
+        class S:
+            def get(self, url, allow_redirects=True, **kw):
+                assert allow_redirects is False
+                return r
+        c = archive.Calm("daily")
+        c.resume()
+        with pytest.raises((requests.HTTPError, ValueError)):
+            c.ask(lambda: am.fetch(S(), am.Pacer(0), "daily", "35", "1", dt.date(2000, 1, 1), dt.date(2000, 12, 31)))
+        assert archive.held("monthly")
+        c.resume()
+        with pytest.raises((requests.HTTPError, ValueError)):
+            c.ask(lambda: am.stations(S(), dt.date(2000, 1, 1), dt.date(2000, 12, 31), "3"))
+        assert archive.held("monthly")
+
+
+def test_meteo_the_smallest_requests_that_are_slow_end_in_a_rest(archive):
+    for n in range(4):
+        assert not archive.held()
+        archive.ask(None, took=9.0, kind="daily:2")
+    assert archive.held() and not archive.held("monthly")
+
+
+def test_the_main_stations_are_not_asked_while_the_archive_is_stopped(archive, tmp_path, monkeypatch):
+    import datetime as dt
+    from soca_fm.ingest import arso_meteo as am
+    from soca_fm.ingest.contract import default_options
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path / "raw")
+    monkeypatch.setattr(am, "fetch", lambda *a: pytest.fail("a request was sent"))
+    archive.ask(_http(403))
+    assert am.run("main", default_options(am.SPEC, today=dt.date(2026, 12, 24))) == []
+    assert not list((tmp_path / "raw").rglob("main.json"))                # no station is noted as asked
+
+
+def test_meteo_the_short_archives_come_first():
+    from soca_fm.ingest import arso_meteo as am
+    kinds = [d.args.split()[1] for d in am.SPEC.downloads]
+    assert kinds == sorted(kinds, key="halfhourly".__eq__) and kinds.count("halfhourly") == 2

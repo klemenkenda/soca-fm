@@ -127,6 +127,8 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
 | `jobs status` | All jobs, last good run, next run, open problems |
 | `jobs restart JOB` | Run or restart now |
 | `jobs pause JOB` / `jobs resume JOB` | Stop and continue; the job name `downloads` means all one-off downloads |
+| `python -m soca_fm.ingest._arso_calm` | How much ARSO's weather archive is asked for at once, and whether it rests or is stopped |
+| `python -m soca_fm.ingest._arso_calm resume` | Lets that archive ask again after ARSO refused it. **Only a person decides this**, after a look at the reason on /ops; no program and no assistant runs it without their word |
 | `jobs reload` | Reload the supervisor |
 | `jobs test-mail` | Send a test alert |
 
@@ -717,6 +719,7 @@ $f='D:\Users\Klemen\soca-fm\configs\secrets.env'; $v=Read-Host 'NAME'
 | Alert "loader: no new data in 1 of 1 feeds" | The loader has not reached the database for ten minutes. With the database alert open too: see above, the notices wait in `data\outbox` and are loaded afterwards. Alone: `jobs status`, `data\logs\loader.log`, `jobs restart loader` |
 | The loader logs "… not loaded" | One file could not be read: `python -m soca_fm.store.loader status` shows it with the reason. Fix or replace the file; the night's `loader_reconcile` tries again |
 | One source fails | Read `data\logs\<job>.log`. Failed runs repeat after 5, 15 and then 60 minutes |
+| "ARSO's weather archive is stopped" | ARSO refused a request (403, 429, a redirect, a page in place of data) or dropped two connections in a row. Nothing is asked until a person decides: see `_arso_calm resume` above. First find out why, and ask ARSO if it is not clear; do not go another way |
 | ARSO does not answer | Usually nothing: requests go through atena. ARSO blocks frequent callers, so do not raise the rates in `ingest/_arso_net.py`. After an outage, `scripts\sentinel\resume_arso.ps1` skips the wait |
 | A download stops on a quota (Copernicus, Open-Meteo) | Nothing: it retries after 1 to 72 hours |
 | `git pull` refuses on sentinel | Look at `git status`; usually it is the generated `docs/PROVENANCE.md` (§6) |

@@ -838,6 +838,7 @@ def means_problem(now: float) -> dict[str, dict]:
 def arso_route(now: float) -> dict[str, dict]:
     """How sentinel reaches ARSO (ingest/_arso_net.py): directly, or through the ssh tunnel to atena."""
     from ..ingest import _arso_net as net
+    from ..ingest._arso_calm import Calm
 
     try:
         st = net.load_state()
@@ -873,6 +874,14 @@ def arso_route(now: float) -> dict[str, dict]:
             "job": "arso_live",
             "title": "Requests to ARSO are paused",
             "text": f"Until {dt.datetime.fromtimestamp(st['paused_until']):%d %b %H:%M}: {st.get('reason') or ''}",
+        }
+    if stopped := Calm("").load()["stopped"]:
+        out["arso_archive"] = {
+            "level": "warning",
+            "job": "arso_meteo_main",
+            "title": "ARSO's weather archive is stopped",
+            "text": f"ARSO refused a request on {dt.datetime.fromtimestamp(stopped['at']):%d %b %H:%M}: {stopped['why']}. "
+            "Nothing is asked until a person lets it go on: python -m soca_fm.ingest._arso_calm resume",
         }
     return out
 

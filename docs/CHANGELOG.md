@@ -18,6 +18,20 @@ Times are local (CET) unless marked UTC.
   - The trial keeps the words that were not used and why, takes more questions from a file, and fails when no closed value was read, as the check would then prove nothing.
 - To deploy: pull, `jobs restart assist`, `jobs restart chat`, `jobs restart api`, the web. No migration.
 
+## 2026-12-24: Smaller requests to ARSO's weather archive, and a day of rest after errors (code)
+
+- ARSO needed 7 to 15 s for five years of daily values of two stations, and gives up at about 15 s. An answer should now take under 8 s: after two slower ones in a row the requests of that kind get smaller (precipitation stations 5, 2, 1 years; the others 2, 1; half-hourly 31, 16, 8 days). Two stations go together only for two years, and for monthly values until one such answer is slow.
+- Three server errors, timeouts or dropped connections within 20 requests for one product (daily, monthly, half-hourly): that product asks nothing for 24 hours.
+- A refusal stops the whole archive, `arso_meteo_main` too, until a person lets it go on: HTTP 401, 403, 429, another 4xx, a redirect, a page in place of data, or two dropped connections in a row. /ops shows it with the reason ("ARSO's weather archive is stopped"). `python -m soca_fm.ingest._arso_calm` tells the state, `python -m soca_fm.ingest._arso_calm resume` lets it go on. The live feeds are paused only by 403 and 429, for 24 hours, as before.
+- Sizes, rests and stops are kept over a restart, in `_cache/arso_meteo_calm.json`; without the file it begins with the largest sizes.
+- In the download queue daily and monthly come before the half-hourly archive, whose answers have been errors since 23 December, 21:36.
+- To deploy: pull before the pause of the downloads is lifted; the supervisor takes the new order, and knows the new alert, when it starts again. No migration.
+
+## 2026-12-24: Missing data: the dot in a cell is explained, D-204 (code)
+
+- A dot means that at least one place brought nothing for a whole day (month). The legend did not say so with days, and said something else with weeks and years.
+- To deploy: pull, build the web.
+
 ## 2026-12-24: A helper that answers questions on the pages, the web part, D-205 (code)
 
 - A person who is logged in has a button in the corner (on a phone in the bar) of every page with a menu. It opens the panel "Ask" beside the page: a question in words, an answer with links, charts, tables and how it was computed. The situation board, screens on a wall and visitors have no button and ask the server nothing.
