@@ -55,6 +55,13 @@ PRECIOUS = (
     "raw/goriva",
     "raw/ecmwf_opendata",
     "raw/lightning",
+    "raw/port_koper",
+    "raw/eimv",
+    "raw/bike_share",
+    "raw/lpt_parking",
+    "raw/ehyd",
+    "raw/pc_fvg",
+    "raw/icon_eu",
     "jobs",
     "provenance",
 )

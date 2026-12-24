@@ -3493,6 +3493,8 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **Consequences.** First judgement, 24 December 2026: 5,051 series with 118 million values, 4,111 of them open with 89 million. Hourly 2,141, daily 2,910; 1,932 whole, 1,088 shorter, 2,031 for training only. Many live feeds are days old and will join in spring 2027 by themselves. The archived forecasts of Open-Meteo are files only and non-commercial, and are not used.
 
+**A published set has its own licence** (added the same day). `published` stood as open for all its sets. The traffic in Nova Gorica is CC BY 4.0 by the licence field of its Zenodo record and CC BY-NC 4.0 by its description: the stricter one counts until its author answers. So the file names the licence by set (`published:<set>`), a set that is not named is not used, and this one is `inside`. It stays on the public pages, with credit: both licences allow that. The descriptions of the 13 other Zenodo sets were read on 24 December 2026, and none differs from its field, but for the motorway counters in `uremovic_sparse`, CC BY-SA 4.0 by the text; no series are made of that set.
+
 ## D-209: The helper reaches all that the person asking may see, and says which model answers (2026-12-24)
 
 **Context.** The owner asked, as admin, in what range the measured dew points are now, with a picture, and then to use all possible data. Both times the helper said that it could only use public data. The searches around a place, the ranking, the pairs and the events looked only as nobody would. The owner wants it to reach all data in the system, and to say which model it uses.

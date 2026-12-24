@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: A published data set has a licence of its own, and the backup takes seven more live sources, D-207 (code)
+
+- The export of the training data took all sets of `published` as free to pass on. The traffic in Nova Gorica is not certain to be: its Zenodo record says CC BY 4.0 in the licence field and CC BY-NC 4.0 in the description. The stricter one counts until the author answers. Its series leave the clean export and may still be learned from in-house. On the site nothing changes, it stays public with credit.
+- `configs/corpus/v1.yaml` names the licence of each published set; one that is not named is not used. The data card lists each set with its own licence and how to cite it.
+- The catalogue said "hourly" of this set; its values are for 15 minutes.
+- Backup: `port_koper`, `eimv`, `bike_share`, `lpt_parking`, `ehyd`, `pc_fvg` and `icon_eu` are now in the weekly and the off-site copy. Their providers give only the present, a day (`icon_eu`), or no bulk download (`pc_fvg`), so what is lost cannot be asked for again.
+- To deploy: pull; `python -m soca_fm.ingest published --convert --datasets telraam_nova_gorica --force` (reads the file on disk, no download; it writes the licence into the series); `jobs restart registry`; `jobs restart api`; judge the training data anew, or wait for its next run. No migration, no web build. A clean export written before this holds the series of Nova Gorica: write it again.
+
 ## 2026-12-24: Ozone of the EEA measured by the newer reference is valid (code)
 
 - The EEA marks ozone with validity 4 since 2026: valid, measured by the reference of 2019 (CCQM.O3.2019). The loader did not know the code and gave these values the flag "other". It now reads 4 as valid; preliminary only where the EEA's field for verification says so. All other codes in our files of the EEA are known.

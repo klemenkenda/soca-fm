@@ -43,7 +43,7 @@ from soca_fm.store import db, stale
 from . import count, view
 from .context import WEATHER_FROM
 from .judge import judge
-from .sets import LEFT, config, licence
+from .sets import LEFT, config
 
 log = logging.getLogger("soca_fm.training_data.export")
 Conn = psycopg.Connection[Any]
@@ -222,7 +222,7 @@ def _write(conn: Conn, out: Path, choice: view.Choice, *, inside: bool, weather:
     system = Access.system()
     j = view.judged(conn)
     allowed = ("open", "inside") if inside else ("open",)
-    taken = [(r, s) for r, s, _ in view.chosen(j, system, choice) if s != LEFT and licence(r.s.source) in allowed]
+    taken = [(r, s) for r, s, _ in view.chosen(j, system, choice) if s != LEFT and r.s.licence in allowed]
     listed = {r.s.id: r for r, _ in taken}
     rows = {r.s.id: r for r in count.registry(conn, j.at) if r.s.id in listed}
     for i, r in rows.items():

@@ -86,7 +86,7 @@ def registry(conn: Conn, now: dt.datetime) -> list[Row]:
         sid, key, source, quantity, variable, statistic, entity, period, backend, first, last, n, lo, hi, lat, lon = r
         days = (last - first).total_seconds() / 86400
         step = step_of(period, n / max(days, 1))
-        s = Series(sid, source, quantity, variable, statistic, entity, step)
+        s = Series(sid, source, quantity, variable, statistic, entity, step, key=key)
         row = Row(s, key, backend, first, last, lo, hi, context.Place(lat, lon), start=first.date(), end=last.date())
         rule = cfg["steps"][step]
         floor = rule["floor"] / (24 if step == "1h" else 1)  # days

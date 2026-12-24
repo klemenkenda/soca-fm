@@ -23,7 +23,7 @@ from soca_fm.registry.series_names import in_language, place_in_language, sloven
 
 from .context import WEATHER_FROM, Beside
 from .judge import Reason
-from .sets import LEFT, PARTS, SHORT, TRAIN, WHOLE, Series, config, licence, parts, sort
+from .sets import LEFT, PARTS, SHORT, TRAIN, WHOLE, Series, config, parts, sort
 
 Conn = psycopg.Connection[Any]
 FIRST_YEAR = 1950
@@ -157,7 +157,7 @@ def judged(conn: Conn) -> Judged:
              domain, access, quantity, variable, statistic, unit, entity, own, en, sl, place, place_class) = r  # fmt: skip
             s = Series(sid, source, quantity, variable, statistic, entity, step,
                        [(dt.date.fromisoformat(a), dt.date.fromisoformat(b)) for a, b in spans], month0, used,
-                       Reason(code, n, of) if code else None, copy_of)  # fmt: skip
+                       Reason(code, n, of) if code else None, copy_of, key)  # fmt: skip
             rows[sid] = Row(s, key, source_id, title or source, access, FAMILY.get(domain, "other"), unit, own, (en, sl),
                             place, place_class, first, last, have_, soon)  # fmt: skip
         called = defaultdict(set)
@@ -204,7 +204,7 @@ def _matches(r: Row, choice: Choice, words: list[str], place: str | None) -> boo
         return False
     if choice.step and SECONDS[r.s.step] != choice.step:
         return False
-    if choice.licence and licence(r.s.source) != choice.licence:
+    if choice.licence and r.s.licence != choice.licence:
         return False
     if words:
         text = " ".join(
@@ -276,7 +276,7 @@ def as_row(
     taken = state != LEFT
     longest = s.longest
     kept = j.rows.get(s.copy_of) if s.copy_of else None
-    terms = licence(s.source)
+    terms = s.licence
     return {
         "id": str(s.id),
         "series_id": s.id,
@@ -381,7 +381,7 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
         if state != LEFT:
             quantities[r.s.quantity] += 1
             sources.add(r.source_id)
-            free = licence(r.s.source) == "open"
+            free = r.s.licence == "open"
             exported += r.s.values if free else 0
             closed += not free
     out: list[dict[str, Any]] = []
@@ -394,7 +394,7 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
         years: Counter[int] = Counter()
         for r in taken:
             years.update(y for y, n in _year(r.s, r.s.used).items() if n)
-        terms = Counter(licence(r.s.source) for r in taken)
+        terms = Counter(r.s.licence for r in taken)
         out.append({
             "domain": domain, **c,
             "first": min((r.s.stretches[0][0] for r in taken), default=None),
@@ -492,7 +492,7 @@ _CSV = ["key", "name", "place", "quantity", "unit", "step_s", "domain", "source"
 
 def _for_files(j: Judged, access: Access, choice: Choice) -> list[tuple[Row, str, Reason | None]]:
     """Only what may be passed on, unless the reader asked for the rest too."""
-    return [x for x in chosen(j, access, choice) if choice.inside or licence(x[0].s.source) == "open"]
+    return [x for x in chosen(j, access, choice) if choice.inside or x[0].s.licence == "open"]
 
 
 def as_csv(conn: Conn, access: Access, choice: Choice, lang: str) -> str:
@@ -504,7 +504,7 @@ def as_csv(conn: Conn, access: Access, choice: Choice, lang: str) -> str:
         row = as_row(r, state, why, j, access, choice, lang)
         beside = _beside(r, j, access) if state != LEFT else []
         beside = [
-            b for b in beside if choice.inside or b.series is None or licence(j.rows[b.series].s.source) == "open"
+            b for b in beside if choice.inside or b.series is None or j.rows[b.series].s.licence == "open"
         ]
         names = [j.rows[b.series].key if b.series is not None else b.code for b in beside]
         reason = row["reason"] or {}
@@ -518,6 +518,8 @@ def as_csv(conn: Conn, access: Access, choice: Choice, lang: str) -> str:
 def card_of(
     conn: Conn, taken: Sequence[tuple[Row, str]], choice: Choice, j: Judged, lang: str, written: dt.date | None = None
 ) -> str:
+    from soca_fm.ingest import published
+
     from .card import write
 
     credit = {
@@ -527,6 +529,8 @@ def card_of(
             [sorted({r.source_id for r, _ in taken})],
         ).fetchall()
     }
+    if "published" in credit:
+        credit |= published.credits()  # each set has authors and a licence of its own
     return write(taken, choice, credit, j.at, lang, written)
 
 

@@ -383,6 +383,20 @@ def _flags(reg: dict) -> list[str]:
     return list(reg.get("watch") or [])
 
 
+def _set_licence(record: dict) -> str:
+    """As the repository's field says, or ours with its reason where the text of the record is stricter."""
+    ours = _published().get(record["dataset"], {})
+    if ours.get("remark"):
+        return f"{ours['lic']} ({ours['remark']})"
+    return record.get("repository_licence") or record.get("licence_registry")
+
+
+def _published() -> dict:
+    from . import published
+
+    return published.DATASETS
+
+
 def _published_rows() -> list[dict]:
     d = PROVENANCE_DIR / "published" / "records"
     return [json.loads(f.read_text(encoding="utf-8")) for f in sorted(d.glob("*.json"))] if d.is_dir() else []
@@ -513,7 +527,7 @@ def report() -> str:
             )
             L.append(
                 f"| {r['dataset']} | {r.get('citation_text', '').replace('|', '/')} | {ver} | "
-                f"{r.get('repository_licence') or r.get('licence_registry')} | {len(present)}/{len(fl)} | {md5} | "
+                f"{_set_licence(r)} | {len(present)}/{len(fl)} | {md5} | "
                 f"{_fmt_t(got[0]) if got else '–'} | {newer} |"
             )
         L.append("")

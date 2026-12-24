@@ -147,13 +147,27 @@ def test_every_source_with_measured_series_has_a_licence_and_the_file_is_whole()
 
     cfg = sets.config()
     named = set(cfg["licence"]) - {"default"}
-    assert not named - set(sources.modules()) - {"soca_rules"}
+    assert not {k.split(":")[0] for k in named} - set(sources.modules()) - {"soca_rules"}
     assert set(cfg["licence"].values()) <= {"open", "inside", "no"}
     # what everybody may see on the site need not be free to pass on, but what only some may see is never passed on
     open_ = {k for k, v in cfg["licence"].items() if v == "open"}
-    closed = {k for k in open_ if sources.ACCESS.get(k, ("restricted",))[0] != "public"}
+    closed = {k for k in open_ if sources.ACCESS.get(k.split(":")[0], ("restricted",))[0] != "public"}
     assert not closed
     assert list(cfg["splits"]) == ["a", "b", "c"] and cfg["split"] in cfg["splits"]
+
+
+def test_each_published_set_has_its_own_licence():
+    from soca_fm.ingest import published
+
+    listed = {k: v for k, v in sets.config()["licence"].items() if k.startswith("published")}
+    known = published.credits()
+    assert set(listed) == {f"published:{published.SHORT.get(k, k)}" for k in published.CONVERTERS}
+    # what is free to pass on is so by the licence that the connector names, and by nothing else
+    assert {k for k, v in listed.items() if v == "open"} == {k for k in listed if known[k][2] == "CC BY 4.0"}
+    assert "licence field says CC BY 4.0" in known["published:telraam_nova_gorica"][2]
+    assert sets.licence("published", "published:stream:TR1:P") == "open"
+    assert sets.licence("published", "published:telraam_nova_gorica:1:car") == "inside"
+    assert sets.licence("published", "published:somebody_new:1") == sets.licence("published") == "no"
 
 
 # ------------------------------------------------------------------ with a database
@@ -309,6 +323,46 @@ def test_judge_answer_and_export(world, tmp_path):
     assert manifest["stays_here"] and len(dose) == 2399 and dose["value"].max() < 100
 
 
+def test_a_set_that_is_not_free_stays_out_of_the_clean_export_though_its_source_is_public(world, tmp_path):
+    import pyarrow.parquet as pq
+
+    from soca_fm.store import maintenance
+    from soca_fm.training_data import Choice, count, export
+
+    conn, ids, now = world
+    source = conn.execute(
+        "INSERT INTO source (name, title, domain, licence, attribution, access_class) VALUES ('published', 'Published', 'mixed', 'x', 'y', 'public') RETURNING source_id"
+    ).fetchone()[0]
+    free, closed = "published:telraam_ljubljana:1:car", "published:telraam_nova_gorica:2:car"
+    for n, key in enumerate((free, closed)):
+        sid = conn.execute(
+            """INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, period, time_label, kind, access_class, backend, first_ts, last_ts, n_obs)
+               SELECT %s, %s, entity_id, quantity_id, 'car', unit, statistic, period, time_label, kind, 'public', backend, first_ts, last_ts, n_obs
+                 FROM series WHERE series_id = %s RETURNING series_id""",
+            [key, source, ids["rain"]],
+        ).fetchone()[0]
+        values = np.abs(noise(2400, 90 + n))
+        with conn.cursor() as cur:
+            cur.executemany("INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, %s, %s, 0)",
+                            [(sid, now - dt.timedelta(hours=2400 - i), float(v)) for i, v in enumerate(values)])  # fmt: skip
+    maintenance.aggregates(pause_s=0, conn=conn, first_day=(now - dt.timedelta(days=100)).date())
+    count.run(conn, now)
+
+    def keys(out):
+        return {k for f in (out / "data").glob("*.parquet") for k in pq.read_table(f)["key"].to_pylist()}
+
+    export.export(conn, tmp_path / "clean", Choice())
+    assert keys(tmp_path / "clean") == {"rain", free}
+    text = (tmp_path / "clean" / "README.md").read_text(encoding="utf-8")
+    assert "(`published:telraam_ljubljana`) | 1 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)" in text
+    assert "nova_gorica" not in text and "(`published`)" not in text
+    export.export(conn, tmp_path / "inside", Choice(), inside=True)
+    assert keys(tmp_path / "inside") == {"rain", "dose", free, closed}
+    text = (tmp_path / "inside" / "README.md").read_text(encoding="utf-8")
+    row = next(x for x in text.splitlines() if "(`published:telraam_nova_gorica`)" in x)
+    assert "CC BY-NC 4.0" in row and "stays here" in row
+
+
 def test_the_api_says_so_until_there_is_a_judgement_and_follows_the_rights(world):
     from fastapi.testclient import TestClient
 
@@ -333,6 +387,7 @@ def test_the_api_says_so_until_there_is_a_judgement_and_follows_the_rights(world
 def test_the_weather_goes_out_as_it_was_issued_at_the_nearest_point(world, tmp_path):
     import pyarrow.parquet as pq
 
+    from soca_fm.store import maintenance
     from soca_fm.training_data import Choice, count, export
 
     conn, _, now = world
@@ -365,6 +420,7 @@ def test_the_weather_goes_out_as_it_was_issued_at_the_nearest_point(world, tmp_p
 
 def test_a_stopped_export_leaves_nothing_and_the_backup_does_not_take_it(world, tmp_path, monkeypatch):
     from soca_fm.jobs import backup
+    from soca_fm.store import maintenance
     from soca_fm.training_data import Choice, count, export
 
     conn, _, now = world

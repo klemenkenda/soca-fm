@@ -40,7 +40,7 @@
 | [open_meteo](#open_meteo) | Open-Meteo | [CC BY 4.0 data; free API non-commercial](https://open-meteo.com/en/terms) | 2026-12-18 02:10 | 2026-12-19 08:17 | 373 | reconstructed | ⚠ [see below](#licence-conditions-to-watch) |
 | [plants_live](#plants_live) | Dravske elektrarne Maribor d.o.o. | [not stated (DEM); NEK legal notice](https://www.nek.si/pravna-obvestila) | 2026-12-19 11:11 | 2026-12-19 18:45 | 3 | reconstructed + recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [police_accidents](#police_accidents) | Policija | [CC BY 4.0](https://podatki.gov.si/dataset/mnzpprometne-nesrece-od-leta-2009-dalje) | 2026-12-18 01:47 | 2026-12-18 01:47 | 37 | reconstructed |  |
-| [published](#published) | Various authors | [CC BY 4.0 (per dataset)](https://zenodo.org/) | 2026-12-18 01:27 | 2026-12-18 17:07 | 57 | reconstructed |  |
+| [published](#published) | Various authors | [CC BY 4.0, Nova Gorica traffic CC BY-NC 4.0 (per dataset)](https://zenodo.org/) | 2026-12-18 01:27 | 2026-12-18 17:07 | 57 | reconstructed |  |
 | [radioaktivnost](#radioaktivnost) | Uprava Republike Slovenije za jedrsko varnost | [not stated by the publisher](https://www.radioaktivnost.si/rvo_public/RVO/BasicInformation) | 2026-12-19 13:24 | 2026-12-19 18:37 | 1,205 | recorded | ⚠ [see below](#licence-conditions-to-watch) |
 | [seismic](#seismic) | EMSC | [CC BY 4.0](https://www.seismicportal.eu/fdsn-wsevent.html) | 2026-12-18 02:36 | 2026-12-19 17:56 | 59 | reconstructed + recorded |  |
 | [sensor_community](#sensor_community) | Sensor.Community and its contributors | [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/) | 2026-12-19 13:24 | 2026-12-19 18:57 | 981 | recorded | ⚠ [see below](#licence-conditions-to-watch) |
@@ -541,7 +541,7 @@ Published SI datasets: groundwater Ljubljana, SLOCLIM, energy, transformers, Tel
 - **Publisher:** Various authors; repositories Zenodo (CERN) and PANGAEA
 - **Landing page:** https://zenodo.org/
 - **Endpoints used by the downloader:** `https://zenodo.org/api/records/<id>`, `https://doi.pangaea.de/10.1594/PANGAEA.<id>`
-- **Licence:** stated per dataset in its repository record; CC BY 4.0 for all core datasets (https://zenodo.org/)
+- **Licence:** stated per dataset in its repository record: CC BY 4.0 for the core datasets, but CC BY-NC 4.0 for the traffic in Nova Gorica (its description says so; its licence field says CC BY 4.0; the stricter one counts until the author answers) (https://zenodo.org/)
 - **Attribution:** Cite every dataset used; the citations are listed with the datasets
 - **Retrieved:** 2026-12-18 01:27 → 2026-12-18 17:07 UTC, 57 files (reconstructed; records: backfill 55, metadata 2)
 - **Links and licence checked:** 2026-12-19
@@ -668,7 +668,7 @@ Repository metadata as listed at `listed_at`; the local copy is compared with th
 | stream_transformer_params | Golja, Janez Gregor (2026). MV/LV Transformer Station Technical Parameters — Slovenian pilot site network (STREAM Project) [dataset]. Zenodo. https://doi.org/10.5281/zenodo.20927801 | 2026-06-26 | cc-by-4.0 | 1/1 | 1/1 match | 2026-12-18 01:27 | no |
 | stream_transformers | Golja, Janez Gregor (2026). MV/LV Transformer Station Load Measurements — Slovenian pilot site network (STREAM Project, 2025) [dataset]. Zenodo. https://doi.org/10.5281/zenodo.20927130 | 2026-06-26 | cc-by-4.0 | 2/2 | 2/2 match | 2026-12-18 01:27 | no |
 | telraam_ljubljana | Tomaž, Berčič (2026). Telraam citizen science traffic counts, Ljubljana, 2021: raw single-sensor exports from the WeCount H2020 project [dataset]. Zenodo. https://doi.org/10.5281/zenodo.20276042 | 2026-05-18 | cc-by-4.0 | 1/1 | 1/1 match | 2026-12-18 01:29 | no |
-| telraam_nova_gorica | Berčič, Tomaž (2026). Citywide Traffic Sensor Network in Nova Gorica, Slovenia 2025-2026 Telraam S2 Dataset [dataset]. Zenodo. https://doi.org/10.5281/zenodo.21977130 | 2026-08-17 | cc-by-4.0 | 1/1 | 1/1 match | 2026-12-18 01:29 | no |
+| telraam_nova_gorica | Berčič, Tomaž (2026). Citywide Traffic Sensor Network in Nova Gorica, Slovenia 2025-2026 Telraam S2 Dataset [dataset]. Zenodo. https://doi.org/10.5281/zenodo.21977130 | 2026-08-17 | CC-BY-NC-4.0 (by the description of the record; its licence field says CC BY 4.0. The stricter one counts until the author answers) | 1/1 | 1/1 match | 2026-12-18 01:29 | no |
 | uremovic_sparse | Uremovic, Niko (2025). Contextualized spatio-temporal graph-based method for forecasting sparse geospatial sensor networks [dataset]. Zenodo. https://doi.org/10.5281/zenodo.17091212 | 2025-12-15 | cc-by-4.0 | 2/2 | 2/2 match | 2026-12-18 01:27 | no |
 
 ## Link check

@@ -12,7 +12,8 @@ repository md5 and whether the local copy matched it, and a ready citation.
 Each newly downloaded file also gets a retrieval record (common.record_retrieval).
 
 Selection: ``--datasets core`` (default), ``all``, or comma-separated keys.
-Licences are recorded per dataset; NC-licensed sets are excluded from 'core'.
+Licences are recorded per dataset. Where the text of a record and its licence field differ, the stricter one counts
+(``remark`` says so). Sets under a non-commercial licence are not in 'core', but for ``telraam_nova_gorica``.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ import fnmatch
 import hashlib
 import json
 import logging
+import re
 from pathlib import Path
 
 from .chunks import Chunk, run_chunks
@@ -41,8 +43,9 @@ PROVENANCE = dict(
     publisher="Various authors; repositories Zenodo (CERN) and PANGAEA",
     landing="https://zenodo.org/",
     endpoints=["https://zenodo.org/api/records/<id>", "https://doi.pangaea.de/10.1594/PANGAEA.<id>"],
-    licence="stated per dataset in its repository record; CC BY 4.0 for all core datasets",
-    licence_short="CC BY 4.0 (per dataset)",
+    licence="stated per dataset in its repository record: CC BY 4.0 for the core datasets, but CC BY-NC 4.0 for the traffic in "
+    "Nova Gorica (its description says so; its licence field says CC BY 4.0; the stricter one counts until the author answers)",
+    licence_short="CC BY 4.0, Nova Gorica traffic CC BY-NC 4.0 (per dataset)",
     licence_url="https://zenodo.org/",
     attribution="Published datasets, each with its authors and DOI on the page Data and licences",
     checked="2026-12-19",
@@ -91,7 +94,8 @@ DATASETS = {
     "telraam_nova_gorica": dict(
         repo="zenodo",
         id="21977130",
-        lic="CC-BY-4.0",
+        lic="CC-BY-NC-4.0",
+        remark="by the description of the record; its licence field says CC BY 4.0. The stricter one counts until the author answers",
         core=True,
         note="Telraam traffic, 26 segments, 15-min, 2025-05..2026-04",
     ),
@@ -300,6 +304,26 @@ def citation(meta: dict, ds: dict) -> str:
     return f"{who} ({year}). {meta.get('title') or ds.get('note')}{ver} [dataset]. {repo}. {link}"
 
 
+SHORT = {"stream_transformers": "stream"}  # sets whose series keys use another word
+
+
+def credits() -> dict[str, tuple[str, str, str, str | None]]:
+    """``published:<set>`` as in the keys of its series: (title, how to cite it, licence, address of the licence)."""
+    out = {}
+    for key, ds in DATASETS.items():
+        try:
+            rec = json.loads((PROVENANCE_DIR / NAME / "records" / f"{key}.json").read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            rec = {}
+        parts = re.fullmatch(r"CC-(BY[A-Z-]*)-(\d\.\d)", ds["lic"])
+        name = f"CC {parts[1]} {parts[2]}" if parts else ds["lic"]
+        url = f"https://creativecommons.org/licenses/{parts[1].lower()}/{parts[2]}/" if parts else None
+        said = f"{name} ({ds['remark']})" if ds.get("remark") else name
+        link = f"https://doi.org/{doi_of(ds)}" if doi_of(ds) else ds["urls"][0]
+        out[f"{NAME}:{SHORT.get(key, key)}"] = (rec.get("title") or ds["note"], rec.get("citation_text") or link, said, url)
+    return out
+
+
 def write_dataset_record(key: str, ds: dict, meta: dict, files: list[dict], local: dict[str, dict]) -> None:
     """provenance/published/records/<key>.json (one file per dataset: concurrent runs cannot clobber it)."""
     d = PROVENANCE_DIR / NAME / "records"
@@ -488,7 +512,7 @@ def conv_gw_ljubljana(d):
                     unit="m a.s.l.",
                     period=meta_period("1D"),
                     time_source="feed",
-                    extra={"dataset": "gw_ljubljana", "aquifer": area, "freq": "1D", "licence": "CC-BY-4.0"},
+                    extra={"dataset": "gw_ljubljana", "aquifer": area, "freq": "1D", "licence": DATASETS["gw_ljubljana"]["lic"]},
                 )
             )
     return _pd.concat(frames), meta
@@ -531,7 +555,7 @@ def conv_energy_ljubljana(d):
             extra={
                 "dataset": "energy_ljubljana",
                 "freq": "1h",
-                "licence": "CC-BY-4.0",
+                "licence": DATASETS["energy_ljubljana"]["lic"],
                 "time_note": "local time → UTC (hour label as published)",
             },
         )
@@ -560,7 +584,7 @@ def conv_stream_transformers(d):
                 "dataset": "stream_transformers",
                 "transformer": s.split(":")[2],
                 "freq": "15min",
-                "licence": "CC-BY-4.0",
+                "licence": DATASETS["stream_transformers"]["lic"],
             },
         )
         for s in out["series_id"].unique()
@@ -590,7 +614,7 @@ def conv_household_load(d):
             unit="kWh",
             period=meta_period("15min"),
             time_source="feed",
-            extra={"dataset": "household_load", "freq": "15min", "licence": "CC-BY-4.0"},
+            extra={"dataset": "household_load", "freq": "15min", "licence": DATASETS["household_load"]["lic"]},
         )
     ]
 
@@ -640,7 +664,7 @@ def _telraam(zpath, key, time_col_options):
                                 "segment": seg,
                                 "street": df["Street"].iloc[0] if "Street" in df else None,
                                 "city": df["City"].iloc[0] if "City" in df else None,
-                                "licence": "CC-BY-4.0",
+                                "licence": DATASETS[key]["lic"],
                                 "quality_flag": "Telraam uptime",
                             },
                         )
@@ -675,7 +699,7 @@ def conv_hydro_inflows(d):
                 "dataset": "hydro_inflows",
                 "freq": "1D",
                 "kind": "climate scenario projection (not observation)",
-                "licence": "CC-BY-4.0",
+                "licence": DATASETS["hydro_inflows"]["lic"],
             },
         )
         for s in out["series_id"].unique()
@@ -731,7 +755,7 @@ def conv_sloclim_v2(d, points="towns,regions,grid:0.1"):
                     unit=str(ds[dv].attrs.get("units", "")),
                     period=meta_period("1D"),
                     time_source="feed",
-                    extra={"dataset": "sloclim_v2", "freq": "1D", "licence": "CC-BY-4.0"},
+                    extra={"dataset": "sloclim_v2", "freq": "1D", "licence": DATASETS["sloclim_v2"]["lic"]},
                 )
             )
     return _pd.concat(frames), meta
