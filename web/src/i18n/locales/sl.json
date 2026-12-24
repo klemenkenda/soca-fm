@@ -632,7 +632,7 @@
     "access": "Dostop",
     "origin": "Izvor",
     "originals": "Izvirne datoteke",
-    "originalsNote": "Tukaj je prikazan prepis dela njihovih vrednosti. Izvirnik so samo datoteke same.",
+    "originalsNote": "Tukaj je prikazan prepis dela njihovih vrednosti. Izvirnik so samo datoteke same. Prenesli smo jih do {{day}}; ARSO jih včasih zamenja s popravljenimi.",
     "itsSeries": "Časovne vrste tega vira",
     "variables": "Spremenljivke skozi čas",
     "coverageSummary_one": "Ena spremenljivka, od {{from}} do {{to}}",

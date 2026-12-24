@@ -15386,6 +15386,37 @@
         "title": "OpsMissingWhy",
         "type": "object"
       },
+      "Original": {
+        "additionalProperties": false,
+        "properties": {
+          "fetched": {
+            "description": "The day we got it.",
+            "format": "date",
+            "title": "Fetched",
+            "type": "string"
+          },
+          "name": {
+            "description": "What the file holds.",
+            "examples": [
+              "2024"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "description": "Where we got it.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "fetched"
+        ],
+        "title": "Original",
+        "type": "object"
+      },
       "OtherProcess": {
         "additionalProperties": false,
         "properties": {
@@ -20171,6 +20202,15 @@
             "title": "Name",
             "type": "string"
           },
+          "originals": {
+            "default": [],
+            "description": "The publisher's own files that the values are read from, where only those are the original.",
+            "items": {
+              "$ref": "#/components/schemas/Original"
+            },
+            "title": "Originals",
+            "type": "array"
+          },
           "publisher": {
             "anyOf": [
               {
@@ -20375,6 +20415,15 @@
             ],
             "title": "Name",
             "type": "string"
+          },
+          "originals": {
+            "default": [],
+            "description": "The publisher's own files that the values are read from, where only those are the original.",
+            "items": {
+              "$ref": "#/components/schemas/Original"
+            },
+            "title": "Originals",
+            "type": "array"
           },
           "publisher": {
             "anyOf": [

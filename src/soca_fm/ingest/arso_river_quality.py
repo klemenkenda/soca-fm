@@ -12,7 +12,8 @@ laboratory can measure with enough certainty (LOQ).
 
 **History, not live:** one file a year, of samples taken some times a year. It is run by hand, and ARSO is asked once for
 each file, through the gate that all its jobs share (``_arso_net``). Its robots.txt is read first, and no file is asked for
-if it forbids one of them. Where an address no longer holds, look at the page of that year for the new one.
+if it forbids one of them. ARSO replaces files by corrected ones under new names: where an address is gone, the page of
+that year is read once for the present one.
 
 Series: ``arso_river_quality:<station>:<variable>``, by day of sampling.
 """
@@ -20,12 +21,15 @@ Series: ``arso_river_quality:<station>:<variable>``, by day of sampling.
 from __future__ import annotations
 
 import datetime as dt
+import html
 import io
+import json
 import logging
 import math
 import re
+from pathlib import Path
 from typing import Any
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
 import pandas as pd
 
@@ -41,13 +45,16 @@ DESCRIPTION = "Water quality of rivers: ARSO's samples at 431 places, 2015 to 20
 AUTH = None
 BASE = "https://www.arso.gov.si/vode/podatki/arhiv/"
 ROBOTS = "https://www.arso.gov.si/robots.txt"
-# the newest version of each year; the page of the source links to them (web/src/components/originals.json) as of June 2025
+PAGE = BASE + "kakovost_arhiv{}.html"  # one for each year, with the links to its files
+LINKS = "links.json"  # where each file came from, and when
+MOST = 12  # requests in a run
+# as ARSO's pages linked to them in April to October 2026; 2015 to 2019 are corrected files as of June 2025
 FILES = {
-    2015: "Podatki - reke 2015 - voda in sediment.xlsx",
-    2016: "Podatki - reke 2016.xlsx",
-    2017: "Podatki - reke 2017.xlsx",
-    2018: "Podatki - reke 2018 (2).xlsx",
-    2019: "Podatki - reke 2019.xlsx",
+    2015: "Podatki - reke 2015 - voda in sediment_popravek_K.xlsx",
+    2016: "Podatki - reke 2016_popravek_K.xlsx",
+    2017: "Podatki - reke 2017_popravek_K.xlsx",
+    2018: "Podatki - reke 2018_popravek_K.xlsx",
+    2019: "Podatki - reke 2019_popravek_K.xlsx",
     2020: "REKE_izpis podatkov za leto 2020_popravek_K.xlsx",
     2021: "REKE_izpis podatkov za leto 2021_popravek_K.xlsx",
     2022: "Reke_izpis podatkov za leto 2022_popravek_K.xlsx",
@@ -239,41 +246,88 @@ def forbidden(robots: str, urls: list[str]) -> list[str]:
     return out
 
 
-def _ask_robots(sess: Any, urls: list[str]) -> None:
-    """One request. No robots.txt (404) forbids nothing; no clear answer is not taken for a yes."""
-    r = sess.get(ROBOTS, timeout=60)
-    if r.status_code == 404:
-        log.info("[%s] ARSO has no robots.txt", NAME)
-        return
-    r.raise_for_status()
-    text = r.content.decode("utf-8-sig", "replace")
-    if r.status_code != 200 or "<" in text or (text.strip() and "user-agent" not in text.lower()):
-        raise RuntimeError(f"[{NAME}] no robots.txt but something else (HTTP {r.status_code}): nothing fetched")
-    if closed := forbidden(text, urls):
-        raise RuntimeError(f"[{NAME}] robots.txt closes {len(closed)} of the files to us, nothing fetched: {closed[0]}")
-    log.info("[%s] robots.txt lets us have the %d files", NAME, len(urls))
+def _robots(answer: bytes | None) -> str:
+    """The rules. No robots.txt (404) forbids nothing; no clear answer is not taken for a yes."""
+    text = (answer or b"").decode("utf-8-sig", "replace")
+    if "<" in text or (text.strip() and "user-agent" not in text.lower()):
+        raise RuntimeError(f"[{NAME}] no robots.txt but something else in its place: nothing fetched")
+    return text
+
+
+def link_of(page: str, year: int) -> str | None:
+    """The address of the file on rivers on ARSO's page of a year; None if there is not exactly one."""
+    page = re.sub(r"<!--.*?-->", "", page, flags=re.S)
+    found = set()
+    for href, text in re.findall(r'<a\b[^>]*\bhref="([^"]+\.xlsx)"[^>]*>(.*?)</a>', page, flags=re.S | re.I):
+        url = urljoin(PAGE.format(year), html.unescape(href))
+        said = unquote(url.rsplit("/", 1)[-1]) + " " + re.sub(r"<[^>]+>", "", text)
+        if url.startswith(BASE) and "reke" in said.lower() and str(year) in said:
+            found.add(quote(unquote(url), safe=":/"))
+    return found.pop() if len(found) == 1 else None
+
+
+def originals(raw: Path) -> list[dict[str, str]]:
+    """The files we were given, with their addresses, for the page of the source (``registry/credits.py``)."""
+    return [{"name": y, **known} for y, known in sorted(_links(raw / NAME).items())]
+
+
+def _links(folder: Path) -> dict[str, dict[str, str]]:
+    path = folder / "files" / LINKS
+    return json.loads(path.read_text("utf-8")) if path.exists() else {}
+
+
+class _Asking:
+    """Requests to ARSO, each once, through the shared gate, and never more than ``MOST`` in a run."""
+
+    def __init__(self) -> None:
+        from ._arso_net import arso_session
+
+        self.session, self.left = arso_session(wait=True), MOST
+
+    def __call__(self, url: str) -> bytes | None:
+        """What is there; None for a 404. Anything else, a redirect too, is an error that ends the run."""
+        from ._arso_net import turn
+
+        self.left -= 1
+        with turn(NAME, yield_after=True):
+            r = self.session.get(url, timeout=180, allow_redirects=False)
+        if r.status_code == 404:
+            return None
+        if r.status_code != 200:
+            raise RuntimeError(f"[{NAME}] HTTP {r.status_code} for {url}: ended")
+        return r.content
 
 
 def fetch(force: bool = False) -> list[int]:
-    """Ask ARSO for the files that are not on disk, each once. The first refusal or error ends it."""
-    from ._arso_net import arso_session, backfill, turn
+    """Ask ARSO for the files that are not on disk. Where an address is gone (404), the page of that year is read for
+    the present one; a year without a file is left out. Any other answer ends the run. What came stays on disk."""
+    from ._arso_net import backfill
 
-    fetched = []
     years = [y for y in FILES if force or not _file(y).exists()]
     if not years:
         return []
-    sess = arso_session(wait=True)
+    fetched = []
     with backfill(NAME):
-        with turn(NAME, yield_after=True):
-            _ask_robots(sess, [BASE + quote(FILES[y]) for y in years])
-        for year in years:
-            with turn(NAME, yield_after=True):
-                r = sess.get(BASE + quote(FILES[year]), timeout=180)
-            r.raise_for_status()
-            if r.content[:2] != b"PK":
-                raise ValueError(f"[{NAME}] {year}: no workbook, it begins with {r.content[:200]!r}")
-            read(r.content, year)  # a file that cannot be read is not kept
-            save_raw(r.content, NAME, _file(year).name)
+        ask = _Asking()
+        robots = _robots(ask(ROBOTS))
+        first = {y: BASE + quote(FILES[y]) for y in years}
+        if closed := forbidden(robots, [*first.values(), PAGE.format(years[0])]):
+            raise RuntimeError(f"[{NAME}] robots.txt closes {closed[0]} to us, nothing fetched")
+        for year, address in first.items():
+            url, content = address, ask(address) if ask.left else None
+            if content is None and ask.left >= 2:
+                page = ask(PAGE.format(year))
+                if page is None:
+                    raise RuntimeError(f"[{NAME}] ARSO's page of {year} is gone too (404): ended")
+                url = link_of(page.decode("utf-8", "replace"), year) or address
+                content = ask(url) if url != address and not forbidden(robots, [url]) else None
+            if content is None:
+                continue
+            if content[:2] != b"PK":
+                raise ValueError(f"[{NAME}] {year}: no workbook, it begins with {content[:200]!r}")
+            save_raw(content, NAME, _file(year).name)
+            known = {**_links(source_dir(NAME)), str(year): {"url": url, "fetched": dt.date.today().isoformat()}}
+            save_raw(json.dumps(known, indent=1), NAME, LINKS)
             fetched.append(year)
     return fetched
 
@@ -286,10 +340,18 @@ def build() -> tuple[pd.DataFrame, list[SeriesMeta]]:
 
     parts, places = [], {}
     for year in FILES:
-        df, found = read(_file(year).read_bytes(), year)
+        if not _file(year).exists():
+            continue
+        try:
+            df, found = read(_file(year).read_bytes(), year)
+        except Exception as e:  # ARSO's corrected files can be laid out anew: the other years go in, this one is kept
+            log.warning("[%s] the file of %d cannot be read and is left out: %s", NAME, year, e)
+            continue
         parts.append(df)
         for code, p in found.items():  # the newest name and position, but no position lost
             places[code] = {**p, "at": p["at"] or places.get(code, {}).get("at")}
+    if not parts:
+        raise ValueError(f"[{NAME}] no file that can be read")
     df = pd.concat(parts, ignore_index=True)
     df["series_id"] = f"{NAME}:" + df["code"] + ":" + df["variable"]
     units, meta = {v: u for v, u, _ in COLUMNS.values()}, []
@@ -329,8 +391,9 @@ def plan(product: str, opts: Options) -> list[Chunk]:
 
 
 def run(product: str, opts: Options) -> list[str]:
-    """Once. With ``--force`` all files are asked for again."""
-    if Archive(NAME, opts.today).on_disk("samples") and not opts.force:
+    """By hand. A second run asks only for the years that are missing; with ``--force`` for all."""
+    missing = [y for y in FILES if not _file(y).exists()]
+    if Archive(NAME, opts.today).on_disk("samples") and not missing and not opts.force:
         return []
     if opts.dry_run:
         return ["samples"]
@@ -339,4 +402,6 @@ def run(product: str, opts: Options) -> list[str]:
     save_frame(df, NAME, "samples")
     write_series_meta(NAME, meta)
     log.info("[%s] %d series, %d values, to %s", NAME, len(meta), len(df), df["timestamp"].max())
+    if missing := [str(y) for y in FILES if not _file(y).exists()]:
+        log.warning("[%s] no file for %s", NAME, ", ".join(missing))
     return ["samples"]
