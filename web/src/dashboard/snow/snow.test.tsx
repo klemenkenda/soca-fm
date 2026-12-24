@@ -70,7 +70,7 @@ describe('the snow at Kredarica', () => {
     expect(screen.queryByText(/missing from ARSO/)).toBeNull();
     unmount();
     show(<Scene snow={snow} />, '2002-12-18T20:40:00Z');
-    expect(screen.getByText(/have been missing from ARSO's feed since 18 December 2002 at 21:40/)).toBeInTheDocument();
+    expect(screen.getByText(/have been missing from ARSO's feed since 18 Dec 2002, 21:40/)).toBeInTheDocument();
   });
   it('says so where nothing is known, and does not call a bare place 0 cm', () => {
     show(<Scene snow={snow} />);

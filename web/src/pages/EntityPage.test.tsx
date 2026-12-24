@@ -53,6 +53,17 @@ test('the page of a camera counter says what it cannot see in the dark', async (
   expect(await screen.findByRole('note')).toHaveTextContent('does not mean an empty road');
 });
 
+test('a series that has ended says to when it has data, and a licence nobody stated is said in words', async () => {
+  const ended = { ...series(3, 'published', 'salinity', 'salt', '2026-04-01T08:15:00Z'), latest: null };
+  const api = place([ended]) as Record<string, { body: object }>;
+  const credit = { source: 'x', title: 'Counters', licence: 'None stated: the README says "Open data"', licence_url: 'https://example.org/l' };
+  api['GET /api/v1/entities/5'] = { body: { ...api['GET /api/v1/entities/5']!.body, attribution: [credit] } };
+  stubApi(api);
+  await renderApp('/entities/5');
+  expect(await screen.findByText('data to 1 Apr 2026, 10:15')).toBeInTheDocument();
+  expect(screen.getAllByRole('link', { name: 'no licence stated' })[0]).toHaveAttribute('href', 'https://example.org/l');
+});
+
 const whole = { series_id: 77, key: 'ec:si:public_power:solar', source: 'energy_charts', quantity: 'electric_generation', name: 'Generation: solar', unit: 'MW' };
 const plant = (kind: string, items: object[], me: object) => {
   const api = place(items) as Record<string, { body: object }>;

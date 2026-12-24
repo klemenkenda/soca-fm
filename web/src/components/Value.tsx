@@ -18,6 +18,7 @@ export function Value({
   of,
   remark,
   sample,
+  lastTime,
 }: {
   label: string;
   value: number | null | undefined;
@@ -38,6 +39,8 @@ export function Value({
   remark?: string | null;
   /** The value is of a sample taken now and then: said with its time. */
   sample?: boolean;
+  /** Where there is no current value: the last instant there are data for. */
+  lastTime?: string | null;
 }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
@@ -49,7 +52,7 @@ export function Value({
     <div className={css.value} data-stale={stale || undefined}>
       <div className={css.label}>{label}</div>
       {value == null ? (
-        <div className={css.none}>{t('state.noData')}</div>
+        <div className={css.none}>{lastTime ? t('state.dataTo', { time: formatInstant(lastTime, lang, timeLabel) }) : t('state.noData')}</div>
       ) : remark ? (
         <div className={css.number}>{told(t, `${formatNumber(value, lang, maxDigits)}${unit ? ` ${unit}` : ''}`, remark)}</div>
       ) : (

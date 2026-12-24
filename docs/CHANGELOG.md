@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Series that have ended say to when they have data (code)
+
+- On the page of a place and of a series, a series without a current value says "data to 1 Apr 2026, 10:15" instead of "No data", for example the published counts of traffic in Nova Gorica.
+- Where our records name no licence, the credit under the data and the catalogue say so in the language of the page. Before, a Slovenian page read "licenca None stated".
+- Kredarica: the time since when live values are missing is written with a short month, as elsewhere, which also mends its Slovenian grammar.
+- To deploy: pull; web build.
+
 ## 2026-12-24: Wrong hours in the load of Energy-Charts are marked and left out of two pages (code, D-215)
 
 - 39 hours whose load is wrong at the source are marked `suspect` (load, residual load, renewables' share of load). No value changes.

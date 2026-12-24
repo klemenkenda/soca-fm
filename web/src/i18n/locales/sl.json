@@ -96,6 +96,7 @@
     "waiting": "Preveč zahtevkov naenkrat. Kar manjka, se naloži samo v nekaj sekundah.",
     "loading": "Nalagam …",
     "noData": "Ni podatkov",
+    "dataTo": "podatki do {{time}}",
     "stale": "Podatki so starejši od pričakovanega: zadnji {{age}}.",
     "forbidden": "Tega ne smete videti. Če bi morali, se obrnite na skrbnika.",
     "loginNeeded": "Za to stran se prijavite.",
@@ -545,7 +546,9 @@
   "attribution": {
     "unvalidated": "samodejne meritve, nepreverjene",
     "label": "Viri podatkov",
-    "licence": "licenca {{licence}}"
+    "licence": "licenca {{licence}}",
+    "none": "licenca ni navedena",
+    "perSet": "licenca pri vsakem naboru posebej"
   },
   "situation": {
     "title": "Stanje",
@@ -632,6 +635,7 @@
     "publisher": "Izdajatelj",
     "licence": "Licenca",
     "noLicence": "Ni navedena",
+    "licencePerSet": "Pri vsakem naboru posebej",
     "licenceText": "Besedilo licence",
     "attribution": "Navedba vira",
     "access": "Dostop",
