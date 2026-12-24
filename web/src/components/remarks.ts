@@ -27,18 +27,21 @@ export const samplesOnly = (groups: { source: string }[]): boolean =>
 export const riverName = (t: TFunction, series: { source: string; variable?: string | null }): string =>
   RIVERS.includes(series.source) ? t(`riverQuality.${series.variable}`, { defaultValue: '' }) : '';
 
-/** What a list calls a series, in the language of the page. The registry's own name is in English: on a page in
- * another language the quantity leads and that name stands below it, since it tells apart two series of one quantity. */
+/** What a page calls a series, in its own language. The registry's name is in English, for some series also in
+ * Slovenian. Where it is not, the quantity leads on a Slovenian page and the English name is given beside it, since it
+ * tells apart two series of one quantity. */
 export function listed(
   t: TFunction,
   lang: string,
-  series: { source: string; variable?: string | null; name?: string | null },
+  series: { source: string; variable?: string | null; name?: string | null; name_sl?: string | null },
   quantity: string | null | undefined,
   code: string,
 ): { name: string; english?: string } {
   const own = seriesLabel(series, quantity ?? code);
   if (lang === 'en') return { name: riverName(t, series) || own };
-  const name = riverName(t, series) || quantity;
+  const known = riverName(t, series) || series.name_sl;
+  if (known) return { name: known };
+  const name = quantity;
   const english = series.name?.trim();
   return { name: name || own, ...(name && english && english !== name ? { english } : {}) };
 }

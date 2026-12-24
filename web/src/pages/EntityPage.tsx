@@ -14,7 +14,7 @@ import { EventPhases } from '../components/events/EventPhases';
 import { PlantProduction } from '../components/map/PlantProduction';
 import { TypeWord } from '../components/map/PlantSign';
 import { impossible, insteadOf } from '../components/possible';
-import { riverName, sampled, told } from '../components/remarks';
+import { listed, sampled, told } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import { WaterFacts } from '../components/WaterFacts';
@@ -29,7 +29,6 @@ import {
   formatTime,
   formatUnit,
   plainCode,
-  seriesLabel,
 } from '../format';
 import { useNow } from '../hooks';
 import { placeName } from '../placeName';
@@ -232,11 +231,16 @@ export function EntityPage() {
                                 t(`statistic.${sampled(series) && series.statistic === 'instant' ? 'sample' : series.statistic}`, { defaultValue: plainCode(series.statistic) }) +
                                 (series.period_s ? `, ${formatPeriod(series.period_s)}` : '');
                               const from = series.variable ? `${series.variable} (${series.source})` : series.source;
+                              // a series without a name of its own is told by how it is measured: its quantity is above
+                              const called = series.name?.trim() || series.name_sl ? listed(t, lang, series, name(code), code) : listed(t, 'en', series, how, how);
                               return (
                                 <tr key={series.series_id}>
                                   <td>
-                                    <Link to={`/series/${series.series_id}`}>{ours(series.variable) || riverName(t, series) || seriesLabel(series, how)}</Link>
-                                    <span className={css.sub}>{series.name?.trim() ? `${how} · ${from}` : from}</span>
+                                    <Link to={`/series/${series.series_id}`}>{ours(series.variable) || called.name}</Link>
+                                    <span className={css.sub}>
+                                      {!ours(series.variable) && called.english && <span lang="en">{called.english} · </span>}
+                                      {series.name?.trim() ? `${how} · ${from}` : from}
+                                    </span>
                                   </td>
                                   <td className={css.num}>
                                     {latest?.value == null
@@ -290,7 +294,7 @@ export function EntityPage() {
                     place={data.entity_id}
                     nameOf={(sid) => {
                       const s = data.series.find((x) => x.series_id === sid);
-                      return s && (ours(s.variable) || riverName(t, s) || seriesLabel(s, name(s.quantity ?? s.variable ?? '')));
+                      return s && (ours(s.variable) || listed(t, lang, s, name(s.quantity ?? s.variable ?? ''), '').name);
                     }}
                   />
                 </Suspense>

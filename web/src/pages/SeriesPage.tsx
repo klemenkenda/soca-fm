@@ -10,13 +10,13 @@ import { OfficialWarningsAt } from '../components/alerts/OfficialWarnings';
 import { SourceNote } from '../components/Attribution';
 import { Download } from '../components/Download';
 import { impossible } from '../components/possible';
-import { riverName, sampled } from '../components/remarks';
+import { listed, sampled } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { SeriesForecast } from '../components/SeriesForecast';
 import { Answer } from '../components/states';
 import states from '../components/states.module.css';
 import { Value } from '../components/Value';
-import { formatCount, formatInstant, formatNumber, formatPeriod, formatUnit, plainCode, seriesLabel } from '../format';
+import { formatCount, formatInstant, formatNumber, formatPeriod, formatUnit, plainCode } from '../format';
 import { placeName } from '../placeName';
 import css from './page.module.css';
 
@@ -40,7 +40,7 @@ export function SeriesPage() {
         {(data) => {
           const code = data.quantity ?? data.variable ?? '';
           const quantity = quantities.data?.get(code)?.name ?? plainCode(code);
-          const name = riverName(t, data) || seriesLabel(data, quantity);
+          const { name, english } = listed(t, lang, data, quantities.data?.get(code)?.name, plainCode(code));
           const lead = [data.place && placeName(data.place, t), name === quantity ? null : quantity].filter(Boolean).join(' · ');
           const wrong = impossible(data.latest?.value, data.unit, quantities.data?.get(code));
           return (
@@ -48,6 +48,11 @@ export function SeriesPage() {
               <TabName name={[data.place && placeName(data.place, t), name].filter(Boolean).join(', ')} />
               <h1>{name}</h1>
               {lead && <p className={css.lead}>{lead}</p>}
+              {english && (
+                <p className={css.lead} lang="en">
+                  {english}
+                </p>
+              )}
               {data.entity_id != null && <OfficialWarningsAt entity={data.entity_id} />}
               <div className={css.card}>
                 <div className={css.cardHead}>

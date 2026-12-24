@@ -1,4 +1,4 @@
-import { seriesLabel, axisLabel, formatAge, formatCompact,
+import { around, seriesLabel, axisLabel, formatAge, formatCompact,
   formatCount, formatDay, formatNumber, formatTime, formatDuration, sayWhen } from './format';
 
 test('news of today and yesterday are named so, by the day in Slovenia', () => {
@@ -170,4 +170,10 @@ test('a series is called by its own name, and by its quantity where it has none'
   expect(seriesLabel({ name: null }, 'Electric power')).toBe('Electric power');
   expect(seriesLabel({ name: '  ' }, 'Electric power')).toBe('Electric power');
   expect(seriesLabel({}, 'Electric power')).toBe('Electric power');
+});
+
+test('a chart of a single value shows some hours round it, of a daily one some days, and never years', () => {
+  expect(around(1000, 5000, 60)).toEqual([1000, 5000]);
+  expect(around(100_000, 100_000, null)).toEqual([100_000 - 21_600, 100_000 + 21_600]);
+  expect(around(900_000, 900_000, 86_400)).toEqual([900_000 - 432_000, 900_000 + 432_000]);
 });

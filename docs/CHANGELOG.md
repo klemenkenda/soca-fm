@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Slovenian names of series also on the pages of places and series and on the map (code)
+
+- The API gives `name_sl` beside the English `name` of a series, where `registry/series_names.py` has one.
+- On Slovenian pages a series has that name. Where there is none it has the name of its quantity, with the English name beside it, since it tells apart two series of one quantity. The catalogue does the same.
+- A chart with a single value shows some hours round it, or days where the values are daily. It drew years before, as for a source on its first day.
+- To deploy: pull; `jobs restart api`; web build. No migration.
+
 ## 2026-12-24: The helper tells operators how the system runs, and finds one's own dashboards, D-209 (code)
 
 - "Do all jobs run?" is answered for operators from the records behind the page Operations: how many jobs and downloads run or are in trouble, the open problems, and for one job its state and last good run. The language model gets the names of these numbers and nothing else, not even whether a job of the asked name exists.

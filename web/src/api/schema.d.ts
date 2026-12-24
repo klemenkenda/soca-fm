@@ -10840,6 +10840,11 @@ export interface components {
              * @example Production of hydro plants on the transmission grid
              */
             name?: string | null;
+            /**
+             * Name Sl
+             * @description The same in Slovenian; null where we have no Slovenian for it.
+             */
+            name_sl?: string | null;
             /** Official */
             official: boolean;
             /**
@@ -11027,6 +11032,11 @@ export interface components {
              * @example Production of hydro plants on the transmission grid
              */
             name?: string | null;
+            /**
+             * Name Sl
+             * @description The same in Slovenian; null where we have no Slovenian for it.
+             */
+            name_sl?: string | null;
             /** Official */
             official: boolean;
             /**
@@ -11212,6 +11222,11 @@ export interface components {
              * @example Production of hydro plants on the transmission grid
              */
             name?: string | null;
+            /**
+             * Name Sl
+             * @description The same in Slovenian; null where we have no Slovenian for it.
+             */
+            name_sl?: string | null;
             /** Official */
             official: boolean;
             /**

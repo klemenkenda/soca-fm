@@ -18882,6 +18882,18 @@
             ],
             "title": "Name"
           },
+          "name_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same in Slovenian; null where we have no Slovenian for it.",
+            "title": "Name Sl"
+          },
           "official": {
             "title": "Official",
             "type": "boolean"
@@ -19346,6 +19358,18 @@
               "Production of hydro plants on the transmission grid"
             ],
             "title": "Name"
+          },
+          "name_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same in Slovenian; null where we have no Slovenian for it.",
+            "title": "Name Sl"
           },
           "official": {
             "title": "Official",
@@ -19832,6 +19856,18 @@
               "Production of hydro plants on the transmission grid"
             ],
             "title": "Name"
+          },
+          "name_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same in Slovenian; null where we have no Slovenian for it.",
+            "title": "Name Sl"
           },
           "official": {
             "title": "Official",

@@ -62,7 +62,7 @@ import css from '../components/map/map.module.css';
 import { TypeWord } from '../components/map/PlantSign';
 import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
 import { impossible, insteadOf, LeftOut } from '../components/possible';
-import { riverName, sampled, samplesOnly, told } from '../components/remarks';
+import { listed, sampled, samplesOnly, told } from '../components/remarks';
 import { SeriesChart } from '../components/SeriesChart';
 import { Answer } from '../components/states';
 import {
@@ -73,7 +73,7 @@ import {
   formatNumber,
   formatTime,
   formatUnit,
-  plainCode, seriesLabel,
+  plainCode,
 } from '../format';
 import { useNow, useTheme } from '../hooks';
 import { Icon } from '../shell/icons';
@@ -142,8 +142,9 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
   const quantities = useQuantities(lang);
   const [chosen, setChosen] = useState<number | null>(null);
   const [filter, setFilter] = useState('');
-  const name = (s: SeriesWithLatest) =>
-    riverName(t, s) || seriesLabel(s, quantities.data?.get(s.quantity ?? '')?.name ?? plainCode(s.variable ?? s.quantity ?? s.key));
+  const called = (s: SeriesWithLatest) =>
+    listed(t, lang, s, quantities.data?.get(s.quantity ?? '')?.name, plainCode(s.variable ?? s.quantity ?? s.key));
+  const name = (s: SeriesWithLatest) => called(s).name;
 
   return (
     <aside className={css.drawer} aria-label={t('map.place')}>
@@ -156,7 +157,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
             (a, b) => (b.last_ts ?? '').localeCompare(a.last_ts ?? '') || name(a).localeCompare(name(b), lang),
           );
           const q = filter.trim().toLowerCase();
-          const shown = q ? list.filter((s) => `${name(s)} ${s.key}`.toLowerCase().includes(q)) : list;
+          const shown = q ? list.filter((s) => `${name(s)} ${s.name ?? ''} ${s.key}`.toLowerCase().includes(q)) : list;
           const open = list.find((s) => s.series_id === chosen) ?? list[0];
           return (
             <>
@@ -209,6 +210,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
                               : ''}
                         </span>
                         <span className={css.seriesMeta}>
+                          {called(s).english && <span lang="en">{called(s).english}, </span>}
                           {s.source}
                           {s.last_ts
                             ? `, ${

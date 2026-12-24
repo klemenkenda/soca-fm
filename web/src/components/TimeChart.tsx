@@ -4,7 +4,7 @@ import 'uplot/dist/uPlot.min.css';
 import { useEffect, useRef } from 'react';
 import uPlot from 'uplot';
 
-import { axisLabel, formatNumber, locale, withGaps } from '../format';
+import { axisLabel, around, formatNumber, locale, withGaps } from '../format';
 import { temperatureColour } from '../colours';
 import { useTheme } from '../hooks';
 import type { Limits } from './remarks';
@@ -203,7 +203,7 @@ export default function TimeChart(props: TimeChartProps) {
         tzDate: (t) => uPlot.tzDate(new Date(t * 1000), zone),
         legend: { show: false },
         cursor: { y: false },
-        scales: { x: { time: true }, y: { range: yRange } },
+        scales: { x: { time: true, range: (_u, a, b) => around(a, b, periodS) }, y: { range: yRange } },
         hooks: { draw: [drawLines] },
         axes: [
           { ...axis, space: 110, values: (u, splits) => tick(u, splits) },
