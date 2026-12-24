@@ -3483,3 +3483,19 @@ A process that still runs older code is not held back by this: after a deploy th
 - **The model is named** in the panel and in the answer to who answers, from the setting and never typed in.
 
 **Consequences.** An answer that holds closed values is not repeated to the model with the next question, as before. A source for admins only stays left out for admins too (D-202). Still to come: alerts, missing data and its reasons, registers of objects, results of scenarios, the accuracy of our forecasts, jobs, and dashboards that are not public.
+
+## D-210: Impossible temperatures and dead humidity sensors of road weather stations (2026-12-24)
+
+**Context.** Some road weather stations of NAP send an air temperature or a dew point that cannot be, and some a relative humidity of 0 % and nothing else. The feed does not mark such readings. They stood on the pages as the newest value, with an open alert beside them.
+
+**Decision.**
+
+- **Two rules, kept apart**, by the owner's decision of 24 December 2026: 0 % for a while can happen and is not to be hidden.
+- **Impossible:** an air temperature outside -50 to 50 °C, a dew point outside -60 to 35 °C, the ranges the alerts use. Each reading is judged by itself.
+- **Dead humidity:** exactly 0 % at every reading for seven days. Stations that had other readings before and after have been at 0 % for some days, so a week keeps clear of them. The first other reading is valid at once and the count begins again. A silence of more than a day, of the station or of us, does not count and does not end the spell.
+- **Marked `invalid` in the raw tables, never dropped or changed.** A mark set only in the database would be lost when the table of the day is loaded again.
+- The poller marks from the day the week is full. The command `python -m soca_fm.ingest._nap_checks` marks the whole spell in the stored tables, from its first reading.
+
+**Alternatives.** Marking single values by hand; hiding every 0 %; a limit just above 0 %, which would hide true dry spells.
+
+**Consequences.** A sensor that dies is seen after a week, not at once. A station that goes back and forth between 0 % and other readings is not judged. A dew point that a station works out from a wrong humidity stays, as long as it lies within its range.
