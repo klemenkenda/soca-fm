@@ -3543,3 +3543,21 @@ A process that still runs older code is not held back by this: after a deploy th
 **History, a plan only.** The site answers for days back to 2010 at least. One table a day and station makes about 90,000 requests for air and water and 80,000 for weather, some 0.2 GB compressed. At one in two seconds that is two and four days without a break; it would go slowly, from sentinel only, and after EIMV has answered.
 
 **Consequences.** Places come from EIMV's own reports, to a metre. Medvode, Kidričevo and the Paka have none yet and are not on the map.
+
+## D-211: Noise and dust in the port of Koper, live, with a login only (2026-12-24)
+
+**Context.** Luka Koper shows the last values of its instruments at zivetispristaniscem.si: noise at three meters, dust, and the sea. We had no live noise at all. On 24 December 2026 the noise moved in each of three looks (04:15, 04:41 and 06:10 local time), the dust from 4:14 to 5:15 and 6:17.
+
+**The terms.** None were found on the site on that day, only "© 2026 Luka Koper d.d."; robots.txt closes only the administration.
+
+**Decision.**
+
+- **Restricted**, places too: with a login only. The port has not been asked yet; a letter is ready for the owner to send. If it says no, the job is stopped and the source removed.
+- **One page every 15 minutes**, 96 requests and about 2.4 MB a day. After a refusal nothing is asked for 24 hours, also over a restart; EIMV's job now shares that code.
+- **The sea is kept raw only.** In looks some minutes apart the current changed while its block kept the same time. Until it is clear which moment a value belongs to, no series is made of it. The raw answers have it from the first day, with the time of the fetch.
+- **Each value has the time of its own block.** So an old value never looks new; read twice, it is one value, and the last reading counts.
+- **Noise is not compared with limit values and raises no alert.** The meters stand inside the port, and the page says that the values are informative and do not show the noise at the first houses. The averaging time is not stated.
+- **Dust is a quantity of its own, not PM10**, as the page does not say which particles are meant. No alert rests on it: the value changes abruptly, and why is not known.
+- **No positions**: none are published, so the instruments are not on the map.
+
+**Consequences.** There is no history: our archive starts with the job. A unit that is not known is an error in the log, and the value is left out.

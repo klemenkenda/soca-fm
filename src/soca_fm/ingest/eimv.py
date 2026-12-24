@@ -36,12 +36,12 @@ from typing import Any, ClassVar, NamedTuple
 
 import pandas as pd
 
-from . import updates
+from ._resting import RestingPoller
 from .common import get_session
 from .contract import Connector, Options, Product
 from .http import fetch
 from .meta import SeriesMeta
-from .poller import FeedSpec, Poller
+from .poller import FeedSpec
 
 log = logging.getLogger("soca_fm.ingest")
 
@@ -152,14 +152,9 @@ COLUMNS = {
 FEEDS = {"air": ("", "-hidro"), "weather": ("-meteo",)}
 FROM_MINUTE = 27
 AGAIN_FROM = 6  # o'clock, UTC+1: from then on the day before is asked for once more
-REST = pd.Timedelta(hours=24)
 _ROW = re.compile(r"<tr\b.*?</tr>", re.S | re.I)
 _CELL = re.compile(r"<t[dh]\b[^>]*>(.*?)</t[dh]>", re.S | re.I)
 _HOUR = re.compile(r"(\d{1,2}):00")
-
-
-class Refused(RuntimeError):
-    """The site does not want the request: nothing is asked for a day."""
 
 
 def rows_of(page: str) -> list[list[str]]:
@@ -239,7 +234,7 @@ def parse(answers: list[dict[str, str]], asked: pd.Timestamp) -> tuple[pd.DataFr
     return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), list(metas.values())
 
 
-class Eimv(Poller):
+class Eimv(RestingPoller):
     source = NAME
     feeds: ClassVar[dict[str, FeedSpec]] = {
         "air": FeedSpec(every=HOUR, raw_every=1),
@@ -251,29 +246,14 @@ class Eimv(Poller):
     def __init__(self, session: Any = None):
         self.session = session
 
-    # ---- what outlives a restart: until when nothing is asked, and which days were asked for again
-    def _notes(self) -> dict[str, Any]:
-        try:
-            return json.loads((self.root / "notes.json").read_text("utf-8"))
-        except (OSError, ValueError):
-            return {}
-
-    def _note(self, **new: Any) -> None:
-        updates._save_state(self.root / "notes.json", {**self._notes(), **new})
-
-    def rests(self) -> bool:
-        until = self._notes().get("rest_until")
-        return bool(until) and self.now() < pd.Timestamp(until)
-
     # ---- when
     def poll(self, feeds, state, *, due_only):
-        if self.rests() or (due_only and self.now().minute < FROM_MINUTE):
+        if due_only and self.now().minute < FROM_MINUTE:
             return {}
         return super().poll(feeds, state, due_only=due_only)
 
     def _pause(self, feeds, state):
-        minute = self.now().minute
-        if self.rests() or minute < FROM_MINUTE:
+        if self.now().minute < FROM_MINUTE:
             return self.tick
         return super()._pause(feeds, state)
 
@@ -291,10 +271,7 @@ class Eimv(Poller):
                 "tinterval": "1h",
             },
         )
-        if 300 <= r.status_code < 500:
-            raise Refused(f"HTTP {r.status_code}")
-        r.raise_for_status()
-        return r.content.decode("utf-8", "replace")  # the title of Kidričevo alone is in another encoding
+        return self.answer(r).content.decode("utf-8", "replace")  # the title of Kidričevo alone is in another encoding
 
     def fetch(self, feed: str) -> bytes | None:
         if self.rests():  # the other feed was refused a moment ago
@@ -312,11 +289,7 @@ class Eimv(Poller):
                         continue
                     if answers:
                         time.sleep(self.pause_s)
-                    try:
-                        page = self._ask(code, table, day)
-                    except Refused as e:
-                        self._note(rest_until=(self.now() + REST).isoformat(), why=str(e))
-                        raise RuntimeError(f"EIMV refused ({e}): nothing is asked for 24 hours") from e
+                    page = self._ask(code, table, day)
                     answers.append({"station": code, "table": table, "day": day.isoformat(), "page": page})
         if again:
             self._note(**{feed: yesterday.isoformat()})
@@ -329,12 +302,4 @@ class Eimv(Poller):
 def run(product: str, opts: Options) -> list[str]:
     if opts.dry_run:
         return []
-    poller = Eimv()
-    if not opts.once:
-        poller.run()  # for ever
-    if poller.rests():
-        raise RuntimeError(f"EIMV refused: nothing is asked until {poller._notes()['rest_until']}")
-    stats = poller.run(once=True)
-    if any(n < 0 for n in stats.values()):
-        raise RuntimeError("EIMV's tables could not be read")
-    return [f"_polls/{k}" for k, n in stats.items() if n > 0]
+    return Eimv().run_product(opts.once)

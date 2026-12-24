@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Noise and dust in the port of Koper, live, D-211 (code)
+
+- New source `port_koper`, with a login only: noise at three meters inside the port, and dust of a kind that is not stated. The sea on the same page is kept raw only, as the time of its values is not clear. One page every 15 minutes, raw values, no positions, no history.
+- Two new quantities: noise level, and dust in the air of no stated kind (not PM10).
+- The rest of 24 hours after a refusal is now shared code (`ingest/_resting.py`), used by `eimv` too, with the same behaviour.
+- To deploy: pull; the supervisor starts the job `port_koper` (do not start it by hand); `jobs restart eimv`; `jobs restart loader`, wait for the first load of `port_koper`, then `jobs restart registry` once and `jobs restart api`; web build for the names. No migration.
+
 ## 2026-12-24: River quality from ARSO: 2025, and the original files for visitors too, D-206 (code)
 
 - The file of 2025 is added. The counts in D-206 are now those of the corrected files, and 21 places are shared with `river_quality`, not 24.
