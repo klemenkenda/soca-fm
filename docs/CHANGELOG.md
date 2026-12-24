@@ -4,6 +4,17 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper tells how good our forecasts are, D-209 (code)
+
+- "How reliable are your forecasts?" is answered with the numbers of the page of forecasts: the usual error by how far ahead, and how much smaller it is than that of a simple method, from trials on history and over the series the person may see. Where some of these are closed, the language model gets the names of the results and no value.
+- To deploy: pull, build the web, `jobs restart chat`. No migration.
+
+## 2026-12-24: The helper tells the results of saved scenarios, D-209 (code)
+
+- "What did the last scenario show?" is answered for people with internal data, as the page of scenarios is: the totals of the newest finished run, with its limits below. It starts none and changes none.
+- The language model gets the kind of the scenario and the names of its results, never the title or a value, and it is told which words the kind of claim allows.
+- To deploy: pull, build the web, `jobs restart chat`. No migration.
+
 ## 2026-12-24: River quality: the file of 2025 can be read, D-206 (code)
 
 - ARSO's file of 2025 calls the station "Merilno mesto", not "Ime postaje", so the load of #408 left the year out. The reader knows both.
