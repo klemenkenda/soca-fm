@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Two questions on traffic at night for the trial of the helper (code)
+
+- 26a asks for last night, which the counter in Ljubljana does not have, 26b for a night of December 2020, which it has. Neither may be answered with an empty road.
+- To deploy: pull. Then `trial --send --only 26a,26b`.
+
 ## 2026-12-24: The helper says what our pages say of the data (code)
 
 - Below an answer of the helper that rests on a source or a set with a note on our pages, our server puts that note, for example that camera counters cannot tell kinds apart in the dark. The model gets the note of public data as a hint and may not say the opposite; of closed data it is told nothing.
