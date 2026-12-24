@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Sentences on the load of Energy-Charts and on the missing days of radiation, and on noise in towns (text only)
+
+- Load, residual load and the renewables' share of load of Energy-Charts say that single hours since 2015 are wrong at the source. These are the hours that D-215 marks. No value and no mark changes.
+- The note of `radioaktivnost` says that the dose rate of most stations has gaps between 10 and 18 December 2026, as the source gave no values. It stands where it stood before: at series that began before September 2018.
+- The note of `sensware` says that its noise level is not measured by the rules on limit values and is not to be compared with them.
+- Corrected in the assistant's lesson `radiation-rain-empty`: the daily run reads the whole current year again, not about two weeks.
+- To deploy: pull, restart the API, build the web.
+
 ## 2026-12-24: Clear names for the stations of towns (names only, D-220)
 
 - In Slovenian the three noise levels of `sensware` have three names, and the highest wind of the hour is no longer called just wind speed.
