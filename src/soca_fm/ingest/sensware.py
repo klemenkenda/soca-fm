@@ -53,7 +53,7 @@ AUTH = None
 SITE = "https://iot.sensware.si"
 URL = f"{SITE}/api/dataseries/getAll"
 PROVENANCE = dict(
-    publisher="Alfa Proxima d.o.o., for the municipalities",
+    publisher="Alfa Proxima d.o.o.",
     landing=SITE,
     endpoints=[f"{URL}?locationId=<station>&culture=sl"],
     docs="https://alfa-proxima.com/digitalna-platforma/",
@@ -170,7 +170,7 @@ STATIONS = {  # as on the platform's map
     "kranj_presernova": Station("Kranj, Prešernova ulica", "25ea47b1-e4e2-48fe-e9c1-08de63ca493b", 46.240429, 14.356079, "meteo", True),
     "kranj_pungert": Station("Kranj, Pungert", "d81c17a9-15fe-4cdc-e9c2-08de63ca493b", 46.235999, 14.356261, "meteo", True),
     "kranj_tomsiceva": Station("Kranj, Tomšičeva ulica", "6b4e2f9e-a154-4aca-e9c3-08de63ca493b", 46.237756, 14.354799, "meteo", True),
-    "kranj_cicada": Station("Kranj, CICADA4CE", "33cbe42d-cd4d-4e25-6a45-08def9d7c5cc", 46.242574, 14.355558, "meteo", True),
+    "kranj_cicada": Station("Kranj, Koroška cesta (vzhod)", "33cbe42d-cd4d-4e25-6a45-08def9d7c5cc", 46.242574, 14.355558, "meteo", True),
     "kranj_laze": Station("Kranj, Laze", "877b78d1-1bc3-4f44-a943-b0d200b43006", 46.231495, 14.330543),
     "kranj_orehek": Station("Kranj, Orehek", "b0930387-281c-4da8-98aa-b0d200b45f78", 46.2266, 14.3581, temperature=True),
     "kranj_planina": Station("Kranj, Planina", "f922fe6f-6fe4-4f89-ad07-b0d200b4955f", 46.241408, 14.363593, temperature=True),
