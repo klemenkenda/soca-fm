@@ -589,6 +589,8 @@ class Desk:
         all_boards = len(parts) == 1 and parts[0].startswith(("dashboard", "plošč"))
         codes = quantities.match(a.text, self._quantities)
         codes += [c for c in quantities.ALSO.get(codes[0], ()) if c in self._quantities] if codes else []
+        # beside one that is open, another of which nothing is open is not worth a word
+        codes = [c for c in codes if self._has(c)] or codes
 
         def fits(rows: Sequence[Row], *of: str) -> list[Row]:
             texts = [" ".join(str(r[k]) for k in of if r.get(k)) for r in rows]
@@ -634,21 +636,28 @@ class Desk:
     def _measured_by(self, code: str) -> Row:
         """A quantity, with the sources that have most series of it."""
         rows = self.conn.execute(
-            "SELECT so.name, count(*) FROM series s JOIN source so USING (source_id) JOIN quantity q USING (quantity_id) "
+            "SELECT so.name, count(*), array_agg(DISTINCT s.kind) FROM series s JOIN source so USING (source_id) "
+            "JOIN quantity q USING (quantity_id) "
             f"WHERE q.code = %s AND {self.access.clause('s.access_class', 's.source_id')} GROUP BY 1 ORDER BY 2 DESC, 1",
             [code],
         ).fetchall()
-        sources = [self._sources[name] for name, _ in rows if name in self._sources][:5]
+        sources = [self._sources[name] for name, *_ in rows if name in self._sources][:5]
+        kinds = sorted({k for name, _, of in rows if name in self._sources for k in of})
         few = [{k: v for k, v in self._source(s).items() if k != "series"} for s in sources]
         if not few:
             return {"code": code, "name": self._tell(self._name(self._quantities[code])), "no_series": self._none(code)}
-        return {"code": code, "name": self._tell(self._name(self._quantities[code])), "sources": few}
+        return {"code": code, "name": self._tell(self._name(self._quantities[code])), "sources": few, "kinds": kinds}
 
     def _none(self, code: str) -> str:
         """The same words whether there are none or only closed ones. That the site also holds closed data is not told here:
         the model made "closed data of this quantity" of it. Our server adds it to the answer (``worker.finish``)."""
         self.none_open = True
         return f"no series of {code} is open to this person. Do not look further; say this and no more: not why, and not that the site has none"
+
+    def _none_measured(self, code: str) -> str:
+        """As ``_none``, where the person sees only models or forecasts of it."""
+        self.none_open = True
+        return f"no measured series of {code} is open to this person: say so in these words, and never that none is measured or that there are no values"
 
     def _has(self, code: str) -> bool:
         """Is there any series of it that this person may see?"""
@@ -1030,6 +1039,8 @@ class Desk:
                 continue
             if kind != "measured":
                 said["these_values_are"] = kind
+                if a.kind is None and kind in ("model", "satellite"):
+                    said["measured"] = self._none_measured(code)
             older = len({r["entity_id"] for r in rows if not r["shut"]} - {r["entity_id"] for r in fresh})
             if any(r["shut"] for r in rows):  # how many places there are is not told of closed data
                 said.pop("measured_in_places", None)
@@ -1046,6 +1057,10 @@ class Desk:
             return fresh, said
         if a.kind is None and registry.series(self.conn, self.access, **{**how, "limit": 1}, kind="forecast"):
             why["but"] = "there are forecasts of it: kind forecast"
+        if a.kind in (None, "measured") and not registry.series(
+            self.conn, self.access, **{**how, "limit": 1}, kind="measured"
+        ):
+            why["measured"] = self._none_measured(code)
         return [], {**wider, **why}
 
     def _in_waters(self, rows: list[Row], water: str | None) -> tuple[list[Row], Row]:
@@ -1170,9 +1185,9 @@ class Desk:
             return said
         shut = any(r["shut"] for r in fresh)
         d = compute.distribution([r["x"] for r in fresh])
-        of, bars = unit(fresh[0]["unit"]), d.pop("bars")
+        of, (bars, below, above) = unit(fresh[0]["unit"]), d.pop("bars")
         ends = {"lowest_place": min(fresh, key=lambda r: r["x"]), "highest_place": max(fresh, key=lambda r: r["x"])}
-        most = max(bars, key=lambda b: b[2])
+        most = max(bars[below : len(bars) - above], key=lambda b: b[2])
         values = {
             "places": Value(d.pop("n")), **{k: Value(x, of) for k, x in d.items()},
             "commonest_from": Value(most[0], of), "commonest_to": Value(most[1], of),
@@ -1189,9 +1204,14 @@ class Desk:
                 self._tell(str(r["place"]))
             said["paths_of_the_lowest_and_the_highest"] = [f"/series/{r['series_id']}" for r in ends.values()]
         key = self._add(Result(name, code if shut else name, values, shut))
+        sl = self.lang == "sl"
         points = [[f"{words.number(lo, self.lang)} \N{EN DASH} {words.number(hi, self.lang)}" if hi > lo else words.number(lo, self.lang), n]
                   for lo, hi, n in bars]  # fmt: skip
-        what = "število krajev po vrednosti" if self.lang == "sl" else "number of places by value"
+        if below:
+            points[0][0] = f"{'pod' if sl else 'below'} {words.number(bars[0][1], self.lang)}"
+        if above:
+            points[-1][0] = f"{'nad' if sl else 'above'} {words.number(bars[-1][0], self.lang)}"
+        what = "število krajev po vrednosti" if sl else "number of places by value"
         line = {"series_id": None, "name": f"{name}: {what}{f' ({of})' if of else ''}", "unit": None, "points": points,
                 "few_values": []}  # fmt: skip
         first, last = values["oldest_at"].x.isoformat(), values["newest_at"].x.isoformat()
@@ -1199,7 +1219,8 @@ class Desk:
             {"type": "chart", "kind": "bars", "series": [line], "category": "range", "from": first, "to": last}
         )
         self.blocks.append({"type": "method", "items": self._origins(fresh, code), "how": "distribution"})
-        return {"results": [self._told(key)], **said, "shown_on_the_page": ["histogram"]}
+        say = "Porazdelitev je na sliki spodaj." if sl else "The picture below shows how they are spread."
+        return {"results": [self._told(key)], **said, "shown_on_the_page": ["histogram"], "say_of_the_histogram": say}
 
     def _waters(self, places: Sequence[int]) -> dict[int, tuple[str, str | None]]:
         """What water these places measure: (its kind, its name). What is no place of water is left out."""

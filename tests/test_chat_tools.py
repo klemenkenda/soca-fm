@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("psycopg")
 
 from soca_fm.auth.access import Access
-from soca_fm.chat import tools, words
+from soca_fm.chat import compute, tools, words
 from soca_fm.chat.tools import Desk
 
 TWIN = Path(__file__).parent / "fixtures" / "twin_small.sql"
@@ -684,3 +684,74 @@ def test_that_closed_events_are_in_a_municipality_is_not_told(twin):
     assert seen == ["1 of type Test B.", "0 of type Test B."]
     assert "Test B" not in words.own(d.results, "en")  # our own words do not list what is not there
     assert "Test B" not in json.dumps(desk(twin).run("events", asked))
+
+
+def test_where_only_a_model_is_open_it_is_not_said_that_nothing_is_measured(twin):
+    """Somebody without rights was told that there are no measured dew points: there are, and none is open to them."""
+    dew_points(twin)
+    said = "no measured series of dew_point is open to this person"
+    twin.execute(
+        "INSERT INTO series (series_id, key, source_id, entity_id, quantity_id, variable, unit, statistic, period, kind, official, access_class) "
+        "OVERRIDING SYSTEM VALUE SELECT 600, 'arso_live:dewm', 1, 1, quantity_id, 'dm', 'Cel', 'instant', '1 hour', 'model', false, 'public' FROM quantity WHERE code = 'dew_point'"
+    )
+    for asked in ({"quantity": "dew_point"}, {"quantity": "dew_point", "kind": "measured"}):
+        d = desk(twin)
+        got = d.run("distribution", asked)
+        assert got["measured"].startswith(said) and "sunseed" not in json.dumps(got) and d.none_open
+    twin.execute("INSERT INTO series_latest (series_id, ts, value) VALUES (600, %s, 3)", [NOW - dt.timedelta(hours=1)])
+    got = desk(twin).run("distribution", {"quantity": "dew_point"})
+    assert got["these_values_are"] == "model" and got["measured"].startswith(said)
+    # whether there are closed ones or none at all, the words are the same
+    without = json.dumps(got)
+    twin.execute("DELETE FROM obs WHERE series_id BETWEEN 501 AND 506")
+    twin.execute("DELETE FROM series WHERE series_id BETWEEN 501 AND 506")
+    assert json.dumps(desk(twin).run("distribution", {"quantity": "dew_point"})) == without
+    (found,) = desk(twin).run("find", {"text": "dew point"})["quantities"]
+    assert found["kinds"] == ["model"]
+
+
+def test_of_two_quantities_that_are_meant_the_open_one_is_told(twin):
+    """Asked for traffic counts, the helper said that none is open, as the second quantity it looked for has only closed ones."""
+    twin.execute("UPDATE quantity SET code = 'traffic_flow', name_en = 'Traffic flow' WHERE code = 'pm10'")
+    twin.execute("UPDATE quantity SET code = 'daily_traffic', name_en = 'Daily traffic' WHERE code = 'active_power'")
+    d = desk(twin)
+    assert [q["code"] for q in d.run("find", {"text": "traffic counts"})["quantities"]] == [
+        "traffic_flow"
+    ] and not d.none_open
+    assert len(desk(twin, GRANTED).run("find", {"text": "traffic counts"})["quantities"]) == 2
+
+
+def test_one_far_value_does_not_make_a_row_of_empty_bars():
+    near = [x / 10 for x in range(-90, 41)]
+    got, below, above = compute.bars([-24.0, *near])
+    assert (below, above) == (1, 0) and got[0] == (-24.0, got[1][0], 1) and sum(b[2] for b in got) == 132
+    assert all(b[2] for b in got) and len(got) > 6  # what is near is drawn finer
+    assert compute.bars([*near, 60.0, 61.0])[1:] == (0, 1)
+    assert compute.bars(near)[1:] == (0, 0)
+    assert compute.bars([1.0, 1.0, 1.0, 50.0])[1:] == (0, 0)  # of four values one is not few
+    assert compute.bars([*near, *[60.0] * 40])[1:] == (0, 0)  # two groups are what is to be seen
+
+
+def test_the_far_bar_is_named_and_never_the_commonest(twin):
+    """And the words about the picture are ours: the model wrote broken Slovenian for "histogram"."""
+    twin.execute(
+        "INSERT INTO entity (entity_id, type, name, geom, access_class) OVERRIDING SYSTEM VALUE "
+        "SELECT 900 + n, 'station', 'Far ' || n, ST_SetSRID(ST_Point(15, 46), 4326), 'public' "
+        "FROM generate_series(1, 30) n"
+    )
+    twin.execute(
+        "INSERT INTO series (series_id, key, source_id, entity_id, quantity_id, variable, unit, statistic, period, kind, "
+        "official, access_class) OVERRIDING SYSTEM VALUE SELECT 900 + n, 'arso_live:far' || n, 1, 900 + n, quantity_id, 't', "
+        "'Cel', 'instant', '1 hour', 'measured', false, 'public' FROM quantity, generate_series(1, 30) n "
+        "WHERE code = 'air_temperature'"
+    )
+    twin.execute(
+        "INSERT INTO series_latest (series_id, ts, value) SELECT 900 + n, %s, CASE n WHEN 1 THEN -200 ELSE n / 10.0 END "
+        "FROM generate_series(1, 30) n",
+        [NOW - dt.timedelta(hours=1)],
+    )
+    d = desk(twin, lang="sl")
+    got = d.run("distribution", {"quantity": "air_temperature"})
+    names = [p[0] for p in d.blocks[0]["series"][0]["points"]]
+    assert names[0].startswith("pod ") and got["say_of_the_histogram"] == "Porazdelitev je na sliki spodaj."
+    assert "200" not in got["results"][0]["values"]["commonest_from"]

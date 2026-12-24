@@ -27,7 +27,7 @@ from soca_fm.auth.errors import AuthError
 from soca_fm.config import get_settings
 from soca_fm.ingest import common as ingest
 
-from . import PROVIDER, model_name, setup, store, talk, words
+from . import PROVIDER, kept, model_name, setup, store, talk, words
 from .pages import PAGES
 from .tools import SHUT, ZONE, Desk
 
@@ -188,7 +188,10 @@ def not_yet(
             None,
         )
     if desk.none_open and words.hints_at_closed(final.text):
-        return "say only that no series of it is open to this person: nothing about closed data, there or not", None
+        return (
+            "leave out what it says of data that are closed or not open to everybody: nothing about closed data, there or not. "
+            "Keep the rest; of what is not open say only that no series of it is open to this person"
+        ), None
     if desk.results and final.outcome == "nothing":
         return "results were computed: answer with them, outcome answer, and say what is missing", None
     try:
@@ -252,7 +255,7 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
         text = "\n".join([text, *more])
     if desk.gone_shut:
         text = "\n".join([text, *(words.ended(name, day, lang) for name, day in list(desk.gone_shut.items())[:5])])
-    if desk.none_open and not desk.results:
+    if desk.none_open and not desk.results and (outcome == "nothing" or by == "server"):
         text = f"{text}\n{SAY['some_closed'][lang]}"
     suggestions = []
     for s in final.suggestions if by == "model" else []:
@@ -447,6 +450,7 @@ def run(poll_s: float = POLL_S, passes: int | None = None, transport: Transport 
                     if time.monotonic() - side >= SIDE_S:
                         side = time.monotonic()
                         store.purge(conn)
+                        kept.purge()
                     done += 1
                     if n or time.monotonic() - beaten >= BEAT_S:
                         _beat(n)

@@ -206,8 +206,10 @@ def run(
     transport: httpx.BaseTransport | None = None,
     more: Sequence[Case] = (),
     only: frozenset[str] = frozenset(),
+    keep_here: Callable[[Row], None] | None = None,
 ) -> Iterator[Row]:
-    """Asks one after another; ``keep`` gets each answer at once. Ends before ``most_usd`` could be passed."""
+    """Asks one after another; ``keep`` gets each answer at once. Ends before ``most_usd`` could be passed.
+    ``keep_here`` gets the whole answers over closed data, which must not leave this machine."""
     names, spent = ask.account_names(conn), 0.0
     for case in [*cases(conn), *more]:
         if only and case.no not in only:
@@ -244,6 +246,14 @@ def run(
             done = {"stopped": e.why}
         hidden = any(r.hidden for r in desk.results.values())
         if hidden:
+            if keep_here:
+                keep_here(
+                    {
+                        "no": case.no,
+                        "question": case.question,
+                        **{k: done.get(k) for k in ("text", "blocks", "stopped")},
+                    }
+                )
             shown = {b["type"] for b in done.pop("blocks", [])}
             done.pop("text", None)
             done["words_before_the_values"] = written[-1] if written else None

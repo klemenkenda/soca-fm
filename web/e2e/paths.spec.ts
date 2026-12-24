@@ -2651,6 +2651,8 @@ for (const path of ['/map', '/objects'])
     expect(over).toEqual([]);
   });
 
+const RANGE: [string, number][] = [['below -10', 1], ...Array.from({ length: 12 }, (_, i): [string, number] => [`${2 * i - 10} – ${2 * i - 8}`, 3 + i])];
+
 test('the helper: a question, its steps, the answer in blocks, what was sent, and the deletion', async ({ page }) => {
   const table = answers(HELPED);
   const turn = { id: 7, question: 'Where are the rivers?', lang: 'en', state: 'queued', step: null, blocks: [], suggestions: [], asked_at: new Date().toISOString() };
@@ -2678,6 +2680,7 @@ test('the helper: a question, its steps, the answer in blocks, what was sent, an
       blocks: [
         { type: 'links', items: [{ path: '/map', title: 'The map of rivers' }, { path: '//elsewhere.example', title: 'Away' }] },
         { type: 'chart', kind: 'bars', category: 'month', series: [{ name: 'Mean of the month', unit: 'MW', points: [['January', 20], ['February', 25]], few_values: ['February'] }] },
+        { type: 'chart', kind: 'bars', category: 'range', series: [{ name: 'Places by value', unit: null, points: RANGE, few_values: [] }] },
         { type: 'method', how: 'correlation_days', notes: ['no_cause'], items: [origin] },
       ],
       suggestions: ['And last year?'],
@@ -2687,7 +2690,12 @@ test('the helper: a question, its steps, the answer in blocks, what was sent, an
   await expect(panel).toContainText('the language model did not see these values');
   await expect(panel.getByRole('link', { name: 'The map of rivers' })).toBeVisible();
   await expect(panel.getByText('Away')).toHaveCount(0); // never a link to another site
-  await expect(panel.locator('li[data-most]')).toHaveAttribute('title', 'January: 20 MW'); // a bar with too few values wins nothing
+  await expect(panel.locator('li[data-most]').first()).toHaveAttribute('title', 'January: 20 MW'); // a bar with too few values wins nothing
+  // below the bars of a range only where each begins, and no label runs into the next
+  const labels = panel.locator('figure', { hasText: 'Places by value' }).locator('li > span:last-child');
+  expect(await labels.allTextContents()).toEqual(expect.arrayContaining(['below -10', '-6']));
+  const boxes = (await labels.evaluateAll((all) => all.filter((e) => e.textContent).map((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return [b.left, b.right]; }))) as [number, number][];
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i]![0]).toBeGreaterThan(boxes[i - 1]![1]);
   await expect(panel).toContainText('Going together shows no cause.');
   await expect(panel).toContainText(/1 Dec 2026 – 23 Dec 2026/); // the end from the server is the first instant after
   await expect(panel).toContainText('25% missing');
