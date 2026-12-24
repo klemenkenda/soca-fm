@@ -599,6 +599,9 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         return at("monitoring_station", "arso_live_meteo", m["arso_station"], kind="meteo")
     if source == "maribor_air" and code:  # beside ARSO's old weather station of Tezno, not with it (D-213)
         return at("monitoring_station", "maribor_air", code, kind="air_quality", access="restricted", operator="NLZOH")
+    if source == "sensware" and code:  # stations of towns, not of the official network; nothing without a login (D-220)
+        return at("monitoring_station", "sensware", code, kind=m.get("station_kind"), access="restricted",
+                  operator="Alfa Proxima")  # fmt: skip
     if source == "port_koper" and code:  # no positions published; nothing without a login (D-211)
         kind = str(code).split("_")[0]  # noise or dust: dust of no stated kind is no air quality station
         return at("monitoring_station", "port_koper", code, kind=kind, access="restricted", operator="Luka Koper")

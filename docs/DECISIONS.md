@@ -3710,3 +3710,21 @@ A process that still runs older code is not held back by this: after a deploy th
 **Known limits.** The series of Landsat join four satellites. The temperature of the sea is an analysis in which the producer filled cloudy days. SO2 has no value for about 15 weeks each winter and is out.
 
 **Also here:** cloud cover and base of clouds of `airport_reports` are out of the set as `doubtful`. A clear hour has no value there, and often one in fog neither (D-217), so what is missing is not missing by chance.
+
+## D-220: Stations of twelve towns and places, live, with a login only (2026-12-24)
+
+**Context.** Thirteen customers of the company Alfa Proxima, most of them municipalities, have small stations on lamp posts and houses. The platform SensWare shows them to any visitor: dust, weather and noise as hourly, 15-minute or daily values. We had no dust measurements in most of these places and hardly any noise. Between two looks on 24 December 2026, at 12:19 and 13:12 UTC, the newest hour went from 12:00 to 13:00 local time.
+
+**Decision.**
+
+- **Restricted**, places too. Neither the platform nor the company's site states terms, and the company sells access to its data. Only what the page shows to any visitor is read; no login, no other periods. A letter is ready for the owner to send; if the answer is no, the job is stopped and the source removed.
+- **Indicative, and the note says so:** low-cost sensors, not the official network.
+- **What is shown rests on a first look, not on a settled result.** Two days in December 2026 were compared with ARSO's nearest stations. Dust went well with a station of ARSO close by, but was far too low at the bus station of Škofja Loka. Nitrogen dioxide and ozone did not go with ARSO at all. Temperature went well at twelve stations in Kranj, and was too warm at others or had nothing near to compare with.
+- **Shown:** dust, noise, wind, precipitation rate, pressure; temperature and humidity at those twelve. **Raw files only:** nitrogen dioxide, ozone, the other temperatures and humidities, dust at that bus station. The platform's own index of air quality is not shown, as it rests on those gases.
+- **The time is the beginning of the hour, in local time.** Seen in winter only. The hour that comes twice in October is left out, and the one that does not exist in March too.
+- **Requests:** one for each of 43 stations every three hours, 20 seconds apart. A refusal stops everything for 24 hours.
+- **Stopped stations** stay in the list: Mojstrana and Dovje went silent on 23 and 24 December, and their last values are stored. No rule raises an alert for silence of this source.
+
+**Not taken:** the station Jezerska cesta in Kranj, which counts single vehicles with their speeds and showed no values, and a demonstration station in Ljubljana.
+
+**Known limits.** The comparison should be made again after some weeks. After 28 March 2027 it has to be seen whether the platform's clock changes to summer time. Dust of these stations also counts as a neighbour in the rule `neighbour_pm`, and is judged by it.
