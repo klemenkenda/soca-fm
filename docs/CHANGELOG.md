@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Airport reports: a sentence on the pressure, and cloud cover in fog (code, D-217)
+
+- The four series of pressure say that they are QNH and not to be compared with ARSO's pressure at sea level. The helper's comparisons of places and the newest values leave them out; ARSO's own pressure stays there.
+- The source's note now says that cloud cover is often missing in fog too, not only in clear sky. No value is changed.
+- To deploy: pull; `jobs restart api`; `jobs restart chat`; web build. No migration. The changed remark on cloud cover reaches the registry with its next run.
+
 ## 2026-12-24: Training data: the possible range is taken in the unit of the series (code, D-207)
 
 - The judgement compared values with the range of the quantity, which is in the quantity's unit. A series in another unit (degrees Celsius against kelvin, mA against A, GWh against TWh) could lose good values or keep impossible ones. It now uses the range of its own that such a series has; without one nothing is thrown out.

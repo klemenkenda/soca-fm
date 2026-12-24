@@ -533,7 +533,7 @@ airport_reports,wind_dir_deg,Wind direction,wind direction,wind_direction,°,air
 airport_reports,wind_gust_ms,Wind gust,wind speed,wind_speed,m/s,air,yes,measured,0,90,reported only when well over the mean wind
 airport_reports,pressure_msl_hpa,Air pressure reduced to sea level (QNH),air pressure,air_pressure,hPa,air,yes,derived,940,1060,"whole hPa, by the standard atmosphere"
 airport_reports,visibility_km,Visibility,visibility,visibility,km,air,yes,measured,0,100,10 with a flag means 10 km or more
-airport_reports,cloud_cover_pct,Cloud cover,cloud cover,cloud_cover,%,air,yes,derived,0,100,"middle of the step of the thickest layer: few 19, scattered 44, broken 75, overcast 100. Clear hours are often missing, so a mean is too high"
+airport_reports,cloud_cover_pct,Cloud cover,cloud cover,cloud_cover,%,air,yes,derived,0,100,"middle of the step of the thickest layer: few 19, scattered 44, broken 75, overcast 100. Clear and foggy hours are often missing, so a mean is not reliable"
 airport_reports,cloud_base_m,Cloud base height,cloud base height,cloud_base_height,m,air,yes,measured,0,15000,"lowest layer, above the airport and not above sea level; no value without cloud"
 maribor_air,pm10,PM10 particulate matter,mass concentration,pm10,µg/m3,air,yes,measured,-5,2000,"informative, not finally confirmed"
 maribor_air,o3,Ozone (O₃),mass concentration,o3,µg/m3,air,yes,measured,-5,1000,"informative, not finally confirmed"

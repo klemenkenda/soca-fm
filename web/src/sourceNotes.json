@@ -5,6 +5,10 @@
   },
   "sets": [
     ["published:telraam_", "telraam"],
+    ["airport_reports:LJLJ:pressure_msl_hpa", "airport_pressure"],
+    ["airport_reports:LJMB:pressure_msl_hpa", "airport_pressure"],
+    ["airport_reports:LJPZ:pressure_msl_hpa", "airport_pressure"],
+    ["airport_reports:LJCE:pressure_msl_hpa", "airport_pressure"],
     ["maribor_air:TEZNO:air_temp_c", "maribor_tezno_temperature"],
     ["maribor_air:TEZNO:pm10", "maribor_tezno_pm10"],
     ["maribor_air:TEZNO:no2", "maribor_tezno_no2"],

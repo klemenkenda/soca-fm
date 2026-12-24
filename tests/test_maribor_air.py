@@ -183,6 +183,7 @@ def test_what_is_wrong_at_the_source_is_marked_and_keeps_its_value(site):
 def test_the_lists_of_doubtful_series_name_series_that_exist():
     known = {mb.meta(station, name).series_id for station, s in mb.STATIONS.items() for name in s.quantities}
     doubtful = {k for k in sets.config()["doubtful_keys"] if k.startswith(mb.NAME)}
-    assert {*NOT_COMPARED, *mb.ODD_SERIES, *doubtful} <= known and set(NOT_COMPARED) <= doubtful
+    apart = {k for k in NOT_COMPARED if k.startswith(mb.NAME)}
+    assert apart and {*apart, *mb.ODD_SERIES, *doubtful} <= known and apart <= doubtful
     rules = json.loads((notes.WEB / "sourceNotes.json").read_text(encoding="utf-8"))
     assert {start for start, _ in rules["sets"] if start.startswith(mb.NAME)} <= doubtful

@@ -12,7 +12,10 @@ past years from the Iowa Environmental Mesonet; neither needs a key.
 - **Limits are limits:** visibility "9999" and CAVOK mean 10 km or more: 10 with the flag ``above_range``.
 - **Cloud cover** is given in steps of eighths; the middle of the step of the thickest layer is taken: FEW (1-2) 19 %,
   SCT (3-4) 44 %, BKN (5-7) 75 %, OVC (8) 100 %, SKC and CLR 0 %. CAVOK, NSC and NCD do not say how much cloud there is, only
-  that none matters to aviation or none was detected: no value. So clear hours are often missing, and **a mean is too high**.
+  that none matters to aviation or none was detected: no value. So clear hours are often missing.
+  In fog a report often gives the vertical visibility (VV) and no layer: no value either. **A mean is not reliable.**
+- **Pressure** is QNH: brought down to sea level for a standard atmosphere, in whole hPa. ARSO's own sea-level pressure uses the
+  measured temperature, so the two differ by up to a few hPa and are not compared (``registry/doubtful.py``).
 - **Base of clouds:** of the lowest layer, in metres above the airport. No cloud, no value.
 - **Gusts** are reported only when they are well over the mean wind; else no value. Direction "VRB" and calm: no value.
 - **Weather codes** (fog, rain, snow...) are in the raw files only.

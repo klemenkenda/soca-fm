@@ -2,6 +2,8 @@
 
 import csv
 import datetime as dt
+import json
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -11,6 +13,7 @@ from soca_fm.ingest import airport_reports as ar
 from soca_fm.ingest import common
 from soca_fm.ingest.contract import Options
 from soca_fm.registry import entities, normalise
+from soca_fm.registry.doubtful import NOT_COMPARED
 from soca_fm.registry.normalise import Place
 from soca_fm.store.flags import ABOVE_RANGE, flag_of
 
@@ -164,3 +167,10 @@ def test_the_history_is_one_request_a_year_and_nothing_twice(site):
     assert dict(first)["year1"] == "2026" and dict(last)["year1"] == "1952" and dict(last)["year2"] == "1953"
     assert [v for k, v in first if k == "station"] == list(ar.AIRPORTS) and [v for k, v in last if k == "station"] == ["LJLJ"]
     assert ar.history(opts, reports) == [] and len(site.asked) == 75
+
+
+def test_the_pressure_of_aviation_has_its_sentence_and_is_not_compared():
+    pressure = {ar.meta(airport, "pressure_msl_hpa").series_id for airport in ar.AIRPORTS}
+    web = Path(__file__).parent.parent / "web" / "src" / "sourceNotes.json"
+    noted = {start for start, code in json.loads(web.read_text(encoding="utf-8"))["sets"] if code == "airport_pressure"}
+    assert {k for k in NOT_COMPARED if k.startswith(ar.NAME)} == pressure == noted
