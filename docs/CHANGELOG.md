@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper says what the site may show, D-209 (code)
+
+- Of objects such as hospitals the helper said "none is open to you", which can be read as shut. It now says "This site has no hospital near ... that it may show you", and of a count or the nearest "of those that this site may show you", in both languages. It gives no advice on where to go.
+- In Slovenian alerts are "opozorila te strani", not "tega mesta".
+- To deploy: pull, `jobs restart chat`. No migration, no build of the web.
+
 ## 2026-12-24: Slovenian names of series also on the pages of places and series and on the map (code)
 
 - The API gives `name_sl` beside the English `name` of a series, where `registry/series_names.py` has one.

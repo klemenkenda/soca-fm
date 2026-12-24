@@ -161,7 +161,8 @@ def alerts(desk: Desk, a: Alerts) -> Row:
     return {
         **out,
         "path": "/alerts",
-        "say": "these are alerts of this site from measurements, not the official warnings",
+        "say": "these are alerts of this site from measurements, not the official warnings; in Slovenian 'opozorila te strani', never "
+        "'tega mesta'",
     }
 
 

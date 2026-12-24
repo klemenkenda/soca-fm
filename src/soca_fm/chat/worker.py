@@ -81,7 +81,10 @@ SAY = {
               "številke vpiše naš strežnik.",
     },
     "nothing": {"en": "I found nothing that fits.", "sl": "Ničesar ustreznega nisem našel."},
-    "none_open": {"en": "Nothing of this is open to you.", "sl": "Nič od tega vam ni odprto."},
+    "none_open": {
+        "en": "This site has nothing of this that it may show you.",
+        "sl": "Na tej strani ni ničesar takega, kar bi vam smeli pokazati.",
+    },
     "some_closed": {
         "en": "Some data on this site are not open to everybody; this is said with every such answer, whatever was asked for.",
         "sl": "Nekateri podatki na tej strani niso odprti vsem; to piše ob vsakem takem odgovoru, ne glede na vprašanje.",

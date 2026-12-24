@@ -105,6 +105,11 @@ def test_more_alerts_than_can_be_read_are_not_counted_wrongly(twin, monkeypatch)
     assert told[0] == told[1] and "fewer days" in told[0]["error"]
 
 
+def test_the_alerts_are_of_this_site_not_of_this_town(twin):  # noqa: F811
+    """Slovenian: the model wrote "tega mesta", of this town."""
+    assert "opozorila te strani" in Desk(twin, PERSON, "sl", now=NOW).run("alerts", {})["say"]
+
+
 def a_row(source, missing, code="not_run", **more):
     cell = {"start": DAY, "missing": missing, "why": {"code": code, "n": 1, "of": 9}}
     return {"source": source, "feed": "", "live": True, "due": 100, "missing": missing, "complete": missing < 2, "last": NOW,
