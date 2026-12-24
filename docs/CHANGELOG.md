@@ -11,6 +11,12 @@ Times are local (CET) unless marked UTC.
 - New tables (migration 0037), new job `training_data`, once a week at 05:00, which reads the hourly and daily means and judges every series by `configs/corpus/v1.yaml`. Until its first run the dashboard says that there is nothing to show.
 - To deploy: pull; `alembic upgrade head`; `jobs restart api`; start the job `training_data`; web build; load the dashboards. Then the first judgement once by hand.
 
+## 2026-12-24: Road weather readings that cannot be right are marked invalid, D-210 (code)
+
+- Asked by the owner. In the three road weather feeds of NAP an air temperature outside -50 to 50 °C and a dew point outside -60 to 35 °C are marked `invalid` when they arrive. Marked values stay in the store and are not shown as the newest value, in charts or in means.
+- A separate rule marks a relative humidity that has been exactly 0 % at every reading for seven days. 0 % for some hours or days stays valid, and so does the first other reading after a long spell.
+- To deploy: pull; `jobs restart nap`; `python -m soca_fm.ingest._nap_checks --dry`, then without `--dry` (not around midnight UTC): it marks the impossible temperatures of the finished days, and the loader takes the changed tables by itself. Run it once more from 26 December on, when our archive of these feeds is more than a week long: only then can it hold a full spell. No migration, no build of the web.
+
 ## 2026-12-24: Water quality of rivers from ARSO's own files, 2015 to 2024, D-206 (code)
 
 - New source `arso_river_quality`, public: 17 quantities at 431 places, 6,449 series, 114,798 values. Values and units as in ARSO's files (CC BY-ND 4.0). History, not live.

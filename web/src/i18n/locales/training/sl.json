@@ -98,7 +98,8 @@
     "register": "podatek iz registra, ne meritev",
     "circle": "smer: 359° in 1° sta soseda, prej jo je treba razstaviti",
     "many_alike": "veliko je enakih, dovolj jih je {{n}}",
-    "household": "gospodinjstvo ali enako majhen odjem"
+    "household": "kaže, kako živi gospodinjstvo",
+    "company": "kaže porabo posameznega podjetja"
   },
   "reasonName": {
     "too_short": "Prekratka",
@@ -111,7 +112,8 @@
     "register": "Ni meritev",
     "circle": "Smeri",
     "many_alike": "Veliko enakih",
-    "household": "Gospodinjstvo ali enako majhno"
+    "household": "Števci gospodinjstev",
+    "company": "Števci posameznih podjetij"
   },
   "usable": "Uporabne",
   "stateMeans": {
@@ -155,6 +157,5 @@
   "soon": "Še premlade, {{step}}: {{n}} (večina do {{day}})",
   "withoutWeather": "Brez vremenske napovedi od {{from}} do {{to}}. Število let: {{years}}.",
   "cost": "{{domain}}, {{step}}: vse tri dele ima {{whole}} od {{all}} vrst. Pri izbiri »{{split}}« bi jih imelo {{better}}.",
-  "notYet": "Vrste se še štejejo; kmalu bodo tu.",
-  "customers": "Odjemi projekta SUNSEED so po opisu vira števci industrijskih odjemalcev in vozlišča, izračunana vzdolž omrežja. S seznamom števcev to ni preverjeno. Odjemi, ki so v povprečju pod 5 kW, so izpuščeni, ker bi lahko bili gospodinjstvo."
+  "notYet": "Vrste se še štejejo; kmalu bodo tu."
 }

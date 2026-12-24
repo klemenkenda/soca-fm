@@ -3486,3 +3486,19 @@ A process that still runs older code is not held back by this: after a deploy th
 - **The export** writes what the page lists: values with the END of their hour or day as time, so that nothing is known too early; series with position, height and licence; what stands beside each target; the calendar; the forecasts with their issue time; the split; a data card; SHA-256 of every file. It is kept in `data/corpus/`, which git and the backup leave out, as it can be written again; it stops, and leaves nothing half done, when the API gets slow or less than 50 GB are free.
 
 **Consequences.** First judgement, 24 December 2026: 5,051 series with 118 million values, 4,111 of them open with 89 million. Hourly 2,141, daily 2,910; 1,932 whole, 1,088 shorter, 2,031 for training only. Many live feeds are days old and will join in spring 2027 by themselves. The archived forecasts of Open-Meteo are files only and non-commercial, and are not used.
+
+## D-210: Impossible temperatures and dead humidity sensors of road weather stations (2026-12-24)
+
+**Context.** Some road weather stations of NAP send an air temperature or a dew point that cannot be, and some a relative humidity of 0 % and nothing else. The feed does not mark such readings. They stood on the pages as the newest value, with an open alert beside them.
+
+**Decision.**
+
+- **Two rules, kept apart**, by the owner's decision of 24 December 2026: 0 % for a while can happen and is not to be hidden.
+- **Impossible:** an air temperature outside -50 to 50 °C, a dew point outside -60 to 35 °C, the ranges the alerts use. Each reading is judged by itself.
+- **Dead humidity:** exactly 0 % at every reading for seven days. Stations that had other readings before and after have been at 0 % for some days, so a week keeps clear of them. The first other reading is valid at once and the count begins again. A silence of more than a day, of the station or of us, does not count and does not end the spell.
+- **Marked `invalid` in the raw tables, never dropped or changed.** A mark set only in the database would be lost when the table of the day is loaded again.
+- The poller marks from the day the week is full. The command `python -m soca_fm.ingest._nap_checks` marks the whole spell in the stored tables, from its first reading.
+
+**Alternatives.** Marking single values by hand; hiding every 0 %; a limit just above 0 %, which would hide true dry spells.
+
+**Consequences.** A sensor that dies is seen after a week, not at once. A station that goes back and forth between 0 % and other readings is not judged. A dew point that a station works out from a wrong humidity stays, as long as it lies within its range.
