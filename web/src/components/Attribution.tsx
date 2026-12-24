@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useS
 import { useTranslation } from 'react-i18next';
 
 import type { Schemas } from '../api/client';
+import rules from '../sourceNotes.json';
 import css from './Attribution.module.css';
 
 /** Only web addresses become links: the text comes from data. */
@@ -26,11 +27,13 @@ export function shortLicence(licence: string): string {
 /** Sources whose publisher does not check the readings: said beside the name wherever the data is shown. */
 const UNVALIDATED = new Set(['pc_fvg', 'ehyd']);
 
-/** Notes that are only about values before a day: a series that began later does not carry them. */
-const NOTE_BEFORE: Record<string, string> = { radioaktivnost: '2018-09-03T00:00:00Z' };
-
-/** Sets inside a source that need a note of their own, by the beginning of the keys of their series. */
-const NOTE_OF_SET: [string, string][] = [['published:telraam_', 'telraam']];
+/**
+ * Which series the notes are about; the helper reads the same file (src/soca_fm/chat/notes.py). ``before``: the note is only about
+ * values before that day, and a series that began later does not carry it. ``sets``: sets inside a source that need a note of their
+ * own, by the beginning of the keys of their series.
+ */
+const NOTE_BEFORE: Record<string, string> = rules.before;
+const NOTE_OF_SET = rules.sets as [string, string][];
 
 /**
  * What a reader has to know before comparing the values of a source; nothing for most sources. ``first``: the first value of the one

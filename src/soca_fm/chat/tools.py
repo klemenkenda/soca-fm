@@ -32,7 +32,7 @@ from soca_fm.store import read
 from soca_fm.store.existing import existing
 from soca_fm.store.queries import dashboards, events, registry
 
-from . import accuracy, compute, quantities, registers, running, states, whatif, words
+from . import accuracy, compute, notes, quantities, registers, running, states, whatif, words
 from .pages import PAGES
 from .words import Result, Value, told
 
@@ -316,6 +316,9 @@ class Desk:
         # that were told, or that anybody knows who knows today: they may stand in the words
         self.days: set[dt.date] = words.days_near(self.now.astimezone(ZONE).date())
         self.parts: list[tuple[frozenset[str], int, int]] = []  # which results which blocks show
+        self.about: list[tuple[int, str, str, bool]] = []  # (block, note of our pages, source, may the model be told)
+        self._noting: list[tuple[str, str, bool]] = []  # the same of the tool that runs
+        self._hinted: set[str] = set()  # notes that the model was told
         self.counts: set[str] = set()  # numbers of things and distances that were told
         self.none_open = False  # nothing of a quantity asked for is open to this person
         self.listed: list[int] = []  # series found last that still get values, as the model knows them
@@ -346,10 +349,12 @@ class Desk:
                 "accuracy": lambda a: accuracy.accuracy(self, a), "jobs": lambda a: running.jobs(self, a),
             }  # fmt: skip
             keys, start = set(self.results), len(self.blocks)
+            self._noting = []
             told_ = steps[name](given)
             if len(self.blocks) > start:
+                self.about += [(len(self.blocks) - 1, *x) for x in dict.fromkeys(self._noting)]
                 self.parts.append((frozenset(set(self.results) - keys), start, len(self.blocks)))
-            return told_
+            return {**told_, **self._hints()}
         except KeyError:
             return {"error": "there is no such tool"}
         except ValidationError as e:
@@ -361,7 +366,33 @@ class Desk:
         """The blocks of the answer. Where its words take values from some results, what was tried beside them stays out."""
         if not used:
             return list(self.blocks)
-        return [b for keys, start, end in self.parts if not keys or keys & used for b in self.blocks[start:end]]
+        return [self.blocks[i] for i in self._shown(used)]
+
+    def _shown(self, used: set[str]) -> list[int]:
+        if not used:
+            return list(range(len(self.blocks)))
+        return [i for keys, start, end in self.parts if not keys or keys & used for i in range(start, end)]
+
+    def noted(self, used: set[str]) -> dict[str, tuple[str, bool]]:
+        """The notes of our pages about the data of the answer: code -> (source, may the model be told)."""
+        there = set(self._shown(used))
+        out: dict[str, tuple[str, bool]] = {}
+        for block, code, source, is_open in self.about:
+            if block in there:
+                out[code] = source, is_open and out.get(code, (source, True))[1]
+        return out
+
+    def _note(self, source: str, is_open: bool, key: str | None = None, first: dt.datetime | None = None) -> None:
+        """Values of this source were read, from ``first`` on; called before the block that shows them all is there."""
+        if code := notes.code_of(source, key, first):
+            self._noting.append((code, source, is_open))
+
+    def _hints(self) -> Row:
+        """What the model has to know of the data just read, each note once. Of closed data nothing."""
+        new = {code for _, code, _, is_open in self.about if is_open} - self._hinted
+        self._hinted |= new
+        said = {code: notes.text(code, "en") for code in sorted(new)}
+        return {"what_to_know_of_these_data": said} if said else {}
 
     # ------------------------------------------------------------------ helpers
     def _name(self, row: Row | None, fallback: str = "") -> str:
@@ -1168,6 +1199,8 @@ class Desk:
             of = [r for r in rows if r["source"] == name]
             one = One(of[0], not of[0]["shut"], self._name(self._quantities[code]), "")
             items.append(self._item(one, min(r["at"] for r in of), max(r["at"] for r in of), len(of)))
+            for r in of:
+                self._note(name, not r["shut"], r["key"], r["at"])
         return items
 
     def ranking(self, a: Ranking) -> Row:
@@ -1290,6 +1323,7 @@ class Desk:
 
     def _item(self, one: One, lo: Any, hi: Any, n: int, missing: float | None = None) -> Row:
         s = self._sources[one.row["source"]]
+        self._note(s["name"], one.open, one.row["key"], lo)
         return {
             "source": s["name"], "title": s["title"] or s["name"], "publisher": s["publisher"], "licence": _short(s["licence"]),
             "licence_url": s["licence_url"], "quantity": one.title, "unit": one.row["unit"],
@@ -1671,6 +1705,8 @@ class Desk:
              "n": sum(r["n"] for r in rows if r["source_id"] == i), "missing": None}
             for i, s in by_id.items() if any(r["source_id"] == i for r in rows)
         ]  # fmt: skip
+        for x in items:
+            self._note(x["source"], self._sources[x["source"]]["access_class"] == "public", first=lo)
         self.blocks.append({"type": "method", "items": items, "how": "events"})
         out: Row = {"results": found, "shown_on_the_page": ["table"]}
         if shut_types and within is not None:
