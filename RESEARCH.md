@@ -450,7 +450,51 @@ All pages were read on 24 December 2026 unless it says otherwise. No date means 
 | [ACM e-Energy 2027](https://energy.acm.org/conferences/eenergy/2027/), June | P7, I9 | Not read | The official page refused our reader. A search extract of it says abstract 8 January, paper 15 January 2027: **check it** |
 | [IEEE DSAA](https://dsaa.co/dsaa-conference-guide/) | P3, P4 | 10 pages (general rule of the series) | Nothing on 2027 found on the official page |
 
-### 5.2 Journals
+### 5.2 More conferences: environment, water, energy, forecasting
+
+| Venue | Fits | What to send | Deadline, from the official page |
+|---|---|---|---|
+| [CEMEPE and SECOTOX 2027](https://cemepe14.civil.auth.gr/), Mykonos, 30 May to 3 June. Environmental management and engineering; topics on air quality and on water resources, none on AI | P0, P2, T5 | Abstract, then paper; more than 8 pages costs extra. Selected papers may go to journals | Abstract **[10 January 2027](https://cemepe14.civil.auth.gr/deadlines/)**, 23:59 Athens time; paper 5 March. [Fee](https://cemepe14.civil.auth.gr/registration/) 530 EUR, students 430 EUR, until 10 March |
+| [SDEWES 2027](https://www.dubrovnik2027.sdewes.org/), Dubrovnik, 3 to 8 October. Energy, water and environment; names digital twins, forecasting and machine learning | P0, P7, I9 | Abstract of 1,500 to 2,500 characters, then paper | [Two ways](https://www.dubrovnik2027.sdewes.org/dates): archival abstract **15 January 2027** (extended), or conference abstract **30 July 2027**, paper 15 September |
+| [IAHR World Congress 2027](https://www.iahr.org/index/detail/2530), Bari, 28 June to 2 July. Water engineering | P1, P2 | Abstract | **15 January 2027** |
+| [EMS Annual Meeting 2027](https://www.ems2027.eu/), Krakow and online, 5 to 10 September. Weather and climate; focus on complex terrain | P1, T6, T7 | Abstract | Opens 1 February, closes **[24 March 2027](https://www.ems2027.eu/about/timeline.html)** |
+| [ITISE 2027](https://itise.ugr.es/), Gran Canaria, 14 to 16 July. Time series and forecasting | P3, T11, T14 | Abstract, or paper of 5 to 10 pages | Its own page says **15 January 2027**, its [EasyChair page](https://easychair.org/cfp/itise2027) 14 May: ask them |
+| [EnviroInfo](https://www.enviroinfo.eu/). Informatics for the environment | P0, P4 | Not read | Its page did not load; nothing on 2027 found |
+| [HARMO 24](https://www.harmo24.org/), France, June 2027. Models of air pollution | Air | – | Closed in November 2026 [excerpt] |
+| [MIPRO 2027](https://mipro.hr/CallForPapers/tabid/176/language/en-US/Default.aspx), Opatija, 31 May to 4 June. Computing, with a part on AI | P5, T15 | – | Abstracts closed in November 2026. Good for 2028 |
+
+### 5.3 Local: Slovenia
+
+| Venue | Fits | What to send | Next deadline |
+|---|---|---|---|
+| [Mišičev vodarski dan](https://www.drustvo-vodarjev.si/), Maribor, each December. The day of Slovenia's water experts. The [call of 2026](http://www.drustvo-vodarjev.si/download/RAZPIS%20-%2037.%20MVD%202026.pdf) asked for AI in water management and named flood forecasting | **P1, P2**, T3, T4 | Title and abstract, then paper for the proceedings | 2027 not announced yet. In 2026: abstract 7 September, paper 5 October, meeting 9 December |
+| [ERK 2027](https://erk.fe.uni-lj.si/), Portorož, 23 and 24 September. Electrical engineering and computing | P5, T2, T8, T11 | About 4 pages [excerpt] | Not announced yet; in earlier years in the summer [excerpt] |
+| [Karstological School](https://iks.zrc-sazu.si/en/), Postojna, 14 to 18 June 2027. Theme: karst in a changing environment | **P10** | Abstract | Not announced yet; at the start of May in 2026 [excerpt] |
+| [CIGRE-CIRED Slovenia](https://www.cigre-cired.si/18konf-referati/), 17 to 19 May 2027. Power engineers | P7, D-200 | – | Abstracts closed on 30 November 2026 |
+| [Meeting of the Association for Geodesy and Geophysics](http://fgg-web.fgg.uni-lj.si/SUGG/), Ljubljana, each winter | P1, P9, T6 | Paper for the proceedings | Nothing on 2027 found; the last one was on 5 February 2026. **Ask now** |
+| [Natural Hazards in Slovenia](https://giam.zrc-sazu.si/sl/nns), ZRC SAZU. Every three years, with a book | P1, I3 | – | The last one listed was in November 2023. **Ask when the next is** |
+| Dnevi slovenske informatike, Portorož, in spring. Practitioners of computing | P0, P5 | Not read | Nothing on 2027 found |
+| [Organizational Science Development](https://konferenca.fov.um.si/en/home/), Portorož, 17 to 19 March 2027 | Weak fit | Paper | 11 January 2027 |
+
+**Slovenian journals**
+
+| Journal | Fits | Length | Language, cost |
+|---|---|---|---|
+| [Ujma](https://ojs-gr.zrc-sazu.si/ujma/about/submissions), on protection against natural and other disasters. Read by civil protection | **P1 for practitioners**, D-196 without names of roads | 10 pages of 1,875 characters | Slovenian. No fee stated; authors are paid |
+| [Acta geographica Slovenica](https://ojs.zrc-sazu.si/ags/about/submissions) | P10, P9 | 30,000 characters | English or Slovenian. No fee for submission |
+| [Geodetski vestnik](https://www.geodetski-vestnik.com/si/navodila) | Area of Lake Cerknica from satellites | Not read | Mainly Slovenian; English possible. No fee stated. Issues close on 20 February, May, August and November |
+| [Elektrotehniški vestnik](https://ev.fe.uni-lj.si/info.html) | P5, T11 | Not read | Slovenian or English. No fee stated |
+
+### 5.4 How to choose
+
+- **To be published well:** HESS, NHESS or Environmental Modelling & Software. The conferences of 5.2 are broad and weigh less;
+  they are for contacts, for a first version, or for a student.
+- **To be heard at home:** Mišičev vodarski dan and Ujma. They reach the people who might use the twin, and the
+  owners of the data.
+- **Do not publish the same result twice.** A full paper in proceedings can weaken a later journal paper. Send an abstract, or
+  one part only, and check the journal's rule first.
+
+### 5.5 International journals
 
 | Journal | Fits | Length | Cost of open access |
 |---|---|---|---|
@@ -790,6 +834,7 @@ All pages were read on 24 December 2026 unless it says otherwise. No date means 
 
 ## 9. What was not checked
 
+- In 5.2 and 5.3: quality and rank of the venues, most fees, and the length of papers where it says *not read*.
 - The pages of Scientific Data, Environmental Modelling & Software, International Journal of Forecasting and ACM e-Energy refuse
   our reader. **Open them by hand**, and every venue marked *not checked*.
 - The national twins of C0 beyond the parts read. The [CReDo](https://digitaltwinhub.co.uk/media/increasing-our-climate-resilience-through-connected-digital-twins-ndtps-credo-cop26-webinar/)
