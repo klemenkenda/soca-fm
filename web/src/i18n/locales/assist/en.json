@@ -35,6 +35,8 @@
     "same_kind_and_source": "Earlier alerts of this kind from this source: {{n}}, over within 6 hours: {{over}}.",
     "same_kind_other_sources": "This source had no such alert before. From other sources there were: {{n}}, over within 6 hours: {{over}}.",
     "median": "What is over mostly lasted about {{time}}.",
+    "brief": "What is over mostly lasted less than a minute.",
+    "longer": "This one has lasted longer than usual.",
     "none": "No earlier case of this kind is on record. The assessment rests on general experience."
   },
   "cases": "Similar cases",
@@ -42,6 +44,7 @@
   "case": {
     "lesson": "lesson",
     "lasted": "lasted {{time}}",
+    "brief": "lasted less than a minute",
     "stillOpen": "still open then",
     "by_itself": "usually passes by itself",
     "by_hand": "usually needs somebody to act",

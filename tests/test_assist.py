@@ -970,11 +970,12 @@ def test_past_alerts_of_the_rule_and_source_are_counted_and_judged(app, insider,
     cases.refresh(c)
     kinds = c.execute("SELECT kind, count(*) FROM problem_case WHERE origin = 'alert' GROUP BY 1").fetchall()
     assert dict(kinds) == {"stale": 6, "range": 1}  # the hazards are not among them
-    first = op.post(url, json={"about": "alert", "alert_ids": ids[:3]}).json()["id"]
-    worker.answer_next(c, Model())
-    got = ok(op.get(f"{url}/{first}"), models.Assessment)
+    first, m = op.post(url, json={"about": "alert", "alert_ids": ids[:3]}).json()["id"], Model()
+    worker.answer_next(c, m)
+    got, first_sent = ok(op.get(f"{url}/{first}"), models.Assessment), m.text
     assert got["past"]["of"] == "same_kind_and_source" and got["past"]["job"] == "arso_live"
     assert got["past"]["n"] == got["past"]["over_within_6h"] == 3 and got["past"]["median_min"] == 60
+    assert "no new values" in first_sent and "ni novih vrednosti" in first_sent
     assert got["covers"][0]["title_sl"] == "ni novih vrednosti: arso_live (3)"
     op.put(f"{url}/{first}/verdict", json={"verdict": "wrong", "really": "it was the firewall"})
     second, m = op.post(url, json={"about": "alert", "alert_ids": ids[:3]}).json()["id"], Model()

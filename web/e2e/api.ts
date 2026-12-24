@@ -1527,7 +1527,7 @@ export function assistant(table: Record<string, Answer>, now = Date.now()): Reco
   const covers = (key: string) => [{ machine: 'sentinel', key, title: PROBLEMS.find((p) => p.key === key)!.title }];
   const done = {
     ...ASSESSED, id: 7, key: PROBLEMS[0]!.key, covers: covers(PROBLEMS[0]!.key),
-    past: { kind: 'feeds', job: 'vzorec_postaje', of: 'same_kind_and_job', n: 14, over_within_6h: 11, median_min: 95 },
+    past: { kind: 'feeds', job: 'vzorec_postaje', of: 'same_kind_and_job', n: 14, over_within_6h: 11, median_min: 95, this_one_lasts_longer: false },
     answer: {
       what: inBoth('Trije od štirih virov opravila vzorec_postaje že 7 ur ne dajejo novih podatkov. Četrti dela kot običajno.', 'Three of the four feeds of vzorec_postaje have given nothing new for 7 hours. The fourth works as usual.'),
       cause: inBoth('Vir je verjetno spremenil naslov ali obliko teh treh datotek: opravilo teče brez napak, novih vrstic pa ni.', 'The source has probably changed the address or the form of these three files: the job runs without errors, but there are no new rows.'),
@@ -1565,8 +1565,8 @@ export function assistedAlerts(table: Record<string, Answer>) {
   const ids = missing.sources[0]!.places.flatMap((p) => p.alerts.map((a) => a.alert_id));
   const before = table['GET /api/v1/ops/assessments/7']!.body as { answer: object };
   const done = {
-    ...before, id: 21, about: 'alert', machine: null, key: null, since: null, alert_ids: ids, covers: [{ machine: null, key: 'stale', title: 'stale: arso_live (10)' }],
-    past: { kind: 'stale', job: 'arso_live', of: 'same_kind_and_source', n: 12, over_within_6h: 10, median_min: 50 },
+    ...before, id: 21, about: 'alert', machine: null, key: null, since: null, alert_ids: ids, covers: [{ machine: null, key: 'stale', title: 'no new values: arso_live (10)', title_sl: 'ni novih vrednosti: arso_live (10)' }],
+    past: { kind: 'stale', job: 'arso_live', of: 'same_kind_and_source', n: 12, over_within_6h: 10, median_min: 0, this_one_lasts_longer: true },
     answer: {
       ...before.answer,
       what: inBoth('Deset meritev vira arso_live je utihnilo ob istem času. Opravilo teče in drugi podatki istega vira prihajajo.', 'Ten measurements of arso_live fell silent at the same time. The job runs, and other data of the same source keep coming.'),

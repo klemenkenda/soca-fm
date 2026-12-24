@@ -2533,7 +2533,8 @@ test('the assistant at a line of alerts: one question for the whole line, and no
   open.items = [{ ...done, alert_ids: ids.slice(0, -1) }];
   const panel = line.getByRole('region', { name: 'Assessment by the assistant' });
   await expect(panel).toContainText('Earlier alerts of this kind from this source: 12, over within 6 hours: 10.', { timeout: 10_000 });
-  await expect(panel).toContainText('stale: arso_live (10)');
+  await expect(panel).toContainText('no new values: arso_live (10)');
+  await expect(panel).toContainText('mostly lasted less than a minute. This one has lasted longer than usual.');
   await expect(panel).toContainText('The situation has changed since this assessment.');
   await expect(panel.getByRole('button', { name: 'Ask again' })).toBeVisible();
   // a hazard has no button, not even a grey one

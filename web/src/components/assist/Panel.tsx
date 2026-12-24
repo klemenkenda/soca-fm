@@ -71,7 +71,7 @@ function Said({ a, answer }: { a: Assessment; answer: AssistAnswer }) {
       {a.about !== 'problem' && a.covers.length > 0 && (
         <>
           <dt>{t('assist.covers')}</dt>
-          <dd><ul className={css.cases}>{a.covers.map((c) => <li key={`${c.machine} ${c.key}`} lang="en">{c.title}</li>)}</ul></dd>
+          <dd><ul className={css.cases}>{a.covers.map((c) => <li key={`${c.machine} ${c.key}`}><Title of={c} /></li>)}</ul></dd>
         </>
       )}
       {a.about !== 'state' && (
@@ -79,7 +79,8 @@ function Said({ a, answer }: { a: Assessment; answer: AssistAnswer }) {
           <dt>{t('assist.before')}</dt>
           <dd>
             {past && past.n > 0 ? t(`assist.past.${past.of as 'same_kind_and_job' | 'same_kind_and_source'}`, { n: n(past.n), over: n(past.over_within_6h) }) : t('assist.past.none')}
-            {past?.median_min != null && past.n > 0 && ` ${t('assist.past.median', { time: formatDuration(past.median_min * 60, lang) })}`}
+            {past?.median_min != null && past.n > 0 && ` ${past.median_min < 1 ? t('assist.past.brief') : t('assist.past.median', { time: formatDuration(past.median_min * 60, lang) })}`}
+            {past?.this_one_lasts_longer && ` ${t('assist.past.longer')}`}
           </dd>
         </>
       )}
@@ -89,19 +90,25 @@ function Said({ a, answer }: { a: Assessment; answer: AssistAnswer }) {
   );
 }
 
+/** What it is called: rules have a name in both languages, our own records and lessons only in English. */
+function Title({ of }: { of: { title: string; title_sl?: string | null } }) {
+  const own = useTranslation().i18n.language !== 'en' && of.title_sl;
+  return own ? <span>{own}</span> : <span lang="en">{of.title}</span>;
+}
+
 function Case({ c }: { c: AssistCase }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const lesson = c.origin === 'lesson';
   const pull = c.decision?.match(/^#(\d+)$/)?.[1];
-  // our own records and lessons are in English; what a reader wrote may be in either language
+  // a lesson is in English; what a reader wrote may be in either language
   return (
     <li>
-      <span lang="en">{c.assessment_id != null ? <Link to={`/ops/machines?assessment=${c.assessment_id}`}>{c.title}</Link> : c.title}</span>
+      {c.assessment_id != null ? <Link to={`/ops/machines?assessment=${c.assessment_id}`}><Title of={c} /></Link> : <Title of={c} />}
       <small>
         {[
           formatLocalDay(c.date, lang),
-          lesson ? t('assist.case.lesson') : c.lasted_s != null ? t('assist.case.lasted', { time: formatDuration(c.lasted_s, lang) }) : t('assist.case.stillOpen'),
+          lesson ? t('assist.case.lesson') : c.lasted_s != null ? c.lasted_s < 60 ? t('assist.case.brief') : t('assist.case.lasted', { time: formatDuration(c.lasted_s, lang) }) : t('assist.case.stillOpen'),
           // the record of a problem does not say why it ended; only a lesson knows
           lesson && c.ended !== 'unknown' && t(`assist.case.${c.ended}`),
         ].filter(Boolean).join(', ')}

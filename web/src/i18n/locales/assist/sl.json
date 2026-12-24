@@ -35,6 +35,8 @@
     "same_kind_and_source": "Prejšnja opozorila te vrste pri tem viru: {{n}}, v 6 urah končana: {{over}}.",
     "same_kind_other_sources": "Ta vir takega opozorila še ni imel. Pri drugih virih jih je bilo: {{n}}, v 6 urah končana: {{over}}.",
     "median": "Kar je končano, je večinoma trajalo približno {{time}}.",
+    "brief": "Kar je končano, je večinoma trajalo manj kot minuto.",
+    "longer": "To traja že dlje kot običajno.",
     "none": "Prejšnjih primerov te vrste ni zapisanih. Ocena sloni na splošnih izkušnjah."
   },
   "cases": "Podobni primeri",
@@ -42,6 +44,7 @@
   "case": {
     "lesson": "izkušnja",
     "lasted": "trajalo {{time}}",
+    "brief": "trajalo manj kot minuto",
     "stillOpen": "takrat še odprto",
     "by_itself": "navadno mine samo",
     "by_hand": "navadno je treba ukrepati",

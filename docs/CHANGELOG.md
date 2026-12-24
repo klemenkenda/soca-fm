@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The assistant for problems says things in plainer words, D-203 (code)
+
+- Rules of alerts are called by their name, in Slovenian and in English, on the page, in mails and in what the assistant writes; before, it was their code. "About 0 minutes" is now "less than a minute".
+- When a problem has lasted more than twice as long as such problems mostly did, and more than 15 minutes, the page and the assistant say so.
+- A similar case that was still open when the problem began is told to the model as open; before, how it ended could have been told too early. This concerns only the comparison with past cases.
+- `assist compare` and the journal say why an answer could not be used, for example that it was cut off. No word of the answer is kept.
+- To deploy: pull, `jobs restart assist`, `jobs restart api`, the web. No migration.
+
 ## 2026-12-24: A helper that answers questions on the pages, the web part, D-205 (code)
 
 - A person who is logged in has a button in the corner (on a phone in the bar) of every page with a menu. It opens the panel "Ask" beside the page: a question in words, an answer with links, charts, tables and how it was computed. The situation board, screens on a wall and visitors have no button and ask the server nothing.

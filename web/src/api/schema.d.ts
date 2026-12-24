@@ -3538,6 +3538,11 @@ export interface components {
             really?: string | null;
             /** Title */
             title: string;
+            /**
+             * Title Sl
+             * @description Null: there is only `title`.
+             */
+            title_sl?: string | null;
         };
         /** AssistCommand */
         AssistCommand: {
@@ -3604,6 +3609,12 @@ export interface components {
              * @description Over, by itself or by somebody's work: the record does not say which.
              */
             over_within_6h: number;
+            /**
+             * This One Lasts Longer
+             * @description Longer than twice the median, and than 15 minutes.
+             * @default false
+             */
+            this_one_lasts_longer: boolean;
         };
         /**
          * AssistReplay
@@ -4851,6 +4862,11 @@ export interface components {
             machine?: string | null;
             /** Title */
             title: string;
+            /**
+             * Title Sl
+             * @description Null: there is only `title`.
+             */
+            title_sl?: string | null;
         };
         /**
          * Credit

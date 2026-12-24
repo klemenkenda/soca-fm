@@ -130,6 +130,7 @@ def facts(
         first = min(r["opened_at"] for r in found)
         fact: dict[str, Any] = {
             "alert_of_rule": code,
+            "rule_name": dict(zip(("en", "sl"), called.get(code, (code, code)), strict=True)),
             "kind": code,
             "means": MEANS.get(found[0]["kind"], "a rule of ours was met"),
             "class": found[0]["class"],
