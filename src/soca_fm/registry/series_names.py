@@ -41,6 +41,9 @@ SLOVENIAN = {
     "Sunshine duration": "Trajanje sončnega obsevanja",
     "Snow depth": "Višina snega",
     "Precipitation (10 min)": "Padavine (10 min)",
+    "Soil temperature at 5 cm": "Temperatura tal na globini 5 cm",
+    "Soil temperature at 30 cm": "Temperatura tal na globini 30 cm",
+    "Soil moisture in the garden, as a share": "Vlažnost tal na vrtu, kot delež",
     # noise
     "Noise level (15 min)": "Raven hrupa (15 min)",
     "Noise level at night": "Raven hrupa ponoči",

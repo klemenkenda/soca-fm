@@ -3728,3 +3728,21 @@ A process that still runs older code is not held back by this: after a deploy th
 **Not taken:** the station Jezerska cesta in Kranj, which counts single vehicles with their speeds and showed no values, and a demonstration station in Ljubljana.
 
 **Known limits.** The comparison should be made again after some weeks. After 28 March 2027 it has to be seen whether the platform's clock changes to summer time. Dust of these stations also counts as a neighbour in the rule `neighbour_pm`, and is judged by it.
+
+## D-221: Amateur stations of the Soča valley, live, with a login only (2026-12-24)
+
+**Context.** The owners of twelve amateur weather stations in the Soča valley and Goriška show them together as "Vreme v Posočju". We compared their places with our own live stations. Nine add something: we had no weather station within 8 km of Veternik, no wind near Kobarid and Dolenja Trebuša, and no soil or dust measurements near Tolmin. Between two looks on 24 December 2026, at 18:09 and 18:14 UTC, the time of every station moved on.
+
+**Decision.**
+
+- **Restricted**, places too. www.vremetolmin.si allows further use when it is named as the source, which holds for Tolmin and Veternik. The other stations are of other owners or on another host, and their pages say only that the data are unofficial. The overview is on tolmin.zevs.si, but it is signed by vremetolmin.si; the society ZEVS, whose forum refuses Claude, is named as a supporter only, and we ask nothing of its other hosts. robots.txt of www.vremetolmin.si closes some folders, which we do not read; the two other sites have none.
+- **Three addresses:** the overview of all stations every 10 minutes, and two texts of Tolmin once an hour. A refusal stops everything for 24 hours.
+- **What is shown rests on a first look, not on a settled result:** one or two days in December 2026 beside ARSO's nearest stations. Temperature and humidity went along with them as far as heights allow. Air pressure went well with ARSO's at Bovec, but Dolenja Trebuša was about 5 hPa too low: raw files only.
+- **Air pressure in two variables,** as some stations reduce it to sea level and others do not.
+- **Rain as what fell between two readings,** since the site gives the sum since midnight. So the amounts can be added up. What falls between the last reading of a day and midnight is lost.
+- **Wind of Tolmin** from the tower of the fire station, as the owner calls the place of the other wind meter not representative.
+- **Soil moisture as a share** of the sensor's own scale (soil wetness), as it is no share of the volume.
+
+**Not taken:** Bovec, Solkan and Nova Gorica, where ARSO measures close by; radioactivity, lightning, indoor values.
+
+**Known limits.** The comparison should be made again after some weeks. After 28 March 2027 it has to be seen whether all clocks change to summer time. The dust of Tolmin has no station near to compare with. History: the site has daily reports of Tolmin since 2015, which may be read later.

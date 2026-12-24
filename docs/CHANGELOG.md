@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Weather, soil and dust at nine amateur stations of the Soča valley, with a login only (code, D-221)
+
+- New source `posocje`: Tolmin, Kobarid, Srpenica, Dolenja Trebuša, Šentviška Gora, Ponikve, Čadrg, Vodil vrh and Veternik. Readings about every 10 minutes; soil temperature, soil moisture and dust in Tolmin.
+- New quantity: soil temperature.
+- Indicative values. The air pressure of Dolenja Trebuša did not agree with the other stations and stays in the raw files.
+- To deploy: pull, restart the loader **and** the API, only then start the job `posocje`, then the job `registry`, then build the web.
+
 ## 2026-12-24: MODIS through ORNL: codes for "no value" are not stored (code)
 
 - `modis_ornl` leaves out numbers outside the valid range of a band. They are codes for water, cloud, towns or no data, and one such code had been stored as evapotranspiration.
