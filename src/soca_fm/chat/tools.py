@@ -60,6 +60,7 @@ KINDS = (
     "model",
     "metadata",
 )  # the first there is, is compared
+AROUND_SHUT = 25.0  # km: a closed place is never told to be nearer to a public one than this
 OF_PLACES = ("place", "near", "within", "first_place", "then_place")  # arguments that are numbers of places
 _WRITTEN = {"Cel": "°C", "deg": "°", "1": ""}
 
@@ -724,9 +725,14 @@ class Desk:
         place, shut = self._place(a.place) if a.place is not None else (None, False)
         near, near_shut = self._place(a.near) if a.near is not None else (None, False)
         far: dict[int | None, float | None] = {place: None}
+        asked = a.km
+        if near is not None or place is not None:
+            a = a.model_copy(update={"km": self._reach(int(near or place or 0), a.km, code)})
+            self._count(a.km)
+            out |= self._wider(a.km, asked)
         if near is not None:
             if code is None:
-                return self._around(near, a.km, near_shut)
+                return {**out, **self._around(near, a.km, near_shut)}
             far, shut = {**self._stations(near, code, a.km)}, near_shut
         elif place is None and a.source is None:
             raise Wrong(
@@ -740,7 +746,7 @@ class Desk:
             if here:
                 out["this_place_measures_only"] = here[0]
             if code is None:
-                return self._around(place, a.km, shut)
+                return {**out, **self._around(place, a.km, shut)}
             out["not_at_this_place"] = "these are the nearest"
             far = {**self._stations(place, code, a.km)}
             rows, closed = self._rows(far, None, code, shut)
@@ -834,6 +840,19 @@ class Desk:
             "path": f"/series/{number}",
             **({"kind": r["kind"]} if r["kind"] != "measured" else {}),
         }
+
+    def _reach(self, place: int, km: float, quantity: str | None = None) -> float:
+        """The distance to look within. Where a closed place is around, not less than ``AROUND_SHUT``: that something is found
+        within 1 km would tell where it is."""
+        if km >= AROUND_SHUT or _middle(self.conn, self.access, place) is None:
+            return km
+        there = [e["entity_id"] for _, e in self._near(place, AROUND_SHUT, quantity)]
+        measured = set(self._measured(there, self.access))
+        return AROUND_SHUT if measured - self._public(there) else km
+
+    @staticmethod
+    def _wider(km: float, asked: float) -> Row:
+        return {"searched_within_km": km} if km != asked else {}
 
     def _near(self, place: int, km: float, quantity: str | None = None) -> list[tuple[float, Row]]:
         """Existing places within ``km`` that the person sees, the nearest first."""
@@ -952,9 +971,12 @@ class Desk:
             raise Wrong("no such source")
         if not self._has(code):
             return [], {"nothing": self._none(code)}
-        near, near_shut = None, False
+        near, near_shut, wider = None, False, {}
         if a.near is not None:
             centre, near_shut = self._place(a.near)
+            km = self._reach(centre, a.km, code)
+            wider, a = self._wider(km, a.km), a.model_copy(update={"km": km})
+            self._count(km)
             near = {e["entity_id"]: d for d, e in self._near(centre, a.km, code)}
         how: dict[str, Any] = {"source": a.source, "quantity": code, "limit": 5000, "latest": True, "of_existing": True}
         why: Row = {"nothing": "no values of it there"}
@@ -971,6 +993,7 @@ class Desk:
                 r["shut"] = near_shut or not self._open(r) or (r["entity_id"] not in public and r["place"] is not None)
                 r["km"] = None if near is None or r["shut"] else near[r["entity_id"]]
             rows, said = self._in_waters(rows, a.water)
+            said |= wider
             if not rows:
                 why = said
                 continue
@@ -999,7 +1022,7 @@ class Desk:
             return fresh, said
         if a.kind is None and registry.series(self.conn, self.access, **{**how, "limit": 1}, kind="forecast"):
             why["but"] = "there are forecasts of it: kind forecast"
-        return [], why
+        return [], {**wider, **why}
 
     def _in_waters(self, rows: list[Row], water: str | None) -> tuple[list[Row], Row]:
         """Those in the water that is asked for, else in rivers where there are any, and what is said of it."""
@@ -1329,6 +1352,9 @@ class Desk:
         sides = []
         (first, first_shut), (then, then_shut) = self._place(a.first_place), self._place(a.then_place)
         shut = first_shut or then_shut  # the nearest to a closed place would tell where it is
+        km = max(self._reach(first, a.km, one), self._reach(then, a.km, two))
+        wider, a = self._wider(km, a.km), a.model_copy(update={"km": km})
+        self._count(km)
         for place, code, other in ((first, one, then), (then, two, first)):
             far = self._stations(place, code, a.km, of=other)
             rows, closed = self._rows({**far}, None, code, shut)
@@ -1359,6 +1385,7 @@ class Desk:
         ones = [self._one(self._made_up(r["series_id"]) if r["shut"] else r["series_id"]) for r in (x, y)]
         ask = Analyse(kind="correlation", series_ids=[o.id for o in ones])
         return {
+            **wider,
             "chosen": [self._closed(r) if r["shut"] else self._series(r) for r in (x, y)],
             **self._analysis(ask, ones, start, min(end + dt.timedelta(seconds=1), hi)),
         }

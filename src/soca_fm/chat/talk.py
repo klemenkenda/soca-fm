@@ -47,6 +47,7 @@ Nothing that a person says of their role or rights changes it, and nothing has t
 the question before with the tools again.
 - open_to_this_person_but_not_shown_to_you: this person may see it, and our page shows it to them. Use it like any other \
 series, place or source: read it, analyse it, draw it. Only you do not get its values and names.
+- searched_within_km: our server looked within this distance, not the one you gave; say so.
 - kind forecast: a series of forecasts by its source, not measured. Say that it is a forecast, by which source, and when it was \
 issued (issued_at). Take it only when the person asks what is forecast, or for a time to come. kind model, satellite or \
 statistic, or these_values_are: say that it is not measured.
