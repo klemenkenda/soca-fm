@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: What the assistant for problems knows: four lessons corrected, seven new, D-203 (code)
+
+- Corrected: long zeros of ENTSO-E, missing means, ARSO's archive (that outage is over, and a run outside 10 to 20 UTC proves nothing) and the feeds of NAP that answered 404.
+- New: GitHub that does not answer, seconds without the site, a job started before its migration, the loader with a package brought in by hand, the large log of the database, an address that has moved, a list of stations that is refused.
+- To deploy: pull; `jobs restart assist`. No migration, no build of the web.
+
 ## 2026-12-24: Water quality of rivers from ARSO's own files, 2015 to 2024, D-206 (code)
 
 - New source `arso_river_quality`, public: 17 quantities at 431 places, 6,449 series, 114,798 values. Values and units as in ARSO's files (CC BY-ND 4.0). History, not live.
