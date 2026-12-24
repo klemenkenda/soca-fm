@@ -26,6 +26,7 @@ class Choice:
     state: str | None = None
     reason: str | None = None
     q: str | None = None
+    inside: bool = False  # files only: also the series that may not be passed on
 
 
 def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any], set[int]]:

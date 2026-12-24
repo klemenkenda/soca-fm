@@ -26,17 +26,26 @@ function Heights({ plan, years, label }: { plan: Plan; years: readonly number[];
 }
 
 function Files({ plan }: { plan: Plan }) {
-  const { t, lang, many } = useWords();
+  const { t, lang, many, num } = useWords();
   const c = useChosen();
   const [copied, setCopied] = useState(false);
-  const command = plan.export.command;
+  const [inside, setInside] = useState(false);
+  const closed = plan.export.inside_series;
+  const command = inside ? plan.export.inside_command : plan.export.command;
   return (
     <div className={css.files}>
       <h3>{t('training.files.title')}</h3>
       <p>{t('training.files.lead')}</p>
+      {closed > 0 && (
+        <p>
+          <label>
+            <input type="checkbox" checked={inside} onChange={(e) => { setInside(e.target.checked); setCopied(false); }} /> {t('training.files.inside', { n: num(closed) })}
+          </label>
+        </p>
+      )}
       <p className={css.links}>
-        <a className={css.go} href={fileOf('list.csv', c, lang)} download>{t('training.files.list')}</a>
-        <a className={css.go} href={fileOf('card.md', c, lang)} download>{t('training.files.card')}</a>
+        <a className={css.go} href={fileOf('list.csv', c, inside, lang)} download>{t('training.files.list')}</a>
+        <a className={css.go} href={fileOf('card.md', c, inside, lang)} download>{t('training.files.card')}</a>
       </p>
       {command && (
         <>

@@ -1168,7 +1168,7 @@ export function training(table: Record<string, Answer>) {
   ];
   const domain = (code: string, whole: number, short: number, train: number, more: object = {}) => ({
     domain: code, whole, short, train, left: 20, context: whole, values: (whole + short + train) * 90_000, first: '1961-01-01', last: '2026-12-20', soon: [],
-    steps: [{ step_s: 3600, series: whole, values: whole * 80_000 }, { step_s: 86400, series: short + train, values: (short + train) * 9000 }],
+    steps: [{ step_s: 3600, series: whole, values: whole * 80_000, whole: { 2024: Math.round(whole * 0.9), 2025: whole } }, { step_s: 86400, series: short + train, values: (short + train) * 9000, whole: { 2024: 0, 2025: 0 } }],
     licences: [{ code: 'open', series: whole + short + train }],
     years: Array.from({ length: last - first + 1 }, (_, i) => Math.round(((whole + short + train) * (i + 4)) / (last - first + 4))), ...more,
   });
@@ -1182,7 +1182,7 @@ export function training(table: Record<string, Answer>) {
       totals: { whole: sum('whole'), short: sum('short'), train: sum('train'), left: sum('left'), context: sum('context'), values: sum('values') }, domains,
       reasons: [{ code: 'too_short', series: 70 }, { code: 'stuck', series: 22 }, { code: 'duplicate', series: 8 }],
       quantities: ['discharge', 'air_temperature', 'pm10', 'electricity_load', 'traffic_count'].map((code) => ({ code, series: 100 })),
-      export: { values: sum('values'), bytes: 1_400_000_000, command: 'python -m soca_fm.training_data write --out FOLDER' }, attribution: [CREDIT],
+      export: { values: sum('values'), bytes: 1_400_000_000, command: 'python -m soca_fm.training_data write --out FOLDER', inside_series: 37, inside_command: 'python -m soca_fm.training_data write --inside --out FOLDER' }, attribution: [CREDIT],
     },
   };
   table['GET /api/v1/training-data/series'] = { body: { total: items.length, next_cursor: null, items } };

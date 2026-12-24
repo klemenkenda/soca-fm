@@ -865,6 +865,13 @@ test('the data for training: groups, the parts in time, and a series less gives 
   // the files hold what is chosen
   const list = plan.getByRole('link', { name: 'List of the series (CSV)' });
   await expect(list).toHaveAttribute('href', /state=taken/);
+  // what may not be passed on is in the files only when asked for
+  await expect(list).not.toHaveAttribute('href', /inside/);
+  await plan.getByRole('checkbox', { name: /^Also those only for our own use: 37/ }).check();
+  await expect(list).toHaveAttribute('href', /inside=true/);
+  await expect(plan).toContainText('write --inside');
+  // what the choice of years costs
+  await expect(plan).toContainText('Weather, hourly: 549 of 610 series have all three parts. With tuning 2025, test 2026 it would be 610.');
   const asked = page.waitForRequest((r) => /training-data\?.*min_h=5/.test(r.url()));
   await plan.getByRole('group', { name: 'Hourly values: at least' }).getByRole('button', { name: '5 years' }).click();
   await asked;

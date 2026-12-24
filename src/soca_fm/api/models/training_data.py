@@ -54,6 +54,7 @@ class TrainingStep(Model):
     step_s: int
     series: int
     values: int
+    whole: dict[str, int] = Field(description="By division of time: how many would have enough in all three parts.")
 
 
 class TrainingLicence(Model):
@@ -90,9 +91,14 @@ class TrainingQuantity(Model):
 
 
 class TrainingExport(Model):
+    """The files with the values, which only the server can write: the open series, and `inside` with the others that
+    the caller may see."""
+
     values: int
     bytes: int
-    command: str | None = Field(description="What writes the files with the values, on the server.")
+    command: str | None
+    inside_series: int = Field(description="Usable series that may not be passed on; 0 for who may not see them.")
+    inside_command: str | None
 
 
 class TrainingData(Model):
