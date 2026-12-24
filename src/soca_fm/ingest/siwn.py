@@ -56,6 +56,7 @@ PROVENANCE = dict(
     docs=PAGE,
     licence="not stated by the network, nor for its stations",
     licence_short="not stated",
+    licence_url=PAGE,
     attribution="Slovenia Weather Network (sloveniaweather.net)",
     conditions=["with a login only (D-222)", "indicative: amateur stations, not the official network"],
     notes="The pages on the network, joining, contact and the site map state no terms of use. The network keeps no archive and "
@@ -89,7 +90,8 @@ COLUMNS = (  # the table's headings, in their order
     "Tlak hPa", "Gibanje", "Požarna ogroženost", "Zadnji podatki",
 )  # fmt: skip
 NAMED, TEMP, DEW, HUMIDITY, WIND, GUST, RAIN, PRESSURE, TIME = 1, 3, 4, 5, 6, 7, 8, 9, 12
-WAYS = ["S", "SSV", "SV", "VSV", "V", "VJV", "JV", "JJV", "J", "JJZ", "JZ", "ZJZ", "Z", "ZSZ", "SZ", "SSZ"]  # from north
+# from north
+WAYS = ["S", "SSV", "SV", "VSV", "V", "VJV", "JV", "JJV", "J", "JJZ", "JZ", "ZJZ", "Z", "ZSZ", "SZ", "SSZ"]  # fmt: skip
 SEA = (965, 1060)  # hPa: a value outside is not reduced to sea level
 
 
