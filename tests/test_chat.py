@@ -344,9 +344,11 @@ def test_it_ends_after_the_last_round_and_the_last_can_only_answer(conn):
     assert [s["tool_choice"] == "required" for s in model.sent] == [True] * (talk.ROUNDS - 1) + [False]
 
 
-def test_a_provider_that_fails_costs_nothing_and_says_so(conn):
-    made = put(conn)
+def test_a_provider_that_fails_costs_nothing_and_says_so(conn, caplog):
+    made = put(conn, "How warm was it in Invented Town?")
     worker.answer_next(conn, Model(status=503))
+    assert "no answer: no_provider (HTTP 503)" in caplog.text
+    assert "Invented Town" not in caplog.text and KEY not in caplog.text
     assert store.turn(conn, 20, made)["error"] == "no_provider"
     assert conn.execute("SELECT cost FROM chat_use").fetchone()[0] == 0
 

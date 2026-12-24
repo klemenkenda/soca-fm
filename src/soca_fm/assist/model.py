@@ -33,11 +33,16 @@ WORDS = 600  # characters of a field that we keep
 
 class Failed(Exception):
     """No assessment. ``code`` is for the page; ``cost`` in USD, None: not told, so the highest it can have been.
-    ``reason``: for our log, what was wrong with an answer; never a word of it."""
+    ``reason``: for our log, the HTTP status, the kind of fault or what was wrong with an answer; never a word of it."""
 
     def __init__(self, code: str, cost: float | None = 0.0, reason: str | None = None) -> None:
         super().__init__(code)
         self.code, self.cost, self.reason = code, cost, reason
+
+    @property
+    def told(self) -> str:
+        """For our log."""
+        return f"{self.code} ({self.reason})" if self.reason else self.code
 
 
 class Answer(BaseModel):
@@ -143,25 +148,26 @@ def post(
             for part in r.iter_bytes():
                 raw += part
                 if len(raw) > ANSWER_MAX:
-                    raise Failed("bad_answer", None)
+                    raise Failed("bad_answer", None, "too long")
                 if time.monotonic() > until:
-                    raise Failed("timeout", None)
+                    raise Failed("timeout", None, "not complete in time")
             status = r.status_code
-    except httpx.ConnectError:
-        raise Failed("provider") from None
-    except httpx.TimeoutException:
-        raise Failed("timeout", None) from None
-    except httpx.HTTPError:
-        raise Failed("provider", None) from None
+    except httpx.ConnectError as e:
+        raise Failed("provider", reason=type(e).__name__) from None
+    except httpx.TimeoutException as e:
+        raise Failed("timeout", None, type(e).__name__) from None
+    except httpx.HTTPError as e:
+        raise Failed("provider", None, type(e).__name__) from None
     if status != 200:
-        raise Failed(_STATUS.get(status, "refused" if 300 <= status < 500 and status != 429 else "provider"))
+        code = _STATUS.get(status, "refused" if 300 <= status < 500 and status != 429 else "provider")
+        raise Failed(code, reason=f"HTTP {status}")
     try:
         got = json.loads(raw)
         usage = got.get("usage") or {}
         cost = _cost(usage.get("cost"))
         choices = got.get("choices") or []
         if got.get("error") or not choices or "error" in choices[0]:  # an error can come with status 200
-            raise Failed("provider", cost)
+            raise Failed("provider", cost, _inside(got.get("error") or (choices[0].get("error") if choices else None)))
         if choices[0].get("finish_reason") not in ("stop", "tool_calls", None):
             cut = choices[0]["finish_reason"] == "length"  # what it thought counts too
             raise Failed("bad_answer", cost, "cut off at the most tokens" if cut else "ended early")
@@ -170,6 +176,14 @@ def post(
         return got, cost
     except (ValueError, TypeError, KeyError, AttributeError):
         raise Failed("bad_answer", None) from None
+
+
+def _inside(error: Any) -> str:
+    """The kind of a fault that came with status 200: its number at most, never its words."""
+    code = error.get("code") if isinstance(error, dict) else None
+    if isinstance(code, int) and not isinstance(code, bool) and 0 <= code < 1000:
+        return f"HTTP 200 with error {code}"
+    return "HTTP 200 with an error" if error is not None else "HTTP 200 without an answer"
 
 
 def call(limits: Setup, facts: str, transport: httpx.BaseTransport | None) -> Reply:

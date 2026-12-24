@@ -11,6 +11,12 @@ Times are local (CET) unless marked UTC.
 - The alert that many series of a source jumped at once has a Slovenian title and explanation.
 - To deploy: pull; web build.
 
+## 2026-12-24: When the provider of the language model does not answer (code)
+
+- The log of the helper and of the assistant for problems now has the HTTP status or the kind of fault beside our own code, for example "provider (HTTP 429)". No text of the provider, no question and no key.
+- The helper tells the person that the provider does not answer just now, and to try again in a minute. Before it said that the answer failed and to ask in another way.
+- To deploy: pull; web build; `jobs restart chat` and `jobs restart assist`.
+
 ## 2026-12-24: The half-hourly values of ARSO's archive belong to the time before their stamp (code)
 
 - Means, sums, highest and lowest values of `arso:meteo:halfhourly` get the label `period_end` in the registry; until now it said `instant`. The momentary temperature and humidity stay `instant`. No value and no time changes, nor do daily means and forecasts.

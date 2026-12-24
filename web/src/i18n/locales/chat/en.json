@@ -82,7 +82,8 @@
   "error": {
     "timeout": "The answer took too long. Try again, or ask something shorter.",
     "limit": "The limit is reached, so there is no answer to this question.",
-    "withheld": "This question was not sent, because it holds something that must not leave our server. Ask it in another way."
+    "withheld": "This question was not sent, because it holds something that must not leave our server. Ask it in another way.",
+    "provider": "The provider of the language model does not answer just now. Please try again in a minute."
   },
   "refusedAsk": "The question could not be sent now. Try again.",
   "sent": "What went to the language model",

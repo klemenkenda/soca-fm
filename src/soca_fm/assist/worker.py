@@ -160,7 +160,7 @@ def answer_next(conn: Conn, transport: Transport = None) -> bool:
     try:
         reply = call(limits, text, transport)
     except model.Failed as e:
-        log.warning("assessment %d: %s", row_id, e.reason or e.code)
+        log.warning("assessment %d: %s", row_id, e.told)
         _fail(conn, row_id, e.code, e.cost)
         return True
     try:

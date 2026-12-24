@@ -420,7 +420,7 @@ def work(
             said = talk.say(limits, payload, transport)
         except model.Failed as e:
             store.settle(conn, use_id, most, e.cost)
-            log.warning("no answer: %s", e.reason or e.code)
+            log.warning("no answer: %s", e.told)
             raise Stopped(e.code) from None
         store.settle(conn, use_id, most, said.cost, said.tokens_in, said.tokens_out)
         if said.final is not None and not said.calls:
