@@ -94,6 +94,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     "sos112": ("restricted", "licence not stated; 112 detail needs a login (O-4)"),
     "arso_potresi": ("restricted", "licence of the event feed not stated"),
     "borzen": ("restricted", "licence not stated by the publisher"),
+    "eimv": ("restricted", "non-commercial use only: with a login only (D-208)"),
     "lpt_parking": ("restricted", "licence not stated by the publisher (D-152)"),
     "calendar": ("restricted", "OpenHolidays is ODbL (share-alike): to settle"),
     "elektro_ljubljana": ("restricted", "open data without a named licence"),

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: EIMV's stations live: air, weather and the river Paka, D-208 (code)
+
+- New source `eimv`, with a login only: hourly air at 15 stations, ten round the Šoštanj power plant, and weather at the same ones; temperature, level, turbidity and pH of the Paka at Šoštanj. Raw values.
+- Seven new quantities, among them toluene, xylenes and PM1.
+- To deploy: pull; the supervisor starts the job `eimv` (do not start it by hand); `jobs restart loader`, wait for the first load of `eimv`, then `jobs restart registry` once and `jobs restart api`; web build for the names. No migration.
+
 ## 2026-12-24: Two answers of the helper that were not right, D-209 (code)
 
 - Read after the trial with the rights of the person: 23 of 25 answers right, one half right, one wrong. Of the seven over closed data the words were read, not the values.
