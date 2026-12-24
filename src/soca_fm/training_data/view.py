@@ -23,11 +23,12 @@ from soca_fm.registry.series_names import in_language, place_in_language, sloven
 
 from .context import WEATHER_FROM, Beside
 from .judge import Reason
-from .sets import LEFT, PARTS, SHORT, TRAIN, WHOLE, Series, config, parts, sort
+from .sets import DAYS, LEFT, MEASURED, PARTS, SATELLITE, SHORT, TRAIN, WHOLE, Series, config, parts, sort
 
 Conn = psycopg.Connection[Any]
 FIRST_YEAR = 1950
-SECONDS = {"1h": 3600, "1d": 86400}
+SECONDS = {"1h": 3600, "1d": 86400, "1w": 604800}
+ORIGINS = (MEASURED, SATELLITE)
 BYTES = 7  # of a value in the files of the export, about: a time, a name and a number, packed
 STATES = (WHOLE, SHORT, TRAIN, LEFT)
 # the families of the pages (web/src/components/catalogue/fields.ts)
@@ -71,6 +72,9 @@ class Choice:
     reason: str | None = None
     q: str | None = None
     inside: bool = False  # files only: also the series that may not be passed on
+    satellite: bool = False  # files only: also the series measured from space
+    origin: str | None = None
+    min_w: float | None = None
 
     @property
     def split_id(self) -> str:
@@ -78,7 +82,7 @@ class Choice:
         return str(self.split if self.split in cfg["splits"] else cfg["split"])
 
     def least(self, step: str) -> float:
-        return (self.min_h if step == "1h" else self.min_d) or 0.0
+        return {"1h": self.min_h, "1d": self.min_d, "1w": self.min_w}[step] or 0.0
 
 
 @dataclass
@@ -125,7 +129,8 @@ _ROWS = """
 SELECT t.series_id, t.step, t.first_day, t.last_day, t.reason, t.reason_n, t.reason_of, t.copy_of, t.stretches, t.month0,
        t.have, t.used, t.soon, r.key, r.source_id, so.name, so.title, so.domain, r.access_class, coalesce(q.code, ''),
        coalesce(r.variable, ''), coalesce(r.statistic, ''), r.unit, r.entity_id,
-       NULLIF(NULLIF(r.meta ->> 'name', r.variable), r.statistic), q.name_en, q.name_sl, e.name, coalesce(e.access_class, 'public')
+       NULLIF(NULLIF(r.meta ->> 'name', r.variable), r.statistic), q.name_en, q.name_sl, e.name, coalesce(e.access_class, 'public'),
+       r.kind
   FROM training_series t JOIN series r USING (series_id) JOIN source so USING (source_id)
   LEFT JOIN quantity q USING (quantity_id) LEFT JOIN entity e USING (entity_id)
  ORDER BY t.series_id
@@ -154,10 +159,10 @@ def judged(conn: Conn) -> Judged:
         rows = {}
         for r in conn.execute(_ROWS).fetchall():
             (sid, step, first, last, code, n, of, copy_of, spans, month0, have_, used, soon, key, source_id, source, title,
-             domain, access, quantity, variable, statistic, unit, entity, own, en, sl, place, place_class) = r  # fmt: skip
+             domain, access, quantity, variable, statistic, unit, entity, own, en, sl, place, place_class, origin) = r  # fmt: skip
             s = Series(sid, source, quantity, variable, statistic, entity, step,
                        [(dt.date.fromisoformat(a), dt.date.fromisoformat(b)) for a, b in spans], month0, used,
-                       Reason(code, n, of) if code else None, copy_of, key)  # fmt: skip
+                       Reason(code, n, of) if code else None, copy_of, key, origin)  # fmt: skip
             rows[sid] = Row(s, key, source_id, title or source, access, FAMILY.get(domain, "other"), unit, own, (en, sl),
                             place, place_class, first, last, have_, soon)  # fmt: skip
         called = defaultdict(set)
@@ -205,6 +210,8 @@ def _matches(r: Row, choice: Choice, words: list[str], place: str | None) -> boo
     if choice.step and SECONDS[r.s.step] != choice.step:
         return False
     if choice.licence and r.s.licence != choice.licence:
+        return False
+    if choice.origin and r.s.origin != choice.origin:
         return False
     if words:
         text = " ".join(
@@ -265,7 +272,7 @@ def _full(counts: Mapping[int, int], per_year: float, first: int, last: int, unt
 
 
 def _share(s: Series) -> float:
-    steps = sum((b - a).days + 1 for a, b in s.stretches) * (24 if s.step == "1h" else 1)
+    steps = sum((b - a).days + 1 for a, b in s.stretches) / DAYS[s.step]
     return round(min(100.0, 100 * s.values / steps), 1) if steps else 0.0
 
 
@@ -286,6 +293,7 @@ def as_row(
         "unit": r.unit,
         "step_s": SECONDS[s.step],
         "domain": r.domain,
+        "origin": s.origin,
         "source": s.source,
         "source_title": r.source_name(lang),
         "licence": terms,
@@ -322,7 +330,7 @@ def _computed(b: Beside, step: str, j: Judged, lang: str) -> dict[str, Any]:
     until = min(last, j.at.date())
     return {
         "id": b.code, "series_id": None, "name": sl if lang == "sl" else en, "place": None, "quantity": b.code, "unit": unit,
-        "step_s": SECONDS[step], "domain": domain, "source": "ecmwf_opendata" if weather else "calendar",
+        "step_s": SECONDS[step], "domain": domain, "origin": None, "source": "ecmwf_opendata" if weather else "calendar",
         "source_title": "ECMWF Open Data" if weather else ("Koledar Slovenije" if lang == "sl" else "Calendar of Slovenia"),
         "licence": "open", "licence_title": TERMS["open"][lang == "sl"], "export": True, "state": WHOLE, "reason": None,
         "first": first, "last": last, "usable_years": round(((until - first).days + 1) / 365.25, 2), "usable_first": first,
@@ -356,20 +364,23 @@ def _soon(rows: list[Row]) -> list[dict[str, Any]]:
     ]
 
 
-def command(choice: Choice, inside: bool = False) -> str:
+def command(choice: Choice, inside: bool = False, satellite: bool = False) -> str:
     words = ["python -m soca_fm.training_data export --out DIR", f"--split {choice.split_id}"]
     words += [f"--min-h {choice.min_h:g}"] if choice.min_h else []
     words += [f"--min-d {choice.min_d:g}"] if choice.min_d else []
+    words += [f"--min-w {choice.min_w:g}"] if choice.min_w and satellite else []
     words += ["--inside"] if inside else []
+    words += ["--satellite"] if satellite else []
     return " ".join(words)
 
 
 def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any], set[int]]:
     cfg, j = config(), judged(conn)
-    choice = Choice(choice.split, choice.min_h, choice.min_d)
+    choice = Choice(choice.split, choice.min_h, choice.min_d, min_w=choice.min_w)
     totals, domains = _counts(), defaultdict(list)
     reasons: Counter[tuple[str, str]] = Counter()
     quantities: Counter[str] = Counter()
+    origins = {k: [0, 0] for k in ORIGINS}  # series and values
     exported = closed = 0
     sources = set()
     for r, state, why in chosen(j, access, choice):
@@ -381,9 +392,12 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
         if state != LEFT:
             quantities[r.s.quantity] += 1
             sources.add(r.source_id)
-            free = r.s.licence == "open"
-            exported += r.s.values if free else 0
-            closed += not free
+            origins[r.s.origin][0] += 1
+            origins[r.s.origin][1] += r.s.values
+            if r.s.origin == MEASURED:  # the others are written only when asked for
+                free = r.s.licence == "open"
+                exported += r.s.values if free else 0
+                closed += not free
     out: list[dict[str, Any]] = []
     for domain, some in domains.items():
         c = _counts()
@@ -405,7 +419,8 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
             "years": [years[y] for y in range(FIRST_YEAR, j.at.year + 1)],
             "soon": _soon([r for r, _, _ in some]),
         })  # fmt: skip
-    hour, day, whole = cfg["steps"]["1h"], cfg["steps"]["1d"], cfg["whole"]
+    hour, day, week, whole = cfg["steps"]["1h"], cfg["steps"]["1d"], cfg["steps"]["1w"], cfg["whole"]
+    space = origins[SATELLITE][0]
     body = {
         "computed_at": j.at,
         "splits": [{"id": k, "train_until": v["train_to"], "validation_until": v["validation_to"], "test_until": j.at.date()}
@@ -414,20 +429,27 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
         "rule": {
             "floor_h": round(hour["floor"] / hour["per_year"], 2),
             "floor_d": round(day["floor"] / day["per_year"], 2),
+            "floor_w": round(week["floor"] / week["per_year"], 2),
             "share": 100 * hour["filled"],
+            "share_w": round(100 * week["filled"]),
             "max_gap_days": hour["hole"] / 24,
             "max_gap_days_d": day["hole"],
+            "max_gap_days_w": 7 * week["hole"],
             "enough": {"train_h": whole["1h"]["train"], "train_d": whole["1d"]["train"],
-                       "validation": whole["1h"]["validation"], "test": whole["1h"]["test"]},
+                       "validation": whole["1h"]["validation"], "test": whole["1h"]["test"],
+                       **{f"{p}_w": whole["1w"][p] for p in PARTS}},
         },
         "first_year": FIRST_YEAR,
         "last_year": j.at.year,
         "totals": totals,
+        "origins": [{"code": k, "series": n, "values": v} for k, (n, v) in origins.items() if n],
         "domains": sorted(out, key=lambda d: -d["values"]),
         "reasons": [{"code": k, "series": n} for (k, _), n in reasons.most_common()],
         "quantities": [{"code": k, "series": n} for k, n in quantities.most_common() if k],
         "export": {"values": exported, "bytes": exported * BYTES, "command": command(choice), "inside_series": closed,
-                   "inside_command": command(choice, inside=True) if closed else None},
+                   "inside_command": command(choice, inside=True) if closed else None,
+                   "satellite_series": space,
+                   "satellite_command": command(choice, inside=bool(closed), satellite=True) if space else None},
     }  # fmt: skip
     return body, sources
 
@@ -485,14 +507,20 @@ def context_page(
 
 
 # ------------------------------------------------------------------ files
-_CSV = ["key", "name", "place", "quantity", "unit", "step_s", "domain", "source", "licence", "state", "usable_years",
+_CSV = ["key", "name", "place", "quantity", "unit", "step_s", "domain", "origin", "source", "licence", "state", "usable_years",
         "usable_first", "usable_last", "train_years", "validation_years", "test_years", "values", "share", "beside", "reason",
         "found", "asked"]  # fmt: skip
 
 
+def asked(r: Row, choice: Choice) -> bool:
+    """A series measured from space goes into a file only when it is asked for."""
+    return r.s.origin != SATELLITE or choice.satellite or choice.origin == SATELLITE
+
+
 def _for_files(j: Judged, access: Access, choice: Choice) -> list[tuple[Row, str, Reason | None]]:
     """Only what may be passed on, unless the reader asked for the rest too."""
-    return [x for x in chosen(j, access, choice) if choice.inside or x[0].s.licence == "open"]
+    return [x for x in chosen(j, access, choice)
+            if (choice.inside or x[0].s.licence == "open") and asked(x[0], choice)]  # fmt: skip
 
 
 def as_csv(conn: Conn, access: Access, choice: Choice, lang: str) -> str:
@@ -503,9 +531,7 @@ def as_csv(conn: Conn, access: Access, choice: Choice, lang: str) -> str:
     for r, state, why in sorted(_for_files(j, access, choice), key=lambda x: (x[0].domain, x[0].s.quantity, x[0].s.id)):
         row = as_row(r, state, why, j, access, choice, lang)
         beside = _beside(r, j, access) if state != LEFT else []
-        beside = [
-            b for b in beside if choice.inside or b.series is None or j.rows[b.series].s.licence == "open"
-        ]
+        beside = [b for b in beside if choice.inside or b.series is None or j.rows[b.series].s.licence == "open"]
         names = [j.rows[b.series].key if b.series is not None else b.code for b in beside]
         reason = row["reason"] or {}
         safe = {k: "'" + v if isinstance(v, str) and v[:1] in "=+-@" else v for k, v in row.items()}

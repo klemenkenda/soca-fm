@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Training data: series from satellites, by the week and apart from the measured ones (code, D-219)
+
+- The weekly judgement also takes the series of satellites, by the week. Of 8,251 with values 3,760 are in the set, with 1.85 million values. They have their own mark, `origin` = `satellite`, and are in no sum with the measured ones.
+- The export, the list and the data card hold them only when asked for: `--satellite`, or `satellite=true` in the API. All are `inside`, so the open export does not change.
+- API: `origin`, `origins`, `min_w` and the rule for weeks in `/training-data`.
+- Cloud cover and base of clouds of the airports' reports stay out of the set: a clear hour has no value there.
+- Migration 0038: the judgement may hold series by the week.
+- To deploy: pull; `alembic upgrade head`; `python -m soca_fm.training_data judge` (about two minutes longer than before); `jobs restart api`; web build.
+
 ## 2026-12-24: Airport reports: a sentence on the pressure, and cloud cover in fog (code, D-217)
 
 - The four series of pressure say that they are QNH and not to be compared with ARSO's pressure at sea level. The helper's comparisons of places and the newest values leave them out; ARSO's own pressure stays there.

@@ -1,8 +1,9 @@
 """Writes the data set for training: exactly the series the dashboard lists (D-207).
 
     python -m soca_fm.training_data export --out DIR [--split b] [--min-h YEARS] [--min-d YEARS] [--domain air] [--inside]
+                                          [--satellite]
 
-    DIR/data/<field>_<step>.parquet   key, time, value. ``time`` is the END of the hour or day, UTC: the value is known then
+    DIR/data/<field>_<step>.parquet   key, time, value. ``time`` is the END of the hour, day or week, UTC: the value is known then
                                       at the earliest. A gap has no row; nothing is filled in
     DIR/series.parquet                one row per series: names, unit, place, licence, group, stretches, share, and what
                                       does not change (position, height)
@@ -15,7 +16,8 @@
     DIR/manifest.json                 rows, bytes and SHA-256 of every file
 
 Without ``--inside`` only series whose licence lets them be passed on, and nothing else beside them either. With it the
-set must stay here, and so must weights that saw it. ``--no-weather`` leaves the forecasts out.
+set must stay here, and so must weights that saw it. ``--no-weather`` leaves the forecasts out. Series from satellites are
+added only with ``--satellite``; ``origin`` in series.parquet tells them from those measured on the ground (D-219).
 """
 
 from __future__ import annotations
@@ -43,7 +45,7 @@ from soca_fm.store import db, stale
 from . import count, view
 from .context import WEATHER_FROM
 from .judge import judge
-from .sets import LEFT, config
+from .sets import LEFT, SATELLITE, config
 
 log = logging.getLogger("soca_fm.training_data.export")
 Conn = psycopg.Connection[Any]
@@ -64,6 +66,8 @@ def room(path: Path) -> None:
 
 def ends(row: count.Row, first: int, n: int, period_end: bool) -> Any:
     """The end of each step. A mean of an hour that is labelled by its end already names it."""
+    if row.s.step == "1w":
+        return (count.first_day("1w", first + np.arange(n, dtype="int64")) + 7) * 86400
     seconds = view.SECONDS[row.s.step]
     shift = 0 if period_end else 1
     return (first + shift + np.arange(n, dtype="int64")) * seconds
@@ -75,8 +79,7 @@ def values(row: count.Row, stretches: Sequence[tuple[dt.date, dt.date]], first: 
         return y
     cfg = config()
     found = judge(y, cfg["steps"][row.s.step], zero_is_normal=row.s.quantity in cfg["zero_is_normal"])
-    per = 24 if row.s.step == "1h" else 1
-    day = (first + np.arange(len(y))) // per
+    day = count.first_day(row.s.step, first + np.arange(len(y)))
     inside = np.zeros(len(y), dtype=bool)
     for a, b in stretches:
         inside |= (day >= (a - count.EPOCH).days) & (day <= (b - count.EPOCH).days)
@@ -117,7 +120,7 @@ def _series(conn: Conn, taken: list[tuple[view.Row, str]], choice: view.Choice, 
         out.append({
             "key": r.key, "name": row["name"], "name_sl": r.name("sl"), "place": r.place, "place_type": kind, "lat": lat, "lon": lon,
             "elevation_m": height, "quantity": r.s.quantity, "variable": r.s.variable, "statistic": r.s.statistic, "unit": r.unit,
-            "step_s": row["step_s"], "domain": r.domain, "source": r.s.source, "licence": row["licence"],
+            "step_s": row["step_s"], "domain": r.domain, "source": r.s.source, "origin": r.s.origin, "licence": row["licence"],
             "attribution": credit.get(r.source_id), "state": state, "values": r.s.values, "share": row["share"],
             "usable_years": row["usable_years"], "stretches": json.dumps([[str(a), str(b)] for a, b in r.s.stretches]),
             **{f"{k}_years": v for k, v in row["parts"].items()},
@@ -222,7 +225,11 @@ def _write(conn: Conn, out: Path, choice: view.Choice, *, inside: bool, weather:
     system = Access.system()
     j = view.judged(conn)
     allowed = ("open", "inside") if inside else ("open",)
-    taken = [(r, s) for r, s, _ in view.chosen(j, system, choice) if s != LEFT and r.s.licence in allowed]
+    taken = [
+        (r, s)
+        for r, s, _ in view.chosen(j, system, choice)
+        if s != LEFT and r.s.licence in allowed and view.asked(r, choice)
+    ]
     listed = {r.s.id: r for r, _ in taken}
     rows = {r.s.id: r for r in count.registry(conn, j.at) if r.s.id in listed}
     for i, r in rows.items():
@@ -277,7 +284,8 @@ def _write(conn: Conn, out: Path, choice: view.Choice, *, inside: bool, weather:
             **({"rows": pq.read_metadata(path).num_rows} if path.suffix == ".parquet" else {}),
         }  # fmt: skip
     manifest = {"version": cfg["version"], "judged_at": j.at.isoformat(), "written_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-                "stays_here": inside, "series": len(taken), "files": files}  # fmt: skip
+                "stays_here": inside, "series": len(taken),
+                "satellite": sum(r.s.origin == SATELLITE for r, _ in taken), "files": files}  # fmt: skip
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     return manifest
 
@@ -296,10 +304,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument(
         "--inside", action="store_true", help="also what may not leave: the set and weights that saw it stay here"
     )
+    ap.add_argument("--min-w", type=float)
+    ap.add_argument("--satellite", action="store_true", help="also the series measured from space")
     ap.add_argument("--no-weather", action="store_true")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
-    choice = view.Choice(split=a.split, min_h=a.min_h, min_d=a.min_d, domain=a.domain, quantity=a.quantity)
+    choice = view.Choice(split=a.split, min_h=a.min_h, min_d=a.min_d, domain=a.domain, quantity=a.quantity,
+                         min_w=a.min_w, satellite=a.satellite)  # fmt: skip
     low_priority()
     if other := stale.others_running(count.OTHERS):
         log.error("nothing done: %s is running", other)

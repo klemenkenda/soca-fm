@@ -20,7 +20,7 @@ from typing import Any
 
 import numpy as np
 
-from .sets import Series, month
+from .sets import SATELLITE, Series, month
 
 WEATHER_FROM = dt.date(2023, 1, 18)  # the first run of ECMWF's open data that we hold
 SCHOOL_FROM = dt.date(2019, 1, 1)
@@ -37,7 +37,17 @@ NEARBY: dict[str, list[tuple[str, int, float]]] = {
     "radiation": [("precipitation", 1, 20), ("dose_rate", 2, 40)],
     "weather": [],
 }
-SAME_PLACE = {"river": 2, "ground": 1, "air": 4, "radiation": 1, "weather": 4, "sea": 4, "energy": 4, "fuel": 2}
+SAME_PLACE = {
+    "river": 2,
+    "ground": 1,
+    "air": 4,
+    "radiation": 1,
+    "weather": 4,
+    "sea": 4,
+    "energy": 4,
+    "fuel": 2,
+    "space": 4,
+}
 FIELDS = {  # of the weather as issued
     "river": ("tp", "2t"), "ground": ("tp", "2t"), "air": ("wind", "2t", "tp"), "radiation": ("tp",),
     "weather": ("2t", "tp", "wind"), "sea": ("wind", "2t"), "energy": ("2t", "wind"),
@@ -63,6 +73,8 @@ class Beside:
 
 def kind(s: Series) -> str:
     q = s.quantity
+    if s.origin == SATELLITE:
+        return "space"
     if q == "groundwater_level":
         return "ground"
     if s.source == "nib_buoy" or q.startswith("sea_"):
@@ -169,7 +181,8 @@ def choose(
                     n += 1  # already there as a series of the same place
                     continue
                 n += add(o, "near", d)
-        found.append(Beside(None, AHEAD, "calendar", "calendar"))
+        if k != "space":  # holidays change nothing in a week seen from space
+            found.append(Beside(None, AHEAD, "calendar", "calendar"))
         if k == "energy" and s.step == "1h" and s.source not in ("sunseed", "elektro_ljubljana"):
             for code, number in day_ahead.items():
                 if number != s.id and not (code == "price" and s.quantity == "electricity_price"):

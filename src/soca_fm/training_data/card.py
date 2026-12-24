@@ -7,7 +7,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
-from .sets import SHORT, TRAIN, WHOLE, config, data_set
+from .sets import SATELLITE, SHORT, TRAIN, WHOLE, config, data_set
 
 if TYPE_CHECKING:
     from .view import Choice, Row
@@ -27,6 +27,17 @@ EN = {
     "stood still for {sh} hours or {sd} days. A gap of more than {hh} days (hourly) or {hd} days (daily) ends a stretch; "
     "smaller gaps stay as gaps, nothing is filled in. A series that says the same as another one is left out, "
     "and so are the electricity meters of single homes and of single companies in the project data.",
+    "space": "Measured from space",
+    "space_text": "{n} of the series come from satellites; `origin` in series.parquet tells them from the others. They are used by the week, "
+    "Monday to Sunday: the mean of the passes with a clear view, at least one week in three over {f} years or more; a gap of more than {hw} weeks ends "
+    "a stretch. A value that sums up several days counts in the week in which they end. Left out: what a model computed (evaporation, growth of "
+    "plants), counts of pixels, spreads and percentiles beside a mean, radar of mixed orbits, and most of what is much alike.",
+    "space_limits": [
+        "That evaporation and growth of plants are computed by a model rests on general knowledge of these products; NASA's text could not be read yet.",
+        "Series of Landsat join the satellites 5, 7, 8 and 9, which do not see quite alike.",
+        "The temperature of the sea is an analysis: its producer has filled cloudy days.",
+        "A week holds what was seen in it. When the producer published it, days or weeks later, is not in the data.",
+    ],
     "context": "What stands beside a series",
     "context_text": "Known up to the forecast only: gauges upstream, other quantities at the same place, weather nearby. Known in "
     "advance: calendar, day-ahead price, and ECMWF's weather forecasts as they were issued, held since {w}. Until February 2024 these have a "
@@ -58,6 +69,17 @@ SL = {
     "{sd} dni. Vrzel, daljša od {hh} dni (urne vrste) ali {hd} dni (dnevne), konča odsek; krajše vrzeli ostanejo vrzeli, nič ni "
     "dopolnjeno. Vrsta, ki pove isto kot druga, je izpuščena, prav tako števci električne energije "
     "posameznih gospodinjstev in posameznih podjetij iz projektnih podatkov.",
+    "space": "Merjeno iz vesolja",
+    "space_text": "Vrst s satelitov: {n}; od drugih jih loči stolpec `origin` v series.parquet. Uporabljene so po tednih, od ponedeljka do "
+    "nedelje: povprečje preletov z jasnim pogledom, vsaj en teden od treh v {f} letih ali več; vrzel, daljša od {hw} tednov, konča odsek. "
+    "Vrednost, ki povzema več dni, šteje v teden, v katerem se ti dnevi končajo. Izpuščeno je, kar je izračunal model (izhlapevanje, rast "
+    "rastlin), števila pik, razpršenost in percentili ob povprečju, radar mešanih tirnic in večina vrst, ki so si zelo podobne.",
+    "space_limits": [
+        "Da izhlapevanje in rast rastlin izračuna model, je splošno znanje o teh izdelkih; besedila NASA še ni bilo mogoče prebrati.",
+        "Vrste Landsat združujejo satelite 5, 7, 8 in 9, ki ne vidijo povsem enako.",
+        "Temperatura morja je analiza: oblačne dni je dopolnil izdelovalec.",
+        "Teden ima to, kar je bilo v njem videno. Kdaj je izdelovalec to objavil, dneve ali tedne pozneje, v podatkih ni.",
+    ],
     "context": "Kaj stoji ob vrsti",
     "context_text": "Znano samo do trenutka napovedi: postaje više ob toku, druge količine na istem mestu, vreme v bližini. Znano "
     "vnaprej: koledar, cena za dan vnaprej in vremenske napovedi ECMWF, kot so bile izdane; imamo jih od {w}. Do februarja 2024 imajo "
@@ -152,6 +174,11 @@ def write(
         say("rules_text", sh=hour["still"], sd=day["still"], hh=hour["hole"] // 24, hd=day["hole"]),
         "",
     ]
+    space = sum(r.s.origin == SATELLITE for r, _ in taken)
+    if space:
+        week = cfg["steps"]["1w"]
+        years = max(choice.least("1w"), round(week["floor"] / week["per_year"], 2))
+        out += [f"## {t['space']}", "", say("space_text", n=space, f=years, hw=week["hole"]), ""]
     out += [f"## {t['context']}", "", say("context_text", w=date(WEATHER_FROM)), ""]
     out += [
         f"## {t['sources']}",
@@ -169,5 +196,7 @@ def write(
             f"| {_cell(title or name)} (`{name}`) | {len(some_)} | {shown} | {t[some_[0].s.licence]} | {_cell(attribution)} |"
         )
     out += ["", f"## {t['limits']}", "", *(f"- {x}" for x in t["limits_text"])]
+    if space:
+        out += [f"- {x}" for x in t["space_limits"]]
     out.append("")
     return "\n".join(out)

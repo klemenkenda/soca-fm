@@ -170,6 +170,55 @@ def test_each_published_set_has_its_own_licence():
     assert sets.licence("published", "published:somebody_new:1") == sets.licence("published") == "no"
 
 
+# ------------------------------------------------------------------ from space (D-219)
+W = sets.config()["steps"]["1w"]
+
+
+def test_a_cloudy_winter_is_a_gap_and_a_value_every_third_week_is_enough():
+    y = np.full(400, np.nan)
+    y[::2] = noise(200)  # like a picture of 16 days
+    y[100 : 100 + W["hole"] - 1] = np.nan
+    found = judge(y, W)
+    assert found.reason is None and len(found.stretches) == 1
+    y[::] = np.nan
+    y[::4] = noise(100)
+    assert judge(y, W).reason.code == "samples"
+
+
+def test_what_is_left_out_by_its_key_and_how_many_days_a_value_sums_up():
+    why = {"gee:mod16a2:ET:SI031": "modelled", "gee:mod17a2h:Gpp:velenje": "modelled", "gee:s1:VV:asc:SI031": "mixed_orbits",
+           "cdse:s2_ndvi:SI031:ndvi:sampleCount": "pixels", "cdse:s2_ndvi:SI031:ndvi:p50": "beside_mean",
+           "eo:s2:NDWI:water_1": "mirror", "cdse:s2_ndvi:SI031:ndvi:mean": None, "eo:s1:VV:r022:water_1": None,
+           "gee:mod13q1:NDVI:SI031": None}  # fmt: skip
+    assert {k: sets.left_from_space(k) for k in why} == why
+    assert sets.days_of("gee:mod13q1:NDVI:SI031") == 16 and sets.days_of("eo:s2:NDVI:water_1") == 1
+
+
+def test_of_one_patch_the_fullest_orbit_stays_and_few_of_what_is_alike():
+    def space(id_, quantity, entity, **more):
+        return series(id_, more.pop("source", "eo_sites"), quantity, "1w", entity=entity, origin="satellite", **more)
+
+    radar = [space(i, "backscatter", 1, variable="VV", first=2014 + i) for i in range(3)]
+    other = space(5, "backscatter", 1, variable="VH", first=2020)
+    sea = [space(10 + i, "sea_temperature", 10 + i, source="cmems") for i in range(6)]
+    buoy = series(30, "nib_buoy", "sea_temperature", "1h", entity=30)
+    sets.choose([*radar, other, *sea, buoy], [])
+    assert [s.reason for s in radar] == [
+        None,
+        Reason("many_alike", 1),
+        Reason("many_alike", 1),
+    ] and other.reason is None
+    assert sum(s.reason is None for s in sea) == 4 and buoy.reason is None  # the limit is for satellites only
+
+
+def test_a_satellite_never_stands_beside_what_is_measured_on_the_ground():
+    ground = series(1, "arso_meteo", "air_temperature", entity=1)
+    a, b = (series(i, "eo_sites", q, "1w", entity=1, origin="satellite") for i, q in ((2, "ndvi"), (3, "evi")))
+    got = context.choose([ground, a, b], {1: context.Place(46.0, 14.5)}, {}, {})
+    assert all(x.series is None for x in got[1])
+    assert [(x.series, x.why) for x in got[2]] == [(3, "same_place")]
+
+
 # ------------------------------------------------------------------ with a database
 @pytest.fixture
 def world(db_schema, monkeypatch):
@@ -471,3 +520,96 @@ def test_a_stopped_export_leaves_nothing_and_the_backup_does_not_take_it(world, 
     assert not list(tmp_path.iterdir())
     monkeypatch.undo()
     assert backup.skipped("corpus/v1/data/water_1d.parquet")
+
+
+@pytest.fixture
+def lake_of_space(world, monkeypatch):
+    """Two series of satellites whose values come from the files: weeks with a pass on Wednesday, and pictures of 16 days."""
+    import pandas as pd
+
+    from soca_fm.training_data import count
+
+    conn, ids, now = world
+    conn.execute("INSERT INTO source (name, title, domain, licence, attribution, access_class) VALUES "
+                 "('cmems', 'Sea', 'marine', 'x', 'y', 'public'), ('gee', 'Earth', 'earth_observation', 'x', 'y', 'restricted')")  # fmt: skip
+    conn.execute("INSERT INTO quantity (code, name_en, name_sl, unit, valid_min, valid_max) VALUES ('ndvi', 'Green', 'Zelenje', '1', -1, 2), "
+                 "('sea_temperature', 'Sea', 'Morje', 'Cel', -2, 40) ON CONFLICT (code) DO UPDATE SET unit = excluded.unit, "
+                 "valid_min = excluded.valid_min, valid_max = excluded.valid_max")  # fmt: skip
+    days = pd.date_range("2016-01-06", "2026-12-16", freq="7D", tz="UTC")  # Wednesdays
+    pictures = pd.date_range("2016-01-04", "2026-11-30", freq="16D", tz="UTC")
+    values = {}
+    for key, source, quantity, unit, at, meta in (
+        ("cmems:sst:1", "cmems", "sea_temperature", "K", days, {"valid_min": 271, "valid_max": 308}),
+        ("gee:mod13q1:NDVI:SI031", "gee", "ndvi", "1", pictures, {}),
+    ):
+        ids[key] = conn.execute(
+            """INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, time_label, kind, access_class, backend, first_ts, last_ts, n_obs, meta)
+               SELECT %s, s.source_id, e.entity_id, q.quantity_id, 'v', %s, 'instant', 'instant', 'satellite', s.access_class, 'lake', %s, %s, %s, %s
+                 FROM source s, quantity q, entity e WHERE s.name = %s AND q.code = %s LIMIT 1 RETURNING series_id""",
+            [key, unit, at[0], at[-1], len(at), json.dumps(meta), source, quantity],
+        ).fetchone()[0]
+        base = noise(len(at), 3)
+        values[ids[key]] = pd.DataFrame(
+            {"series_id": ids[key], "ts": at, "value": base + 280 if unit == "K" else base / 30}
+        )
+    values[ids["cmems:sst:1"]].loc[5, "value"] = 10.0  # ice: outside the range in kelvin
+    monkeypatch.setattr(count.read, "read_series", lambda some, *a, **k: pd.concat([values[i] for i in some]))
+    return conn, ids, now, days
+
+
+def test_satellites_are_judged_by_the_week_and_never_exported_unasked(lake_of_space, tmp_path):
+    import pyarrow.parquet as pq
+
+    from soca_fm.auth import Access
+    from soca_fm.training_data import Choice, as_card, as_csv, count, export, proposal
+    from soca_fm.training_data import series as page
+
+    conn, ids, now, days = lake_of_space
+    sst, green = "cmems:sst:1", "gee:mod13q1:NDVI:SI031"
+    count.run(conn, now)
+    stored = {k: (step, why, sum(used), spans) for k, step, why, used, spans in conn.execute(
+        "SELECT r.key, t.step, t.reason, t.used, t.stretches FROM training_series t JOIN series r USING (series_id) WHERE r.kind = 'satellite'"
+    ).fetchall()}  # fmt: skip
+    assert stored[sst] == ("1w", None, len(days) - 1, [["2016-01-04", "2026-12-20"]])  # Monday to Sunday
+    # a picture that begins on Monday 4 January 2016 ends on the 19th: it counts in the week of the 18th
+    assert stored[green][3][0][0] == "2016-01-18"
+
+    all_, everybody = Access.system(), Access.anonymous()
+    body, _ = proposal(conn, all_, Choice())
+    assert {o["code"]: o["series"] for o in body["origins"]} == {"measured": 2, "satellite": 2}
+    assert body["export"]["satellite_series"] == 2 and "--satellite" in body["export"]["satellite_command"]
+    assert "--satellite" not in body["export"]["command"] + body["export"]["inside_command"]
+    assert body["export"]["values"] == 2400 and body["export"]["inside_series"] == 1  # as without satellites
+    assert body["rule"]["floor_w"] == 2.99 and body["rule"]["enough"]["train_w"] == 1
+    body, _ = proposal(conn, everybody, Choice())
+    assert {o["code"]: o["series"] for o in body["origins"]} == {"measured": 1, "satellite": 1}
+
+    found, _ = page(conn, all_, Choice(origin="satellite"), "en", sort="name", cursor=None, limit=9)
+    assert {(i["origin"], i["step_s"]) for i in found["items"]} == {("satellite", 604800)} and found["total"] == 2
+    assert next(i for i in found["items"] if i["series_id"] == ids[sst])["share"] == 99.8
+    found, _ = page(conn, all_, Choice(origin="measured"), "en", sort="name", cursor=None, limit=9)
+    assert {i["origin"] for i in found["items"]} == {"measured"}
+    found, _ = page(conn, all_, Choice(origin="satellite", min_w=20), "en", sort="name", cursor=None, limit=9)
+    assert {i["state"] for i in found["items"]} == {"left"}
+
+    # in no file unasked, not even with those that stay here
+    assert sst not in as_csv(conn, all_, Choice(inside=True), "en")
+    assert "from space" not in as_card(conn, all_, Choice(inside=True), "en")
+    assert sst in as_csv(conn, all_, Choice(inside=True, satellite=True), "en")
+    assert green not in as_csv(conn, everybody, Choice(inside=True, satellite=True), "en")
+    assert "Merjeno iz vesolja" in as_card(conn, all_, Choice(inside=True, origin="satellite"), "sl")
+
+    def keys(out):
+        return {k for f in (out / "data").glob("*.parquet") for k in pq.read_table(f)["key"].to_pylist()}
+
+    export.export(conn, tmp_path / "clean", Choice())
+    assert keys(tmp_path / "clean") == {"rain"}
+    export.export(conn, tmp_path / "inside", Choice(), inside=True)
+    assert keys(tmp_path / "inside") == {"rain", "dose"}
+    manifest = export.export(conn, tmp_path / "all", Choice(satellite=True), inside=True)
+    assert keys(tmp_path / "all") == {"rain", "dose", sst, green} and manifest["satellite"] == 2
+    marks = pq.read_table(tmp_path / "all" / "series.parquet").to_pandas().set_index("key")["origin"]
+    assert marks.to_dict() == {"rain": "measured", "dose": "measured", sst: "satellite", green: "satellite"}
+    sea = pq.read_table(tmp_path / "all" / "data" / "water_1w.parquet").to_pandas()
+    assert sea["time"].min() == dt.datetime(2016, 1, 11, tzinfo=dt.UTC)  # known when the week is over
+    assert len(sea) == len(days) - 1 and sea["value"].min() > 200
