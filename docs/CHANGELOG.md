@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Weather reports of the airports, live (code, D-217)
+
+- New source `airport_reports`, with a login only: temperature, dew point, wind, gusts, pressure, visibility, cloud cover and base of clouds at the airports Ljubljana, Maribor, Portorož and Cerklje. One request every half hour. The series are at the places of ARSO's stations there.
+- New quantity `cloud_base_height`.
+- To deploy: pull; `jobs restart loader` and `jobs restart api`; then start the job `airport_reports` (new); after its first values are loaded, `jobs restart registry` once; web build. No migration.
+- Past years, once and by hand, on the Manager's word: `python -m soca_fm.ingest airport_reports history --start 1973-01-01` (54 requests, at least 18 minutes). The same command goes on where it stopped. The years 1952 to 1972 (21 requests) are decided after a look at the gaps.
+- `DEPLOYMENT.md`: what to do after new series of a source of the lake.
+
 ## 2026-12-24: What ENTSO-E refuses is not asked again every evening (code)
 
 - Outages of lines in 2016: ENTSO-E refuses one quarter for one border (HTTP 400). The whole year was therefore asked again every evening and never stored. A refused quarter is now asked once by months. What is still refused is left out, without zeros, and the year is stored.

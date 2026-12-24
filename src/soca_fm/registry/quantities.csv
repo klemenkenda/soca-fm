@@ -15,6 +15,7 @@ calendar_flag,Calendar flag,Koledarska oznaka,{bool},calendar,0,1,
 carbon_flux,Carbon flux,Tok ogljika,kg{C}/m2/(8.d),land surface,0,0.5,
 channel_roughness,Channel roughness,Hrapavost struge,1,surface water,0,5,
 charging_points,Charging points,Polnilna mesta,{count},traffic,0,20000,
+cloud_base_height,Cloud base height,Višina baze oblakov,m,air,0,15000,"above the ground at the station, not above sea level"
 cloud_cover,Cloud cover,Oblačnost,%,air,0,100,
 co,Carbon monoxide,Ogljikov monoksid,mg/m3,air,-0.5,100,
 co_column,Carbon monoxide column,Stolpec ogljikovega monoksida,mol/m2,atmosphere column,0,0.2,
