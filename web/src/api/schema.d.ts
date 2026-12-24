@@ -8010,6 +8010,12 @@ export interface components {
         Me: {
             /** Anonymous */
             anonymous: boolean;
+            /**
+             * Chat
+             * @description The helper on the pages is switched on for this person; whether it takes a question now says `/chat`. False for a visitor or a token.
+             * @default false
+             */
+            chat: boolean;
             /** Login */
             login?: string | null;
             /**

@@ -358,3 +358,17 @@ def test_a_day_has_room_for_many_questions(monkeypatch):
     assert talk.body("a/model", long, False)["reasoning"] == {"effort": "high"}
     monkeypatch.setenv("SOCA_FM_CHAT_EFFORT", "endless")
     assert talk.effort() == "low"
+
+
+def test_the_account_says_whether_there_is_a_helper(ana, conn, monkeypatch):
+    def shown(who="ana"):
+        got = ana.get(f"{V1}/auth/me", headers={"Authorization": f"Bearer {who}"})
+        return ok(got, models.Me)["chat"]
+
+    monkeypatch.setattr(ask, "spent", None)  # every page asks this: no costs are counted for it
+    assert shown() and not shown("token") and not shown("nobody")
+    for name in ("SOCA_FM_CHAT_ON", "SOCA_FM_OPENROUTER_KEY"):
+        with monkeypatch.context() as m:
+            m.setenv(name, "")
+            assert not shown()
+    assert shown()

@@ -74,6 +74,11 @@ class Me(Model):
         None, description="The role this session gets once the second factor is given at `/auth/second-factor`."
     )
     news_unread: int = Field(0, description="News not read yet (`/news`); 0 for a visitor or a token.")
+    chat: bool = Field(
+        False,
+        description="The helper on the pages is switched on for this person; whether it takes a question now says `/chat`. "
+        "False for a visitor or a token.",
+    )
 
 
 class Token(Model):
