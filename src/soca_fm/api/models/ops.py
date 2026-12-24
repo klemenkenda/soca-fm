@@ -164,6 +164,7 @@ class OpsMissingFetching(Model):
 
     missing: int = Field(description="Still to download.")
     total: int
+    paused: bool = Field(description="Held on the server, and no part of it came in the last three hours.")
 
 
 class OpsMissingRow(OpsMissingFeed):

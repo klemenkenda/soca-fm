@@ -520,6 +520,21 @@ def test_the_page_counts_only_what_the_caller_may_see(db, store):
     assert missing.overview(db, visitor, "month", NOW)["rows"] == []
 
 
+def test_the_page_tells_when_the_last_count_ran(db, store):
+    from soca_fm.api import missing
+    from soca_fm.auth import Access
+
+    at = lambda who: missing.overview(db, who, "month", NOW)["counted_at"]  # noqa: E731
+    everyone, visitor = Access.system(), Access.anonymous()
+    store("vzorec", "vzorec:shut", days=range(1, 60), access="restricted")
+    assert at(everyone) is None
+    count.run(db, "night", NOW)
+    assert at(everyone) == NOW
+    later = NOW + dt.timedelta(hours=1)
+    count.run(db, "hour", later)  # the same days, counted again
+    assert at(everyone) == later and at(visitor) is None
+
+
 def test_the_axis_has_no_holes():
     from soca_fm.api.missing import axis
 
@@ -807,10 +822,12 @@ def test_an_archive_has_a_row_for_each_of_its_steps_and_says_that_it_is_still_be
     store("arhiv", "arhiv:a", days=range(1, 60))
     assert count.run(db, "night", NOW)["failed"] == []
 
-    def download(command, here, total):
+    def download(command, here, total, activity="working", hours=0):
         return {
             "command": command,
             "source": command.split()[0],
+            "activity": activity,
+            "last_part": NOW.timestamp() - hours * 3600,
             "parts": here and {"missing": total - here, "total": total},
         }
 
@@ -827,11 +844,15 @@ def test_an_archive_has_a_row_for_each_of_its_steps_and_says_that_it_is_still_be
         models.OpsMissing.model_validate(body)
         of = {(r["source"], r["feed"]): r for r in body["rows"]}
         assert set(of) == {("arhiv", ""), *(("arso_meteo", f) for f in ("daily", "halfhourly", "monthly"))}
-        assert of["arso_meteo", "daily"]["fetching"] == {"missing": 90, "total": 150}
-        assert of["arso_meteo", "monthly"]["fetching"] == {"missing": 69, "total": 70}
+        assert of["arso_meteo", "daily"]["fetching"] == {"missing": 90, "total": 150, "paused": False}
+        assert of["arso_meteo", "monthly"]["fetching"] == {"missing": 69, "total": 70, "paused": False}
         assert of["arso_meteo", "monthly"]["first"] is None and of["arso_meteo", "monthly"]["cells"] == []
         assert of["arso_meteo", "halfhourly"]["fetching"] is None and of["arhiv", ""]["fetching"] is None
         assert not of["arso_meteo", "daily"]["complete"] and not of["arso_meteo", "monthly"]["complete"]
+    held = "arso_meteo --dataset daily"
+    for hours, more, paused in ((5, [], True), (1, [], False), (5, [download(held + " --end 2014", 1, 2)], False)):
+        rows_ = missing.overview(db, everyone, "month", NOW, [download(held, 1, 9, "paused", hours), *more])["rows"]
+        assert [r["fetching"]["paused"] for r in rows_ if r["feed"] == "daily"] == [paused]
     of = {r["feed"]: r for r in missing.overview(db, everyone, "month", NOW)["rows"] if r["source"] == "arso_meteo"}
     assert (of["daily"]["missing"], of["halfhourly"]["missing"]) == (0, 48) and of["daily"]["complete"]
     span = ("day", ago(20), ago(0))

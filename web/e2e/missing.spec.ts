@@ -19,7 +19,7 @@ async function serve(page: Page) {
     due: 1000, missing: 200, complete: false, delay_h: 30, delay_from: 'guess', cells,
   });
   const at = '2026-12-23T10:00:00Z';
-  const fetched = { source: 'arso_meteo', title: 'Archive', live: false, complete: false, missing: 0, fetching: { missing: 112398, total: 113839 } };
+  const fetched = { source: 'arso_meteo', title: 'Archive', live: false, complete: false, missing: 0, fetching: { missing: 112398, total: 113839, paused: false } };
   const coming = [
     { ...row(days.map((d) => cell(d, 72, 72))), ...fetched, feed: 'daily' },
     { ...row([]), ...fetched, feed: 'monthly', due: 0, first: null, last: null },

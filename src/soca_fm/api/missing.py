@@ -19,6 +19,7 @@ from .access import Access
 Conn = psycopg.Connection[Any]
 SPANS = {"month": "day", "year": "week", "all": "year"}  # what a cell is
 LIVE = 90  # days: a source with values since then is live, else an archive
+STILL = 3 * 3600  # seconds: a paused download of which a part came since then is fetched elsewhere
 MANY = 400  # cells of one answer at most
 
 
@@ -81,10 +82,11 @@ def _cell(row: dict[str, Any], fewer: bool, why: dict[str, Any] | None = None, o
     return {"start": row["start"], **{k: row[k] for k in keep}, "fewer": fewer, "why": why}
 
 
-def _fetching(downloads: Sequence[dict[str, Any]]) -> dict[tuple[str, str], dict[str, int]]:
+def _fetching(downloads: Sequence[dict[str, Any]], now: dt.datetime) -> dict[tuple[str, str], dict[str, Any]]:
     """The feeds whose history is still being downloaded: parts still to come, of all. Of a source with several feeds
-    the command has to say which (``--dataset``); else it cannot be told."""
-    of: dict[tuple[str, str], dict[str, int]] = {}
+    the command has to say which (``--dataset``); else it cannot be told. ``paused``: all that lack parts are held on
+    this machine, and no part came lately, as another one may fetch them and bring them here."""
+    of: dict[tuple[str, str], dict[str, Any]] = {}
     for d in downloads:
         if not (parts := d["parts"]):
             continue
@@ -93,9 +95,11 @@ def _fetching(downloads: Sequence[dict[str, Any]]) -> dict[tuple[str, str], dict
             if not (said := re.search(r"--dataset[ =](\w+)", d["command"])):
                 continue
             feed = said[1]
-        sums = of.setdefault((d["source"], feed), {"missing": 0, "total": 0})
+        sums = of.setdefault((d["source"], feed), {"missing": 0, "total": 0, "paused": True})
         sums["missing"] += parts["missing"]
         sums["total"] += parts["total"]
+        if parts["missing"] and (d["activity"] != "paused" or now.timestamp() - (d["last_part"] or 0) < STILL):
+            sums["paused"] = False
     return {k: v for k, v in of.items() if v["missing"]}
 
 
@@ -120,7 +124,7 @@ def overview(
             looked[r["source"], r["feed"], r["start"]].append(r)
     rows, irregular = [], []
     known = queries.feeds(conn, access)
-    fetching, titles = _fetching(downloads), {f["source"]: f["title"] for f in known}
+    fetching, titles = _fetching(downloads, now), {f["source"]: f["title"] for f in known}
     here = {(f["source"], f["feed"]) for f in known}
     known += [
         {"source": s, "feed": f, "title": titles[s], "first_ts": None, "last_ts": None}

@@ -10,7 +10,8 @@ Times are local (CET) unless marked UTC.
 - `python -m soca_fm.completeness history --source <name> --again` counts the months of one source from the beginning, as after a change of its rule. Without it they are counted again after 30 days at the earliest, and only if files came. The old months stay until the new ones are done.
 - The months of a source whose history is still being downloaded are counted again each night in which files of it came, so that the view of all years follows the download.
 - The weather archive of ARSO has a row each for daily, half-hourly and monthly values. The traffic counters (5 minutes, day, year), the older collections of IJS and SUNSEED are split in the same way.
-- An archive that is still being downloaded has its own part of the page, with how many parts are to come and a link to the page of the downloads. It is shown before its first value too, and never as complete.
+- An archive that is still being downloaded has its own part of the page, with how many parts are to come and a link to the page of the downloads. It is shown before its first value too, and never as complete. One that is paused, with no part come for three hours, says that instead.
+- The page told when the newest day was first counted, not when the last count ran.
 - To deploy: pull, build the web, `jobs restart api`, then once `python -m soca_fm.completeness night --days 400`, and `python -m soca_fm.completeness history --source <name> --again` for arso_meteo, traffic, atena, sunseed and nap. Until then the new rows have no colours.
 
 ## 2026-12-24: The ARSO weather archive in a fifth of the requests (code)

@@ -89,7 +89,7 @@ export function MissingRow({ row, name, starts, unit, open, onToggle }: {
         <Share missing={row.missing} due={row.due}>{short > 0 && t('opsMissing.series', { count: short })}</Share>
         {row.fetching && (
           <p className={css.fetching}>
-            <Link to="/ops/history">{t('opsMissing.fetching')}</Link>{': '}
+            <Link to="/ops/history">{t(row.fetching.paused ? 'opsMissing.paused' : 'opsMissing.fetching')}</Link>{': '}
             {t('opsMissing.parts', { n: formatNumber(row.fetching.missing, i18n.language, 0), all: formatNumber(row.fetching.total, i18n.language, 0) })}
           </p>
         )}

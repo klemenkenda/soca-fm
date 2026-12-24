@@ -118,7 +118,13 @@ def delays(conn: Conn, access: Access) -> list[Row]:
 
 
 def counted_at(conn: Conn, access: Access) -> dt.datetime | None:
-    query = f"SELECT max(seen_at) AS at FROM completeness c WHERE unit = 'day' AND {access.clause('c.access_class', 'c.source_id')}"
+    """When the last count ran: that of the hour leaves the time in ``completeness_behind``, that of the night in
+    ``completeness_check``. ``seen_at`` is when a day was counted first. None: the caller sees nothing counted."""
+    query = f"""
+        SELECT CASE WHEN max(c.seen_at) IS NOT NULL THEN greatest(max(c.seen_at), (SELECT max(at) FROM completeness_behind),
+                                                                  (SELECT max(checked_at) FROM completeness_check)) END AS at
+          FROM completeness c WHERE c.unit = 'day' AND {access.clause("c.access_class", "c.source_id")}
+    """
     at: dt.datetime | None = _rows(conn, query)[0]["at"]
     return at
 

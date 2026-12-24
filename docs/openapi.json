@@ -13992,6 +13992,11 @@
             "title": "Missing",
             "type": "integer"
           },
+          "paused": {
+            "description": "Held on the server, and no part of it came in the last three hours.",
+            "title": "Paused",
+            "type": "boolean"
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -13999,7 +14004,8 @@
         },
         "required": [
           "missing",
-          "total"
+          "total",
+          "paused"
         ],
         "title": "OpsMissingFetching",
         "type": "object"
