@@ -2547,43 +2547,38 @@ test('the assistant at a line of alerts: one question for the whole line, and no
 });
 
 const HELPER = { body: { ready: true, why: null, left_today: 20, opens_at: null } };
+const HELPED = { ...OPERATOR, chat: true };
 
 test('the helper has a button on the pages of the frame, and none on the board, on a screen on a wall or for a visitor', async ({ page }) => {
-  const table = board(answers(OPERATOR));
-  table['GET /api/v1/chat'] = HELPER;
+  const table = board(answers(HELPED));
   const api = await serveApi(page, table);
   const asked = () => api.made.filter((r) => new URL(r.url()).pathname.startsWith('/api/v1/chat')).length;
   const button = page.getByRole('button', { name: 'Ask', exact: true });
   await page.goto('/');
   await expect(button).toBeVisible();
-  const before = asked();
-  expect(before).toBeGreaterThan(0);
   for (const path of ['/board', '/?kiosk=1&cycle=none', '/map?kiosk=1&cycle=none', '/alerts?kiosk=1&cycle=none']) {
     await page.goto(path);
     await expect(page.getByRole('main')).toBeVisible();
     await page.waitForLoadState('networkidle');
     await expect(button).toHaveCount(0);
   }
-  expect(asked()).toBe(before); // not even a question whether it is there
   table['GET /api/v1/auth/me'] = { body: ANONYMOUS };
   await page.goto('/');
   await expect(page.getByRole('main')).toBeVisible();
   await page.waitForLoadState('networkidle');
   await expect(button).toHaveCount(0);
-  expect(asked()).toBe(before);
   // switched off: no button for anybody
   table['GET /api/v1/auth/me'] = { body: OPERATOR };
-  table['GET /api/v1/chat'] = { body: { ready: false, why: 'off', left_today: 0, opens_at: null } };
   await page.goto('/');
-  await expect.poll(asked).toBeGreaterThan(before);
+  await expect(page.getByRole('main')).toBeVisible();
   await page.waitForLoadState('networkidle');
   await expect(button).toHaveCount(0);
+  expect(asked()).toBe(0); // no page asks for the button: the account says it
 });
 
 for (const path of ['/map', '/objects'])
   test(`the button of the helper covers no control on ${path}`, async ({ page }) => {
-    const table = answers(OPERATOR);
-    table['GET /api/v1/chat'] = HELPER;
+    const table = answers(HELPED);
     await serveApi(page, table);
     await page.goto(path);
     await expect(page.locator('.leaflet-container').first()).toBeVisible();
@@ -2602,7 +2597,7 @@ for (const path of ['/map', '/objects'])
   });
 
 test('the helper: a question, its steps, the answer in blocks, what was sent, and the deletion', async ({ page }) => {
-  const table = answers(OPERATOR);
+  const table = answers(HELPED);
   const turn = { id: 7, question: 'Where are the rivers?', lang: 'en', state: 'queued', step: null, blocks: [], suggestions: [], asked_at: new Date().toISOString() };
   table['GET /api/v1/chat'] = HELPER;
   table['GET /api/v1/chat/questions'] = { body: { items: [] } };

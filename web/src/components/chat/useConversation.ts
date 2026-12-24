@@ -11,7 +11,7 @@ const POLL_MS = 1_500;
 /** A question goes on from the one before only for so long: later it is a new matter, and the old words stay here. */
 const GOES_ON_MS = 3_600_000;
 
-/** Whether it answers now. An error means: not for this reader, and no icon. */
+/** Whether it takes a question now; asked only while the panel is open. */
 export function useChatState(on: boolean) {
   return useQuery({ queryKey: ['chat', 'state'], queryFn: () => unwrap(api.GET('/api/v1/chat')), enabled: on, refetchInterval: 300_000, retry: false });
 }

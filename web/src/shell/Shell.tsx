@@ -280,7 +280,7 @@ export function Shell({ pages }: { pages: Page[] }) {
             <Mark />
             <span className={css.name}>{t('app.name')}</span>
           </Link>
-          {narrow && <HelperButton bar on={person?.via === 'session'} open={asking} setOpen={setAsking} />}
+          {narrow && <HelperButton bar on={person?.chat === true} open={asking} setOpen={setAsking} />}
           {narrow && person && <BarNews who={initials(person.login ?? '?')} unread={unread} />}
         </header>
         {person?.pending_role && (
@@ -294,8 +294,8 @@ export function Shell({ pages }: { pages: Page[] }) {
           <Outlet />
         </main>
       </div>
-      {!narrow && <HelperButton on={person?.via === 'session'} open={asking} setOpen={setAsking} />}
-      <HelperPanel on={person?.via === 'session'} open={asking} setOpen={setAsking} />
+      {!narrow && <HelperButton on={person?.chat === true} open={asking} setOpen={setAsking} />}
+      <HelperPanel on={person?.chat === true} open={asking} setOpen={setAsking} />
     </div>
   );
 }
