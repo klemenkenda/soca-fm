@@ -10,7 +10,8 @@ Times are local (CET) unless marked UTC.
 - When a problem has lasted more than twice as long as such problems mostly did, and more than 15 minutes, the page and the assistant say so.
 - A similar case that was still open when the problem began is told to the model as open; before, how it ended could have been told too early. This concerns only the comparison with past cases.
 - `assist compare` and the journal say why an answer could not be used, for example that it was cut off. No word of the answer is kept.
-- To deploy: pull, `jobs restart assist`, `jobs restart api`, the web. No migration.
+- The helper on the pages (D-205): an answer that our server writes also says when a place has ended (D-194).
+- To deploy: pull, `jobs restart assist`, `jobs restart chat`, `jobs restart api`, the web. No migration.
 
 ## 2026-12-24: A helper that answers questions on the pages, the web part, D-205 (code)
 

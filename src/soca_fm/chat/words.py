@@ -178,6 +178,13 @@ def own(results: Mapping[str, Result], lang: str) -> str:
     return "\n".join(lines)
 
 
+def ended(name: str, day: dt.date, lang: str) -> str:
+    """That a place has ended, for an answer of ours. The day is not always that of the end: see ``store.existing``."""
+    if lang == "sl":
+        return f"{name}: od {day.day}. {day.month}. {day.year} ne velja več za obstoječe."
+    return f"{name}: no longer counts as existing since {day.day} {_MONTHS['en'][day.month - 1]} {day.year}."
+
+
 def told(result_id: str, r: Result) -> dict[str, Any]:
     """A result as the model gets it: with values, or only which there are."""
     if r.hidden:

@@ -198,6 +198,7 @@ class Desk:
         self.blocks: list[Row] = []
         self.links: dict[str, str] = {}  # path -> title on our page
         self.names: list[str] = []  # what was told: numbers in them may stand in the words
+        self.gone: dict[str, dt.date] = {}  # places that have ended, of what was read
         self._stands_for: dict[int, int] = {}  # made-up number -> the closed series
         self._sources = {r["name"]: r for r in registry.sources(conn, self.access) if not admins_only.named(r["name"])}
         self._quantities = {r["code"]: r for r in registry.quantities(conn)}
@@ -247,16 +248,19 @@ class Desk:
         self.links[path] = title
         return path
 
-    def ended(self, *places: int | None) -> dict[int, str]:
-        """Which of these places have ended (D-194), and the day, as the model may be told: only of public places."""
+    def ended(self, *places: int | None, read: bool = True) -> dict[int, str]:
+        """Which of these places have ended (D-194), and the day, as the model may be told: only of public places.
+        ``read``: the answer is about them, so it has to say it."""
         rows = self.conn.execute(
-            "SELECT e.entity_id, e.valid_to FROM entity e "
+            "SELECT e.entity_id, e.valid_to, e.name FROM entity e "
             f"WHERE e.entity_id = ANY(%s) AND NOT ({existing('e')}) AND {self.nobody.clause('e.access_class')}",
             [[p for p in places if p is not None]],
         ).fetchall()
-        for _, day in rows:
+        for number, day, name in rows:
+            if read:
+                self.gone[str(name or number)] = day
             self._tell(f"{day} {day.day}. {day.month}. {day.year}")  # it may be written in either way
-        return {int(i): day.isoformat() for i, day in rows}
+        return {int(i): day.isoformat() for i, day, _ in rows}
 
     def _with_ended(self, out: Row, ones: Sequence[One]) -> Row:
         """The answer of a tool, with those of its public series whose place has ended."""

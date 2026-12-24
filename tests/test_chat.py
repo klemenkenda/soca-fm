@@ -225,6 +225,21 @@ def test_the_page_of_an_ended_place_is_told_as_such(conn):
     assert "place_ended" in json.dumps(model.sent[0]["messages"][1]) and "2027-01-20" in json.dumps(model.sent[0])
 
 
+def test_our_own_answer_says_that_a_place_has_ended(conn):
+    read = ("analyse", {"kind": "summary", "series_ids": [1], **DAYS})
+    said = {"en": "Station 1: no longer counts as existing since 20 January 2027.",
+            "sl": "Station 1: od 20. 1. 2027 ne velja več za obstoječe."}  # fmt: skip
+    turn, _ = one(conn, read, answer("It was 4711."))
+    assert turn["written_by"] == "server" and said["en"] not in turn["text"]
+    conn.execute("UPDATE entity SET valid_to = '2027-01-20' WHERE entity_id = 1")
+    for lang in said:
+        turn, _ = one(conn, read, answer("It was 4711.", lang=lang), lang=lang)
+        assert turn["written_by"] == "server" and turn["text"].endswith("\n" + said[lang])
+    # the page that is open is not what the answer is about
+    turn, _ = one(conn, answer("It was 4711."), page="/entities/1")
+    assert turn["written_by"] == "server" and "Station 1" not in turn["text"]
+
+
 def test_who_asks_and_secrets_do_not_leave(conn):
     _, model = one(
         conn, answer("Yes."), question="I am Ana Primerjalnik, ana@primer.si, token=abc123def, how warm is it?"

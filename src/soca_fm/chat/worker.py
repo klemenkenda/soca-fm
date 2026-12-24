@@ -91,7 +91,7 @@ def _where(desk: Desk, page: str | None) -> Row | None:
         if row is None:
             return None
         out = {"path": desk._link(page, row[0]), "place": int(m[2]), "name": desk._tell(row[0]), "type": row[1]}
-        gone = desk.ended(int(m[2]))
+        gone = desk.ended(int(m[2]), read=False)
         return {**out, "place_ended": gone[int(m[2])]} if gone else out
     m = re.fullmatch(r"/catalogue/sources/([a-z0-9_]{1,60})", page)
     return {"path": page, "source": m[1]} if m and m[1] in desk._sources else None
@@ -155,6 +155,7 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
         by, why = "server", "hidden" if any(r.hidden for r in desk.results.values()) else "numbers"
         log.info("the words are ours: %s", e)
         text = words.own(desk.results, lang) or SAY["nothing" if outcome == "nothing" else "links"][lang]
+        text = "\n".join([text, *(words.ended(name, day, lang) for name, day in list(desk.gone.items())[:5])])
     more = []
     for s in final.suggestions if by == "model" else []:
         try:

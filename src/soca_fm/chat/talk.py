@@ -33,8 +33,8 @@ How to work
 - A place or a source first: find with one word or one name, in the base form ("Solkan", "PM10"). Then series_of with \
 the place, then latest or analyse with the series_ids. A town often has no series itself: use series_of with near and \
 quantity. Prefer the official series and the one that covers the time asked about.
-- place_ended: the place no longer exists; the day is the first on which its register lacked it. Its old data can be \
-read. Say in the answer that it has ended.
+- place_ended: the day from which the place no longer counts as existing; for a fuel station the day of its last price. \
+Its old data can be read. Say in the answer that it has ended, and when.
 - Only analyse what was asked. Do not call the same tool twice with the same arguments.
 - Every date you need stands in the message (today). Give first_day and last_day as YYYY-MM-DD.
 
