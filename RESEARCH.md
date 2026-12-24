@@ -16,18 +16,21 @@ the text of D-207 has slightly lower ones from earlier that day. They grow as li
 
 ## 0. In short
 
-1. **The strongest result we have is about rain and floods.** Better forecast rain did not help our river model until the
+1. **The twin itself is a main contribution**: a live twin of a whole country, over water, air, weather, energy, traffic and
+   events, that knows what was known when, forecasts, and scores its own forecasts. We found no other that joins all of this.
+   What is missing is a proper evaluation (C0, P0).
+2. **The strongest single result we have is about rain and floods.** Better forecast rain did not help our river model until the
    model had learnt from rain that is right on the days that make floods (D-105, D-173). It is measured, and few seem to
    have tested it this way.
-2. **The paper nearest to being finished is groundwater**: 34 models on 75 wells, tested with weather forecasts as they
+3. **The paper nearest to being finished is groundwater**: 34 models on 75 wells, tested with weather forecasts as they
    were issued (D-121).
-3. **The largest potential is one model for many fields**: Chronos-2 fine-tuned on the data of a whole country. Nothing of
+4. **The largest potential is one model for many fields**: Chronos-2 fine-tuned on the data of a whole country. Nothing of
    it has been trained yet, so today it is a plan and not a result.
-4. **Our rarest asset is not the amount of data.** It is that we know *when each thing was known*: forecasts as issued,
+5. **Our rarest asset is not the amount of data.** It is that we know *when each thing was known*: forecasts as issued,
    the delay of each source, and, for new gaps, the reason why a value is missing.
-5. **The largest weakness**: the years 2023 and 2024 were used for test after test on rivers. They are no longer a clean
+6. **The largest weakness**: the years 2023 and 2024 were used for test after test on rivers. They are no longer a clean
    test. A paper needs data that no decision has seen.
-6. **Students can start with open data.** Of the 16 tasks in section 6, 14 need open data only. First: **T1** (real gaps),
+7. **Students can start with open data.** Of the 16 tasks in section 6, 14 need open data only. First: **T1** (real gaps),
    **T2** (wrong clocks), **T3** (closed river gauges).
 
 ## 1. What we have that others do not
@@ -81,6 +84,38 @@ the text of D-207 has slightly lower ones from earlier that day. They grow as li
 ## 2. Contributions to science
 
 Strength is a frank guess for a good international venue: **strong**, **medium** or **weak**, as it stands today.
+
+### C0. The twin itself: one live country, many fields, honest about time *(current; strong once it is evaluated)*
+
+- **What it is.** One system that takes in live data on water, air, weather, energy, traffic and events for all of Slovenia,
+  holds places and the links between them, raises alerts, forecasts, answers questions, and computes some what-if cases. On
+  24 December 2026 at 05:18 UTC all 54 live feeds and all 6 groups of forecasts were working (status page of the twin).
+- **The contribution is the design, not the amount of data.** Five rules, each built into the code:
+  1. *Time of knowledge.* A forecast sees only what was published by then, live and in back-tests alike (D-057, D-088). Limit:
+     later corrections of a value are not seen.
+  2. *It scores itself.* Forecasts are compared with what came, beside a simple rule (D-057).
+  3. *Kinds of claim.* A count, a computed value, a "could" and a statistical answer are worded differently
+     (`docs/SCENARIOS.md`, `docs/DEPENDENCY-MODEL.md`).
+  4. *Silence is a fact.* What is due is learnt, and a gap is counted and, if proven, explained (D-204).
+  5. *Rights go with the data*: into the pages, the API and the answers of the chat (D-205, D-209).
+- **Closest work.**
+
+| Twin | Fields | Live data | Forecasts | Evaluation |
+|---|---|---|---|---|
+| [GAEA, Cyprus](https://arxiv.org/abs/2511.13807) [read in part] | Land, buildings, hazards, precipitation; 27 services | No: updated once a year | None | Some use by banks and owners; no formal study of users |
+| [Universal Digital Twin, UK](https://www.cambridge.org/core/journals/data-centric-engineering/article/universal-digital-twin-integration-of-nationalscale-energy-systems-and-climate-data/EEBFDF0787319FC1A858BD3718F2B7A9) [read in part] | Gas network, climate, areas | Gas flow | None | Size only, in the parts read |
+| [HIP, Denmark](https://doi.org/10.3390/w15010025) [read in part] | Water, with a physical model of the country | In test at the time (2023) | 5 to 10 days planned | The model is calibrated |
+| Ours | Water, air, weather, energy, traffic, events | Yes | Up to ten days; rivers, power, air and sea scored live | **Parts only; no study of users yet** |
+
+  A [review of 117 publications](https://www.mdpi.com/2673-6470/6/3/53) [read in part] on environmental and territorial twins
+  places none above readiness level 6, and calls testing in practice underexplored.
+- **New in ours.** We found no twin of a country that is live over so many fields *and* scores its own forecasts by what was
+  known at the time. This is a finding of a short search. Do not write "first" before a proper one.
+- **Where others are ahead.** Denmark has real physics under its twin. Cyprus has paying users. Both matter to a reviewer.
+- **Missing.** (1) Proof that the rules matter: switch each off and measure the harm. (2) Months of operation: most feeds and
+  all live scores began in December 2026. (3) People who use it for their work. (4) Scenarios checked against a real event.
+- **The word.** By strict definitions a twin also acts back on the real thing. Ours advises people and steers nothing. Say so
+  in the first paragraph.
 
 ### C1. Rain a flood model can learn from *(current, medium to strong)*
 
@@ -215,16 +250,33 @@ Only three entries carry the tag [RQ?]. All three belong to C3:
 
 ### C9. Where we are not new
 
-- A platform that joins sensors. See the
+- **Joining sensors in one platform**, taken alone. What is new in the twin is in C0. See the
   [framework for environmental digital twins](https://zenodo.org/records/7004351) [read, record page] and the
   [Environmental Impact Hub](https://www.tandfonline.com/doi/10.1080/17538947.2026.2677925) [excerpt].
 - Zero-shot forecasting with Chronos-2.
-- **The word "digital twin".** We have measurements, forecasts and some what-if questions. We do not steer anything, and the
-  physics is thin. A reviewer will ask; we should say it first.
+- A digital twin of a country as such: Cyprus, the United Kingdom and Denmark have theirs (C0).
 
 ## 3. Potential publications, ranked
 
-Ranked by strength and by how near they are. Effort is for one experienced person, without waiting for reviews.
+P0 is the paper that all others can cite. The rest are ranked by strength and by how near they are. (There is no P8: it
+became P0.) Effort is for one experienced person, without waiting for reviews.
+
+### P0. *A live digital twin of a country that knows what it knew*
+
+- **Claim.** Five rules let one small team run a twin of a whole country, over many fields, without it claiming more than it
+  knows; and without them its answers are measurably wrong. The second half is still to be shown.
+- **Data.** The twin and its own records: feeds, gaps, forecasts and scores, alerts, decisions. No restricted value is needed.
+- **Method.** Three parts.
+  1. *Switch each rule off.* Forecasts that see data before they were published; alerts without marks for faulty values; gaps
+     counted as calm; a chat that writes its own numbers. Measure the error, the false alerts and the wrong answers.
+  2. *Operation.* Six months: share of feeds alive, delay, gaps found and explained, work needed to keep it going.
+  3. *Use.* Five to ten people from the field solve ten set tasks with the twin and with today's web pages: time and errors.
+- **One result is known already, and it is awkward.** Letting the air forecast see near-perfect weather changed its error by
+  0 to 3 % only (D-088). The delay of the *measurements* may matter more; that must be tested first.
+- **Ready.** The system about 80 %, the evidence about 25 %. **Effort.** 3 months of work, over half a year of operation.
+- **Risk.** Medium: "a system paper without a result" if part 1 or 3 is left out. Users must be found early.
+- **Venue.** Environmental Modelling & Software; second Environmental Data Science. After a year in use, the applied track of
+  KDD. A short first version for EGU or SiKDD is possible now.
 
 ### P1. *Better rain forecasts do not help until the model has learnt from the right rain*
 
@@ -291,13 +343,6 @@ Ranked by strength and by how near they are. Effort is for one experienced perso
 - **Ready.** 50 %. **Effort.** 6 weeks. **Risk.** Medium to high: few winters, other causes at the same time, terms of use of ENTSO-E's data.
 - **Venue.** An energy policy journal *(to be chosen, not checked)*; second ACM e-Energy.
 
-### P8. *A national environmental twin and its rules of honesty*
-
-- **Claim.** A few rules, each tested, stop a twin from saying more than it knows: kinds of claim, time of knowledge, flags,
-  rights.
-- **Ready.** 50 %. **Effort.** 4 to 6 weeks. **Risk.** "A system paper without a result." It gets better after a year of
-  operation and with users. **Venue.** Environmental Modelling & Software; second Environmental Data Science.
-
 ### P9. *Rain and natural radiation at 73 stations*
 
 - **Ready.** 60 %. **Effort.** 4 weeks. **Condition.** Done with the agreement of the network's owner, best as a joint paper.
@@ -308,8 +353,8 @@ Ranked by strength and by how near they are. Effort is for one experienced perso
 - **Ready.** 60 %. **Effort.** 4 weeks. The area curve must first be reconciled with the independent map.
 - **Venue.** Acta hydrotechnica; second a karst journal *(not checked)*.
 
-**If only two are written in 2027: P1 and P2.** Both are close, both use open data, and both come before P3, which needs their
-baselines anyway.
+**For 2027: P0, P1 and P2.** P0 needs months of operation, so its records must be collected from now on. P1 and P2 are close, use open
+data, and come before P3, which needs their baselines anyway.
 
 ## 4. Imagine: further research on this twin
 
@@ -394,7 +439,7 @@ All pages were read on 24 December 2026 unless it says otherwise. No date means 
 |---|---|---|---|
 | [SiKDD, in Information Society](https://aile3.ijs.si/dunja/SiKDD2026/) | Student papers, all fields | 4 pages | **2027 not announced yet.** Dates of 2026: papers 31 August, answer 20 September, final 25 September |
 | [EGU General Assembly 2027](https://www.egu27.eu/), Vienna, 4 to 9 April | P1, P2, P10, I10 | Abstract | **12 January 2027, 13:00 CET** |
-| [KDD 2027, applied data science](https://kdd2027.kdd.org/applied-data-science-ads-track-call-for-papers/), San Jose, 1 to 5 August | P8 after a year: it asks for measured results in use | 8 pages | Abstract **18 January 2027**, paper **25 January 2027** |
+| [KDD 2027, applied data science](https://kdd2027.kdd.org/applied-data-science-ads-track-call-for-papers/), San Jose, 1 to 5 August | P0 after a year: it asks for measured results in use | 8 pages | Abstract **18 January 2027**, paper **25 January 2027** |
 | [KDD 2027, data sets and benchmarks](https://kdd2027.kdd.org/datasets-and-benchmarks-track-call-for-papers/) | P4, I1 | 8 pages | The same two dates. Too early for us; aim at the next year |
 | [ECML PKDD 2027](https://ecmlpkdd.org/2027/), Eindhoven, 30 August to 3 September | P3; has an applied track | Not stated yet | Not announced yet |
 | [Discovery Science](https://discovery-science.org/main-research-track/) | P6, I8 | 15 pages LNCS (rule of 2026) | 2027 not announced yet |
@@ -410,11 +455,11 @@ All pages were read on 24 December 2026 unless it says otherwise. No date means 
 | [Natural Hazards and Earth System Sciences](https://www.natural-hazards-and-earth-system-sciences.net/about/aims_and_scope.html) | P1, I3 | 6 to 24 pages | Not read |
 | [Earth System Science Data](https://www.earth-system-science-data.net/about/aims_and_scope.html) | P4 | No limit stated | [1,400 EUR net](https://www.earth-system-science-data.net/about/article_processing_charges.html) |
 | [Geoscientific Model Development](https://www.geoscientific-model-development.net/about/aims_and_scope.html) | I4, model descriptions | No limit found | Not read |
-| [Environmental Data Science](https://www.cambridge.org/core/journals/environmental-data-science) | P6, P8, I2 | No limit stated for application papers | [2,610 GBP or 3,655 USD](https://www.cambridge.org/core/journals/environmental-data-science/information/author-instructions/fees-and-pricing); many institutes have agreements |
+| [Environmental Data Science](https://www.cambridge.org/core/journals/environmental-data-science) | P0, P6, I2 | No limit stated for application papers | [2,610 GBP or 3,655 USD](https://www.cambridge.org/core/journals/environmental-data-science/information/author-instructions/fees-and-pricing); many institutes have agreements |
 | [Informatica](https://www.informatica.si/index.php/informatica), Slovenia | P5, extended SiKDD papers | [8 to 20 pages](https://www.informatica.si/index.php/informatica/about/submissions) | [No mandatory charge](https://www.informatica.si/index.php/informatica/fees) |
 | [Acta hydrotechnica](https://actahydrotechnica.fgg.uni-lj.si/si/instructions), Ljubljana | P10, T3, T4 | 30,000 characters | Free for authors |
 | [Scientific Data](https://www.nature.com/sdata/open-access) | P4 | Not checked | 2,390 EUR [excerpt] |
-| [Environmental Modelling & Software](https://www.sciencedirect.com/journal/environmental-modelling-and-software) | P2, P8 | Not checked | About 3,600 USD [excerpt; two pages differ]; open access is a choice |
+| [Environmental Modelling & Software](https://www.sciencedirect.com/journal/environmental-modelling-and-software) | P0, P2 | Not checked | About 3,600 USD [excerpt; two pages differ]; open access is a choice |
 | [International Journal of Forecasting](https://www.sciencedirect.com/journal/international-journal-of-forecasting) | P3 | Not checked | Not checked |
 
 ## 6. Student tasks for SiKDD
@@ -711,6 +756,7 @@ All pages were read on 24 December 2026 unless it says otherwise. No date means 
 
 | Larger paper | Tasks |
 |---|---|
+| P0 The twin | T2, T8, T15 |
 | P1 Rain and floods | T6, T9 |
 | P2 Groundwater | T4 |
 | P3 One model for many fields | T5, T11, T14 |
@@ -729,19 +775,24 @@ All pages were read on 24 December 2026 unless it says otherwise. No date means 
 4. **Keep every issued forecast of the contest I1 whole.** Today only the median at seven lead times stays after 90 days
    (D-057).
 5. **Ask ARSO**, if it can share it, for hourly flow of 2020 to 2026, above all for August 2023. It would help P1, T9 and I10 more than any model.
+6. **For P0: keep a monthly record of operation**: feeds alive, delays, gaps, alerts, hours of work. And find the first five
+   people who would use the twin.
 
 ## 8. What is still open
 
-1. **Which two papers first?** Proposed: P1 and P2.
-2. **An abstract for EGU by 12 January 2027?** P1 fits, and what we have is enough for an abstract.
+1. **Which papers first?** Proposed: P0, P1 and P2. For P0: who are the first users?
+2. **An abstract for EGU by 12 January 2027?** P1 fits, and so does P0; what we have is enough for an abstract of either.
 3. **Who writes**, and who joins from ARSO and other owners of data.
 4. **Whom to talk to first** among the owners of data: for P1, P7, P9, T16 and I3.
-5. **Should section 7, points 1 to 4, be built?** Each is small. Points 2 to 4 lose something every day they wait.
+5. **Should section 7, points 1 to 4 and 6, be done?** Each is small. Points 2 to 4 lose something every day they wait.
 
 ## 9. What was not checked
 
 - The pages of Scientific Data, Environmental Modelling & Software, International Journal of Forecasting and ACM e-Energy refuse
   our reader. **Open them by hand**, and every venue marked *not checked*.
+- The national twins of C0 beyond the parts read. The [CReDo](https://digitaltwinhub.co.uk/media/increasing-our-climate-resilience-through-connected-digital-twins-ndtps-credo-cop26-webinar/)
+  demonstrator of the United Kingdom (floods and linked networks) and Virtual Singapore are known from extracts only [excerpt].
+  **Read both before writing P0.**
 - The full text of Proof-Carrying Claims, AIFL and KNOU-Flood: about the first third was read word for word, the rest as a
   summary.
 - Papers marked [excerpt], and the parts of long papers beyond what [read] says.
