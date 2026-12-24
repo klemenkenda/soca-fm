@@ -769,6 +769,25 @@ def test_a_value_marked_invalid_ends_the_alert_on_it_at_once(store):
     store.put("rad:1", [(60, 99999)], flag=4)
     store.run(61)
     assert [(a["rule"], a["state"]) for a in store.alerts()] == [("range", "closed")]
+    assert store.alerts()[0]["evidence"]["closed_reason"] == "value marked invalid"
+
+
+@pytest.mark.parametrize(
+    "value, flag, reason", [(99999, 4, "value marked invalid"), (90, 0, "cleared"), (99999, 0, None)]
+)
+def test_an_alert_whose_value_moved_back_in_time_ends_with_what_is_there_now(store, value, flag, reason):
+    """The times of a feed were put right by an hour: the value the alert saw last is gone from its time."""
+    store.series("rad:1", "radioaktivnost", "dose_rate")
+    store.put("rad:1", [(60, 99999)])
+    store.run(61)
+    store.conn.execute("DELETE FROM obs")
+    store.conn.execute("DELETE FROM series_latest")
+    store.put("rad:1", [(0, value)], flag=flag)
+    store.run(120)
+    store.run(121)
+    (a,) = store.alerts()
+    assert a["state"] == ("closed" if reason else "open") and a["evidence"].get("closed_reason") == reason
+    assert a["opened_at"] == T0 + 60 * MIN and (a["closed_at"] is None or a["closed_at"] >= a["opened_at"])
 
 
 def test_only_official_series_raise_hazard_alerts(store):
