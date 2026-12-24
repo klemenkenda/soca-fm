@@ -27,13 +27,15 @@ its register and not in it: the import of a register writes that anew. The regis
 better source now has the plant is ended at once.
 
 **Names.** One without a name is called after its settlement, with a number when there are several; an existing one keeps its
-name. A small hydropower plant is often called after the family that owns it: its name is kept only when it begins with
-the name of a settlement or a watercourse within ``AROUND`` metres. A name with a sole trader's in it is dropped.
+name. A small plant is often called after the family that owns it: its name is kept only when it begins with the name of
+a settlement or a watercourse within ``AROUND`` metres, or when it is that of a company, a public body or a plant of the
+table. A name with a sole trader's in it is dropped. A plant that is here and has a name that is not kept gets the other one.
 """
 
 from __future__ import annotations
 
 import csv
+import functools
 import itertools
 import json
 import logging
@@ -80,7 +82,19 @@ PUBLISHERS = {
     "entsoe": ("ENTSO-E Transparency Platform", "https://transparency.entsoe.eu"),
 }
 _TRADER = re.compile(r"\bs\.\s?p\b", re.I)
-_PREFIX = re.compile(r"^(m\.?\s?he|m?he|m?ve|se|sfve|(mala )?hidroelektrarna|(sončna|vetrna) elektrarna)\b\.?\s*", re.I)
+# what only a company, a public body or a building for all has in its name
+_NOBODYS = re.compile(
+    r"\bd\.?\s?o\.?\s?o\b|\bd\.\s?d\b|\bk\.\s?d\b|\bz\.\s?o\.\s?o\b|\bz\.\s?b\.\s?o\b"
+    # whole words: "Šolar" and "Javnik" are surnames
+    r"|\b(občin[ae]|občinsk\w+|šol[ae]|vrtec|vrtca|zavod|zadrug[ae]|komunal[ae]|komunalno|javn[aio]|gasilsk\w+|bolnišnic[ae]"
+    r"|univerz[ae]|inštitut|letališč[ea]|avtocest[ae]|odlagališč[ea]|čistiln[ae]|toplarn[ae]|industrijsk\w+|elektro|holding"
+    r"|muzej|knjižnic[ae]|zdravstven[io]|športn\w+|oš|pgd|čn|ccn)\b",
+    re.I,
+)
+_PREFIX = re.compile(
+    r"^(m\.?\s?he|m?he|m?ve|se|sfve|m\.?\s?fe|(mala )?hidroelektrarna|((mala )?sončna|vetrna) elektrarna|bioplinarna|bioplinska elektrarna)\b\.?\s*",
+    re.I,
+)
 # a name that says no more than what it is
 _GENERIC = re.compile(
     r"(hydro power station|hidroelektrarna|m?he|sončna elektrarna|električna centrala( i+)?|toplarna|kotlovnica)?", re.I
@@ -119,12 +133,20 @@ def bare(name: str) -> str:
     return _PREFIX.sub("", name).strip().lower()
 
 
+@functools.cache
+def _in_table() -> frozenset[str]:
+    with TABLE.open(encoding="utf-8", newline="") as f:
+        return frozenset(
+            bare(r["name"]) for r in csv.DictReader(f) if r["type"] in ("power_plant", "small_power_plant")
+        )
+
+
 def own_name(name: str | None, what: str, places: set[str]) -> str | None:
     """The name when it is one, and not a person's."""
     name = " ".join((name or "").split())
     if _TRADER.search(name) or _GENERIC.fullmatch(name):
         return None
-    if what == "hydro":
+    if what != "airfield" and name and not _NOBODYS.search(name) and bare(name) not in _in_table():
         words = bare(name).split()
         if not any(" ".join(words[:n]) in places for n in range(1, len(words) + 1)):
             return None
@@ -221,7 +243,7 @@ _PLANTS = """
 SELECT DISTINCT ON (p.grp) p.grp, p.code, p.kind, (SELECT array_agg(o.code ORDER BY o.code) FROM _pl o WHERE o.grp = p.grp),
        (SELECT array_agg(o.name ORDER BY o.plant DESC, o.code) FROM _pl o WHERE o.grp = p.grp AND o.name IS NOT NULL),
        p.power_mw, p.plant, ST_X(p.pt), ST_Y(p.pt), m.entity_id, s.name,
-       CASE WHEN p.kind = 'hydro' THEN (SELECT array_agg(DISTINCT lower(n.name)) FROM entity n
+       CASE WHEN p.kind <> 'airfield' THEN (SELECT array_agg(DISTINCT lower(n.name)) FROM entity n
           WHERE n.type IN ('settlement', 'watercourse') AND n.geom && ST_Expand(p.pt, 0.08)
             AND ST_DWithin(n.geom::geography, p.pt::geography, %(around)s)) END
   FROM _pl p JOIN entity m ON m.type = 'municipality' AND ST_Intersects(m.geom, p.pt)
