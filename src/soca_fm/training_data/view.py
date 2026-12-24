@@ -18,7 +18,8 @@ from typing import Any
 import psycopg
 
 from soca_fm.auth import Access
-from soca_fm.registry.series_names import in_language
+from soca_fm.registry.plain import words
+from soca_fm.registry.series_names import in_language, place_in_language, slovenian
 
 from .context import WEATHER_FROM, Beside
 from .judge import Reason
@@ -98,10 +99,19 @@ class Row:
     have: list[int]
     soon: dt.date | None
     beside: list[Beside] = field(default_factory=list)
+    alone: bool = True  # no other series of its place has the same quantity and another name
 
     def name(self, lang: str) -> str:
-        own = in_language(self.own_name, lang)
-        return own or self.names[lang == "sl"] or self.names[0] or self.s.variable or self.key
+        en, sl = self.names
+        if lang == "sl" and self.own_name and sl and slovenian(self.own_name) is None:
+            # the quantity says it in Slovenian; the English name only where it alone tells two series apart
+            return sl if self.alone else f"{sl} ({self.own_name})"
+        return in_language(self.own_name, lang) or (sl if lang == "sl" else None) or en or self.s.variable or self.key
+
+    def source_name(self, lang: str) -> str:
+        """The short one of the page "Data and licences"."""
+        said = words().get(self.s.source, {})
+        return said.get(f"name_{lang}") or self.source_title
 
 
 @dataclass
@@ -150,6 +160,11 @@ def judged(conn: Conn) -> Judged:
                        Reason(code, n, of) if code else None, copy_of)  # fmt: skip
             rows[sid] = Row(s, key, source_id, title or source, access, FAMILY.get(domain, "other"), unit, own, (en, sl),
                             place, place_class, first, last, have_, soon)  # fmt: skip
+        called = defaultdict(set)
+        for row in rows.values():
+            called[row.s.entity, row.s.quantity].add(row.own_name)
+        for row in rows.values():
+            row.alone = len(called[row.s.entity, row.s.quantity]) == 1
         for target, sid, known, why, what, km in conn.execute(
             "SELECT target, series_id, known, why, code, km FROM training_beside ORDER BY target, place"
         ).fetchall():
@@ -193,7 +208,21 @@ def _matches(r: Row, choice: Choice, words: list[str], place: str | None) -> boo
         return False
     if words:
         text = " ".join(
-            filter(None, (r.name("en"), r.name("sl"), r.names[0], r.names[1], place, r.key, r.source_title))
+            filter(
+                None,
+                (
+                    r.name("en"),
+                    r.name("sl"),
+                    r.names[0],
+                    r.names[1],
+                    place,
+                    place_in_language(place, "sl"),
+                    r.key,
+                    r.source_title,
+                    r.source_name("en"),
+                    r.source_name("sl"),
+                ),
+            )
         ).lower()
         return all(w in text for w in words)
     return True
@@ -252,13 +281,13 @@ def as_row(
         "id": str(s.id),
         "series_id": s.id,
         "name": r.name(lang),
-        "place": _place(r, access),
+        "place": place_in_language(_place(r, access), lang),
         "quantity": s.quantity or s.variable,
         "unit": r.unit,
         "step_s": SECONDS[s.step],
         "domain": r.domain,
         "source": s.source,
-        "source_title": r.source_title,
+        "source_title": r.source_name(lang),
         "licence": terms,
         "licence_title": TERMS[terms][lang == "sl"],
         "export": taken and terms == "open",
@@ -403,8 +432,9 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
     return body, sources
 
 
+RANK = {WHOLE: 0, SHORT: 1, TRAIN: 2, LEFT: 3}  # those with all three parts first
 _SORT: dict[str, Callable[[Any], Any]] = {
-    "usable": lambda x: (-x[0].s.usable_years, x[0].s.id),
+    "usable": lambda x: (RANK[x[1]], -x[0].s.usable_years, x[0].s.id),
     "values": lambda x: (-x[0].s.values, x[0].s.id),
     "share": lambda x: (-_share(x[0].s), x[0].s.id),
 }
@@ -436,8 +466,7 @@ def context_page(
     found = [x for x in chosen(j, access, choice)
              if x[1] != LEFT and any(b.series is not None for b in _beside(x[0], j, access))]  # fmt: skip
     split = config()["splits"][choice.split_id]
-    rank = {WHOLE: 0, SHORT: 1, TRAIN: 2}
-    found.sort(key=lambda x: (rank[x[1]], -min(parts(x[0].s, split).values()), -x[0].s.values, x[0].s.id))
+    found.sort(key=lambda x: (RANK[x[1]], -min(parts(x[0].s, split).values()), -x[0].s.values, x[0].s.id))
     some, following = _page(found, cursor, limit)
     items, sources = [], set()
     for r, state, why in some:

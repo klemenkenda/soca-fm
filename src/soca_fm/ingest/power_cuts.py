@@ -33,8 +33,9 @@ from typing import Any
 
 import requests
 
-from .common import get_session, save_raw, source_dir
+from .common import save_raw, source_dir
 from .contract import Connector, Options, Product
+from .http import calm_session
 
 NAME = "power_cuts"
 DOMAIN = "energy"
@@ -252,7 +253,7 @@ def empty_for_the_first_time(source: str, distributor: str, before: bytes | None
 def run(product: str, opts: Options) -> list[str]:
     if opts.dry_run:
         return [product]
-    session, stored, failed = get_session(), 0, []
+    session, stored, failed = calm_session(), 0, []
     for name, read in DISTRIBUTORS.items():
         fetched = _now()
         try:

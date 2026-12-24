@@ -10,6 +10,7 @@ import { Coverage } from '../components/catalogue/Coverage';
 import { colourOf, familyOf } from '../components/catalogue/fields';
 import flow from '../components/catalogue/catalogue.module.css';
 import { Download } from '../components/Download';
+import { Originals } from '../components/Originals';
 import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
 import { creditOf, SourceNote } from '../components/Attribution';
@@ -26,7 +27,7 @@ export function Source() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const { name = '' } = useParams();
-  const source = useSource(name);
+  const source = useSource(name, lang);
   const series = useSeriesList({ source: name });
   const catalogue = useCatalogue({ source: name });
   const quantities = useQuantities(lang);
@@ -108,15 +109,7 @@ export function Source() {
                 <>
                   <dt>{t('source.originals')}</dt>
                   <dd>
-                    {data.originals.map((f) => (
-                      <span key={f.name}>
-                        <a href={web(f.url)} target="_blank" rel="noreferrer noopener">
-                          {f.name}
-                        </a>{' '}
-                      </span>
-                    ))}
-                    <br />
-                    {t('source.originalsNote', { day: formatDay(data.originals.map((f) => f.fetched).sort().at(-1)!, lang) })}
+                    <Originals files={data.originals} />
                   </dd>
                 </>
               )}
@@ -140,13 +133,13 @@ export function Source() {
                           variables={c.variables ?? []}
                           colour={colourOf(familyOf(data.domain))}
                           more={(c.n_variables ?? 0) - (c.variables?.length ?? 0)}
-                          label={(v) =>
-                            v.variable !== '-'
-                              ? v.variable
-                              : v.quantity !== '-'
-                                ? (quantities.data?.get(v.quantity)?.name ?? plainCode(v.quantity))
-                                : t('catalogue.noVariable')
-                          }
+                          label={(v) => {
+                            if (v.quantity === '-') return v.variable === '-' ? t('catalogue.noVariable') : v.variable;
+                            // two variables of one quantity are told apart by what the publisher calls them
+                            const several = (c.variables ?? []).filter((o) => o.quantity === v.quantity).length > 1;
+                            if (several && v.variable !== '-') return v.variable;
+                            return quantities.data?.get(v.quantity)?.name ?? plainCode(v.quantity);
+                          }}
                         />
                       </div>
                     )}

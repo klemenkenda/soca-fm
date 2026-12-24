@@ -7,6 +7,10 @@ What is not in the table keeps its English name.
 
 from __future__ import annotations
 
+import functools
+import re
+from collections.abc import Callable
+
 SLOVENIAN = {
     # weather, live and archive
     "Wind speed": "Hitrost vetra",
@@ -28,14 +32,111 @@ SLOVENIAN = {
     "Total snow depth": "Skupna višina snega",
     "Diffuse solar radiation": "Difuzno sončno sevanje",
     "Global solar radiation": "Globalno sončno sevanje",
+    "Air temperature at 2 m": "Temperatura zraka na 2 m",
+    "Relative humidity": "Relativna vlažnost",
+    "Relative humidity (instantaneous)": "Relativna vlažnost (trenutna)",
+    "Air pressure at station level": "Zračni tlak na višini postaje",
+    "Cloud cover": "Oblačnost",
+    "Sunshine duration": "Trajanje sončnega obsevanja",
+    "Snow depth": "Višina snega",
+    "Precipitation (10 min)": "Padavine (10 min)",
     # waters
     "Sea level at the Koper tide gauge": "Višina morja na mareografu Koper",
     "Sea temperature at the Koper tide gauge": "Temperatura morja na mareografu Koper",
     "Water level above gauge zero": "Vodostaj nad ničlo vodomera",
     "Water level above gauge zero (surface water)": "Vodostaj nad ničlo vodomera (površinske vode)",
     "Water temperature (surface water)": "Temperatura vode (površinske vode)",
+    "River discharge": "Pretok reke",
+    "Groundwater level (height above sea level)": "Gladina podzemne vode (nadmorska višina)",
+    "Groundwater level relative to the ground surface": "Gladina podzemne vode glede na površje",
+    "Water level above gauge zero (ground water)": "Vodostaj nad ničlo vodomera (podzemna voda)",
+    "Water temperature": "Temperatura vode",
+    "Water temperature (ground water)": "Temperatura vode (podzemna voda)",
+    "Suspended sediment transport": "Transport suspendiranih snovi",
+    "Suspended sediment concentration": "Koncentracija suspendiranih snovi",
+    "Specific electrical conductivity of water": "Specifična električna prevodnost vode",
+    "Water turbidity": "Motnost vode",
+    # radiation
+    "Ambient gamma dose rate": "Hitrost doze sevanja gama",
+    # traffic
+    "Cars counted (Telraam)": "Število osebnih vozil (Telraam)",
+    "Large vehicles counted (Telraam)": "Število velikih vozil (Telraam)",
+    "Cyclists counted (Telraam)": "Število kolesarjev (Telraam)",
+    "Pedestrians counted (Telraam)": "Število pešcev (Telraam)",
+    "85th-percentile car speed (Telraam)": "Hitrost, ki je ne preseže 85 % vozil (Telraam)",
+    "Free docks at a bike-sharing station": "Prosta stojala za izposojo koles",
+    "Bikes available at a sharing station": "Razpoložljiva kolesa na postaji za izposojo",
+    # electricity
+    "Transformer active power": "Delovna moč transformatorja",
+    "Transformer reactive power": "Jalova moč transformatorja",
+    "Household electricity consumption": "Poraba elektrike v gospodinjstvu",
+    "Day-ahead electricity price": "Cena elektrike za dan vnaprej",
+    "Net cross-border trading": "Čezmejno trgovanje z elektriko, neto",
+    "Net physical exchange (all borders)": "Fizična izmenjava elektrike, neto (vse meje)",
+    "Total load": "Skupna obremenitev omrežja",
+    "Electricity load (Slovenia)": "Obremenitev omrežja (Slovenija)",
+    "imbalance_price: excess": "Cena odstopanj, presežek",
+    "imbalance_price: insufficient": "Cena odstopanj, primanjkljaj",
+    "Actual offtake from the transmission grid": "Dejanski odjem iz prenosnega omrežja",
+    "Actual production on the transmission grid": "Dejanska proizvodnja na prenosnem omrežju",
+    "Production of hydro plants on the transmission grid": "Proizvodnja hidroelektrarn na prenosnem omrežju",
+    "Production of thermal plants on the transmission grid": "Proizvodnja termoelektrarn na prenosnem omrežju",
+    "Production of NEK (Krško nuclear plant, whole plant)": "Proizvodnja NEK (cela elektrarna)",
 }
+FUELS = {
+    "nuclear (Krško)": "jedrska (Krško)", "nuclear": "jedrska", "run-of-river hydro": "pretočne hidroelektrarne",
+    "hydro_ror": "pretočne hidroelektrarne", "pumped-storage hydro": "črpalna hidroelektrarna",
+    "hydro_pumped": "črpalna hidroelektrarna", "biomass": "biomasa", "lignite (Šoštanj)": "lignit (Šoštanj)",
+    "lignite": "lignit", "natural gas": "zemeljski plin", "gas": "zemeljski plin", "waste": "odpadki", "wind": "veter",
+    "wind_onshore": "veter", "solar": "sonce", "oil": "nafta", "other renewables": "drugi obnovljivi viri", "other": "drugo",
+}  # fmt: skip
+COUNTRIES = {
+    "Slovenia": "Slovenija", "Austria": "Avstrija", "Croatia": "Hrvaška", "Hungary": "Madžarska", "Italy": "Italija",
+    "European Union": "Evropska unija",
+}  # fmt: skip
+WITH = {"Austria": "z Avstrijo", "Croatia": "s Hrvaško", "Hungary": "z Madžarsko", "Italy": "z Italijo"}
+GAS = {
+    "Gas in storage": "Plin v skladiščih", "Storage filling level": "Napolnjenost skladišč plina",
+    "Gas injection into storage": "Polnjenje skladišč plina", "Gas withdrawal from storage": "Praznjenje skladišč plina",
+    "LNG inventory": "Zaloga utekočinjenega plina", "LNG send-out into the grid": "Oddaja utekočinjenega plina v omrežje",
+}  # fmt: skip
+WAY = {"entry": "vstop", "exit": "izstop"}
+
+
+def _border(what: str) -> Callable[[re.Match[str]], str]:
+    return lambda m: f"{what} {m[1].upper()}→{m[2].upper()}"
+
+
+# Names built from parts. A part that is in none of the tables leaves the name as it is
+_BUILT: tuple[tuple[str, Callable[[re.Match[str]], str]], ...] = (
+    (r"Net physical exchange with (.+)", lambda m: f"Fizična izmenjava elektrike {WITH[m[1]]}, neto"),
+    (r"Generation: (.+)", lambda m: f"Proizvodnja elektrike: {FUELS[m[1]]}"),
+    (r"Generation per type \((.+)\)", lambda m: f"Proizvodnja elektrike: {FUELS[m[1]]}"),
+    (r"Scheduled commercial exchange \(sched_(\w\w)_to_(\w\w)\)", _border("Napovedana komercialna izmenjava")),
+    (r"Cross-border physical flow \(flow_(\w\w)_to_(\w\w)\)", _border("Čezmejni fizični pretok")),
+    (r"Natural gas flow at (.+) \((entry|exit)\)", lambda m: f"Pretok zemeljskega plina, {m[1]} ({WAY[m[2]]})"),
+    (r"([^,]+), ([^,]+)", lambda m: f"{GAS[m[1]]}, {COUNTRIES[m[2]]}"),
+)
+
+
+@functools.cache
+def slovenian(name: str) -> str | None:
+    """The Slovenian for a series' own name, None where there is none."""
+    if name in SLOVENIAN:
+        return SLOVENIAN[name]
+    for pattern, build in _BUILT:
+        if m := re.fullmatch(pattern, name):
+            try:
+                return build(m)
+            except KeyError:
+                return None
+    return None
 
 
 def in_language(name: str | None, lang: str) -> str | None:
-    return SLOVENIAN.get(name, name) if name and lang == "sl" else name
+    return slovenian(name) or name if name and lang == "sl" else name
+
+
+def place_in_language(name: str | None, lang: str) -> str | None:
+    """Of the places only the countries have a name of their own in Slovenian."""
+    return COUNTRIES.get(name, name) if name and lang == "sl" else name

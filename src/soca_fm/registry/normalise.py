@@ -689,7 +689,7 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
     if source == "river_quality" and m.get("site"):
         return at("monitoring_station", "eea_water", m["site"], kind="water_quality", water_body=m.get("river"))
     if source == "arso_river_quality" and m.get("site"):
-        # the 24 places of ``river_quality`` are the same places: same number, name and samples (D-206)
+        # the places of ``river_quality`` are the same places (21 of the 24 have samples here): same number, name and samples (D-206)
         known = f"SIV{m['site']}"
         scheme, code_ = ("eea_water", known) if known in river_quality.STATIONS else ("arso_water_quality", m["site"])
         return at("monitoring_station", scheme, code_, kind="water_quality", water_body=m.get("river"))

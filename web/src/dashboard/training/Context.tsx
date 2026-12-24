@@ -12,7 +12,7 @@ import css from './training.module.css';
 import { useWords } from './words';
 
 function Group({ of, plan }: { of: Target; plan: Plan }) {
-  const { t, num, day, quantity, step, span } = useWords();
+  const { t, num, day, step, span, title } = useWords();
   const [without, setWithout] = useState<readonly string[]>([]);
   const used = of.beside.filter((b) => !without.includes(b.id));
   const both = common([of.target, ...used]);
@@ -24,24 +24,24 @@ function Group({ of, plan }: { of: Target; plan: Plan }) {
     return (
       <li key={b.id} className={css.row} data-off={off || undefined} style={{ '--c': colourOf(b.domain) } as CSSProperties}>
         <label className={css.what}>
-          <span><input type="checkbox" checked={!off} onChange={() => setWithout(off ? without.filter((x) => x !== b.id) : [...without, b.id])} /> <b>{b.name}</b></span>
-          <small>{[t(`training.beside.${b.why}`), quantity(b.quantity), step(b.step_s)].join(' · ')}</small>
+          <span><input type="checkbox" checked={!off} onChange={() => setWithout(off ? without.filter((x) => x !== b.id) : [...without, b.id])} /> <Name row={b} plain /></span>
+          <small>{[t(`training.beside.${b.why}`), step(b.step_s)].join(' · ')}</small>
         </label>
-        <Strip plan={plan} years={b.years} name={b.name} common={off ? null : both?.pieces} />
+        <Strip plan={plan} years={b.years} name={title(b)} common={off ? null : both?.pieces} />
         <small className={css.facts}>{span(b)}</small>
       </li>
     );
   };
   const target = of.target;
   return (
-    <section className={css.group} aria-label={target.name}>
+    <section className={css.group} aria-label={title(target)}>
       <div className={css.row} data-head aria-hidden="true"><span /><Axis plan={plan} /><span /></div>
       <div className={css.row} data-target style={{ '--c': colourOf(target.domain) } as CSSProperties}>
         <div className={css.what}>
-          <b><Name row={target} /></b>
-          <small>{[target.place !== target.name && target.place, quantity(target.quantity), step(target.step_s)].filter(Boolean).join(' · ')}</small>
+          <Name row={target} />
+          <small>{step(target.step_s)}</small>
         </div>
-        <Strip plan={plan} years={target.years} name={target.name} common={both?.pieces} />
+        <Strip plan={plan} years={target.years} name={title(target)} common={both?.pieces} />
         <small className={css.facts}>{span(target)}</small>
       </div>
       {(['past', 'ahead'] as const).map((known) => {
@@ -55,7 +55,7 @@ function Group({ of, plan }: { of: Target; plan: Plan }) {
       })}
       <p className={css.together} role="status">
         {both ? t('training.together', { from: day(both.pieces[0]![0]), to: day(both.pieces.at(-1)![1]), years: num(both.years, 1) }) : t('training.never')}{' '}
-        {last && t(last === both?.late ? 'training.lateOne' : 'training.earlyOne', { name: last.name })}
+        {last && t(last === both?.late ? 'training.lateOne' : 'training.earlyOne', { name: title(last) })}
         {older && <span>{t('training.withoutWeather', { from: day(older.pieces[0]![0]), to: day(older.pieces.at(-1)![1]), years: num(older.years, 1) })}</span>}
       </p>
     </section>

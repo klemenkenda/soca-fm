@@ -6,9 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { downloadUrl, useMe, useQuantities, useSeriesSample, useThresholds, type Series } from '../../api/queries';
-import { formatDay, formatNumber, formatUnit, plainCode, seriesLabel } from '../../format';
+import { formatDay, formatNumber, formatUnit, plainCode } from '../../format';
 import { Download } from '../Download';
 import { toneOf } from '../../colours';
+import { listed } from '../remarks';
 import { SeriesChart } from '../SeriesChart';
 import { Loading } from '../states';
 import css from './explore.module.css';
@@ -28,7 +29,7 @@ export function Explore({ series, onClose }: { series: Series; onClose?: () => v
   const quantities = useQuantities(lang);
   const me = useMe();
   const code = series.quantity ?? series.variable ?? '';
-  const name = seriesLabel(series, quantities.data?.get(code)?.name ?? plainCode(code));
+  const { name } = listed(t, lang, series, quantities.data?.get(code)?.name, plainCode(code));
   const unit = formatUnit(series.unit);
 
   const [opened] = useState(() => Date.now()); // a series without values ends where it is looked at
