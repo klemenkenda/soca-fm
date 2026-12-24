@@ -22191,6 +22191,22 @@
             "title": "Name",
             "type": "string"
           },
+          "origin": {
+            "anyOf": [
+              {
+                "enum": [
+                  "measured",
+                  "satellite"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for what is computed, such as the calendar.",
+            "title": "Origin"
+          },
           "parts": {
             "$ref": "#/components/schemas/TrainingParts"
           },
@@ -22359,6 +22375,7 @@
           "unit",
           "step_s",
           "domain",
+          "origin",
           "source",
           "source_title",
           "licence",
@@ -22496,6 +22513,23 @@
             "title": "Last Year",
             "type": "integer"
           },
+          "origin": {
+            "description": "What everything here counts, but for `origins`.",
+            "enum": [
+              "measured",
+              "satellite"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "origins": {
+            "description": "Both, whatever was asked for.",
+            "items": {
+              "$ref": "#/components/schemas/TrainingOrigin"
+            },
+            "title": "Origins",
+            "type": "array"
+          },
           "quantities": {
             "items": {
               "$ref": "#/components/schemas/TrainingQuantity"
@@ -22512,6 +22546,14 @@
           },
           "rule": {
             "$ref": "#/components/schemas/TrainingRule"
+          },
+          "sources": {
+            "description": "Of the usable series, those with the most first.",
+            "items": {
+              "$ref": "#/components/schemas/TrainingSource"
+            },
+            "title": "Sources",
+            "type": "array"
           },
           "split": {
             "description": "The one that is used here.",
@@ -22533,6 +22575,8 @@
           "computed_at",
           "splits",
           "split",
+          "origin",
+          "origins",
           "rule",
           "first_year",
           "last_year",
@@ -22540,6 +22584,7 @@
           "domains",
           "reasons",
           "quantities",
+          "sources",
           "export"
         ],
         "title": "TrainingData",
@@ -22724,6 +22769,10 @@
             "title": "Test",
             "type": "number"
           },
+          "test_w": {
+            "title": "Test W",
+            "type": "number"
+          },
           "train_d": {
             "description": "Of daily series.",
             "title": "Train D",
@@ -22734,8 +22783,17 @@
             "title": "Train H",
             "type": "number"
           },
+          "train_w": {
+            "description": "Of weekly series, which are those of satellites.",
+            "title": "Train W",
+            "type": "number"
+          },
           "validation": {
             "title": "Validation",
+            "type": "number"
+          },
+          "validation_w": {
+            "title": "Validation W",
             "type": "number"
           }
         },
@@ -22743,14 +22801,17 @@
           "train_h",
           "train_d",
           "validation",
-          "test"
+          "test",
+          "train_w",
+          "validation_w",
+          "test_w"
         ],
         "title": "TrainingEnough",
         "type": "object"
       },
       "TrainingExport": {
         "additionalProperties": false,
-        "description": "The files with the values, which only the server can write: the open series, and `inside` with the others that\nthe caller may see.",
+        "description": "The files with the values, which only the server can write: the open series, and `inside` with the others that\nthe caller may see, both of the origin that was asked for. `command` is null if none of them is open.",
         "properties": {
           "bytes": {
             "title": "Bytes",
@@ -22783,6 +22844,23 @@
             "title": "Inside Series",
             "type": "integer"
           },
+          "satellite_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Writes the measured series and those from satellites, as far as the caller sees them.",
+            "title": "Satellite Command"
+          },
+          "satellite_series": {
+            "description": "Usable series from satellites, which are written only when asked for.",
+            "title": "Satellite Series",
+            "type": "integer"
+          },
           "values": {
             "title": "Values",
             "type": "integer"
@@ -22793,7 +22871,9 @@
           "bytes",
           "command",
           "inside_series",
-          "inside_command"
+          "inside_command",
+          "satellite_series",
+          "satellite_command"
         ],
         "title": "TrainingExport",
         "type": "object"
@@ -22820,6 +22900,35 @@
           "series"
         ],
         "title": "TrainingLicence",
+        "type": "object"
+      },
+      "TrainingOrigin": {
+        "additionalProperties": false,
+        "description": "Usable series of one origin. The two are never one sum: a week from space is no station.",
+        "properties": {
+          "code": {
+            "enum": [
+              "measured",
+              "satellite"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "series": {
+            "title": "Series",
+            "type": "integer"
+          },
+          "values": {
+            "title": "Values",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "series",
+          "values"
+        ],
+        "title": "TrainingOrigin",
         "type": "object"
       },
       "TrainingParts": {
@@ -22952,6 +23061,11 @@
             "title": "Floor H",
             "type": "number"
           },
+          "floor_w": {
+            "description": "The same for weekly series.",
+            "title": "Floor W",
+            "type": "number"
+          },
           "max_gap_days": {
             "description": "A longer gap ends the usable stretch of an hourly series.",
             "title": "Max Gap Days",
@@ -22962,18 +23076,31 @@
             "title": "Max Gap Days D",
             "type": "number"
           },
+          "max_gap_days_w": {
+            "description": "The same for weekly series.",
+            "title": "Max Gap Days W",
+            "type": "number"
+          },
           "share": {
             "description": "How much of the usable stretch has to be there, in %.",
             "title": "Share",
+            "type": "number"
+          },
+          "share_w": {
+            "description": "The same for weekly series: clouds hide much.",
+            "title": "Share W",
             "type": "number"
           }
         },
         "required": [
           "floor_h",
           "floor_d",
+          "floor_w",
           "share",
+          "share_w",
           "max_gap_days",
           "max_gap_days_d",
+          "max_gap_days_w",
           "enough"
         ],
         "title": "TrainingRule",
@@ -23050,6 +23177,22 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "enum": [
+                  "measured",
+                  "satellite"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for what is computed, such as the calendar.",
+            "title": "Origin"
           },
           "parts": {
             "$ref": "#/components/schemas/TrainingParts"
@@ -23206,6 +23349,7 @@
           "unit",
           "step_s",
           "domain",
+          "origin",
           "source",
           "source_title",
           "licence",
@@ -23287,6 +23431,35 @@
           "by"
         ],
         "title": "TrainingSoon",
+        "type": "object"
+      },
+      "TrainingSource": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "name_sl": {
+            "title": "Name Sl",
+            "type": "string"
+          },
+          "series": {
+            "title": "Series",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name_en",
+          "name_sl",
+          "series"
+        ],
+        "title": "TrainingSource",
         "type": "object"
       },
       "TrainingSplit": {
@@ -37568,6 +37741,40 @@
               ],
               "title": "Min D"
             }
+          },
+          {
+            "in": "query",
+            "name": "min_w",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min W"
+            }
+          },
+          {
+            "description": "Whose series are counted; the two are never added up.",
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "default": "measured",
+              "description": "Whose series are counted; the two are never added up.",
+              "enum": [
+                "measured",
+                "satellite"
+              ],
+              "title": "Origin",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -37632,6 +37839,18 @@
               "default": false,
               "description": "Also the series that may not be passed on, for who may see them.",
               "title": "Inside",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Also the series from satellites; `origin=satellite` gives only them.",
+            "in": "query",
+            "name": "satellite",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also the series from satellites; `origin=satellite` gives only them.",
+              "title": "Satellite",
               "type": "boolean"
             }
           },
@@ -37851,6 +38070,65 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "description": "Least usable years of a weekly series.",
+            "in": "query",
+            "name": "min_w",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Least usable years of a weekly series.",
+              "title": "Min W"
+            }
+          },
+          {
+            "description": "Measured on the ground, or from space.",
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "measured",
+                    "satellite"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Measured on the ground, or from space.",
+              "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
             }
           }
         ],
@@ -38146,6 +38424,65 @@
               ],
               "title": "Q"
             }
+          },
+          {
+            "description": "Least usable years of a weekly series.",
+            "in": "query",
+            "name": "min_w",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Least usable years of a weekly series.",
+              "title": "Min W"
+            }
+          },
+          {
+            "description": "Measured on the ground, or from space.",
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "measured",
+                    "satellite"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Measured on the ground, or from space.",
+              "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
           }
         ],
         "responses": {
@@ -38210,6 +38547,18 @@
               "default": false,
               "description": "Also the series that may not be passed on, for who may see them.",
               "title": "Inside",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Also the series from satellites; `origin=satellite` gives only them.",
+            "in": "query",
+            "name": "satellite",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also the series from satellites; `origin=satellite` gives only them.",
+              "title": "Satellite",
               "type": "boolean"
             }
           },
@@ -38429,6 +38778,65 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "description": "Least usable years of a weekly series.",
+            "in": "query",
+            "name": "min_w",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Least usable years of a weekly series.",
+              "title": "Min W"
+            }
+          },
+          {
+            "description": "Measured on the ground, or from space.",
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "measured",
+                    "satellite"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Measured on the ground, or from space.",
+              "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
             }
           }
         ],
@@ -38739,6 +39147,65 @@
                 }
               ],
               "title": "Q"
+            }
+          },
+          {
+            "description": "Least usable years of a weekly series.",
+            "in": "query",
+            "name": "min_w",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Least usable years of a weekly series.",
+              "title": "Min W"
+            }
+          },
+          {
+            "description": "Measured on the ground, or from space.",
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "measured",
+                    "satellite"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Measured on the ground, or from space.",
+              "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
             }
           }
         ],

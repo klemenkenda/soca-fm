@@ -5,12 +5,14 @@
 # test, `train` ended before the validation, `short` is the rest. Only `left` is not in the set.
 version: 1
 
-# Measured series only. Models, satellites, statistics and other people's forecasts are context at most.
-kinds: [measured]
+# What is measured, on the ground or from space. Models, statistics and other people's forecasts are context at most.
+# The kind is the `origin` of a series: `satellite` is never counted as measured, and is exported only when asked for (D-219).
+kinds: [measured, satellite]
 
 # How a series is judged, by the step it is used at. Series measured at least hourly are used by the hour, slower
 # ones by the day. A value of a step follows the statistic; an hour needs three quarters of its readings (a sum all of
 # them), as in forecast/dataset.py. An hour with a reading outside the range of the quantity is left empty.
+# Series from satellites are used by the week, Monday to Sunday: the mean of the passes with a clear view.
 steps:
   1h:
     per_year: 8766
@@ -29,14 +31,50 @@ steps:
     stuck: 0.3
     distinct: 10
 
+  1w:                 # from the values held on 24 December 2026 (D-219)
+    per_year: 52.18
+    floor: 156        # three years: two yearly cycles of context and one to forecast. The season is most of the signal
+    hole: 13          # a cloudy winter is a gap and no fault. With 8 weeks 266 of 442 Landsat patches stay, with 13 it is 422
+    filled: 0.33      # a value every third week: NDVI of MODIS comes every 16 days, 0.44 at best; Landsat has 0.37
+    still: 13
+    stuck: 0.3
+    distinct: 10
+
 # "Whole": enough values in all three parts of the split, in years of values. Winter and summer in each.
 whole:
   1h: {train: 0.8, validation: 0.8, test: 0.8}   # a whole year each, with 80 % of the values there
   1d: {train: 3, validation: 0.8, test: 0.8}
+  1w: {train: 1, validation: 0.3, test: 0.3}     # three years and a whole year each, with a value every third week
+
+# Series from satellites (D-219)
+satellite:
+  # The first match gives the reason
+  leave:
+    "gee:mod16a2:*": modelled        # evaporation: computed with the weather of a reanalysis, as models are
+    "gee:mod17a2h:*": modelled       # growth of plants: the same
+    "modis:MOD16A2GF:*": modelled
+    "gee:s1:*": mixed_orbits         # one series holds several orbits, each with its own angle. eo_sites has them apart
+    "cdse:*:sampleCount": pixels     # how much was seen, not what
+    "cdse:*:noDataCount": pixels
+    "cdse:*:stDev": beside_mean      # the spread and the percentiles say what the mean says (0.92 to 0.99)
+    "cdse:*:p10": beside_mean
+    "cdse:*:p50": beside_mean
+    "cdse:*:p90": beside_mean
+    "eo:s2:NDWI:*": mirror           # NDVI upside down: -0.96 at the same patch
+  # A value that sums up so many days and names the first: it counts in the week in which they end, or it tells the future
+  days: {"gee:mod13q1:": 16, "gee:mcd15a3h:": 4, "cdse:s2_ndvi:": 10}
+  # Radar below -35 dB is the edge of a scene, not the ground: hardly a value lies between -35 and -45, thousands lie below, on
+  # forest as on water. No series falls out for it
+  range: {backscatter: [-35, 20]}
+  # At one place and variable the orbit with the most values; else 4,567 radar series would drown the rest
+  one_per_place: [backscatter]
+  # Places that move together, the season taken out: 0.98 at sea, 0.99 ozone, 0.95 aerosol, 0.92 CO. So many are taken
+  few: {sea_temperature: 4, o3_column: 2, co_column: 3, aerosol_index: 3}
 
 # The same value for long is normal here (no rain, no snow, night)
 zero_is_normal: [precipitation, snow_depth, solar_irradiance, sunshine_duration, par, cloud_cover, electric_exchange,
-                 electric_generation, gas_flow, congestion_income, reserve_price, electric_energy, reactive_energy]
+                 electric_generation, gas_flow, congestion_income, reserve_price, electric_energy, reactive_energy,
+                 snow_cover, leaf_area_index, fpar]
 
 # No target, whatever the values look like
 never:
@@ -73,6 +111,16 @@ doubtful_keys:
   - "maribor_air:TEZNO:pm10"        # higher since 29 January 2026 than before, against ARSO's stations in Maribor
   - "maribor_air:TEZNO:no2"         # wrong for a month in 2022 and twelve weeks in 2024, which the means still hold
   - "maribor_air:TEZNO:nox"
+  # Reports of airports give cloud only where there is some: a clear hour has no value (D-217). What is missing is not
+  # missing by chance, and the model would learn that it is always cloudy
+  - "airport_reports:LJLJ:cloud_cover_pct"
+  - "airport_reports:LJLJ:cloud_base_m"
+  - "airport_reports:LJMB:cloud_cover_pct"
+  - "airport_reports:LJMB:cloud_base_m"
+  - "airport_reports:LJPZ:cloud_cover_pct"
+  - "airport_reports:LJPZ:cloud_base_m"
+  - "airport_reports:LJCE:cloud_cover_pct"
+  - "airport_reports:LJCE:cloud_base_m"
 household_keys: ["published:household_load:"]  # one home, given away by its owner; the same rule for all
 
 # Prices of fuel at 600 stations are few signals many times: so many of one fuel are taken, the longest first
@@ -132,6 +180,11 @@ licence:
   nap: inside            # terms of the B2B registration
   traffic: inside
   arso_potresi: inside
+  cmems: inside          # any use is free, with credit and DOI, but who uses it must keep records of the use, and so must who gets it from us
+  cdse_stats: inside     # the Sentinel data are free; whether numbers computed by the portal are "other content", non-commercial, it does not say
+  modis_ornl: inside     # NASA's pages could not be read on 24 December 2026; none of it is taken
+  eo_sites: inside       # the data are free, the Earth Engine project they came through is non-commercial
+  gee: inside            # the same
   drinking_water: "no"   # personal, non-commercial use only, as far as anything is said
   default: "no"           # in quotes: a bare no is false in YAML
 

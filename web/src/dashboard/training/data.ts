@@ -9,23 +9,30 @@ export type Row = Schemas['TrainingSeries'];
 export type Target = Schemas['TrainingTarget'];
 export type Beside = Schemas['TrainingBeside'];
 export type State = Row['state'];
+export type Origin = Plan['origins'][number]['code'];
+export const WEEK = 604_800;
 export const TAKEN = ['whole', 'short', 'train'] as const satisfies readonly State[];
 export const SORTS = ['usable', 'name', 'values', 'share'] as const;
 /** The least usable lengths one can ask for, in years, above the floor under which nothing is of use. */
 export const HOURLY = [1, 2, 3, 5, 10, 20];
 export const DAILY = [2, 3, 5, 10, 20];
+export const WEEKLY = [5, 10, 20, 30];
 export const taken = (n: Record<(typeof TAKEN)[number], number>): number => TAKEN.reduce((sum, s) => sum + n[s], 0);
 
 export interface Chosen {
+  /** Measured, or from satellites: always one of them, as their counts are never one sum. */
+  origin: Origin;
   /** Which division of time; null: the first of the server. */
   split: string | null;
   /** Least usable years of an hourly and of a daily series; null: the floor. */
   min_h: number | null;
   min_d: number | null;
+  min_w: number | null;
   domain: string | null;
   quantity: string | null;
   step: number | null;
   licence: string | null;
+  source: string | null;
   state: State | 'taken' | null; // null: all
   reason: string | null;
   q: string;
@@ -33,13 +40,15 @@ export interface Chosen {
   /** The first year of every strip; null: from the beginning, which makes the newest years narrow. */
   from: number | null;
 }
-const START: Chosen = { split: null, min_h: null, min_d: null, domain: null, quantity: null, step: null, licence: null, state: 'taken', reason: null, q: '', sort: 'usable', from: 2000 };
+const START: Chosen = { origin: 'measured', split: null, min_h: null, min_d: null, min_w: null, domain: null, quantity: null, step: null, licence: null, source: null, state: 'taken', reason: null, q: '', sort: 'usable', from: 2000 };
 let chosen = START;
 const listeners = new Set<() => void>();
 export function choose(some: Partial<Chosen> | null): void {
   chosen = some ? { ...chosen, ...some } : START;
   listeners.forEach((l) => l());
 }
+/** The other origin has fields, sources and steps of its own; what was typed stays. */
+export const turnTo = (origin: Origin, more: Partial<Chosen> = {}) => choose({ origin, domain: null, quantity: null, step: null, licence: null, source: null, reason: null, state: 'taken', ...more });
 export const useChosen = () =>
   useSyncExternalStore(
     (l) => {
@@ -50,7 +59,7 @@ export const useChosen = () =>
   );
 
 /** The division of time and the least lengths: every count follows them. */
-const basis = (c: Chosen) => ({ ...(c.split && { split: c.split }), ...(c.min_h != null && { min_h: c.min_h }), ...(c.min_d != null && { min_d: c.min_d }) });
+const basis = (c: Chosen) => ({ origin: c.origin, ...(c.split && { split: c.split }), ...(c.min_h != null && { min_h: c.min_h }), ...(c.min_d != null && { min_d: c.min_d }), ...(c.min_w != null && { min_w: c.min_w }) });
 /** What the server is asked for; only what is set. */
 export function asked(c: Chosen) {
   return {
@@ -59,6 +68,7 @@ export function asked(c: Chosen) {
     ...(c.quantity && { quantity: c.quantity }),
     ...(c.step && { step: c.step }),
     ...(c.licence && { licence: c.licence }),
+    ...(c.source && { source: c.source }),
     ...(c.state && { state: c.state }),
     ...(c.reason && { reason: c.reason }),
     ...(c.q.trim() && { q: c.q.trim() }),
@@ -77,6 +87,8 @@ export function usePlan() {
     staleTime: HOUR,
   });
 }
+/** None of the chosen origin may be passed on. */
+export const allInside = (plan: Plan): boolean => plan.domains.some((d) => d.licences.length) && plan.domains.every((d) => d.licences.every((l) => l.code === 'inside'));
 export const splitOf = (plan: Plan) => plan.splits.find((s) => s.id === plan.split) ?? plan.splits[0]!;
 
 /** Where another division of time would give the most more series with all three parts; null when none does. */

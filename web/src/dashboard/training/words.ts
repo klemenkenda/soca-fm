@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useQuantities } from '../../api/queries';
 import { formatCompact, formatLocalDay, formatNumber, plainCode } from '../../format';
-import type { Row } from './data';
+import { WEEK, type Row } from './data';
 
 export function useWords() {
   const { t, i18n } = useTranslation();
@@ -17,7 +17,7 @@ export function useWords() {
       many: (n: number) => (n < 10_000 ? num(n) : formatCompact(n, lang)),
       day: (d: string) => formatLocalDay(d, lang),
       domain: (d: Row['domain']) => t(`field.${d}`),
-      step: (s: number) => (s === 3600 ? t('training.step.hour') : s === 86400 ? t('training.step.day') : t('training.step.minutes', { n: num(s / 60) })),
+      step: (s: number) => (s === 3600 ? t('training.step.hour') : s === 86400 ? t('training.step.day') : s === WEEK ? t('training.step.week') : t('training.step.minutes', { n: num(s / 60) })),
       /** The place first: ten series of one name are told apart by it. */
       title: (r: Pick<Row, 'name' | 'place'>) => (r.place && r.place !== r.name ? `${r.place}, ${r.name}` : r.name),
       /** From when to when, in years. */

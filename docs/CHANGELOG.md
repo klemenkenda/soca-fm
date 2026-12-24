@@ -4,6 +4,18 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Training data: series from satellites, by the week and apart from the measured ones (code, D-219)
+
+- The weekly judgement also takes the series of satellites, by the week. Of 8,251 with values 3,760 are in the set, with 1.85 million values. They have their own mark, `origin` = `satellite`, and are in no sum with the measured ones.
+- The export, the list and the data card hold them only when asked for: `--satellite`, or `satellite=true` in the API; `--origin satellite` writes them alone. All are `inside`, so the open export does not change.
+- API `/training-data`: `origin` (measured, if nothing is said), `origins`, `min_w` and the rule for weeks. Only `origins` tells of both.
+- Cloud cover and base of clouds of the airports' reports stay out of the set: a clear hour has no value there, and often one in fog neither.
+- The page has a switch at the top, measured or from satellites, each with its count and never a sum. Everything below is about the chosen one. A search without a hit says how many series the other side has.
+- The buoy Vida was in the set but hard to find. New: a filter by source, only with sources that the reader may see. Its series have Slovenian names, and its currents tell their depth. These names are made when they are shown; nothing in the registry changes.
+- Visitors are told that some series are only for our own use and are seen after a login. Neither names nor numbers are given.
+- Migration 0038: the judgement may hold series by the week.
+- To deploy: pull; `alembic upgrade head`; `python -m soca_fm.training_data judge` (about two minutes longer than before); `jobs restart api`; web build.
+
 ## 2026-12-24: Airport reports: a sentence on the pressure, and cloud cover in fog (code, D-217)
 
 - The four series of pressure say that they are QNH and not to be compared with ARSO's pressure at sea level. The helper's comparisons of places and the newest values leave them out; ARSO's own pressure stays there.

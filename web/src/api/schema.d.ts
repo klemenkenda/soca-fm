@@ -12281,6 +12281,11 @@ export interface components {
             licence_title: string;
             /** Name */
             name: string;
+            /**
+             * Origin
+             * @description Null for what is computed, such as the calendar.
+             */
+            origin: ("measured" | "satellite") | null;
             parts: components["schemas"]["TrainingParts"];
             /** Place */
             place: string | null;
@@ -12398,11 +12403,27 @@ export interface components {
             first_year: number;
             /** Last Year */
             last_year: number;
+            /**
+             * Origin
+             * @description What everything here counts, but for `origins`.
+             * @enum {string}
+             */
+            origin: "measured" | "satellite";
+            /**
+             * Origins
+             * @description Both, whatever was asked for.
+             */
+            origins: components["schemas"]["TrainingOrigin"][];
             /** Quantities */
             quantities: components["schemas"]["TrainingQuantity"][];
             /** Reasons */
             reasons: components["schemas"]["TrainingReasonCount"][];
             rule: components["schemas"]["TrainingRule"];
+            /**
+             * Sources
+             * @description Of the usable series, those with the most first.
+             */
+            sources: components["schemas"]["TrainingSource"][];
             /**
              * Split
              * @description The one that is used here.
@@ -12497,6 +12518,8 @@ export interface components {
         TrainingEnough: {
             /** Test */
             test: number;
+            /** Test W */
+            test_w: number;
             /**
              * Train D
              * @description Of daily series.
@@ -12507,13 +12530,20 @@ export interface components {
              * @description Of hourly series.
              */
             train_h: number;
+            /**
+             * Train W
+             * @description Of weekly series, which are those of satellites.
+             */
+            train_w: number;
             /** Validation */
             validation: number;
+            /** Validation W */
+            validation_w: number;
         };
         /**
          * TrainingExport
          * @description The files with the values, which only the server can write: the open series, and `inside` with the others that
-         *     the caller may see.
+         *     the caller may see, both of the origin that was asked for. `command` is null if none of them is open.
          */
         TrainingExport: {
             /** Bytes */
@@ -12527,6 +12557,16 @@ export interface components {
              * @description Usable series that may not be passed on; 0 for who may not see them.
              */
             inside_series: number;
+            /**
+             * Satellite Command
+             * @description Writes the measured series and those from satellites, as far as the caller sees them.
+             */
+            satellite_command: string | null;
+            /**
+             * Satellite Series
+             * @description Usable series from satellites, which are written only when asked for.
+             */
+            satellite_series: number;
             /** Values */
             values: number;
         };
@@ -12539,6 +12579,21 @@ export interface components {
             code: "open" | "inside" | "no";
             /** Series */
             series: number;
+        };
+        /**
+         * TrainingOrigin
+         * @description Usable series of one origin. The two are never one sum: a week from space is no station.
+         */
+        TrainingOrigin: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "measured" | "satellite";
+            /** Series */
+            series: number;
+            /** Values */
+            values: number;
         };
         /**
          * TrainingParts
@@ -12595,6 +12650,11 @@ export interface components {
              */
             floor_h: number;
             /**
+             * Floor W
+             * @description The same for weekly series.
+             */
+            floor_w: number;
+            /**
              * Max Gap Days
              * @description A longer gap ends the usable stretch of an hourly series.
              */
@@ -12605,10 +12665,20 @@ export interface components {
              */
             max_gap_days_d: number;
             /**
+             * Max Gap Days W
+             * @description The same for weekly series.
+             */
+            max_gap_days_w: number;
+            /**
              * Share
              * @description How much of the usable stretch has to be there, in %.
              */
             share: number;
+            /**
+             * Share W
+             * @description The same for weekly series: clouds hide much.
+             */
+            share_w: number;
         };
         /** TrainingSeries */
         TrainingSeries: {
@@ -12639,6 +12709,11 @@ export interface components {
             licence_title: string;
             /** Name */
             name: string;
+            /**
+             * Origin
+             * @description Null for what is computed, such as the calendar.
+             */
+            origin: ("measured" | "satellite") | null;
             parts: components["schemas"]["TrainingParts"];
             /** Place */
             place: string | null;
@@ -12714,6 +12789,17 @@ export interface components {
             series: number;
             /** Step S */
             step_s: number;
+        };
+        /** TrainingSource */
+        TrainingSource: {
+            /** Code */
+            code: string;
+            /** Name En */
+            name_en: string;
+            /** Name Sl */
+            name_sl: string;
+            /** Series */
+            series: number;
         };
         /**
          * TrainingSplit
@@ -22113,6 +22199,9 @@ export interface operations {
                 split?: string | null;
                 min_h?: number | null;
                 min_d?: number | null;
+                min_w?: number | null;
+                /** @description Whose series are counted; the two are never added up. */
+                origin?: "measured" | "satellite";
             };
             header?: never;
             path?: never;
@@ -22163,6 +22252,8 @@ export interface operations {
             query?: {
                 /** @description Also the series that may not be passed on, for who may see them. */
                 inside?: boolean;
+                /** @description Also the series from satellites; `origin=satellite` gives only them. */
+                satellite?: boolean;
                 /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
                 lang?: ("en" | "sl") | null;
                 split?: string | null;
@@ -22179,6 +22270,11 @@ export interface operations {
                 state?: ("taken" | "whole" | "short" | "train" | "left") | null;
                 reason?: string | null;
                 q?: string | null;
+                /** @description Least usable years of a weekly series. */
+                min_w?: number | null;
+                /** @description Measured on the ground, or from space. */
+                origin?: ("measured" | "satellite") | null;
+                source?: string | null;
             };
             header?: never;
             path?: never;
@@ -22243,6 +22339,11 @@ export interface operations {
                 state?: ("taken" | "whole" | "short" | "train" | "left") | null;
                 reason?: string | null;
                 q?: string | null;
+                /** @description Least usable years of a weekly series. */
+                min_w?: number | null;
+                /** @description Measured on the ground, or from space. */
+                origin?: ("measured" | "satellite") | null;
+                source?: string | null;
             };
             header?: never;
             path?: never;
@@ -22293,6 +22394,8 @@ export interface operations {
             query?: {
                 /** @description Also the series that may not be passed on, for who may see them. */
                 inside?: boolean;
+                /** @description Also the series from satellites; `origin=satellite` gives only them. */
+                satellite?: boolean;
                 /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
                 lang?: ("en" | "sl") | null;
                 split?: string | null;
@@ -22309,6 +22412,11 @@ export interface operations {
                 state?: ("taken" | "whole" | "short" | "train" | "left") | null;
                 reason?: string | null;
                 q?: string | null;
+                /** @description Least usable years of a weekly series. */
+                min_w?: number | null;
+                /** @description Measured on the ground, or from space. */
+                origin?: ("measured" | "satellite") | null;
+                source?: string | null;
             };
             header?: never;
             path?: never;
@@ -22374,6 +22482,11 @@ export interface operations {
                 state?: ("taken" | "whole" | "short" | "train" | "left") | null;
                 reason?: string | null;
                 q?: string | null;
+                /** @description Least usable years of a weekly series. */
+                min_w?: number | null;
+                /** @description Measured on the ground, or from space. */
+                origin?: ("measured" | "satellite") | null;
+                source?: string | null;
             };
             header?: never;
             path?: never;

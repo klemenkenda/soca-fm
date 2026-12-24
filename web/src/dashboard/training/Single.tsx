@@ -2,10 +2,11 @@
 import { useDeferredValue, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 
+import { useMe } from '../../api/queries';
 import { colourOf } from '../../components/catalogue/fields';
 import { Answer } from '../../components/states';
-import { Buttons, Filters, Years } from './Controls';
-import { choose, SORTS, TAKEN, useChosen, useRows, type Plan, type Row } from './data';
+import { Buttons, Filters, Origins, Years } from './Controls';
+import { choose, SORTS, TAKEN, turnTo, useChosen, useRows, type Origin, type Plan, type Row } from './data';
 import { Axis, Key, Strip } from './Strip';
 import css from './training.module.css';
 import { useWords } from './words';
@@ -53,17 +54,30 @@ function One({ row, plan }: { row: Row; plan: Plan }) {
   );
 }
 
+/** Nothing found here: how many the same words find on the other side. */
+function Elsewhere({ origin }: { origin: Origin }) {
+  const { t, lang, num } = useWords();
+  const c = useChosen();
+  const found = useRows({ ...c, origin, domain: null, quantity: null, step: null, licence: null, source: null, reason: null, state: 'taken' }, lang).data?.pages[0]?.total;
+  if (!found) return null;
+  return <p><button type="button" className={css.link} onClick={() => turnTo(origin)}>{t(`training.elsewhere.${origin}`, { count: found, n: num(found) })}</button></p>;
+}
+
 export function Single({ plan }: { plan: Plan }) {
   const { t, lang, num } = useWords();
   const c = useChosen();
+  const me = useMe();
+  const other = plan.origins.find((o) => o.code !== c.origin)?.code;
   const query = useRows(useDeferredValue(c), lang);
   return (
     <div className={css.root}>
+      <Origins plan={plan} />
       <div className={css.bar}>
         <Buttons label={t('training.stateName')} value={c.state} options={[['taken', t('training.usable')], ...[...TAKEN, 'left' as const].map((s) => [s, t(`training.state.${s}`)] as const), [null, t('training.all')]]} onPick={(state) => choose({ state, reason: null })} />
         <Years plan={plan} />
       </div>
       <Filters plan={plan} states />
+      {me.data?.anonymous && <p className={css.note}>{t('training.moreInside')}</p>}
       <Key />
       <Answer query={query}>
         {(data) => {
@@ -79,6 +93,7 @@ export function Single({ plan }: { plan: Plan }) {
                   </select>
                 </label>
               </div>
+              {!rows.length && c.q.trim() && other && <Elsewhere origin={other} />}
               {rows.length > 0 && <div className={css.row} data-head aria-hidden="true"><span /><Axis plan={plan} /><span /></div>}
               <ul className={css.list}>{rows.map((r) => <One key={r.id} row={r} plan={plan} />)}</ul>
               {query.hasNextPage && <button type="button" className={css.more} disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{t('training.more', { n: num(data.pages[0]!.total - rows.length) })}</button>}

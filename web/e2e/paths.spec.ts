@@ -878,10 +878,17 @@ test('the data for training: groups, the parts in time, and a series less gives 
   await plan.getByRole('group', { name: 'Hourly values: at least' }).getByRole('button', { name: '5 years' }).click();
   await asked;
   await plan.getByRole('button', { name: /^Water/ }).click();
-  await expect(list).toHaveAttribute('href', /min_h=5&domain=water/);
+  await expect(list).toHaveAttribute('href', /min_h=5.*domain=water/);
 
   const single = parts.nth(1);
   await single.scrollIntoViewIfNeeded();
+  // one source by itself, in the list and in the files
+  await expect(single).not.toContainText('once you have logged in');
+  const ofOne = page.waitForRequest((r) => /training-data\/series\?.*source=buoy/.test(r.url()));
+  await single.getByRole('combobox', { name: 'Source' }).selectOption('buoy');
+  await ofOne;
+  await expect(list).toHaveAttribute('href', /source=buoy/);
+  await single.getByRole('combobox', { name: 'Source' }).selectOption('');
   await expect(single.getByRole('listitem').filter({ hasText: 'Stari Mlin' })).toContainText('0.1 of 0.25 years');
   // one that ended before the axis begins says so in place of an empty strip
   await expect(single.getByRole('listitem').filter({ hasText: 'Stara Vas' })).toContainText('Values only until 1994');
@@ -899,6 +906,37 @@ test('the data for training: groups, the parts in time, and a series less gives 
   await expect(group.getByRole('status')).toContainText('Without the weather forecast from');
   await group.getByRole('checkbox', { name: 'Forecast of rain' }).uncheck();
   await expect(group.getByRole('status')).toContainText('45.5 years');
+});
+
+test('the data for training: measured or from satellites, each with its count and never one sum', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers(ANALYST)), 'training-data'));
+  await page.goto('/dashboards/training-data');
+  const parts = page.locator('section[data-type="training_data"]');
+  const plan = parts.first();
+  const pick = plan.getByRole('group', { name: 'Measured or from satellites' });
+  await expect(pick.getByRole('button', { name: /^2,482 Measured/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(plan).not.toContainText('6,242');
+  // a word that only the satellites have is found from the measured side
+  const single = parts.nth(1);
+  await single.scrollIntoViewIfNeeded();
+  await single.getByRole('searchbox', { name: 'Name or place' }).fill('meadow');
+  await single.getByRole('button', { name: '1 series from satellites' }).click();
+  await expect(single.getByRole('listitem').filter({ hasText: 'Meadow, Lepi Kraj' })).toContainText('weekly');
+  await expect(pick.getByRole('button', { name: /^3,760 From satellites/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(plan).toContainText('All of these series are only for our own use');
+  await expect(plan).toContainText('Computed by a model 96');
+  await expect(plan.getByRole('group', { name: 'Weekly values: at least' })).toBeVisible();
+  await expect(plan.getByRole('group', { name: 'Hourly values: at least' })).toHaveCount(0);
+  await expect(plan.getByRole('link', { name: 'List of the series (CSV)' })).toHaveAttribute('href', /origin=satellite.*inside=true/);
+  await expect(plan).toContainText('--origin satellite');
+});
+
+test('the data for training tell a visitor that a login shows more, not of what', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers()), 'training-data'));
+  await page.goto('/dashboards/training-data');
+  const single = page.locator('section[data-type="training_data"]').nth(1);
+  await single.scrollIntoViewIfNeeded();
+  await expect(single).toContainText('Some series are only for our own use. You see them once you have logged in.');
 });
 
 test('the data for training before the first look through the series says so', async ({ page }) => {

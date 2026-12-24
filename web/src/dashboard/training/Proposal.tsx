@@ -5,7 +5,7 @@ import { Attribution } from '../../components/Attribution';
 import { colourOf } from '../../components/catalogue/fields';
 import { formatBytes } from '../../format';
 import { Length, Years } from './Controls';
-import { choose, fileOf, splitOf, TAKEN, taken, useChosen, type Plan } from './data';
+import { allInside, choose, fileOf, splitOf, TAKEN, taken, turnTo, useChosen, type Plan } from './data';
 import { Axis, Parts, useAxis } from './Strip';
 import css from './training.module.css';
 import { useWords } from './words';
@@ -29,14 +29,16 @@ function Files({ plan }: { plan: Plan }) {
   const { t, lang, many, num } = useWords();
   const c = useChosen();
   const [copied, setCopied] = useState(false);
-  const [inside, setInside] = useState(false);
+  const [ticked, setInside] = useState(false);
+  const only = allInside(plan); // else both files would be empty
+  const inside = only || ticked;
   const closed = plan.export.inside_series;
-  const command = inside ? plan.export.inside_command : plan.export.command;
+  const command = (inside && plan.export.inside_command) || plan.export.command;
   return (
     <div className={css.files}>
       <h3>{t('training.files.title')}</h3>
-      <p>{t('training.files.lead')}</p>
-      {closed > 0 && (
+      <p>{t(only ? 'training.files.leadInside' : 'training.files.lead')}</p>
+      {closed > 0 && !only && (
         <p>
           <label>
             <input type="checkbox" checked={inside} onChange={(e) => { setInside(e.target.checked); setCopied(false); }} /> {t('training.files.inside', { n: num(closed) })}
@@ -49,7 +51,7 @@ function Files({ plan }: { plan: Plan }) {
       </p>
       {command && (
         <>
-          <p>{t('training.files.values', { values: many(plan.export.values), size: formatBytes(plan.export.bytes, lang) })}</p>
+          <p>{only ? t('training.files.valuesInside', { values: many(plan.totals.values) }) : t('training.files.values', { values: many(plan.export.values), size: formatBytes(plan.export.bytes, lang) })}</p>
           <p className={css.command}>
             <code>{command}</code>
             <button type="button" className={css.link} onClick={() => void navigator.clipboard?.writeText(command).then(() => setCopied(true))}>{t(copied ? 'training.files.copied' : 'training.files.copy')}</button>
@@ -68,6 +70,17 @@ export function Proposal({ plan }: { plan: Plan }) {
   const all = Math.max(1, taken(totals));
   return (
     <div className={css.root}>
+      {plan.origins.length > 1 && (
+        <div className={css.groups} role="group" aria-label={t('training.originName')}>
+          {plan.origins.map((o) => (
+            <button key={o.code} type="button" data-group={o.code} aria-pressed={c.origin === o.code} onClick={() => turnTo(o.code)}>
+              <b>{num(o.series)}</b> <span>{t(`training.origin.${o.code}`)}</span>
+              <small>{t(`training.originMeans.${o.code}`)}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {allInside(plan) && <p className={css.note}>{t('training.allInside')}</p>}
       <dl className={css.numbers}>
         <div data-main><dt>{t('training.taken')}</dt><dd>{num(taken(totals))}</dd></div>
         <div><dt>{t('training.values')}</dt><dd>{many(totals.values)}</dd></div>
@@ -89,7 +102,11 @@ export function Proposal({ plan }: { plan: Plan }) {
         <li><i data-part="validation" /><span><b>{t('training.part.validation')}</b> {t('training.means.validation', { from: day(split.train_until), day: day(split.validation_until) })}</span></li>
         <li><i data-part="test" /><span><b>{t('training.part.test')}</b> {t('training.means.test', { from: day(split.validation_until), day: day(split.test_until) })}</span></li>
       </ul>
-      <p className={css.note}>{t('training.rule', { share: num(rule.share), days: num(rule.max_gap_days), daysD: num(rule.max_gap_days_d), hourly: num(rule.enough.train_h, 1), daily: num(rule.enough.train_d, 1), validation: num(rule.enough.validation, 1), test: num(rule.enough.test, 1) })}</p>
+      <p className={css.note}>
+        {c.origin === 'measured'
+          ? t('training.rule', { share: num(rule.share), days: num(rule.max_gap_days), daysD: num(rule.max_gap_days_d), hourly: num(rule.enough.train_h, 1), daily: num(rule.enough.train_d, 1), validation: num(rule.enough.validation, 1), test: num(rule.enough.test, 1) })
+          : t('training.ruleWeekly', { share: num(rule.share_w), days: num(rule.max_gap_days_w), train: num(rule.enough.train_w, 1), validation: num(rule.enough.validation_w, 1), test: num(rule.enough.test_w, 1) })}
+      </p>
       <div className={css.bar}><Years plan={plan} /></div>
       <div className={css.domains}>
         <div className={css.domain} data-head aria-hidden="true"><span /><Axis plan={plan} /><span /></div>

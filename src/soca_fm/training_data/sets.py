@@ -10,6 +10,7 @@ import datetime as dt
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,8 @@ from .judge import Reason
 CONFIG = Path(__file__).resolve().parents[3] / "configs" / "corpus" / "v1.yaml"
 WHOLE, SHORT, TRAIN, LEFT = "whole", "short", "train", "left"
 PARTS = ("train", "validation", "test")
+MEASURED, SATELLITE = "measured", "satellite"
+DAYS = {"1h": 1 / 24, "1d": 1, "1w": 7}  # of a step
 
 
 @cache
@@ -39,13 +42,14 @@ class Series:
     variable: str
     statistic: str
     entity: int | None
-    step: str  # 1h | 1d
+    step: str  # 1h | 1d | 1w
     stretches: list[tuple[dt.date, dt.date]] = field(default_factory=list)
     month0: int = 0
     used: list[int] = field(default_factory=list)
     reason: Reason | None = None
     copy_of: int | None = None
     key: str = ""
+    origin: str = MEASURED
 
     @property
     def licence(self) -> str:
@@ -74,6 +78,25 @@ def licence(source: str, key: str = "") -> str:
     """``open``, ``inside`` or ``no``. A source or a set that is not listed is not used."""
     table = config()["licence"]
     return str(table.get(data_set(source, key), table["default"]))
+
+
+def left_from_space(key: str) -> str | None:
+    """Why a series of a satellite is no target, by its key."""
+    rules: dict[str, str] = config()["satellite"]["leave"]
+    return next((why for pattern, why in rules.items() if fnmatchcase(key, pattern)), None)
+
+
+def days_of(key: str) -> int:
+    """How many days a value sums up, from the one it names on."""
+    table: dict[str, int] = config()["satellite"]["days"]
+    return next((n for start, n in table.items() if key.startswith(start)), 1)
+
+
+def few(s: Series) -> int | None:
+    """How many of its kind are taken; None: all."""
+    cfg = config()
+    table: dict[str, int] = (cfg["satellite"] if s.origin == SATELLITE else cfg)["few"]
+    return table.get(s.quantity)
 
 
 def leave(s: Series, reason: Reason, copy_of: int | None = None) -> None:
@@ -111,12 +134,19 @@ def choose(series: Sequence[Series], copies: Iterable[tuple[int, int, float]]) -
         if a.reason is None and b.reason is None:
             keep, drop = (a, b) if better(a) >= better(b) else (b, a)
             leave(drop, Reason("duplicate", equal), keep.id)
-    kinds: dict[tuple[str, str], list[Series]] = defaultdict(list)
+    orbits: dict[tuple[Any, ...], list[Series]] = defaultdict(list)
     for s in series:
-        if s.reason is None and s.quantity in cfg["few"]:
-            kinds[s.quantity, s.variable].append(s)
-    for (quantity, _), group in kinds.items():
-        most = cfg["few"][quantity]
+        if s.reason is None and s.origin == SATELLITE and s.quantity in cfg["satellite"]["one_per_place"]:
+            orbits[s.source, s.entity, s.quantity, s.variable].append(s)
+    for group in orbits.values():
+        for s in sorted(group, key=better, reverse=True)[1:]:
+            leave(s, Reason("many_alike", 1))
+    kinds: dict[tuple[str, str, str], list[Series]] = defaultdict(list)
+    for s in series:
+        if s.reason is None and few(s) is not None:
+            kinds[s.origin, s.quantity, s.variable].append(s)
+    for group in kinds.values():
+        most = few(group[0]) or 0
         places: set[int | None] = set()
         kept = 0
         for s in sorted(group, key=better, reverse=True):

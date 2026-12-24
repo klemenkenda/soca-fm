@@ -15,7 +15,7 @@ from .. import cache, models
 from ..deps import Caller, Database, Lang, credits
 from ..errors import Problem
 from ..models.common import ERRORS
-from ..models.training_data import Theme
+from ..models.training_data import Origin, Theme
 
 router = APIRouter(prefix="/training-data", tags=["training-data"], responses=ERRORS)
 
@@ -34,12 +34,30 @@ def _choice(
     ] = None,
     reason: Annotated[str | None, Query(max_length=40)] = None,
     q: Annotated[str | None, Query(max_length=80)] = None,
+    min_w: Annotated[float | None, Query(ge=0, le=100, description="Least usable years of a weekly series.")] = None,
+    origin: Annotated[Origin | None, Query(description="Measured on the ground, or from space.")] = None,
+    source: Annotated[str | None, Query(max_length=80)] = None,
 ) -> training.Choice:
-    return training.Choice(split, min_h, min_d, domain, quantity, step, licence, state, reason, q)
+    return training.Choice(
+        split,
+        min_h,
+        min_d,
+        domain,
+        quantity,
+        step,
+        licence,
+        state,
+        reason,
+        q,
+        min_w=min_w,
+        origin=origin,
+        source=source,
+    )
 
 
 Choice = Annotated[training.Choice, Depends(_choice)]
 Inside = Annotated[bool, Query(description="Also the series that may not be passed on, for who may see them.")]
+Space = Annotated[bool, Query(description="Also the series from satellites; `origin=satellite` gives only them.")]
 Cursor = Annotated[str | None, Query(max_length=200)]
 
 
@@ -51,11 +69,15 @@ def proposal(
     split: Annotated[str | None, Query(max_length=40)] = None,
     min_h: Annotated[float | None, Query(ge=0, le=100)] = None,
     min_d: Annotated[float | None, Query(ge=0, le=100)] = None,
+    min_w: Annotated[float | None, Query(ge=0, le=100)] = None,
+    origin: Annotated[Origin, Query(description="Whose series are counted; the two are never added up.")] = "measured",
 ) -> Response:
     """Counts of the usable series the caller may see, for one division of time and one least length."""
 
     def build() -> tuple[Any, set[int]]:
-        body, sources = _found(lambda: training.proposal(db.conn, access, training.Choice(split, min_h, min_d)))
+        body, sources = _found(
+            lambda: training.proposal(db.conn, access, training.Choice(split, min_h, min_d, min_w=min_w, origin=origin))
+        )
         return {**body, "attribution": credits(request, db, sources)}, sources
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
@@ -99,20 +121,24 @@ def context(
 
 
 @router.get("/list.csv", summary="The chosen series as a list", response_class=Response)
-def as_list(db: Database, access: Caller, lang: Lang, choice: Choice, inside: Inside = False) -> Response:
+def as_list(
+    db: Database, access: Caller, lang: Lang, choice: Choice, inside: Inside = False, satellite: Space = False
+) -> Response:
     """No values, only which series, their usable stretch, parts and licence."""
     return _file(
-        _found(lambda: training.as_csv(db.conn, access, replace(choice, inside=inside), lang)),
+        _found(lambda: training.as_csv(db.conn, access, replace(choice, inside=inside, satellite=satellite), lang)),
         "text/csv",
         "training-data.csv",
     )
 
 
 @router.get("/card.md", summary="The data card of the chosen series", response_class=Response)
-def as_card(db: Database, access: Caller, lang: Lang, choice: Choice, inside: Inside = False) -> Response:
+def as_card(
+    db: Database, access: Caller, lang: Lang, choice: Choice, inside: Inside = False, satellite: Space = False
+) -> Response:
     """What is in the set, how it was chosen, the licence of each source, and the known limits."""
     return _file(
-        _found(lambda: training.as_card(db.conn, access, replace(choice, inside=inside), lang)),
+        _found(lambda: training.as_card(db.conn, access, replace(choice, inside=inside, satellite=satellite), lang)),
         "text/markdown",
         "training-data.md",
     )

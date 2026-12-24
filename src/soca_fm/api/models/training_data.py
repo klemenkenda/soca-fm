@@ -13,6 +13,8 @@ Theme = Literal["water", "weather", "air", "radiation", "energy", "mobility", "e
 State = Literal["whole", "short", "train", "left"]
 # open: may be passed on; inside: only learnt from here, never exported to others
 Terms = Literal["open", "inside", "no"]
+# on the ground, whatever measures it, or from space
+Origin = Literal["measured", "satellite"]
 
 
 class TrainingSplit(Model):
@@ -31,14 +33,20 @@ class TrainingEnough(Model):
     train_d: float = Field(description="Of daily series.")
     validation: float
     test: float
+    train_w: float = Field(description="Of weekly series, which are those of satellites.")
+    validation_w: float
+    test_w: float
 
 
 class TrainingRule(Model):
     floor_h: float = Field(description="Hourly series with a shorter usable stretch are left out.")
     floor_d: float = Field(description="The same for daily series.")
+    floor_w: float = Field(description="The same for weekly series.")
     share: float = Field(description="How much of the usable stretch has to be there, in %.")
+    share_w: float = Field(description="The same for weekly series: clouds hide much.")
     max_gap_days: float = Field(description="A longer gap ends the usable stretch of an hourly series.")
     max_gap_days_d: float = Field(description="The same for daily series.")
+    max_gap_days_w: float = Field(description="The same for weekly series.")
     enough: TrainingEnough = Field(description="What a series needs in these parts to count as `whole`.")
 
 
@@ -91,21 +99,42 @@ class TrainingQuantity(Model):
     series: int
 
 
+class TrainingOrigin(Model):
+    """Usable series of one origin. The two are never one sum: a week from space is no station."""
+
+    code: Origin
+    series: int
+    values: int
+
+
+class TrainingSource(Model):
+    code: str
+    name_en: str
+    name_sl: str
+    series: int
+
+
 class TrainingExport(Model):
     """The files with the values, which only the server can write: the open series, and `inside` with the others that
-    the caller may see."""
+    the caller may see, both of the origin that was asked for. `command` is null if none of them is open."""
 
     values: int
     bytes: int
     command: str | None
     inside_series: int = Field(description="Usable series that may not be passed on; 0 for who may not see them.")
     inside_command: str | None
+    satellite_series: int = Field(description="Usable series from satellites, which are written only when asked for.")
+    satellite_command: str | None = Field(
+        description="Writes the measured series and those from satellites, as far as the caller sees them."
+    )
 
 
 class TrainingData(Model):
     computed_at: dt.datetime
     splits: list[TrainingSplit]
     split: str = Field(description="The one that is used here.")
+    origin: Origin = Field(description="What everything here counts, but for `origins`.")
+    origins: list[TrainingOrigin] = Field(description="Both, whatever was asked for.")
     rule: TrainingRule
     first_year: int
     last_year: int
@@ -113,6 +142,7 @@ class TrainingData(Model):
     domains: list[TrainingDomain]
     reasons: list[TrainingReasonCount]
     quantities: list[TrainingQuantity]
+    sources: list[TrainingSource] = Field(description="Of the usable series, those with the most first.")
     export: TrainingExport
     attribution: list[Credit] = []
 
@@ -141,6 +171,7 @@ class TrainingSeries(Model):
     unit: str | None
     step_s: int
     domain: Theme
+    origin: Origin | None = Field(description="Null for what is computed, such as the calendar.")
     source: str | None
     source_title: str
     licence: Terms

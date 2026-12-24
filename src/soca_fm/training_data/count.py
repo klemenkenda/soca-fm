@@ -2,9 +2,10 @@
 
     python -m soca_fm.training_data judge
 
-Reads the hourly and daily means (about 140 million rows, some minutes) in a transaction that can write nothing, then
-replaces the judgement in one short one. It gives way as the other jobs of the night do: not beside the backup and the
-like, and it stops when the API gets slow; the judgement of the week before then stays.
+Reads the hourly and daily means (about 140 million rows, some minutes) and, from the files, the series of satellites by
+the week (D-219), in a transaction that can write nothing, then replaces the judgement in one short one. It gives way as
+the other jobs of the night do: not beside the backup and the like, and it stops when the API gets slow; the judgement
+of the week before then stays.
 """
 
 from __future__ import annotations
@@ -31,12 +32,13 @@ from soca_fm.store import db, read, stale
 
 from . import context
 from .judge import A, Reason, copies, judge
-from .sets import Series, choose, config
+from .sets import DAYS, SATELLITE, Series, choose, config, days_of, few, left_from_space
 
 log = logging.getLogger("soca_fm.training_data")
 Conn = psycopg.Connection[Any]
 OTHERS = (*stale.OTHERS, "stale_means", "completeness_night")
 BATCH = {"1d": 80, "1h": 30}
+LAKE = 200  # series of one source read from the files at once
 VIEW = {"1d": ("obs_1d", 86400), "1h": ("obs_1h", 3600)}
 SUMS = ("sum", "count")
 EPOCH = dt.date(1970, 1, 1)
@@ -49,7 +51,7 @@ SELECT r.series_id, r.key, s.name, coalesce(q.code, ''), coalesce(r.variable, ''
        -- the range of the quantity is in its unit; a series in another unit has a range of its own
        coalesce(CASE WHEN r.unit IS DISTINCT FROM q.unit THEN (r.meta ->> 'valid_min')::float8 ELSE q.valid_min END, '-Infinity'),
        coalesce(CASE WHEN r.unit IS DISTINCT FROM q.unit THEN (r.meta ->> 'valid_max')::float8 ELSE q.valid_max END, 'Infinity'),
-       ST_Y(ST_Centroid(e.geom)), ST_X(ST_Centroid(e.geom))
+       ST_Y(ST_Centroid(e.geom)), ST_X(ST_Centroid(e.geom)), r.kind
   FROM series r JOIN source s USING (source_id) LEFT JOIN quantity q USING (quantity_id) LEFT JOIN entity e USING (entity_id)
  WHERE r.kind = ANY(%s) AND r.backend IN ('db', 'lake') AND r.first_ts IS NOT NULL AND s.name <> ALL(%s)
  ORDER BY r.series_id
@@ -81,29 +83,56 @@ def step_of(period_s: float | None, per_day: float) -> str:
     return "1h" if (period_s <= 3600 if period_s else per_day >= 12) else "1d"
 
 
+def first_day(step: str, number: Any) -> Any:
+    """The first day of a step, in days since 1970. A week begins on Monday; 1 January 1970 was a Thursday."""
+    return number * 7 - 3 if step == "1w" else number // 24 if step == "1h" else number
+
+
 def registry(conn: Conn, now: dt.datetime) -> list[Row]:
     cfg = config()
     out = []
     for r in conn.execute(_SERIES, [cfg["kinds"], sorted(admins_only.NAMES)]).fetchall():
-        sid, key, source, quantity, variable, statistic, entity, period, backend, first, last, n, lo, hi, lat, lon = r
+        (
+            sid,
+            key,
+            source,
+            quantity,
+            variable,
+            statistic,
+            entity,
+            period,
+            backend,
+            first,
+            last,
+            n,
+            lo,
+            hi,
+            lat,
+            lon,
+            kind,
+        ) = r
         days = (last - first).total_seconds() / 86400
-        step = step_of(period, n / max(days, 1))
-        s = Series(sid, source, quantity, variable, statistic, entity, step, key=key)
+        step = "1w" if kind == SATELLITE else step_of(period, n / max(days, 1))
+        s = Series(sid, source, quantity, variable, statistic, entity, step, key=key, origin=kind)
         row = Row(s, key, backend, first, last, lo, hi, context.Place(lat, lon), start=first.date(), end=last.date())
+        if kind == SATELLITE and quantity in cfg["satellite"]["range"]:
+            row.lo, row.hi = cfg["satellite"]["range"][quantity]
         rule = cfg["steps"][step]
-        floor = rule["floor"] / (24 if step == "1h" else 1)  # days
-        if quantity in cfg["never"]:
+        floor = rule["floor"] * DAYS[step]
+        if kind == SATELLITE and (why := left_from_space(key)):
+            s.reason = Reason(why)
+        elif quantity in cfg["never"]:
             s.reason = Reason(cfg["never"][quantity])
         elif key.startswith(tuple(cfg["household_keys"])):
             s.reason = Reason("household")
         elif key in cfg["doubtful_keys"]:
             s.reason = Reason("doubtful")
-        elif period and period > 86400:
+        elif period and period > 86400 * DAYS[step] and kind != SATELLITE:
             s.reason = Reason("samples", round(365.25 * 86400 / period, 1), 365)
         elif days < floor - 1:
             s.reason = Reason("too_short", round(days / 365.25, 2), round(floor / 365.25, 2))
-            going = now - last < dt.timedelta(days=14) and quantity not in cfg["few"]
-            if going and n / max(days, 1) >= 0.5:
+            going = now - last < dt.timedelta(days=14) and few(s) is None
+            if going and n / max(days, 1) >= rule["filled"] / max(DAYS[step], 1):
                 row.soon = first.date() + dt.timedelta(days=int(floor))
         out.append(row)
     return out
@@ -141,9 +170,14 @@ def settle(row: Row, first: int, y: A) -> tuple[int, A] | None:
     if not len(y):
         return None
     per = 24 if s.step == "1h" else 1
-    day = (first + np.arange(len(y))) // per
-    row.start, row.end = _date(day[0]), _date(day[-1])
-    s.stretches = [(_date(day[a]), _date(day[b - 1])) for a, b in found.stretches]
+    day = first_day(s.step, first + np.arange(len(y)))
+    if s.step == "1w":  # a week counts where it ends, as in the export
+        s.stretches = [(_date(day[a]), _date(day[b - 1] + 6)) for a, b in found.stretches]
+        row.start, day = _date(day[0]), day + 6
+        row.end = _date(day[-1])
+    else:
+        s.stretches = [(_date(day[a]), _date(day[b - 1])) for a, b in found.stretches]
+        row.start, row.end = _date(day[0]), _date(day[-1])
     month = day.astype("datetime64[D]").astype("datetime64[M]").astype(int)
     s.month0 = int(month[0])
     row.have = np.bincount(month - s.month0, weights=found.known).astype(int).tolist()
@@ -184,6 +218,8 @@ def _means(conn: Conn, step: str, ids: list[int]) -> tuple[A, ...] | None:
 
 
 def _of_db(conn: Conn, rows: list[Row], step: str) -> Iterator[tuple[Row, int, A]]:
+    if not rows:
+        return  # there is no step of a week in the database
     for i in range(0, len(rows), BATCH[step]):
         some = rows[i : i + BATCH[step]]
         got = _means(conn, step, [r.s.id for r in some])
@@ -198,16 +234,31 @@ def _of_db(conn: Conn, rows: list[Row], step: str) -> Iterator[tuple[Row, int, A
 
 
 def _of_lake(rows: list[Row]) -> Iterator[tuple[Row, int, A]]:
-    """Few and short: read as they are, by the same rules."""
+    """Read as they are, by the same rules."""
     import pandas as pd
 
+    by: dict[str, list[Row]] = defaultdict(list)
     for r in rows:
-        frame = read.read_series([r.s.id], None, None, access=Access.system())
+        by[r.s.source].append(r)
+    for some in (x[i : i + LAKE] for x in by.values() for i in range(0, len(x), LAKE)):
+        frame = read.read_series([r.s.id for r in some], None, None, access=Access.system())
         frame = frame[frame["value"].notna()]
-        seconds = VIEW[r.s.step][1]
-        at = (frame["ts"] - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(seconds=seconds)
-        g = frame["value"].groupby(at.to_numpy()).agg(["mean", "count", "min", "max"]).sort_index()
-        yield (r, *on_steps(r, g.index.to_numpy(), *(g[c].to_numpy() for c in ("mean", "count", "min", "max"))))
+        parts = dict(iter(frame.groupby("series_id")))
+        for r in some:
+            part = parts.get(r.s.id)
+            if part is None:
+                yield r, 0, np.empty(0)
+                continue
+            since = part["ts"] - pd.Timestamp(0, tz="UTC")
+            if r.s.step == "1w":
+                # one pass outside the range is a cloud, not a week without a value
+                ok = part["value"].between(r.lo, r.hi)
+                part, day = part[ok], since[ok] // pd.Timedelta(days=1)
+                at = (day + days_of(r.key) - 1 + 3) // 7
+            else:
+                at = since // pd.Timedelta(seconds=VIEW[r.s.step][1])
+            g = part["value"].groupby(at.to_numpy()).agg(["mean", "count", "min", "max"]).sort_index()
+            yield (r, *on_steps(r, g.index.to_numpy(), *(g[c].to_numpy() for c in ("mean", "count", "min", "max"))))
 
 
 def look(conn: Conn, now: dt.datetime) -> tuple[list[Row], dict[int, list[context.Beside]]]:
@@ -226,12 +277,12 @@ def look(conn: Conn, now: dt.datetime) -> tuple[list[Row], dict[int, list[contex
                 days[r.s.id] = found
     same: dict[tuple[str, str], list[int]] = defaultdict(list)
     for r in rows:
-        if r.s.reason is None and r.s.quantity not in cfg["few"]:
+        if r.s.reason is None and few(r.s) is None and r.s.quantity not in cfg["satellite"]["one_per_place"]:
             same[r.s.quantity, r.s.step].append(r.s.id)
     pairs = []
-    for ids in same.values():
-        for i, j, equal in copies([days[i][0] for i in ids], [days[i][1] for i in ids],
-                                  cfg["copies"]["equal"], cfg["copies"]["common"]):  # fmt: skip
+    for (_, step), ids in same.items():
+        common = int(cfg["copies"]["common"] / max(DAYS[step], 1))  # hours are compared as days
+        for i, j, equal in copies([days[i][0] for i in ids], [days[i][1] for i in ids], cfg["copies"]["equal"], common):
             pairs.append((ids[i], ids[j], equal))
     series = [r.s for r in rows]
     choose(series, pairs)

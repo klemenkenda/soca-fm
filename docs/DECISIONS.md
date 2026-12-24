@@ -3690,3 +3690,23 @@ A process that still runs older code is not held back by this: after a deploy th
 - **The two spans of nitrogen dioxide and oxides are `suspect`**, in the connector and in the files, as in D-215. The web does not show the mark, so a sentence at both series names the periods. Three of their four ends are gaps of several days in the data. The fourth, in May 2024, is a gap of a day and a half; the values had been sinking for two weeks before it.
 
 **Consequences.** The hourly and daily means still hold the marked hours of nitrogen dioxide and oxides, as with D-215.
+
+## D-219: Series from satellites in the training data: by the week, marked, and exported only when asked for (2026-12-24)
+
+**Context.** The owner missed the satellites in the data set of D-207: there are long series, from 1982 and 1984 on. D-207 judged measured series only, and by the day most satellites would fail, as clouds hide the ground for weeks.
+
+**Decision.** The same judgement, split and licences as in D-207, with these differences. All numbers stand in `configs/corpus/v1.yaml` with their reasons.
+
+- **By the week, Monday to Sunday:** the mean of the passes with a clear view. A stretch needs 156 weeks (two yearly cycles to learn from and one to forecast) and a value in every third week: the pictures of MODIS that sum up 16 days give 0.44 at best, Landsat 0.37. A gap ends a stretch after 13 weeks, a cloudy winter. With 8 weeks and half of the weeks filled, 266 of the 442 patches of Landsat would stay, now 422 do. Nothing is filled in.
+- **A value that sums up several days counts in the week in which they end.** The sources name the first day; taken by it, a value would tell of days that are still to come. When the producer published it is not in the data.
+- **Their own mark.** `origin` is `satellite` or `measured`. The page never adds the two up, and no file holds a satellite unless it is asked for. What stands beside a series of a satellite is another one at the same place, never beside a measured series.
+- **Left out by its kind:** evaporation and growth of plants (ET, PET, GPP), as a model computes them with the weather of a reanalysis; this rests on general knowledge of the products until NASA's text has been read. Counts of pixels. Spread and percentiles beside a mean. The radar of `gee`, where one series mixes orbits. NDWI, which is NDVI upside down (-0.96 at the same patch).
+- **Left out as much alike.** Radar: one orbit for each patch and polarisation, the fullest, or 4,567 series would drown the rest. Series of places that move together once the season is taken out: 4 of 78 points at sea (0.98), 2 of 12 regions for ozone (0.99), 3 for aerosol (0.95), 3 for CO (0.92). The limits are a judgement.
+- **Radar below -35 dB** is the edge of a scene, not the ground: hardly a value lies between -35 and -45, thousands below, over forest as over water. No series falls out for it.
+- **All are `inside`.** `eo_sites` and `gee` came through a non-commercial project of Earth Engine. For `cdse_stats` the Sentinel data are free, but the portal's terms do not say whether numbers it computes are its "other content", which is for non-commercial use. `cmems` allows any use with credit, but whoever uses it must keep records of the use and pass that duty on; four series are not worth that. `modis_ornl` holds one series, and only a filler number in it.
+
+**Consequences.** Read-only run on 24 December 2026, about two minutes: 3,760 of 8,251 series with 1.85 million values. By source: `eo_sites` 3,496, `gee` 248, `cdse_stats` 12, `cmems` 4. 3,681 have enough in training, validation and test.
+
+**Known limits.** The series of Landsat join four satellites. The temperature of the sea is an analysis in which the producer filled cloudy days. SO2 has no value for about 15 weeks each winter and is out.
+
+**Also here:** cloud cover and base of clouds of `airport_reports` are out of the set as `doubtful`. A clear hour has no value there, and often one in fog neither (D-217), so what is missing is not missing by chance.
