@@ -127,7 +127,10 @@ def test_the_forms_of_the_years():
     A.read(year_file(2023, sample(2023, ph=7), columns=[c.replace("25 0C", "25 °C") for c in A.COLUMNS]), 2023)
     # 2025: another word for the place
     now = [h.replace("Ime postaje", "Merilno mesto") for h in new]
-    df, r = A.read(year_file(2025, sample(2025, x=174277, y=550970, ph=7, nitrate="<0,5"), first=now), 2025)
+    ions = {"mg NH4/l": "mg NH4+/l", "mg NO2/l": "mg NO2-/l", "mg NO3/l": "mg NO3-/l", "mg PO4/l": "mg PO43-/l"}
+    units = [ions.get(u[0], u[0]) for _, _, u in A.COLUMNS.values()]
+    row = sample(2025, x=174277, y=550970, ph=7, nitrate="<0,5")
+    df, r = A.read(year_file(2025, row, first=now, units=units), 2025)
     assert r["9999"] == p["9999"] and dict(zip(df.variable, df.flag, strict=True)) == {"ph": "", "nitrate": "below_detection"}
     # 2015: the positions stand on a sheet of their own
     book = workbook(
@@ -270,6 +273,14 @@ def test_a_corrected_file_in_a_new_form_is_kept_and_left_out(arso, caplog):
     A.run("archive", default_options(A.SPEC))
     assert "file of 2017 cannot be read" in caplog.text and A._file(2017).exists() and len(arso.asked) == 11
     assert set(A.build()[0]["timestamp"].dt.year) == set(A.FILES) - {2017}
+
+
+def test_units_and_stations_are_named_in_one_run(arso, caplog):
+    units = ["?" if u[0] == "mg C/l" else u[0] for _, _, u in A.COLUMNS.values()]
+    arso.files[2025] = year_file(2025, sample(2025, place="Drugje", nitrate=1), units=units)
+    A.run("archive", default_options(A.SPEC))
+    said = next(r.getMessage() for r in caplog.records if "2025 cannot be read" in r.getMessage())
+    assert "DOC: unit '?' (1x)" in said and "1 stations are not as before: 9999" in said
 
 
 def test_a_kept_file_is_loaded_once_it_can_be_read_without_asking_again(arso):
