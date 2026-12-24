@@ -882,6 +882,13 @@ test('the data for training: groups, the parts in time, and a series less gives 
 
   const single = parts.nth(1);
   await single.scrollIntoViewIfNeeded();
+  // one source by itself, in the list and in the files
+  await expect(single).not.toContainText('once you have logged in');
+  const ofOne = page.waitForRequest((r) => /training-data\/series\?.*source=buoy/.test(r.url()));
+  await single.getByRole('combobox', { name: 'Source' }).selectOption('buoy');
+  await ofOne;
+  await expect(list).toHaveAttribute('href', /source=buoy/);
+  await single.getByRole('combobox', { name: 'Source' }).selectOption('');
   await expect(single.getByRole('listitem').filter({ hasText: 'Stari Mlin' })).toContainText('0.1 of 0.25 years');
   // one that ended before the axis begins says so in place of an empty strip
   await expect(single.getByRole('listitem').filter({ hasText: 'Stara Vas' })).toContainText('Values only until 1994');
@@ -899,6 +906,14 @@ test('the data for training: groups, the parts in time, and a series less gives 
   await expect(group.getByRole('status')).toContainText('Without the weather forecast from');
   await group.getByRole('checkbox', { name: 'Forecast of rain' }).uncheck();
   await expect(group.getByRole('status')).toContainText('45.5 years');
+});
+
+test('the data for training tell a visitor that a login shows more, not of what', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers()), 'training-data'));
+  await page.goto('/dashboards/training-data');
+  const single = page.locator('section[data-type="training_data"]').nth(1);
+  await single.scrollIntoViewIfNeeded();
+  await expect(single).toContainText('Some series are only for our own use. You see them once you have logged in.');
 });
 
 test('the data for training before the first look through the series says so', async ({ page }) => {

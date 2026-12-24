@@ -2,6 +2,7 @@
 import { useDeferredValue, type CSSProperties } from 'react';
 import { Link } from 'react-router';
 
+import { useMe } from '../../api/queries';
 import { colourOf } from '../../components/catalogue/fields';
 import { Answer } from '../../components/states';
 import { Buttons, Filters, Years } from './Controls';
@@ -56,6 +57,7 @@ function One({ row, plan }: { row: Row; plan: Plan }) {
 export function Single({ plan }: { plan: Plan }) {
   const { t, lang, num } = useWords();
   const c = useChosen();
+  const me = useMe();
   const query = useRows(useDeferredValue(c), lang);
   return (
     <div className={css.root}>
@@ -64,6 +66,7 @@ export function Single({ plan }: { plan: Plan }) {
         <Years plan={plan} />
       </div>
       <Filters plan={plan} states />
+      {me.data?.anonymous && <p className={css.note}>{t('training.moreInside')}</p>}
       <Key />
       <Answer query={query}>
         {(data) => {

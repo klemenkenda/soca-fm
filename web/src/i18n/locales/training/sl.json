@@ -24,6 +24,9 @@
     "inside": "Tudi tiste samo za naše učenje: {{n}}. Teh datotek ne dajajte naprej."
   },
   "search": "Ime ali kraj",
+  "source": "Vir",
+  "withCount": "{{name}} ({{n}})",
+  "moreInside": "Nekatere vrste so samo za naše učenje. Vidite jih po prijavi.",
   "domain": "Področje",
   "quantity": "Kaj se meri",
   "stepName": "Kako pogosto",

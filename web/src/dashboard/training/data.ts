@@ -26,6 +26,7 @@ export interface Chosen {
   quantity: string | null;
   step: number | null;
   licence: string | null;
+  source: string | null;
   state: State | 'taken' | null; // null: all
   reason: string | null;
   q: string;
@@ -33,7 +34,7 @@ export interface Chosen {
   /** The first year of every strip; null: from the beginning, which makes the newest years narrow. */
   from: number | null;
 }
-const START: Chosen = { split: null, min_h: null, min_d: null, domain: null, quantity: null, step: null, licence: null, state: 'taken', reason: null, q: '', sort: 'usable', from: 2000 };
+const START: Chosen = { split: null, min_h: null, min_d: null, domain: null, quantity: null, step: null, licence: null, source: null, state: 'taken', reason: null, q: '', sort: 'usable', from: 2000 };
 let chosen = START;
 const listeners = new Set<() => void>();
 export function choose(some: Partial<Chosen> | null): void {
@@ -59,6 +60,7 @@ export function asked(c: Chosen) {
     ...(c.quantity && { quantity: c.quantity }),
     ...(c.step && { step: c.step }),
     ...(c.licence && { licence: c.licence }),
+    ...(c.source && { source: c.source }),
     ...(c.state && { state: c.state }),
     ...(c.reason && { reason: c.reason }),
     ...(c.q.trim() && { q: c.q.trim() }),

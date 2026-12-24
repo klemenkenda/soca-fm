@@ -70,18 +70,20 @@ export function Length({ plan }: { plan: Plan }) {
 }
 
 export function Filters({ plan, states }: { plan: Plan; states?: boolean }) {
-  const { t, lang, domain, quantity, step } = useWords();
+  const { t, lang, num, domain, quantity, step } = useWords();
   const c = useChosen();
   const steps = [...new Set(plan.domains.flatMap((d) => d.steps.map((s) => s.step_s)))].sort((a, b) => a - b);
   const licences = [...new Map(plan.domains.flatMap((d) => d.licences.map((l) => [l.code, t(`training.terms.${l.code}`)] as const)))];
   const quantities = plan.quantities.map((q) => [q.code, quantity(q.code)] as const).sort((a, b) => a[1].localeCompare(b[1], lang));
-  const set = c.domain || c.quantity || c.step || c.licence || c.reason || c.q || c.state !== 'taken';
+  const sources = plan.sources.map((s) => [s.code, t('training.withCount', { name: lang === 'sl' ? s.name_sl : s.name_en, n: num(s.series) })] as const).sort((a, b) => a[1].localeCompare(b[1], lang));
+  const set = c.source || c.domain || c.quantity || c.step || c.licence || c.reason || c.q || c.state !== 'taken';
   return (
     <div className={css.filters}>
       <label className={css.select}>
         {t('training.search')}
         <input type="search" value={c.q} onChange={(e) => choose({ q: e.target.value })} />
       </label>
+      <Select label={t('training.source')} value={c.source} options={sources} onPick={(v) => choose({ source: v })} />
       <Select label={t('training.domain')} value={c.domain} options={plan.domains.map((d) => [d.domain, domain(d.domain)])} onPick={(v) => choose({ domain: v })} />
       <Select label={t('training.quantity')} value={c.quantity} options={quantities} onPick={(v) => choose({ quantity: v })} />
       <Select label={t('training.stepName')} value={c.step == null ? null : String(c.step)} options={steps.map((s) => [String(s), step(s)])} onPick={(v) => choose({ step: v ? Number(v) : null })} />
@@ -94,7 +96,7 @@ export function Filters({ plan, states }: { plan: Plan; states?: boolean }) {
           onPick={(v) => choose({ reason: v })}
         />
       )}
-      {set && <button type="button" className={css.link} onClick={() => choose({ domain: null, quantity: null, step: null, licence: null, state: 'taken', reason: null, q: '' })}>{t('training.clear')}</button>}
+      {set && <button type="button" className={css.link} onClick={() => choose({ source: null, domain: null, quantity: null, step: null, licence: null, state: 'taken', reason: null, q: '' })}>{t('training.clear')}</button>}
     </div>
   );
 }

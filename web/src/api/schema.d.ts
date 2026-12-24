@@ -12404,6 +12404,11 @@ export interface components {
             reasons: components["schemas"]["TrainingReasonCount"][];
             rule: components["schemas"]["TrainingRule"];
             /**
+             * Sources
+             * @description Of the usable series, those with the most first.
+             */
+            sources: components["schemas"]["TrainingSource"][];
+            /**
              * Split
              * @description The one that is used here.
              */
@@ -12714,6 +12719,17 @@ export interface components {
             series: number;
             /** Step S */
             step_s: number;
+        };
+        /** TrainingSource */
+        TrainingSource: {
+            /** Code */
+            code: string;
+            /** Name En */
+            name_en: string;
+            /** Name Sl */
+            name_sl: string;
+            /** Series */
+            series: number;
         };
         /**
          * TrainingSplit
@@ -22179,6 +22195,7 @@ export interface operations {
                 state?: ("taken" | "whole" | "short" | "train" | "left") | null;
                 reason?: string | null;
                 q?: string | null;
+                source?: string | null;
             };
             header?: never;
             path?: never;
@@ -22243,6 +22260,7 @@ export interface operations {
                 state?: ("taken" | "whole" | "short" | "train" | "left") | null;
                 reason?: string | null;
                 q?: string | null;
+                source?: string | null;
             };
             header?: never;
             path?: never;
@@ -22309,6 +22327,7 @@ export interface operations {
                 state?: ("taken" | "whole" | "short" | "train" | "left") | null;
                 reason?: string | null;
                 q?: string | null;
+                source?: string | null;
             };
             header?: never;
             path?: never;
@@ -22374,6 +22393,7 @@ export interface operations {
                 state?: ("taken" | "whole" | "short" | "train" | "left") | null;
                 reason?: string | null;
                 q?: string | null;
+                source?: string | null;
             };
             header?: never;
             path?: never;

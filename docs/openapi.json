@@ -22547,6 +22547,14 @@
           "rule": {
             "$ref": "#/components/schemas/TrainingRule"
           },
+          "sources": {
+            "description": "Of the usable series, those with the most first.",
+            "items": {
+              "$ref": "#/components/schemas/TrainingSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
           "split": {
             "description": "The one that is used here.",
             "title": "Split",
@@ -22576,6 +22584,7 @@
           "domains",
           "reasons",
           "quantities",
+          "sources",
           "export"
         ],
         "title": "TrainingData",
@@ -23422,6 +23431,35 @@
           "by"
         ],
         "title": "TrainingSoon",
+        "type": "object"
+      },
+      "TrainingSource": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "name_en": {
+            "title": "Name En",
+            "type": "string"
+          },
+          "name_sl": {
+            "title": "Name Sl",
+            "type": "string"
+          },
+          "series": {
+            "title": "Series",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name_en",
+          "name_sl",
+          "series"
+        ],
+        "title": "TrainingSource",
         "type": "object"
       },
       "TrainingSplit": {
@@ -38075,6 +38113,23 @@
               "description": "Measured on the ground, or from space.",
               "title": "Origin"
             }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
           }
         ],
         "responses": {
@@ -38410,6 +38465,23 @@
               ],
               "description": "Measured on the ground, or from space.",
               "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
             }
           }
         ],
@@ -38748,6 +38820,23 @@
               ],
               "description": "Measured on the ground, or from space.",
               "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
             }
           }
         ],
@@ -39100,6 +39189,23 @@
               ],
               "description": "Measured on the ground, or from space.",
               "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
             }
           }
         ],

@@ -1183,6 +1183,7 @@ export function training(table: Record<string, Answer>) {
       totals: { whole: sum('whole'), short: sum('short'), train: sum('train'), left: sum('left'), context: sum('context'), values: sum('values') }, domains,
       reasons: [{ code: 'too_short', series: 70 }, { code: 'stuck', series: 22 }, { code: 'duplicate', series: 8 }],
       quantities: ['discharge', 'air_temperature', 'pm10', 'electricity_load', 'traffic_count'].map((code) => ({ code, series: 100 })),
+      sources: [{ code: 'made_up', name_en: 'Made up', name_sl: 'Izmišljeno', series: 2445 }, { code: 'buoy', name_en: 'A buoy', name_sl: 'Boja', series: 37 }],
       export: { values: sum('values'), bytes: 1_400_000_000, command: 'python -m soca_fm.training_data write --out FOLDER', inside_series: 37, inside_command: 'python -m soca_fm.training_data write --inside --out FOLDER' }, attribution: [CREDIT],
     },
   };

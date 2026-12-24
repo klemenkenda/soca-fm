@@ -24,6 +24,9 @@
     "inside": "Also those only for our own use: {{n}}. Do not pass these files on."
   },
   "search": "Name or place",
+  "source": "Source",
+  "withCount": "{{name}} ({{n}})",
+  "moreInside": "Some series are only for our own use. You see them once you have logged in.",
   "domain": "Field",
   "quantity": "What is measured",
   "stepName": "How often",
