@@ -57,6 +57,7 @@ PRECIOUS = (
     "raw/lightning",
     "raw/port_koper",
     "raw/maribor_air",
+    "raw/sensware",
     "raw/eimv",
     "raw/bike_share",
     "raw/lpt_parking",

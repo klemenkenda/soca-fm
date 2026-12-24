@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Dust, weather and noise at 43 stations of towns, with a login only (code, D-220)
+
+- New source `sensware`: stations that towns run on the platform SensWare, among them Kranj, Škofja Loka, Krško, Portorož and Žalec. Hourly, asked every three hours; noise at Portorož every 15 minutes, elsewhere once a day.
+- Low-cost sensors, not the official network. What did not agree with ARSO's stations in a first look over two days stays in the raw files.
+- To deploy: pull, restart the loader **and** the API, only then start the job `sensware`, then the job `registry`, then build the web.
+
 ## 2026-12-24: Training data: series from satellites, by the week and apart from the measured ones (code, D-219)
 
 - The weekly judgement also takes the series of satellites, by the week. Of 8,251 with values 3,760 are in the set, with 1.85 million values. They have their own mark, `origin` = `satellite`, and are in no sum with the measured ones.
