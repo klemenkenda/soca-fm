@@ -471,7 +471,10 @@ def test_a_pure_weather_station_of_a_source_of_waters_says_so(client, twin):
     from soca_fm.store.queries import registry
 
     def domains(conn, kind, domain):
-        conn.execute("UPDATE entity SET attrs = attrs || jsonb_build_object('kind', %s::text) WHERE entity_id = %s", [kind, entity])
+        conn.execute(
+            "UPDATE entity SET attrs = attrs || jsonb_build_object('kind', %s::text) WHERE entity_id = %s",
+            [kind, entity],
+        )
         conn.execute("UPDATE source SET domain = %s WHERE source_id = %s", [domain, source])
         found = next(s for s in registry.map_sites(conn, Access.system())["sites"] if s["entity_id"] == entity)
         assert found["n_series"] == sum(g["n"] for g in found["groups"])
