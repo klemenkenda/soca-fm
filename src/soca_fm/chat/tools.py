@@ -57,6 +57,11 @@ _HEADS = {
 }  # fmt: skip
 
 
+# kinds of water, beside a name in a table; a river needs no word
+_WATERS = {
+    "lakes": ("lake", "jezero"), "springs": ("spring", "izvir"), "groundwater": ("groundwater", "podzemna voda"),
+    "sea": ("sea", "morje"),
+}  # fmt: skip
 _BARS = {
     "mean_hour": ("mean by hour of the day, over all days", "povprečje po urah dneva, čez vse dni"),
     "mean_weekday": ("mean by day of the week, over all weeks", "povprečje po dnevih v tednu, čez vse tedne"),
@@ -144,10 +149,12 @@ class Pair(Args):
 
 class Ranking(Args):
     """Where something is highest (or lowest) now: the newest values of one quantity at all places that measure it, compared in
-    one call. quantity in any words. near and km: only around a place. For water it also names the river."""
+    one call. quantity in any words. near and km: only around a place. water: which waters are compared (wells are warmer than
+    rivers in winter); without it the rivers, and the answer says what else there is."""
 
     quantity: Word
     lowest: bool = False
+    water: Literal["rivers", "lakes", "springs", "groundwater", "sea", "all"] | None = None
     source: Code | None = None
     near: Number | None = None
     km: Km = 25
@@ -596,8 +603,13 @@ class Desk:
             (self._live(r["last_ts"]), r, False) for r in closed
         ]
         listed.sort(key=lambda x: (not x[0], far.get(x[1]["entity_id"]) or 0.0))
+        waters = self._waters([r["entity_id"] for r in rows if r["entity_id"] is not None])
         shown_ = [
-            {**(self._series(r) if is_open else self._closed(r)), **self._far(far.get(r["entity_id"]))}
+            {
+                **(self._series(r) if is_open else self._closed(r)),
+                **(self._in_water(waters, r["entity_id"]) if is_open else {}),
+                **self._far(far.get(r["entity_id"])),
+            }
             for _, r, is_open in listed[:SERIES_SHOWN]
         ]
         if live_ones := [s["series_id"] for (live, *_), s in zip(listed, shown_, strict=False) if live]:
@@ -762,6 +774,14 @@ class Desk:
         ]  # fmt: skip
         if not rows:
             return {"nothing": "no public newest values of it there"}
+        waters = self._waters([r["entity_id"] for r in rows])
+        kinds = {r["entity_id"]: waters[r["entity_id"]][0] if r["entity_id"] in waters else "other" for r in rows}
+        there = {k: self._count(sum(x == k for x in kinds.values())) for k in dict.fromkeys(kinds.values())}
+        only = a.water or ("rivers" if "rivers" in there else "all")
+        if waters and only != "all":
+            rows = [r for r in rows if kinds[r["entity_id"]] == only]
+            if not rows:
+                return {"nothing": f"not measured in {only}", "measured_in_places": there}
         fresh: list[Row] = []
         for hours in (3, 36):
             since = self.now - dt.timedelta(hours=hours)
@@ -778,24 +798,17 @@ class Desk:
                 "newest_value": self._day(max(r["latest_ts"] for r in rows)),
             }
         fresh.sort(key=lambda r: float(r["latest_value"]), reverse=not a.lowest)
-        rivers = {
-            int(i): str(name)
-            for i, name in self.conn.execute(
-                f"SELECT e.entity_id, e.attrs->>'water_body' FROM entity e WHERE e.entity_id = ANY(%s) AND {existing('e')} "
-                f"AND {self.nobody.clause('e.access_class')} AND e.attrs->>'water_body' IS NOT NULL",
-                [[r["entity_id"] for r in fresh]],
-            ).fetchall()
-        }
         out, table = [], []
         for i, r in enumerate(fresh[:20]):
             title, x = self._title(r), float(r["latest_value"])
-            river = rivers.get(r["entity_id"])
-            table.append([f"{title} ({river})" if river else title, x, unit(r["unit"]), self._when(r["latest_ts"])])
+            kind, name = waters.get(r["entity_id"], ("other", None))
+            beside = ", ".join(x for x in (_WATERS[kind][self.lang == "sl"] if kind in _WATERS else None, name) if x)
+            table.append([f"{title} ({beside})" if beside else title, x, unit(r["unit"]), self._when(r["latest_ts"])])
             if i < 5:
                 values = {"last": Value(x, unit(r["unit"])), "last_at": Value(r["latest_ts"], form="time")}
                 told_ = self._told(self._add(Result(title, title, values)))
                 out.append({**told_, "path": self._link(f"/series/{r['series_id']}", title),
-                            **({"river": self._tell(river)} if river else {}), **self._far(near and near[r["entity_id"]])})  # fmt: skip
+                            **self._in_water(waters, r["entity_id"]), **self._far(near and near[r["entity_id"]])})  # fmt: skip
         columns = self._heads("what", "value", "unit", "time")
         self.blocks.append({"type": "table", "columns": columns, "rows": table, "more": max(0, len(fresh) - 20)})
         items = []
@@ -807,9 +820,35 @@ class Desk:
         older = len({r["entity_id"] for r in rows} - {r["entity_id"] for r in fresh})
         return {
             "order": "lowest first" if a.lowest else "highest first", "results": out,
+            **({"compared_are_only": only, "measured_in_places": there} if waters else {}),
             "places_compared": self._count(len(fresh)), "places_left_out_as_older_or_measured_otherwise": self._count(older),
             "shown_on_the_page": ["table"],
         }  # fmt: skip
+
+    def _waters(self, places: Sequence[int]) -> dict[int, tuple[str, str | None]]:
+        """What water these places measure: (its kind, its name). What is no place of water is left out."""
+        found = self.conn.execute(
+            "SELECT e.entity_id, e.attrs->>'kind', e.attrs->>'water_body', e.name FROM entity e WHERE e.entity_id = ANY(%s) "
+            f"AND {existing('e')} AND {self.nobody.clause('e.access_class')} "
+            "AND e.attrs->>'kind' IN ('hydro', 'water_quality', 'groundwater', 'sea')",
+            [list(places)],
+        ).fetchall()
+        out: dict[int, tuple[str, str | None]] = {}
+        for i, kind, water, name in found:
+            called = f"{water or ''} {name or ''}".casefold()
+            if kind in ("groundwater", "sea"):
+                out[int(i)] = kind, water
+            elif re.search(r"\b(jezero|lake|see)\b", str(water or "").casefold()):
+                out[int(i)] = "lakes", water
+            else:
+                out[int(i)] = "springs" if re.search(r"\bizvir", called) else "rivers", water
+        return out
+
+    def _in_water(self, waters: dict[int, tuple[str, str | None]], place: int | None) -> Row:
+        if place not in waters:
+            return {}
+        kind, name = waters[place]
+        return {"measured_in": kind, **({"water": self._tell(name)} if name else {})}
 
     def _told(self, key: str) -> Row:
         result = self.results[key]

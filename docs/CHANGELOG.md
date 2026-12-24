@@ -8,7 +8,7 @@ Times are local (CET) unless marked UTC.
 
 - The second trial (26 questions, 0.03 USD) had no wrong answer; the helper is switched on since 02:36. High effort took twice the time and was no better, so it stays low.
 - "Than usual" is now the same days of all other years, with their number, the highest and the lowest of them. Before, a November was compared with the means of other months.
-- One tool compares the newest values of a quantity at all public places, for "which river is the warmest now". It took eight rounds before.
+- One tool compares the newest values of a quantity at all public places, for "which river is the warmest now". It took eight rounds before. Rivers, lakes, springs, groundwater and the sea are kept apart, as in winter the wells are warmer than every river.
 - Days such as 2026-12-23 for yesterday and times such as "ob 01.00" may stand in the words; two honest answers were lost over them. A fault in the last round can be put right once.
 - When there is no value to give, our own words say so in place of "This is what I found". What was tried beside the answer is no longer shown below it.
 - When nothing of a quantity is open to the person, that is said at once, in the same words whether there is none or only closed data.

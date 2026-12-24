@@ -322,13 +322,13 @@ def test_a_closed_series_has_a_made_up_number_for_the_model(twin):
 
 def test_a_ranking_compares_what_is_alike_and_new(twin):
     d = desk(twin)
-    twin.execute("""UPDATE entity SET attrs = '{"water_body": "Dolga"}' WHERE entity_id = 6""")
+    twin.execute("""UPDATE entity SET attrs = '{"kind": "hydro", "water_body": "Dolga"}' WHERE entity_id < 7""")
     got = d.run("ranking", {"quantity": "temperatura"})  # 1..6 every hour; the daily ones are not mixed in
     assert [r["about"] for r in got["results"]][:2] == [
         "Air temperature at 2 m, Station 6",
         "Air temperature at 2 m, Station 5",
     ]
-    assert got["results"][0]["river"] == "Dolga" and "(Dolga)" in d.blocks[0]["rows"][0][0]
+    assert got["results"][0]["water"] == "Dolga" and "(Dolga)" in d.blocks[0]["rows"][0][0]
     assert got["places_compared"] == 5 and [b["type"] for b in d.blocks] == [
         "table",
         "method",
@@ -342,6 +342,32 @@ def test_a_ranking_compares_what_is_alike_and_new(twin):
     )
     # nothing of a closed source, also for who may see it
     assert "nothing" in desk(twin, GRANTED).run("ranking", {"quantity": "active_power"})
+
+
+def test_a_warm_well_is_no_river(twin):
+    """In winter groundwater, springs and the sea are warmer than every river."""
+    for place, kind, water in ((6, "groundwater", "Polje"), (5, "sea", "Jadransko morje"), (4, "hydro", "Izvir Dolge"),
+                               (2, "hydro", "Dolga"), (1, "hydro", "Gorsko jezero")):  # fmt: skip
+        attrs = json.dumps({"kind": kind, "water_body": water})
+        twin.execute("UPDATE entity SET attrs = %s::jsonb WHERE entity_id = %s", [attrs, place])
+    ask = {"quantity": "temperatura"}
+    got = desk(twin).run("ranking", ask)
+    assert [(r["measured_in"], r["water"]) for r in got["results"]] == [("rivers", "Dolga")]
+    assert got["compared_are_only"] == "rivers"
+    assert {
+        k: got["measured_in_places"][k] for k in ("rivers", "lakes", "springs", "groundwater", "sea")
+    } == dict.fromkeys(("rivers", "lakes", "springs", "groundwater", "sea"), 1)
+    for water, name in (("groundwater", "Polje"), ("sea", "Jadransko morje"), ("lakes", "Gorsko jezero")):
+        (one,) = desk(twin).run("ranking", {**ask, "water": water})["results"]
+        assert (one["measured_in"], one["water"]) == (water, name)
+    d = desk(twin, lang="sl")
+    every = d.run("ranking", {**ask, "water": "all"})
+    assert every["results"][0]["measured_in"] == "groundwater"
+    assert "(podzemna voda, Polje)" in d.blocks[0]["rows"][0][0]
+    (well, *_) = desk(twin).run("series_of", {"place": 6, "quantity": "temperatura"})["series"]
+    assert well["measured_in"] == "groundwater"
+    twin.execute("UPDATE entity SET attrs = attrs - 'kind'")  # what is no water is compared as before
+    assert desk(twin).run("ranking", ask)["places_compared"] == 5
 
 
 def test_usual_is_told_with_the_years_and_drawn(twin):
