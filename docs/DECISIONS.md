@@ -3480,7 +3480,7 @@ A process that still runs older code is not held back by this: after a deploy th
 - **The consent of D-205 stays as it is: no value that is not public leaves.** The model gets the name of the source, what is measured and which results there are. It now writes the whole answer with place holders, also for the names of places (`{r1.place}`), and our server puts them in. Before, our server threw its words away.
 - **What it cannot know it may not say.** "Rose" or "above" beside a closed result is refused. A number of its own is never compared with a closed value, so that no reply of ours tells whether a guess was right.
 - **One closed value closes the result.** In a ranking or distribution with one closed place the model learns neither the values, the names, the order nor how many there are; the numbers of series in it are new ones. The person sees all of it.
-- **A closed place has a made-up number.** If the words of a search fit its name, the model learns that there is such a place and what is measured there, not its name. What lies around it is closed too, and no distance is told, as both would tell where it is.
+- **A closed place has a made-up number.** If the words of a search fit its name, the model learns that there is such a place and what is measured there, not its name. What lies around it is closed too, and no distance is told, as both would tell where it is. Where such a place is within 25 km of a public one, a search in a smaller circle is made for 25 km, and the answer says so.
 - **A distribution** of the newest values of all places, or of those at a chosen time: range, quarters, number, histogram, in one call.
 - **The model is named** in the panel and in the answer to who answers, from the setting and never typed in.
 
