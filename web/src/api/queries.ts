@@ -124,7 +124,7 @@ export function useForecastSeries(group: string) {
 export function useSources(lang: string) {
   return useQuery({
     queryKey: ['sources', lang],
-    queryFn: () => unwrap(api.GET('/api/v1/sources')),
+    queryFn: () => unwrap(api.GET('/api/v1/sources', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
     staleTime: 300_000,
   });
 }
@@ -153,10 +153,11 @@ export function useQuantities(lang: string) {
   });
 }
 
-export function useSource(name: string) {
+export function useSource(name: string, lang: string) {
   return useQuery({
-    queryKey: ['source', name],
-    queryFn: () => unwrap(api.GET('/api/v1/sources/{name}', { params: { path: { name } } })),
+    queryKey: ['source', name, lang],
+    queryFn: () =>
+      unwrap(api.GET('/api/v1/sources/{name}', { params: { path: { name }, query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
     staleTime: 300_000,
   });
 }

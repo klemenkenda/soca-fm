@@ -7,38 +7,29 @@ needs a line in ``_ASKS`` (a test says so); a widget about the system itself, or
 
 from __future__ import annotations
 
-import csv
 import datetime as dt
 import functools
 import logging
 from collections.abc import Callable, Iterator
-from pathlib import Path
 from typing import Any
 
 import psycopg
 
 from soca_fm import basin, battery, burja, network_charge, power_grid, radiation, sun_price
 from soca_fm.infra import cerknica
+from soca_fm.registry.plain import words
 from soca_fm.store.queries import arrivals as queries
 from soca_fm.store.queries import exposure, registry
 from soca_fm.store.queries.access import Access
 
 log = logging.getLogger(__name__)
 Conn = psycopg.Connection[Any]
-WORDS = Path(__file__).parents[1] / "registry" / "plain.csv"
 SNOW = [f"arso:meteo:daily:1890:{v}" for v in ("sneg_skupni", "sneg_novi", "t2m_klima")]
 KRKA = [f"arso:hydro:surface:7160:water_level_cm:{k}" for k in ("daily", "hourly", "live")]
 MURA = [f"arso:hydro:surface:{g}:{v}:daily" for g in (1070, 1060) for v in ("water_level_cm", "discharge_m3s")]
 BUOY = "arso:hydro:surface:9400:water_temp_c:live"
 # an indicator -> the quantities it is worked out from; those that count alerts or watch the system have none
 INDICATORS = {"river_state": ("discharge", "water_level"), "aq_exceedance_days": ("pm10",)}
-
-
-@functools.cache
-def words() -> dict[str, dict[str, str]]:
-    """{source: its name and what it brings, in both languages}."""
-    with WORDS.open(encoding="utf-8", newline="") as f:
-        return {r["source"]: r for r in csv.DictReader(f)}
 
 
 class _Reader:

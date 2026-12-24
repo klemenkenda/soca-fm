@@ -4,6 +4,20 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Training data: names one can tell apart, and gas storage stays here, D-207 (code)
+
+- After the first look at the live page. Each series now stands with its place first, then what is measured, in Slovenian also where the source gives an English name (`registry/series_names.py`; where there is no translation, the name of the quantity, with the English one only if it alone tells two series of a place apart). Sources have their short names from `registry/plain.csv`. The alerts use the same table and gain by it.
+- The longest first meant old rivers that ended long ago; now those with all three parts come first. A series that ended before the axis begins says until when it had values. "Usable years" is now "longest piece", as it stood beside larger sums of all pieces.
+- `gie` and `sensor_community` are `inside` in `configs/corpus/v1.yaml`: the site keeps them behind the grant, so they are no part of the export that may be passed on. Expected on the page: 30 series fewer that may be passed on (gas storage), the total stays.
+- To deploy: pull, `jobs restart api`, web build. No migration; no new judgement is needed, as licences are read at each request.
+
+## 2026-12-24: Sources and quantities have Slovenian names on the Slovenian pages (code)
+
+- The API gives the title of a source in the language asked for (`lang` or `Accept-Language`, as for quantities): in Slovenian the name from `registry/plain.csv`, in English the title of the registry as before.
+- Catalogue and page of a source, in Slovenian: a series is listed under the Slovenian name of its quantity, and the registry's own name stands below it in English, since it tells apart two series of one quantity.
+- The strips of a source's variables carry the name of the quantity instead of the provider's code, in both languages; the code is in the tooltip. Where a source has several variables of one quantity the code stays.
+- To deploy: pull; `jobs restart api`; web build. No migration.
+
 ## 2026-12-24: The helper's histogram reads better, and closed answers of a trial can be checked, D-209 (code)
 
 - Few values far from all others share one bar at the end ("below -10") in place of a row of empty bars. Below the bars stands only where each begins, and the labels no longer run into each other.

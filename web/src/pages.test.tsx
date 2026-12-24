@@ -186,6 +186,28 @@ test('a source links to the files we got from the publisher, and to nothing befo
   expect(screen.queryByText('Original files')).not.toBeInTheDocument();
 });
 
+test('on the Slovenian page of a source quantities have Slovenian names, with the name of the registry below', async () => {
+  const variable = { quantity: 'discharge', first_ts: '1940-01-01T00:00:00Z', last_ts: '2024-12-31T00:00:00Z', n_series: 1, n_obs: 9 };
+  const calls = stubApi({
+    ...READER,
+    'GET /api/v1/sources/arso_hydro': { body: SOURCE },
+    'GET /api/v1/quantities': { body: { items: [{ code: 'discharge', name: 'Pretok', unit: 'm3/s' }] } },
+    'GET /api/v1/catalogue': { body: { groups: [], n_variables: 1, variables: [{ ...variable, variable: 'discharge_m3s' }] } },
+    'GET /api/v1/series': { body: { items: [{ ...SERIES, name: 'Mean daily discharge' }], next: null, attribution: [CREDIT] } },
+  });
+  await renderApp('/catalogue/sources/arso_hydro');
+  // in English the name of the registry leads, and nothing is said twice
+  expect(await screen.findByRole('link', { name: 'Mean daily discharge' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /^Menu of/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Slovensko' }));
+  expect(await screen.findByRole('link', { name: 'Pretok' })).toBeInTheDocument();
+  expect(screen.getByText('Mean daily discharge')).toHaveAttribute('lang', 'en');
+  const strips = screen.getByRole('img', { name: /1/ });
+  expect(within(strips).getByText('Pretok')).toBeInTheDocument();
+  expect(strips.querySelector('title')).toHaveTextContent('Pretok (discharge_m3s)');
+  expect(calls.some((c) => c.url.includes('/sources/arso_hydro?lang=sl'))).toBe(true);
+});
+
 test('a series page says what the curve says, and offers the same values as a file', async () => {
   const calls = stubApi({
     ...BASE,

@@ -880,8 +880,10 @@ test('the data for training: groups, the parts in time, and a series less gives 
 
   const single = parts.nth(1);
   await single.scrollIntoViewIfNeeded();
-  await expect(single.getByRole('listitem').filter({ hasText: 'Level at Stari Mlin' })).toContainText('0.1 of 0.25 years');
-  const strip = single.getByRole('slider', { name: 'Years of Flow at Lepi Kraj' });
+  await expect(single.getByRole('listitem').filter({ hasText: 'Stari Mlin' })).toContainText('0.1 of 0.25 years');
+  // one that ended before the axis begins says so in place of an empty strip
+  await expect(single.getByRole('listitem').filter({ hasText: 'Stara Vas' })).toContainText('Values only until 1994');
+  const strip = single.getByRole('slider', { name: 'Years of Lepi Kraj, Flow' });
   await strip.focus();
   await strip.press('Home');
   await expect(strip).toHaveAttribute('aria-valuetext', '2000: 99 % filled');
@@ -889,7 +891,7 @@ test('the data for training: groups, the parts in time, and a series less gives 
   await strip.press('Home');
   await expect(strip).toHaveAttribute('aria-valuetext', '1961: 99 % filled');
 
-  const group = parts.nth(2).getByRole('region', { name: 'Flow at Lepi Kraj' });
+  const group = parts.nth(2).getByRole('region', { name: 'Lepi Kraj, Flow' });
   await parts.nth(2).scrollIntoViewIfNeeded();
   await expect(group.getByRole('status')).toContainText('The last to begin is Forecast of rain.');
   await expect(group.getByRole('status')).toContainText('Without the weather forecast from');
