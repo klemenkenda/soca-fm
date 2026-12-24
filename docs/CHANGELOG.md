@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Late series of the Soča valley and of the towns have their place at once (code)
+
+- The loader stores values every minute, `registry` reads the descriptions every 30 minutes. A series whose first value came between two runs of `registry` stood until the next one as a series of Slovenia, without a period. So did the rain of seven stations of `posocje` and two wind directions.
+- `posocje` now describes all series its stations can have from the first round on. `sensware` describes a new series first and stores its values in the next round, which has them again. Other sources are not changed.
+- In Slovenian the pressure reduced to sea level now says so, also in ARSO's live data.
+- Licence of `posocje`: "not stated" under the charts, as only Tolmin and Veternik state terms. The note says so in both languages.
+- To deploy: pull, restart the API and the jobs `posocje` and `sensware`; then the job `registry` and the web build.
+
 ## 2026-12-24: Tolmin by day since 2015, and rain of the Soča valley that is not counted twice (code, D-221)
 
 - `posocje days`: daily mean, highest and lowest temperature and rain of Tolmin since February 2015, from the monthly reports of the station. About 140 small files, once, at least 20 seconds apart; then one a month. With a login only, as the whole source.

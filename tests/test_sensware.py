@@ -118,6 +118,8 @@ def site(monkeypatch, tmp_path):
 
     s = Site()
     s.status, s.asked, s.slept = {}, [], []
+    q = sw.QUANTITIES["P", sw.HOUR]
+    common.write_series_meta(sw.NAME, [sw.meta(k, q, sw.HOUR) for k in sw.STATIONS])  # described in an earlier round
     names = {x.location: k for k, x in sw.STATIONS.items()}
 
     def fetch(session, url, params, **kw):
@@ -144,6 +146,17 @@ def site(monkeypatch, tmp_path):
 def test_one_request_for_each_station(site):
     assert sw.Towns(session=object()).run(once=True) == {"stations": 43}
     assert site.asked == list(sw.STATIONS) and site.slept == [0] + [sw.PAUSE_S] * 42
+
+
+def test_a_new_series_is_described_first_and_has_its_values_in_the_next_round(site):
+    path = common.source_dir(sw.NAME) / "series.jsonl"
+    path.write_text("".join(x + "\n" for x in path.read_text("utf-8").splitlines() if ":senovo:" not in x), "utf-8")
+    assert sw.Towns(session=object()).run(once=True) == {"stations": 42}
+    assert "sensware:senovo:pressure_hpa" in sw.described()
+    assert sw.Towns(session=object()).run(once=True) == {"stations": 43}
+    path.unlink()  # a first round of all
+    assert sw.Towns(session=object()).run(once=True) == {"stations": 0} and len(sw.described()) == 43
+    assert sw.Towns(session=object()).run(once=True) == {"stations": 43}
 
 
 @pytest.mark.parametrize("status", [302, 401, 403, 429])

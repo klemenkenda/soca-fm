@@ -243,7 +243,26 @@ def test_rain_goes_on_over_a_restart(site):
     df, metas = v.parse("overview", v.fetch("overview"), site.now)
     got = df[df["series_id"] == "posocje:kobarid:rain_mm"]
     assert got["value"].tolist() == [0.4] and got["timestamp"].tolist() == [ASKED]
-    assert len(metas) == len(df) == 7
+    assert len(df) == 7
+
+
+def test_every_series_is_described_from_the_first_round_on(site):
+    def keys(feed):
+        return {m.series_id for m in po.described(feed)}
+
+    v = po.Valley(session=object())
+    df, metas = v.parse("overview", v.fetch("overview"), site.now)  # one station, no rain yet
+    assert "posocje:kobarid:rain_mm" not in set(df["series_id"])
+    assert {m.series_id for m in metas} == keys("overview") >= {f"posocje:{s}:rain_mm" for s in po.STATIONS if s != "tolmin"}
+    assert "posocje:sentviska_gora:wind_dir_deg" in keys("overview")
+    assert not [k for k in keys("overview") if k.startswith("posocje:dolenja_trebusa:pressure")]
+    # nothing can come that is not described
+    names = [s.page for s in po.STATIONS.values() if s.page]
+    before = {s: ["2026-12-24T18:00:00+00:00", 0.0] for s in po.STATIONS}
+    for p in ("900", "1000"):
+        assert {f"posocje:{s}:{v}" for s, v in read([row(n, p=p) for n in names], before)} <= keys("overview")
+    got = v.parse("tolmin", v.fetch("tolmin"), site.now)[0]
+    assert set(got["series_id"]) == keys("tolmin")
 
 
 @pytest.mark.parametrize("status", [302, 401, 403, 404, 429])
