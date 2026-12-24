@@ -9,7 +9,7 @@ import type { Schemas } from '../api/client';
 import { useEntity, useMe, useQuantities } from '../api/queries';
 import { hasRole } from '../auth';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
-import { Attribution } from '../components/Attribution';
+import { Attribution, SourceNote } from '../components/Attribution';
 import { EventPhases } from '../components/events/EventPhases';
 import { PlantProduction } from '../components/map/PlantProduction';
 import { TypeWord } from '../components/map/PlantSign';
@@ -207,6 +207,7 @@ export function EntityPage() {
 
               <section className={css.section}>
                 <h2>{t('entity.series')}</h2>
+                {data.xrefs.some((x) => x.scheme === 'telraam') && <SourceNote source="telraam" />}
                 <PlantProduction data={data} />
                 {ordered.length === 0 && !data.plant_kind && <p className={css.hint}>{t('entity.noSeries')}</p>}
                 {ordered.map(([code, list], i) => (

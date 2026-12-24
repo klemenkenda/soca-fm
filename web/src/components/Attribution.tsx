@@ -29,12 +29,19 @@ const UNVALIDATED = new Set(['pc_fvg', 'ehyd']);
 /** Notes that are only about values before a day: a series that began later does not carry them. */
 const NOTE_BEFORE: Record<string, string> = { radioaktivnost: '2018-09-03T00:00:00Z' };
 
-/** What a reader has to know before comparing the values of a source; nothing for most sources. ``first``: the first value of the one series shown. */
-export function SourceNote({ source, first }: { source: string; first?: string | null }) {
+/** Sets inside a source that need a note of their own, by the beginning of the keys of their series. */
+const NOTE_OF_SET: [string, string][] = [['published:telraam_', 'telraam']];
+
+/**
+ * What a reader has to know before comparing the values of a source; nothing for most sources. ``first``: the first value of the one
+ * series shown. ``seriesKey``: its key, for a set that differs from the rest of its source.
+ */
+export function SourceNote({ source, first, seriesKey }: { source: string; first?: string | null; seriesKey?: string }) {
   const { t } = useTranslation();
   const before = NOTE_BEFORE[source];
   if (before && first && Date.parse(first) >= Date.parse(before)) return null;
-  const note = t(`sourceNote.${source}`, { defaultValue: '' });
+  const code = NOTE_OF_SET.find(([start]) => seriesKey?.startsWith(start))?.[1] ?? source;
+  const note = t(`sourceNote.${code}`, { defaultValue: '' });
   return note ? (
     <p className={css.note} role="note">
       {note}
