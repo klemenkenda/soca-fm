@@ -18,7 +18,7 @@ from typing import Any
 
 import psycopg
 
-from soca_fm.auth.access import CLASSES, Access
+from soca_fm.auth.access import CLASSES, SCOPES, Access
 from soca_fm.config import get_settings, value
 from soca_fm.jobs import common as C
 
@@ -73,7 +73,9 @@ def _trial(send: bool, most_usd: float, file: Path | None = None, only: frozense
 
 
 def _tool(name: str, args: str, admin: bool = False) -> int:
-    everything = Access(role="admin", via="session", classes=frozenset(CLASSES), everything=True)
+    everything = Access(
+        role="admin", via="session", scopes=frozenset(SCOPES), classes=frozenset(CLASSES), everything=True
+    )
     with psycopg.connect(get_settings().database_url, autocommit=True, application_name="soca_fm.chat tool") as conn:
         conn.execute("SET statement_timeout = '20s'")
         began = time.monotonic()

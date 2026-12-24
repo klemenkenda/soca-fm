@@ -49,6 +49,8 @@ STEP = {
     "ranking": "read",
     "distribution": "compute",
     "events": "compute",
+    "alerts": "read",
+    "missing": "read",
 }
 log = logging.getLogger("soca_fm.chat")
 
