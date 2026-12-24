@@ -97,7 +97,7 @@ export function Proposal({ plan }: { plan: Plan }) {
               <b>{domain(d.domain)}</b>
               <span>{t('training.nFound', { count: taken(d), n: num(taken(d)) })}</span>
               <small>{d.steps.filter((s) => s.series).map((s) => t('training.perStep', { step: step(s.step_s), n: num(s.series) })).join(' · ')}</small>
-              {d.soon && <small className={css.soon}>{t('training.soon', { count: d.soon.series, n: num(d.soon.series), day: day(d.soon.by) })}</small>}
+              {d.soon.map((s) => <small key={s.step_s}>{t('training.soon', { step: step(s.step_s), n: num(s.series), day: day(s.by) })}</small>)}
             </span>
             <Heights plan={plan} years={d.years} label={t('training.heights', { name: domain(d.domain), n: num(Math.max(0, ...d.years)) })} />
             <span className={css.facts}>

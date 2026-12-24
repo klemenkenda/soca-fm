@@ -12307,7 +12307,8 @@ export interface components {
              * @description Usable, but not enough for all three parts.
              */
             short: number;
-            soon: components["schemas"]["TrainingSoon"] | null;
+            /** Soon */
+            soon: components["schemas"]["TrainingSoon"][];
             /** Steps */
             steps: components["schemas"]["TrainingStep"][];
             /**
@@ -12529,17 +12530,19 @@ export interface components {
         };
         /**
          * TrainingSoon
-         * @description Series that are still too young.
+         * @description Series of one step that are still too young.
          */
         TrainingSoon: {
             /**
              * By
              * Format: date
-             * @description The day by which so many more are long enough, if they go on.
+             * @description The day by which nine of ten of them are long enough, if they go on.
              */
             by: string;
             /** Series */
             series: number;
+            /** Step S */
+            step_s: number;
         };
         /**
          * TrainingSplit

@@ -62,10 +62,11 @@ class TrainingLicence(Model):
 
 
 class TrainingSoon(Model):
-    """Series that are still too young."""
+    """Series of one step that are still too young."""
 
+    step_s: int
     series: int
-    by: dt.date = Field(description="The day by which so many more are long enough, if they go on.")
+    by: dt.date = Field(description="The day by which nine of ten of them are long enough, if they go on.")
 
 
 class TrainingDomain(TrainingCounts):
@@ -75,7 +76,7 @@ class TrainingDomain(TrainingCounts):
     steps: list[TrainingStep]
     licences: list[TrainingLicence]
     years: list[int] = Field(description="Usable series with values in each year, from `first_year` on.")
-    soon: TrainingSoon | None
+    soon: list[TrainingSoon]
 
 
 class TrainingReasonCount(Model):

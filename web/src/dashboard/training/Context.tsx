@@ -16,6 +16,8 @@ function Group({ of, plan }: { of: Target; plan: Plan }) {
   const [without, setWithout] = useState<readonly string[]>([]);
   const used = of.beside.filter((b) => !without.includes(b.id));
   const both = common([of.target, ...used]);
+  // the forecasts of the weather are kept only for some years: what there is without them is said as well
+  const older = used.some((b) => b.why === 'weather_issued') ? common([of.target, ...used.filter((b) => b.why !== 'weather_issued')]) : null;
   const last = both && both.late !== of.target ? both.late : both && both.early !== of.target ? both.early : null;
   const line = (b: Beside) => {
     const off = without.includes(b.id);
@@ -54,6 +56,7 @@ function Group({ of, plan }: { of: Target; plan: Plan }) {
       <p className={css.together} role="status">
         {both ? t('training.together', { from: day(both.pieces[0]![0]), to: day(both.pieces.at(-1)![1]), years: num(both.years, 1) }) : t('training.never')}{' '}
         {last && t(last === both?.late ? 'training.lateOne' : 'training.earlyOne', { name: last.name })}
+        {older && <span>{t('training.withoutWeather', { from: day(older.pieces[0]![0]), to: day(older.pieces.at(-1)![1]), years: num(older.years, 1) })}</span>}
       </p>
     </section>
   );

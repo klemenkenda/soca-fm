@@ -133,10 +133,6 @@
     "validation": "po {{from}}, do {{day}}: na teh izberemo najboljše nastavitve.",
     "test": "po {{from}}, do {{day}}: teh model prej nikoli ne vidi; pokažejo, kako dober je v resnici."
   },
-  "soon_one": "Še {{n}} bo dovolj dolga do {{day}}",
-  "soon_two": "Še {{n}} bosta dovolj dolgi do {{day}}",
-  "soon_few": "Še {{n}} bodo dovolj dolge do {{day}}",
-  "soon_other": "Še {{n}} jih bo dovolj dolgih do {{day}}",
   "usableYears": "Uporabnih let: {{n}}",
   "perStep": "{{step}}: {{n}}",
   "terms": {
@@ -152,5 +148,7 @@
     "calendar": "koledar",
     "weather_issued": "vremenska napoved, kot je bila izdana",
     "day_ahead": "znano dan vnaprej"
-  }
+  },
+  "soon": "Še premlade, {{step}}: {{n}} (večina do {{day}})",
+  "withoutWeather": "Brez vremenske napovedi od {{from}} do {{to}}. Število let: {{years}}."
 }

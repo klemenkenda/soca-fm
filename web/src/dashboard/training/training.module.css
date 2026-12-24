@@ -88,6 +88,8 @@
 .group label { cursor: pointer; }
 .together { margin: 12px 0 0; padding: 9px 12px; font-size: 14.5px; line-height: 1.5; background: var(--accent-wash); border-radius: 7px; }
 
+.together span { display: block; margin-top: 3px; color: var(--muted); }
+
 .files { padding: 14px 16px; background: var(--panel-2); border-radius: var(--radius); font-size: 14px; }
 .files p { max-width: 820px; margin: 0 0 10px; line-height: 1.5; }
 .files p:last-child { margin: 0; }

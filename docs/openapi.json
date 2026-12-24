@@ -22415,14 +22415,11 @@
             "type": "integer"
           },
           "soon": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TrainingSoon"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "items": {
+              "$ref": "#/components/schemas/TrainingSoon"
+            },
+            "title": "Soon",
+            "type": "array"
           },
           "steps": {
             "items": {
@@ -22997,10 +22994,10 @@
       },
       "TrainingSoon": {
         "additionalProperties": false,
-        "description": "Series that are still too young.",
+        "description": "Series of one step that are still too young.",
         "properties": {
           "by": {
-            "description": "The day by which so many more are long enough, if they go on.",
+            "description": "The day by which nine of ten of them are long enough, if they go on.",
             "format": "date",
             "title": "By",
             "type": "string"
@@ -23008,9 +23005,14 @@
           "series": {
             "title": "Series",
             "type": "integer"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "integer"
           }
         },
         "required": [
+          "step_s",
           "series",
           "by"
         ],

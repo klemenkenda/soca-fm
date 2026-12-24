@@ -123,8 +123,6 @@
     "validation": "after {{from}}, to {{day}}: on these we choose the best settings.",
     "test": "after {{from}}, to {{day}}: these the model never sees before; they show how good it really is."
   },
-  "soon_one": "{{n}} more will be long enough by {{day}}",
-  "soon_other": "{{n}} more will be long enough by {{day}}",
   "usableYears": "{{n}} usable years",
   "perStep": "{{step}}: {{n}}",
   "terms": {
@@ -140,5 +138,7 @@
     "calendar": "calendar",
     "weather_issued": "weather forecast as it was issued",
     "day_ahead": "known a day ahead"
-  }
+  },
+  "soon": "Still too young, {{step}}: {{n}} (most ready by {{day}})",
+  "withoutWeather": "Without the weather forecast from {{from}} to {{to}}: {{years}} years."
 }

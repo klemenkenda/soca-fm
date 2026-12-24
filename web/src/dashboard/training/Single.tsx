@@ -37,10 +37,10 @@ function One({ row, plan }: { row: Row; plan: Plan }) {
       </div>
       <Strip plan={plan} years={row.years} name={row.name} />
       <div className={css.facts}>
-        <span><b>{t('training.usableYears', { n: num(row.usable_years, 1) })}</b> <small>{span(row)}</small></span>
-        <Three row={row} />
+        <span>{row.usable_years > 0 && <b>{t('training.usableYears', { n: num(row.usable_years, 1) })} </b>}<small>{span(row)}</small></span>
+        {row.state !== 'left' && <Three row={row} />}
         <span><span className={css.state} data-state={row.state}>{t(`training.state.${row.state}`)}</span> {row.reason && reason(row.reason)}</span>
-        <small>{t('training.nValues', { n: many(row.values) })} · {t('training.filled', { n: num(row.share) })}</small>
+        {row.values > 0 && <small>{t('training.nValues', { n: many(row.values) })} · {t('training.filled', { n: num(row.share) })}</small>}
         {row.context > 0 && (
           <button type="button" className={css.link} onClick={() => { choose({ q: row.name }); [...document.querySelectorAll('[data-type="training_data"]')].at(-1)?.scrollIntoView({ block: 'start' }); }}>
             {t('training.nBeside', { count: row.context, n: num(row.context) })}
