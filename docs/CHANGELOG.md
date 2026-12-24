@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: A closed station no longer closes the public one beside it, D-208 (code)
+
+- EIMV's station in Velenje (with a login only) was taken for the public station of the EEA at the same spot, so visitors lost that place, 2588, and its two series stood without one. Stations whose provider's terms close them are no longer merged with public ones; restricted and internal ones not with each other either.
+- To deploy: pull, `jobs restart registry` once; nothing by hand. The run makes one new place (EIMV's Velenje) and 2588 is public again under its number. No other place changes its class. No migration.
+
 ## 2026-12-24: What the trial of the helper showed is mended, D-209 (code)
 
 - When no object of a type is open to the person asking, the answer says so, in the same words whether there are none or only some that are not open. Before, it said that the register has none. A count or a nearest object is of those open to the person, and says it.

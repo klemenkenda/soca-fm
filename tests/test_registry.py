@@ -463,6 +463,28 @@ def test_approximate_positions_do_not_merge_stations():
     assert len(entities.clusters([at("1", "exact"), at("2", "exact")])) == 1
 
 
+def _at_one_spot(closed_as="restricted", scheme="aaa"):
+    """A public station and a closed one of the same name and kind, some metres apart."""
+    where = dict(kind="air_quality", lat=46.36, lon=15.11, geom_quality="exact")
+    return (
+        Place("monitoring_station", "eea_station", "SI0", "Velenje", source="eea_aq", **where),
+        Place("monitoring_station", scheme, "YE", "Velenje", source="eimv", access_class=closed_as, **where),
+    )
+
+
+def test_places_of_different_classes_are_never_merged():
+    (public, closed), (_, internal) = _at_one_spot(), _at_one_spot("internal", "bbb")
+    for places in ([public, closed, internal], [internal, closed, public]):
+        got = {c.origin: (c.access(), c.merged_from) for c in entities.clusters(places)}
+        assert got == {"eea_station:SI0": ("public", []), "aaa:YE": ("restricted", []), "bbb:YE": ("internal", [])}
+    _, other = _at_one_spot(scheme="ccc")
+    assert len(entities.clusters([closed, other])) == 1  # two of one class are one station, as before
+    # also where the rule is the nearest station
+    ours = Place("monitoring_station", "arso_aq", "E1", "Velenje", "air_quality", 46.36, 15.11, "exact",
+                 access_class="restricted")  # fmt: skip
+    assert len(entities.clusters([public, ours])) == 2
+
+
 def test_overrides_split_and_merge():
     live = Place("monitoring_station", "arso_live_meteo", "LJ", "Ljubljana", "meteo", 46.0655, 14.5124, "exact")
     main = Place("monitoring_station", "arso_meteo", "1895", "Ljubljana Bežigrad", "meteo", 46.0655, 14.5124, "exact")
@@ -761,6 +783,37 @@ def test_a_split_in_overrides_undoes_a_merge_and_the_series_follow(db, synced, m
     assert entity_of(db, "eea_station", "SI0003A") == merged
     assert rows(db, "SELECT (attrs->>'merged_into')::bigint FROM entity WHERE entity_id = %s", [apart]) == [(merged,)]
     assert rows(db, "SELECT count(*) FROM series WHERE entity_id = %s", [apart]) == [(0,)]
+
+
+@pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+def test_a_closed_place_beside_a_public_one_in_both_orders_of_arrival(db, order):
+    entities.sync_types(db)
+    pair = _at_one_spot()
+    for i in order:  # one source at a time, as with the loader; then all, as with a sync
+        entities.apply(db, entities.clusters([pair[i]]))
+    before = [entity_of(db, *p.xref) for p in pair]
+    entities.apply(db, entities.clusters(pair), whole=True)
+    assert [entity_of(db, *p.xref) for p in pair] == before and before[0] != before[1]
+    assert _classes(db, before) == ["public", "restricted"]
+
+
+def test_a_public_place_that_a_merge_had_closed_is_public_again_under_its_number(db):
+    entities.sync_types(db)
+    public, closed = _at_one_spot()
+    by_hand = entities.Override(*closed.xref, "merge", public.xref)
+    entities.apply(db, entities.clusters([public, closed], [by_hand]), whole=True)  # as it was on 24 December 2026
+    was = entity_of(db, *public.xref)
+    assert entity_of(db, *closed.xref) == was and _classes(db, [was]) == ["restricted"]
+    res = entities.apply(db, entities.clusters([public, closed]), whole=True)
+    now = entity_of(db, *closed.xref)
+    assert entity_of(db, *public.xref) == was != now and _classes(db, [was, now]) == ["public", "restricted"]
+    assert res["created"] == 1  # so the sync goes through the series of all sources, and they follow
+    assert rows(db, "SELECT attrs ? 'merged_from' FROM entity WHERE entity_id = %s", [was]) == [(False,)]
+    assert rows(db, "SELECT count(*) FROM entity_xref WHERE entity_id = %s", [was]) == [(1,)]
+
+
+def _classes(db, ids):
+    return [rows(db, "SELECT access_class FROM entity WHERE entity_id = %s", [i])[0][0] for i in ids]
 
 
 def test_a_place_without_a_name_is_called_after_its_settlement_and_its_alerts_follow(db, synced):
