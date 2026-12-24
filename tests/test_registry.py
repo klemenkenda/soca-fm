@@ -876,6 +876,13 @@ def test_a_public_place_of_closed_sources_alone_follows_them_in_a_sync_of_all(db
     assert rows(db, SHOWN, [place])[0][0] == "new"
 
 
+def test_the_town_of_a_counter_is_written_in_one_way():
+    for city in ("Nova", "NOVA GORICA", "Nova Gorica"):
+        meta = {"dataset": "telraam_nova_gorica", "segment": "9", "street": "Cankarjeva Cesta", "city": city}
+        place, _ = normalise.place_of("published", meta)
+        assert place and place.name == "Cankarjeva Cesta, Nova Gorica"
+
+
 def test_a_public_position_goes_before_a_better_one_of_a_closed_source():
     pair = [_counter(OPEN_, "A", 46.0, 14.0), _counter(CLOSED, "B", 46.1, 14.1, 90.0)]
     pair[0] = dataclasses.replace(pair[0], geom_quality="approximate")

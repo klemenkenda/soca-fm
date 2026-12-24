@@ -63,6 +63,7 @@ SLOVENIAN = {
     "Large vehicles counted (Telraam)": "Število velikih vozil (Telraam)",
     "Cyclists counted (Telraam)": "Število kolesarjev (Telraam)",
     "Pedestrians counted (Telraam)": "Število pešcev (Telraam)",
+    "Counted in the dark, kinds not told apart (Telraam)": "Prešteti v temi, brez ločevanja vrst (Telraam)",
     "Cars counted by the hour (Telraam)": "Število osebnih vozil na uro (Telraam)",
     "Large vehicles counted by the hour (Telraam)": "Število velikih vozil na uro (Telraam)",
     "Cyclists counted by the hour (Telraam)": "Število kolesarjev na uro (Telraam)",

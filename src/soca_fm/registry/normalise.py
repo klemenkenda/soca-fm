@@ -659,7 +659,10 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         if dataset == "gw_ljubljana" and m.get("site"):
             return at("monitoring_station", "published_gw", m["site"], kind="groundwater", aquifer=m.get("aquifer"))
         if dataset.startswith("telraam") and m.get("segment"):
-            name_ = ", ".join(str(x) for x in (m.get("street"), m.get("city")) if x) or None
+            city = m.get("city")
+            if str(city).casefold() in ("nova", "nova gorica"):  # the files write it in three ways
+                city = "Nova Gorica"
+            name_ = ", ".join(str(x) for x in (m.get("street"), city) if x) or None
             return at("traffic_counter", "telraam", m["segment"], name_=name_)
         if dataset == "stream_transformers" and m.get("transformer"):
             return at("substation", "stream_transformer", m["transformer"], access="restricted")

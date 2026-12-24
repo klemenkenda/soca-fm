@@ -2,6 +2,7 @@
 
 import csv
 import dataclasses
+import zipfile
 
 import pandas as pd
 import pytest
@@ -96,7 +97,7 @@ def test_every_series_has_its_meaning_and_its_name():
         rows = {r["variable"]: r for r in csv.DictReader(f) if r["source"] == ng.NAME}
     assert set(rows) == set(ng.COLUMNS.values())
     assert float(rows["car"]["valid_max"]) == ng.MOST_CARS
-    assert set(ng.COLUMNS.values()) - {"night"} == set(published._TELRAAM_COLS.values())
+    assert set(ng.COLUMNS.values()) == set(published._TELRAAM_COLS.values())
 
 
 def test_the_backup_takes_single_files_by_a_pattern(tmp_path):
@@ -106,3 +107,20 @@ def test_the_backup_takes_single_files_by_a_pattern(tmp_path):
         (folder / name).write_text("x")
     got = [rel for sub in backup.PRECIOUS for rel, _, _ in backup.walk(tmp_path, sub)]
     assert got == ["raw/pis_permits/files/counts_20260701.csv"]
+
+
+def test_the_published_set_has_what_passed_in_the_dark(tmp_path):
+    csv_ = (
+        "Segment ID,Street,City,Date and Time (Local),Pedestrian Total,Bike Total,Car Total,Large vehicle Total,Night Total,Uptime\n"
+        f"{SEGMENT},Cankarjeva Cesta,Nova Gorica,2025-12-01 23:00,0,0,0,0,7,Good uptime - 0.99\n"
+        f"{SEGMENT},Cankarjeva Cesta,Nova Gorica,2025-12-02 12:00,3,2,40,1,0,Good uptime - 0.99\n"
+    )
+    with zipfile.ZipFile(tmp_path / "set.zip", "w") as z:
+        z.writestr("a.csv", csv_)
+    values, meta = published.conv_telraam_nova_gorica(tmp_path)
+    night = values[values["series_id"] == f"published:telraam_nova_gorica:{SEGMENT}:night"]
+    assert list(night["value"]) == [7, 0]
+    assert str(night["timestamp"].iloc[0]) == "2025-12-01 22:00:00+00:00"
+    (m,) = (m for m in meta if m.variable == "night")
+    said = semantics.lookup("published", dataclasses.asdict(m) | m.extra)
+    assert said["quantity"] == "traffic volume" and "not told apart" in said["long_name"]

@@ -43,5 +43,7 @@ def code_of(source: str, key: str | None = None, first: dt.datetime | None = Non
     before = rules.get("before", {}).get(source)
     if before and first and first >= dt.datetime.fromisoformat(before):
         return None
+    if key and any(key.startswith(start) and key.endswith(end) for start, end in rules.get("without", [])):
+        return None  # not about this one: the count of the dark itself lacks nothing
     code = next((c for start, c in rules.get("sets", []) if key and key.startswith(start)), source)
     return code if text(code, "en") else None

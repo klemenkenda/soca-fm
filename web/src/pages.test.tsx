@@ -288,13 +288,16 @@ test('camera counters say that they see no kinds in the dark, other sets of thei
     [`GET /api/v1/series/${id}`]: { body: { ...SERIES, key, source: 'published', latest: LATEST, attribution: [CREDIT], meta: {} } },
     [`GET /api/v1/series/${id}/data`]: { body: DATA },
   });
-  stubApi({ ...BASE, ...of(2, 'published:telraam_ljubljana:1:car'), ...of(3, 'published:gw_ljubljana:a:b:level') });
+  stubApi({ ...BASE, ...of(2, 'published:telraam_ljubljana:1:car'), ...of(3, 'published:gw_ljubljana:a:b:level'), ...of(4, 'published:telraam_nova_gorica:1:night') });
   const { unmount } = await renderApp('/series/2');
   expect(await screen.findByRole('note')).toHaveTextContent('does not mean an empty road');
   unmount();
-  await renderApp('/series/3');
-  await screen.findByTestId('chart');
-  expect(screen.queryByRole('note')).not.toBeInTheDocument();
+  for (const id of [3, 4]) {
+    const page = await renderApp(`/series/${id}`);
+    await screen.findByTestId('chart');
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    page.unmount();
+  }
 });
 
 test('a source without a note shows none', async () => {

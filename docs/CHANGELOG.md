@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: What passed the counters of Nova Gorica at night, public (code)
+
+- The published set of Nova Gorica has a count for the dark, when the camera does not tell cars, bicycles and people apart. It is taken over as a series of its own for each counter, so that a visitor sees that the road was not empty. The files of Ljubljana get it only if they have the same column.
+- The town of its counters is written "Nova Gorica" everywhere; the files write it in three ways.
+- To deploy: pull; `python -m soca_fm.ingest published --convert --datasets telraam_nova_gorica --force` (from the file on disk, no download); wait for the load; `jobs restart registry`; `jobs restart api`; `jobs restart chat`; web build.
+
 ## 2026-12-24: Public places keep the words of public sources (code, D-214)
 
 - A source that needs a login no longer changes the name, position, height or attributes of a place that everybody sees. Three counters in Nova Gorica had got other names on 24 December 2026; the next run of the registry gives them back.

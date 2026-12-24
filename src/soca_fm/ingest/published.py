@@ -624,6 +624,7 @@ _TELRAAM_COLS = {
     "Bike Total": "bike",
     "Car Total": "car",
     "Large vehicle Total": "large_vehicle",
+    "Night Total": "night",  # in the dark, kinds not told apart: missing from the four above
     "Speed V85 km/h": "speed_v85_kmh",
 }
 
