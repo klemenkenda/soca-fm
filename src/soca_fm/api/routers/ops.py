@@ -97,7 +97,8 @@ def missing_data(
     """How much came against how much was due, per source and feed. Due is what a series usually brings, and only
     once the usual delay of its provider has passed. Counted each hour for today and yesterday, each night for the
     last 62 days, and the history by month some hours a night. Series the caller may not see are not in the sums."""
-    return _private(missing.overview(db.conn, access, span, dt.datetime.now(dt.UTC)))
+    going = _shown(access, downloads.history())["downloads"]
+    return _private(missing.overview(db.conn, access, span, dt.datetime.now(dt.UTC), going))
 
 
 @router.get(

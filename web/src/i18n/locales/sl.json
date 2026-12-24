@@ -801,6 +801,7 @@
   },
   "entity": {
     "gone": "Od {{date}} ni več v registru.",
+    "goneFuel": "Zaprto ali ni več na seznamu. Zadnja cena: {{date}}.",
     "folded_one": "{{count}} časovna vrsta.",
     "folded_two": "{{count}} časovni vrsti.",
     "folded_few": "{{count}} časovne vrste.",

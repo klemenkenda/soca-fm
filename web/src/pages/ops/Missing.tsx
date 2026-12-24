@@ -31,10 +31,10 @@ export function OpsMissingPage() {
       <OpsTabs refresh={{ at: missing.dataUpdatedAt, every: EVERY.missing, fetching: missing.isFetching }} />
       <Answer query={missing}>
         {(data) => {
-          const judged = data.rows.filter((r) => r.due > 0);
-          const fresh = data.rows.filter((r) => r.due === 0 && r.live);
+          const judged = data.rows.filter((r) => r.due > 0 || r.fetching);
+          const fresh = data.rows.filter((r) => r.due === 0 && r.live && !r.fetching);
           const complete = judged.filter((r) => r.complete);
-          const parts = (['live', 'archives'] as const).map((part) => ({ part, rows: judged.filter((r) => !r.complete && r.live === (part === 'live')) }));
+          const parts = (['live', 'coming', 'archives'] as const).map((part) => ({ part, rows: judged.filter((r) => !r.complete && part === (r.fetching ? 'coming' : r.live ? 'live' : 'archives')) }));
           return (
             <div className={css.root}>
               <div>
@@ -90,13 +90,13 @@ export function OpsMissingPage() {
                   {fresh.length > 0 && (
                     <details className={`${css.card} ${css.fold}`}>
                       <summary>{t('opsMissing.tooNew')}</summary>
-                      <p>{fresh.map((r) => `${nameOf(r)} (${t('opsMissing.since', { day: formatLocalDay(r.first, lang) })})`).join(', ')}</p>
+                      <p>{fresh.map((r) => `${nameOf(r)} (${t('opsMissing.since', { day: r.first ? formatLocalDay(r.first, lang) : '' })})`).join(', ')}</p>
                     </details>
                   )}
                   {data.irregular.length > 0 && (
                     <details className={`${css.card} ${css.fold}`}>
                       <summary>{t('opsMissing.irregular')}</summary>
-                      <p>{t('opsMissing.irregularLead')} {data.irregular.map((r) => `${nameOf(r)}: ${formatLocalDay(r.last, lang)}`).join('; ')}</p>
+                      <p>{t('opsMissing.irregularLead')} {data.irregular.map((r) => `${nameOf(r)}: ${r.last ? formatLocalDay(r.last, lang) : ''}`).join('; ')}</p>
                     </details>
                   )}
                 </>

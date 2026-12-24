@@ -32,6 +32,11 @@
   "fewer": "fewer values than the same series once brought",
   "live": "Live sources with something missing",
   "archives": "Archives with something missing",
+  "coming": "Archives not yet downloaded in full",
+  "fetching": "Still being downloaded",
+  "paused": "The download on the server is paused",
+  "parts": "{{n}} of {{all}} parts still to come",
+  "nothingYet": "nothing has come yet",
   "allWell": "Nothing is missing.",
   "complete_one": "{{count}} source complete",
   "complete_other": "{{count}} sources complete",
@@ -75,10 +80,18 @@
       "obs": "ARSO live: weather"
     },
     "arso_hydro": "ARSO, rivers and groundwater",
-    "arso_meteo": "ARSO, weather archive",
+    "arso_meteo": {
+      "daily": "ARSO, weather archive: daily values",
+      "halfhourly": "ARSO, weather archive: half-hourly values",
+      "monthly": "ARSO, weather archive: monthly values"
+    },
     "arso_potresi": "Earthquakes (ARSO)",
     "seismic": "Earthquakes (EMSC)",
-    "atena": "Older collections of IJS",
+    "atena": {
+      "arso_amp": "Older collections of IJS: waters of ARSO",
+      "counter": "Older collections of IJS: traffic counters",
+      "miren_lamp": "Older collections of IJS: street lamps in Miren"
+    },
     "bike_share": "Shared bikes",
     "borzen": "Borzen, imbalance prices",
     "calendar": "Calendar",
@@ -133,8 +146,16 @@
     "radioaktivnost": "Radiation network (URSJV)",
     "sensor_community": "Sensor.Community",
     "sos112": "112 interventions",
-    "sunseed": "Elektro Primorska, meters (SUNSEED)",
-    "traffic": "Traffic counters (DRSI, DARS)"
+    "sunseed": {
+      "meter": "Elektro Primorska, meters (SUNSEED)",
+      "history": "Elektro Primorska, older readings (SUNSEED)",
+      "weather": "Weather at the meters (SUNSEED)"
+    },
+    "traffic": {
+      "counter": "Traffic counters, by 5 minutes (DRSI, DARS)",
+      "bikes": "Bicycle counters, by day",
+      "pldp": "Average daily traffic, by year"
+    }
   },
   "why": {
     "not_loaded": "They are in our files, but not in the database.",

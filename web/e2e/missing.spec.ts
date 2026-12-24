@@ -19,13 +19,18 @@ async function serve(page: Page) {
     due: 1000, missing: 200, complete: false, delay_h: 30, delay_from: 'guess', cells,
   });
   const at = '2026-12-23T10:00:00Z';
+  const fetched = { source: 'arso_meteo', title: 'Archive', live: false, complete: false, missing: 0, fetching: { missing: 112398, total: 113839, paused: false } };
+  const coming = [
+    { ...row(days.map((d) => cell(d, 72, 72))), ...fetched, feed: 'daily' },
+    { ...row([]), ...fetched, feed: 'monthly', due: 0, first: null, last: null },
+  ];
   const place = { place: 7, name: 'Test station', series: 1, missing: 24, cells: [{ start: days[3], due: 24, came: 0, missing: 24, whole: 1 }] };
   // both answers depend on what is asked for
   await page.route('**/api/v1/ops/missing?*', (route) =>
     route.fulfill({
       json: new URL(route.request().url()).searchParams.get('span') === 'all'
         ? { span: 'all', unit: 'year', starts: years, counted_at: at, irregular: [], rows: [row(years.map((y, i) => cell(y, i === 3 ? 200 : 365, 365)))] }
-        : { span: 'month', unit: 'day', starts: days, counted_at: at, irregular: [], rows: [row(days.map((d, i) => cell(d, i === 3 ? 48 : 72, 72)))] },
+        : { span: 'month', unit: 'day', starts: days, counted_at: at, irregular: [], rows: [row(days.map((d, i) => cell(d, i === 3 ? 48 : 72, 72))), ...coming] },
     }));
   await page.route('**/api/v1/ops/missing/nib_buoy?*', (route) => {
     const near = new URL(route.request().url()).searchParams.get('unit') === 'month';
@@ -69,6 +74,7 @@ test('missing data on a phone: nothing is cut off', async ({ page }) => {
   for (const span of ['31 days', 'Everything']) {
     await page.getByRole('button', { name: span }).click();
     await page.getByRole('slider').first().press('End');
+    if (span === '31 days') await expect(page.getByRole('link', { name: 'Still being downloaded' })).toHaveCount(2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
 });

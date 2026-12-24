@@ -61,6 +61,7 @@ MANY = 500  # and series at most
 LIMIT = {"hour": "60s", "night": "10min", "history": "10min"}  # for one query, also when this program is gone
 OTHERS = (*stale.OTHERS, "stale_means")
 AGAIN = dt.timedelta(days=30)  # the months of a source are counted again at most so often
+SOON = dt.timedelta(hours=20)  # and while its history is being downloaded: each night
 TAUGHT = 7  # days seen from their beginning that teach a delay
 SPARE = 3600  # seconds on top of a learned delay
 YEAR = 365
@@ -568,9 +569,11 @@ def _source(conn: Conn, name: str, failed: list[str], limit: str, guard: Guard) 
 
 def run(
     conn: Conn, what: str, now: dt.datetime | None = None, *, source: str | None = None, minutes: float = MINUTES,
-    days: int = DAYS, guard: Guard | None = None,
+    days: int = DAYS, guard: Guard | None = None, again: bool = False,
 ) -> dict[str, Any]:  # fmt: skip
-    """``hour``, ``night`` or ``history``. ``conn`` in autocommit."""
+    """``hour``, ``night`` or ``history``. ``conn`` in autocommit. ``again``: the months of ``source`` from the beginning."""
+    if again and not source:
+        raise ValueError("again is for one source")
     now, guard = now or dt.datetime.now(dt.UTC), guard or Guard()
     failed: list[str] = []
     forget_reclassed(conn)
@@ -605,7 +608,7 @@ def run(
                 source,
             )
     if what != "hour" and not guard.stop():
-        done = _history(conn, of, now, minutes, failed, guard)
+        done = _history(conn, of, now, minutes, failed, guard, again)
     failed = [f for f in failed if f not in guard.given_up]
     return {
         "what": what,
@@ -617,14 +620,36 @@ def run(
     }
 
 
+def being_fetched() -> set[str]:
+    """The sources of which the plan of the downloads still lacks parts; none where it cannot be read."""
+    from soca_fm.jobs import downloads
+
+    try:
+        plan = downloads.history()["downloads"]
+    except Exception as e:
+        log.warning("the plan of the downloads cannot be read: %s", type(e).__name__)
+        return set()
+    return {d["source"] for d in plan if d["parts"] and d["parts"]["missing"]}
+
+
 def _history(
-    conn: Conn, of: dict[str, list[Series]], now: dt.datetime, minutes: float, failed: list[str], guard: Guard
-) -> int:
+    conn: Conn, of: dict[str, list[Series]], now: dt.datetime, minutes: float, failed: list[str], guard: Guard,
+    again: bool = False,
+) -> int:  # fmt: skip
     """The months of the sources whose files changed since they were last counted, the one tried longest ago first.
-    What fails has been tried as well, so it waits behind the others. Returns how many sources were finished."""
+    What fails has been tried as well, so it waits behind the others. Returns how many sources were finished.
+    ``again``: from the beginning, whenever it was counted, as after a change of the rule. The months counted before
+    stay until all parts are done."""
     guard.until = min(guard.until, time.monotonic() + minutes * 60)
     this = month_start(month_number(now.astimezone(ZONE).date()))
     never = dt.datetime.min.replace(tzinfo=dt.UTC)
+    if again:
+        ids = [own[0].source_id for own in of.values()]
+        with conn.transaction():
+            conn.execute("DELETE FROM completeness_part WHERE source_id = ANY(%s)", [ids])
+            conn.execute(
+                "UPDATE completeness_history SET at_entity = NULL, at_series = NULL WHERE source_id = ANY(%s)", [ids]
+            )
     kept = {
         r[0]: r[1:]
         for r in conn.execute(
@@ -633,11 +658,16 @@ def _history(
     }
     files = dict(conn.execute("SELECT source_id, max(loaded_at) FROM ingest_file GROUP BY 1").fetchall())
     turn: list[tuple[dt.datetime, str, Place | None, dt.date]] = []
-    done = 0
+    done, fetched = 0, being_fetched()
     for name, own in of.items():
         sid = own[0].source_id
         tried, entity, series, was, until = kept.get(sid, (never, None, None, None, this))
-        due = was is None or series is not None or (now - was >= AGAIN and files.get(sid, never) > was)
+        due = (
+            again
+            or was is None
+            or series is not None
+            or (now - was >= (SOON if name in fetched else AGAIN) and files.get(sid, never) > was)
+        )
         if due and part_of(own, None, this):
             # a count that goes on over a new month keeps to the months it began with
             on = series is not None
@@ -674,7 +704,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--source", help="only this one")
     ap.add_argument("--days", type=int, default=DAYS, help="of the night's run; 400 for the first one")
     ap.add_argument("--minutes", type=float, default=MINUTES, help="for the months of history")
+    ap.add_argument(
+        "--again", action="store_true", help="with --source: its months from the beginning, after a new rule"
+    )
     a = ap.parse_args(argv)
+    if a.again and (not a.source or a.what == "hour"):
+        ap.error("--again needs --source, and night or history")
     low_priority()
     t0 = time.monotonic()
     # the night counts the same days, and would wait for the same rows
@@ -690,7 +725,9 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 with stale.brake(conn) as pulled:
                     guard = Guard(busy=others_running, pulled=pulled)
-                    result = run(conn, a.what, source=a.source, minutes=a.minutes, days=min(a.days, KEEP), guard=guard)
+                    result = run(
+                        conn, a.what, source=a.source, minutes=a.minutes, days=min(a.days, KEEP), guard=guard, again=a.again
+                    )  # fmt: skip
         finally:
             if not conn.closed:
                 conn.execute("SELECT set_config('application_name', 'soca_fm', false)")

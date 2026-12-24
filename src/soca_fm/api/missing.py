@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 from collections import defaultdict
+from collections.abc import Sequence
 from typing import Any
 
 import psycopg
@@ -17,6 +19,7 @@ from .access import Access
 Conn = psycopg.Connection[Any]
 SPANS = {"month": "day", "year": "week", "all": "year"}  # what a cell is
 LIVE = 90  # days: a source with values since then is live, else an archive
+STILL = 3 * 3600  # seconds: a paused download of which a part came since then is fetched elsewhere
 MANY = 400  # cells of one answer at most
 
 
@@ -79,11 +82,35 @@ def _cell(row: dict[str, Any], fewer: bool, why: dict[str, Any] | None = None, o
     return {"start": row["start"], **{k: row[k] for k in keep}, "fewer": fewer, "why": why}
 
 
-def overview(conn: Conn, access: Access, span: str, now: dt.datetime) -> dict[str, Any]:
-    """A row per source and feed, those with the most missing first."""
+def _fetching(downloads: Sequence[dict[str, Any]], now: dt.datetime) -> dict[tuple[str, str], dict[str, Any]]:
+    """The feeds whose history is still being downloaded: parts still to come, of all. Of a source with several feeds
+    the command has to say which (``--dataset``); else it cannot be told. ``paused``: all that lack parts are held on
+    this machine, and no part came lately, as another one may fetch them and bring them here."""
+    of: dict[tuple[str, str], dict[str, Any]] = {}
+    for d in downloads:
+        if not (parts := d["parts"]):
+            continue
+        feed = ""
+        if d["source"] in completeness.split_sources():
+            if not (said := re.search(r"--dataset[ =](\w+)", d["command"])):
+                continue
+            feed = said[1]
+        sums = of.setdefault((d["source"], feed), {"missing": 0, "total": 0, "paused": True})
+        sums["missing"] += parts["missing"]
+        sums["total"] += parts["total"]
+        if parts["missing"] and (d["activity"] != "paused" or now.timestamp() - (d["last_part"] or 0) < STILL):
+            sums["paused"] = False
+    return {k: v for k, v in of.items() if v["missing"]}
+
+
+def overview(
+    conn: Conn, access: Access, span: str, now: dt.datetime, downloads: Sequence[dict[str, Any]] = ()
+) -> dict[str, Any]:
+    """A row per source and feed, those with the most missing first. ``downloads``: those of history the caller may
+    see; a feed still being fetched says so, also before its first value."""
     today = now.astimezone(completeness.ZONE).date()
     unit, starts = SPANS[span], _span(conn, access, span, today)
-    hidden, split = _hidden(access), sorted(completeness.split_sources())
+    hidden = _hidden(access)
     late = {(r["source"], r["feed"]): r for r in queries.delays(conn, access)}
     by: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for r in queries.cells(conn, access, unit, starts[0]):
@@ -96,7 +123,15 @@ def overview(conn: Conn, access: Access, span: str, now: dt.datetime) -> dict[st
         for r in queries.lookups(conn, access, starts[0], until):
             looked[r["source"], r["feed"], r["start"]].append(r)
     rows, irregular = [], []
-    for f in queries.feeds(conn, access, split):
+    known = queries.feeds(conn, access)
+    fetching, titles = _fetching(downloads, now), {f["source"]: f["title"] for f in known}
+    here = {(f["source"], f["feed"]) for f in known}
+    known += [
+        {"source": s, "feed": f, "title": titles[s], "first_ts": None, "last_ts": None}
+        for s, f in sorted(fetching)
+        if s in titles and (s, f) not in here
+    ]
+    for f in known:
         source, feed = f["source"], f["feed"]
         if source in hidden:
             continue
@@ -110,10 +145,11 @@ def overview(conn: Conn, access: Access, span: str, now: dt.datetime) -> dict[st
         rows.append(
             {
                 **name,
-                "live": f["last_ts"] >= now - dt.timedelta(days=LIVE),
+                "live": f["last_ts"] is not None and f["last_ts"] >= now - dt.timedelta(days=LIVE),
                 "due": due,
                 "missing": missing,
-                "complete": missing <= completeness.COMPLETE * due,
+                "complete": missing <= completeness.COMPLETE * due and (source, feed) not in fetching,
+                "fetching": fetching.get((source, feed)),
                 "delay_h": round(delay["delay_s"] / 3600, 1) if delay and not once else None,
                 "delay_from": "once" if once else delay["delay_from"] if delay else None,
                 # fewer than once: what is usual now is under 85 % of what the same series brought at their best
@@ -139,7 +175,7 @@ def detail(
     conn: Conn, access: Access, source: str, feed: str, unit: str, since: dt.date, until: dt.date
 ) -> dict[str, Any] | None:
     """One source nearer: its own cells, and the places (or series without one) with something missing in them."""
-    known = [f for f in queries.feeds(conn, access, sorted(completeness.split_sources()), source) if f["feed"] == feed]
+    known = [f for f in queries.feeds(conn, access, source) if f["feed"] == feed]
     if not known or source in _hidden(access):
         return None
     starts = axis(since, until, unit)
@@ -285,7 +321,7 @@ def last_day(conn: Conn, access: Access, now: dt.datetime) -> dict[str, Any]:
 
 def last_day_of(conn: Conn, access: Access, source: str, feed: str, now: dt.datetime) -> dict[str, Any] | None:
     """The places of one source with something missing in the last 24 hours, the worst first."""
-    known = queries.feeds(conn, access, sorted(completeness.split_sources()), source)
+    known = queries.feeds(conn, access, source)
     if source in _hidden(access) or not any(f["feed"] == feed for f in known):
         return None
     starts = _day_of_hours(now)

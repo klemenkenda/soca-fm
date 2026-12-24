@@ -10,7 +10,7 @@ Every query that lists, counts, draws or searches places takes it. One that asks
 its page stays, with the end date. ``tests/test_existing.py`` reads the queries of the whole package for one that
 forgot it.
 
-The importers call ``settle`` with what their file has and lacks.
+The importers call ``settle`` with what their file has and lacks; fuel stations have a rule of their own (``registry.fuel``).
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ ENDING = frozenset(
         "airfield",
         "care_home",
         "fire_station",
+        "fuel_station",
         "health_centre",
         "hospital",
         "pharmacy",

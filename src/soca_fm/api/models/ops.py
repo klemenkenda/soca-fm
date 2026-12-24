@@ -155,15 +155,24 @@ class OpsMissingFeed(Model):
     source: str
     feed: str = Field(description="Where a source has several feeds that are published apart; else empty.")
     title: str
-    first: dt.datetime
-    last: dt.datetime
+    first: dt.datetime | None = Field(None, description="null: nothing of it has come yet.")
+    last: dt.datetime | None = None
+
+
+class OpsMissingFetching(Model):
+    """How far the download of its history is, in parts (a station and a year)."""
+
+    missing: int = Field(description="Still to download.")
+    total: int
+    paused: bool = Field(description="Held on the server, and no part of it came in the last three hours.")
 
 
 class OpsMissingRow(OpsMissingFeed):
     live: bool = Field(description="Values of the last 90 days; else an archive.")
     due: int
     missing: int
-    complete: bool = Field(description="Under 2 % missing.")
+    complete: bool = Field(description="Under 2 % missing, and nothing of it still being downloaded.")
+    fetching: OpsMissingFetching | None = Field(None, description="Its history is still being downloaded.")
     delay_h: float | None = Field(None, description="Hours after the end of a day until its values are usually here.")
     delay_from: Literal["published", "learned", "guess", "once"] | None = Field(
         None, description="`once`: an archive that is not asked again for newer values; judged to its last value."
