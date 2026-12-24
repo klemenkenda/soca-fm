@@ -65,6 +65,7 @@ export function SeriesPage() {
                     timeLabel={data.time_label}
                     sample={sampled(data)}
                     maxDigits={3}
+                    lastTime={data.latest ? null : data.last_ts}
                   />
                   {me.data?.may_download && (
                     <Download

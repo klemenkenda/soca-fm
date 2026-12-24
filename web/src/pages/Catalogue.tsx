@@ -1,6 +1,7 @@
 // The catalogue: what data there is, followed from a field through a quantity and a source to the
 // variables, with the series that match and, for those who may, the download of them as Parquet.
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
@@ -22,7 +23,7 @@ import { Download } from '../components/Download';
 import { Explore } from '../components/explore/Explore';
 import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
-import { shortLicence } from '../components/Attribution';
+import { shortLicence, unnamedLicence } from '../components/Attribution';
 import { TypeWord } from '../components/map/PlantSign';
 import { formatCount, formatDay, formatNumber, plainCode } from '../format';
 import { Icon } from '../shell/icons';
@@ -31,6 +32,13 @@ import css from './page.module.css';
 
 const upper = (word: string) => word.charAt(0).toLocaleUpperCase() + word.slice(1);
 const DIMS: Dim[] = ['domain', 'quantity', 'source', 'variable'];
+
+/** The licence of a source in a few words, in the language of the page. */
+function licenceOf(t: TFunction, licence: string | null | undefined): string {
+  const unnamed = licence ? unnamedLicence(licence) : 'none';
+  if (unnamed) return t(unnamed === 'none' ? 'source.noLicence' : 'source.licencePerSet');
+  return shortLicence(licence!);
+}
 
 export function Catalogue() {
   const { t, i18n } = useTranslation();
@@ -301,7 +309,7 @@ export function Catalogue() {
                             {upper(t(`domain.${source.domain}`, { defaultValue: plainCode(source.domain) }))}
                           </td>
                           <td title={source.licence ?? undefined}>
-                            {source.licence ? shortLicence(source.licence) : t('source.noLicence')}
+                            {licenceOf(t, source.licence)}
                           </td>
                           <td>
                             {source.first_ts && source.last_ts

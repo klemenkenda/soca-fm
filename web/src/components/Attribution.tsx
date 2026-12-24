@@ -24,6 +24,12 @@ export function shortLicence(licence: string): string {
   return first.length >= 4 ? first : licence;
 }
 
+/** What our records say in English where there is no licence to name: that none is stated, or that each data set has its own. */
+export function unnamedLicence(licence: string): 'none' | 'perSet' | null {
+  if (/^(?:none\b|not stated\b|no licence\b)/i.test(licence)) return 'none';
+  return /^stated per data ?set\b/i.test(licence) ? 'perSet' : null;
+}
+
 /** Sources whose publisher does not check the readings: said beside the name wherever the data is shown. */
 const UNVALIDATED = new Set(['pc_fvg', 'ehyd']);
 
@@ -110,7 +116,10 @@ function Named({ credits }: { credits: Credits | undefined }) {
       {': '}
       {once(credits).map((credit, i) => {
         const href = webAddress(credit.licence_url);
-        const licence = credit.licence && t('attribution.licence', { licence: shortLicence(credit.licence) });
+        const unnamed = credit.licence && unnamedLicence(credit.licence);
+        const licence =
+          credit.licence &&
+          (unnamed ? t(`attribution.${unnamed}`) : t('attribution.licence', { licence: shortLicence(credit.licence) }));
         return (
           <span key={credit.source}>
             {i > 0 && '; '}

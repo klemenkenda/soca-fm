@@ -94,6 +94,7 @@
     "waiting": "Too many requests at once. What is missing loads by itself in a few seconds.",
     "loading": "Loading …",
     "noData": "No data",
+    "dataTo": "data to {{time}}",
     "stale": "The data is older than expected: the last is from {{age}}.",
     "forbidden": "You may not see this. If you should, ask an admin.",
     "loginNeeded": "Log in to see this page.",
@@ -533,7 +534,9 @@
   "attribution": {
     "unvalidated": "automatic readings, not validated",
     "label": "Data sources",
-    "licence": "licence {{licence}}"
+    "licence": "licence {{licence}}",
+    "none": "no licence stated",
+    "perSet": "licence stated for each data set"
   },
   "situation": {
     "title": "Situation",
@@ -616,6 +619,7 @@
     "publisher": "Publisher",
     "licence": "Licence",
     "noLicence": "None stated",
+    "licencePerSet": "For each data set",
     "licenceText": "Text of the licence",
     "attribution": "To be credited as",
     "access": "Access",

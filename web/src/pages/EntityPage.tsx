@@ -245,7 +245,9 @@ export function EntityPage() {
                                   </td>
                                   <td className={css.num}>
                                     {latest?.value == null
-                                      ? t(latest ? 'possible.invalid' : 'state.noData')
+                                      ? !latest && series.last_ts
+                                        ? t('state.dataTo', { time: formatInstant(series.last_ts, lang, series.time_label) })
+                                        : t(latest ? 'possible.invalid' : 'state.noData')
                                       : impossible(latest.value, series.unit, quantities.data?.get(series.quantity ?? ''))
                                         ? t(insteadOf(series.quantity))
                                         : told(t, `${formatNumber(latest.value, lang, 3)}${unit ? ` ${unit}` : ''}`, latest.remark)}

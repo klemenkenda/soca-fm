@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Attribution } from '../../components/Attribution';
+import { formatTime } from '../../format';
 import { useWidth } from '../buoy/parts';
 import css from '../lake/lake.module.css';
 import { DAY, usualBySlot } from '../through/days';
@@ -156,7 +157,7 @@ export function Scene({ snow }: { snow: Snow }) {
             </p>
             {silent && (
               <p>
-                {t('snow.silent', { time: new Intl.DateTimeFormat(lang === 'sl' ? 'sl-SI' : 'en-GB', { dateStyle: 'long', timeStyle: 'short', timeZone: 'Europe/Ljubljana' }).format(new Date(silent)) })}
+                {t('snow.silent', { time: formatTime(silent, lang) })}
               </p>
             )}
             <details>
