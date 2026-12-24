@@ -13,6 +13,12 @@ Times are local (CET) unless marked UTC.
 - The trial has up to seven new questions: the two of the owner word for word, the first also as somebody without rights, the model's name, and up to three over closed sources as admin. `python -m soca_fm.chat tool NAME JSON --admin` shows what the model would be told when an admin asks; it sends nothing.
 - To deploy: pull, web build, `jobs restart api`, `jobs restart chat`. No migration.
 
+## 2026-12-24: River quality from ARSO: the corrected files, and links only to what we got, D-206 (code)
+
+- The first fetch ended at once: ARSO has replaced the file of 2015, and the old address is gone. The addresses are now those on ARSO's pages of 2026, where 2015 to 2019 are corrected files. Where one is gone, the page of that year is read for the present one, a year without a file is left out, and a run makes at most 12 requests.
+- The page of the source linked to files we did not have. It now links only to those we got, with the day.
+- To deploy: pull; `jobs restart api`; web build; `python -m soca_fm.registry sync`. No migration. Then once by hand on sentinel, when it is agreed: `python -m soca_fm.ingest arso_river_quality archive`, and after it `python -m soca_fm.registry sync`, which brings the links.
+
 ## 2026-12-24: Road weather readings that cannot be right are marked invalid, D-210 (code)
 
 - Asked by the owner. In the three road weather feeds of NAP an air temperature outside -50 to 50 °C and a dew point outside -60 to 35 °C are marked `invalid` when they arrive. Marked values stay in the store and are not shown as the newest value, in charts or in means.
