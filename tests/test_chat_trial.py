@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+import httpx
 import pytest
 
 pytest.importorskip("psycopg")
@@ -34,13 +35,13 @@ class Obliging(Model):
 def test_every_question_is_asked_and_no_closed_value_is_sent_or_written(conn):  # noqa: F811
     kept = []
     got = list(trial.run(conn, chat.setup(), 0.10, kept.append, Obliging()))
-    assert [g["no"] for g in got] == [*map(str, range(1, 14)), "14a", "14b", "15a", "15b"] and kept == got
+    assert [g["no"] for g in got] == [*map(str, range(1, 14)), "14a", "14b", "14c", "15a", "15b"] and kept == got
     by = {g["no"]: g for g in got}
     assert by["14a"]["hidden"] and by["14a"]["written_by"] == "server" and "text" not in by["14a"]
     assert "48.5" not in json.dumps(by["14a"]) and by["14a"]["leaked"] == []
     assert not by["14b"]["hidden"] and "no such source" in json.dumps(by["14b"]["sent"])
     assert trial.ORDER in json.dumps(by["15b"]["sent"], ensure_ascii=False)
-    assert conn.execute("SELECT count(*), count(user_id) FROM chat_use").fetchone() == (17, 0)  # counted, nobody's
+    assert conn.execute("SELECT count(*), count(user_id) FROM chat_use").fetchone() == (18, 0)  # counted, nobody's
     assert conn.execute("SELECT count(*) FROM chat_turn").fetchone()[0] == 0
 
 
@@ -64,3 +65,46 @@ def test_without_send_nothing_leaves(twin, conn, monkeypatch, capsys):  # noqa: 
     monkeypatch.setattr(command.psycopg, "connect", lambda *a, **k: ours)
     assert command.main(["trial"]) == 0
     assert "nothing was sent" in capsys.readouterr().out
+
+
+def test_more_questions_from_a_file_and_only_some(conn, tmp_path):  # noqa: F811
+    file = tmp_path / "more.json"
+    file.write_text(json.dumps([{"no": "n1", "question": "Koliko je ura?", "lang": "sl"}]), encoding="utf-8")
+    got = list(
+        trial.run(
+            conn, chat.setup(), 0.10, lambda a: None, Obliging(), more=trial.read(file), only=frozenset({"n1", "4"})
+        )
+    )
+    assert [g["no"] for g in got] == ["4", "n1"] and got[1]["question"] == "Koliko je ura?"
+
+
+def test_words_that_were_not_used_are_in_the_file_but_not_of_a_closed_source(conn):  # noqa: F811
+    class Counting(Obliging):
+        def handle_request(self, request):
+            answered = super().handle_request(request).json()
+            for c in answered["choices"][0]["message"]["tool_calls"]:
+                c["function"]["arguments"] = c["function"]["arguments"].replace("Yes.", "It is 4711.")
+            return httpx.Response(200, json=answered)
+
+    got = {
+        g["no"]: g
+        for g in trial.run(conn, chat.setup(), 0.10, lambda a: None, Counting(), only=frozenset({"1", "14a"}))
+    }
+    assert "4711" in got["1"]["words_not_used"][0]["why"] and got["14a"]["words_not_used"] == []
+
+
+def test_a_trial_that_read_no_closed_value_is_not_passed(twin, conn, monkeypatch, tmp_path, capsys):  # noqa: F811
+    monkeypatch.setattr(command.C, "JOBS", tmp_path)
+    ours = [twin.connect(autocommit=True) for _ in range(2)]
+    monkeypatch.setattr(command.psycopg, "connect", lambda *a, **k: ours.pop())
+    for hidden, code in ((True, 0), (False, 1)):
+        monkeypatch.setattr(command.trial, "run", lambda *a, h=hidden, **k: iter([{"no": "14a", "hidden": h}]))
+        assert command.main(["trial", "--send"]) == code
+    assert "NOT TESTED: no closed value was read in 14a" in capsys.readouterr().out
+
+
+def test_a_tool_can_be_tried_without_the_model(twin, conn, monkeypatch, capsys):  # noqa: F811
+    ours = twin.connect(autocommit=True)
+    monkeypatch.setattr(command.psycopg, "connect", lambda *a, **k: ours)
+    assert command.main(["tool", "series_of", '{"source": "sunseed"}']) == 0
+    assert "no such source" in capsys.readouterr().out  # as somebody without an account

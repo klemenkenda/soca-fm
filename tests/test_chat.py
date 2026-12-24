@@ -84,7 +84,7 @@ def answer(text="", outcome="answer", why=None, lang="en", links=(), suggestions
 
 
 class Model(httpx.BaseTransport):
-    """Says what the test wrote, one round after another; keeps what it was sent."""
+    """Says what the test wrote, one round after another, and the last thing again; keeps what it was sent."""
 
     def __init__(self, *rounds, status=200, cost=0.001):
         self.rounds, self.status, self.cost, self.sent = list(rounds), status, cost, []
@@ -93,7 +93,7 @@ class Model(httpx.BaseTransport):
         self.sent.append(json.loads(request.content))
         if self.status != 200:
             return httpx.Response(self.status, json={})
-        said = self.rounds.pop(0)
+        said = self.rounds.pop(0) if len(self.rounds) > 1 else self.rounds[0]
         calls = [
             {"id": f"c{i}", "type": "function", "function": {"name": n, "arguments": json.dumps(a)}}
             for i, (n, a) in enumerate(said if isinstance(said, list) else [said])
@@ -142,6 +142,40 @@ def test_a_made_up_number_is_not_shown(conn):
     turn, _ = one(conn, OPEN, answer("The highest was 31.7 °C."))
     assert turn["written_by"] == "server" and turn["why"] == "numbers"
     assert "31.7" not in turn["text"] and "highest: 24.5 °C" in turn["text"]
+
+
+def test_words_that_do_not_hold_go_back_with_the_reason(conn):
+    turn, model = one(conn, OPEN, answer("The highest was 31.7 °C."), answer("The highest was {r1.max}."))
+    assert turn["written_by"] == "model" and turn["text"] == "The highest was 24.5 °C." and len(model.sent) == 3
+    asked, told = model.sent[2]["messages"][-2:]
+    assert (
+        asked["tool_calls"][0]["function"]["name"] == "answer" and told["tool_call_id"] == asked["tool_calls"][0]["id"]
+    )
+    assert "31.7 °C" in told["content"]
+    # rounded, with its unit: the same value; the days of the analysis may stand too
+    turn, model = one(conn, OPEN, answer("At most 25 °C from 1 to 3 January 2026."))
+    assert turn["written_by"] == "model" and len(model.sent) == 2
+    turn, model = one(conn, OPEN, answer("Between 31 and 32 °C."))
+    assert turn["written_by"] == "server" and len(model.sent) == 2 + worker.AGAIN
+    assert "Period: 1 January 2026" in turn["text"]
+
+
+def test_a_list_of_series_is_no_answer(conn):
+    """The model finds the series and stops: it is asked to read them, and if it will not, our server does."""
+    conn.execute("UPDATE series SET last_ts = now() WHERE series_id = 7")
+    listed = ("series_of", {"place": 1, "quantity": "pretok"})
+    turn, model = one(conn, listed, answer("I found nothing.", outcome="nothing"))
+    assert "none was read" in model.sent[-1]["messages"][-1]["content"] and len(model.sent) == 2 + worker.AGAIN
+    assert "nothing" not in turn["text"] and "newest" in turn["text"]
+    turn, _ = one(conn, listed, answer("It is 4711.", outcome="nothing"))
+    assert turn["outcome"] == "answer" and turn["written_by"] == "server"
+    assert turn["text"].startswith("Discharge, Station 1: newest: ") and "2026" in turn["text"]
+
+
+def test_what_was_found_is_never_called_nothing(conn):
+    turn, _ = one(conn, FIND, answer("There are 4711.", outcome="nothing"))
+    assert turn["text"] == "This is what I found." and turn["outcome"] == "answer"
+    assert "/entities/1" in [i["path"] for i in turn["blocks"][0]["items"]]
 
 
 def test_closed_values_are_shown_but_never_sent(conn):
@@ -234,7 +268,7 @@ def test_our_own_answer_says_that_a_place_has_ended(conn):
     conn.execute("UPDATE entity SET valid_to = '2027-01-20' WHERE entity_id = 1")
     for lang in said:
         turn, _ = one(conn, read, answer("It was 4711.", lang=lang), lang=lang)
-        assert turn["written_by"] == "server" and turn["text"].endswith("\n" + said[lang])
+        assert turn["written_by"] == "server" and "\n" + said[lang] in turn["text"]
     # the page that is open is not what the answer is about
     turn, _ = one(conn, answer("It was 4711."), page="/entities/1")
     assert turn["written_by"] == "server" and "Station 1" not in turn["text"]
