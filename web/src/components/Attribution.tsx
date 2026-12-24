@@ -30,10 +30,12 @@ const UNVALIDATED = new Set(['pc_fvg', 'ehyd']);
 /**
  * Which series the notes are about; the helper reads the same file (src/soca_fm/chat/notes.py). ``before``: the note is only about
  * values before that day, and a series that began later does not carry it. ``sets``: sets inside a source that need a note of their
- * own, by the beginning of the keys of their series.
+ * own, by the beginning of the keys of their series. ``without``: series the note is not about, by the beginning and the end of the
+ * key: the count of what passed in the dark lacks nothing.
  */
 const NOTE_BEFORE: Record<string, string> = rules.before;
 const NOTE_OF_SET = rules.sets as [string, string][];
+const WITHOUT_NOTE = rules.without as [string, string][];
 
 /**
  * What a reader has to know before comparing the values of a source; nothing for most sources. ``first``: the first value of the one
@@ -41,7 +43,7 @@ const NOTE_OF_SET = rules.sets as [string, string][];
  */
 export function SourceNote({ source, first, seriesKey }: { source: string; first?: string | null; seriesKey?: string }) {
   const { t } = useTranslation();
-  if (seriesKey?.endsWith(':night')) return null; // the count of the dark itself lacks nothing
+  if (WITHOUT_NOTE.some(([start, end]) => seriesKey?.startsWith(start) && seriesKey.endsWith(end))) return null;
   const before = NOTE_BEFORE[source];
   if (before && first && Date.parse(first) >= Date.parse(before)) return null;
   const code = NOTE_OF_SET.find(([start]) => seriesKey?.startsWith(start))?.[1] ?? source;

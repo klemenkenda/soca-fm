@@ -3,5 +3,6 @@
     "eea_aq": "2005-01-01T00:00:00Z",
     "radioaktivnost": "2018-09-03T00:00:00Z"
   },
-  "sets": [["published:telraam_", "telraam"]]
+  "sets": [["published:telraam_", "telraam"]],
+  "without": [["published:telraam_", ":night"]]
 }

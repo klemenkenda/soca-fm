@@ -39,6 +39,7 @@ def test_every_rule_has_its_words_in_both_languages():
 
 def test_which_note_is_about_a_series():
     assert notes.code_of("published", "published:telraam_town:1:car") == "telraam"
+    assert notes.code_of("published", "published:telraam_town:1:night") is None
     assert notes.code_of("published", "published:other:1") is None and notes.code_of("ehyd", "ehyd:1") == "ehyd"
     old, new = (dt.datetime(y, 1, 1, tzinfo=dt.UTC) for y in (2003, 2026))
     assert notes.code_of("eea_aq", "x", old) == "eea_aq" and notes.code_of("eea_aq", "x", new) is None
