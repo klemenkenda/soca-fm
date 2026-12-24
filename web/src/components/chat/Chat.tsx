@@ -87,13 +87,21 @@ export default function Chat({ state, onClose }: { state: ChatState; onClose: ()
   );
 }
 
+/** The server gives up by itself after about 75 s; past this nobody may be there to answer. */
+const LONG_MS = 90_000;
+
 function Reply({ turn }: { turn: Turn }) {
   const { t } = useTranslation();
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLate(true), LONG_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
   if (turn.state === 'queued' || turn.state === 'working')
     return (
       <div className={css.working}>
         <p><i aria-hidden="true" />{turn.step ? t(`chat.step.${turn.step}`) : t('chat.waits')}</p>
-        <small>{t('chat.takes')}</small>
+        <small>{t(late ? 'chat.late' : 'chat.takes')}</small>
       </div>
     );
   if (turn.state === 'failed') return <p className={css.failed}>{t(turn.error === 'withheld' ? 'chat.error.withheld' : turn.error === 'timeout' ? 'chat.error.timeout' : turn.error === 'day' || turn.error === 'month' ? 'chat.error.limit' : 'chat.failed')}</p>;

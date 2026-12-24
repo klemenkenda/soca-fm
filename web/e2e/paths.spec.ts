@@ -2571,6 +2571,13 @@ test('the helper has a button on the pages of the frame, and none on the board, 
   await page.waitForLoadState('networkidle');
   await expect(button).toHaveCount(0);
   expect(asked()).toBe(before);
+  // switched off: no button for anybody
+  table['GET /api/v1/auth/me'] = { body: OPERATOR };
+  table['GET /api/v1/chat'] = { body: { ready: false, why: 'off', left_today: 0, opens_at: null } };
+  await page.goto('/');
+  await expect.poll(asked).toBeGreaterThan(before);
+  await page.waitForLoadState('networkidle');
+  await expect(button).toHaveCount(0);
 });
 
 for (const path of ['/map', '/objects'])

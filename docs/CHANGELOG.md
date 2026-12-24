@@ -10,7 +10,7 @@ Times are local (CET) unless marked UTC.
 - Always in sight: a language model reads the question and can be wrong, no personal data, deleted after 7 days, how many questions are left. Under each answer one can open exactly what went to the language model.
 - An answer written by our server says so, and why. A chart has one unit; two units are two charts. Links lead to pages of this site only.
 - A question goes on from the one before for an hour; after that it begins anew and sends nothing of the old ones.
-- To deploy: with the server's part (0036), the web build. While `SOCA_FM_CHAT_ON` is empty the panel says that it is switched off.
+- To deploy: with the server's part (0036), the web build. While `SOCA_FM_CHAT_ON` is empty nobody sees a button.
 
 ## 2026-12-24: The ARSO weather archive in a fifth of the requests (code)
 

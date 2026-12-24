@@ -50,5 +50,7 @@ export function useConversation() {
     onError: () => void client.invalidateQueries({ queryKey: ['chat', 'state'] }),
   });
   const clear = useMutation({ mutationFn: () => unwrap(api.DELETE('/api/v1/chat/questions')), onSuccess: () => set(() => []) });
-  return { turns: turns.data ?? [], ask: ask.mutate, refused: ask.isError, clear: () => clear.mutate() };
+  // the question stands there at once, before the server has taken it
+  const put: Turn[] = ask.isPending ? [{ id: 0, question: ask.variables, lang: 'sl', state: 'queued', blocks: [], suggestions: [], asked_at: '' }] : [];
+  return { turns: [...(turns.data ?? []), ...put], ask: ask.mutate, refused: ask.isError, clear: () => clear.mutate() };
 }

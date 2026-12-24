@@ -22,7 +22,7 @@
     "write": "Writing the answer …"
   },
   "waits": "Waiting for its turn …",
-  "takes": "It usually takes 10 to 25 seconds.",
+  "takes": "It usually takes less than a minute.",
   "nothing": "I did not find this.",
   "failed": "The answer failed. Try again, or ask in another way.",
   "again": "Try again",
@@ -74,5 +74,6 @@
   },
   "refusedAsk": "The question could not be sent now. Try again.",
   "sent": "What went to the language model",
-  "sentNothing": "Nothing."
+  "sentNothing": "Nothing.",
+  "late": "There is still no answer. You can wait a little longer or come back later: if it comes, it will be here."
 }

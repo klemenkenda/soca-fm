@@ -16,7 +16,7 @@ export function HelperButton({ on, open, setOpen, bar = false }: { on: boolean; 
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const state = useChatState(on);
-  if (!state.data || open) return null;
+  if (!state.data || open || state.data.why === 'off' || state.data.why === 'no_key') return null; // nothing to open while it is off
   return (
     <button type="button" className={bar ? css.inBar : css.open} data-map={MAPS.test(pathname) || undefined} aria-label={t('nav.ask')} title={t('nav.ask')} onClick={() => setOpen(true)}>
       <Icon name="chat" size={bar ? 20 : 24} />

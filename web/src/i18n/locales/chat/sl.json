@@ -22,7 +22,7 @@
     "write": "Pišem odgovor …"
   },
   "waits": "Čaka na vrsto …",
-  "takes": "Običajno traja od 10 do 25 sekund.",
+  "takes": "Običajno traja manj kot minuto.",
   "nothing": "Tega nisem našel.",
   "failed": "Odgovor ni uspel. Poskusite znova ali vprašajte drugače.",
   "again": "Poskusi znova",
@@ -74,5 +74,6 @@
   },
   "refusedAsk": "Vprašanja zdaj ni bilo mogoče poslati. Poskusite znova.",
   "sent": "Kaj je šlo k jezikovnemu modelu",
-  "sentNothing": "Nič."
+  "sentNothing": "Nič.",
+  "late": "Odgovora še vedno ni. Počakate lahko še malo ali se vrnete pozneje: če pride, bo tukaj."
 }
