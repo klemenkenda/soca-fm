@@ -533,6 +533,7 @@
     "bike_share": "Kolesa in prosta stojala vsakih 10 minut, kot jih objavljajo sistemi. Pokvarjena kolesa in stojala niso všteta, zato vsota ni vedno enaka številu stojal, na nekaterih postajah pa je koles več kot stojal. Postaja je lahko zaprta, na primer pozimi, in vseeno kaže kolesa. Za Ljubljano so tudi podatki od januarja do oktobra 2014, vmes pa jih ni.",
     "gurs_etn": "Prodaje rabljenih stanovanj in hiš na prostem trgu po občinah in letih, za državo tudi po mesecih, preštete iz pogodb, ki jih vodi GURS. Za ceno je potrebnih vsaj 5 prodaj. Prodaje se vpisujejo z zamudo, zato se mesec pokaže približno štiri mesece po koncu.",
     "eimv": "Surove urne vrednosti EIMV, ki niso preverjene. Deset postaj okoli termoelektrarne Šoštanj ter postaje v Ljubljani, Celju, Medvodah, Kidričevem in pri Brestanici niso postaje ARSO.",
+    "telraam": "Ti števci štejejo s kamero. V temi ne loči avtomobilov, koles in pešcev, zato so števila ponoči prenizka, pogosto 0. To ne pomeni prazne ceste.",
     "nova_gorica_traffic": "Urna štetja kamer v Novi Gorici do 20. decembra 2026. V temi ne ločijo avtomobilov, koles in pešcev: nič avtomobilov ponoči ne pomeni prazne ceste.",
     "port_koper": "Surove vrednosti pristanišča. Hrup je merjen v pristanišču, ne pri hišah, in je po navedbi pristanišča informativen. Katere delce šteje vrednost prahu, ni navedeno: to ni PM10.",
     "lpt_parking": "Prosta mesta za dnevne uporabnike vsakih 10 minut, s strani podjetja LPT. Tu so samo parkirišča, ki objavijo število: ni parkirišč P+R in tistih samo za abonente.",

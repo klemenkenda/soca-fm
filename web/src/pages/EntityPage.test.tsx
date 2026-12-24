@@ -45,6 +45,14 @@ test('an ordinary place has neither headings nor folds nor a dashboard', async (
   expect(screen.queryByRole('link', { name: /See it as a picture/ })).not.toBeInTheDocument();
 });
 
+test('the page of a camera counter says what it cannot see in the dark', async () => {
+  const api = place([series(2, 'published', 'salinity', 'salt', NOW)]) as Record<string, { body: object }>;
+  api['GET /api/v1/entities/5'] = { body: { ...api['GET /api/v1/entities/5']!.body, type: 'traffic_counter', xrefs: [{ scheme: 'telraam', code: '1' }] } };
+  stubApi(api);
+  await renderApp('/entities/5');
+  expect(await screen.findByRole('note')).toHaveTextContent('does not mean an empty road');
+});
+
 const whole = { series_id: 77, key: 'ec:si:public_power:solar', source: 'energy_charts', quantity: 'electric_generation', name: 'Generation: solar', unit: 'MW' };
 const plant = (kind: string, items: object[], me: object) => {
   const api = place(items) as Record<string, { body: object }>;

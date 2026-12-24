@@ -9,6 +9,12 @@ Times are local (CET) unless marked UTC.
 - A source that needs a login no longer changes the name, position, height or attributes of a place that everybody sees. Three counters in Nova Gorica had got other names on 24 December 2026; the next run of the registry gives them back.
 - To deploy: pull; `jobs restart loader`; `jobs restart registry`; no migration, no web build.
 
+## 2026-12-24: The camera counters of traffic say that they do not see kinds in the dark (code)
+
+- The published counts of Telraam in Ljubljana and Nova Gorica are 0 for most hours of darkness. Seen in both sets: in summer the hours without cars are those from about 21:00 to 5:00, in December from about 17:00 to 7:00. Our series did not say so; by its description the file of Nova Gorica also counts the night, which was not taken over.
+- A sentence about it now stands under each such series and on the page of each such counter, and in the catalogue. No value was changed.
+- To deploy: pull; web build.
+
 ## 2026-12-24: Traffic in Nova Gorica by the hour, to 20 December 2026, D-212 (code)
 
 - New source `nova_gorica_traffic`, restricted: 24 Telraam counters, hours from 15 May 2025 to 20 December 2026, 144 series, about 1.6 million values. Not live, no job.

@@ -283,6 +283,20 @@ test('a note about old values stands only on a series that has them', async () =
   expect(screen.queryByRole('note')).not.toBeInTheDocument();
 });
 
+test('camera counters say that they see no kinds in the dark, other sets of their source do not', async () => {
+  const of = (id: number, key: string) => ({
+    [`GET /api/v1/series/${id}`]: { body: { ...SERIES, key, source: 'published', latest: LATEST, attribution: [CREDIT], meta: {} } },
+    [`GET /api/v1/series/${id}/data`]: { body: DATA },
+  });
+  stubApi({ ...BASE, ...of(2, 'published:telraam_ljubljana:1:car'), ...of(3, 'published:gw_ljubljana:a:b:level') });
+  const { unmount } = await renderApp('/series/2');
+  expect(await screen.findByRole('note')).toHaveTextContent('does not mean an empty road');
+  unmount();
+  await renderApp('/series/3');
+  await screen.findByTestId('chart');
+  expect(screen.queryByRole('note')).not.toBeInTheDocument();
+});
+
 test('a source without a note shows none', async () => {
   stubApi({
     ...BASE,
