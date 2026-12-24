@@ -5,7 +5,8 @@
 Products (46 available, list: /rst/api/v1/products): NDVI/EVI (MOD13Q1, 250 m, 16-day),
 LST (MOD11A2, 1 km, 8-day), LAI/FPAR (MOD15A2H), ET (MOD16A2GF), GPP (MOD17A2H),
 VIIRS NDVI (VNP13A1), SMAP soil moisture (SPL3SMP_E). Raw integer values are stored;
-the per-band scale factor is recorded in series metadata.
+the per-band scale factor is recorded in series metadata. Codes for "no value" (water, cloud, town, ...) lie outside
+the valid range of a band (``VALID``) and are left out.
 Daily MOD11A1 / MOD10A1 (snow) are not in this service → AppEEARS (Earthdata login).
 """
 
@@ -50,6 +51,21 @@ DEFAULT = {
     "MOD15A2H": ["Lai_500m", "Fpar_500m"],
     "MOD16A2GF": ["ET_500m"],
     "MOD17A2H": ["Gpp_500m"],
+}
+# The valid range of the stored integers. Whatever lies outside is a code for "no value", such as 32761 and above (ET, GPP),
+# and never a measurement. The ranges are those of Google Earth Engine's catalogue (MODIS/061), read on 24 December 2026, with
+# two exceptions: GPP is from NASA's table as search results quote it (the catalogue has 3,000), and the upper limit of LST at
+# night is 65,535, as the number has 16 bits (the catalogue has 65,635). NASA's own pages could not be opened that day:
+# compare the ranges with its tables before this connector is ever scheduled.
+VALID = {
+    "250m_16_days_NDVI": (-2000, 10000),
+    "250m_16_days_EVI": (-2000, 10000),
+    "LST_Day_1km": (7500, 65535),
+    "LST_Night_1km": (7500, 65535),
+    "Lai_500m": (0, 100),
+    "Fpar_500m": (0, 100),
+    "ET_500m": (-32767, 32700),
+    "Gpp_500m": (0, 30000),
 }
 FROM_YEAR = 2000
 log = logging.getLogger(__name__)
@@ -184,6 +200,12 @@ class Incomplete(RuntimeError):
     """Some requests of a chunk failed: what came is kept as ``<name>_partial`` and the chunk is asked again."""
 
 
+def _is_code(band: str, value) -> bool:
+    """Whether the number is a code for "no value" of this band."""
+    lo, hi = VALID.get(band, (float("-inf"), float("inf")))
+    return value is not None and not lo <= value <= hi
+
+
 def _one(c: Chunk, from_year: int, lim) -> tuple[pd.DataFrame, dict]:
     """The values of one product at one point, and what its bands say about themselves. An empty
     frame: nothing there (the runner marks the chunk). Raises when a request failed."""
@@ -203,7 +225,9 @@ def _one(c: Chunk, from_year: int, lim) -> tuple[pd.DataFrame, dict]:
             sid = f"modis:{product}:{pt.id}:{band}"
             meta[sid] = {"scale": js.get("scale"), "unit": js.get("units")}
             for s in js.get("subset", []):
-                rows.append((sid, s["calendar_date"], s["data"][0] if s["data"] else None))
+                value = s["data"][0] if s["data"] else None
+                if not _is_code(band, value):
+                    rows.append((sid, s["calendar_date"], value))
     df = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
     if failed:  # kept under a partial name; the next run asks for the full set
         save_frame(df, NAME, c.name + "_partial")

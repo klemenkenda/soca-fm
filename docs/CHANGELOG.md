@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: MODIS through ORNL: codes for "no value" are not stored (code)
+
+- `modis_ornl` leaves out numbers outside the valid range of a band. They are codes for water, cloud, towns or no data, and one such code had been stored as evapotranspiration.
+- The ranges are from Google Earth Engine's catalogue, GPP from NASA's table as quoted elsewhere. They are to be compared with NASA's own tables before the connector is ever scheduled.
+- The connector is in no schedule (D-019). What is stored already is not touched.
+- To deploy: pull. No restart, no build.
+
 ## 2026-12-24: Sentences on the load of Energy-Charts and on the missing days of radiation, and on noise in towns (text only)
 
 - Load, residual load and the renewables' share of load of Energy-Charts say that single hours since 2015 are wrong at the source. These are the hours that D-215 marks. No value and no mark changes.

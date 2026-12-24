@@ -145,3 +145,26 @@ def test_modis_partial_file_goes_when_the_complete_one_is_written(monkeypatch, t
     answers[:] = [ok]
     assert modis_ornl.run("points", opts) == ["MOD13Q1_a"]
     assert common.already_done("modis_ornl", "MOD13Q1_a") and not partial.exists()
+
+
+@pytest.mark.parametrize("product,band,data,kept", [
+    ("MOD13Q1", "250m_16_days_NDVI", [-3000, -2000, 10000], [-2000, 10000]),
+    ("MOD11A2", "LST_Day_1km", [0, 7500, 14500], [7500, 14500]),
+    ("MOD15A2H", "Lai_500m", [0, 100, 249, 255], [0, 100]),
+    ("MOD16A2GF", "ET_500m", [-5, 32700, 32761, 32762, 32767], [-5, 32700]),
+    ("MOD17A2H", "Gpp_500m", [0, 30000, 32761, 32767], [0, 30000]),
+])
+def test_modis_codes_for_no_value_are_not_stored(monkeypatch, product, band, data, kept):
+    from soca_fm.ingest.chunks import Chunk
+    monkeypatch.setattr(modis_ornl, "dates", lambda *a: ["A2024001"])
+    monkeypatch.setattr(modis_ornl, "DEFAULT", {product: [band]})
+    js = {"scale": "1", "units": "x", "subset": [{"calendar_date": f"2024-01-{i + 1:02d}", "data": [v]} for i, v in enumerate(data)]}
+    monkeypatch.setattr(modis_ornl, "subset", lambda *a: js)
+    df, _ = modis_ornl._one(Chunk(f"{product}_a", item=(PTS[0], product)), 2000, None)
+    assert df["value"].tolist() == kept
+    js["subset"] = [s for s in js["subset"] if s["data"][0] not in kept]
+    assert modis_ornl._one(Chunk(f"{product}_a", item=(PTS[0], product)), 2000, None)[0].empty  # nothing but codes: no values
+
+
+def test_every_modis_band_has_a_valid_range():
+    assert {b for bands in modis_ornl.DEFAULT.values() for b in bands} == set(modis_ornl.VALID)
