@@ -11,6 +11,11 @@ Times are local (CET) unless marked UTC.
 - A stored file that could not be read before is read again by the next run, without asking ARSO.
 - To deploy: pull; first dry, nothing is written: `python -c "import logging; logging.basicConfig(level=20); from soca_fm.ingest import arso_river_quality as a; d, m = a.build(); print(len(d), len(m), d.timestamp.max())"`. If 2025 is in and the warnings are fine: `python -m soca_fm.ingest arso_river_quality archive` (no request), then the registry, `jobs restart api` and the web build that #408 waits for. No migration.
 
+## 2026-12-24: One rule for the names of all small plants (code)
+
+- What held for small hydropower plants now holds for solar, wind, biogas and the other small ones from OpenStreetMap: a name is kept when it begins with a settlement or a stream nearby, or is that of a company, a public body or a plant of our table. Else the plant is called after its kind and settlement.
+- To deploy: pull, then `python -m soca_fm.infra plants --again`. No migration, no build of the web.
+
 ## 2026-12-24: The helper knows the objects of the registers, D-209 (code)
 
 - It counts and names what there is: hospitals, bridges, power plants with their power, areas of water supply and all other types of the registers, in the whole country, within a municipality, or around a place with the distance. Of buildings it gives sums by use only.
