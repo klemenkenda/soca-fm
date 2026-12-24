@@ -14,7 +14,6 @@ import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
 import { creditOf, SourceNote } from '../components/Attribution';
 import { withoutSeries } from '../components/catalogue/noSeries';
-import originals from '../components/originals.json';
 import { formatCount, formatDay, formatNumber, plainCode } from '../format';
 import css from './page.module.css';
 
@@ -22,9 +21,6 @@ import css from './page.module.css';
 const MissingHere = lazy(() => import('../components/ops/MissingHere'));
 
 const web = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : undefined);
-
-/** The files of the publisher that the values are read from, by year. */
-const filesOf = (source: string) => Object.entries((originals as Record<string, Record<string, string>>)[source] ?? {});
 
 export function Source() {
   const { t, i18n } = useTranslation();
@@ -108,19 +104,19 @@ export function Source() {
                   </dd>
                 </>
               )}
-              {filesOf(data.name).length > 0 && (
+              {!!data.originals?.length && ( // an older API has no list
                 <>
                   <dt>{t('source.originals')}</dt>
                   <dd>
-                    {filesOf(data.name).map(([year, url]) => (
-                      <span key={year}>
-                        <a href={url} target="_blank" rel="noreferrer noopener">
-                          {year}
+                    {data.originals.map((f) => (
+                      <span key={f.name}>
+                        <a href={web(f.url)} target="_blank" rel="noreferrer noopener">
+                          {f.name}
                         </a>{' '}
                       </span>
                     ))}
                     <br />
-                    {t('source.originalsNote')}
+                    {t('source.originalsNote', { day: formatDay(data.originals.map((f) => f.fetched).sort().at(-1), lang) })}
                   </dd>
                 </>
               )}

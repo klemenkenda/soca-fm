@@ -15,7 +15,7 @@ from soca_fm.ingest import _arso_net, common
 from soca_fm.ingest import arso_river_quality as A
 from soca_fm.ingest.contract import default_options
 from soca_fm.registry import normalise
-from soca_fm.registry.sources import ACCESS
+from soca_fm.registry.sources import ACCESS, describe
 from soca_fm.store import flags
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,9 +76,12 @@ def arso(monkeypatch, tmp_path):
         robots = (404, b"<html>Ni strani</html>")
 
         def get(self, url, **kw):
+            assert kw["allow_redirects"] is False
             if url == A.ROBOTS:
                 return self.answer(*self.robots)
             self.asked.append(url)
+            if url in self.other:
+                return self.answer(*self.other[url])
             year = next(y for y, f in A.FILES.items() if url == A.BASE + A.quote(f))
             return self.answer(self.status, self.files[year])
 
@@ -86,14 +89,10 @@ def arso(monkeypatch, tmp_path):
             class Answer:
                 status_code, content = status, body
 
-                def raise_for_status(_):
-                    if status >= 400:
-                        raise OSError(f"HTTP {status}")
-
             return Answer()
 
     site = Site()
-    site.asked = []
+    site.asked, site.other = [], {}
     monkeypatch.setattr(_arso_net, "arso_session", lambda **kw: site)
     monkeypatch.setattr(_arso_net, "YIELD_S", 0)
     monkeypatch.setattr(_arso_net, "_locked", lambda *a, **kw: __import__("contextlib").nullcontext())
@@ -151,10 +150,11 @@ def test_what_is_not_understood_is_an_error():
 
 
 def test_each_file_is_asked_for_once_and_a_refusal_ends_it(arso):
-    arso.status = 403
-    with pytest.raises(OSError, match="403"):
-        A.run("archive", default_options(A.SPEC))
-    assert len(arso.asked) == 1 and not list((common.RAW_DIR / A.NAME).rglob("*.xlsx"))
+    for arso.status in (403, 429, 503, 302):
+        arso.asked = []
+        with pytest.raises(RuntimeError, match=f"HTTP {arso.status}"):
+            A.run("archive", default_options(A.SPEC))
+        assert len(arso.asked) == 1 and not list((common.RAW_DIR / A.NAME).rglob("*.xlsx"))
     arso.status, arso.asked = 200, []
     arso.files[2020] = b"<html>Ni strani</html>"
     with pytest.raises(ValueError, match="2020: no workbook"):
@@ -176,7 +176,7 @@ def test_robots_txt_is_asked_first_and_obeyed(arso):
         (503, b""),
     ]
     for arso.robots in no:
-        with pytest.raises((RuntimeError, OSError)):
+        with pytest.raises(RuntimeError):
             A.fetch()
         assert arso.asked == []
     arso.robots = (
@@ -190,9 +190,61 @@ def test_robots_txt_is_asked_first_and_obeyed(arso):
     ]
 
 
-def test_the_page_of_the_source_links_to_the_files():
-    links = json.loads((ROOT / "web" / "src" / "components" / "originals.json").read_text(encoding="utf-8"))
-    assert links == {A.NAME: {str(y): A.BASE + A.quote(f) for y, f in A.FILES.items()}}
+def address(year):
+    return A.BASE + A.quote(A.FILES[year])
+
+
+def listed(year, *links):
+    return ("<!-- <a href='x'>REKE</a> <a href=\"/vode/podatki/arhiv/reke_%d_old.xlsx\">reke</a> -->" % year
+            + "".join(f'<a href="{h}">{t}</a>' for h, t in links)).encode()  # fmt: skip
+
+
+def test_where_an_address_is_gone_the_page_of_the_year_tells_the_present_one(arso, caplog):
+    new = "/vode/podatki/arhiv/Podatki%20-%20reke%202015_popravek_X.xlsx"
+    lakes = ("/vode/podatki/arhiv/Podatki_jezera%202015.xlsx", "Podatki - jezera 2015")
+    arso.other = {
+        address(2015): (404, b""),
+        A.PAGE.format(2015): (200, listed(2015, lakes, (new, "Podatki - <b>reke</b> 2015"))),
+        "https://www.arso.gov.si" + new: (200, arso.files[2015]),
+    }
+    assert A.originals(common.RAW_DIR) == []
+    A.run("archive", default_options(A.SPEC))
+    # robots.txt and 11 more: the last year is over the limit, is named, and is all that a second run asks for
+    assert len(arso.asked) == A.MOST - 1 and arso.asked[-1] == address(2023)
+    assert "no file for 2024" in caplog.text
+    got = A.originals(common.RAW_DIR)
+    assert got[0] == {"name": "2015", "url": "https://www.arso.gov.si" + new, "fetched": dt.date.today().isoformat()}
+    assert [g["name"] for g in got] == [str(y) for y in range(2015, 2024)]
+    assert json.loads(describe(A.NAME, A, common.RAW_DIR)["meta"])["originals"] == got
+    assert "originals" not in json.loads(describe(A.NAME, A)["meta"])
+    arso.asked = []
+    A.run("archive", default_options(A.SPEC))
+    assert arso.asked == [address(2024)] and len(A.originals(common.RAW_DIR)) == 10
+
+
+def test_a_year_without_a_file_is_left_out_and_a_page_that_is_gone_ends_the_run(arso, caplog):
+    arso.other = {address(2016): (404, b""), A.PAGE.format(2016): (200, listed(2016))}
+    A.run("archive", default_options(A.SPEC))
+    assert "no file for 2016" in caplog.text and len(arso.asked) == 11
+    arso.other[A.PAGE.format(2016)] = (404, b"")
+    with pytest.raises(RuntimeError, match="page of 2016 is gone"):
+        A.fetch()
+
+
+def test_a_link_is_taken_only_if_it_is_the_one():
+    a, b = ("/vode/podatki/arhiv/a_reke_2016.xlsx", "2016"), ("b_reke_2016.xlsx", "2016")
+    assert A.link_of(listed(2016, a).decode(), 2016) == A.BASE + "a_reke_2016.xlsx"
+    assert A.link_of(listed(2016, b).decode(), 2016) == A.BASE + "b_reke_2016.xlsx"
+    assert A.link_of(listed(2016, a, b).decode(), 2016) is None
+    assert A.link_of(listed(2016, ("https://example.org/reke_2016.xlsx", "reke 2016")).decode(), 2016) is None
+    assert A.link_of(listed(2016, a).decode(), 2017) is None
+
+
+def test_a_corrected_file_in_a_new_form_is_kept_and_left_out(arso, caplog):
+    arso.files[2017] = workbook(Novice=[["Danes"]])
+    A.run("archive", default_options(A.SPEC))
+    assert "file of 2017 cannot be read" in caplog.text and A._file(2017).exists() and len(arso.asked) == 10
+    assert set(A.build()[0]["timestamp"].dt.year) == set(A.FILES) - {2017}
 
 
 def test_series_places_and_words(arso):

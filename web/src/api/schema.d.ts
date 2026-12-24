@@ -9280,6 +9280,26 @@ export interface components {
             /** Of */
             of?: number | null;
         };
+        /** Original */
+        Original: {
+            /**
+             * Fetched
+             * Format: date
+             * @description The day we got it.
+             */
+            fetched: string;
+            /**
+             * Name
+             * @description What the file holds.
+             * @example 2024
+             */
+            name: string;
+            /**
+             * Url
+             * @description Where we got it.
+             */
+            url: string;
+        };
         /** OtherProcess */
         OtherProcess: {
             /**
@@ -11255,6 +11275,12 @@ export interface components {
              * @example arso_live
              */
             name: string;
+            /**
+             * Originals
+             * @description The publisher's own files that the values are read from, where only those are the original.
+             * @default []
+             */
+            originals: components["schemas"]["Original"][];
             /** Publisher */
             publisher?: string | null;
             /**
@@ -11349,6 +11375,12 @@ export interface components {
              * @example arso_live
              */
             name: string;
+            /**
+             * Originals
+             * @description The publisher's own files that the values are read from, where only those are the original.
+             * @default []
+             */
+            originals: components["schemas"]["Original"][];
             /** Publisher */
             publisher?: string | null;
             /**

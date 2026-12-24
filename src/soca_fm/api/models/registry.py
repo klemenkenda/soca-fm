@@ -21,6 +21,12 @@ class Citation(Model):
     )
 
 
+class Original(Model):
+    name: str = Field(description="What the file holds.", examples=["2024"])
+    url: str = Field(description="Where we got it.")
+    fetched: dt.date = Field(description="The day we got it.")
+
+
 class Source(Model):
     name: str = Field(description="The identifier of the source.", examples=["arso_live"])
     title: str = Field(examples=["ARSO live measurements"])
@@ -32,6 +38,9 @@ class Source(Model):
     attribution: str | None = None
     citations: list[Citation] = Field(
         [], description="The products of the source that we hold, as their publishers ask to be cited."
+    )
+    originals: list[Original] = Field(
+        [], description="The publisher's own files that the values are read from, where only those are the original."
     )
     access_class: AccessClass
     n_series: int = Field(description="Series of this source that the caller may see.")

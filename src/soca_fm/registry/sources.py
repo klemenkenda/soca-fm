@@ -127,6 +127,7 @@ def describe(name: str, module: Any, raw: Path | None = None) -> dict[str, Any]:
     prov = getattr(module, "PROVENANCE", None)
     prov = credits.filled(prov if isinstance(prov, dict) else {}, Path(raw) / name if raw else None)
     cited = credits.cited(module, name, Path(raw) if raw else None)
+    files = module.originals(Path(raw)) if raw and hasattr(module, "originals") else []
     text = " ".join(str(getattr(module, "DESCRIPTION", "") or name).split())
     watch = prov.get("watch") or []
     watch = [watch] if isinstance(watch, str) else list(watch)
@@ -151,6 +152,7 @@ def describe(name: str, module: Any, raw: Path | None = None) -> dict[str, Any]:
                 "provenance": prov,
                 "access_reason": ACCESS.get(name, ("", "not listed in registry/sources.py"))[1],
                 **({"citations": cited} if cited else {}),
+                **({"originals": files} if files else {}),
             },
             ensure_ascii=False,
             sort_keys=True,
