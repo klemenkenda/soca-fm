@@ -14,6 +14,7 @@ import logging
 import re
 import time
 from collections.abc import Callable, Iterable
+from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
@@ -120,15 +121,20 @@ def _where(url: str) -> str:
 def get_session(retries: int = 5, backoff: float = 1.5, retry_429: bool = True) -> requests.Session:
     """requests.Session with retry/backoff on transient errors (and 429 unless
     ``retry_429=False``, for APIs whose 429 means a long quota window)."""
-    s = requests.Session()
-    retry = Retry(
-        total=retries,
-        backoff_factor=backoff,
-        status_forcelist=((429,) if retry_429 else ()) + (500, 502, 503, 504),
-        respect_retry_after_header=retry_429,  # else urllib3 silently sleeps on 429 Retry-After
-        allowed_methods=frozenset({"GET", "POST", "HEAD"}),
-        raise_on_status=False,  # return the final response; callers check status
+    return _with_retry(
+        requests.Session(),
+        Retry(
+            total=retries,
+            backoff_factor=backoff,
+            status_forcelist=((429,) if retry_429 else ()) + (500, 502, 503, 504),
+            respect_retry_after_header=retry_429,  # else urllib3 silently sleeps on 429 Retry-After
+            allowed_methods=frozenset({"GET", "POST", "HEAD"}),
+            raise_on_status=False,  # return the final response; callers check status
+        ),
     )
+
+
+def _with_retry(s: requests.Session, retry: Retry) -> requests.Session:
     adapter = HTTPAdapter(max_retries=retry, pool_maxsize=16)
     s.mount("http://", adapter)
     s.mount("https://", adapter)
@@ -136,6 +142,51 @@ def get_session(retries: int = 5, backoff: float = 1.5, retry_429: bool = True) 
     for hook in RESPONSE_HOOKS:
         s.hooks["response"].append(hook)
     return s
+
+
+CALM_PAUSE_S = 10.0
+
+
+class _Once(Retry):
+    """One repeat, after a pause (urllib3 makes the first one at once)."""
+
+    def get_backoff_time(self) -> float:
+        return CALM_PAUSE_S if self.history else 0.0
+
+
+class Refused(requests.RequestException):
+    """The host has answered 429 in this run: it is not asked again."""
+
+
+class _CalmSession(requests.Session):
+    def __init__(self) -> None:
+        super().__init__()
+        self.refused: set[str] = set()
+
+    def send(self, request: requests.PreparedRequest, **kw: Any) -> requests.Response:
+        host = urlsplit(request.url or "").netloc
+        if host in self.refused:
+            raise Refused(f"{host} has answered 429 in this run: not asked again")
+        r = super().send(request, **kw)
+        if r.status_code == 429:
+            self.refused.add(host)
+        return r
+
+
+def calm_session() -> requests.Session:
+    """For web pages and feeds whose owner promises nothing: one repeat after some seconds on a 5xx or a lost
+    connection, none on a 429, after which this session asks that host for nothing more. A loop that runs for ever makes a
+    new one for each round."""
+    return _with_retry(
+        _CalmSession(),
+        _Once(
+            total=1,
+            status_forcelist=(500, 502, 503, 504),
+            respect_retry_after_header=False,
+            allowed_methods=frozenset({"GET", "POST", "HEAD"}),
+            raise_on_status=False,
+        ),
+    )
 
 
 # --------------------------------------------------------------------------- one retry loop

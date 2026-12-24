@@ -39,8 +39,9 @@ import pandas as pd
 
 from . import timeutil
 from .chunks import Chunk, plan_years, run_chunks
-from .common import get_session, save_frame, save_raw, source_dir, write_series_meta
+from .common import save_frame, save_raw, source_dir, write_series_meta
 from .contract import Alias, Connector, Download, Options, Product
+from .http import calm_session
 from .meta import SeriesMeta
 
 NAME = "eles"
@@ -296,7 +297,7 @@ def run(product: str, opts: Options) -> list[str]:
         if "parts" in once:
             return once
         try:
-            sess = get_session()
+            sess = calm_session()
             if product == "lines":
                 text = fetch_csv(sess, LINES_FIRST, opts.today, LINES_URL, LINES_FIELD, "Datum;Ura;")
                 save_raw(gzip.compress(text.encode("utf-8")), NAME, "pretoki_daljnovodi.csv.gz")

@@ -30,9 +30,10 @@ from pathlib import Path
 import pandas as pd
 
 from .chunks import SKIPPED, Chunk, run_chunks
-from .common import RateLimiter, get_session, record_retrieval, source_dir, write_series_meta
+from .common import RateLimiter, record_retrieval, source_dir, write_series_meta
 from .common import _replace as replace_file  # atomic, patient with a reader on Windows
 from .contract import Alias, Connector, Options, Product
+from .http import calm_session
 from .meta import SeriesMeta
 
 NAME = "radioaktivnost"
@@ -107,7 +108,7 @@ def _form(obj, prefix="") -> list[tuple]:
 
 class Site:
     def __init__(self):
-        self.sess, self.lim = get_session(), RateLimiter(2)
+        self.sess, self.lim = calm_session(), RateLimiter(2)
         self.sess.headers["X-Requested-With"] = "XMLHttpRequest"
 
     def get(self, path, **params):
