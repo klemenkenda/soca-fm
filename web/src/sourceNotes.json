@@ -6,7 +6,9 @@
   "sets": [
     ["published:telraam_", "telraam"],
     ["maribor_air:TEZNO:air_temp_c", "maribor_tezno_temperature"],
-    ["maribor_air:TEZNO:pm10", "maribor_tezno_pm10"]
+    ["maribor_air:TEZNO:pm10", "maribor_tezno_pm10"],
+    ["maribor_air:TEZNO:no2", "maribor_tezno_no2"],
+    ["maribor_air:TEZNO:nox", "maribor_tezno_no2"]
   ],
   "without": [["published:telraam_", ":night"]]
 }
