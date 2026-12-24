@@ -60,15 +60,16 @@ def _number(text: str) -> float | None:
 
 
 def _eea(text: str) -> int | None:
-    """EEA "validity/verification": validity 1 to 3 valid, negative not; verification 1 verified,
-    2 preliminary, 3 not verified."""
+    """EEA "validity/verification": validity 1 to 4 valid, negative not; verification 1 verified,
+    2 preliminary, 3 not verified. Validity 4 is given to ozone only: measured by the reference of 2019
+    (CCQM.O3.2019), which the vocabulary of the EEA has since July 2024."""
     validity, _, verification = text.partition("/")
     v, w = _number(validity), _number(verification)
     if v is None or v != v:
         return None
     if v < 0:
         return INVALID
-    if v not in (1, 2, 3):
+    if v not in (1, 2, 3, 4):
         return None
     return PROVISIONAL if w in (2, 3) else OK
 
