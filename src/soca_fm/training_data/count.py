@@ -94,6 +94,8 @@ def registry(conn: Conn, now: dt.datetime) -> list[Row]:
             s.reason = Reason(cfg["never"][quantity])
         elif key.startswith(tuple(cfg["household_keys"])):
             s.reason = Reason("household")
+        elif key in cfg["doubtful_keys"]:
+            s.reason = Reason("doubtful")
         elif period and period > 86400:
             s.reason = Reason("samples", round(365.25 * 86400 / period, 1), 365)
         elif days < floor - 1:

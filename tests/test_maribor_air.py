@@ -8,14 +8,17 @@ import pandas as pd
 import pytest
 
 from soca_fm import semantics
+from soca_fm.chat import notes
 from soca_fm.ingest import chunks, common
 from soca_fm.ingest import maribor_air as mb
 from soca_fm.ingest.contract import Options
 from soca_fm.jobs import backup
 from soca_fm.registry import entities, normalise
+from soca_fm.registry.doubtful import NOT_COMPARED
 from soca_fm.registry.normalise import Place
 from soca_fm.registry.sources import ACCESS
 from soca_fm.store.flags import PROVISIONAL, flag_of
+from soca_fm.training_data import sets
 
 ASKED = pd.Timestamp("2026-12-24T08:20:00Z")
 
@@ -159,3 +162,27 @@ def test_a_fault_ends_the_history_and_a_full_answer_is_not_believed(site, monkey
         mb.history(opts, air)
     with pytest.raises(ValueError, match="asked for"):
         mb.items_of(json.dumps({"data": [item("2026-01-01T01:00")]}).encode(), "POHORJE", "O3")
+
+
+def test_what_is_wrong_at_the_source_is_marked_and_keeps_its_value(site):
+    times = pd.to_datetime(["2022-09-06T11:00Z", "2022-09-06T12:00Z", "2022-10-04T08:00Z", "2022-10-04T09:00Z", "2024-07-01T00:00Z"])
+    rows = [(f"maribor_air:TEZNO:{v}", t, 5.0) for v in ("no2", "nox", "pm10") for t in times]
+    df = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
+    wrong = [False, True, True, False, True]
+    assert (mb._flags(df) == "suspect").tolist() == [*wrong, *wrong, *[False] * 5]
+    for v in ("no2", "pm10"):
+        part = df[df["series_id"].str.endswith(v)].reset_index(drop=True).assign(quality_flag="preliminary")
+        common.save_frame(part, mb.NAME, f"history_tezno_{v}_20220901")
+    assert mb.mark_stored() == ["history_tezno_no2_20220901"] and mb.mark_stored() == []
+    new = pd.read_parquet(common.source_dir(mb.NAME) / "history_tezno_no2_20220901.parquet")
+    assert (new["quality_flag"] == "suspect").tolist() == wrong and (new["value"] == 5.0).all() and site.asked == []
+    read = mb.parse([{"station": "TEZNO", "quantity": "NO2", "items": [item("2024-07-01T09:00")]}], ASKED)[0]
+    assert read["quality_flag"].tolist() == ["suspect"]
+
+
+def test_the_lists_of_doubtful_series_name_series_that_exist():
+    known = {mb.meta(station, name).series_id for station, s in mb.STATIONS.items() for name in s.quantities}
+    doubtful = {k for k in sets.config()["doubtful_keys"] if k.startswith(mb.NAME)}
+    assert {*NOT_COMPARED, *mb.ODD_SERIES, *doubtful} <= known and set(NOT_COMPARED) <= doubtful
+    rules = json.loads((notes.WEB / "sourceNotes.json").read_text(encoding="utf-8"))
+    assert {start for start, _ in rules["sets"] if start.startswith(mb.NAME)} <= doubtful

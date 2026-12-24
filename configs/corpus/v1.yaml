@@ -67,6 +67,12 @@ one_of_quantities: [air_temperature]
 # The loads of sunseed are by its description meters of industrial consumers and nodes calculated along the grid.
 customers:
   sunseed: {electric_load: company, "*": household}
+# Not right, or not alike over the years, by comparison with stations near by (D-218)
+doubtful_keys:
+  - "maribor_air:TEZNO:air_temp_c"  # too warm on sunny days, and since 29 January 2026 by night too
+  - "maribor_air:TEZNO:pm10"        # higher since 29 January 2026 than before, against ARSO's stations in Maribor
+  - "maribor_air:TEZNO:no2"         # wrong for a month in 2022 and twelve weeks in 2024, which the means still hold
+  - "maribor_air:TEZNO:nox"
 household_keys: ["published:household_load:"]  # one home, given away by its owner; the same rule for all
 
 # Prices of fuel at 600 stations are few signals many times: so many of one fuel are taken, the longest first

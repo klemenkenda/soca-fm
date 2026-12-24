@@ -537,6 +537,8 @@
     "telraam": "Ti števci štejejo s kamero. V temi ne loči avtomobilov, koles in pešcev, zato so števila ponoči prenizka, pogosto 0. To ne pomeni prazne ceste.",
     "nova_gorica_traffic": "Urna štetja kamer v Novi Gorici do 20. decembra 2026. V temi ne ločijo avtomobilov, koles in pešcev: nič avtomobilov ponoči ne pomeni prazne ceste.",
     "maribor_air": "Informativni podatki NLZOH, ki jih objavlja Mestna občina Maribor in niso dokončno potrjeni. Tezno in Pohorje nista postaji ARSO.",
+    "maribor_tezno_temperature": "Temperatura na Teznem je v primerjavi z bližnjima postajama ARSO previsoka: do januarja 2026 ob sončnih dneh, poleti opoldne za približno 4 do 5 °C, od takrat pa tudi ponoči, za več stopinj. Vzrok ni znan.",
+    "maribor_tezno_pm10": "Prah (PM10) na Teznem: od 29. januarja 2026 so vrednosti v primerjavi s postajama ARSO v Mariboru višje. Ne primerjajte jih s prejšnjimi leti. Podatki so informativni in niso dokončno potrjeni.",
     "port_koper": "Surove vrednosti pristanišča. Hrup je merjen v pristanišču, ne pri hišah, in je po navedbi pristanišča informativen. Katere delce šteje vrednost prahu, ni navedeno: to ni PM10.",
     "lpt_parking": "Prosta mesta za dnevne uporabnike vsakih 10 minut, s strani podjetja LPT. Tu so samo parkirišča, ki objavijo število: ni parkirišč P+R in tistih samo za abonente.",
     "ehyd": "Surove meritve postaj v Avstriji, ki jih izdajatelj ni preveril. Pride približno ena vrednost na uro, običajno stara od 45 do 90 minut. Vsako jezero meri gladino od svoje ničle, zato gladin dveh jezer ni mogoče primerjati. Pretok Drave, Möll in Mure uravnavajo elektrarne. Slovenske visokovodne vrednosti za te postaje ne veljajo, zato opozoril iz njih ni.",

@@ -10,6 +10,7 @@ import pytest
 
 pytest.importorskip("psycopg")
 
+from soca_fm.registry.doubtful import NOT_COMPARED
 from soca_fm.auth.access import Access
 from soca_fm.chat import compute, tools, words
 from soca_fm.chat.tools import Desk
@@ -512,6 +513,13 @@ def test_the_distribution_of_public_values_is_told(twin):
     v = got["results"][0]["values"]
     assert got["places_compared"] == v["places"] == 5 and v["min"].endswith("°C") and v["highest_place"] == "Station 6"
     assert words.fill("Highest at Station 6: {r1.max}.", d.results, "?", d.names, "en", d.days, d.counts)
+
+
+def test_a_doubtful_series_is_not_compared(twin):
+    twin.execute("UPDATE series SET key = %s WHERE series_id = 6", [NOT_COMPARED[0]])
+    got = desk(twin).run("ranking", {"quantity": "temperatura"})
+    assert not any(r["about"].startswith("Air temperature at 2 m") and r["about"].endswith("Station 6") for r in got["results"])
+    assert got["results"][0]["about"].endswith("Station 5")
 
 
 def test_a_ranking_with_closed_places_tells_no_order(twin):

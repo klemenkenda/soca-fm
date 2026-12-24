@@ -93,7 +93,8 @@
     "circle": "a direction: 359° and 1° are neighbours, it has to be split first",
     "many_alike": "many are alike, {{n}} of them are enough",
     "household": "it shows how a household lives",
-    "company": "it shows what a single company uses"
+    "company": "it shows what a single company uses",
+    "doubtful": "compared with stations near by the values are not right, or not alike over the years"
   },
   "reasonName": {
     "too_short": "Too short",
@@ -107,7 +108,8 @@
     "circle": "Directions",
     "many_alike": "Many alike",
     "household": "Meters of households",
-    "company": "Meters of single companies"
+    "company": "Meters of single companies",
+    "doubtful": "Doubtful values"
   },
   "usable": "Usable",
   "stateMeans": {

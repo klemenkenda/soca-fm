@@ -3,6 +3,10 @@
     "eea_aq": "2005-01-01T00:00:00Z",
     "radioaktivnost": "2018-09-03T00:00:00Z"
   },
-  "sets": [["published:telraam_", "telraam"]],
+  "sets": [
+    ["published:telraam_", "telraam"],
+    ["maribor_air:TEZNO:air_temp_c", "maribor_tezno_temperature"],
+    ["maribor_air:TEZNO:pm10", "maribor_tezno_pm10"]
+  ],
   "without": [["published:telraam_", ":night"]]
 }

@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from soca_fm import admins_only, basin
 from soca_fm.auth.access import Access
+from soca_fm.registry.doubtful import NOT_COMPARED
 from soca_fm.registry.series_names import slovenian
 from soca_fm.store import read
 from soca_fm.store.existing import existing
@@ -1115,7 +1116,7 @@ class Desk:
         for kind in [a.kind] if a.kind else KINDS:  # one after another: a model of a grid has thousands of places
             rows = [
                 r for r in registry.series(self.conn, self.access, **how, kind=kind)
-                if r["source"] in self._sources and r["entity_id"] is not None and (near is None or r["entity_id"] in near)
+                if r["source"] in self._sources and r["entity_id"] is not None and r["key"] not in NOT_COMPARED and (near is None or r["entity_id"] in near)
             ]  # fmt: skip
             if not rows:
                 continue
