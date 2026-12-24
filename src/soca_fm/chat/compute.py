@@ -134,6 +134,34 @@ def against_years(frame: pd.DataFrame, first: dt.date, last: dt.date, total: boo
     return out
 
 
+def histogram(values: Sequence[float], most: int = 14) -> list[tuple[float, float, int]]:
+    """(from, to, how many) in steps of 1, 2 or 5 times a power of ten; the last one holds its upper end too."""
+    x = np.asarray([v for v in values if math.isfinite(v)], dtype=float)
+    if not len(x):
+        return []
+    low, high = float(x.min()), float(x.max())
+    if high == low:
+        return [(low, high, len(x))]
+    power = 10.0 ** math.floor(math.log10((high - low) / most))
+    step = next(k * power for k in (1, 2, 5, 10, 20) if (high - low) / (k * power) <= most - 2)
+    first, last = math.floor(low / step + 1e-9), math.ceil(high / step - 1e-9)
+    at = np.clip(np.floor(x / step + 1e-9).astype(int), first, last - 1) - first
+    n = np.bincount(at, minlength=last - first)
+    return [
+        (float(f"{(first + i) * step:.12g}"), float(f"{(first + i + 1) * step:.12g}"), int(c)) for i, c in enumerate(n)
+    ]
+
+
+def distribution(values: Sequence[float]) -> Numbers:
+    """How the values of many places lie: the ends, the quarters, the middle, the mean, and the bars."""
+    x = np.asarray([v for v in values if math.isfinite(v)], dtype=float)
+    if not len(x):
+        return {}
+    q1, median, q3 = (float(q) for q in np.percentile(x, [25, 50, 75]))
+    return {"n": len(x), "min": float(x.min()), "q1": q1, "median": median, "q3": q3, "max": float(x.max()),
+            "mean": float(x.mean()), "bars": histogram(values)}  # fmt: skip
+
+
 def _in_year(day: dt.date, year: int) -> dt.date:
     return day.replace(year=year, day=28) if (day.month, day.day) == (2, 29) else day.replace(year=year)
 

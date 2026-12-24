@@ -81,7 +81,7 @@ export default function Chat({ state, onClose }: { state: ChatState; onClose: ()
         ) : (
           <p className={css.closed}>{state.why && state.why !== 'off' && state.why !== 'no_key' && state.opens_at ? t(`chat.limit.${state.why}`, { time: formatTime(state.opens_at, lang) }) : t('chat.off')}</p>
         )}
-        <small>{t('chat.always')}{state.ready && ` ${t('chat.left', { n: state.left_today })}.`}</small>
+        <small>{state.model && `${t('chat.model', { name: state.model_name ?? state.model, id: state.model, provider: state.provider, interpolation: { escapeValue: false } })} `}{t('chat.always')}{state.ready && ` ${t('chat.left', { n: state.left_today })}.`}</small>
       </form>
     </aside>
   );
@@ -109,6 +109,7 @@ function Reply({ turn }: { turn: Turn }) {
     <div className={css.reply} data-outcome={turn.outcome} lang={turn.lang}>
       <p className={css.words}>{turn.text ?? t('chat.nothing')}</p>
       {turn.written_by === 'server' && (turn.why === 'hidden' || turn.why === 'numbers') && <p className={css.server}>{t(`chat.server.${turn.why}`)}</p>}
+      {turn.written_by === 'model' && turn.why === 'hidden' && <p className={css.server}>{t('chat.server.filled')}</p>}
       {turn.blocks.map((b, i) => <BlockView key={i} block={b} />)}
       <Sent id={turn.id} />
     </div>

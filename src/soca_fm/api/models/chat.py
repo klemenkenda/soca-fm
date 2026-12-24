@@ -17,6 +17,9 @@ class ChatReady(Model):
     )
     left_today: int = Field(description="Questions this person has left today.")
     opens_at: dt.datetime | None = None
+    model: str | None = Field(None, description="The language model that answers, by the setting of the server.")
+    model_name: str | None = Field(None, description="The same as people write it.")
+    provider: str | None = Field(None, description="Through whom it is asked.")
 
 
 class ChatLink(Model):
@@ -42,7 +45,7 @@ class ChatChart(Model):
     type: Literal["chart"]
     kind: Literal["line", "bars"]
     series: list[ChatLine]
-    category: Literal["hour", "weekday", "month", "year", "each_month"] | None = Field(
+    category: Literal["hour", "weekday", "month", "year", "each_month", "range"] | None = Field(
         None, description="Of bars: what they stand for; the first of a point is its name."
     )
     from_: str | None = Field(None, alias="from")
@@ -97,7 +100,9 @@ class ChatTurn(Model):
     outcome: Literal["answer", "refused", "nothing"] | None = None
     written_by: Literal["model", "server"] | None = None
     why: Literal["hidden", "numbers", "hazard", "only_reads", "off_topic"] | None = Field(
-        None, description="Why our server wrote the words, or why the question was refused."
+        None,
+        description="Why our server wrote the words, or why the question was refused; `hidden` with words of the model: our "
+        "server put values in that the model did not see.",
     )
     text: str | None = Field(None, description="Plain text in the language of the question.")
     blocks: list[ChatBlock]
