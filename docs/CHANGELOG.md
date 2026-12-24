@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Web pages without terms for programs are asked once, not six times, when they refuse (code)
+
+- Our usual session repeats a 429 and a 5xx up to five times. Thirteen connectors that read web pages or feeds whose owners promise nothing now use one of its own: one repeat after 10 seconds for a 5xx or a lost connection, none for a 429, after which the run asks that site for nothing more. They are borzen, celje_cuts, eles, eles_slovenija, goriva_si, lpt_parking, nib_buoy, plants_live, police_accidents, power_cuts, radioaktivnost, sos112 and zzzs_rizddz. Open data services with an API stay as they were.
+- To deploy: pull; `jobs restart lpt_parking`. The other jobs start anew by themselves. No migration.
+
 ## 2026-12-24: What the assistant for problems knows: four lessons corrected, seven new, D-203 (code)
 
 - Corrected: long zeros of ENTSO-E, missing means, ARSO's archive (that outage is over, and a run outside 10 to 20 UTC proves nothing) and the feeds of NAP that answered 404.

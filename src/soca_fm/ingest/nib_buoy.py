@@ -50,8 +50,9 @@ import pandas as pd
 
 from . import timeutil
 from .chunks import Chunk, plan_years, run_chunks
-from .common import CACHE_DIR, RateLimiter, get_session, out_path, save_raw, write_series_meta
+from .common import CACHE_DIR, RateLimiter, out_path, save_raw, write_series_meta
 from .contract import Alias, Connector, Opt, Options, Product
+from .http import calm_session
 from .meta import SeriesMeta, period
 
 NAME = "nib_buoy"
@@ -177,7 +178,7 @@ def _ca_bundle(sess) -> str:
 def _session():
     import requests
 
-    sess = get_session()
+    sess = calm_session()
     if (CACHE_DIR / "nib_ca_bundle.pem").exists():
         sess.verify = str(CACHE_DIR / "nib_ca_bundle.pem")
         return sess

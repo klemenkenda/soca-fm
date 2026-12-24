@@ -31,8 +31,9 @@ import pandas as pd
 
 from . import common
 from .chunks import Chunk, run_chunks
-from .common import RateLimiter, get_session, write_series_meta
+from .common import RateLimiter, write_series_meta
 from .contract import Connector, Options, Product
+from .http import calm_session
 from .meta import SeriesMeta
 
 NAME = "eles_slovenija"
@@ -173,7 +174,7 @@ class Report:
     """The public Power BI report embedded in the ELES page."""
 
     def __init__(self):
-        self.sess, self.lim = get_session(), RateLimiter(1.5)
+        self.sess, self.lim = calm_session(), RateLimiter(1.5)
         self.remembered = self._recall()
         if not self.remembered:
             self._find()
