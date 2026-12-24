@@ -63,9 +63,13 @@ one_of_step: 1h
 one_of_quantities: [air_temperature]
 
 # Meters of single households are left out until the owner has said yes to them, whatever the licence. The quantities
-# named are the loads of transformers and feeders in the same source.
+# named are other loads in the same source: by its description (D-014 and after) meters of industrial consumers and
+# nodes calculated along the grid, not checked against a list of the meters. So what is as small as a home is left out too.
 households:
   sunseed: [electric_load]
+household_kw: 5          # a mean load below this could be a single home
+household_kw_of: [sunseed]
+household_keys: ["published:household_load:"]  # one home, given away by its owner; the same rule for all
 
 # Prices of fuel at 600 stations are few signals many times: so many of one fuel are taken, the longest first
 few:
@@ -82,7 +86,8 @@ licence:
   geosphere: open
   energy_charts: open
   published: open
-  river_quality: open
+  river_quality: open    # some samples a year: left out as "samples", not for its licence
+  arso_river_quality: inside  # the same samples newer; CC BY-ND, so weights that saw it would be a question
   bike_share: open
   ehyd: open
   lightning: open

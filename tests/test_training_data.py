@@ -265,6 +265,8 @@ def test_judge_answer_and_export(world, tmp_path):
     # labelled by the end of the hour already: the time is not moved
     assert rows["time"].min() == now - dt.timedelta(hours=2400)
     assert json.loads((out / "split.json").read_text())["train_to"] == "2023-12-31"
+    assert "the values are those of the database on" in (out / "README.md").read_text(encoding="utf-8")
+    assert not (tmp_path / "set.unfinished").exists()
     with pytest.raises(FileExistsError):
         export.export(conn, out, Choice())
     manifest = export.export(conn, tmp_path / "inside", Choice(), inside=True)
@@ -324,3 +326,28 @@ def test_the_weather_goes_out_as_it_was_issued_at_the_nearest_point(world, tmp_p
     assert rows["issue_time"].nunique() == 2 and rows["valid_time"].nunique() == 1
     near = pq.read_table(tmp_path / "set" / "weather_points.parquet").to_pandas()
     assert list(near["target"]) == ["rain"] and list(near["point"]) == ["46.00_14.50"]
+
+
+def test_a_load_as_small_as_a_home_is_left_out_with_the_homes():
+    from soca_fm.training_data import count
+
+    for mean, reason in ((4.0, "household"), (40.0, None)):
+        s = sets.Series(1, "sunseed", "electric_load", "", "mean", 1, "1h")
+        row = count.Row(s, "k", "db", None, None, -np.inf, np.inf, context.Place(None, None))
+        found = count.settle(row, 480000, mean + noise(5000) / 100)
+        assert (found is None) == (reason is not None) and (s.reason and s.reason.code) == reason
+        assert bool(s.values) == (reason is None)
+
+
+def test_a_stopped_export_leaves_nothing_and_the_backup_does_not_take_it(world, tmp_path, monkeypatch):
+    from soca_fm.jobs import backup
+    from soca_fm.training_data import Choice, count, export
+
+    conn, _, now = world
+    count.run(conn, now)
+    monkeypatch.setattr(export, "FREE", float("inf"))
+    with pytest.raises(export.DiskFull):
+        export.export(conn, tmp_path / "set", Choice())
+    assert not list(tmp_path.iterdir())
+    monkeypatch.undo()
+    assert backup.skipped("corpus/v1/data/water_1d.parquet")

@@ -14,6 +14,9 @@ if TYPE_CHECKING:
 
 EN = {
     "title": "Data card: Slovenian series for training a forecasting model, version {v}",
+    "written": "Which series are in it was judged on {day}; the values are those of the database on {today}.",
+    "customers": "The loads of the SUNSEED project are, by the description of the source, meters of industrial consumers and nodes "
+    "calculated along the grid. This was not checked against a list of the meters. Loads below {kw} kW on average are left out, as they could be a home.",
     "made": "Judged {day}. {n} series, {values} values. Hourly series of at least {h} years, daily ones of at least {d}.",
     "set": "What is in it", "field": "Field", "step": "Step", "series": "Series", "whole": "All three parts",
     "short": "Shorter", "train": "Training only", "values": "Values", "years": "Years",
@@ -43,6 +46,9 @@ EN = {
 }  # fmt: skip
 SL = {
     "title": "Opis podatkov: slovenske vrste za učenje modela za napovedovanje, različica {v}",
+    "written": "Katere vrste so v zbirki, je bilo presojeno {day}; vrednosti so take, kot so bile v bazi {today}.",
+    "customers": "Odjemi projekta SUNSEED so po opisu vira števci industrijskih odjemalcev in vozlišča, izračunana vzdolž omrežja. "
+    "S seznamom števcev to ni preverjeno. Odjemi, ki so v povprečju pod {kw} kW, so izpuščeni, ker bi lahko bili gospodinjstvo.",
     "made": "Presojeno {day}. Vrst: {n}, vrednosti: {values}. Urne vrste z vsaj {h} leta, dnevne z vsaj {d}.",
     "set": "Kaj je v zbirki", "field": "Področje", "step": "Korak", "series": "Vrste", "whole": "Vsi trije deli",
     "short": "Krajše", "train": "Samo za učenje", "values": "Vrednosti", "years": "Leta",
@@ -82,7 +88,12 @@ def _cell(text: object) -> str:
 
 
 def write(
-    taken: Sequence[tuple[Row, str]], choice: Choice, credit: Mapping[str, Credit], at: dt.datetime, lang: str
+    taken: Sequence[tuple[Row, str]],
+    choice: Choice,
+    credit: Mapping[str, Credit],
+    at: dt.datetime,
+    lang: str,
+    written: dt.date | None = None,
 ) -> str:
     from .context import WEATHER_FROM
 
@@ -110,6 +121,8 @@ def write(
         ),
         "",
     ]
+    if written:
+        out += [say("written", day=date(at.date()), today=date(written)), ""]
     out += [
         f"## {t['set']}",
         "",
@@ -157,5 +170,8 @@ def write(
         out.append(
             f"| {_cell(title or name)} (`{name}`) | {n_} | {shown} | {t[licence(name)]} | {_cell(attribution)} |"
         )
-    out += ["", f"## {t['limits']}", "", *(f"- {x}" for x in t["limits_text"]), ""]
+    out += ["", f"## {t['limits']}", "", *(f"- {x}" for x in t["limits_text"])]
+    if any(r.s.source in cfg["household_kw_of"] for r, _ in taken):
+        out.append(f"- {say('customers', kw=cfg['household_kw'])}")
+    out.append("")
     return "\n".join(out)

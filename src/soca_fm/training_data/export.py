@@ -25,6 +25,7 @@ import datetime as dt
 import hashlib
 import json
 import logging
+import shutil
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -37,7 +38,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from soca_fm.auth import Access
-from soca_fm.store import db
+from soca_fm.store import db, stale
 
 from . import count, view
 from .context import WEATHER_FROM
@@ -49,6 +50,16 @@ Conn = psycopg.Connection[Any]
 SCHEMA = pa.schema([("key", pa.string()), ("time", pa.timestamp("s", tz="UTC")), ("value", pa.float32())])
 VARIABLES = {"tp": ["tp"], "2t": ["2t"], "wind": ["10u", "10v"]}
 RUNS = 40  # of the weather forecast in one query
+FREE = 50e9  # bytes that must stay free on the disk
+
+
+class DiskFull(Exception):
+    """Less than ``FREE`` would stay free."""
+
+
+def room(path: Path) -> None:
+    if (free := shutil.disk_usage(path).free) < FREE:
+        raise DiskFull(f"only {free / 1e9:.0f} GB are free")
 
 
 def ends(row: count.Row, first: int, n: int, period_end: bool) -> Any:
@@ -79,6 +90,7 @@ def _data(conn: Conn, rows: list[count.Row], listed: dict[int, view.Row], labels
     with pq.ParquetWriter(path, SCHEMA, compression="zstd") as writer:
         for source in (count._of_db(conn, held, step), count._of_lake([r for r in rows if r.backend == "lake"])):
             for r, first, y in source:
+                room(path.parent)
                 y = values(r, listed[r.s.id].s.stretches, first, y)
                 ok = np.isfinite(y)
                 if not ok.any():
@@ -169,6 +181,7 @@ def _weather(conn: Conn, targets: pd.DataFrame, wanted: list[str], out: Path) ->
             )
             some = [i for i in ids if of.at[i, "point"] in set(best)]
             for k in range(0, len(mine), RUNS):
+                room(out)
                 part = dict(mine[k : k + RUNS])
                 got = pd.DataFrame(conn.execute(
                     "SELECT run_id, series_id, valid_ts, value FROM forecast_value WHERE run_id = ANY(%s) AND series_id = ANY(%s) "
@@ -186,11 +199,26 @@ def _weather(conn: Conn, targets: pd.DataFrame, wanted: list[str], out: Path) ->
 
 
 def export(conn: Conn, out: Path, choice: view.Choice, *, inside: bool = False, weather: bool = True) -> dict[str, Any]:
-    """Write the set into the empty directory ``out`` and return its manifest."""
-    out = Path(out)
-    if out.exists() and any(out.iterdir()):
-        raise FileExistsError(f"{out} is not empty")
-    (out / "data").mkdir(parents=True, exist_ok=True)
+    """Write the set into the new or empty directory ``out`` and return its manifest. It is written beside it and gets its
+    name at the end, so ``out`` is whole or not there."""
+    final = Path(out)
+    if final.exists() and any(final.iterdir()):
+        raise FileExistsError(f"{final} is not empty")
+    out = final.with_name(final.name + ".unfinished")
+    (out / "data").mkdir(parents=True)  # refuses if another export is writing, or one was killed
+    try:
+        manifest = _write(conn, out, choice, inside=inside, weather=weather)
+        if final.exists():
+            final.rmdir()  # empty, see above
+        out.rename(final)
+    except BaseException:
+        shutil.rmtree(out, ignore_errors=True)
+        raise
+    return manifest
+
+
+def _write(conn: Conn, out: Path, choice: view.Choice, *, inside: bool, weather: bool) -> dict[str, Any]:
+    room(out)
     system = Access.system()
     j = view.judged(conn)
     allowed = ("open", "inside") if inside else ("open",)
@@ -237,7 +265,9 @@ def export(conn: Conn, out: Path, choice: view.Choice, *, inside: bool = False, 
     (out / "split.json").write_text(
         json.dumps({"id": choice.split_id, **split, "apart_days": cfg["apart"]}, indent=1), encoding="utf-8"
     )
-    (out / "README.md").write_text(view.card_of(conn, taken, choice, j, "en"), encoding="utf-8", newline="\n")
+    (out / "README.md").write_text(
+        view.card_of(conn, taken, choice, j, "en", dt.datetime.now(dt.UTC).date()), encoding="utf-8", newline="\n"
+    )
     files = {}
     for path in sorted(p for p in out.rglob("*") if p.is_file()):
         with path.open("rb") as f:
@@ -253,6 +283,8 @@ def export(conn: Conn, out: Path, choice: view.Choice, *, inside: bool = False, 
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    from soca_fm.jobs.common import low_priority
+
     ap = argparse.ArgumentParser(prog="python -m soca_fm.training_data export", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)  # fmt: skip
     ap.add_argument("--out", required=True, type=Path)
@@ -268,9 +300,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     choice = view.Choice(split=a.split, min_h=a.min_h, min_d=a.min_d, domain=a.domain, quantity=a.quantity)
-    with db.connect() as conn:
+    low_priority()
+    if other := stale.others_running(count.OTHERS):
+        log.error("nothing done: %s is running", other)
+        return 1
+    with db.connect() as conn, stale.brake(conn) as pulled:
         conn.execute("SET TRANSACTION READ ONLY")
-        found = export(conn, a.out, choice, inside=a.inside, weather=not a.no_weather)
+        try:
+            found = export(conn, a.out, choice, inside=a.inside, weather=not a.no_weather)
+        except (psycopg.errors.QueryCanceled, DiskFull) as e:
+            if isinstance(e, psycopg.errors.QueryCanceled) and not pulled.is_set():
+                raise
+            log.error("stopped, nothing is left behind: %s", e if isinstance(e, DiskFull) else "the API got slow")
+            conn.rollback()
+            return 1
     size = sum(f["bytes"] for f in found["files"].values())
     log.info("%d series, %.0f MB -> %s", found["series"], size / 1e6, a.out)
     return 0
