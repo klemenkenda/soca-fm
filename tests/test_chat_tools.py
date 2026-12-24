@@ -318,3 +318,85 @@ def test_a_closed_series_has_a_made_up_number_for_the_model(twin):
         == "series 25 is not there"
     )
     assert analyse(d, "summary", [MADE_UP + 9])["error"].endswith("is not there")
+
+
+def test_a_ranking_compares_what_is_alike_and_new(twin):
+    d = desk(twin)
+    twin.execute("""UPDATE entity SET attrs = '{"water_body": "Dolga"}' WHERE entity_id = 6""")
+    got = d.run("ranking", {"quantity": "temperatura"})  # 1..6 every hour; the daily ones are not mixed in
+    assert [r["about"] for r in got["results"]][:2] == [
+        "Air temperature at 2 m, Station 6",
+        "Air temperature at 2 m, Station 5",
+    ]
+    assert got["results"][0]["river"] == "Dolga" and "(Dolga)" in d.blocks[0]["rows"][0][0]
+    assert got["places_compared"] == 5 and [b["type"] for b in d.blocks] == [
+        "table",
+        "method",
+    ]  # 3: its newest is wrong
+    low = desk(twin).run("ranking", {"quantity": "temperatura", "lowest": True})
+    assert low["results"][0]["about"].endswith("Station 1")
+    twin.execute("UPDATE series_latest SET ts = '2026-01-01' WHERE series_id = 6")
+    old = desk(twin).run("ranking", {"quantity": "temperatura"})
+    assert (
+        old["results"][0]["about"].endswith("Station 5") and old["places_left_out_as_older_or_measured_otherwise"] == 2
+    )
+    # nothing of a closed source, also for who may see it
+    assert "nothing" in desk(twin, GRANTED).run("ranking", {"quantity": "active_power"})
+
+
+def test_usual_is_told_with_the_years_and_drawn(twin):
+    twin.execute(
+        "INSERT INTO obs (series_id, ts, value) SELECT 1, make_timestamptz(y, 1, d, 12, 0, 0, 'UTC'), y - 2000 "
+        "FROM generate_series(2022, 2025) y, generate_series(1, 3) d"
+    )
+    twin.execute("UPDATE series SET first_ts = '2022-01-01' WHERE series_id = 1")
+    d = desk(twin)
+    (got,) = analyse(d, "usual", [1])["results"]
+    v = got["values"]
+    assert v["other_years"] == 4 and v["usual"] == "23.5 °C" and v["years_that_were_lower"] == 0
+    assert (v["record_year"], v["least_year"], v["first_year"]) == (2025, 2022, 2022)
+    assert [p[0] for p in d.blocks[0]["series"][0]["points"]] == [str(y) for y in range(2022, 2027)]
+    assert d.blocks[1]["how"] == "mean_usual"
+    assert "other_years" not in analyse(desk(twin), "usual", [2])["results"][0]["values"]  # no other years
+
+
+def test_a_quantity_without_open_series_is_said_so_at_once_and_alike(twin):
+    """Whether there are none or only closed ones: a person without the right is told the same."""
+    twin.execute(
+        "INSERT INTO quantity (code, name_en, name_sl, unit) VALUES ('fuel_price', 'Fuel price', 'Cena goriva', 'EUR/L')"
+    )
+    d = desk(twin)
+    none = d.run("series_of", {"near": 3, "quantity": "diesel"})["nothing"]
+    closed = d.run("series_of", {"near": 3, "quantity": "active_power"})["nothing"]
+    assert none.replace("fuel_price", "x") == closed.replace("active_power", "x") and "open to this person" in none
+    assert "no_series" in d.run("find", {"text": "diesel"})["quantities"][0]
+    assert "nothing" not in desk(twin, GRANTED).run("series_of", {"source": "sunseed", "quantity": "active_power"})
+
+
+def test_a_series_that_stops_has_no_gap_at_its_end(twin):
+    twin.execute("DELETE FROM obs WHERE series_id = 1 AND ts > '2026-01-02T00:00Z'")
+    v = analyse(desk(twin), "gaps", [1])["results"][0]["values"]
+    assert v["count"] == 0 and v["missing_share"] == 0 and v["no_values_since"] == "2026-01-02T01:00:00+01:00"
+    assert "no_values_since" not in analyse(desk(twin), "gaps", [2])["results"][0]["values"]
+
+
+def test_slovenian_names_and_short_licences(twin):
+    d = desk(twin, lang="sl")
+    analyse(d, "summary", [1])
+    assert d.blocks[0]["series"][0]["name"] == "Temperatura zraka, Station 1"
+    twin.execute(
+        """UPDATE series SET meta = '{"name": "Air temperature at 5 cm"}', entity_id = 1 WHERE series_id = 2"""
+    )
+    several = desk(twin, lang="sl")
+    analyse(several, "summary", [1])
+    assert several.blocks[0]["series"][0]["name"] == "Temperatura zraka (Air temperature at 2 m), Station 1"
+    assert tools._short("CC BY 4.0 (ARSO lists it on OPSI, no restrictions); the pages state none") == "CC BY 4.0"
+    assert tools._short("stated per dataset; CC BY 4.0") == "stated per dataset" and tools._short(None) is None
+
+
+def test_one_day_is_one_day(twin, monkeypatch):
+    found = {"r": 0.4, "lag": 1, "pairs": 300, "at_the_edge": False}
+    monkeypatch.setattr(tools.compute, "correlation", lambda *a: found)
+    ask = {"kind": "correlation", "series_ids": [19, 20], **DAYS}
+    assert desk(twin).run("analyse", ask)["results"][0]["values"]["lag"] == "1 day"
+    assert desk(twin, lang="sl").run("analyse", ask)["results"][0]["values"]["lag"] == "1 dan"

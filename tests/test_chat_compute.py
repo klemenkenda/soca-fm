@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import datetime as dt
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -84,3 +86,22 @@ def test_gaps_also_at_the_ends():
     assert g["missing_share"] == pytest.approx(32 / 110)
     assert compute.gaps(f["ts"], pd.Timedelta(hours=1), start, f["ts"].iloc[-1])["count"] == 0
     assert compute.gaps(ts.iloc[:0], pd.Timedelta(hours=1), start, end)["missing_share"] == 1.0  # nothing at all
+
+
+def test_a_time_against_the_same_days_of_other_years():
+    ts = pd.date_range("2019-12-31T23:00Z", "2026-11-30T22:00Z", freq="1D")
+    local = ts.tz_convert("Europe/Ljubljana")
+    value = np.where(local.month == 11, local.year - 2019.0, 100.0)  # 1 mm a day in November 2020, 2 in 2021 ...
+    f = pd.DataFrame({"ts": ts, "value": value})
+    f = f[~((local.year == 2023) & (local.month == 11) & (local.day > 5))]
+    rows = {r["key"]: r for r in compute.against_years(f, dt.date(2026, 11, 1), dt.date(2026, 11, 30), True)}
+    assert sorted(rows) == [2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    assert (
+        rows[2020]["mean"] == 30 and rows[2026]["mean"] == 210 and [k for k, r in rows.items() if r["thin"]] == [2023]
+    )
+    # over the new year: the year is that of the beginning; 29 February has its place in every year
+    winter = {r["key"]: r for r in compute.against_years(f, dt.date(2024, 12, 1), dt.date(2025, 2, 28), False)}
+    assert winter[2024]["mean"] == 100 and 2019 not in {k for k, r in winter.items() if not r["thin"]}
+    leap = compute.against_years(f, dt.date(2024, 2, 29), dt.date(2024, 2, 29), False)
+    assert [r["key"] for r in leap] == [2020, 2021, 2022, 2023, 2024, 2025, 2026]
+    assert compute.against_years(f, dt.date(2020, 1, 1), dt.date(2025, 1, 1), False) == []

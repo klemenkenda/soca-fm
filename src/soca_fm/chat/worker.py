@@ -46,6 +46,7 @@ STEP = {
     "latest": "read",
     "analyse": "compute",
     "pair": "compute",
+    "ranking": "read",
     "events": "compute",
 }
 log = logging.getLogger("soca_fm.chat")
@@ -67,7 +68,10 @@ SAY = {
         "sl": "Pomagam lahko samo pri tej strani in njenih podatkih.",
     },
     "nothing": {"en": "I found nothing that fits.", "sl": "Ničesar ustreznega nisem našel."},
-    "links": {"en": "This is what I found.", "sl": "To sem našel."},
+    "links": {
+        "en": "I have no value that answers this. These pages are the nearest that I found.",
+        "sl": "Vrednosti, ki bi odgovorila na to, nimam. Najbližje so te strani, ki sem jih našel.",
+    },
 }  # fmt: skip
 LINKS = {"hazard": ("/alerts", "/situation", "/forecasts"), "only_reads": (), "off_topic": ()}
 
@@ -213,7 +217,7 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
     links = _links(desk, final.links)
     if not links and by == "server" and not desk.results:
         links = _links(desk, list(desk.links))
-    blocks = list(desk.blocks)
+    blocks = desk.shown(words.used(final.text) if by == "model" else set())
     if links:
         blocks.append({"type": "links", "items": links})
     return {
@@ -261,8 +265,9 @@ def work(
     known = [str(today.year), *(e["answer"] for e in earlier), *(e["question"] for e in earlier)]
     calls: list[Row] = []
     again = 0
-    for i in range(talk.ROUNDS):
-        last = i == talk.ROUNDS - 1 or time.monotonic() - began > TOTAL_S - talk.SECONDS
+    for i in range(talk.ROUNDS + 1):  # one more only to put right the words of the last
+        late = time.monotonic() - began > TOTAL_S - talk.SECONDS
+        last = i >= talk.ROUNDS - 1 or late
         payload = talk.body(limits.model, messages, last)
         text = json.dumps(payload["messages"], ensure_ascii=False)
         if any(admins_only.named(part) for part in (text, question)):
@@ -282,7 +287,7 @@ def work(
             fault = not_yet(desk, said.final, question, known)
             if fault:
                 note(refused={"why": fault[0], "text": said.final.text})
-            if fault and said.closing and not last and again < AGAIN:
+            if fault and said.closing and i < talk.ROUNDS and not late and again < AGAIN:
                 again += 1
                 messages.append({"role": "assistant", "content": "", "tool_calls": [said.closing]})
                 told = json.dumps({"error": fault[0]}, ensure_ascii=False)

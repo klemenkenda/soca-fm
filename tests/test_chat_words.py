@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from soca_fm.chat.words import NotFromData, Result, Value, fill, number, own, shown, told
+from soca_fm.chat.words import NotFromData, Result, Value, fill, number, own, shown, told, days_near
 
 AT = dt.datetime(2026, 7, 1, 12, 30, tzinfo=dt.UTC)
 OPEN = {
@@ -119,3 +119,63 @@ def test_a_result_that_our_words_have_no_name_for_is_not_called_empty():
     assert own({"r1": Result("a", "a", {"pairs": Value(410)})}, "en") == "a: see below."
     both = {"r1": Result("a / b", "", {"first_minus_second": Value(5.03, "µg/m³"), "pairs": Value(410)})}
     assert own(both, "en") == "a / b: the first is higher on average by: 5.03 µg/m³."
+
+
+NIGHT = dt.date(2026, 12, 24)
+AT = {"r1": Result("a", "a", {"last": Value(2.5, "°C"), "first_at": Value(dt.datetime(2026, 12, 18, 14, tzinfo=dt.UTC), form="time"),
+                              "last_at": Value(dt.datetime(2026, 12, 24, 1, tzinfo=dt.UTC), form="time")})}  # fmt: skip
+ONE = {
+    "r1": Result(
+        "a",
+        "a",
+        {"last": Value(14.0, "µg/m³"), "last_at": Value(dt.datetime(2026, 12, 24, 0, tzinfo=dt.UTC), form="time")},
+    )
+}
+
+
+@pytest.mark.parametrize(
+    ("text", "results", "told"),
+    [  # as the model wrote them in the second trial, where they were thrown away
+        (
+            "I looked for Slovenia’s official electricity-load series, but the energy-charts series ends on 2026-12-22, so "
+            "yesterday (2026-12-23) and its comparison with a week earlier are not available.",
+            {},
+            {dt.date(2026, 12, 22)},
+        ),
+        (
+            "I looked for diesel (fuel) price series around Kranj, but the site has no fuel-price data for November 2026 "
+            "(2026-11-01 to 2026-11-30), so I cannot give the price.",
+            {},
+            set(),
+        ),
+        (
+            "Values cover 18 December 15:00 to 24 December 02:00, so the earlier part of 18 December is missing.",
+            AT,
+            set(),
+        ),
+        (
+            "Na postaji CE bolnica v Celju so danes, 24. 12. 2026, ob 01.00 izmerili PM10; pokrivajo uro od 00.00 do 01.00.",
+            ONE,
+            set(),
+        ),
+    ],
+)
+def test_the_honest_words_of_the_second_trial_hold(text, results, told):
+    question = "PM10 in November 2026?"
+    assert fill(text, results, question, [], "en", {*days_near(NIGHT), *told}) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "what"),
+    [
+        ("The series ends on 2026-10-05.", "2026-10-05"),
+        ("At 03:00 it was less.", "03:00"),
+        ("It rose to 1.00 mm.", "1.00"),  # not an hour
+        ("Padlo je od 0.00 do 1.30 mm.", "1.30"),
+        ("It was 12.30.", "12.30"),
+    ],
+)
+def test_other_days_and_hours_are_still_refused(text, what):
+    with pytest.raises(NotFromData) as e:
+        fill(text, ONE, "?", [], "en", days_near(NIGHT))
+    assert e.value.what.startswith(what)

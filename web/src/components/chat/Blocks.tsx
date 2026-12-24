@@ -52,7 +52,7 @@ function Line({ s }: { s: ChartSeries }) {
     <figure className={css.figure}>
       <Caption s={s} />
       <Suspense fallback={<Loading />}>
-        <TimeChart ts={s.points.map((p) => p[0])} value={s.points.map((p) => p[1])} unit={s.unit ?? ''} localDay={false} lang={i18n.language} label={s.name} />
+        <TimeChart ts={s.points.map((p) => p[0])} value={s.points.map((p) => p[1])} unit={formatUnit(s.unit)} localDay={false} lang={i18n.language} label={s.name} />
       </Suspense>
     </figure>
   );

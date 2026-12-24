@@ -160,6 +160,24 @@ def test_words_that_do_not_hold_go_back_with_the_reason(conn):
     assert "Period: 1 January 2026" in turn["text"]
 
 
+def test_the_last_round_may_be_put_right_once(conn):
+    """Honest words were lost because the fault came in the eighth round."""
+    rounds = [FIND] * (talk.ROUNDS - 1) + [answer("It was 4711 there."), answer("I found the place.")]
+    turn, model = one(conn, *rounds)
+    assert turn["written_by"] == "model" and turn["text"] == "I found the place." and len(model.sent) == talk.ROUNDS + 1
+    assert model.sent[-1]["tool_choice"] != "required"
+    turn, model = one(conn, *rounds[:-1])  # and not for ever
+    assert turn["written_by"] == "server" and len(model.sent) == talk.ROUNDS + 1
+
+
+def test_what_was_tried_beside_the_answer_is_not_shown(conn):
+    other = ("analyse", {"kind": "extremes", "series_ids": [2], **DAYS})
+    turn, _ = one(conn, OPEN, other, answer("The highest was {r1.max}."))
+    assert [b["type"] for b in turn["blocks"]] == ["chart", "method"]
+    turn, _ = one(conn, OPEN, other, answer("See below."))
+    assert [b["type"] for b in turn["blocks"]] == ["chart", "method", "table", "method"]
+
+
 def test_a_list_of_series_is_no_answer(conn):
     """The model finds the series and stops: it is asked to read them, and if it will not, our server does."""
     conn.execute("UPDATE series SET last_ts = now() WHERE series_id = 7")
@@ -174,7 +192,7 @@ def test_a_list_of_series_is_no_answer(conn):
 
 def test_what_was_found_is_never_called_nothing(conn):
     turn, _ = one(conn, FIND, answer("There are 4711.", outcome="nothing"))
-    assert turn["text"] == "This is what I found." and turn["outcome"] == "answer"
+    assert turn["text"].startswith("I have no value that answers this.") and turn["outcome"] == "answer"
     assert "/entities/1" in [i["path"] for i in turn["blocks"][0]["items"]]
 
 
