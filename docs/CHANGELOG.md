@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The page of missing data lists the stations that are silent, D-204 (code)
+
+- New at the top of the page, for operators: "Silent stations", the official live stations without any value for more than a day, with since when and for how long. Also those that are silent for longer than the seven days after which the alerts give up, and those too new for us to know what is usual. A feed that is silent as a whole is one line. After ten lines the rest is folded away.
+- For ARSO's weather and river stations it says whether the station is missing in ARSO's own files of the last day, or is there without new values. For all others the reason is not known, and nothing is said.
+- New: `GET /api/v1/ops/silent-stations`. No new alerts. An alert that ends after seven silent days now has the reason "still silent, see missing data" instead of "given up".
+- To deploy: pull; `jobs restart api`; web build; the alerts take the new reason with their next run. No migration.
+
 ## 2026-12-24: The helper says what the site may show, D-209 (code)
 
 - Of objects such as hospitals the helper said "none is open to you", which can be read as shut. It now says "This site has no hospital near ... that it may show you", and of a count or the nearest "of those that this site may show you", in both languages. It gives no advice on where to go.

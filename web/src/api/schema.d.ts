@@ -2165,6 +2165,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ops/silent-stations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Official live stations that are silent
+         * @description The stations without any value for more than a day, those that fell silent last first, also when they have been
+         *     silent for long or were new to us. A place that has ended is left out. A feed that is silent as a whole is one line.
+         */
+        get: operations["silent_stations_api_v1_ops_silent_stations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/power-grid/day": {
         parameters: {
             query?: never;
@@ -9394,6 +9415,55 @@ export interface components {
             n?: number | null;
             /** Of */
             of?: number | null;
+        };
+        /** OpsSilent */
+        OpsSilent: {
+            /**
+             * Stations
+             * @description Those that fell silent last come first.
+             */
+            stations: components["schemas"]["OpsSilentStation"][];
+        };
+        /**
+         * OpsSilentStation
+         * @description An official live station without a value for more than a day, or a feed of which no station brings any.
+         */
+        OpsSilentStation: {
+            /**
+             * Feed
+             * @description Where a source has several feeds that are published apart; else empty.
+             */
+            feed: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Of
+             * @description Stations of the feed.
+             */
+            of: number;
+            /**
+             * Place
+             * @description null: the whole feed is silent.
+             */
+            place: number | null;
+            /**
+             * Silent
+             * @description Stations in this line.
+             */
+            silent: number;
+            /**
+             * Since
+             * Format: date-time
+             * @description The time of its newest value.
+             */
+            since: string;
+            /** Source */
+            source: string;
+            /**
+             * Why
+             * @description What the provider's own files of the last day hold: `absent`: the station is in none of them. `empty`: it is there without new values. null: not known.
+             */
+            why: ("absent" | "empty") | null;
         };
         /** Original */
         Original: {
@@ -19802,6 +19872,71 @@ export interface operations {
             };
             /** @description No such thing, or not one the caller may see. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    silent_stations_api_v1_ops_silent_stations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsSilent"];
+                };
+            };
+            /** @description Not logged in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Logged in, but not as an operator. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

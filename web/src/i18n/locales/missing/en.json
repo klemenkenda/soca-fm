@@ -30,6 +30,18 @@
     "month": "at least one place brought nothing for a whole month"
   },
   "fewer": "fewer values than the same series once brought",
+  "mute": {
+    "title": "Silent stations",
+    "lead": "Official live stations without any value for more than a day, the latest to fall silent first.",
+    "none": "Every official live station brought a value within the last day.",
+    "since": "since {{time}} ({{long}})",
+    "all_one": "The only station of the source",
+    "all_other": "All {{count}} stations of the source",
+    "absent": "not in the provider's files of the last day",
+    "empty": "in the provider's files, but without new values",
+    "more_one": "{{count}} more, silent for longer",
+    "more_other": "{{count}} more, silent for longer"
+  },
   "live": "Live sources with something missing",
   "archives": "Archives with something missing",
   "coming": "Archives not yet downloaded in full",

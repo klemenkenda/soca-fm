@@ -189,6 +189,26 @@ class OpsMissing(Model):
     irregular: list[OpsMissingFeed] = Field(description="Not judged by time: earthquakes, samples of water, permits.")
 
 
+class OpsSilentStation(Model):
+    """An official live station without a value for more than a day, or a feed of which no station brings any."""
+
+    source: str
+    feed: str = Field(description="Where a source has several feeds that are published apart; else empty.")
+    place: int | None = Field(description="null: the whole feed is silent.")
+    name: str | None
+    silent: int = Field(description="Stations in this line.")
+    of: int = Field(description="Stations of the feed.")
+    since: dt.datetime = Field(description="The time of its newest value.")
+    why: Literal["absent", "empty"] | None = Field(
+        description="What the provider's own files of the last day hold: `absent`: the station is in none of them. "
+        "`empty`: it is there without new values. null: not known."
+    )
+
+
+class OpsSilent(Model):
+    stations: list[OpsSilentStation] = Field(description="Those that fell silent last come first.")
+
+
 class OpsMissingPart(Model):
     start: dt.date
     due: int

@@ -335,6 +335,16 @@ export type OpsMissingCell = Schemas['OpsMissingCell'];
 export type MissingSpan = OpsMissing['span'];
 export type MissingUnit = OpsMissing['unit'];
 
+export type SilentStation = Schemas['OpsSilentStation'];
+/** Official live stations without a value for more than a day. */
+export function useOpsSilent() {
+  return useQuery({
+    queryKey: ['ops-silent'],
+    queryFn: () => unwrap(api.GET('/api/v1/ops/silent-stations')),
+    refetchInterval: EVERY.missing,
+  });
+}
+
 /** What came of what was due, by source; counted each hour. */
 export function useOpsMissing(span: MissingSpan) {
   return useQuery({

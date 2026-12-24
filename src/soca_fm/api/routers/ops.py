@@ -22,7 +22,7 @@ from soca_fm.store.queries import flow as flow_queries
 from soca_fm.store.queries import ingest as ingest_queries
 from soca_fm.store.queries import system
 
-from .. import cache, errors, flow, missing, models
+from .. import cache, errors, flow, missing, models, silent
 from ..access import Access
 from ..deps import Database, require_scope
 from ..errors import not_found
@@ -161,6 +161,13 @@ def missing_hours_of(
     if found is None:
         raise not_found("source")
     return _private(found)
+
+
+@router.get("/silent-stations", response_model=models.OpsSilent, summary="Official live stations that are silent")
+def silent_stations(db: Database, access: Operator) -> Response:
+    """The stations without any value for more than a day, those that fell silent last first, also when they have been
+    silent for long or were new to us. A place that has ended is left out. A feed that is silent as a whole is one line."""
+    return _private(silent.stations(db.conn, access, dt.datetime.now(dt.UTC)))
 
 
 @router.get("/ingest", response_model=models.OpsIngest, summary="What the loader did lately")

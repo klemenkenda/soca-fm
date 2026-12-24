@@ -1369,6 +1369,7 @@ def test_only_operators_reach_the_operators_endpoints(app, client, insider, sche
         "/ops/missing",
         "/ops/missing-at/1",
         "/ops/missing-hours",
+        "/ops/silent-stations",
         "/ops/missing-hours/arso_live",
     ):
         r = client.get(V1 + url)
