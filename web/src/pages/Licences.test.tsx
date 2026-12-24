@@ -20,6 +20,12 @@ test('the products of a source are listed with their DOIs', async () => {
   expect(screen.getByText(/no DOI found/)).toBeInTheDocument();
 });
 
+test('the original files of a source are open to a visitor', async () => {
+  await show({ originals: [{ name: '2025', url: 'https://example.org/2025.xlsx', fetched: '2026-12-24' }] });
+  expect(screen.getByText('Original files')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: '2025', hidden: true })).toHaveAttribute('href', 'https://example.org/2025.xlsx');
+});
+
 test.each([{}, { citations: null }, { citations: [] }])('without a list nothing stands in its place: %j', async (more) => {
   await show(more);
   expect(screen.queryByRole('group')).toBeNull();

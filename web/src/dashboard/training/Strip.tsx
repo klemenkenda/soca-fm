@@ -49,6 +49,8 @@ export function Strip({ plan, years, name, common }: {
   const [at, setAt] = useState<number>();
   const shown = years.slice(from - plan.first_year, end - plan.first_year);
   const n = end - from;
+  // one that ended before the axis begins would else be an empty strip without a word
+  const lastYear = plan.first_year + years.findLastIndex((v) => v != null && v > 0);
   const clamp = (i: number) => Math.max(0, Math.min(n - 1, i));
   const told = (i: number) => {
     const share = shown[i];
@@ -89,6 +91,7 @@ export function Strip({ plan, years, name, common }: {
       {common?.filter(([, b]) => yearOf(b) > from).map(([a, b]) => (
         <i key={a} className={css.common} style={{ left: `${place(yearOf(a))}%`, width: `${Math.max(0.4, place(yearOf(b)) - place(yearOf(a)))}%` }} />
       ))}
+      {lastYear >= plan.first_year && lastYear < from && <span className={css.ended}>{t('training.ended', { year: lastYear })}</span>}
       {at != null && (
         <>
           <i className={css.lit} style={{ left: `${(100 * at) / n}%`, width: `${100 / n}%` }} />

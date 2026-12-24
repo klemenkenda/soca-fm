@@ -149,10 +149,10 @@ def test_every_source_with_measured_series_has_a_licence_and_the_file_is_whole()
     named = set(cfg["licence"]) - {"default"}
     assert not named - set(sources.modules()) - {"soca_rules"}
     assert set(cfg["licence"].values()) <= {"open", "inside", "no"}
-    # what everybody may see on the site need not be free to pass on, but what only some may see is no gift by default
+    # what everybody may see on the site need not be free to pass on, but what only some may see is never passed on
     open_ = {k for k, v in cfg["licence"].items() if v == "open"}
     closed = {k for k in open_ if sources.ACCESS.get(k, ("restricted",))[0] != "public"}
-    assert closed == {"gie", "sensor_community"}  # their terms are free; see the file
+    assert not closed
     assert list(cfg["splits"]) == ["a", "b", "c"] and cfg["split"] in cfg["splits"]
 
 
@@ -204,6 +204,41 @@ def world(db_schema, monkeypatch):
     store.close()
     monkeypatch.undo()
     config.reload()
+
+
+def test_a_series_is_named_in_slovenian_and_two_of_a_place_stay_apart():
+    from soca_fm.training_data.view import Row
+
+    def row(own, quantity=("Price", "Cena"), source="arso_hydro", alone=True):
+        s = series(1)
+        s.source = source
+        day = dt.date(2020, 1, 1)
+        return Row(
+            s,
+            "k",
+            1,
+            "A long title",
+            "public",
+            "water",
+            None,
+            own,
+            quantity,
+            None,
+            "public",
+            day,
+            day,
+            [],
+            None,
+            [],
+            alone,
+        )
+
+    assert row("River discharge").name("sl") == "Pretok reke" and row("River discharge").name("en") == "River discharge"
+    assert row("Net physical exchange with Croatia").name("sl") == "Fizična izmenjava elektrike s Hrvaško, neto"
+    assert row("Some price").name("sl") == "Cena" and row("Some price", alone=False).name("sl") == "Cena (Some price)"
+    assert row("Some price", (None, None)).name("sl") == "Some price" and row(None).name("sl") == "Cena"
+    assert row(None).source_name("sl") == "ARSO, reke in podzemna voda"
+    assert row(None, source="nobody").source_name("sl") == "A long title"
 
 
 def test_judge_answer_and_export(world, tmp_path):

@@ -24,8 +24,8 @@ import re
 import pandas as pd
 
 from . import timeutil
-from .common import get_session
 from .contract import Alias, Connector, Options, Product
+from .http import calm_session
 from .meta import SeriesMeta
 from .poller import FeedSpec, Poller
 
@@ -187,8 +187,7 @@ class Plants(Poller):
         self.session = session
 
     def fetch(self, feed: str) -> bytes:
-        self.session = self.session or get_session()
-        r = self.session.get(URLS[feed], timeout=40, headers={"User-Agent": "Mozilla/5.0"})
+        r = (self.session or calm_session()).get(URLS[feed], timeout=40, headers={"User-Agent": "Mozilla/5.0"})
         r.raise_for_status()
         return r.content
 

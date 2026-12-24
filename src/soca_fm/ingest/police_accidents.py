@@ -20,8 +20,9 @@ import pandas as pd
 
 from . import limits
 from .chunks import Chunk, run_chunks
-from .common import RateLimiter, get_session, save_raw, write_series_meta
+from .common import RateLimiter, save_raw, write_series_meta
 from .contract import Alias, Connector, Download, Options, Product
+from .http import calm_session
 from .meta import SeriesMeta, period
 from .textutil import slug
 
@@ -120,7 +121,7 @@ def plan(product: str, opts: Options) -> list[Chunk]:
 
 
 def run(product: str, opts: Options) -> list[str]:
-    sess, lim = get_session(), RateLimiter(1.0)
+    sess, lim = calm_session(), RateLimiter(1.0)
     meta: dict[str, SeriesMeta] = {}
 
     def fetch_one(c: Chunk):

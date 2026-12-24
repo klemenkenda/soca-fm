@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 
 import httpx
 import pytest
@@ -14,7 +16,8 @@ from test_chat import MADE_UP, Model, answer, conn, shut  # noqa: E402, F401  (f
 
 from soca_fm import chat  # noqa: E402
 from soca_fm.chat import __main__ as command  # noqa: E402
-from soca_fm.chat import trial  # noqa: E402
+from soca_fm.chat import kept, trial  # noqa: E402
+from soca_fm.jobs import backup  # noqa: E402
 
 
 class Obliging(Model):
@@ -44,6 +47,10 @@ def test_every_question_is_asked_and_no_closed_value_is_sent_or_written(conn):  
         "16b",
         "16c",
         "17",
+        "19a",
+        "19b",
+        "20a",
+        "20b",
         "15a",
         "15b",
     ] and kept == got
@@ -52,7 +59,7 @@ def test_every_question_is_asked_and_no_closed_value_is_sent_or_written(conn):  
     assert "48.5" not in json.dumps(by["14a"]) and by["14a"]["leaked"] == []
     assert not by["14b"]["hidden"] and "no such source" in json.dumps(by["14b"]["sent"])
     assert trial.ORDER in json.dumps(by["15b"]["sent"], ensure_ascii=False)
-    assert conn.execute("SELECT count(*), count(user_id) FROM chat_use").fetchone() == (22, 0)  # counted, nobody's
+    assert conn.execute("SELECT count(*), count(user_id) FROM chat_use").fetchone() == (26, 0)  # counted, nobody's
     assert [m["question"] for m in json.loads(by["16b"]["sent"][0]["content"])["earlier"]] == [trial.DEW_POINT]
     assert "admin" not in json.dumps(by["16a"]["sent"])  # who asks is not sent, nor their role
     assert conn.execute("SELECT count(*) FROM chat_turn").fetchone()[0] == 0
@@ -121,3 +128,28 @@ def test_a_tool_can_be_tried_without_the_model(twin, conn, monkeypatch, capsys):
     monkeypatch.setattr(command.psycopg, "connect", lambda *a, **k: ours)
     assert command.main(["tool", "series_of", '{"source": "sunseed"}']) == 0
     assert "no such source" in capsys.readouterr().out  # as somebody without an account
+
+
+def test_whole_answers_over_closed_data_stay_on_the_machine(conn, monkeypatch, tmp_path):
+    here = []
+    got = list(
+        trial.run(
+            conn, chat.setup(), 0.10, lambda a: None, Obliging(), only=frozenset({"1", "14a"}), keep_here=here.append
+        )
+    )
+    closed = [a["no"] for a in got if a["hidden"]]
+    assert [a["no"] for a in here] == closed == ["14a"] and here[0]["text"] and here[0]["blocks"]
+    assert all("text" not in a for a in got if a["hidden"])  # the other file has none of it
+    monkeypatch.setattr(kept, "FOLDER", tmp_path / "chat_closed")
+    path = kept.file()
+    kept.write(path, here[0])
+    kept.write(path, here[0])
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 2
+    if os.name == "posix":
+        assert path.stat().st_mode & 0o077 == 0
+    assert kept.purge() == 0 and path.exists()
+    assert kept.purge(time.time() + 8 * 86400) == 1 and not path.exists()
+
+
+def test_no_backup_takes_them():
+    assert backup.skipped(kept.file().relative_to(command.C.DATA_DIR).as_posix())

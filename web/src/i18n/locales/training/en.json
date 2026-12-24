@@ -44,7 +44,7 @@
   },
   "sort": "Order",
   "sortBy": {
-    "usable": "Longest first",
+    "usable": "All three parts first, then the longest",
     "name": "By name",
     "values": "Most values first",
     "share": "Fullest first"
@@ -128,7 +128,7 @@
     "validation": "after {{from}}, to {{day}}: on these we choose the best settings.",
     "test": "after {{from}}, to {{day}}: these the model never sees before; they show how good it really is."
   },
-  "usableYears": "{{n}} usable years",
+  "usableYears": "Longest piece: {{n}} years",
   "perStep": "{{step}}: {{n}}",
   "terms": {
     "open": "may be passed on",
@@ -147,5 +147,6 @@
   "soon": "Still too young, {{step}}: {{n}} (most ready by {{day}})",
   "withoutWeather": "Without the weather forecast from {{from}} to {{to}}: {{years}} years.",
   "cost": "{{domain}}, {{step}}: {{whole}} of {{all}} series have all three parts. With {{split}} it would be {{better}}.",
-  "notYet": "The series are being counted; they will be here soon."
+  "notYet": "The series are being counted; they will be here soon.",
+  "ended": "Values only until {{year}}"
 }

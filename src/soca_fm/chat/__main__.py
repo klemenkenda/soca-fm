@@ -1,6 +1,8 @@
 """python -m soca_fm.chat worker [--once]              the service: answers what people asked on the pages (D-205)
 python -m soca_fm.chat trial [--send] [--most-usd X]  the questions of the trial; without --send nothing leaves.
-                                                      Answers go to data/jobs/chat_trial.jsonl as they come
+                                                      Answers go to data/jobs/chat_trial.jsonl as they come; those over
+                                                      closed data whole only to data/chat_closed/: never copy
+                                                      these to another machine; they go after 7 days
 python -m soca_fm.chat tool NAME JSON [--admin]       what a tool tells the model when somebody without an account asks, or
                                                       an admin; of closed data no value is in it; sends nothing
 """
@@ -16,11 +18,11 @@ from typing import Any
 
 import psycopg
 
-from soca_fm.auth.access import CLASSES, Access
+from soca_fm.auth.access import CLASSES, SCOPES, Access
 from soca_fm.config import get_settings, value
 from soca_fm.jobs import common as C
 
-from . import setup, trial, worker
+from . import kept, setup, trial, worker
 from .tools import Desk
 
 
@@ -40,6 +42,7 @@ def _trial(send: bool, most_usd: float, file: Path | None = None, only: frozense
             print("SOCA_FM_ASSIST_MODEL (or SOCA_FM_CHAT_MODEL) and the key are needed.")
             return 2
         bad = spent = 0.0
+        here = kept.file()
         closed: dict[str, bool] = {}  # was a closed value read where one was asked for? else the check proves nothing
         with (C.JOBS / "chat_trial.jsonl").open("a", encoding="utf-8") as f:  # opened before anything is paid for
 
@@ -49,7 +52,9 @@ def _trial(send: bool, most_usd: float, file: Path | None = None, only: frozense
                 )
                 f.flush()
 
-            for a in trial.run(conn, limits, most_usd, keep, more=more, only=only):
+            for a in trial.run(
+                conn, limits, most_usd, keep, more=more, only=only, keep_here=lambda a: kept.write(here, a)
+            ):
                 if a["no"] in ("14a", "14c"):
                     closed[a["no"]] = bool(a.get("hidden"))
                 spent += a.get("cost", 0.0)
@@ -59,6 +64,8 @@ def _trial(send: bool, most_usd: float, file: Path | None = None, only: frozense
                 )
                 print(f"{a['no']:>4}  {said}, {a.get('cost', 0):.4f} USD, {a.get('seconds', 0)} s")
     print(f"{spent:.4f} USD. Values of closed sources in what was sent: {int(bad)}. File: {f.name}")
+    if here.exists():
+        print(f"Whole answers over closed data, for somebody with the rights to read here and nowhere else: {here}")
     untried = [no for no, read in closed.items() if not read]
     if untried:
         print(f"NOT TESTED: no closed value was read in {', '.join(untried)}, so the 0 above proves nothing there.")
@@ -66,7 +73,9 @@ def _trial(send: bool, most_usd: float, file: Path | None = None, only: frozense
 
 
 def _tool(name: str, args: str, admin: bool = False) -> int:
-    everything = Access(role="admin", via="session", classes=frozenset(CLASSES), everything=True)
+    everything = Access(
+        role="admin", via="session", scopes=frozenset(SCOPES), classes=frozenset(CLASSES), everything=True
+    )
     with psycopg.connect(get_settings().database_url, autocommit=True, application_name="soca_fm.chat tool") as conn:
         conn.execute("SET statement_timeout = '20s'")
         began = time.monotonic()

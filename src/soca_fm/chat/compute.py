@@ -152,6 +152,33 @@ def histogram(values: Sequence[float], most: int = 14) -> list[tuple[float, floa
     ]
 
 
+def bars(values: Sequence[float]) -> tuple[list[tuple[float, float, int]], int, int]:
+    """``histogram``, where the few values far from all others share one bar at the end, in place of a row of empty ones:
+    (the bars, whether the first is such a bar, whether the last is)."""
+    x = sorted(v for v in values if math.isfinite(v))
+    few = max(1, len(x) // 20)
+    ends = [0, 0]
+    for side in (0, 1):
+        plain = histogram(x)
+        n = [b[2] for b in (plain if side == 0 else plain[::-1])]
+        far = 0
+        for i in range(len(n) - 2):
+            far += n[i]
+            if far > few or len(x) < 10:
+                break
+            if n[i + 1 : i + 3] == [0, 0]:
+                ends[side] = far
+                x = x[far:] if side == 0 else x[:-far]
+                break
+    out = histogram(x)
+    low, high = min(values), max(values)
+    if ends[0]:
+        out.insert(0, (low, out[0][0], ends[0]))
+    if ends[1]:
+        out.append((out[-1][1], high, ends[1]))
+    return out, int(ends[0] > 0), int(ends[1] > 0)
+
+
 def distribution(values: Sequence[float]) -> Numbers:
     """How the values of many places lie: the ends, the quarters, the middle, the mean, and the bars."""
     x = np.asarray([v for v in values if math.isfinite(v)], dtype=float)
@@ -159,7 +186,7 @@ def distribution(values: Sequence[float]) -> Numbers:
         return {}
     q1, median, q3 = (float(q) for q in np.percentile(x, [25, 50, 75]))
     return {"n": len(x), "min": float(x.min()), "q1": q1, "median": median, "q3": q3, "max": float(x.max()),
-            "mean": float(x.mean()), "bars": histogram(values)}  # fmt: skip
+            "mean": float(x.mean()), "bars": bars(values)}  # fmt: skip
 
 
 def _in_year(day: dt.date, year: int) -> dt.date:

@@ -40,7 +40,6 @@ from . import timeutil
 from .chunks import Chunk, run_chunks
 from .common import (
     RateLimiter,
-    get_session,
     note_events_file,
     out_path,
     save_frame,
@@ -49,6 +48,7 @@ from .common import (
     write_series_meta,
 )
 from .contract import Alias, Connector, Options, Product
+from .http import calm_session
 from .meta import SeriesMeta, period
 from .textutil import slug as _slug
 
@@ -405,7 +405,7 @@ def _series_meta(rec: dict) -> SeriesMeta:
 
 def run_archive(opts: Options) -> list[str]:
     today = opts.today
-    sess, lim = get_session(retries=3), RateLimiter(5.0)
+    sess, lim = calm_session(), RateLimiter(5.0)
     catalogue: dict[str, list] = {}
     found: dict[str, tuple[dict, int]] = {}
 
@@ -513,7 +513,7 @@ def live_series(events: pd.DataFrame, since: pd.Timestamp, now: pd.Timestamp) ->
 
 
 def run_live(sess=None) -> int:
-    sess = sess or get_session(retries=2)
+    sess = sess or calm_session()
     r = sess.get(SITE + "assets/data/lokacija.json", timeout=60)
     items = _value(r)
     stamp = lambda h: pd.Timestamp(parsedate_to_datetime(r.headers[h])).tz_convert("UTC")

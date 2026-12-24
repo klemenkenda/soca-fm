@@ -11,6 +11,45 @@ Times are local (CET) unless marked UTC.
 - The pages say "paused by us" in place of "paused".
 - To deploy: pull; `jobs reload`; build of the web. No migration. No download starts by it: what is paused stays paused.
 
+## 2026-12-24: The helper knows the alerts and the missing data, D-209 (code)
+
+- "How many alerts are open, and which is the gravest?" is answered with the rights of the person, by the query of the page of alerts. It says that these are alerts of this site and not the official warnings, and concludes nothing about safety.
+- "Which data are missing, and why?" is answered for operators and admins, as that page is theirs: the share, the worst source or place, and the reason where our records prove one. Others are led to the gaps of a single series.
+- To the language model go only alerts that anybody can see, and only for a person who has no further rights. For everybody else it gets the names of the results, the same ones whether something closed is among them or not.
+- To deploy: pull, build the web, `jobs restart chat`. No migration.
+
+## 2026-12-24: River quality from ARSO: 2025, and the original files for visitors too, D-206 (code)
+
+- The file of 2025 is added. The counts in D-206 are now those of the corrected files, and 21 places are shared with `river_quality`, not 24.
+- The page of the licences links to ARSO's original files, as the page of the source needs a login.
+- To deploy: pull; `python -m soca_fm.ingest arso_river_quality archive` (at most 3 requests: robots.txt, the file, and the page of 2025 if the address is gone). Only if it loads 2025 without a warning: `python -m soca_fm.registry sync`, `jobs restart api`, web build. No migration. (For the first load of such a source: `jobs restart loader` before the first file, when `store/flags.py` changed.)
+
+## 2026-12-24: Web pages without terms for programs are asked once, not six times, when they refuse (code)
+
+- Our usual session repeats a 429 and a 5xx up to five times. Thirteen connectors that read web pages or feeds whose owners promise nothing now use one of its own: one repeat after 10 seconds for a 5xx or a lost connection, none for a 429, after which the run asks that site for nothing more. They are borzen, celje_cuts, eles, eles_slovenija, goriva_si, lpt_parking, nib_buoy, plants_live, police_accidents, power_cuts, radioaktivnost, sos112 and zzzs_rizddz. Open data services with an API stay as they were.
+- To deploy: pull; `jobs restart lpt_parking`. The other jobs start anew by themselves. No migration.
+
+## 2026-12-24: Training data: names one can tell apart, and gas storage stays here, D-207 (code)
+
+- After the first look at the live page. Each series now stands with its place first, then what is measured, in Slovenian also where the source gives an English name (`registry/series_names.py`; where there is no translation, the name of the quantity, with the English one only if it alone tells two series of a place apart). Sources have their short names from `registry/plain.csv`. The alerts use the same table and gain by it.
+- The longest first meant old rivers that ended long ago; now those with all three parts come first. A series that ended before the axis begins says until when it had values. "Usable years" is now "longest piece", as it stood beside larger sums of all pieces.
+- `gie` and `sensor_community` are `inside` in `configs/corpus/v1.yaml`: the site keeps them behind the grant, so they are no part of the export that may be passed on. Expected on the page: 30 series fewer that may be passed on (gas storage), the total stays.
+- To deploy: pull, `jobs restart api`, web build. No migration; no new judgement is needed, as licences are read at each request.
+
+## 2026-12-24: Sources and quantities have Slovenian names on the Slovenian pages (code)
+
+- The API gives the title of a source in the language asked for (`lang` or `Accept-Language`, as for quantities): in Slovenian the name from `registry/plain.csv`, in English the title of the registry as before.
+- Catalogue and page of a source, in Slovenian: a series is listed under the Slovenian name of its quantity, and the registry's own name stands below it in English, since it tells apart two series of one quantity.
+- The strips of a source's variables carry the name of the quantity instead of the provider's code, in both languages; the code is in the tooltip. Where a source has several variables of one quantity the code stays.
+- To deploy: pull; `jobs restart api`; web build. No migration.
+
+## 2026-12-24: The helper's histogram reads better, and closed answers of a trial can be checked, D-209 (code)
+
+- Few values far from all others share one bar at the end ("below -10") in place of a row of empty bars. Below the bars stands only where each begins, and the labels no longer run into each other.
+- One sentence of ours points to the picture, in correct Slovenian. The helper no longer says that a licence is not given; the box below has it.
+- A trial keeps its whole answers over closed data, with the values, in `data/chat_closed/` on the machine where it ran: one file per trial, for its account only, in no backup, deleted after 7 days. Until now nobody could check the values in them.
+- To deploy: pull, build the web, `jobs restart chat`. No migration.
+
 ## 2026-12-24: An alert on an impossible value ends when the value is marked invalid, also after its time moved (code)
 
 - An open alert "value outside the valid range" skipped a newest value older than the one it had seen last. When the times of a feed are put right, or a value is taken back, that is the only value there is, and the alert stayed open for four days. Now the newest value there is decides.

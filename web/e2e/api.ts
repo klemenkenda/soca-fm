@@ -1157,14 +1157,15 @@ export function training(table: Record<string, Answer>) {
     state: 'whole', reason: null, first: `${from}-01-01`, last: `${to}-12-20`, usable_years: to - from + 1, usable_first: `${from}-01-01`, usable_last: `${to}-12-20`,
     parts: { train: Math.max(0, Math.min(2024, to + 1) - from), validation: to === last ? 1 : 0, test: to === last ? 2 : 0 }, values: 8766 * (to - from + 1), share: 99, context: 0, years: years(from, to), ...more,
   });
-  const river = row(1, 'Flow at Lepi Kraj', 'water', 'discharge', 1961, 2026, { step_s: 86400, values: 24_000, context: 3, stretches: [['1961-01-01', '1990-12-31'], ['1992-06-01', '2026-12-20']], usable_years: 34.6, usable_first: '1992-06-01', years: years(1961, 2026, { 1983: 60, 1991: 0, 1992: 20, 2014: 80 }) });
+  const river = row(1, 'Flow', 'water', 'discharge', 1961, 2026, { step_s: 86400, values: 24_000, context: 3, stretches: [['1961-01-01', '1990-12-31'], ['1992-06-01', '2026-12-20']], usable_years: 34.6, usable_first: '1992-06-01', years: years(1961, 2026, { 1983: 60, 1991: 0, 1992: 20, 2014: 80 }) });
   const items = [
     river,
-    row(2, 'Temperature at Lepi Kraj', 'weather', 'air_temperature', 1995, 2026),
-    row(3, 'PM10 at Novo Mestece', 'air', 'pm10', 2012, 2019, { state: 'train' }),
-    row(4, 'Load of the grid', 'energy', 'electricity_load', 2015, 2026, { export: false, licence: 'inside', licence_title: 'Terms of the operator' }),
-    row(5, 'Cars at Mali Most', 'mobility', 'traffic_count', 2026, 2026, { state: 'short', usable_years: 0.6, parts: { train: 0, validation: 0, test: 0.6 }, share: 91 }),
-    row(6, 'Level at Stari Mlin', 'water', 'water_level', 2026, 2026, { state: 'left', reason: { code: 'too_short', n: 0.1, of: 0.25 }, usable_years: 0.1, parts: { train: 0, validation: 0, test: 0.1 } }),
+    row(2, 'Temperature', 'weather', 'air_temperature', 1995, 2026),
+    row(3, 'PM10', 'air', 'pm10', 2012, 2019, { place: 'Novo Mestece', state: 'train' }),
+    row(4, 'Load of the grid', 'energy', 'electricity_load', 2015, 2026, { place: null, export: false, licence: 'inside', licence_title: 'Terms of the operator' }),
+    row(5, 'Cars', 'mobility', 'traffic_count', 2026, 2026, { place: 'Mali Most', state: 'short', usable_years: 0.6, parts: { train: 0, validation: 0, test: 0.6 }, share: 91 }),
+    row(6, 'Level', 'water', 'water_level', 2026, 2026, { place: 'Stari Mlin', state: 'left', reason: { code: 'too_short', n: 0.1, of: 0.25 }, usable_years: 0.1, parts: { train: 0, validation: 0, test: 0.1 } }),
+    row(10, 'Flow', 'water', 'discharge', 1961, 1994, { place: 'Stara Vas', state: 'train', step_s: 86400 }),
   ];
   const domain = (code: string, whole: number, short: number, train: number, more: object = {}) => ({
     domain: code, whole, short, train, left: 20, context: whole, values: (whole + short + train) * 90_000, first: '1961-01-01', last: '2026-12-20', soon: [],
@@ -1187,8 +1188,8 @@ export function training(table: Record<string, Answer>) {
   };
   table['GET /api/v1/training-data/series'] = { body: { total: items.length, next_cursor: null, items } };
   const beside = [
-    { ...row(7, 'Rain above Lepi Kraj', 'weather', 'precipitation', 1980, 2026), known: 'past', why: 'catchment_rain' },
-    { ...row(8, 'Forecast of rain', 'weather', 'precipitation', 2024, 2026), known: 'ahead', why: 'weather_issued' },
+    { ...row(7, 'Rain', 'weather', 'precipitation', 1980, 2026), known: 'past', why: 'catchment_rain' },
+    { ...row(8, 'Forecast of rain', 'weather', 'precipitation', 2024, 2026, { place: null }), known: 'ahead', why: 'weather_issued' },
     { ...row(9, 'Calendar', 'society', 'calendar', 1961, 2026, { series_id: null, place: null, source: null, source_title: 'Computed' }), known: 'ahead', why: 'calendar' },
   ];
   table['GET /api/v1/training-data/context'] = { body: { total: 1, next_cursor: null, items: [{ target: river, beside }] } };

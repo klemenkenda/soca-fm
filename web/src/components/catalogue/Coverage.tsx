@@ -83,7 +83,7 @@ export function Coverage({
             <g key={`${v.variable}\u0000${v.quantity}`} className={css.row}>
               <title>
                 {t('source.coverageRow', {
-                  name: label(v),
+                  name: v.variable === '-' || v.variable === label(v) ? label(v) : `${label(v)} (${v.variable})`,
                   from: formatDay(v.first_ts!, lang),
                   to: formatDay(v.last_ts!, lang),
                   series: formatNumber(v.n_series, lang),

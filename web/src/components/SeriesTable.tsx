@@ -7,11 +7,12 @@ import { Link } from 'react-router';
 import type { Schemas } from '../api/client';
 import { useQuantities } from '../api/queries';
 import { quantityColour } from '../colours';
-import { formatCount, formatDay, formatNumber, formatPeriod, formatUnit, plainCode, seriesLabel } from '../format';
+import { formatCount, formatDay, formatNumber, formatPeriod, formatUnit, plainCode } from '../format';
 import flow from './catalogue/catalogue.module.css';
 import css from '../pages/page.module.css';
 import { Icon } from '../shell/icons';
 import { Attribution } from './Attribution';
+import { listed } from './remarks';
 import { Failed, Loading, NoData } from './states';
 import { placeName } from '../placeName';
 
@@ -70,7 +71,7 @@ export function SeriesTable({
             {items.map((series) => {
               const code = series.quantity ?? series.variable ?? '';
               const unit = formatUnit(series.unit);
-              const name = seriesLabel(series, quantities.data?.get(code)?.name ?? plainCode(code));
+              const { name, english } = listed(t, lang, series, quantities.data?.get(code)?.name, plainCode(code));
               const chosen = picked === series.series_id;
               return (
                 <tr
@@ -96,6 +97,11 @@ export function SeriesTable({
                       </button>
                     ) : (
                       <Link to={`/series/${series.series_id}`}>{name}</Link>
+                    )}
+                    {english && (
+                      <span className={css.sub} lang="en">
+                        {english}
+                      </span>
                     )}
                     {unit && <span className={css.sub}>{unit}</span>}
                   </td>
