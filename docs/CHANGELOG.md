@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: An alert on an impossible value ends when the value is marked invalid, also after its time moved (code)
+
+- An open alert "value outside the valid range" skipped a newest value older than the one it had seen last. When the times of a feed are put right, or a value is taken back, that is the only value there is, and the alert stayed open for four days. Now the newest value there is decides.
+- Such an alert says why it ended: "value marked invalid".
+- To deploy: pull; restart the job of the rules (`jobs restart rules`). The alerts end by themselves with its next round; nothing is changed by hand. No migration, no build of the web.
+
 ## 2026-12-24: EIMV's stations live: air, weather and the river Paka, D-208 (code)
 
 - New source `eimv`, with a login only: hourly air at 15 stations, ten round the Šoštanj power plant, and weather at the same ones; temperature, level, turbidity and pH of the Paka at Šoštanj. Raw values.
