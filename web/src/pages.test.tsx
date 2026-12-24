@@ -208,6 +208,29 @@ test('on the Slovenian page of a source quantities have Slovenian names, with th
   expect(calls.some((c) => c.url.includes('/sources/arso_hydro?lang=sl'))).toBe(true);
 });
 
+test('on Slovenian pages a series has a Slovenian name; an English one stands beside it only where there is no other', async () => {
+  const one = { ...SERIES, name: 'Mean daily discharge', latest: LATEST };
+  const two = { ...one, series_id: 3, key: 'k3', name: 'River discharge', name_sl: 'Pretok reke' };
+  stubApi({
+    ...BASE,
+    'GET /api/v1/quantities': { body: { items: [{ code: 'discharge', name: 'Pretok', unit: 'm3/s' }] } },
+    'GET /api/v1/entities/1049': {
+      body: { entity_id: 1049, type: 'monitoring_station', name: 'Modrej', access_class: 'public', attrs: {}, xrefs: [], relations: [], series: [one, two], attribution: [CREDIT] },
+    },
+    'GET /api/v1/series/2': { body: { ...one, attribution: [CREDIT], meta: {} } },
+    'GET /api/v1/series/2/data': { body: DATA },
+  });
+  const { unmount } = await renderApp('/entities/1049');
+  expect(await screen.findByRole('link', { name: 'Mean daily discharge' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Language and theme' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Slovensko' }));
+  expect(await screen.findByRole('link', { name: 'Pretok' })).toHaveAttribute('href', '/series/2');
+  expect(screen.getByText(/Mean daily discharge/)).toHaveAttribute('lang', 'en');
+  expect(screen.getByRole('link', { name: 'Pretok reke' })).toHaveAttribute('href', '/series/3');
+  expect(screen.queryByText(/River discharge/)).not.toBeInTheDocument();
+  unmount();
+});
+
 test('a series page says what the curve says, and offers the same values as a file', async () => {
   const calls = stubApi({
     ...BASE,

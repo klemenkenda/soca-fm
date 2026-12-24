@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
+from soca_fm.registry.series_names import slovenian
 from soca_fm.store.flags import NOT_EXACT
 
 Row = dict[str, Any]
@@ -15,6 +16,7 @@ _LATEST = ("latest_ts", "latest_value", "latest_flag", "prev_ts", "prev_value")
 def series(row: Row, *, latest: bool = False) -> Row:
     """A series as the API shows it. ``latest``: the row carries the latest value; nest it."""
     out = {k: v for k, v in row.items() if k not in ("source_id", "meta", *_LATEST)}
+    out["name_sl"] = slovenian(row["name"]) if row.get("name") else None
     if latest:
         out["latest"] = None
         if row.get("latest_ts") is not None:

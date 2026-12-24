@@ -35,6 +35,9 @@ test('a list names a series in the language of the page, and the English name of
   expect(listed(t, 'sl', series, 'Električna moč', 'p')).toEqual({ name: 'Električna moč', english: 'Production of hydro plants' });
   expect(listed(t, 'sl', series, undefined, 'p')).toEqual({ name: 'Production of hydro plants' });
   expect(listed(t, 'sl', { source: 'eles', name: null }, 'Električna moč', 'p')).toEqual({ name: 'Električna moč' });
+  const both = { source: 'arso_live', name: 'Wind gust', name_sl: 'Sunek vetra' };
+  expect(listed(t, 'sl', both, 'Hitrost vetra', 'w')).toEqual({ name: 'Sunek vetra' });
+  expect(listed(t, 'en', both, 'Wind speed', 'w')).toEqual({ name: 'Wind gust' });
   const river = ((k: string) => (k === 'riverQuality.nitrate' ? 'Nitrat, kot NO₃' : '')) as unknown as TFunction;
   expect(listed(river, 'sl', { source: 'river_quality', variable: 'nitrate' }, 'Nitrat v rekah', 'n')).toEqual({ name: 'Nitrat, kot NO₃' });
 });

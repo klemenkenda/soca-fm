@@ -144,6 +144,13 @@ export function seriesLabel(series: { name?: string | null }, quantityName: stri
   return series.name?.trim() || quantityName;
 }
 
+/** The time a chart shows, in seconds: from the first value to the last. Round a single one some hours, or days where
+ * the values are daily; the chart library would draw years. */
+export function around(first: number, last: number, periodS?: number | null): [number, number] {
+  const room = first !== last ? 0 : (periodS ?? 0) >= 86_400 ? 5 * 86_400 : 6 * 3600;
+  return [first - room, last + room];
+}
+
 /** "15 min", "1 h", "1 d": the period of a series. */
 export function formatPeriod(seconds: number | null | undefined): string {
   if (!seconds) return '';

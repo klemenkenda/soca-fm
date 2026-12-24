@@ -401,6 +401,7 @@ class Series(Model):
         description="What the series is, in English: it tells apart series of one place and quantity.",
         examples=["Production of hydro plants on the transmission grid"],
     )
+    name_sl: str | None = Field(None, description="The same in Slovenian; null where we have no Slovenian for it.")
     unit: str | None = None
     statistic: str = Field(examples=["instant"])
     period_s: float | None = Field(None, description="Seconds between values; null: irregular.")
