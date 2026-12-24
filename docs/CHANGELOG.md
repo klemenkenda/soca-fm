@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: What ENTSO-E refuses is not asked again every evening (code)
+
+- Outages of lines in 2016: ENTSO-E refuses one quarter for one border (HTTP 400). The whole year was therefore asked again every evening and never stored. A refused quarter is now asked once by months. What is still refused is left out, without zeros, and the year is stored.
+- The log says what ENTSO-E gives as the reason.
+- To deploy: pull before the evening run of `entsoe`. The first run asks for 2016 once more; `outage_line_2016` is then stored. No migration, no web build.
+
 ## 2026-12-24: Maribor's station Tezno: what is wrong is said, marked and not compared (code, D-218)
 
 - The pages of its temperature and of its dust (PM10) say what is wrong with them. The temperature is no longer in the map and list of newest temperatures, nor in the helper's comparisons of places.
