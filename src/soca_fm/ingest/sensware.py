@@ -37,6 +37,7 @@ from typing import Any, ClassVar, NamedTuple
 
 import pandas as pd
 
+from . import common
 from ._resting import RestingPoller
 from .common import get_session
 from .contract import Connector, Options, Product
@@ -260,6 +261,15 @@ def parse(stations: dict[str, list[dict[str, Any]]], asked: pd.Timestamp) -> tup
     return pd.concat(frames[1:] or frames, ignore_index=True)[["series_id", "timestamp", "value"]], metas
 
 
+def described() -> set[str]:
+    """The keys of the series described in an earlier round."""
+    try:
+        lines = (common.source_dir(NAME) / "series.jsonl").read_text("utf-8").splitlines()
+    except FileNotFoundError:
+        return set()
+    return {json.loads(x)["series_id"] for x in lines if x.strip()}
+
+
 class Towns(RestingPoller):
     source = NAME
     feeds: ClassVar[dict[str, FeedSpec]] = {"stations": FeedSpec(every=EVERY, raw_every=1)}
@@ -297,7 +307,16 @@ class Towns(RestingPoller):
         return json.dumps(out, ensure_ascii=False).encode()  # all but vehicles is kept raw
 
     def parse(self, feed: str, payload: bytes, fetched_at: pd.Timestamp) -> tuple[pd.DataFrame, list[SeriesMeta]]:
-        return parse(json.loads(payload), fetched_at)
+        """A series that is new here is only described, and its values are stored in the next round, which has them again.
+        The registry reads the descriptions every half hour, the loader stores values at once: without the wait the series
+        would stand for a while as one of the whole country, without a period."""
+        df, metas = parse(json.loads(payload), fetched_at)
+        known = described()
+        new = [m for m in metas if m.series_id not in known]
+        if new:
+            log.info("[%s] %d new series: described now, values from the next round on", NAME, len(new))
+            common.write_series_meta(NAME, new)
+        return df[df["series_id"].isin(known)].reset_index(drop=True), metas
 
 
 def run(product: str, opts: Options) -> list[str]:

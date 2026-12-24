@@ -41,6 +41,8 @@ SLOVENIAN = {
     "Relative humidity": "Relativna vlažnost",
     "Relative humidity (instantaneous)": "Relativna vlažnost (trenutna)",
     "Air pressure at station level": "Zračni tlak na višini postaje",
+    "Air pressure at the station": "Zračni tlak na višini postaje",
+    "Air pressure reduced to sea level": "Zračni tlak, preračunan na morsko gladino",
     "Cloud cover": "Oblačnost",
     "Sunshine duration": "Trajanje sončnega obsevanja",
     "Snow depth": "Višina snega",

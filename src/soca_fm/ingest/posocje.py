@@ -73,8 +73,10 @@ PROVENANCE = dict(
     landing=SITE,
     endpoints=[OVERVIEW, *TEXTS.values(), REPORTS],
     docs="https://www.vremetolmin.si/i.html",
-    licence="further use allowed when www.vremetolmin.si is named (Tolmin, Veternik); not stated for the other stations",
-    licence_short="not stated for all stations",
+    # begins with "not stated", which the site shows in both languages: no permission is to be read into the other seven
+    licence="not stated for seven of the nine stations; for Tolmin and Veternik only, further use is allowed when "
+    "www.vremetolmin.si is named",
+    licence_short="not stated for seven of nine stations",
     licence_url="https://www.vremetolmin.si/i.html",
     attribution="www.vremetolmin.si",
     conditions=["with a login only (D-221)", "indicative: amateur stations, not the official network"],
@@ -181,6 +183,7 @@ FIRST = dt.date(2015, 2, 1)  # January 2015: the station was being set up
 AFTER = dt.timedelta(days=2)  # a month is asked for so long after its end
 MISSING = 6  # so many reports in a row that are not there: the address has changed
 OF_TOLMIN = (*MINUTES.values(), "rain_mm", "soil_wetness", "wind_speed_ms", "wind_gust_ms", "wind_dir_deg")
+OF_OTHERS = ("air_temp_c", "dew_point_c", "wind_speed_ms", "wind_gust_ms", "wind_dir_deg", "rain_mm")  # and the pressure
 
 
 def table(page: str) -> dict[str, list[str]]:
@@ -370,6 +373,19 @@ def meta(station: str, variable: str) -> SeriesMeta:
     )
 
 
+def described(feed: str) -> list[SeriesMeta]:
+    """Every series a feed can bring, also those without a value yet: rain needs two readings and wind direction some wind.
+    The registry reads the descriptions every half hour, the loader stores values at once: a series described only with
+    its first value would stand for a while as one of the whole country, without a period."""
+    if feed == "tolmin":
+        return [meta("tolmin", v) for v in OF_TOLMIN]
+    out = []
+    for station, s in STATIONS.items():
+        if s.page:
+            out += [meta(station, v) for v in (*OF_OTHERS, *([PRESSURE[s.pressure][0]] if s.pressure else []))]
+    return out
+
+
 class Valley(RestingPoller):
     source = NAME
     feeds: ClassVar[dict[str, FeedSpec]] = {
@@ -408,7 +424,7 @@ class Valley(RestingPoller):
         df = pd.DataFrame(
             [(f"{NAME}:{s}:{v}", t, x) for s, v, t, x in got], columns=["series_id", "timestamp", "value"]
         )
-        return df, [meta(s, v) for s, v in sorted({(s, v) for s, v, _, _ in got})]
+        return df, described(feed)
 
 
 # ------------------------------------------------------------------ Tolmin by day, from the monthly reports
