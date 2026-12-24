@@ -39,6 +39,7 @@ icon_eu,"DWD, forecast rain","DWD, napoved padavin","the rain of the next four d
 jao,"JAO, trade in electricity","JAO, trgovanje z elektriko",how much electricity the borders can carry and how much is exchanged,koliko elektrike prenesejo meje in koliko se je izmenja
 lightning,Lightning from space,Strele iz vesolja,"flashes over Slovenia, seen by a European weather satellite","bliski nad Slovenijo, kot jih vidi evropski vremenski satelit"
 eimv,EIMV's stations,Postaje EIMV,"air, weather and the river Paka, every hour, mostly round the Šoštanj power plant","zrak, vreme in reka Paka, vsako uro, večinoma okoli termoelektrarne Šoštanj"
+airport_reports,Weather reports of the airports,Vremenska poročila letališč,"temperature, dew point, wind, pressure, visibility and clouds at the airports Ljubljana, Maribor, Portorož and Cerklje, every half hour","temperatura, rosišče, veter, tlak, vidnost in oblaki na letališčih Ljubljana, Maribor, Portorož in Cerklje, vsake pol ure"
 maribor_air,Air in Maribor (NLZOH),Zrak v Mariboru (NLZOH),"dust, ozone, nitrogen oxides and temperature at Tezno, ozone at Pohorje, every hour","prah, ozon, dušikovi oksidi in temperatura na Teznem, ozon na Pohorju, vsako uro"
 port_koper,Port of Koper,Pristanišče Koper,"noise and dust, measured by the port","hrup in prah, meritve pristanišča"
 nova_gorica_traffic,Traffic in Nova Gorica by the hour,Promet v Novi Gorici po urah,"cars, bicycles and people counted in 24 streets, from May 2025 to December 2026","avtomobili, kolesa in pešci, prešteti na 24 mestih, od maja 2025 do decembra 2026"

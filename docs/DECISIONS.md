@@ -3651,6 +3651,22 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **Price.** A true jump is told a quarter of an hour later, or with the next delivery. When a source sends wrong values for several quarters in a row, the alarm still comes, as it should.
 
+## D-217: Weather reports of four airports every half hour, at the places of ARSO's stations (2026-12-24)
+
+**Context.** The owner wants more measurements of sensors in Slovenia. The airports Ljubljana, Maribor, Portorož and Cerklje report their weather every half hour (METAR). Two US sites pass the reports on without a key. New for us are the cover and the base of clouds; the rest is a second reading beside ARSO's.
+
+**Decision.**
+
+- **Live** from the Aviation Weather Center of the US weather service: one request for the four airports, twice an hour, for the hours since the last good answer. **Past years** from the Iowa Environmental Mesonet: one request a year, once, by hand: 54 from 1973 on. The 21 years before are decided later, as samples of 1955 and 1965 had almost nothing. A refusal stops both for 24 hours.
+- **With a login only, for now.** Both sites say that what they show is in the public domain, but neither says anything of reports that come from other countries. Making it public is one word in `registry/sources.py`.
+- **The reports belong to the place of ARSO's live station at the same airport**, by its code. No new points on the map, and no name or position changes.
+- **Limits stay limits:** "9999" and CAVOK are kept as 10 km with the flag `above_range`.
+- **Cloud cover** takes the middle of the step of the thickest layer: FEW 19 %, SCT 44 %, BKN 75 %, OVC 100 %, SKC and CLR 0 %. CAVOK, NSC and NCD give no value, as they do not say how much cloud there is.
+- **Base of clouds** is a new quantity, `cloud_base_height`, in metres above the airport. No cloud, no value.
+- **Weather codes** (fog, rain, snow) stay in the raw files: the pages show numbers only.
+
+**Price.** Clear hours are often missing in the cloud cover, so its mean is too high; the source's text says so. Temperatures are whole degrees. Reports from before about 2000 were written by Iowa from climate archives, with pressure and wind rounded once more.
+
 ## D-218: Tezno's temperature and dust get a sentence, its wrong nitrogen oxides a mark (2026-12-24)
 
 **Context.** Tezno in Maribor (`maribor_air`, D-213) showed summer temperatures that no other station had. Its hours since October 2020 were compared with ARSO's stations at Vrbanski plato, at the airport and at Titova.

@@ -98,6 +98,10 @@ ACCESS: dict[str, tuple[str, str]] = {
     "arso_potresi": ("restricted", "licence of the event feed not stated"),
     "borzen": ("restricted", "licence not stated by the publisher"),
     "eimv": ("restricted", "non-commercial use only: with a login only (D-208)"),
+    "airport_reports": (
+        "restricted",
+        "public domain by the US sites; reuse of reports from Slovenia not settled (D-217)",
+    ),
     "maribor_air": ("restricted", "licence not stated by the publisher: with a login only (D-213)"),
     "port_koper": ("restricted", "licence not stated by the publisher: with a login only (D-211)"),
     "lpt_parking": ("restricted", "licence not stated by the publisher (D-152)"),

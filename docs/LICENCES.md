@@ -13,10 +13,11 @@ the file anew. A test fails when it is not current.*
 Commercial re-use is not decided here: it follows from each licence, and where the licence is not
 stated it is not allowed.
 
-71 sources: 36 public, 32 restricted, 3 internal; 32 with something to settle.
+72 sources: 36 public, 33 restricted, 3 internal; 32 with something to settle.
 
 | Source | Publisher | Licence | Attribution to print | Class | Shown to | In bulk | To settle |
 |---|---|---|---|---|---|---|---|
+| `airport_reports` | NOAA National Weather Service, Aviation Weather Center (live); Iowa Environmental Mesonet, Iowa State University (past years); reports made at the airports in Slovenia | [public domain, as both sites say of what they show; neither says anything of reports from other countries](https://www.weather.gov/disclaimer) | NOAA/NWS Aviation Weather Center; Iowa Environmental Mesonet | restricted: public domain by the US sites; reuse of reports from Slovenia not settled (D-217) | people with a grant for the source | no |  |
 | `arso_hydro` | Agencija Republike Slovenije za okolje (ARSO, Slovenian Environment Agency) | [CC BY 4.0 (ARSO lists its monitoring data on OPSI as 'Priznanje avtorstva (CC BY 4.0)', no restrictions, cite the source); the ARSO pages themselves state no licence](https://podatki.gov.si/dataset/hidroloski-monitoring-podzemnih-voda-meritve-gladine-podzemne-vode) | Vir: ARSO. Approximate station positions: GeoNames (CC BY 4.0), https://www.geonames.org | public: CC BY 4.0, listed by ARSO on OPSI | everybody | yes |  |
 | `arso_live` | Agencija Republike Slovenije za okolje (ARSO, Slovenian Environment Agency) | [CC BY 4.0 (ARSO lists its monitoring data on OPSI as 'Priznanje avtorstva (CC BY 4.0)', no restrictions, cite the source); the ARSO pages themselves state no licence](https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah) | Vir: ARSO | public: CC BY 4.0, listed by ARSO on OPSI | everybody | yes |  |
 | `arso_meteo` | Agencija Republike Slovenije za okolje (ARSO, Slovenian Environment Agency) | [CC BY 4.0 (ARSO lists its monitoring data on OPSI as 'Priznanje avtorstva (CC BY 4.0)', no restrictions, cite the source); the ARSO pages themselves state no licence](https://podatki.gov.si/dataset/podatki-o-meritvah-na-samodejnih-meteoroloskih-postajah) | Vir: ARSO | public: CC BY 4.0, listed by ARSO on OPSI | everybody | yes |  |

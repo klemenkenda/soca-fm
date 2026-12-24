@@ -526,6 +526,15 @@ eimv,water_temp_c,Water temperature of the Paka,water temperature,water_temperat
 eimv,water_level_cm,"Water level of the Paka, above a zero point of its own",water level,water_level,cm,surface water,yes,measured,-1000,3000,"raw values, not validated; not the zero point of ARSO's gauge at Šoštanj"
 eimv,turbidity_pct,"Turbidity of the Paka, in %",water quality,turbidity_percent,%,surface water,yes,measured,0,100,"raw values, not validated; a share of the range of the sensor, not NTU"
 eimv,ph,pH of the Paka,water quality,water_ph,1,surface water,yes,measured,0,14,"raw values, not validated"
+airport_reports,air_temp_c,Air temperature,air temperature,air_temperature,°C,air,yes,measured,-50,50,whole degrees in the reports
+airport_reports,dew_point_c,Dew point,dew point,dew_point,°C,air,yes,measured,-60,35,whole degrees in the reports
+airport_reports,wind_speed_ms,Mean wind speed (10 min),wind speed,wind_speed,m/s,air,yes,measured,0,75,reported in whole knots
+airport_reports,wind_dir_deg,Wind direction,wind direction,wind_direction,°,air,yes,measured,0,360,no value when calm or variable
+airport_reports,wind_gust_ms,Wind gust,wind speed,wind_speed,m/s,air,yes,measured,0,90,reported only when well over the mean wind
+airport_reports,pressure_msl_hpa,Air pressure reduced to sea level (QNH),air pressure,air_pressure,hPa,air,yes,derived,940,1060,"whole hPa, by the standard atmosphere"
+airport_reports,visibility_km,Visibility,visibility,visibility,km,air,yes,measured,0,100,10 with a flag means 10 km or more
+airport_reports,cloud_cover_pct,Cloud cover,cloud cover,cloud_cover,%,air,yes,derived,0,100,"middle of the step of the thickest layer: few 19, scattered 44, broken 75, overcast 100. Clear hours are often missing, so a mean is too high"
+airport_reports,cloud_base_m,Cloud base height,cloud base height,cloud_base_height,m,air,yes,measured,0,15000,"lowest layer, above the airport and not above sea level; no value without cloud"
 maribor_air,pm10,PM10 particulate matter,mass concentration,pm10,µg/m3,air,yes,measured,-5,2000,"informative, not finally confirmed"
 maribor_air,o3,Ozone (O₃),mass concentration,o3,µg/m3,air,yes,measured,-5,1000,"informative, not finally confirmed"
 maribor_air,no2,Nitrogen dioxide (NO₂),mass concentration,no2,µg/m3,air,yes,measured,-5,2000,"informative, not finally confirmed"

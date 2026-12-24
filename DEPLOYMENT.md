@@ -279,6 +279,7 @@ The large research sources (`copernicus_cds`, `open_meteo`, `cmems`, `published`
 | See what is built and what waits | `python -m soca_fm.store.lake status` |
 | Build what changed enough (the job does this every 6 hours) | `python -m soca_fm.store.lake build --if-needed` |
 | Build a source now, e.g. after a download campaign has finished | `python -m soca_fm.store.lake build --source copernicus_cds --force` |
+| After a converter gives a source of the lake new series (e.g. `published`) | first the job `registry`, then `python -m soca_fm.store.lake build --source published --force`, then `python -m soca_fm.store.lake verify --source published`. The values are served at once without it, but the new series have no first and last time and no count until the build: the 6-hourly job builds only when over 10 % of the bytes changed or the build is over 7 days old |
 | Check a source against its raw files | `python -m soca_fm.store.lake verify --source eobs` (counts the deduplicated rows of the raw files on its own) |
 | Write a data set for the training machines | `python -m soca_fm.store.export --quantities air_temperature --start 2015-01-01 --out D:\somewhere` (`--help` for the rest) |
 
