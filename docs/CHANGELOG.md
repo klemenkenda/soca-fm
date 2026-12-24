@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Tolmin by day since 2015, and rain of the Soča valley that is not counted twice (code, D-221)
+
+- `posocje days`: daily mean, highest and lowest temperature and rain of Tolmin since February 2015, from the monthly reports of the station. About 140 small files, once, at least 20 seconds apart; then one a month. With a login only, as the whole source.
+- Rain of `posocje`: a sum that falls to 0 for a reading and comes back no longer adds the day's rain a second time.
+- To deploy: pull, restart the loader and the API, then the job `posocje`; the download starts by itself in its own queue. Then the job `registry` and the web build.
+
 ## 2026-12-24: Weather, soil and dust at nine amateur stations of the Soča valley, with a login only (code, D-221)
 
 - New source `posocje`: Tolmin, Kobarid, Srpenica, Dolenja Trebuša, Šentviška Gora, Ponikve, Čadrg, Vodil vrh and Veternik. Readings about every 10 minutes; soil temperature, soil moisture and dust in Tolmin.

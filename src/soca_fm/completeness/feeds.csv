@@ -5,6 +5,7 @@ airport_reports,,split,,one request for the four airports every half hour
 maribor_air,,split,,the newest hour every hour; the last three days once a day
 posocje,overview,split,,one page for eight stations; they stop one by one
 posocje,tolmin,,,two texts of one station
+posocje,days,once,,the days of Tolmin come a month at a time
 sensware,,split,,one request per station every three hours; stations and their sensors stop one by one
 port_koper,,split,,noise and dust have clocks of their own
 entsoe,,split,,a country or zone each

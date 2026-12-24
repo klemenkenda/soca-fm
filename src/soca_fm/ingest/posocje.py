@@ -1,8 +1,9 @@
-"""Weather at nine amateur stations of the Soča valley ("Vreme v Posočju"), live (D-221).
+"""Weather at nine amateur stations of the Soča valley ("Vreme v Posočju"), live, and Tolmin by day since 2015 (D-221).
 
 GET https://tolmin.zevs.si/razmere.php                  the newest reading of every station, a small page
 GET https://www.vremetolmin.si/customtextout.txt        Tolmin: a line for each minute of the last 40 hours
 GET https://www.vremetolmin.si/wf_data.txt              Tolmin: wind on the tower of the fire station, each minute
+GET https://www.vremetolmin.si/data/noaa/dailynoaareport<month><year>.htm   Tolmin: a line for each day of a month, 4 kB
 
 The station owners show their data together. These are the pages and texts that a browser loads for any visitor.
 
@@ -16,12 +17,19 @@ The station owners show their data together. These are the pages and texts that 
   is dropped, as the station has changed its setting.
 - **Rain** is given as the sum since midnight. We store what came between two readings, about 10 minutes, so that it can be
   added up; ``fetch`` keeps the reading before beside the new one. What falls between the last reading of a day and midnight is lost.
+  A sum that falls within the day is believed only when it stays low for half an hour (``rain``).
 - **Time:** the overview gives each station's own local time. In the hour that comes twice in October the request tells which
   one it is. The minutes of Tolmin are local too, those of the tower are UTC. They become means of 10 minutes, each only when
   the text holds all of it. **To be looked at after 28 March 2027:** whether the clocks change to summer time.
 - **Not taken:** Bovec, Solkan and Nova Gorica, where ARSO measures close by; Tolmin's own wind meter, which the owner calls
   not representative; radioactivity, lightning and anything indoors.
-- **Requests:** the overview every 10 minutes, the two texts once an hour. A refusal stops all of it for 24 hours.
+- **Days of Tolmin** (``days``): mean, highest and lowest temperature and rain of each local calendar day, from the monthly reports
+  of the station's own program. Series of their own, not mixed with the 10-minute ones. A month is asked for once, when it has
+  ended. They begin in February 2015: in January the station was being set up (heavy rain on a day that was dry at all seven stations
+  of ARSO around). Beside ARSO's stations near by, four months of 2016 to 2026 agreed in temperature and in the days of rain. The wind of the
+  reports is not used, as the place of that wind meter is not representative; it stays in the raw files.
+- **Requests:** the overview every 10 minutes, the two texts once an hour, a report at least 20 seconds after the one before.
+  A refusal stops all of it for 24 hours. A report that is not there (404) is no refusal, but several in a row end the run.
 """
 
 from __future__ import annotations
@@ -38,9 +46,11 @@ from typing import Any, ClassVar, NamedTuple
 import numpy as np
 import pandas as pd
 
+from . import common, timeutil
 from ._resting import RestingPoller
-from .common import get_session
-from .contract import Connector, Options, Product
+from .chunks import SKIPPED, Chunk, StopRun, plan_months, run_chunks
+from .common import RateLimiter, get_session
+from .contract import Connector, Download, Options, Product
 from .http import fetch
 from .meta import SeriesMeta
 from .poller import FeedSpec
@@ -49,7 +59,7 @@ log = logging.getLogger("soca_fm.ingest")
 
 NAME = "posocje"
 DOMAIN = "meteo"
-DESCRIPTION = "Weather at amateur stations of the Soča valley (Vreme v Posočju), live"
+DESCRIPTION = "Weather at amateur stations of the Soča valley (Vreme v Posočju), live; Tolmin by day since 2015"
 AUTH = None
 SITE = "https://tolmin.zevs.si"
 OVERVIEW = f"{SITE}/razmere.php"
@@ -57,10 +67,11 @@ TEXTS = {
     "minutes": "https://www.vremetolmin.si/customtextout.txt",
     "tower": "https://www.vremetolmin.si/wf_data.txt",
 }
+REPORTS = "https://www.vremetolmin.si/data/noaa/dailynoaareport{month}{year}.htm"
 PROVENANCE = dict(
     publisher="www.vremetolmin.si",
     landing=SITE,
-    endpoints=[OVERVIEW, *TEXTS.values()],
+    endpoints=[OVERVIEW, *TEXTS.values(), REPORTS],
     docs="https://www.vremetolmin.si/i.html",
     licence="further use allowed when www.vremetolmin.si is named (Tolmin, Veternik); not stated for the other stations",
     licence_short="not stated for all stations",
@@ -89,13 +100,18 @@ SPEC = Connector(
             args="live",
             title="Amateur stations of the Soča valley",
             feeds={"overview": dt.timedelta(hours=2), "tolmin": dt.timedelta(hours=4)},
-        )
+        ),
+        Product("days", mode="backfill"),
     ],
+    default=("live",),
+    downloads=[Download("days", queue="noauth:posocje")],
 )
 ZONE = "Europe/Ljubljana"
 PAUSE_S = 10.0  # between the two texts
 AHEAD = pd.Timedelta(minutes=5)  # so far a station's clock may run before ours
 OLD = pd.Timedelta(days=1)  # a station that is silent keeps its last reading on the page
+LASTS = pd.Timedelta(minutes=30)  # a sum of rain that stays low for so long has begun anew
+LATE = pd.Timedelta(minutes=20)  # so long after midnight a station may still show the sum of the day before
 SLOT, LINES = "10min", 5  # so many of the ten minutes at least
 COLUMNS = (  # the table's headings, in their order
     "Postaja", "Razmere", "Temperatura", "Rosišče", "Dež", "Veter povp.", "Veter sunek", "Smer vetra", "Zračni tlak",
@@ -154,6 +170,16 @@ MINUTES = {  # columns of the text of Tolmin, as the site's own page reads them
     17: "pm25", 18: "pm10",
 }  # fmt: skip
 RAIN, SOIL, WIDTH = 10, 19, 21
+DAYS = {  # column of a monthly report -> (variable, what it is)
+    1: ("air_temp_day_c", Quantity("°C", "Daily mean air temperature")),
+    2: ("air_temp_day_max_c", Quantity("°C", "Daily maximum air temperature", "max")),
+    4: ("air_temp_day_min_c", Quantity("°C", "Daily minimum air temperature", "min")),
+    8: ("rain_day_mm", Quantity("mm", "Daily precipitation", "sum")),
+}
+MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+FIRST = dt.date(2015, 2, 1)  # January 2015: the station was being set up
+AFTER = dt.timedelta(days=2)  # a month is asked for so long after its end
+MISSING = 6  # so many reports in a row that are not there: the address has changed
 OF_TOLMIN = (*MINUTES.values(), "rain_mm", "soil_wetness", "wind_speed_ms", "wind_gust_ms", "wind_dir_deg")
 
 
@@ -200,18 +226,30 @@ def moment(said: str, asked: pd.Timestamp) -> pd.Timestamp | None:
     return max(past) if past and asked - max(past) <= OLD else None
 
 
-def rain(before: list[Any] | None, at: pd.Timestamp, total: float) -> tuple[pd.Timestamp, float] | None:
-    """What fell since the reading before, by the sum since midnight, at the time of that reading."""
+def rain(before: list[Any] | None, at: pd.Timestamp, total: float) -> tuple[list[Any], float | None]:
+    """The sum since midnight -> (what to remember, what fell since the reading that was remembered before).
+
+    Remembered are the time and the sum of the last good reading. A lower sum on the same day is a fault of one
+    reading or a real new beginning: it counts as one only when it has lasted ``LASTS``, and until then its first
+    time is remembered too. So a sum that falls to 0 and comes back adds nothing."""
+    now = [at.isoformat(), total]
     if not before:
-        return None
-    since, had = pd.Timestamp(before[0]), before[1]
+        return now, None
+    since, had = pd.Timestamp(before[0]), float(before[1])
     if at <= since:
-        return None
-    if at.tz_convert(ZONE).date() != since.tz_convert(ZONE).date():
-        had = 0.0  # it began anew
-    if total < had - 0.05 or at - since > pd.Timedelta(hours=3):
-        return None  # set back, or too long ago to say when it fell
-    return since, round(max(total - had, 0.0), 2)
+        return before, None
+    midnight = at.tz_convert(ZONE).normalize()
+    early = at - midnight
+    # a station that is a little late still shows the sum of the day before in the first minutes of the day
+    if since < midnight and not (total >= had and early < LATE):
+        had = 0.0
+    if total < had - 0.05:
+        low = pd.Timestamp(before[2]) if len(before) > 2 else at
+        if at - low < LASTS and early >= pd.Timedelta(hours=1):
+            return [before[0], before[1], low.isoformat()], None
+        return now, None  # it began anew
+    fell = None if at - since > pd.Timedelta(hours=3) else round(max(total - had, 0.0), 2)  # else too long ago
+    return [at.isoformat(), max(total, had)], fell
 
 
 def overview(rows: dict[str, list[str]], before: dict[str, list[Any]], asked: pd.Timestamp) -> list[tuple]:
@@ -230,8 +268,9 @@ def overview(rows: dict[str, list[str]], before: dict[str, list[Any]], asked: pd
             variable, low, high = PRESSURE[kind]
             found[variable] = values[8] if values[8] is not None and low <= values[8] <= high else None
         out += [(station, v, at, round(x, 2)) for v, x in found.items() if x is not None]
-        if values[4] is not None and (fell := rain(before.get(station), at, values[4])):
-            out.append((station, "rain_mm", *fell))
+        had = before.get(station)
+        if values[4] is not None and had and (fell := rain(had, at, values[4])[1]) is not None:
+            out.append((station, "rain_mm", pd.Timestamp(had[0]), fell))
     return out
 
 
@@ -269,8 +308,14 @@ def tolmin(texts: dict[str, str], asked: pd.Timestamp) -> list[tuple]:
     if asked - df.index[-1] > pd.Timedelta(minutes=45):
         log.error("[%s] Tolmin is silent, or its clock is an hour behind: %s", NAME, df.index[-1])
     use = df.rename(columns=MINUTES)[list(MINUTES.values())].copy()
-    fell = df[RAIN].diff()
-    use["rain_mm"] = fell.where(fell >= 0, df[RAIN]).where(fell.notna()).round(2)  # it begins anew at midnight
+    had: list[Any] | None = None
+    fell = {}
+    for at_minute, total in df[RAIN].dropna().items():
+        first = had is None
+        had, x = rain(had, at_minute, float(total))
+        if not first:
+            fell[at_minute] = x or 0.0  # a low sum that may come back is no rain
+    use["rain_mm"] = pd.Series(fell, dtype=float)
     use["soil_wetness"] = 1 - df[SOIL] / 200  # as the site makes the per cent that it shows
     got = [slots(use, {v: QUANTITIES[v].statistic for v in use.columns})]
 
@@ -353,7 +398,7 @@ class Valley(RestingPoller):
         for station, cells in rows.items():
             at, total = moment(cells[11], now), number(cells[4])
             if at is not None and total is not None:
-                after[station] = [at.isoformat(), total]
+                after[station] = rain(before.get(station), at, total)[0]
         self._note(rain=after)
         return json.dumps({"rows": rows, "before": before}, ensure_ascii=False).encode()
 
@@ -366,5 +411,100 @@ class Valley(RestingPoller):
         return df, [meta(s, v) for s, v in sorted({(s, v) for s, v, _, _ in got})]
 
 
+# ------------------------------------------------------------------ Tolmin by day, from the monthly reports
+def report(text: str, month: dt.date) -> pd.DataFrame:
+    """A monthly report as a tidy frame. ``month``: any day of the month that was asked for."""
+    said = re.search(r"SUMMARY for ([A-Z]{3})[A-Z]*\.? (\d{4})", text)
+    if not said or (said[1], int(said[2])) != (MONTHS[month.month - 1], month.year):
+        raise ValueError(f"the report of {month:%Y-%m} is of {said[0] if said else 'no month'}")
+    if not re.search(r"TEMPERATURE \(.{0,2}C\), RAIN \(mm\)", text):
+        raise ValueError(f"the report of {month:%Y-%m} has other units")
+    if not re.search(r"^DAY +TEMP +HIGH +TIME +LOW +TIME +DAYS +DAYS +RAIN +SPEED +HIGH +TIME +DIR", text, re.M):
+        raise ValueError(f"the report of {month:%Y-%m} has other columns")
+    rows = []
+    for line in re.findall(r"^\d\d +.*$", text.split("\n---", 1)[-1].split("\n---", 1)[0], re.M):
+        cells = line.split()
+        if len(cells) < 12:
+            log.error("[%s] the report of %s has a short line for day %s", NAME, f"{month:%Y-%m}", cells[0])
+            continue
+        day = month.replace(day=int(cells[0]))
+        rows += [(f"{NAME}:days:tolmin:{v}", day, x) for i, (v, _) in DAYS.items() if (x := number(cells[i])) is not None]
+    df = pd.DataFrame(rows, columns=["series_id", "timestamp", "value"])
+    df["timestamp"] = timeutil.local_day_label(pd.to_datetime(df["timestamp"]))
+    return df
+
+
+def day_meta(variable: str, q: Quantity) -> SeriesMeta:
+    s = STATIONS["tolmin"]
+    return SeriesMeta(
+        f"{NAME}:days:tolmin:{variable}",
+        domain=DOMAIN,
+        station_id="tolmin",
+        station_name=s.name,
+        variable=variable,
+        unit=q.unit,
+        period="1 day",
+        statistic=q.statistic,
+        time_label="local_day",
+        time_source="feed",
+        lat=s.lat,
+        lon=s.lon,
+        extra={
+            "label": q.label,
+            "covariate_type": "past",
+            "elevation": s.elevation,
+            "timestamp_note": "the local calendar day",
+        },
+    )
+
+
+def plan(product: str, opts: Options) -> list[Chunk]:
+    """One chunk per month that has ended, ``days_<yyyymm>``, newest first. A chunk never changes."""
+    if product != "days":
+        return []
+    end = min(opts.end or opts.today, (opts.today - AFTER).replace(day=1) - dt.timedelta(days=1))
+    end = (end + dt.timedelta(days=1)).replace(day=1) - dt.timedelta(days=1)  # whole months only
+    start = max(opts.start or FIRST, FIRST).replace(day=1)
+    return plan_months(start, end, open_last=0, today=opts.today, name=lambda a, b, is_open: f"days_{a:%Y%m}")[::-1]
+
+
+def _days(opts: Options) -> list[str]:
+    valley, limiter = Valley(), RateLimiter(20.0)
+    absent: list[str] = []
+
+    def fetch_one(c: Chunk) -> Any:
+        assert c.start is not None
+        name = f"{c.name}.htm"
+        kept = common.source_dir(NAME) / "files" / name
+        if kept.exists() and not opts.force:  # read before, only not stored: it is not asked again
+            return report(kept.read_bytes().decode("latin-1"), c.start)
+        if valley.rests():
+            raise StopRun("refused: nothing is asked for 24 hours")
+        valley.session = valley.session or get_session(retries=0, retry_429=False)
+        url = REPORTS.format(month=c.start.month, year=c.start.year)
+        r = fetch(valley.session, url, attempts=1, timeout=60, allow_redirects=False, limiter=limiter)
+        if r.status_code == 404:
+            absent.append(c.name)
+            if len(absent) >= MISSING:
+                raise StopRun(f"{MISSING} reports in a row are not there")
+            return SKIPPED
+        try:
+            content = valley.answer(r).content
+        except RuntimeError as e:
+            raise StopRun(str(e)) from e
+        common.save_raw(content, NAME, name)  # before it is read: what cannot be read is not asked again
+        for gone in absent:  # the address is right: these months have no report
+            common.mark_empty(NAME, gone)
+        absent.clear()
+        return report(content.decode("latin-1"), c.start)
+
+    def after(c: Chunk, df: Any) -> None:
+        common.write_series_meta(NAME, [day_meta(*v) for v in DAYS.values()])
+
+    return run_chunks(NAME, plan("days", opts), fetch_one, opts, after=after)
+
+
 def run(product: str, opts: Options) -> list[str]:
+    if product == "days":
+        return _days(opts)
     return [] if opts.dry_run else Valley().run_product(opts.once)
