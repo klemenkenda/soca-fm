@@ -46,7 +46,9 @@ DAY_AHEAD = {"price": ("ec:si:price_day_ahead", "entsoe:si:price_day_ahead")}  #
 _SERIES = """
 SELECT r.series_id, r.key, s.name, coalesce(q.code, ''), coalesce(r.variable, ''), coalesce(r.statistic, ''), r.entity_id,
        extract(epoch FROM r.period)::float8, r.backend, r.first_ts, r.last_ts, coalesce(r.n_obs, 0),
-       coalesce(q.valid_min, '-Infinity'), coalesce(q.valid_max, 'Infinity'),
+       -- the range of the quantity is in its unit; a series in another unit has a range of its own
+       coalesce(CASE WHEN r.unit IS DISTINCT FROM q.unit THEN (r.meta ->> 'valid_min')::float8 ELSE q.valid_min END, '-Infinity'),
+       coalesce(CASE WHEN r.unit IS DISTINCT FROM q.unit THEN (r.meta ->> 'valid_max')::float8 ELSE q.valid_max END, 'Infinity'),
        ST_Y(ST_Centroid(e.geom)), ST_X(ST_Centroid(e.geom))
   FROM series r JOIN source s USING (source_id) LEFT JOIN quantity q USING (quantity_id) LEFT JOIN entity e USING (entity_id)
  WHERE r.kind = ANY(%s) AND r.backend IN ('db', 'lake') AND r.first_ts IS NOT NULL AND s.name <> ALL(%s)
@@ -115,6 +117,8 @@ def on_steps(row: Row, at: A, mean: A, n: A, low: A, high: A) -> tuple[int, A]:
     """The means of a series as an array from its first step that counts; ``at``: the numbers of the steps."""
     ok = (low >= row.lo) & (high <= row.hi)
     value = mean
+    if not len(at):  # its means are not computed yet
+        return 0, np.empty(0)
     if row.s.step == "1h":
         usual = np.bincount(n.astype(int)).argmax()
         whole = row.s.statistic in SUMS

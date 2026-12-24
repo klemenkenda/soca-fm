@@ -3495,6 +3495,8 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **A published set has its own licence** (added the same day). `published` stood as open for all its sets. The traffic in Nova Gorica is CC BY 4.0 by the licence field of its Zenodo record and CC BY-NC 4.0 by its description: the stricter one counts until its author answers. So the file names the licence by set (`published:<set>`), a set that is not named is not used, and this one is `inside`. It stays on the public pages, with credit: both licences allow that. The descriptions of the 13 other Zenodo sets were read on 24 December 2026, and none differs from its field, but for the motorway counters in `uremovic_sparse`, CC BY-SA 4.0 by the text; no series are made of that set.
 
+**The range in the unit of the series** (added the same day). "Outside the possible range" was tested with the range of the quantity, whatever the unit of the series. A series in another unit than its quantity now has the range that its own record states, and none if it states none. Seven measured series change, two sums of the EU's liquid gas come in; they hold six days in 2018 and 2019 with several times the value of the days beside them, as the source gives them.
+
 ## D-209: The helper reaches all that the person asking may see, and says which model answers (2026-12-24)
 
 **Context.** The owner asked, as admin, in what range the measured dew points are now, with a picture, and then to use all possible data. Both times the helper said that it could only use public data. The searches around a place, the ranking, the pairs and the events looked only as nobody would. The owner wants it to reach all data in the system, and to say which model it uses.

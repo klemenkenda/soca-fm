@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Training data: the possible range is taken in the unit of the series (code, D-207)
+
+- The judgement compared values with the range of the quantity, which is in the quantity's unit. A series in another unit (degrees Celsius against kelvin, mA against A, GWh against TWh) could lose good values or keep impossible ones. It now uses the range of its own that such a series has; without one nothing is thrown out.
+- Measured on the server without writing: of 2,822 measured series in another unit than their quantity, 7 change. `gie`: 6 series of stocks of liquid gas, 2 of them newly in (the sum of the EU), 4 with more values. `sunseed`: 1, which is left out in any case. None falls out. All are `inside`, so the open export does not change.
+- The judgement no longer stops at a series whose hourly and daily means are not computed yet. The next run would have stopped at the 144 series of `nova_gorica_traffic`.
+- To deploy: pull; `python -m soca_fm.training_data judge`. No restart, no migration, no web build.
+
 ## 2026-12-24: The pages of Tezno's nitrogen dioxide and oxides say when they are doubtful (code)
 
 - The mark `suspect` (D-218) is not shown on the pages. So the two series, their place and the helper's answers now carry a sentence with the two periods.
