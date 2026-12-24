@@ -94,6 +94,7 @@ UNIT_SPELLINGS = {
     "ML": "{ML}",
     "PSU": "{PSU}",
     "NTU": "{NTU}",
+    "dB(A)": "dB{A}",
     "CFU/100mL": "{CFU}/(100.mL)",
     "samples": "{samples}",
 }
@@ -590,6 +591,9 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         water = "Paka" if code == "YY" else None  # nothing of EIMV without a login (D-208)
         return at("monitoring_station", "eimv", code, kind="hydro" if water else "air_quality", access="restricted",
                   operator="EIMV", water_body=water)  # fmt: skip
+    if source == "port_koper" and code:  # no positions published; nothing without a login (D-211)
+        kind = str(code).split("_")[0]  # noise or dust: dust of no stated kind is no air quality station
+        return at("monitoring_station", "port_koper", code, kind=kind, access="restricted", operator="Luka Koper")
     if source == "lpt_parking" and code:
         # nothing of LPT without a login (D-152); its number of spaces stays with the series, which need a grant
         return at("car_park", "lpt_parking", code, access="restricted", operator="LPT")

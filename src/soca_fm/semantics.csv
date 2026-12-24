@@ -525,4 +525,6 @@ eimv,water_temp_c,Water temperature of the Paka,water temperature,water_temperat
 eimv,water_level_cm,"Water level of the Paka, above a zero point of its own",water level,water_level,cm,surface water,yes,measured,-1000,3000,"raw values, not validated; not the zero point of ARSO's gauge at Šoštanj"
 eimv,turbidity_pct,"Turbidity of the Paka, in %",water quality,turbidity_percent,%,surface water,yes,measured,0,100,"raw values, not validated; a share of the range of the sensor, not NTU"
 eimv,ph,pH of the Paka,water quality,water_ph,1,surface water,yes,measured,0,14,"raw values, not validated"
+port_koper,noise,Noise level in the port of Koper,noise level,noise_level,dB(A),,yes,measured,0,150,"informative; measured inside the port, not at the houses, so not to be compared with limit values; averaging time not stated"
+port_koper,dust,"Dust in the air in the port of Koper, kind not stated",mass concentration,airborne_dust,µg/m3,air,yes,measured,0,20000,"raw values, not validated; which particles is not stated: not PM10"
 *,*,{variable},,,,,,,,,no semantic row yet

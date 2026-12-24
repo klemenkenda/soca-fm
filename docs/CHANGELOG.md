@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Noise and dust in the port of Koper, live, D-211 (code)
+
+- New source `port_koper`, with a login only: noise at three meters inside the port, and dust of a kind that is not stated. The sea on the same page is kept raw only, as the time of its values is not clear. One page every 15 minutes, raw values, no positions, no history.
+- Two new quantities: noise level, and dust in the air of no stated kind (not PM10).
+- The rest of 24 hours after a refusal is now shared code (`ingest/_resting.py`), used by `eimv` too, with the same behaviour.
+- To deploy: pull; the supervisor starts the job `port_koper` (do not start it by hand); `jobs restart eimv`; `jobs restart loader`, wait for the first load of `port_koper`, then `jobs restart registry` once and `jobs restart api`; web build for the names. No migration.
+
 ## 2026-12-24: The helper tells how good our forecasts are, D-209 (code)
 
 - "How reliable are your forecasts?" is answered with the numbers of the page of forecasts: the usual error by how far ahead, and how much smaller it is than that of a simple method, from trials on history and over the series the person may see. Where some of these are closed, the language model gets the names of the results and no value.
@@ -18,6 +25,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-24: River quality: the file of 2025 can be read, D-206 (code)
 
 - ARSO's file of 2025 calls the station "Merilno mesto", not "Ime postaje", so the load of #408 left the year out. The reader knows both.
+- 2025 writes five units with the charge of the ion (mg NH4+/l for mg NH4/l) and corrects the name of station 6060 to Grušovlje; both are known, and nothing is converted.
 - What is not understood still keeps a year out, but all of it is named at once, with counts. New: 2025 also stays out if a station number has another name than before, or stands more than about 1 km from where it was.
 - A stored file that could not be read before is read again by the next run, without asking ARSO.
 - To deploy: pull; first dry, nothing is written: `python -c "import logging; logging.basicConfig(level=20); from soca_fm.ingest import arso_river_quality as a; d, m = a.build(); print(len(d), len(m), d.timestamp.max())"`. If 2025 is in and the warnings are fine: `python -m soca_fm.ingest arso_river_quality archive` (no request), then the registry, `jobs restart api` and the web build that #408 waits for. No migration.

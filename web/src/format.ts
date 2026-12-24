@@ -104,7 +104,7 @@ export function formatSpan(seconds: number, lang: string): string {
 }
 
 /** Units in braces that are not a plain count: without them a number says nothing. */
-const WRITTEN: Record<string, string> = { '{NTU}': 'NTU', '{CFU}/(100.mL)': 'CFU/100 mL' };
+const WRITTEN: Record<string, string> = { '{NTU}': 'NTU', 'dB{A}': 'dB(A)', '{CFU}/(100.mL)': 'CFU/100 mL' };
 
 /** Units as the registry writes them (UCUM in plain letters), as people write them. */
 export function formatUnit(unit: string | null | undefined): string {
