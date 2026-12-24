@@ -10,6 +10,25 @@ Times are local (CET) unless marked UTC.
 - Such an alert says why it ended: "value marked invalid".
 - To deploy: pull; restart the job of the rules (`jobs restart rules`). The alerts end by themselves with its next round; nothing is changed by hand. No migration, no build of the web.
 
+## 2026-12-24: EIMV's stations live: air, weather and the river Paka, D-208 (code)
+
+- New source `eimv`, with a login only: hourly air at 15 stations, ten round the Šoštanj power plant, and weather at the same ones; temperature, level, turbidity and pH of the Paka at Šoštanj. Raw values.
+- Seven new quantities, among them toluene, xylenes and PM1.
+- To deploy: pull; the supervisor starts the job `eimv` (do not start it by hand); `jobs restart loader`, wait for the first load of `eimv`, then `jobs restart registry` once and `jobs restart api`; web build for the names. No migration.
+
+## 2026-12-24: Two answers of the helper that were not right, D-209 (code)
+
+- Read after the trial with the rights of the person: 23 of 25 answers right, one half right, one wrong. Of the seven over closed data the words were read, not the values.
+- Asked which source has traffic counts, the helper said that none is open, though the tables of SURS are. A second quantity it looked for has only closed series, and the "no restrictions" of the licence was taken for a word about closed data.
+- Somebody without rights was told that dew points are not measured now. Where only models or forecasts of a quantity are open to a person, it now says that no measured series is open to them.
+- To deploy: pull, `jobs restart chat`. No migration, no build of the web.
+
+## 2026-12-24: What the assistant for problems knows: four lessons corrected, seven new, D-203 (code)
+
+- Corrected: long zeros of ENTSO-E, missing means, ARSO's archive (that outage is over, and a run outside 10 to 20 UTC proves nothing) and the feeds of NAP that answered 404.
+- New: GitHub that does not answer, seconds without the site, a job started before its migration, the loader with a package brought in by hand, the large log of the database, an address that has moved, a list of stations that is refused.
+- To deploy: pull; `jobs restart assist`. No migration, no build of the web.
+
 ## 2026-12-24: The helper reaches all that the person may see, and names its model, D-209 (code)
 
 - Asked by an admin for the range of the measured dew points, the helper said that it could only use public data. Every tool now searches with the rights of the person who asks, over series of every kind, also forecasts, and over events.

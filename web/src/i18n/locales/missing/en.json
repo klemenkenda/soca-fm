@@ -123,6 +123,7 @@
     "gurs_etn": "Property sales (GURS)",
     "erviss": "Respiratory infections (ECDC)",
     "lightning": "Lightning",
+    "eimv": "Air and weather (EIMV)",
     "lpt_parking": "Car parks of Ljubljana (LPT)",
     "nap": {
       "borderdelays": "Roads: waiting at borders",

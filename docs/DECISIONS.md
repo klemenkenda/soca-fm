@@ -3519,3 +3519,25 @@ A process that still runs older code is not held back by this: after a deploy th
 **Alternatives.** Marking single values by hand; hiding every 0 %; a limit just above 0 %, which would hide true dry spells.
 
 **Consequences.** A sensor that dies is seen after a week, not at once. A station that goes back and forth between 0 % and other readings is not judged. A dew point that a station works out from a wrong humidity stays, as long as it lies within its range.
+
+## D-208: EIMV's stations, live, with a login only (2026-12-24)
+
+**Context.** The Elektroinštitut Milan Vidmar (EIMV) measures the air for power plants, cities and factories and shows the hourly values at okolje.info: ten stations round the Šoštanj power plant, two in Ljubljana, and one each in Celje, Medvode, Kidričevo and near Brestanica. At fifteen of them there is weather too. The Paka at Šoštanj has temperature, level, turbidity and pH. We have none of these live from another source.
+
+**The terms**, at https://www.okolje.info/index.php/o-nas/ostalo/pravno-pojasnilo, read on 24 December 2026: the documents "se lahko uporabljajo izključno v nekomercialne namene" (may be used for non-commercial purposes only). They are not to be changed, copied or passed on for commercial purposes without written permission, and copies keep the notice of copyright. Nothing in them forbids reading by a program or a copy of the database, and robots.txt leaves the address open.
+
+**Decision.**
+
+- **Restricted**, places too: with a login only. EIMV has not been asked yet; a letter is ready for the owner to send. If it says no, the job is stopped and the source removed.
+- **As few requests as the site allows:** one table of one station and day for each. Air and water every hour, weather every three hours, the day before once more in the morning: about 540 a day, a second apart, after minute 27. There is no ETag.
+- **A refusal stops the job for 24 hours**, also over a restart. There is no other way round.
+- **Raw values**, not validated. No alert rests on them: the rules for hazards take official sources only.
+- **An hour is counted by its row, and ends at that hour of UTC+1**, in summer too. Compared with the same stations in `eea_aq` in 2010, 2012 and 2026, also on the days when the clocks change.
+- **The Paka is the river**, though the page speaks of cooling water: over 117 hours the level goes with ARSO's gauge at Šoštanj (0.98) and so does the temperature (0.96). The level has a zero point of its own, so the two are not joined. Turbidity is in %, a quantity of its own, as it cannot be turned into NTU.
+- **Seven new quantities**: nitrogen monoxide, PM1, toluene, two xylenes, ethylbenzene and turbidity in %.
+
+**The same twice?** ARSO's stations, which the site shows as well, are not taken. None of EIMV's stations is live in `arso_live` or `eea_aq`. Older values of some are in `eea_aq` (Zavodnje, Velenje), so whoever counts stations over the years must not count these twice.
+
+**History, a plan only.** The site answers for days back to 2010 at least. One table a day and station makes about 90,000 requests for air and water and 80,000 for weather, some 0.2 GB compressed. At one in two seconds that is two and four days without a break; it would go slowly, from sentinel only, and after EIMV has answered.
+
+**Consequences.** Places come from EIMV's own reports, to a metre. Medvode, Kidričevo and the Paka have none yet and are not on the map.
