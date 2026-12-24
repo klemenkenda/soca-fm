@@ -88,11 +88,11 @@ def _where(desk: Desk, page: str | None) -> Row | None:
             f"SELECT e.name, e.type FROM entity e WHERE e.entity_id = %s AND {desk.nobody.clause('e.access_class')}",
             [int(m[2])],
         ).fetchone()
-        return (
-            {"path": desk._link(page, row[0]), "place": int(m[2]), "name": desk._tell(row[0]), "type": row[1]}
-            if row
-            else None
-        )
+        if row is None:
+            return None
+        out = {"path": desk._link(page, row[0]), "place": int(m[2]), "name": desk._tell(row[0]), "type": row[1]}
+        gone = desk.ended(int(m[2]))
+        return {**out, "place_ended": gone[int(m[2])]} if gone else out
     m = re.fullmatch(r"/catalogue/sources/([a-z0-9_]{1,60})", page)
     return {"path": page, "source": m[1]} if m and m[1] in desk._sources else None
 

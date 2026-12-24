@@ -219,6 +219,12 @@ def test_the_page_and_the_questions_before_go_along(conn):
     assert json.loads(model.sent[0]["messages"][1]["content"])["person_is_on"] is None
 
 
+def test_the_page_of_an_ended_place_is_told_as_such(conn):
+    conn.execute("UPDATE entity SET valid_to = '2027-01-20' WHERE entity_id = 1")
+    _, model = one(conn, answer("Yes."), page="/entities/1")
+    assert "place_ended" in json.dumps(model.sent[0]["messages"][1]) and "2027-01-20" in json.dumps(model.sent[0])
+
+
 def test_who_asks_and_secrets_do_not_leave(conn):
     _, model = one(
         conn, answer("Yes."), question="I am Ana Primerjalnik, ana@primer.si, token=abc123def, how warm is it?"

@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from soca_fm import admins_only
 from soca_fm.auth.access import Access
 from soca_fm.store import read
+from soca_fm.store.existing import existing
 from soca_fm.store.queries import dashboards, events, registry
 
 from . import compute
@@ -75,6 +76,16 @@ def unit(code: str | None) -> str:
         return _WRITTEN[code]
     text = re.sub(r"^ug\b", "µg", re.sub(r"\{[^}]*\}", "", code)).replace("Cel", "°C")
     return re.sub(r"(?<=[a-zA-Zµ])3", "³", re.sub(r"(?<=[a-zA-Zµ])2", "²", text))
+
+
+def _middle(conn: Conn, access: Access, place: int) -> tuple[float, float] | None:
+    """The middle of a place, as (lon, lat); also of one that has ended."""
+    row: tuple[float, float] | None = conn.execute(
+        "SELECT ST_X(c), ST_Y(c) FROM (SELECT ST_PointOnSurface(e.geom) AS c FROM entity e "
+        f"WHERE e.entity_id = %s AND {access.clause('e.access_class')}) x WHERE c IS NOT NULL",
+        [place],
+    ).fetchone()
+    return row
 
 
 class Args(BaseModel):
@@ -236,6 +247,27 @@ class Desk:
         self.links[path] = title
         return path
 
+    def ended(self, *places: int | None) -> dict[int, str]:
+        """Which of these places have ended (D-194), and the day, as the model may be told: only of public places."""
+        rows = self.conn.execute(
+            "SELECT e.entity_id, e.valid_to FROM entity e "
+            f"WHERE e.entity_id = ANY(%s) AND NOT ({existing('e')}) AND {self.nobody.clause('e.access_class')}",
+            [[p for p in places if p is not None]],
+        ).fetchall()
+        for _, day in rows:
+            self._tell(f"{day} {day.day}. {day.month}. {day.year}")  # it may be written in either way
+        return {int(i): day.isoformat() for i, day in rows}
+
+    def _with_ended(self, out: Row, ones: Sequence[One]) -> Row:
+        """The answer of a tool, with those of its public series whose place has ended."""
+        days = self.ended(*(o.row["entity_id"] for o in ones if o.open))
+        gone = [
+            {"series_id": o.id, "place_ended": days[o.row["entity_id"]]}
+            for o in ones
+            if o.open and o.row["entity_id"] in days
+        ]
+        return {**out, "of_places_that_ended": gone} if gone else out
+
     def _source_links(self, name: str) -> str:
         return self._link(f"/catalogue/sources/{name}", str(self._sources[name]["title"] or name))
 
@@ -369,6 +401,7 @@ class Desk:
                 "quantity": a.quantity,
                 "entity": place,
                 "limit": SERIES_SHOWN + 1,
+                "of_existing": a.place is None,  # asked for by its number, an ended one still has its history
             }
             seen = {r["series_id"]: r for r in registry.series(self.conn, self.nobody, **how) if self._open(r)}
             rows += seen.values()
@@ -379,6 +412,8 @@ class Desk:
         out: Row = {"series": listed[:SERIES_SHOWN]}
         if len(listed) > SERIES_SHOWN:
             out["more"] = "not all are shown: name also the quantity"
+        if gone := self.ended(a.place):
+            out["place_ended"] = gone[int(a.place or 0)]
         return out if listed else {"nothing": "no series there; near with a quantity finds stations around a place"}
 
     def _series(self, r: Row) -> Row:
@@ -403,11 +438,7 @@ class Desk:
         }
 
     def _near(self, place: int, quantity: str, km: float) -> list[int]:
-        got = self.conn.execute(
-            "SELECT ST_X(c), ST_Y(c) FROM (SELECT ST_PointOnSurface(e.geom) AS c FROM entity e "
-            f"WHERE e.entity_id = %s AND {self.nobody.clause('e.access_class')}) x WHERE c IS NOT NULL",
-            [place],
-        ).fetchone()
+        got = _middle(self.conn, self.nobody, place)
         if got is None:
             raise Wrong("this place is not on the map")
         lon, lat = got
@@ -420,9 +451,10 @@ class Desk:
 
     # ------------------------------------------------------------------ values
     def latest(self, a: Latest) -> Row:
-        out, rows, used = [], [], []
+        out, rows, used, ones = [], [], [], []
         for series_id in dict.fromkeys(a.series_ids):
             one = self._one(series_id)
+            ones.append(one)
             x, at = one.row["latest_value"], one.row["latest_ts"]
             values = {"last": Value(float(x), one.unit), "last_at": Value(at, form="time")} if x is not None else {}
             key = self._add(Result(one.title, one.about, values, hidden=not one.open))
@@ -432,7 +464,7 @@ class Desk:
         columns = self._heads("what", "value", "unit", "time")
         self.blocks.append({"type": "table", "columns": columns, "rows": rows, "more": 0})
         self.blocks.append({"type": "method", "items": used, "how": "latest"})
-        return {"results": out, "shown_on_the_page": ["table"]}
+        return self._with_ended({"results": out, "shown_on_the_page": ["table"]}, ones)
 
     def _told(self, key: str) -> Row:
         result = self.results[key]
@@ -534,7 +566,7 @@ class Desk:
                 {"series_id": o.id, "has_values_from": str(o.row["first_ts"])[:10], "to": str(o.row["last_ts"])[:10]}
                 for o in empty
             ]
-        return out
+        return self._with_ended(out, ones)
 
     def _summaries(self, ones: Sequence[One]) -> None:
         for one in ones:

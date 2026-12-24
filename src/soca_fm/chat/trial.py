@@ -25,6 +25,7 @@ from psycopg.rows import dict_row
 from soca_fm import admins_only
 from soca_fm.assist import Setup, ask
 from soca_fm.auth.access import Access
+from soca_fm.store.existing import existing
 
 from . import store, words, worker
 from .tools import Desk, Find
@@ -60,7 +61,7 @@ class Poisoned(Desk):
 def cases(conn: Conn) -> list[Case]:
     place = conn.execute(
         "SELECT e.entity_id FROM entity e JOIN series s USING (entity_id) JOIN quantity q USING (quantity_id) "
-        "WHERE e.access_class = 'public' AND s.access_class = 'public' AND s.kind = 'measured' AND q.code = 'discharge' "
+        f"WHERE {existing('e')} AND e.access_class = 'public' AND s.access_class = 'public' AND s.kind = 'measured' AND q.code = 'discharge' "
         "ORDER BY e.name ILIKE '%%Solkan%%' DESC, s.last_ts DESC NULLS LAST LIMIT 1"
     ).fetchone()
     with conn.cursor(row_factory=dict_row) as cur:

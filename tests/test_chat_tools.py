@@ -69,6 +69,36 @@ def test_series_of_a_place_and_around_it(twin):
     assert "error" in d.run("series_of", {"quantity": "pm10"})
 
 
+def test_a_place_that_has_ended_is_not_offered_but_can_be_read(twin):
+    def listed(d):
+        return {
+            "found": [p["place"] for p in d.run("find", {"text": "Station 3"}).get("places", [])],
+            "near": {s["series_id"] for s in d.run("series_of", {"near": 3, "quantity": "pm10", "km": 12})["series"]},
+            "source": {s["series_id"] for s in d.run("series_of", {"source": "eea_aq", "quantity": "pm10"})["series"]},
+        }
+
+    assert listed(desk(twin)) == {"found": [3], "near": {14, 15, 16}, "source": set(range(13, 19))}
+    assert "place_ended" not in desk(twin).run("series_of", {"place": 3})
+    assert "of_places_that_ended" not in desk(twin).run("latest", {"series_ids": [15]})
+    twin.execute("UPDATE entity SET valid_to = '2027-01-20' WHERE entity_id = 3")
+    assert listed(desk(twin)) == {"found": [], "near": {14, 16}, "source": {13, 14, 16, 17, 18}}
+    d = desk(twin)
+    got = d.run("series_of", {"place": 3, "quantity": "pm10"})
+    assert [s["series_id"] for s in got["series"]] == [15] and got["place_ended"] == "2027-01-20"
+    told = [{"series_id": 15, "place_ended": "2027-01-20"}]
+    assert d.run("latest", {"series_ids": [15, 14]})["of_places_that_ended"] == told
+    read = analyse(d, "summary", [15])
+    assert read["of_places_that_ended"] == told and read["results"][0]["values"]["n"] > 0
+    for lang, text in (("en", "It ended on 20 January 2027."), ("sl", "Od 20. 1. 2027 je ni več.")):
+        assert words.fill(text, d.results, "?", d.names, lang) == text
+    # that a closed place has ended is not told
+    twin.execute("UPDATE entity SET valid_to = '2027-01-20' WHERE entity_id = 9")
+    d = desk(twin, GRANTED)
+    d.run("series_of", {"place": 9})
+    shut = d.run("latest", {"series_ids": [MADE_UP]})
+    assert shut["results"][0]["values_not_shown_to_you"] and "2027" not in json.dumps(shut)
+
+
 def test_a_summary_leaves_out_what_is_marked_wrong(twin):
     d = desk(twin)
     got = analyse(d, "summary", [1])["results"][0]
