@@ -60,7 +60,7 @@ _HEADS = {
 # kinds of water, beside a name in a table; a river needs no word
 _WATERS = {
     "lakes": ("lake", "jezero"), "springs": ("spring", "izvir"), "groundwater": ("groundwater", "podzemna voda"),
-    "sea": ("sea", "morje"),
+    "sea": ("sea", "morje"), "not_known": ("water not known", "voda ni znana"),
 }  # fmt: skip
 _BARS = {
     "mean_hour": ("mean by hour of the day, over all days", "povprečje po urah dneva, čez vse dni"),
@@ -756,6 +756,11 @@ class Desk:
             raise Wrong("no such source")
         if code.endswith("_direction"):
             raise Wrong("a direction has no highest value")
+        if code in ("water_level", "groundwater_level_rel_surface"):
+            raise Wrong(
+                "each place has a zero of its own, so levels of different places cannot be compared: say so. Rank discharge, or "
+                "compare one place with its own past (usual)"
+            )
         near = None if a.near is None else {e["entity_id"]: d for d, e in self._near(a.near, a.km, code)}
         found = registry.series(
             self.conn,
@@ -779,7 +784,9 @@ class Desk:
         there = {k: self._count(sum(x == k for x in kinds.values())) for k in dict.fromkeys(kinds.values())}
         only = a.water or ("rivers" if "rivers" in there else "all")
         if waters and only != "all":
-            rows = [r for r in rows if kinds[r["entity_id"]] == only]
+            # most gauges whose source names no water stand on a river: they are compared, and said to be not known
+            also = "not_known" if only == "rivers" else only
+            rows = [r for r in rows if kinds[r["entity_id"]] in (only, also)]
             if not rows:
                 return {"nothing": f"not measured in {only}", "measured_in_places": there}
         fresh: list[Row] = []
@@ -838,6 +845,8 @@ class Desk:
             called = f"{water or ''} {name or ''}".casefold()
             if kind in ("groundwater", "sea"):
                 out[int(i)] = kind, water
+            elif not water:  # a buoy off Trieste came as a river: what the source does not name is not known
+                out[int(i)] = "not_known", None
             elif re.search(r"\b(jezero|lake|see)\b", str(water or "").casefold()):
                 out[int(i)] = "lakes", water
             else:

@@ -20,6 +20,7 @@ from typing import Any
 
 from soca_fm import semantics
 from soca_fm.ingest import meta as ingest_meta
+from soca_fm.ingest import pc_fvg
 from soca_fm.registry import names
 
 # ------------------------------------------------------------------ names of the same concept
@@ -577,7 +578,8 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
     if source == "radioaktivnost" and code:
         return at("monitoring_station", "radioaktivnost", code, kind="radiation")
     if source == "pc_fvg" and code:
-        kind = "sea" if m.get("kind") == "sea" else "hydro"
+        at_sea = m.get("kind") == "sea" or str(code) in {str(i) for i in pc_fvg.COAST}
+        kind = "sea" if at_sea else "hydro"
         return at("monitoring_station", "pc_fvg", code, kind=kind, country="IT", water_body=m.get("river"))
     if source == "ehyd" and code:
         return at("monitoring_station", "ehyd", code, kind="hydro", country="AT", water_body=m.get("river"))
@@ -801,6 +803,8 @@ def normalise(source: str, record: dict[str, Any], table: Any = None) -> NormalR
     quantity = sem.get("quantity_code") or None
     if place is not None and place.kind == "sea" and place.scheme == "arso_hydro":
         quantity = _SEA.get(quantity or "", quantity)
+    if place is not None and place.kind == "sea" and place.scheme == "pc_fvg" and quantity == "water_temperature":
+        quantity = "sea_temperature"  # its water level stays: the zero is not that of Koper's sea level
     if not sem["matched"] and not dataset_record:
         review.append("no row in the semantic table")
     kind = "metadata" if dataset_record else (sem["kind"] or "measured")

@@ -75,6 +75,19 @@ SENSORS = {"gauges": (LEVEL, DISCHARGE, TEMPERATURE, SEA_LEVEL), "waves": (50, 5
 OVERLAP = {"gauges": pd.Timedelta(hours=1), "waves": pd.Timedelta(hours=4)}  # how late a reading may come
 # tide gauges, sea thermometers and buoys; any other station with a sea level or waves counts as one too
 SEA = {68, 92, 212, 502, 533, 575, 576, 626, 644}
+# buoys and gauges in the sea or the mouths of the lagoon that are not in SEA, by the whole list of stations of
+# 2026-12-24. Mambo 1 and Porto Buso had series before this was seen, and keys are never renamed: so these keep the keys of
+# a river gauge, and are "sea" by their kind (``registry.normalise`` reads this too, for those that are silent now)
+COAST = {
+    501,  # Isonzo Boa Meteo
+    574,  # Boa Paloma
+    577,  # Bocca di Primero - DWRG3
+    578,  # Grado Boa Meteo
+    633,  # SGRI Porto Buso
+    639,  # Mambo 1
+    640,  # Mambo 2
+    641,  # Mambo 3
+}
 # the river a gauge stands on: the named river within 250 m of it in OpenStreetMap (2026-12-22)
 RIVERS = {
     35: "Natisone (Nadiža)",
@@ -150,7 +163,7 @@ def parse_measures(measures: list[dict], stations: dict[int, dict]) -> tuple[pd.
                     "label": "Sea temperature" if variable == "sea_temp_c" else label,
                     "elevation": s.get("alt"),
                     "country": "IT",
-                    "kind": "sea" if station in sea else "surface",
+                    "kind": "sea" if station in sea | COAST else "surface",
                     "covariate_type": "past",
                     **({"river": RIVERS[station]} if station in RIVERS else {}),
                     "timestamp_note": "UTC, the publisher's own time of reading; not validated",

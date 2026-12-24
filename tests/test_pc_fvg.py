@@ -62,6 +62,21 @@ def test_a_gauge_carries_its_river_as_the_gauges_of_arso_do():
     assert dict(normalise.normalise("pc_fvg", record).place.attrs) == {"country": "IT"}  # not known: not said
 
 
+def test_a_buoy_that_came_as_a_river_gauge_is_in_the_sea_and_keeps_its_key():
+    """Mambo 1 off Trieste was the warmest "river"."""
+    buoy = [{**m, "station_id": 639} for m in FIXTURE["measures"] if m["station_id"] == 192 and m["sensor_id"] == 22]
+    values, metas = read(buoy)
+    assert buoy and set(metas) == {"pc_fvg:639:water_temp_c"} and metas["pc_fvg:639:water_temp_c"]["kind"] == "sea"
+    n = normalise.normalise("pc_fvg", {"source": "pc_fvg", **metas["pc_fvg:639:water_temp_c"]})
+    assert (n.place.kind, n.quantity_code, n.needs_review) == ("sea", "sea_temperature", False)
+    # Porto Buso is silent: its record still says surface. Its level has a zero of its own
+    old = {"source": "pc_fvg", "series_id": "pc_fvg:633:water_level_cm", "variable": "water_level_cm", "unit": "cm",
+           "station_id": "633", "kind": "surface"}  # fmt: skip
+    n = normalise.normalise("pc_fvg", old)
+    assert (n.place.kind, n.quantity_code) == ("sea", "water_level")
+    assert not pc_fvg.COAST & (pc_fvg.SEA | set(pc_fvg.RIVERS))
+
+
 def test_every_series_has_a_meaning_and_a_place():
     values, metas = read()
     table = semantics.rows()

@@ -370,6 +370,24 @@ def test_a_warm_well_is_no_river(twin):
     assert desk(twin).run("ranking", ask)["places_compared"] == 5
 
 
+def test_a_station_of_unknown_water_is_not_called_a_river(twin):
+    """A buoy off Trieste, which its source gives without a water, came first as a river."""
+    twin.execute("""UPDATE entity SET attrs = '{"kind": "hydro", "water_body": "Dolga"}' WHERE entity_id < 6""")
+    twin.execute("""UPDATE entity SET attrs = '{"kind": "hydro", "country": "IT"}' WHERE entity_id = 6""")
+    got = desk(twin).run("ranking", {"quantity": "temperatura"})
+    first, second = got["results"][:2]
+    assert first["about"].endswith("Station 6") and first["measured_in"] == "not_known" and "water" not in first
+    assert second["measured_in"] == "rivers" and got["measured_in_places"]["not_known"] == 1
+
+
+def test_levels_of_different_gauges_are_not_ranked(twin):
+    twin.execute(
+        "INSERT INTO quantity (code, name_en, name_sl, unit) VALUES ('water_level', 'Water level', 'Vodostaj', 'cm')"
+    )
+    d = desk(twin)
+    assert "zero of its own" in d.run("ranking", {"quantity": "vodostaj"})["error"] and not d.blocks
+
+
 def test_usual_is_told_with_the_years_and_drawn(twin):
     twin.execute(
         "INSERT INTO obs (series_id, ts, value) SELECT 1, make_timestamptz(y, 1, d, 12, 0, 0, 'UTC'), y - 2000 "

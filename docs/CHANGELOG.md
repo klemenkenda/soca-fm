@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Italian buoys are in the sea, and the helper ranks no water levels, D-205 (code)
+
+- `pc_fvg`: the buoy Mambo 1 off Trieste and the gauge Porto Buso at the lagoon had the kind of a river gauge. They are "sea" now, as are six more buoys and gauges of its list, none of which sent a water level or temperature when we looked. The temperature of such a station is a sea temperature. No key of a series changes.
+- The helper called Mambo 1 the warmest river. A station whose source does not name its water is now said to be of unknown water.
+- Levels of water are not ranked, as each gauge has a zero of its own; the helper says so and offers the discharge, or one place against its own past.
+- To deploy: pull, `registry sync --source pc_fvg --force`, `jobs restart pc_fvg`, `jobs restart chat`. No migration, no build of the web.
+
 ## 2026-12-24: The helper on the pages after its second trial, D-205 (code)
 
 - The second trial (26 questions, 0.03 USD) had no wrong answer; the helper is switched on since 02:36. High effort took twice the time and was no better, so it stays low.
