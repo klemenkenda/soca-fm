@@ -902,7 +902,7 @@ test('the data for training before the first look through the series says so', a
   table['GET /api/v1/training-data'] = { status: 404, body: { title: 'Not Found', status: 404 } };
   await serveApi(page, table);
   await page.goto('/dashboards/training-data');
-  await expect(page.locator('section[data-type="training_data"]').first()).toContainText('have not been looked through yet');
+  await expect(page.locator('section[data-type="training_data"]').first()).toContainText('will be here soon');
 });
 
 test('a battery at the grid: a range, never one number, and the parts answer for the same battery', async ({ page }) => {

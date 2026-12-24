@@ -92,7 +92,7 @@
     "register": "a number of a register, not a measurement",
     "circle": "a direction: 359° and 1° are neighbours, it has to be split first",
     "many_alike": "many are alike, {{n}} of them are enough",
-    "household": "it shows how a household lives"
+    "household": "a home, or as small as one"
   },
   "reasonName": {
     "too_short": "Too short",
@@ -105,7 +105,7 @@
     "register": "Not a measurement",
     "circle": "Directions",
     "many_alike": "Many alike",
-    "household": "Meters of households"
+    "household": "A home, or as small as one"
   },
   "usable": "Usable",
   "stateMeans": {
@@ -145,5 +145,6 @@
   "soon": "Still too young, {{step}}: {{n}} (most ready by {{day}})",
   "withoutWeather": "Without the weather forecast from {{from}} to {{to}}: {{years}} years.",
   "cost": "{{domain}}, {{step}}: {{whole}} of {{all}} series have all three parts. With {{split}} it would be {{better}}.",
-  "notYet": "The series have not been looked through yet. That happens once a week."
+  "notYet": "The series are being counted; they will be here soon.",
+  "customers": "The loads of the SUNSEED project: by the description of the source these are meters of industrial consumers and nodes calculated along the grid; not checked against a list of the meters. Loads below 5 kW on average are left out, as they could be a home."
 }

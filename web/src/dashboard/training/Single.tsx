@@ -79,6 +79,7 @@ export function Single({ plan }: { plan: Plan }) {
               </div>
               {rows.length > 0 && <div className={css.row} data-head aria-hidden="true"><span /><Axis plan={plan} /><span /></div>}
               <ul className={css.list}>{rows.map((r) => <One key={r.id} row={r} plan={plan} />)}</ul>
+              {rows.some((r) => r.source === 'sunseed') && <p className={css.note}>{t('training.customers')}</p>}
               {query.hasNextPage && <button type="button" className={css.more} disabled={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>{t('training.more', { n: num(data.pages[0]!.total - rows.length) })}</button>}
             </>
           );
