@@ -7981,6 +7981,11 @@ export interface components {
         /** MapGroup */
         MapGroup: {
             /**
+             * Domain
+             * @description Where it is not that of the source: `meteo` for a weather station of a source of waters.
+             */
+            domain?: string | null;
+            /**
              * Kind
              * @description measured, forecast, model, satellite, statistic, derived, metadata or reading (single readings).
              */

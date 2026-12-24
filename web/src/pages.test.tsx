@@ -817,6 +817,30 @@ test('the map shows measured places first, filters them, and opens a place besid
   expect(screen.getByRole('complementary', { name: 'Layers' })).toBeInTheDocument();
 });
 
+test('a weather station of a source of waters is a layer under the weather, apart from its gauges', async () => {
+  localStorage.removeItem('soca-map-off');
+  const site = (id: number, name: string, domain: string | null) => ({
+    entity_id: id, name, type: 'monitoring_station', lon: 13.5, lat: 46, n_series: 2, last_ts: new Date().toISOString(),
+    groups: [{ kind: 'measured', source: 'pc_fvg', n: 2, domain }],
+  });
+  stubApi({
+    ...BASE,
+    'GET /api/v1/sources': { body: { items: [{ ...SOURCE, name: 'pc_fvg', title: 'Rivers across the border', domain: 'hydro' }] } },
+    'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [], bands: [] } },
+    'GET /api/v1/map/sites': { body: { sites: [site(1, 'Gauge', null), site(2, 'Hill', 'meteo'), site(3, 'Valley', 'meteo')], unplaced: [] } },
+    'GET /api/v1/events/types': { body: { items: [] } },
+    'GET /api/v1/events/summary': { body: { start: '2026-12-20T00:00:00Z', end: '2026-12-21T00:00:00Z', cell_deg: 0.05, by_hour: [], cells: [] } },
+    'GET /api/v1/alerts': { body: { items: [], next: null, attribution: [] } },
+  });
+  await renderApp('/map');
+  expect(await screen.findByText('3 places on the map')).toBeInTheDocument();
+  const field = (name: string) => screen.getByRole('checkbox', { name }).closest('li')!;
+  expect(within(field('Water')).getByRole('checkbox', { name: /^Rivers and sea across the border \(Friuli\)\s*1$/ })).toBeChecked();
+  const weather = within(field('Weather')).getByRole('checkbox', { name: /^Weather across the border \(Friuli\)\s*2$/ });
+  await userEvent.click(weather); // each is switched by itself
+  expect(screen.getByText('1 place on the map')).toBeInTheDocument();
+});
+
 test('radioactivity is a group of its own on the map, with its stations counted by level', async () => {
   localStorage.removeItem('soca-map-off');
   const now = new Date().toISOString();

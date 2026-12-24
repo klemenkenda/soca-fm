@@ -467,6 +467,26 @@ def test_map_sites_put_places_apart_from_the_unplaced(client):
         assert site["lon"] is None and site["type"] != "road_segment"
 
 
+def test_a_pure_weather_station_of_a_source_of_waters_says_so(client, twin):
+    from soca_fm.store.queries import registry
+
+    def domains(conn, kind, domain):
+        conn.execute("UPDATE entity SET attrs = attrs || jsonb_build_object('kind', %s::text) WHERE entity_id = %s", [kind, entity])
+        conn.execute("UPDATE source SET domain = %s WHERE source_id = %s", [domain, source])
+        found = next(s for s in registry.map_sites(conn, Access.system())["sites"] if s["entity_id"] == entity)
+        assert found["n_series"] == sum(g["n"] for g in found["groups"])
+        return {g["domain"] for g in found["groups"] if g["source"] == name}
+
+    with twin.connect() as conn:
+        entity, source, name = conn.execute(
+            "SELECT entity_id, source_id, so.name FROM series JOIN source so USING (source_id) WHERE series_id = 1"
+        ).fetchone()
+        assert domains(conn, "meteo", "hydro") == {"meteo"}
+        assert domains(conn, "hydro", "hydro") == {None}  # a gauge that also measures weather stays with the waters
+        assert domains(conn, "meteo", "meteo") == {None}
+        conn.rollback()
+
+
 def test_the_base_map_holds_outlines_only(client):
     body = ok(client.get(f"{V1}/map/base"), models.MapBase)
     assert isinstance(body["municipalities"], list) and isinstance(body["rivers"], list)

@@ -120,7 +120,9 @@ const BASE_KEY = 'soca-map-base';
 const TRAFFIC_KEY = 'soca-map-traffic';
 const PANEL_KEY = 'soca-map-panel';
 
-const leaf = (kind: string, source: string) => `${KIND_OF[kind] ?? 'measured'}|${source}`;
+/** The layer a group belongs to: its source, or the part of it that is of another field (`pc_fvg:meteo`). */
+const layerOf = (g: MapSite['groups'][number]) => (g.domain ? `${g.source}:${g.domain}` : g.source);
+const leaf = (g: MapSite['groups'][number]) => `${KIND_OF[g.kind] ?? 'measured'}|${layerOf(g)}`;
 const isLive = (s: MapSite, now: number) => s.last_ts != null && now - Date.parse(s.last_ts) < LIVE_S * 1000;
 
 /** The layers switched off, as saved; null until someone chooses (then only measured places show). */
@@ -154,7 +156,7 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
       <Answer query={entity}>
         {(data) => {
           const list = [...data.series].sort(
-            (a, b) => (b.last_ts ?? '').localeCompare(a.last_ts ?? '') || name(a).localeCompare(name(b), lang),
+            (a, b) => (b.last_ts ?? '').localeCompare(a.last_ts ?? '') || name(a).localeCompare(name(b), lang, { numeric: true }),
           );
           const q = filter.trim().toLowerCase();
           const shown = q ? list.filter((s) => `${name(s)} ${s.name ?? ''} ${s.key}`.toLowerCase().includes(q)) : list;
@@ -312,8 +314,8 @@ export function MapPage() {
 
   const domainOf = useMemo(() => new Map((sources.data?.items ?? []).map((s) => [s.name, s.domain])), [sources.data]);
   const titleOf = useMemo(() => new Map((sources.data?.items ?? []).map((s) => [s.name, s.title])), [sources.data]);
-  const shortOf = (source: string) => t(`map.source.${source}`, { defaultValue: titleOf.get(source) ?? source });
-  const familyOfSource = useCallback((source: string) => familyOf(domainOf.get(source) ?? ''), [domainOf]);
+  const shortOf = (source: string) => t(`map.source.${source.replace(':', '_')}`, { defaultValue: titleOf.get(source) ?? source });
+  const familyOfGroup = useCallback((g: MapSite['groups'][number]) => familyOf(g.domain ?? domainOf.get(g.source) ?? ''), [domainOf]);
 
   // the tree: kind → field → source, with how many places each holds
   const tree = useMemo(() => {
@@ -321,15 +323,15 @@ export function MapPage() {
     for (const s of [...(sites.data?.sites ?? []), ...(sites.data?.unplaced ?? [])])
       for (const g of s.groups) {
         const kind = KIND_OF[g.kind] ?? 'measured';
-        const fam = familyOfSource(g.source);
+        const fam = familyOfGroup(g);
         const k = out.get(kind) ?? new Map<Family, Map<string, number>>();
         const f = k.get(fam) ?? new Map<string, number>();
-        f.set(g.source, (f.get(g.source) ?? 0) + 1);
+        f.set(layerOf(g), (f.get(layerOf(g)) ?? 0) + 1);
         k.set(fam, f);
         out.set(kind, k);
       }
     return out;
-  }, [sites.data, familyOfSource]);
+  }, [sites.data, familyOfGroup]);
 
   // until chosen, models, satellites and statistics stay off: their grids would hide the stations
   const off = useMemo(() => {
@@ -342,7 +344,7 @@ export function MapPage() {
   }, [saved, tree]);
 
   const q = search.trim().toLowerCase();
-  const visibleGroup = useCallback((s: MapSite) => s.groups.find((g) => !off.has(leaf(g.kind, g.source))), [off]);
+  const visibleGroup = useCallback((s: MapSite) => s.groups.find((g) => !off.has(leaf(g))), [off]);
   const passes = useCallback(
     (s: MapSite) =>
       (!q || s.name.toLowerCase().includes(q)) && (!liveOnly || isLive(s, now)) && visibleGroup(s) !== undefined,
@@ -378,7 +380,7 @@ export function MapPage() {
             colour:
               g.source === RADIATION_SOURCE && dose.data
                 ? doseColour(doseLevel(reading))
-                : colourOf(familyOfSource(g.source)),
+                : colourOf(familyOfGroup(g)),
             tip: [
               s.name,
               reading?.value != null ? `${formatNumber(reading.value, lang, 0)} ${formatUnit(reading.unit)}` : '',
@@ -388,7 +390,7 @@ export function MapPage() {
             hollow: samplesOnly(s.groups),
           };
         }),
-    [sites.data, passes, visibleGroup, familyOfSource, dose.data, doseAt, t, lang, now, selected],
+    [sites.data, passes, visibleGroup, familyOfGroup, dose.data, doseAt, t, lang, now, selected],
   );
   const [showExpected, setShowExpected] = useState(true);
   const expected = useExpected(lang);
@@ -897,7 +899,7 @@ export function MapPage() {
                               .sort((a, b) => b[1] - a[1])
                               .map(([src, n]) => (
                                 <li key={src} role="treeitem" aria-selected={false}>
-                                  <label className={css.check} title={titleOf.get(src) ?? src}>
+                                  <label className={css.check} title={titleOf.get(src.split(':')[0]!) ?? src}>
                                     <input
                                       type="checkbox"
                                       checked={!off.has(`${kind}|${src}`)}

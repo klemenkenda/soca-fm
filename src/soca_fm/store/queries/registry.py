@@ -538,23 +538,25 @@ def map_sites(conn: Conn, access: Access) -> dict[str, list[Row]]:
     """Every place with series the caller may see: where it is (a point on a polygon's surface) and
     its series counted by kind and source, with the newest end of any of them. Places without a
     position come apart, up to ``UNPLACED_MAX``. Road stretches are left out of both: they are lines of
-    the map of objects."""
+    the map of objects. ``domain`` is said only where a source of waters has a pure weather station."""
     seen = f"{existing('e')} AND {access.clause('e.access_class')} AND {access.clause('s.access_class', 's.source_id')}"
     grouped = f"""
         SELECT e.entity_id, s.kind, so.name AS source, count(*) AS n,
+               CASE WHEN so.domain = 'hydro' AND e.attrs->>'kind' = 'meteo' THEN 'meteo' END AS domain,
                max({_LAST}) FILTER (WHERE {_LAST} < now() + interval '3 hours') AS last_ts
         FROM entity e JOIN series s ON s.entity_id = e.entity_id JOIN source so ON so.source_id = s.source_id
         LEFT JOIN series_latest l ON l.series_id = s.series_id
         WHERE {seen} AND %(placed)s = (e.geom IS NOT NULL)
           AND {_IS_SERIES} AND (NOT e.type = ANY(%(skip)s) OR GeometryType(e.geom) = 'POINT')
-        GROUP BY 1, 2, 3
+        GROUP BY 1, 2, 3, so.domain
     """
     query = f"""
         WITH g AS ({grouped})
         SELECT e.entity_id, e.name, e.type,
                ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
                sum(g.n)::int AS n_series, max(g.last_ts) AS last_ts,
-               json_agg(json_build_object('kind', g.kind, 'source', g.source, 'n', g.n) ORDER BY g.n DESC) AS groups
+               json_agg(json_build_object('kind', g.kind, 'source', g.source, 'n', g.n, 'domain', g.domain)
+                        ORDER BY g.n DESC) AS groups
         FROM g JOIN entity e ON e.entity_id = g.entity_id
         CROSS JOIN LATERAL (
             SELECT CASE WHEN e.geom IS NULL THEN NULL

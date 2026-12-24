@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Stations across the border no longer count as Slovenia; Friuli's weather is under "Vreme" (code)
+
+- "Slovenija zdaj" and the maps of a quantity on dashboards: stations up to 10 km across the border stay on the map as dots, but the number of stations, the scale and the ranking are of Slovenia only. In the table the neighbours come after the Slovenian stations, with their country. Dots at the western edge are no longer cut.
+- Big map: the pure weather stations of `pc_fvg` are a layer of their own under "Vreme", "Vreme čez mejo (Furlanija)". A gauge that also measures weather stays with the rivers. `/map/sites` says `domain` for a group where it is not that of its source.
+- Lists of series sort depths by number: 5 cm before 10 cm.
+- To deploy: pull, restart the API, build the web. No job, no migration.
+
 ## 2026-12-24: Weather across the Italian border: rain, wind, snow and soil at 97 stations (code, D-223)
 
 - `pc_fvg` has a new feed, `weather`: 97 stations of Friuli Venezia Giulia within 20 km of the border, once an hour. Public, CC BY 4.0, not validated.

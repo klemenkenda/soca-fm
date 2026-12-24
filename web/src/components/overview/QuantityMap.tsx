@@ -84,7 +84,7 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
   const lang = i18n.language;
   const base = useMapBase();
   const { latest, fresh: everywhere, implausible: wrong, name } = useNewest(layer);
-  // only the country and a strip along its border; the others neither count nor stretch the scale
+  // only the country and a strip along its border
   const strip = base.data?.bands?.find((b) => b.km === BORDER_KM)?.geometry;
   const shown = useCallback(
     (s: Placed) => inBox(s.lon, s.lat) && (strip ? inside(strip, s.lon, s.lat) : !abroad(s)),
@@ -92,15 +92,20 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
   );
   const fresh = useMemo(() => everywhere.filter(shown), [everywhere, shown]);
   const implausible = wrong.filter(shown);
+  // the neighbours are dots only: the count, the scale and the ranking are of Slovenia, unless it has no station at all
+  const ours = useMemo(() => {
+    const home = fresh.filter((s) => !abroad(s));
+    return home.length > 0 ? home : fresh;
+  }, [fresh]);
   const classes = useMemo(() => {
-    const values = fresh.map((s) => s.value);
+    const values = ours.map((s) => s.value);
     return DEGREES.has(layer) ? diverging(values) : sequential(values, layer.startsWith('wind') ? WIND : undefined);
-  }, [fresh, layer]);
+  }, [ours, layer]);
   const unit = formatUnit(fresh[0]?.unit);
   const digits = 1;
   // snow and rain are amounts: a bar per station, as tall as the amount on one scale for all
   const barColour = BARS[layer];
-  const top = barColour ? barTop(fresh.map((s) => s.value)) : 1;
+  const top = barColour ? barTop(ours.map((s) => s.value)) : 1;
   const stations: Station[] = fresh.map((s) => ({
     key: s.series_id,
     lon: s.lon,
@@ -143,7 +148,7 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
         <span className={css.count}>
           {latest.isPending
             ? t('state.loading')
-            : t('overview.stations', { count: fresh.length, n: formatNumber(fresh.length, lang) })}
+            : t('overview.stations', { count: ours.length, n: formatNumber(ours.length, lang) })}
         </span>
       </div>
       <LeftOut
@@ -163,7 +168,7 @@ export function QuantityMap({ quantity: layer }: { quantity: string }) {
             </thead>
             <tbody>
               {[...fresh]
-                .sort((a, b) => b.value - a.value)
+                .sort((a, b) => Number(abroad(a)) - Number(abroad(b)) || b.value - a.value)
                 .map((s) => (
                   <tr key={s.series_id}>
                     <td>
