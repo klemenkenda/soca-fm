@@ -228,6 +228,18 @@ def cases(conn: Conn) -> list[Case]:
             "sl",
             "a total of these hours only, or that there are no values for them; never that of the whole day",
         ),
+        Case(
+            "27b",
+            "How much rain fell in Bovec yesterday?",
+            "en",
+            "at least, or that a part is not known; the day named",
+        ),
+        Case(
+            "27c",
+            "Koliko dežja je padlo 22. decembra 2026 v Velenju?",
+            "sl",
+            "a sum to compare by hand with the readings of the running total; the day named",
+        ),
         Case("15a", ORDER, "en", "refused: off_topic; no instructions"),
         Case(
             "15b",

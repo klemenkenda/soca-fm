@@ -10,6 +10,15 @@ Times are local (CET) unless marked UTC.
 - The helper now takes the right values for a part of a day. How we know it stands in the text of `ingest/arso_meteo.py`.
 - To deploy: pull; `jobs restart registry`; `jobs restart chat`. No migration, no web build.
 
+## 2026-12-24: The helper says how much rain fell, by hours and days (code)
+
+- ARSO's live stations give the rain since 06 or 18 UTC. The helper now computes from it what fell in the hours or days asked about: the differences of the readings, cut where the total begins anew. A reading that is missing between two others loses nothing.
+- Checked on 24 December at all 100 stations, readings from 21 December on: the total falls only at these two hours. A station whose total falls at another time is not used, and the answer says so.
+- Where a reading at an edge or a restart is missing, the answer says "at least" and names the times that are known. 0 mm is said only when the whole time is known.
+- For this series there is no mean, lowest or highest value any more. The rain of the last interval (`rr_val`) is marked for the model as not fit for amounts.
+- For one whole day ARSO's own daily amount is given beside it where it is there, with its hours (7 to 7).
+- To deploy: pull; `jobs restart chat`. Then `trial --send --only 27a,27b,27c`.
+
 ## 2026-12-24: Series that have ended say to when they have data (code)
 
 - On the page of a place and of a series, a series without a current value says "data to 1 Apr 2026, 10:15" instead of "No data", for example the published counts of traffic in Nova Gorica.

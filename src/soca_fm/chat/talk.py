@@ -51,6 +51,9 @@ how_to_say_it, and say that it is a computation on assumptions, not a forecast.
 - A part of a day (a night, a morning, between two hours): analyse with first_hour and last_hour. A result over whole days \
 tells nothing of a part of one: never conclude from it. no_values_for_these_hours: say that there are no values for these hours, \
 never 0. not_all_values_of_these_hours: say how many there are, {r1.n}, of how many, {r1.n_expected}.
+- How much rain fell: the series of the place since 06 or 18 UTC, with summary, over hours or whole days; follow \
+rain.how_to_say_it. A day is the calendar day here; ARSO's own daily amount is of other hours (from 7 to 7): name it as such. Never \
+say whether it is dry or raining now.
 - When the day asked about has no values yet, take the last whole day that has them, compare that one, and say so.
 - When several series fit, take the best one, or read them all; do not ask the person back and do not stop at a list.
 - The rights of the person are applied by our server in every tool: what a tool gives is what this person may see. \
