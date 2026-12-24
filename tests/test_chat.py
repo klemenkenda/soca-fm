@@ -178,6 +178,26 @@ def test_what_was_tried_beside_the_answer_is_not_shown(conn):
     assert [b["type"] for b in turn["blocks"]] == ["chart", "method", "table", "method"]
 
 
+def test_that_some_data_are_closed_is_said_by_us_and_never_told_to_the_model(conn):
+    """The model made "the site also holds fuel prices that are not open" of a general sentence."""
+    asked = ("series_of", {"near": 3, "quantity": "active_power"})
+    for lang in ("en", "sl"):
+        turn, model = one(
+            conn, asked, answer("No series of it is open to you.", outcome="nothing", lang=lang), lang=lang
+        )
+        assert turn["text"] == f"No series of it is open to you.\n{worker.SAY['some_closed'][lang]}"
+        assert "not open to every" not in model.text and "restricted" not in model.sent[-1]["messages"][-1]["content"]
+    turn, _ = one(conn, OPEN, answer("The highest was {r1.max}."))
+    assert "not open to every" not in turn["text"]
+    # and if it says so of itself, it is asked again, and then its words are not used
+    hint = "No series is open to you. The site also holds such data that are not available to everybody."
+    turn, model = one(conn, asked, answer(hint, outcome="nothing"), answer("None is open to you.", outcome="nothing"))
+    assert turn["written_by"] == "model" and turn["text"].startswith("None is open to you.\n")
+    assert "nothing about closed data" in model.sent[-1]["messages"][-1]["content"]
+    turn, _ = one(conn, asked, answer(hint, outcome="nothing"))
+    assert turn["written_by"] == "server" and turn["text"].startswith("No series of this is open to you.\n")
+
+
 def test_a_list_of_series_is_no_answer(conn):
     """The model finds the series and stops: it is asked to read them, and if it will not, our server does."""
     conn.execute("UPDATE series SET last_ts = now() WHERE series_id = 7")

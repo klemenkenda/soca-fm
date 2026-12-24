@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from soca_fm.chat.words import NotFromData, Result, Value, fill, number, own, shown, told, days_near
+from soca_fm.chat.words import hints_at_closed, NotFromData, Result, Value, fill, number, own, shown, told, days_near
 
 AT = dt.datetime(2026, 7, 1, 12, 30, tzinfo=dt.UTC)
 OPEN = {
@@ -113,6 +113,33 @@ def test_a_number_in_a_wrong_place_is_refused_and_named(text, what):
     with pytest.raises(NotFromData) as e:
         fill(text, MEAN, "?", [], "en", DAYS, {"4", "25"})
     assert e.value.what.startswith(what)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The site also holds fuel-price data that are not available to everybody.",
+        "Such data are restricted.",
+        "Fuel prices are not public.",
+        "Cene goriva na tej strani niso javne.",
+        "Podatki o cenah so zaprti.",
+        "Ti podatki niso odprti vsem.",
+    ],
+)
+def test_words_that_give_away_closed_data(text):
+    assert hints_at_closed(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I can’t give the diesel price near Kranj for November 2026 because no fuel-price series is open to you.",
+        "Nobena časovna vrsta s cenami goriva vam ni odprta.",
+        "No series of it is available to you; you can look at the weather in Kranj.",
+    ],
+)
+def test_that_nothing_is_open_may_be_said(text):
+    assert not hints_at_closed(text)
 
 
 def test_a_result_that_our_words_have_no_name_for_is_not_called_empty():

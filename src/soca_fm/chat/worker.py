@@ -68,6 +68,11 @@ SAY = {
         "sl": "Pomagam lahko samo pri tej strani in njenih podatkih.",
     },
     "nothing": {"en": "I found nothing that fits.", "sl": "Ničesar ustreznega nisem našel."},
+    "none_open": {"en": "No series of this is open to you.", "sl": "Nobena taka časovna vrsta vam ni odprta."},
+    "some_closed": {
+        "en": "Some data on this site are not open to everybody; this is said with every such answer, whatever was asked for.",
+        "sl": "Nekateri podatki na tej strani niso odprti vsem; to piše ob vsakem takem odgovoru, ne glede na vprašanje.",
+    },
     "links": {
         "en": "I have no value that answers this. These pages are the nearest that I found.",
         "sl": "Vrednosti, ki bi odgovorila na to, nimam. Najbližje so te strani, ki sem jih našel.",
@@ -165,6 +170,8 @@ def not_yet(
         )
     if any(r.hidden for r in desk.results.values()):
         return None
+    if desk.none_open and words.hints_at_closed(final.text):
+        return "say only that no series of it is open to this person: nothing about closed data, there or not", None
     if desk.results and final.outcome == "nothing":
         return "results were computed: answer with them, outcome answer, and say what is missing", None
     try:
@@ -191,6 +198,8 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
         text = _fill(desk, final.text, desk.results, question, known, lang)
         if not text:
             raise words.NotFromData("no words")
+        if desk.none_open and words.hints_at_closed(text):
+            raise words.NotFromData("it says that there are closed data")
         if final.outcome == "nothing" and (desk.results or desk.listed):
             raise words.NotFromData("it says nothing was found, and something was")
     except words.NotFromData as e:
@@ -202,14 +211,21 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
             outcome = "answer"
         nothing = outcome == "nothing" and not desk.links
         outcome = "nothing" if nothing else "answer"
-        text = words.own(desk.results, lang) or SAY["nothing" if nothing else "links"][lang]
+        text = (
+            words.own(desk.results, lang)
+            or SAY["none_open" if desk.none_open else "nothing" if nothing else "links"][lang]
+        )
         more = [words.only_from(name, *days, lang) for name, days in list(desk.short.items())[:5]]
         more += [words.ended(name, day, lang) for name, day in list(desk.gone.items())[:5]]
         if desk.period and desk.results:
             more.append(words.period(*desk.period, lang))
         text = "\n".join([text, *more])
+    if desk.none_open and not desk.results:
+        text = f"{text}\n{SAY['some_closed'][lang]}"
     suggestions = []
     for s in final.suggestions if by == "model" else []:
+        if desk.none_open and words.hints_at_closed(s):
+            continue
         try:
             suggestions.append(_fill(desk, s[:150], {}, question, known, lang))
         except words.NotFromData:
