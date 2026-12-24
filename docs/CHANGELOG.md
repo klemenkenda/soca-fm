@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Smaller requests to ARSO's weather archive, and a day of rest after errors (code)
+
+- ARSO needed 7 to 15 s for five years of daily values of two stations, and gives up at about 15 s. An answer should now take under 8 s: after two slower ones in a row the requests of that kind get smaller (precipitation stations 5, 2, 1 years; the others 2, 1; half-hourly 31, 16, 8 days). Two stations go together only for two years, and for monthly values until one such answer is slow.
+- Three server errors or timeouts within 20 requests, an answer that is no data, or a refusal: the archive asks nothing for 24 hours. The live feeds go on, but for 403 and 429, which pause all of ARSO as before. This is kept over a restart, in `_cache/arso_meteo_calm.json`; without the file it begins with the largest sizes.
+- In the download queue daily and monthly come before the half-hourly archive, whose answers have been errors since 23 December, 21:36.
+- To deploy: pull before the pause of the downloads is lifted; the supervisor takes the new order when it starts again. No migration.
+
 ## 2026-12-24: Missing data: a row for each step of an archive, no car at a charging point is not a gap, D-204 (code)
 
 - NAP's charging points are counted by status, and a status is written only where it is above 0. Hours without a charging car looked like missing data. The feed is now judged by the hours in which anything of it came.

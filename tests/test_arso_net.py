@@ -218,15 +218,15 @@ def test_meteo_blocks_newest_first_one_file_per_year(tmp_path, monkeypatch):
                                               "--pause", "0"])
     assert product == "daily"
     am.run(product, opts)
-    assert asked == [("1", 2015, 2019), ("2", 2015, 2019), ("1", 2010, 2014), ("2", 2010, 2014),
-                     ("1", 2008, 2009), ("2", 2008, 2009)]   # one request per block
+    parts = [(2015, 2016), (2017, 2018), (2019, 2019), (2010, 2011), (2012, 2013), (2014, 2014), (2008, 2009)]
+    assert asked == [(i, *p) for block in (parts[:3], parts[3:6], parts[6:]) for i in "12" for p in block]
     files = sorted(f.name.split(".")[0] for f in (tmp_path / "raw/arso_meteo").glob("daily_1_*"))
     assert files == [f"daily_1_{y}" for y in range(2008, 2020) if y != 2012]
     assert (tmp_path / "raw/arso_meteo/_empty/daily_1_2012").exists()
     recs = [json.loads(x) for f in (tmp_path / "provenance").rglob("*.jsonl") for x in f.read_text().splitlines()]
-    assert len(recs) == 24 and all(len(r["requests"]) == 1 for r in recs)
+    assert len(recs) == 24 and all(len(r["requests"]) in (1, 3) for r in recs)   # those of its block
     assert am.run(product, opts) == []
-    assert len(asked) == 6                                   # nothing is asked twice
+    assert len(asked) == 14                                  # nothing is asked twice
 
 
 def test_meteo_closed_station_is_not_asked_again_for_the_open_year(tmp_path, monkeypatch):
@@ -443,7 +443,7 @@ def webmet(tmp_path, monkeypatch):
     """ARSO's archive as it answers: stations by period, and data of the first two stations asked for, no more."""
     import datetime as dt
     import pandas as pd
-    from soca_fm.ingest import arso_meteo as am
+    from soca_fm.ingest import _arso_calm as calm, arso_meteo as am
     for name, folder in (("RAW_DIR", "raw"), ("DATA_DIR", ""), ("CACHE_DIR", "_cache"), ("PROVENANCE_DIR", "provenance")):
         monkeypatch.setattr(common, name, tmp_path / folder)
     monkeypatch.setattr(net, "YIELD_S", 0)
@@ -453,7 +453,7 @@ def webmet(tmp_path, monkeypatch):
         there = {"11": (1, 1990, 2004, range(1992, 2003)), "12": (1, 1990, 2004, range(1990, 2005)),
                  "13": (1, 2000, 2004, range(2000, 2005)), "21": (2, 1995, 2004, range(1995, 2005)),
                  "14": (1, 1990, 1994, ())}
-        lists, asked, down = [], [], set()
+        lists, asked, down, rests, slow = [], [], set(), [], {}
 
         def stations(self, sess, a, b, types, timeout=120):
             self.lists.append(a.year)
@@ -463,6 +463,7 @@ def webmet(tmp_path, monkeypatch):
         def fetch(self, sess, lim, dataset, vars_, ids, a, b):
             self.asked.append((ids, a.year, b.year))
             common.note_request({"url": f"u/{ids}/{a}"})
+            lim.took = self.slow.get((ids, b.year - a.year + 1), 1.0)
             if ids in self.down:
                 raise TimeoutError("502")
             days = pd.date_range(a, b, freq="MS" if dataset == "monthly" else "D", tz="UTC")
@@ -480,9 +481,12 @@ def webmet(tmp_path, monkeypatch):
         def years(self, name, where=""):
             return sorted(int(f.name.split(".")[0][-4:]) for f in (tmp_path / "raw/arso_meteo" / where).glob(name + "_*"))
     w = W()
-    w.lists, w.asked, w.down, w.root = [], [], set(), tmp_path
+    w.lists, w.asked, w.down, w.root, w.rests, w.slow = [], [], set(), tmp_path, [], {}
     monkeypatch.setattr(am, "stations", w.stations)
     monkeypatch.setattr(am, "fetch", w.fetch)
+    monkeypatch.setattr(am, "PAIR_YEARS", 5)          # two stations with a whole block, for the tests of joint answers
+    monkeypatch.setattr(calm, "long_sleep", lambda s, why="": w.rests.append(why) or w.st.update(rest_until=0))
+    monkeypatch.setattr(calm.Calm, "_rest", lambda self, why, real=calm.Calm._rest: (real(self, why), setattr(w, "st", self.st)))
     return w
 
 
@@ -491,8 +495,9 @@ def test_meteo_asks_a_station_only_when_it_was_listed_and_small_ones_in_pairs(we
     import pandas as pd
     webmet.run("daily")
     assert webmet.lists == [2000, 1995, 1990]
-    assert webmet.asked == [("11,12", 2000, 2004), ("13", 2000, 2004), ("21", 2000, 2004), ("11,12", 1995, 1999),
-                            ("21", 1995, 1999), ("11,12", 1990, 1994), ("14", 1990, 1994)]
+    assert webmet.asked == [("11,12", 2000, 2004), ("13", 2000, 2004), ("21", 2000, 2001), ("21", 2002, 2003),
+                            ("21", 2004, 2004), ("11,12", 1995, 1999), ("21", 1995, 1996), ("21", 1997, 1998),
+                            ("21", 1999, 1999), ("11,12", 1990, 1994), ("14", 1990, 1994)]
     assert webmet.years("daily_11") == list(range(1992, 2003)) and webmet.years("daily_12") == list(range(1990, 2005))
     assert webmet.years("daily_11", "_empty") == [1990, 1991, 2003, 2004]
     assert webmet.years("daily_13", "_empty") == []                       # not listed: neither asked nor marked
@@ -515,6 +520,7 @@ def test_meteo_a_joint_request_that_fails_is_tried_one_by_one(webmet):
     webmet.down = {"11,12", "11"}
     webmet.run("daily")
     assert webmet.asked == [("11,12", 2000, 2004), ("11", 2000, 2004), ("11", 2000, 2004), ("12", 2000, 2004)]
+    assert webmet.rests == ["3 server errors or timeouts within 20 requests"]    # before the last one
     assert webmet.years("daily_11") == [] == webmet.years("daily_11", "_empty") and len(webmet.years("daily_12")) == 5
 
 
@@ -537,3 +543,84 @@ def test_meteo_years_of_a_station_that_is_listed_later_are_asked_then(webmet, mo
     monkeypatch.setattr(am, "LIST_AGE", {True: dt.timedelta(-1), False: dt.timedelta(-1)})
     webmet.run("daily")
     assert webmet.asked == [("11", 1995, 1999)] and webmet.years("daily_11") == list(range(1995, 2005))
+
+
+def test_meteo_two_stations_in_a_daily_request_only_for_two_years(webmet, monkeypatch):
+    from soca_fm.ingest import arso_meteo as am
+    monkeypatch.setattr(am, "PAIR_YEARS", 2)
+    webmet.there = {"11": (1, 2000, 2004, range(2000, 2005)), "12": (1, 2000, 2004, range(2000, 2005))}
+    webmet.run("daily")
+    assert webmet.asked == [("11", 2000, 2004), ("12", 2000, 2004)]
+    a, b = ([[am.Chunk(f"{i}_{y}", None, None, False, (i, y)) for y in (2025, 2026)]] for i in ("11", "12"))
+    assert am._pairs("daily", a + b, {"11", "12"}) == [a + b]
+
+
+def test_meteo_slow_answers_make_the_next_requests_smaller_also_after_a_restart(webmet):
+    ids = [str(i) for i in range(11, 16)]
+    webmet.there = {i: (1, 2000, 2004, range(2000, 2005)) for i in ids[:4]}
+    webmet.slow = {(i, 5): 9.0 for i in ids} | {("11,12", 5): 9.0, ("13,14", 5): 9.0}
+    webmet.run("daily")
+    assert webmet.asked == [("11,12", 2000, 2004), ("13,14", 2000, 2004)] and not webmet.rests
+    webmet.there = {"15": (1, 2000, 2004, range(2000, 2005))}
+    (webmet.root / "_cache").joinpath("arso_meteo_listed_1+2+3_2000.json").unlink()
+    webmet.run("daily")
+    assert webmet.asked == [("15", 2000, 2001), ("15", 2002, 2003), ("15", 2004, 2004)]
+    assert webmet.years("daily_15") == list(range(2000, 2005))
+
+
+def test_meteo_one_slow_pair_ends_the_pairs_of_monthly(webmet):
+    webmet.there = {i: (1, 1990, 2004, range(1990, 2005)) for i in ("11", "12", "13", "14")}
+    webmet.slow = {("11,12", 15): 9.0}
+    webmet.run("monthly")
+    assert [i for i, _, _ in webmet.asked] == ["11,12", "13", "14"] and len(webmet.years("monthly_14")) == 15
+
+
+def test_meteo_the_archive_rests_after_scattered_errors_and_after_a_refusal(tmp_path, monkeypatch):
+    from soca_fm.ingest import _arso_calm as calm, arso_meteo as am
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path)
+    clock, slept = [1_800_000_000.0], []
+    monkeypatch.setattr(calm.time, "time", lambda: clock[0])
+    monkeypatch.setattr(calm, "long_sleep", lambda s, why: slept.append(s) or clock.__setitem__(0, clock[0] + s))
+    c = calm.Calm()
+    for i in range(19):
+        c.note("daily:1", 1.0, failed=i in (0, 9))
+    calm.Calm().wait()
+    assert slept == []
+    c.note("daily:1", 1.0, failed=True)                                   # the third within 20
+    calm.Calm().wait()                                                    # another process knows it too
+    assert sum(slept) == calm.REST_H * 3600
+    slept.clear()
+    c.note("daily:1", 1.0, failed=True)                                   # still so after the rest: the next one
+    c.wait()
+    assert sum(slept) == calm.REST_H * 3600
+
+    def answer(code, text):
+        r = requests.Response()
+        r.status_code, r._content = code, text
+        return type("S", (), {"get": lambda self, *a, **k: r})()
+    import datetime as dt
+    monkeypatch.setattr(am.time, "sleep", lambda s: None)
+    for i, (code, text) in enumerate([(404, b""), (200, b"<html>are you a robot?")]):
+        monkeypatch.setattr(common, "CACHE_DIR", tmp_path / str(i))
+        c = calm.Calm()
+        with pytest.raises((requests.HTTPError, ValueError)):
+            am.fetch_calmly(c, "daily:1", answer(code, text), am.Pacer(0), "daily", "35", "1", dt.date(2000, 1, 1),
+                            dt.date(2000, 12, 31))
+        assert c.st["rest_until"] > clock[0]
+
+
+def test_meteo_the_smallest_requests_that_are_slow_end_in_a_rest(tmp_path, monkeypatch):
+    from soca_fm.ingest import _arso_calm as calm
+    monkeypatch.setattr(common, "CACHE_DIR", tmp_path)
+    c = calm.Calm()
+    for _ in range(3):
+        c.note("daily:2", 9.0)
+        assert c.st["rest_until"] == 0
+    c.note("daily:2", 9.0)
+    assert c.st["rest_until"] > 0
+
+
+def test_meteo_the_short_archives_come_first():
+    from soca_fm.ingest import arso_meteo as am
+    kinds = [d.args.split()[1] for d in am.SPEC.downloads]
+    assert kinds == sorted(kinds, key="halfhourly".__eq__) and kinds.count("halfhourly") == 2

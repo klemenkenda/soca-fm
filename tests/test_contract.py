@@ -179,6 +179,7 @@ WRITERS = {"write_text", "write_bytes", "to_parquet", "to_csv", "to_netcdf", "to
 # poller.Poller. Nothing may be added without a reason; entries go as modules are migrated.
 ALLOWED_WRITES = {
     ("_arso_net", "_locked", "open:a+b"), ("_arso_net", "_save_state", "write_text"),
+    ("_arso_calm", "_save", "write_text"),
     ("_eumetsat_auth", "_save", "write_text"),
     ("arso_hydro", "_save_seen", "write_text"), ("arso_hydro", "_station_table", "to_csv"),
     ("arso_meteo", "stations", "write_text"), ("arso_meteo", "_ask_listed", "write_text"), ("arso_meteo", "_save_asked", "write_text"),
