@@ -294,10 +294,7 @@ class Eimv(Poller):
         if 300 <= r.status_code < 500:
             raise Refused(f"HTTP {r.status_code}")
         r.raise_for_status()
-        try:
-            return r.content.decode("utf-8")
-        except UnicodeDecodeError:  # Kidričevo
-            return r.content.decode("cp1250")
+        return r.content.decode("utf-8", "replace")  # the title of Kidričevo alone is in another encoding
 
     def fetch(self, feed: str) -> bytes | None:
         if self.rests():  # the other feed was refused a moment ago

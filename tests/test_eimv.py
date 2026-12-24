@@ -180,8 +180,8 @@ def test_the_real_session_does_not_repeat_a_request(status, monkeypatch, tmp_pat
     assert len(asked) == 1
 
 
-def test_the_old_encoding_of_one_station_is_read(site):
-    site.body = ("<h3>Kidričevo</h3>" + table({("O3", "µg/m3"): 4}, 3)).encode("cp1250")
+def test_a_page_with_a_title_in_another_encoding_is_read(site):
+    site.body = "<h3>Kidričevo</h3>".encode("cp1250") + table({("O3", "µg/m3"): 4}, 3).encode()
     p = eimv.Eimv(session=object())
     df, _ = p.parse("air", p.fetch("air"), ASKED)
     assert set(df.value) == {4.0} and json.dumps(sorted(set(df.series_id)))
