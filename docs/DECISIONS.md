@@ -3591,9 +3591,11 @@ A process that still runs older code is not held back by this: after a deploy th
 **Decision.** Of a place that everybody sees, the name, position, height and attributes are those of public sources, whichever came first.
 
 - **What only a closed source knows of such a place is not taken**, not even a position where the public one has none. Its series stand at the place with their own class.
-- **A public place that only closed sources describe** (a register or an earlier source made it) keeps what it has; they do not rename it.
+- **A public place that only closed sources describe** follows them as before, so that a fuel station can still get its new name. That holds only for a run of the registry with all sources, and not where the database knows a public source or a register. On 24 December 2026 there are 2,883 such places, mostly traffic counters and fuel stations.
 - **A place that begins with a closed source** is closed. When a public source comes, the place becomes public with the public words alone.
 - **Joined by hand** to a public place, a closed one is listed there by its code, without its name.
 - What everybody knows (countries, regions, municipalities, settlements) is not affected, nor are places that state their class themselves (D-195), nor the outlines and names of registers.
+
+**What it changes:** of 11,367 public places three get another name, and none loses a position, a height or an attribute (counted on 24 December 2026, before the deploy). If a source ever brings many positions that only it knows, they can be kept in a table of their own for those with the right.
 
 **What was wrong before is restored by the next run of the registry**, with the titles of alerts, where a public source describes the place. The two pages disagree about the street of counter 9000009352; the public one stands, and the author is to be asked.

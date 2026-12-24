@@ -22,8 +22,8 @@ adds; each automatic merge is written to ``attrs.merged_from`` and can be undone
    stays beside the public station at the same spot. Merged, it would close that one, or be shown with it.
 7. A source that is not public never changes what a public place shows (D-214): its name, position, height and
    attributes are those of the public sources, in whatever order the sources come. What only a closed source knows
-   of such a place is not taken; its series stand there with their own class. A place that everybody sees and only closed
-   sources describe keeps what it has.
+   of such a place is not taken; its series stand there with their own class. A place that everybody sees and that only
+   closed sources describe follows them as before, but only in a sync with all sources on the table.
 
 A thing its provider gives no name, only a code, is called after the settlement it stands in; the code
 stays in ``entity_xref`` and ``attrs.origin``. When a thing gets another name, the titles of its alerts
@@ -343,14 +343,15 @@ _KNOWN = """
 UPDATE _entity n SET name = e.attrs->'register'->>'name' FROM entity e
  WHERE e.entity_id = n.entity_id AND n.nameless AND e.attrs->'register'->>'name' <> ''
 """
-# A closed source has nothing to say about a public place (rule 7): what the place has stands. Not so where the place
-# stops being public, as only internal sources are left (``_UPDATE``).
+# A closed source has nothing to say about a public place (rule 7): what the place has stands. It speaks only when all
+# sources are on the table, none of them is open there, and the database knows neither an open one (its file may be
+# missing) nor a register.
 _QUIET = """
 UPDATE _entity n SET keep = true FROM entity e
  WHERE e.entity_id = n.entity_id AND n.quiet AND e.access_class = 'public'
-   AND (NOT n.alone OR e.attrs ? 'register' OR EXISTS (
+   AND (NOT %(whole)s OR e.attrs ? 'register' OR EXISTS (
         SELECT 1 FROM series x JOIN source USING (source_id)
-         WHERE x.entity_id = e.entity_id AND source.access_class <> 'internal'))
+         WHERE x.entity_id = e.entity_id AND (source.access_class = 'public' OR n.alone AND source.access_class <> 'internal')))
 """
 _TITLES = """
 UPDATE alert a SET title = n.name || substr(a.title, length(e.name) + 1)
@@ -491,7 +492,7 @@ def apply(conn: psycopg.Connection[Any], groups: list[Cluster], whole: bool = Fa
     db.copy_rows(
         conn, "_xref", ["scheme", "code", "origin"], ((p.scheme, p.code, c.origin) for c in groups for p in c.members)
     )
-    conn.execute(_QUIET)
+    conn.execute(_QUIET, {"whole": whole})
     conn.execute(_CALL, {"limit": _SETTLEMENT_DEG})
     conn.execute(_KNOWN)
     conn.execute(_TITLES)  # before the entities: the old name is what they begin with

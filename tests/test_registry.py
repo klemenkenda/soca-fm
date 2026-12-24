@@ -853,6 +853,29 @@ def test_a_closed_source_never_changes_what_a_public_place_shows(db, order):
     assert rows(db, SHOWN, [place]) == stands
 
 
+def test_a_public_place_of_closed_sources_alone_follows_them_in_a_sync_of_all(db):
+    """A fuel station gets its new name, but not from the loader, nor where a public source is known (D-214)."""
+    entities.sync_types(db)
+    entities.apply(db, entities.clusters([_counter(CLOSED, "old")]))
+    place = entity_of(db, "telraam", "9")
+    db.execute("UPDATE entity SET access_class = 'public' WHERE entity_id = %s", [place])
+    new = entities.clusters([_counter(CLOSED, "new")])
+    entities.apply(db, new)
+    assert rows(db, SHOWN, [place])[0][0] == "old"
+    entities.apply(db, new, whole=True)
+    assert rows(db, SHOWN, [place])[0][0] == "new" and _classes(db, [place]) == ["public"]
+    # the file of the public source is missing today, but its series are there
+    source = rows(
+        db,
+        "INSERT INTO source (name, domain, title, access_class) VALUES (%s, 'mobility', 't', 'public') "
+        "ON CONFLICT (name) DO UPDATE SET access_class = 'public' RETURNING source_id",
+        [OPEN_],
+    )[0][0]
+    db.execute("INSERT INTO series (source_id, key, entity_id) VALUES (%s, 'k', %s)", [source, place])
+    entities.apply(db, entities.clusters([_counter(CLOSED, "newer")]), whole=True)
+    assert rows(db, SHOWN, [place])[0][0] == "new"
+
+
 def test_a_public_position_goes_before_a_better_one_of_a_closed_source():
     pair = [_counter(OPEN_, "A", 46.0, 14.0), _counter(CLOSED, "B", 46.1, 14.1, 90.0)]
     pair[0] = dataclasses.replace(pair[0], geom_quality="approximate")
