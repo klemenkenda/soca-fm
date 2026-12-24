@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: A helper that answers questions on the pages, the web part, D-205 (code)
+
+- A person who is logged in has a button in the corner (on a phone in the bar) of every page with a menu. It opens the panel "Ask" beside the page: a question in words, an answer with links, charts, tables and how it was computed. The situation board, screens on a wall and visitors have no button and ask the server nothing.
+- Always in sight: a language model reads the question and can be wrong, no personal data, deleted after 7 days, how many questions are left. Under each answer one can open exactly what went to the language model.
+- An answer written by our server says so, and why. A chart has one unit; two units are two charts. Links lead to pages of this site only.
+- A question goes on from the one before for an hour; after that it begins anew and sends nothing of the old ones.
+- To deploy: with the server's part (0036), the web build. While `SOCA_FM_CHAT_ON` is empty nobody sees a button.
+
 ## 2026-12-24: Missing data: a row for each step of an archive, no car at a charging point is not a gap, D-204 (code)
 
 - NAP's charging points are counted by status, and a status is written only where it is above 0. Hours without a charging car looked like missing data. The feed is now judged by the hours in which anything of it came.
@@ -55,6 +63,15 @@ Times are local (CET) unless marked UTC.
 - An operator who opens a line on /alerts about missing data, unusual values or the system can ask the assistant about the whole line: one question, one payment. Hazards have no button. A sentence says that the assistant gets no names of stations and no values, so it speaks of the rule and the source.
 - If the line has grown since the answer, the page marks the answer as old.
 - To deploy: the web build, after the endpoint for alerts.
+
+## 2026-12-24: A helper that answers questions on the pages, the server's part, D-205 (code)
+
+- A person who is logged in asks in Slovenian or English; a language model chooses among five tools (find, series of a place, newest values, one of seven analyses, counts of events), our server computes, and the answer comes as words with links, a chart, a table and how it was computed.
+- Numbers in the words are put in by us. Values of sources that are not public are shown to who may see them and never sent; that answer is written by our server alone.
+- API: `GET /chat`, `GET`, `POST` and `DELETE /chat/questions`, `GET /chat/questions/{id}` and `GET .../sent`, which shows exactly what left. Only in the application, not with a token.
+- New job `chat`, new tables `chat_turn` and `chat_use`. Questions and answers are deleted after 7 days, or at once by the person.
+- It shares the limits of the assistant for problems (0.50 USD a day, 5 USD a month) and may use 40 % of them; 20 questions a day for a person.
+- To deploy: pull, `db upgrade` (0036), `jobs restart assist`, `jobs restart api`, the web; the supervisor starts `chat`. It stays off until `SOCA_FM_CHAT_ON=1`. The owner agreed on 24 December to what leaves the server; first come the 15 questions of the trial, `python -m soca_fm.chat trial --send` (at most 0.10 USD).
 
 ## 2026-12-24: Mails to the team about alerts carry an assessment, D-203 (code)
 

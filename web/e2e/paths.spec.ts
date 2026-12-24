@@ -2545,3 +2545,101 @@ test('the assistant at a line of alerts: one question for the whole line, and no
   await expect(page.getByText('The assistant gets no names')).toHaveCount(0);
   expect(api.unexpected).toEqual([]);
 });
+
+const HELPER = { body: { ready: true, why: null, left_today: 20, opens_at: null } };
+const HELPED = { ...OPERATOR, chat: true };
+
+test('the helper has a button on the pages of the frame, and none on the board, on a screen on a wall or for a visitor', async ({ page }) => {
+  const table = board(answers(HELPED));
+  const api = await serveApi(page, table);
+  const asked = () => api.made.filter((r) => new URL(r.url()).pathname.startsWith('/api/v1/chat')).length;
+  const button = page.getByRole('button', { name: 'Ask', exact: true });
+  await page.goto('/');
+  await expect(button).toBeVisible();
+  for (const path of ['/board', '/?kiosk=1&cycle=none', '/map?kiosk=1&cycle=none', '/alerts?kiosk=1&cycle=none']) {
+    await page.goto(path);
+    await expect(page.getByRole('main')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await expect(button).toHaveCount(0);
+  }
+  table['GET /api/v1/auth/me'] = { body: ANONYMOUS };
+  await page.goto('/');
+  await expect(page.getByRole('main')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(button).toHaveCount(0);
+  // switched off: no button for anybody
+  table['GET /api/v1/auth/me'] = { body: OPERATOR };
+  await page.goto('/');
+  await expect(page.getByRole('main')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await expect(button).toHaveCount(0);
+  expect(asked()).toBe(0); // no page asks for the button: the account says it
+});
+
+for (const path of ['/map', '/objects'])
+  test(`the button of the helper covers no control on ${path}`, async ({ page }) => {
+    const table = answers(HELPED);
+    await serveApi(page, table);
+    await page.goto(path);
+    await expect(page.locator('.leaflet-container').first()).toBeVisible();
+    const button = page.getByRole('button', { name: 'Ask', exact: true });
+    await expect(button).toBeVisible();
+    const over = await button.evaluate((el) => {
+      const a = el.getBoundingClientRect();
+      return [...document.querySelectorAll('main button, main a, main input, main select, main summary')]
+        .filter((other) => {
+          const b = other.getBoundingClientRect();
+          return b.width > 0 && b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top;
+        })
+        .map((other) => other.textContent || other.getAttribute('aria-label'));
+    });
+    expect(over).toEqual([]);
+  });
+
+test('the helper: a question, its steps, the answer in blocks, what was sent, and the deletion', async ({ page }) => {
+  const table = answers(HELPED);
+  const turn = { id: 7, question: 'Where are the rivers?', lang: 'en', state: 'queued', step: null, blocks: [], suggestions: [], asked_at: new Date().toISOString() };
+  table['GET /api/v1/chat'] = HELPER;
+  table['GET /api/v1/chat/questions'] = { body: { items: [] } };
+  table['POST /api/v1/chat/questions'] = { body: turn };
+  table['GET /api/v1/chat/questions/7'] = { body: { ...turn, state: 'working', step: 'compute' } };
+  table['GET /api/v1/chat/questions/7/sent'] = { body: { text: 'just the question' } };
+  table['DELETE /api/v1/chat/questions'] = { body: { deleted: 1 } };
+  const api = await serveApi(page, table);
+  await page.goto('/forecasts');
+  await page.getByRole('button', { name: 'Ask', exact: true }).click();
+  const panel = page.getByRole('complementary', { name: 'Ask', exact: true });
+  await expect(panel).toContainText('A language model reads the question, and it can be wrong.');
+  await panel.getByRole('textbox', { name: 'Your question' }).fill(turn.question);
+  await page.keyboard.press('Enter');
+  await expect(panel).toContainText('Computing');
+  const post = api.made.find((r) => r.method() === 'POST' && r.url().includes('/chat/'))!;
+  expect(post.postDataJSON()).toEqual({ question: turn.question, lang: 'en', page: '/forecasts', after: null });
+  const origin = { title: 'Source one', publisher: 'ARSO', source: 'arso_live', n: 2880, missing: 0.25, from: '2026-11-30T23:00:00Z', to: '2026-12-23T23:00:00Z' };
+  table['GET /api/v1/chat/questions/7'] = {
+    body: {
+      ...turn, state: 'done', outcome: 'answer', written_by: 'server', why: 'hidden', text: 'highest: 20 MW',
+      blocks: [
+        { type: 'links', items: [{ path: '/map', title: 'The map of rivers' }, { path: '//elsewhere.example', title: 'Away' }] },
+        { type: 'chart', kind: 'bars', category: 'month', series: [{ name: 'Mean of the month', unit: 'MW', points: [['January', 20], ['February', 25]], few_values: ['February'] }] },
+        { type: 'method', how: 'correlation_days', notes: ['no_cause'], items: [origin] },
+      ],
+      suggestions: ['And last year?'],
+    },
+  };
+  await expect(panel).toContainText('highest: 20 MW', { timeout: 10_000 });
+  await expect(panel).toContainText('the language model did not see these values');
+  await expect(panel.getByRole('link', { name: 'The map of rivers' })).toBeVisible();
+  await expect(panel.getByText('Away')).toHaveCount(0); // never a link to another site
+  await expect(panel.locator('li[data-most]')).toHaveAttribute('title', 'January: 20 MW'); // a bar with too few values wins nothing
+  await expect(panel).toContainText('Going together shows no cause.');
+  await expect(panel).toContainText(/1 Dec 2026 – 23 Dec 2026/); // the end from the server is the first instant after
+  await expect(panel).toContainText('25% missing');
+  await panel.getByText('What went to the language model').click();
+  await expect(panel).toContainText('just the question');
+  await panel.getByRole('button', { name: 'Delete the conversation' }).click();
+  await expect(panel.getByText(turn.question)).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Close' }).click();
+  await expect(panel).toHaveCount(0);
+  expect(api.unexpected).toEqual([]);
+});

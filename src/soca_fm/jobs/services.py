@@ -246,6 +246,16 @@ SYSTEM = [
         group="system",
         feeds={"heartbeat": 10},
     ),
+    # the helper on the pages (D-205): answers questions of people who are logged in; switched off it only clears old ones
+    Service(
+        "chat",
+        "soca_fm.chat worker",
+        1,
+        kind="loop",
+        title="Helper on the pages: answers questions",
+        group="system",
+        feeds={"heartbeat": 10},
+    ),
     # the state roads on which one break does the most (D-196): computes only when a register or the winter closures changed
     Service(
         "road_breaks",

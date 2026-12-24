@@ -32,7 +32,7 @@ import psycopg
 from fastapi import APIRouter, Depends, Path, Query, Request
 from starlette.responses import RedirectResponse, Response
 
-from soca_fm import auth
+from soca_fm import auth, chat
 from soca_fm.auth import groups, invitations, login, passwords, providers, secret, sessions, tokens, totp, users
 from soca_fm.config import get_settings
 from soca_fm.store.queries import news
@@ -440,6 +440,8 @@ def me(db: Database, access: Caller) -> Response:
             "pending_role": access.pending_role,
             # with this answer, which every page asks for, so that no page needs one more request
             "news_unread": news.unread(db.conn, access) if access.via == "session" else 0,
+            # settings only; what is left of the money is asked when the helper is opened
+            "chat": access.via == "session" and chat.setup().why_not is None,
         }
     )
 
