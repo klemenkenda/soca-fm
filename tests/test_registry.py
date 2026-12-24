@@ -8,6 +8,7 @@ database (see conftest); the others need nothing.
 from __future__ import annotations
 
 import csv
+import dataclasses
 import json
 import re
 import shutil
@@ -814,6 +815,83 @@ def test_a_public_place_that_a_merge_had_closed_is_public_again_under_its_number
 
 def _classes(db, ids):
     return [rows(db, "SELECT access_class FROM entity WHERE entity_id = %s", [i])[0][0] for i in ids]
+
+
+def _counter(source, name, lat=None, lon=None, elevation=None, **more):
+    """One counter of traffic, as a public and as a closed source describe it."""
+    where = dict(lat=lat, lon=lon, geom_quality="exact" if lat else "unknown", elevation=elevation)
+    return Place("traffic_counter", "telraam", "9", name, source=source, **where, **more)
+
+
+OPEN_, CLOSED = "published", "nova_gorica_traffic"  # by their classes in sources.ACCESS
+SHOWN = "SELECT name, ST_Y(geom), elevation_m, attrs->>'street', access_class, geom_quality FROM entity WHERE entity_id = %s"
+
+
+@pytest.mark.parametrize("order", [(0, 1), (1, 0)])
+def test_a_closed_source_never_changes_what_a_public_place_shows(db, order):
+    """The public counter of Solkanska obvoznica was called Vojkova cesta by a source that needs a login (D-214)."""
+    entities.sync_types(db)
+    pair = [
+        _counter(OPEN_, "Solkanska obvoznica", attrs=(("street", "public"),)),
+        _counter(CLOSED, "Vojkova cesta", 45.96, 13.65, 90.0, attrs=(("street", "closed"),)),
+    ]
+    stands = [("Solkanska obvoznica", None, None, "public", "public", "unknown")]
+    for i in order:  # one source at a time, as with the loader
+        entities.apply(db, entities.clusters([pair[i]]))
+    place = entity_of(db, "telraam", "9")
+    assert rows(db, SHOWN, [place]) == stands
+    for places in (pair, pair[::-1]):  # then all, as with a sync
+        res = entities.apply(db, entities.clusters(places), whole=True)
+        assert (res["created"], res["updated"]) == (0, 0) and rows(db, SHOWN, [place]) == stands
+    # as it was on 24 December 2026: the next sync restores it by itself, with the titles of its alerts
+    db.execute(
+        "UPDATE entity SET name = 'Vojkova cesta', geom = ST_SetSRID(ST_MakePoint(13.65, 45.96), 4326), "
+        "geom_quality = 'exact', elevation_m = 90 WHERE entity_id = %s",
+        [place],
+    )
+    assert entities.apply(db, entities.clusters(pair), whole=True)["updated"] == 1
+    assert rows(db, SHOWN, [place]) == stands
+
+
+def test_a_public_place_of_closed_sources_alone_follows_them_in_a_sync_of_all(db):
+    """A fuel station gets its new name, but not from the loader, nor where a public source is known (D-214)."""
+    entities.sync_types(db)
+    entities.apply(db, entities.clusters([_counter(CLOSED, "old")]))
+    place = entity_of(db, "telraam", "9")
+    db.execute("UPDATE entity SET access_class = 'public' WHERE entity_id = %s", [place])
+    new = entities.clusters([_counter(CLOSED, "new")])
+    entities.apply(db, new)
+    assert rows(db, SHOWN, [place])[0][0] == "old"
+    entities.apply(db, new, whole=True)
+    assert rows(db, SHOWN, [place])[0][0] == "new" and _classes(db, [place]) == ["public"]
+    # the file of the public source is missing today, but its series are there
+    source = rows(
+        db,
+        "INSERT INTO source (name, domain, title, access_class) VALUES (%s, 'mobility', 't', 'public') "
+        "ON CONFLICT (name) DO UPDATE SET access_class = 'public' RETURNING source_id",
+        [OPEN_],
+    )[0][0]
+    db.execute("INSERT INTO series (source_id, key, entity_id) VALUES (%s, 'k', %s)", [source, place])
+    entities.apply(db, entities.clusters([_counter(CLOSED, "newer")]), whole=True)
+    assert rows(db, SHOWN, [place])[0][0] == "new"
+
+
+def test_a_public_position_goes_before_a_better_one_of_a_closed_source():
+    pair = [_counter(OPEN_, "A", 46.0, 14.0), _counter(CLOSED, "B", 46.1, 14.1, 90.0)]
+    pair[0] = dataclasses.replace(pair[0], geom_quality="approximate")
+    for places in (pair, pair[::-1]):
+        (c,) = entities.clusters(places)
+        assert (c.head.name, c.position().lat, c.access()) == ("A", 46.0, "public")
+    # a closed place that somebody joined to a public one by hand says nothing there either, not even its name
+    other = dataclasses.replace(pair[1], scheme="aaa")
+    (c,) = entities.clusters([other, pair[0]], [entities.Override("aaa", "9", "merge", ("telraam", "9"))])
+    assert (c.head.name, c.position().lat) == ("A", 46.0)
+    assert c.merged_from == [{"scheme": "aaa", "code": "9", "rule": "overrides.csv"}]
+    # what only closed sources describe is theirs, and a place that closes itself is closed as before
+    (c,) = entities.clusters([pair[1]])
+    assert (c.head.name, c.access()) == ("B", "restricted")
+    (c,) = entities.clusters([pair[0], dataclasses.replace(pair[1], access_class="restricted")])
+    assert c.access() == "restricted"
 
 
 def test_a_place_without_a_name_is_called_after_its_settlement_and_its_alerts_follow(db, synced):
