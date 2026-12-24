@@ -11,6 +11,13 @@ Times are local (CET) unless marked UTC.
 - A small plant can be called after its owner. Where our import did not check the name, the helper says what it is and in which municipality instead, and a search for such a name finds nothing.
 - To deploy: pull, build the web, `jobs restart chat`. No migration.
 
+## 2026-12-24: A single download of history can be paused (code)
+
+- `jobs pause "<command>"` and `jobs resume "<command>"` hold and free one download, by its command as `jobs status` shows it or by its job name (`dl_…`). Until now only all of them could be paused together. The pause is a file, so it outlives a restart and a deployment; neither the queue nor a failed run before it starts such a download, and resuming `downloads` leaves it paused. The others of its queue go on.
+- A name that is not known is refused, and nothing is done. Before, such a pause was accepted and held nothing.
+- The pages say "paused by us" in place of "paused".
+- To deploy: pull; `jobs reload`; build of the web. No migration. No download starts by it: what is paused stays paused.
+
 ## 2026-12-24: The helper knows the alerts and the missing data, D-209 (code)
 
 - "How many alerts are open, and which is the gravest?" is answered with the rights of the person, by the query of the page of alerts. It says that these are alerts of this site and not the official warnings, and concludes nothing about safety.

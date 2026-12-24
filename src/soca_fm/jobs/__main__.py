@@ -32,12 +32,28 @@ def status() -> int:
         )
     for c, d in s["downloads"].items():
         if d["state"] != "complete":
-            print(f"  {d['state']:<9} {c[:90]}  next {_t(d.get('next'))}")
+            alone = f"  by its own name: resume {d['job']}" if d.get("paused_alone") else ""
+            print(f"  {d['state']:<9} {c[:90]}  next {_t(d.get('next'))}{alone}")
     for p in s["alerts"]["open"].values():
         print(f"  ! {p['level']}: {p['title']}: {p['text']}")
     if s["alerts"].get("mail_error"):
         print("  ! mail:", s["alerts"]["mail_error"])
     return 0
+
+
+def _names(rest: list[str]) -> list[str] | None:
+    """The jobs that are meant: a download may be given by its command, as ``status`` shows it, in quotes. None: one
+    is not known, and nothing is done, as a pause under a wrong name would hold nothing."""
+    from .services import SERVICES, lanes, slug
+
+    of = {c: slug(c) for cmds in lanes().values() for c in cmds}
+    known = {"downloads", *(s.name for s in SERVICES), *of.values()}
+    names = [of.get(n, n) for n in rest]
+    wrong = [n for n in names if n not in known]
+    if wrong:
+        print(f"not known: {', '.join(wrong)}; nothing was done. `status` shows the names", file=sys.stderr)
+        return None
+    return names
 
 
 def main(argv: list[str]) -> int:
@@ -60,7 +76,12 @@ def main(argv: list[str]) -> int:
     if cmd == "reload":
         (C.CONTROL / "reload").touch()
     elif cmd in ("pause", "resume", "restart") and rest:
-        for name in rest:
+        # a pause that is there can be lifted also when its job is no more in the code
+        there = cmd == "resume" and all((C.CONTROL / f"pause-{n}").exists() for n in rest)
+        names = rest if there else _names(rest)
+        if names is None:
+            return 2
+        for name in names:
             f = C.CONTROL / f"{'restart' if cmd == 'restart' else 'pause'}-{name}"
             if cmd != "resume":
                 f.touch()
@@ -78,7 +99,7 @@ def main(argv: list[str]) -> int:
     else:
         print(
             "run | status | restart JOB | pause JOB | resume JOB | reload | test-mail\n"
-            "JOB 'downloads' pauses all one-off downloads"
+            "JOB 'downloads' pauses all one-off downloads; a single one goes by its job name (dl_...) or its command in quotes"
         )
         return 2
     return 0
