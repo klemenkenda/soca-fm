@@ -27,6 +27,22 @@ PLANTS = {
     "biomass": ("biomass", "na biomaso"), "biogas": ("biogas", "na bioplin"), "waste": ("waste", "na odpadke"),
     "other": ("other or not known", "druge ali neznane"),
 }  # fmt: skip
+USES = {
+    "residential": ("Homes", "Stanovanjske stavbe"),
+    "agriculture": ("Farm buildings", "Kmetijske stavbe"),
+    "garage": ("Garages", "Garaže"),
+    "other": ("Other", "Drugo"),
+    "industry": ("Industry", "Industrija"),
+    "commerce": ("Shops and offices", "Trgovine in pisarne"),
+    "culture": ("Culture and sport", "Kultura in šport"),
+    "accommodation": ("Accommodation", "Nastanitve"),
+    "public": ("Public administration", "Javna uprava"),
+    "education": ("Schools and kindergartens", "Šole in vrtci"),
+    "utilities": ("Utilities", "Komunalna infrastruktura"),
+    "emergency": ("Emergency services", "Zaščita in reševanje"),
+    "health": ("Health and care", "Zdravstvo in oskrba"),
+    "unknown": ("Use not known", "Raba ni znana"),
+}  # as on the map of objects
 # what people say, beside the names in the vocabulary; the first that fits
 SAID = {
     ("power_plant", "small_power_plant"): "power plants, plants, power stations, elektrarne, elektrarna, elektrarn",
@@ -45,8 +61,12 @@ class Objects(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     type: Annotated[str, Field(min_length=2, max_length=80)] = Field(description="as hospital, bridge, power plant")
-    plant: Literal["solar", "wind", "hydro", "pumped", "thermal", "nuclear", "biomass", "biogas", "waste", "other"] | None = None
-    within: Annotated[int, Field(ge=1, le=2**31 - 1)] | None = Field(None, description="number of a municipality or region")
+    plant: (
+        Literal["solar", "wind", "hydro", "pumped", "thermal", "nuclear", "biomass", "biogas", "waste", "other"] | None
+    ) = None
+    within: Annotated[int, Field(ge=1, le=2**31 - 1)] | None = Field(
+        None, description="number of a municipality or region"
+    )
     near: Annotated[int, Field(ge=1, le=2**31 - 1)] | None = Field(None, description="number of a place")
     km: Annotated[float, Field(gt=0, le=100)] = 25
 
@@ -60,6 +80,13 @@ def types_of(said: str, known: dict[str, Row]) -> list[str]:
         if word in (plain(p) for p in phrases.split(",")):
             return list(codes)
     return [c for c, t in known.items() if alike(word, f"{plain(c)} {t['name_en']} {t['name_sl'] or ''}")]
+
+
+def _shape(desk: Desk, place: int) -> str | None:
+    row = desk.conn.execute(
+        f"SELECT o.geom::text FROM entity o WHERE o.entity_id = %s AND {desk.access.clause('o.access_class')}", [place]
+    ).fetchone()
+    return row[0] if row else None
 
 
 def objects(desk: Desk, a: Objects) -> Row:
@@ -87,17 +114,16 @@ def objects(desk: Desk, a: Objects) -> Row:
         p: Row = {"types": codes, "plant": a.plant, "place": place, "m": a.km * 1000}
         what = f"e.type = ANY(%(types)s) AND {existing('e')} AND {desk.access.clause('e.access_class')}"
         some = cur.execute(
-            f"SELECT EXISTS (SELECT FROM entity e WHERE {what} AND NOT ({desk.nobody.clause('e.access_class')})) AS closed", p
+            f"SELECT EXISTS (SELECT FROM entity e WHERE {what} AND NOT ({desk.nobody.clause('e.access_class')})) AS closed",
+            p,
         ).fetchone()
         hidden = shut_place or bool(some and some["closed"])
         far = "NULL::float8"
         if a.plant:
             what += f" AND {plants.kind()} = %(plant)s"
         if a.within is not None:
-            what += (
-                " AND e.entity_id <> %(place)s AND ST_Intersects(e.geom, (SELECT o.geom FROM entity o "
-                f"WHERE o.entity_id = %(place)s AND {desk.access.clause('o.access_class')}))"
-            )
+            p["shape"] = _shape(desk, place) if place is not None else None
+            what += " AND e.entity_id <> %(place)s AND ST_Intersects(e.geom, %(shape)s::geometry)"
         if middle is not None and a.near is not None:
             p |= {"lon": middle[0], "lat": middle[1], "deg": a.km / 70}
             here = "ST_SetSRID(ST_MakePoint(%(lon)s, %(lat)s), 4326)"
@@ -136,7 +162,11 @@ def objects(desk: Desk, a: Objects) -> Row:
     if not hidden:
         out["objects"] = []
         for r in rows[:TOLD]:
-            one = {"place": r["entity_id"], "name": desk._tell(r["name"]), "path": desk._link(f"/entities/{r['entity_id']}", r["name"])}
+            one = {
+                "place": r["entity_id"],
+                "name": desk._tell(r["name"]),
+                "path": desk._link(f"/entities/{r['entity_id']}", r["name"]),
+            }
             if r["mw"] is not None:
                 one["power"] = desk._tell(f"{r['mw']:g} MW")
             if r["km"] is not None:
@@ -172,10 +202,14 @@ def _buildings(desk: Desk, a: Objects, place: int | None, shut: bool) -> Row:
         return {"nothing": "buildings are not counted there"}
     title = "Stavbe" if desk.lang == "sl" else "Buildings"
     values = {"n": Value(sum(r["n_all"] for r in rows)), "area": Value(sum(r["area_all_m2"] or 0 for r in rows), "m²")}
-    out: Row = {"results": [desk._told(desk._add(Result(title, "buildings", values, shut)))], "shown_on_the_page": ["table"]}
+    out: Row = {
+        "results": [desk._told(desk._add(Result(title, "buildings", values, shut)))],
+        "shown_on_the_page": ["table"],
+    }
     if not shut:
         out["by_use"] = {r["category"]: desk._count(r["n_all"]) for r in rows}
-    table = [[r["category"], r["n_all"]] for r in rows]
+    named = USES.get
+    table = [[named(r["category"], (r["category"],) * 2)[desk.lang == "sl"], r["n_all"]] for r in rows]
     desk.blocks.append({"type": "table", "columns": desk._heads("type", "count"), "rows": table, "more": 0})
     desk.blocks.append({"type": "method", "items": [], "how": "objects"})
     return out

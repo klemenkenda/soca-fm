@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper knows the objects of the registers, D-209 (code)
+
+- It counts and names what there is: hospitals, bridges, power plants with their power, areas of water supply and all other types of the registers, in the whole country, within a municipality, or around a place with the distance. Of buildings it gives sums by use only.
+- Of a type in which some object is not public, the numbers and names go to the page only, wherever the question was about.
+- To deploy: pull, build the web, `jobs restart chat`. No migration.
+
 ## 2026-12-24: The helper knows the alerts and the missing data, D-209 (code)
 
 - "How many alerts are open, and which is the gravest?" is answered with the rights of the person, by the query of the page of alerts. It says that these are alerts of this site and not the official warnings, and concludes nothing about safety.
