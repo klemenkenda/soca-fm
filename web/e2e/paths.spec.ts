@@ -2273,7 +2273,8 @@ test('Slovenia now on a busy evening: the column stays as short as the map besid
     ...many(30, () => event('roadworks', -90, 900, { road: 'R1', text_sl: long, open: true })),
     ...many(20, () => event('intervention_assistance', -1, null, { municipality: 'Primer' })),
   ];
-  const coming = many(50, (i) => event('power_cut_planned', 20 + i / 10, 26, { station: `TP ${i}`, distributor: 'Elektro Primorska' }));
+  // one line for each day they begin on: always two days, 30 and 20, whatever the hour the test runs at
+  const coming = many(50, (i) => event('power_cut_planned', i < 30 ? 20 : 44, 50, { station: `TP ${i}`, distributor: 'Elektro Primorska' }));
   const over = [...many(8, (i) => event(i % 2 ? 'intervention_fire' : 'intervention_transport', -8, null, { municipality: 'Primer', subtype_name: long })), event('earthquake', -5, null, { place: 'PRIMER' }, { magnitude: 1.1 })];
   const table = answers(OPERATOR);
   const hour = Math.ceil(Date.now() / 3_600_000) * 3_600_000; // the week by hour ends now
