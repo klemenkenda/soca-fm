@@ -22,6 +22,7 @@ test('samples taken now and then are told as such, yearly counts and live values
   expect(sampled({ source: 'drinking_water', statistic: 'sum' })).toBe(false);
   expect(sampled({ source: 'arso_hydro', statistic: 'instant' })).toBe(false);
   expect(samplesOnly([{ source: 'river_quality' }])).toBe(true);
+  expect(samplesOnly([{ source: 'arso_river_quality' }, { source: 'river_quality' }])).toBe(true);
   expect(samplesOnly([{ source: 'river_quality' }, { source: 'arso_hydro' }])).toBe(false);
   expect(samplesOnly([])).toBe(false);
 });

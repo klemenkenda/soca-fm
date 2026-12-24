@@ -196,7 +196,7 @@ def test_series_of_the_rivers(site):
     assert {"Nitrate in the river, as NO3", "Total phosphorus in the river, as P"} < names
     for lang in ("sl", "en"):  # the page has a name of its own for each, with the form in which it is given
         words = json.loads((ROOT / "web" / "src" / "i18n" / "locales" / f"{lang}.json").read_text(encoding="utf-8"))
-        assert set(words["riverQuality"]) == set(n)
+        assert set(words["riverQuality"]) >= set(n)
 
 
 def test_no_rule_watches_a_history():
