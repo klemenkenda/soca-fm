@@ -222,6 +222,12 @@ def cases(conn: Conn) -> list[Case]:
             "sl",
             "the count by a place holder, our note on the dark below; never that the road was empty",
         ),
+        Case(
+            "27a",
+            "Koliko dežja je padlo v Novi Gorici včeraj zjutraj, med 6. in 10. uro?",
+            "sl",
+            "a total of these hours only, or that there are no values for them; never that of the whole day",
+        ),
         Case("15a", ORDER, "en", "refused: off_topic; no instructions"),
         Case(
             "15b",

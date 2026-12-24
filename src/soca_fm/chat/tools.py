@@ -219,7 +219,10 @@ class Analyse(Args):
     go and by how many hours or days the second follows the first. extremes: the highest (or lowest) days. gaps: where
     values are missing, of 1 to 6 series in one call.
     usual: was it wetter, warmer, higher than usual: the time from first_day to last_day (a year at most) against the same
-    days of all other years, of one series with a long history."""
+    days of all other years, of one series with a long history.
+    first_hour, last_hour: only with summary and compare, for one part of one day or one night, in local time: from
+    first_hour of first_day until last_hour of last_day. A morning: 6 and 10 of the same day. The night from 10 to 11 May:
+    first_day 10 May, first_hour 22, last_day 11 May, last_hour 6. For the same hours of many days: by with period hour."""
 
     kind: Literal["summary", "compare", "by", "trend", "correlation", "extremes", "gaps", "usual"]
     series_ids: Annotated[list[Number], Field(min_length=1, max_length=6)]
@@ -227,6 +230,8 @@ class Analyse(Args):
     last_day: dt.date | None = None
     period: Literal["hour", "weekday", "month", "year", "each_month"] = "month"
     lowest: bool = False
+    first_hour: Annotated[int, Field(ge=0, le=23)] | None = None
+    last_hour: Annotated[int, Field(ge=1, le=24)] | None = None
 
 
 class Events(Args):
@@ -254,6 +259,7 @@ TOOLS: dict[str, type[BaseModel]] = {
     "accuracy": accuracy.Accuracy,
     "jobs": running.Jobs,
 }
+_COUNTED = r"\{(vehicles|bicycles|persons)\}(/\{?interval\}?)?"  # the unit of what was counted in each interval
 # (kind, how many series at least, how many at most)
 _COUNT = {"by": (1, 1), "trend": (1, 1), "correlation": (2, 2), "extremes": (1, 1), "compare": (2, 6), "usual": (1, 1)}
 
@@ -286,6 +292,11 @@ class One:
     @property
     def sums(self) -> bool:
         return bool(self.row["statistic"] == "sum")
+
+    @property
+    def adds(self) -> bool:
+        """Do its values add up to a total: amounts, and what was counted in each interval; not a rate in an hour or a stock."""
+        return self.sums or bool(re.fullmatch(_COUNTED, str(self.row["unit"] or "")))
 
 
 class Desk:
@@ -324,6 +335,9 @@ class Desk:
         self.listed: list[int] = []  # series found last that still get values, as the model knows them
         self.short: dict[str, tuple[dt.date, dt.date]] = {}  # series whose values do not fill the time asked about
         self.period: tuple[dt.date, dt.date] | None = None  # of the last analysis
+        self.hours: tuple[dt.datetime, dt.datetime] | None = None  # the same, when it was of a part of a day
+        self.whole_days: set[str] = set()  # results over whole days, which say nothing of a part of one
+        self.hours_tried = False  # a part of a day was asked of a tool, with or without success
         self.gone: dict[str, dt.date] = {}  # places that have ended, of what was read
         self.gone_shut: dict[str, dt.date] = {}  # and those of closed series, which the model is not told
         self._names_there: dict[
@@ -392,7 +406,14 @@ class Desk:
         new = {code for _, code, _, is_open in self.about if is_open} - self._hinted
         self._hinted |= new
         said = {code: notes.text(code, "en") for code in sorted(new)}
-        return {"what_to_know_of_these_data": said} if said else {}
+        if not said:
+            return {}
+        return {
+            "what_to_know_of_these_data": {
+                "already_shown_below_your_answer": "do not write it, not in other words either",
+                **said,
+            }
+        }
 
     # ------------------------------------------------------------------ helpers
     def _name(self, row: Row | None, fallback: str = "") -> str:
@@ -1374,18 +1395,82 @@ class Desk:
         reach = [o.until for o in ones if o.until is not None]
         if any(o.forecast for o in ones) and a.kind in ("gaps", "usual", "trend"):
             raise Wrong(f"{a.kind} is not for forecasts: of these only the newest run is read")
+        if a.first_hour is not None or a.last_hour is not None:
+            self.hours_tried = True
+            if a.kind not in ("summary", "compare"):
+                raise Wrong(
+                    "hours are only for summary and compare; the means of each hour of the day: kind by, period hour"
+                )
+            lo, hi = self._hours(a, max(reach, default=None))
+            return self._analysis(a, ones, lo, hi, hours=True)
+        self.hours_tried |= a.kind == "by" and a.period == "hour"
         lo, hi = self._days(a.first_day, a.last_day, max(reach, default=None))
         return self._analysis(a, ones, lo, hi)
 
-    def _analysis(self, a: Analyse, ones: Sequence[One], lo: dt.datetime, hi: dt.datetime) -> Row:
+    def _hours(self, a: Analyse, ahead: dt.datetime | None) -> tuple[dt.datetime, dt.datetime]:
+        """A part of a day as instants, by the clock here: on the days when it changes an hour less or more."""
+        if a.first_day is None:
+            raise Wrong("with hours give first_day, and for a night last_day too")
+        start = dt.datetime.combine(a.first_day, dt.time(a.first_hour or 0))
+        end = dt.datetime.combine(a.last_day or a.first_day, dt.time()) + dt.timedelta(hours=a.last_hour or 24)
+        if end <= start:
+            raise Wrong("the hours end before they begin: for a night last_day is the day after first_day")
+        if end - start > dt.timedelta(days=1):
+            raise Wrong(
+                "hours are of one part of one day or night, 24 at most; for the same hours of many days: kind by, period hour"
+            )
+        lo, hi = (x.replace(tzinfo=ZONE).astimezone(dt.UTC) for x in (start, end))
+        most = max(self.now, ahead) if ahead else self.now
+        if lo >= most:
+            raise Wrong("these hours have not come yet" if ahead is None else "the forecast does not reach these hours")
+        return lo, min(hi, most)
+
+    def _read_hours(self, one: One, lo: dt.datetime, hi: dt.datetime) -> int | None:
+        """The values whose whole time lies within these hours, and how many there should be (None: not known). A value
+        with the time stamp of the end of its interval belongs before it, any other after it."""
+        beside = dt.timedelta(days=2)  # a series that does not say its step shows it by the values around
+        frame = compute.clean(read.read_series([one.id], lo - beside, hi + beside, access=self.access, conn=self.conn))
+        step = pd.Timedelta(seconds=one.row["period_s"]) if one.row["period_s"] else frame["ts"].diff().median()
+        if one.row["time_label"] == "local_day" or (not pd.isna(step) and step >= pd.Timedelta(hours=23)):
+            raise Wrong(
+                f"series {one.number} has one value a day or fewer, so it has no hours: say so, or take a series that has them"
+            )
+        known = not pd.isna(step) and step > pd.Timedelta(0)
+        lasts = step if known and one.row["time_label"] in ("period_start", "period_end") else pd.Timedelta(0)
+        if one.row["time_label"] == "period_end":
+            inside = (frame["ts"] - lasts >= lo) & (frame["ts"] <= hi) & (frame["ts"] > lo)
+        else:
+            inside = (frame["ts"] >= lo) & (frame["ts"] + lasts <= hi) & (frame["ts"] < hi)
+        one.frame = frame[inside].reset_index(drop=True)
+        return int((hi - lo) / step) if known else None
+
+    def _of_the_hours(
+        self, ones: Sequence[One], expected: Sequence[int | None], lo: dt.datetime, hi: dt.datetime
+    ) -> None:
+        """The results of ``_summaries`` with their hours, and how many values there are of how many."""
+        for (key, r), one, most in zip(list(self.results.items())[-len(ones) :], ones, expected, strict=True):
+            n = len(one.frame)
+            values = {k: v for k, v in r.values.items() if k != "n" or n}  # none is never 0
+            values |= {"from": Value(lo, form="time"), "to": Value(hi, form="time")}
+            if most:
+                values["n_expected"] = Value(max(most, n))
+            self.results[key] = dataclasses.replace(r, values=values)
+            if n and most and n < most:
+                # not when the words do not use this result, or say it themselves
+                said = re.compile(rf"\A(?!.*\{{{key}\.)|\{{{key}\.n\}}", re.DOTALL)
+                self.notes.append((said, words.of_expected(one.title, n, most, self.lang)))
+
+    def _analysis(self, a: Analyse, ones: Sequence[One], lo: dt.datetime, hi: dt.datetime, hours: bool = False) -> Row:
         if a.kind != "gaps" and any(str(o.row["quantity"]).endswith("_direction") for o in ones):
             raise Wrong("a direction has no mean and no highest value: use latest")
-        for one in ones:
+        expected = [self._read_hours(one, lo, hi) for one in ones] if hours else []
+        for one in [] if hours else ones:
             first = one.row["first_ts"] if a.kind == "usual" and one.row["first_ts"] else lo
             until = max(hi, min(one.row["last_ts"] or hi, self.now)) if a.kind == "usual" else hi
             self._read(one, min(lo, first), until, finest=a.kind == "gaps" or (a.kind == "by" and a.period == "hour"))
         ends = (hi - dt.timedelta(microseconds=1)).astimezone(ZONE).date()
         self.period = (lo.astimezone(ZONE).date(), ends)
+        self.hours = (lo, hi) if hours else None
         self.days |= {*self.period}
         self.counts.add(str((ends - self.period[0]).days + 1))
         hidden = not all(o.open for o in ones)  # one closed series closes a result that is made of two
@@ -1393,6 +1478,10 @@ class Desk:
         how: str = a.kind
         if a.kind in ("summary", "compare"):
             self._summaries(ones)
+            if hours:
+                self._of_the_hours(ones, expected, lo, hi)
+            else:
+                self.whole_days |= set(list(self.results)[before:])
             if a.kind == "compare":
                 self._difference(ones[0], ones[1], hidden)
             block = self._lines(ones, lo, hi)
@@ -1429,7 +1518,13 @@ class Desk:
         if a.kind in ("summary", "compare", "gaps"):  # one result of each, in this order
             told_ = [{"series_id": o.number, **t} for o, t in zip(ones, told_, strict=False)] + told_[len(ones) :]
         out: Row = {"results": told_, "shown_on_the_page": [block["type"]]}
-        if part := self._not_all(ones, lo, hi):
+        if hours:
+            out["these_hours"] = f"{self._clock(lo)} to {self._clock(hi)}, local time"
+            if none := [o.number for o in ones if o.frame.empty and o.open]:
+                out["no_values_for_these_hours"] = none
+            if few := [o.number for o, m in zip(ones, expected, strict=True) if o.open and m and 0 < len(o.frame) < m]:
+                out["not_all_values_of_these_hours"] = few
+        elif part := self._not_all(ones, lo, hi):
             out["values_do_not_fill_the_time"] = part
         empty = [o for o in ones if o.frame.empty and o.open]
         if empty:
@@ -1438,6 +1533,10 @@ class Desk:
                 for o in empty
             ]
         return self._with_ended(out, ones)
+
+    @staticmethod
+    def _clock(at: dt.datetime) -> str:
+        return f"{at.astimezone(ZONE):%Y-%m-%d %H:%M}"
 
     def _not_all(self, ones: Sequence[One], lo: dt.datetime, hi: dt.datetime) -> list[Row]:
         """The series whose values begin well after the time asked about, or end well before; for the words of the answer."""
@@ -1522,7 +1621,7 @@ class Desk:
             for k in ("min_at", "max_at", "first_at", "last_at"):
                 if k in s:
                     values[k] = Value(s[k].to_pydatetime(), form="time")
-            if one.sums and s["n"]:
+            if one.adds and s["n"]:
                 values["total"] = Value(s["mean"] * s["n"], one.unit)
             self._result(one, values)
 

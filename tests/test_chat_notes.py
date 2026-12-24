@@ -56,7 +56,9 @@ def test_the_note_stands_below_the_answer_and_the_model_knows_it(counters, lang)
     assert turn["written_by"] == "model" and turn["text"].endswith("\n" + notes.text("telraam", lang))
     assert turn["text"].count(notes.text("telraam", lang)) == 1
     told = [json.loads(m["content"]) for m in model.sent[-1]["messages"] if m["role"] == "tool"]
-    assert [list(t.get("what_to_know_of_these_data", {})) for t in told] == [["telraam"], []]  # once is enough
+    hints = [t.get("what_to_know_of_these_data", {}) for t in told]
+    assert ["telraam" in h for h in hints] == [True, False]  # once is enough
+    assert "do not write it" in hints[0]["already_shown_below_your_answer"]
 
 
 def test_it_stands_below_our_own_words_too(counters):

@@ -209,6 +209,15 @@ def _fill(desk: Desk, text: str, results: dict[str, words.Result], question: str
     return words.fill(" ".join(text.split()), results, question, names, lang, desk.days, desk.counts)
 
 
+def _of_whole_days(desk: Desk, text: str, question: str) -> bool:
+    """The question is about a part of a day, and the words rest on results over whole days, with no try at the hours. When
+    a highest or lowest value was is an answer all the same."""
+    if desk.hours_tried or not desk.whole_days or not words.part_of_day(question):
+        return False
+    from_ = words.used(text)
+    return (not from_ or bool(from_ & desk.whole_days)) and not re.search(r"\{r\d+\.(?:min|max)_at\}", text)
+
+
 def not_yet(
     desk: Desk, final: talk.Final, question: str, known: list[str]
 ) -> tuple[str, words.NotFromData | None] | None:
@@ -232,6 +241,12 @@ def not_yet(
             "leave out what it says of data that are closed or not open to everybody: nothing about closed data, there or not. "
             "Keep the rest; of what is not open say only that no series of it is open to this person"
         ), None
+    if _of_whole_days(desk, final.text, question):
+        return (
+            "the question is about a part of a day, and your results are of whole days: they do not tell it. Use analyse with "
+            "first_hour and last_hour",
+            None,
+        )
     if desk.results and final.outcome == "nothing":
         return "results were computed: answer with them, outcome answer, and say what is missing", None
     try:
@@ -267,6 +282,8 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
             raise words.NotFromData("it says that only public data are used")
         if desk.none_open and words.hints_at_closed(text):
             raise words.NotFromData("it says that there are closed data")
+        if _of_whole_days(desk, final.text, question):
+            raise words.NotFromData("it tells a part of a day from whole days")
         if final.outcome == "nothing" and (desk.results or desk.listed):
             raise words.NotFromData("it says nothing was found, and something was")
     except words.NotFromData as e:
@@ -285,7 +302,7 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
         more = [words.only_from(name, *days, lang) for name, days in list(desk.short.items())[:5]]
         more += [words.ended(name, day, lang) for name, day in list(desk.gone.items())[:5]]
         if desk.period and desk.results:
-            more.append(words.period(*desk.period, lang))
+            more.append(words.hours(*desk.hours, lang) if desk.hours else words.period(*desk.period, lang))
         text = "\n".join([text, *more])
     if by == "model" and hidden:  # the values in these words are closed: ``_earlier`` does not tell them to the model
         why = "hidden"

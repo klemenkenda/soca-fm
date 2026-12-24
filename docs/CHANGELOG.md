@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper can read a part of a day (code)
+
+- Analyses of the helper take hours, for one night, one morning or the time between two hours, in local time, also over midnight and on the days when the clock changes. Which value belongs to an hour follows the time stamp of its series, the beginning or the end of the interval.
+- Said are the number of values and how many there should be; without values "no values", never 0. A total only of amounts and of what was counted in each interval. A series of daily values has no hours, and the helper says so.
+- A question about a part of a day that the model answers from results over whole days goes back to it, and in the end our server's own words are shown.
+- With the note of our pages the model is told, beside the note itself, not to write it again.
+- To deploy: pull; `jobs restart chat`. Then `trial --send --only 26b,27a`.
+
 ## 2026-12-24: Air in Maribor, live (code, D-213)
 
 - New source `maribor_air`, with a login only: hourly dust, ozone, nitrogen oxides and temperature at NLZOH's station Tezno, and ozone at Pohorje. Two requests an hour, eight more once a day.
