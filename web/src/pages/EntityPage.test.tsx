@@ -65,8 +65,8 @@ test('a place says what one has to know of its sources, each once', async () => 
   expect(await notes([of(1, 'maribor_air', 'maribor_air:A:o3'), of(2, 'arso_live', 'arso_live:a:o3')], [credit])).toEqual([expect.stringMatching(/^City of Maribor: Informative values/)]);
   expect(await notes([of(1, 'arso_live', 'arso_live:a:o3')])).toEqual([]);
   // what is wrong with two series of Tezno stands beside what holds for the source
-  const tezno = ['o3', 'air_temp_c', 'pm10'].map((v, i) => of(i + 1, 'maribor_air', `maribor_air:TEZNO:${v}`));
-  expect(await notes(tezno)).toEqual([/^Informative values/, /^The temperature at Tezno is too high/, /^Dust \(PM10\) at Tezno/].map((x) => expect.stringMatching(x)));
+  const tezno = ['o3', 'air_temp_c', 'pm10', 'no2', 'nox'].map((v, i) => of(i + 1, 'maribor_air', `maribor_air:TEZNO:${v}`));
+  expect(await notes(tezno)).toEqual([/^Informative values/, /^The temperature at Tezno is too high/, /^Dust \(PM10\) at Tezno/, /^Nitrogen dioxide and nitrogen oxides at Tezno/].map((x) => expect.stringMatching(x)));
 });
 
 test('a note about old values stands at a place only where some series has them', async () => {

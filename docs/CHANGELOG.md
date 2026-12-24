@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The pages of Tezno's nitrogen dioxide and oxides say when they are doubtful (code)
+
+- The mark `suspect` (D-218) is not shown on the pages. So the two series, their place and the helper's answers now carry a sentence with the two periods.
+- To deploy: pull; web build. The helper reads the sentence by itself.
+
 ## 2026-12-24: Weather reports of the airports, live (code, D-217)
 
 - New source `airport_reports`, with a login only: temperature, dew point, wind, gusts, pressure, visibility, cloud cover and base of clouds at the airports Ljubljana, Maribor, Portorož and Cerklje. One request every half hour. The series are at the places of ARSO's stations there.

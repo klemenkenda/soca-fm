@@ -3683,6 +3683,6 @@ A process that still runs older code is not held back by this: after a deploy th
 - **A sentence at the series** of the temperature and of PM10, on their pages and below the answers of the helper. No value is changed or marked: no stretch of the temperature is good enough to be told from the rest hour by hour.
 - **The temperature is not compared with other places** (`registry/doubtful.py`): it is not in the map and list of newest values, nor in the helper's rankings and distributions. The temperature field and the rules on neighbours never used it.
 - **All four series are out of the training data** (`doubtful_keys`). For nitrogen dioxide and oxides that also loses their good years: twelve weeks near zero would teach something worse.
-- **The two spans of nitrogen dioxide and oxides are `suspect`**, in the connector and in the files, as in D-215. Three of their four ends are gaps of several days in the data. The fourth, in May 2024, is a gap of a day and a half; the values had been sinking for two weeks before it.
+- **The two spans of nitrogen dioxide and oxides are `suspect`**, in the connector and in the files, as in D-215. The web does not show the mark, so a sentence at both series names the periods. Three of their four ends are gaps of several days in the data. The fourth, in May 2024, is a gap of a day and a half; the values had been sinking for two weeks before it.
 
 **Consequences.** The hourly and daily means still hold the marked hours of nitrogen dioxide and oxides, as with D-215.
