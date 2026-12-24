@@ -75,7 +75,8 @@ few:
 
 # What the licence allows. open: the trained weights may be given to anybody. inside: we may learn from it, but the data and
 # weights that saw them stay with us, until the publisher has said more. no: not at all.
-# Confirmed by the user on 24 December 2026. Our reading, not legal advice.
+# On 24 December 2026 the user confirmed that we may learn from the `inside` sources here. What the site keeps closed is
+# never `open` (a test says so). Our reading, not legal advice.
 licence:
   arso_hydro: open
   arso_meteo: open
@@ -91,8 +92,8 @@ licence:
   lightning: open
   seismic: open
   pc_fvg: open
-  gie: open              # "used or repackaged in any way", with the source named
-  sensor_community: open # DbCL 1.0
+  gie: inside            # "used or repackaged in any way", with the source named; the site keeps it closed until the wording is settled
+  sensor_community: inside  # DbCL 1.0; as gie
   eles: inside           # not stated
   eles_slovenija: inside
   entsoe: inside         # only the data on ENTSO-E's list are free; not yet checked one by one
