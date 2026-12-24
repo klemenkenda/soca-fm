@@ -89,7 +89,7 @@ export function Proposal({ plan }: { plan: Plan }) {
         <li><i data-part="validation" /><span><b>{t('training.part.validation')}</b> {t('training.means.validation', { from: day(split.train_until), day: day(split.validation_until) })}</span></li>
         <li><i data-part="test" /><span><b>{t('training.part.test')}</b> {t('training.means.test', { from: day(split.validation_until), day: day(split.test_until) })}</span></li>
       </ul>
-      <p className={css.note}>{t('training.rule', { share: num(rule.share), days: num(rule.max_gap_days), hourly: num(rule.enough.train_h, 1), daily: num(rule.enough.train_d, 1), validation: num(rule.enough.validation, 1), test: num(rule.enough.test, 1) })}</p>
+      <p className={css.note}>{t('training.rule', { share: num(rule.share), days: num(rule.max_gap_days), daysD: num(rule.max_gap_days_d), hourly: num(rule.enough.train_h, 1), daily: num(rule.enough.train_d, 1), validation: num(rule.enough.validation, 1), test: num(rule.enough.test, 1) })}</p>
       <div className={css.bar}><Years plan={plan} /></div>
       <div className={css.domains}>
         <div className={css.domain} data-head aria-hidden="true"><span /><Axis plan={plan} /><span /></div>

@@ -47,6 +47,7 @@ COMPONENTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "missing": ("compute", ("completeness", "completeness_night")),
     "assist": ("compute", ("assist",)),
     "chat": ("compute", ("chat",)),
+    "training": ("compute", ("training_data",)),
     "site": ("serve", ("dashboard",)),
     "api": ("serve", ("api",)),
     "scheduler": ("serve", ()),

@@ -42,6 +42,7 @@ _BY_SOURCE: dict[str, dict[str, int]] = {
     # "<2" is kept as 2 and ">100" as 100, each with its flag: neither is a measured number
     "drinking_water": {"below_detection": BELOW_DETECTION, "above_range": ABOVE_RANGE, "fewer_than": FEWER_THAN},
     "river_quality": {"below_detection": BELOW_DETECTION},
+    "arso_river_quality": {"below_detection": BELOW_DETECTION},
     # JSON-stat / Eurostat observation status
     "eurostat": {"p": PROVISIONAL, "e": ESTIMATED, "f": ESTIMATED, "s": ESTIMATED},
     "sistat": {"p": PROVISIONAL, "e": ESTIMATED, "f": ESTIMATED, "s": ESTIMATED},

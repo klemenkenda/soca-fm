@@ -207,7 +207,7 @@ def test_a_long_minute_series_becomes_a_chart_that_can_be_drawn(twin):
         ("trend", [1], {}, set()),  # two days are no trend
         ("correlation", [1, 2], {}, {"r", "lag", "pairs", "r_at_once", "lag_at_the_edge"}),
         ("extremes", [2], {}, {"top1", "top1_at", "top2", "top2_at", "top3", "top3_at"}),
-        ("gaps", [2], {}, {"count", "missing_share"}),
+        ("gaps", [2], {}, {"gaps_count", "missing_share"}),
     ],
 )
 def test_every_analysis_gives_a_result_and_something_to_show(twin, kind, ids, more, values):
@@ -413,6 +413,7 @@ def test_a_quantity_without_open_series_is_said_so_at_once_and_alike(twin):
     none = d.run("series_of", {"near": 3, "quantity": "diesel"})["nothing"]
     closed = d.run("series_of", {"near": 3, "quantity": "active_power"})["nothing"]
     assert none.replace("fuel_price", "x") == closed.replace("active_power", "x") and "open to this person" in none
+    assert "everybody" not in none and d.none_open  # the general sentence is for our server to add
     assert "no_series" in d.run("find", {"text": "diesel"})["quantities"][0]
     assert "nothing" not in desk(twin, GRANTED).run("series_of", {"source": "sunseed", "quantity": "active_power"})
 
@@ -420,7 +421,7 @@ def test_a_quantity_without_open_series_is_said_so_at_once_and_alike(twin):
 def test_a_series_that_stops_has_no_gap_at_its_end(twin):
     twin.execute("DELETE FROM obs WHERE series_id = 1 AND ts > '2026-01-02T00:00Z'")
     v = analyse(desk(twin), "gaps", [1])["results"][0]["values"]
-    assert v["count"] == 0 and v["missing_share"] == 0 and v["no_values_since"] == "2026-01-02T01:00:00+01:00"
+    assert v["gaps_count"] == 0 and v["missing_share"] == 0 and v["no_values_since"] == "2026-01-02T01:00:00+01:00"
     assert "no_values_since" not in analyse(desk(twin), "gaps", [2])["results"][0]["values"]
 
 

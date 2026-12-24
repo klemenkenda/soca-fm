@@ -14,6 +14,7 @@
 .groups b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .groups span { font-weight: 650; }
 .groups small { display: block; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.length .note { margin-top: 7px; }
 .length { display: flex; flex-wrap: wrap; gap: 12px 30px; }
 .three { display: grid; gap: 5px; max-width: 860px; margin: 0; padding: 0; font-size: 13.5px; line-height: 1.5; list-style: none; }
 .three li { display: flex; gap: 9px; }

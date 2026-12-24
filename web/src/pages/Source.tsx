@@ -14,6 +14,7 @@ import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
 import { creditOf, SourceNote } from '../components/Attribution';
 import { withoutSeries } from '../components/catalogue/noSeries';
+import originals from '../components/originals.json';
 import { formatCount, formatDay, formatNumber, plainCode } from '../format';
 import css from './page.module.css';
 
@@ -21,6 +22,9 @@ import css from './page.module.css';
 const MissingHere = lazy(() => import('../components/ops/MissingHere'));
 
 const web = (url: string | null | undefined) => (url && /^https?:\/\//i.test(url) ? url : undefined);
+
+/** The files of the publisher that the values are read from, by year. */
+const filesOf = (source: string) => Object.entries((originals as Record<string, Record<string, string>>)[source] ?? {});
 
 export function Source() {
   const { t, i18n } = useTranslation();
@@ -101,6 +105,22 @@ export function Source() {
                     <a href={web(data.landing_url)} target="_blank" rel="noreferrer noopener">
                       {data.landing_url}
                     </a>
+                  </dd>
+                </>
+              )}
+              {filesOf(data.name).length > 0 && (
+                <>
+                  <dt>{t('source.originals')}</dt>
+                  <dd>
+                    {filesOf(data.name).map(([year, url]) => (
+                      <span key={year}>
+                        <a href={url} target="_blank" rel="noreferrer noopener">
+                          {year}
+                        </a>{' '}
+                      </span>
+                    ))}
+                    <br />
+                    {t('source.originalsNote')}
                   </dd>
                 </>
               )}

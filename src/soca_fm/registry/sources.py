@@ -69,6 +69,11 @@ ACCESS: dict[str, tuple[str, str]] = {
         "public",
         "the project's own rules engine: threshold exceedances; each event keeps its series' class",
     ),
+    "arso_river_quality": (
+        "public",
+        "CC BY-ND 4.0, stated by ARSO on the pages of these data; public by the user's decision of 24 Dec 2026, "
+        "whether a database is an altered version is open (D-206): change it here if ARSO objects",
+    ),
     "river_quality": (
         "public",
         "CC BY 4.0, stated in the Zenodo record of GRQA 1.4; the EEA reuse policy is CC BY 4.0 too",

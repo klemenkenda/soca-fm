@@ -1178,7 +1178,7 @@ export function training(table: Record<string, Answer>) {
     body: {
       computed_at: '2026-12-24T03:00:00Z', first_year: first, last_year: last, split: '2024',
       splits: [{ id: '2024', train_until: '2023-12-31', validation_until: '2024-12-31', test_until: '2026-12-20' }, { id: '2025', train_until: '2024-12-31', validation_until: '2025-12-31', test_until: '2026-12-20' }],
-      rule: { floor_h: 0.25, floor_d: 1, share: 80, max_gap_days: 30, enough: { train_h: 1, train_d: 3, validation: 1, test: 1 } },
+      rule: { floor_h: 0.25, floor_d: 1, share: 80, max_gap_days: 7, max_gap_days_d: 31, enough: { train_h: 1, train_d: 3, validation: 1, test: 1 } },
       totals: { whole: sum('whole'), short: sum('short'), train: sum('train'), left: sum('left'), context: sum('context'), values: sum('values') }, domains,
       reasons: [{ code: 'too_short', series: 70 }, { code: 'stuck', series: 22 }, { code: 'duplicate', series: 8 }],
       quantities: ['discharge', 'air_temperature', 'pm10', 'electricity_load', 'traffic_count'].map((code) => ({ code, series: 100 })),

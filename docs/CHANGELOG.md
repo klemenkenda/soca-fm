@@ -4,6 +4,24 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Training data: which series are good enough to learn from, D-207 (code)
+
+- New dashboard "Training data" for people who are logged in. In front the series one can use, by field, with their years and values, in three groups: enough for learning, tuning and testing; shorter; only to learn from. The least length and the years of the test can be chosen, and all counts follow. Below, every series with a strip of its years and the reason if it is left out, and series with what goes beside them on one line of time.
+- What can be taken: the list and a data card for the choice made, and the command that writes the values on the server. Only what may be passed on, unless asked for by those who may see the rest.
+- New tables (migration 0037), new job `training_data`, once a week at 05:00, which reads the hourly and daily means and judges every series by `configs/corpus/v1.yaml`. Until its first run the dashboard says that there is nothing to show.
+- To deploy: pull; `alembic upgrade head`; `jobs restart api`; start the job `training_data`; web build; load the dashboards. Then the first judgement once by hand.
+
+## 2026-12-24: Water quality of rivers from ARSO's own files, 2015 to 2024, D-206 (code)
+
+- New source `arso_river_quality`, public: 17 quantities at 431 places, 6,449 series, 114,798 values. Values and units as in ARSO's files (CC BY-ND 4.0). History, not live.
+- To deploy: pull; `python -m soca_fm.registry sync`; `jobs restart api`; web build. No migration. Then, when it is agreed, once by hand on sentinel: `python -m soca_fm.ingest arso_river_quality archive`. It asks ARSO for its robots.txt and ten files, once each, through the shared gate. No queue does it.
+
+## 2026-12-24: The helper says no more of closed data than the site does, D-205 (code)
+
+- Asked for something of which nothing is open to the person, the model made "the site also holds such data that are not open" of a general sentence of ours. It no longer gets that sentence: our server adds it below the answer, the same each time, whether there is such data or not. Words of the model that hint at closed data go back to it, and are not used if they come again.
+- The share of the usual is no longer given ("155% times the usual"): the value, the usual and the difference are. The number of gaps is called so, as it was taken for a number of missing values.
+- To deploy: pull, `jobs restart chat`. No migration, no build of the web.
+
 ## 2026-12-24: Italian buoys are in the sea, and the helper ranks no water levels, D-205 (code)
 
 - `pc_fvg`: the buoy Mambo 1 off Trieste and the gauge Porto Buso at the lagoon had the kind of a river gauge. They are "sea" now, as are six more buoys and gauges of its list, none of which sent a water level or temperature when we looked. The temperature of such a station is a sea temperature. No key of a series changes.

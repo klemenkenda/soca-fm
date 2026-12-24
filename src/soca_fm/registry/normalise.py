@@ -20,7 +20,7 @@ from typing import Any
 
 from soca_fm import semantics
 from soca_fm.ingest import meta as ingest_meta
-from soca_fm.ingest import pc_fvg
+from soca_fm.ingest import pc_fvg, river_quality
 from soca_fm.registry import names
 
 # ------------------------------------------------------------------ names of the same concept
@@ -684,6 +684,11 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         return country("SI"), problem
     if source == "river_quality" and m.get("site"):
         return at("monitoring_station", "eea_water", m["site"], kind="water_quality", water_body=m.get("river"))
+    if source == "arso_river_quality" and m.get("site"):
+        # the 24 places of ``river_quality`` are the same places: same number, name and samples (D-206)
+        known = f"SIV{m['site']}"
+        scheme, code_ = ("eea_water", known) if known in river_quality.STATIONS else ("arso_water_quality", m["site"])
+        return at("monitoring_station", scheme, code_, kind="water_quality", water_body=m.get("river"))
     if source == "drinking_water":
         r = str(m.get("region") or "")
         if r.startswith("supply_area:"):  # not public: how the water of a few houses is, by the name of the place

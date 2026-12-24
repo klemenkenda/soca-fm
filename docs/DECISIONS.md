@@ -3453,6 +3453,22 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **Consequences.** A place that is not public cannot be found by name here, only through its source. The first questions with a real model, 15 of them written down beforehand, are to show what a question costs and how often the answer is right; until then the estimate is 0.003 USD.
 
+## D-206: ARSO's own files of river quality are shown to everybody, as they are (2026-12-24)
+
+**Context.** The samples of D-182 end in 2021, and the service of the EEA that holds newer ones has been down for about a month. ARSO publishes the samples of its monitoring itself, one Excel file a year for 2015 to 2024. In 2021 the 147 nitrate and 117 BOD5 values that we hold by way of the EEA are the same in ARSO's file. The licence on ARSO's pages is **CC BY-ND 4.0**: sharing is free with the source named, altered versions are not.
+
+**Decision.**
+
+- **Public, by the user's decision of 24 December 2026**, who knew the licence and that a restricted class was proposed. Whether a database of the values is an altered version is an open question; ARSO is to be asked. If it objects, the class is changed in one line of `registry/sources.py`.
+- **As near to the original as we can:** values and units as in the file, phosphorus as PO4 and not converted, "<0.02" as 0.02 marked below detection. The files themselves are stored.
+- **A source of its own, `arso_river_quality`,** beside `river_quality`. The two are not joined into one series and not drawn in one chart, though the samples are the same up to 2021. At the 24 places that both have, one page shows both.
+- **The pages say who and what:** ARSO, the licence with its link, that the last samples are of December 2024, and that the smallest, largest and last value below a chart are picked out by us. The page of the source links to the ten original files. No averages, classes or colours by quality are made of it.
+- **17 quantities**, those measured at nearly every place. Metals, pesticides, sediment and organisms stay in the stored files.
+- **A quantity of its own for the temperature of a sample,** so that no list or map of the water temperature of now takes one from the past.
+- **Each file is asked for once,** through the gate that all jobs for ARSO share; the first refusal ends it. Its robots.txt is read before that, and nothing is fetched if it forbids a file or gives no clear answer. It is run by hand, not by the queues. A file for a later year is a line in the connector and a run by hand, when ARSO has published it. No job looks for it.
+
+**Consequences.** Places are given to a few metres: the older files use the former national grid, and one shift for the whole country stands in for the exact conversion. Lakes, groundwater and the sea have such files too, on the same pages; each would be a source of its own.
+
 ## D-207: The data set for training: every measured series is judged by its values, and length sorts instead of throwing out (2026-12-24)
 
 **Context.** The owner wants a dashboard of the series that are good enough for fine-tuning the foundation model (Chronos-2, plan 19), alone and with context, and to get exactly these out as data. The registry's counts cannot tell: a series from 1960 to 1965 and from 2010 to 2015 looks 55 years long, and the half-hourly weather of ARSO states no period.

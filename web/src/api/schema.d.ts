@@ -2928,7 +2928,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The data card of the chosen series */
+        /**
+         * The data card of the chosen series
+         * @description What is in the set, how it was chosen, the licence of each source, and the known limits.
+         */
         get: operations["as_card_api_v1_training_data_card_md_get"];
         put?: never;
         post?: never;
@@ -2985,7 +2988,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Every series, taken or left out, and why */
+        /**
+         * Every series, taken or left out, and why
+         * @description The usable stretch, the years of values in each part, and the reason where one is left out.
+         */
         get: operations["series_api_v1_training_data_series_get"];
         put?: never;
         post?: never;
@@ -12438,9 +12444,14 @@ export interface components {
             floor_h: number;
             /**
              * Max Gap Days
-             * @description A longer gap ends the usable stretch.
+             * @description A longer gap ends the usable stretch of an hourly series.
              */
             max_gap_days: number;
+            /**
+             * Max Gap Days D
+             * @description The same for daily series.
+             */
+            max_gap_days_d: number;
             /**
              * Share
              * @description How much of the usable stretch has to be there, in %.

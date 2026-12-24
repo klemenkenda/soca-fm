@@ -7,7 +7,7 @@
   "values": "Vrednosti v njih",
   "context": "Od tega s spremljajočimi",
   "left": "Izpuščene",
-  "rule": "Uporabna dolžina je najdaljši del brez vrzeli, daljše od {{days}} dni, v katerem je vsaj {{share}} % vrednosti. Dovolj za vse tri dele, v letih: za učenje {{hourly}} pri urnih in {{daily}} pri dnevnih vrednostih, za nastavljanje {{validation}}, za preizkus {{test}}.",
+  "rule": "Uporabna dolžina je najdaljši del brez daljše vrzeli (pri urnih vrednostih {{days}} dni, pri dnevnih {{daysD}} dni), v katerem je vsaj {{share}} % vrednosti. Dovolj za vse tri dele, v letih: za učenje {{hourly}} pri urnih in {{daily}} pri dnevnih vrednostih, za nastavljanje {{validation}}, za preizkus {{test}}.",
   "nValues": "Vrednosti: {{n}}",
   "filled": "polna {{n}} %",
   "heights": "{{name}}: število vrst z vrednostmi v posameznem letu, največ {{n}}",
@@ -154,5 +154,6 @@
   },
   "soon": "Še premlade, {{step}}: {{n}} (večina do {{day}})",
   "withoutWeather": "Brez vremenske napovedi od {{from}} do {{to}}. Število let: {{years}}.",
-  "cost": "{{domain}}, {{step}}: vse tri dele ima {{whole}} od {{all}} vrst. Pri izbiri »{{split}}« bi jih imelo {{better}}."
+  "cost": "{{domain}}, {{step}}: vse tri dele ima {{whole}} od {{all}} vrst. Pri izbiri »{{split}}« bi jih imelo {{better}}.",
+  "notYet": "Vrste še niso pregledane. Pregled teče enkrat na teden."
 }

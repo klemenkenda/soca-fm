@@ -7,7 +7,7 @@
   "values": "Values in them",
   "context": "Of them with context",
   "left": "Left out",
-  "rule": "The usable length is the longest stretch without a gap of more than {{days}} days, with at least {{share}} % of the values there. Enough for all three parts means: {{hourly}} years to learn from for hourly and {{daily}} for daily values, {{validation}} to tune and {{test}} to test.",
+  "rule": "The usable length is the longest stretch without a gap of more than {{days}} days for hourly and {{daysD}} days for daily values, with at least {{share}} % of the values there. Enough for all three parts means: {{hourly}} years to learn from for hourly and {{daily}} for daily values, {{validation}} to tune and {{test}} to test.",
   "nValues": "{{n}} values",
   "filled": "{{n}} % filled",
   "heights": "{{name}}: series with values in each year, at most {{n}}",
@@ -144,5 +144,6 @@
   },
   "soon": "Still too young, {{step}}: {{n}} (most ready by {{day}})",
   "withoutWeather": "Without the weather forecast from {{from}} to {{to}}: {{years}} years.",
-  "cost": "{{domain}}, {{step}}: {{whole}} of {{all}} series have all three parts. With {{split}} it would be {{better}}."
+  "cost": "{{domain}}, {{step}}: {{whole}} of {{all}} series have all three parts. With {{split}} it would be {{better}}.",
+  "notYet": "The series have not been looked through yet. That happens once a week."
 }
