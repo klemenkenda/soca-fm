@@ -28,7 +28,7 @@
 .layers button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .map { position: relative; }
-.map svg { display: block; width: 100%; height: auto; }
+.map svg { display: block; width: 100%; height: auto; overflow: visible; } /* a dot at the edge stays whole */
 .land { fill: var(--map-land); }
 .municipality { fill: none; stroke: var(--map-line); stroke-width: 0.8; }
 .river { fill: none; stroke: var(--map-river); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }

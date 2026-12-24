@@ -260,6 +260,9 @@ class MapGroup(Model):
     )
     source: str
     n: int
+    domain: str | None = Field(
+        None, description="Where it is not that of the source: `meteo` for a weather station of a source of waters."
+    )
 
 
 class MapSite(Model):

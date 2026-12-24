@@ -48,7 +48,11 @@ const DASHBOARDS: Record<string, string> = { nib_buoy: 'buoy-vida' };
 
 /** Newest and finest first: the series a person most likely wants is the first of its quantity. */
 function byUse(a: SeriesWithLatest, b: SeriesWithLatest): number {
-  return (b.last_ts ?? '').localeCompare(a.last_ts ?? '') || (a.period_s ?? 0) - (b.period_s ?? 0);
+  return (
+    (b.last_ts ?? '').localeCompare(a.last_ts ?? '') ||
+    (a.period_s ?? 0) - (b.period_s ?? 0) ||
+    (a.name ?? '').localeCompare(b.name ?? '', undefined, { numeric: true }) // 5 cm before 10 cm
+  );
 }
 
 /** A long list behind one line that says how many there are and from when the newest is. */

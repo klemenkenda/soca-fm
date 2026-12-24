@@ -165,6 +165,35 @@ test('the overview maps the stations measured lately, counts the last day and li
   expect(screen.getByRole('img', { name: 'Map of Slovenia: Events' }).querySelectorAll('rect')).toHaveLength(1);
 });
 
+test('neighbours are dots on the map of now, but count in no number, scale or ranking of Slovenia', async () => {
+  const latest = PUBLIC['GET /api/v1/latest'].body;
+  const near = (id: number, name: string, country: string, lon: number, value: number) => ({ ...latest.items[0]!, entity_id: id, name, country, lon, lat: 46, series_id: id, value });
+  const box = [[13, 45], [17, 45], [17, 47], [13, 47], [13, 45]];
+  const legend = async (items: object[]) => {
+    stubApi({
+      ...PUBLIC,
+      'GET /api/v1/auth/me': { body: ANONYMOUS },
+      'GET /api/v1/map/base': { body: { country: null, municipalities: [], rivers: [], bands: [{ km: 10, geometry: { type: 'Polygon', coordinates: [box] } }] } },
+      'GET /api/v1/latest': { body: { ...latest, items } },
+    });
+    const { unmount } = await renderApp('/now');
+    await screen.findByText(/stations?, measured in the last day/);
+    return { unmount, text: screen.getByRole('list', { name: 'Legend' }).textContent };
+  };
+  const alone = await legend(latest.items);
+  alone.unmount();
+  const both = await legend([near(21, 'Trieste', 'IT', 13.7, 24), ...latest.items, near(22, 'Klagenfurt', 'AT', 14.3, -19)]);
+  expect(both.text).toBe(alone.text);
+  expect(screen.getByText('2 stations, measured in the last day')).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: 'Map of Slovenia: Air temperature' }).querySelectorAll('circle[r="8"]')).toHaveLength(4);
+  const table = screen.getByText('Show as a table').closest('details')!;
+  expect(within(table).getAllByRole('link').map((a) => a.closest('td')!.textContent)).toEqual(['Koper', 'Ljubljana', 'Trieste (IT)', 'Klagenfurt (AT)']);
+  both.unmount();
+  // where only neighbours measure, they are what there is to show
+  await legend([near(21, 'Trieste', 'IT', 13.7, 24)]);
+  expect(screen.getByText('1 station, measured in the last day')).toBeInTheDocument();
+});
+
 test('switching the language changes labels, number format and the language of the page and of requests', async () => {
   const calls = stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
   await renderApp('/now');

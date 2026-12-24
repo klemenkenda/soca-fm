@@ -12143,6 +12143,18 @@
       "MapGroup": {
         "additionalProperties": false,
         "properties": {
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it is not that of the source: `meteo` for a weather station of a source of waters.",
+            "title": "Domain"
+          },
           "kind": {
             "description": "measured, forecast, model, satellite, statistic, derived, metadata or reading (single readings).",
             "title": "Kind",
