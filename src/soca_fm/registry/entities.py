@@ -18,6 +18,8 @@ adds; each automatic merge is written to ``attrs.merged_from`` and can be undone
    station (successive instruments at one site). Only between exact positions: a position that is
    the centre of a settlement says nothing about distance.
 5. Road-weather stations are never merged: DARS and DRSI number and place theirs independently.
+6. Rules 2 to 4 hold only among places of one class: one that its provider's terms close (``Place.access_class``)
+   stays beside the public station at the same spot. Merged, it would close that one, or be shown with it.
 
 A thing its provider gives no name, only a code, is called after the settlement it stands in; the code
 stays in ``entity_xref`` and ``attrs.origin``. When a thing gets another name, the titles of its alerts
@@ -178,6 +180,7 @@ def clusters(places: Iterable[Place], rules: Iterable[Override] = ()) -> list[Cl
         by_xref[p.xref] = _better(by_xref[p.xref], p) if p.xref in by_xref else p
     rules = list(rules)
     split = {(o.scheme, o.code) for o in rules if o.action == "split"}
+    stated = {x: max(said.get(x, {"public"}), key=_OPEN.index) for x in by_xref}
     parent = {x: x for x in by_xref}
     why: dict[tuple[str, str], dict[str, Any]] = {}
 
@@ -203,16 +206,20 @@ def clusters(places: Iterable[Place], rules: Iterable[Override] = ()) -> list[Cl
         by_scheme.setdefault(p.scheme, []).append(p)
     for frm, into, limit, need_name in NEAREST:
         for p in by_scheme.get(frm, ()):
-            near = [(distance_m(p, q), q) for q in by_scheme.get(into, ()) if q.kind == p.kind]
+            near = [
+                (distance_m(p, q), q)
+                for q in by_scheme.get(into, ())
+                if q.kind == p.kind and stated[q.xref] == stated[p.xref]
+            ]
             if not near:
                 continue
             d, q = min(near, key=lambda t: (t[0], t[1].code))
             if d < limit and (not need_name or norm_name(p.name) == norm_name(q.name)):
                 union(p, q, f"nearest {into} station" + (" of the same name" if need_name else ""), d)
-    named: dict[tuple[str, str], list[Place]] = {}
+    named: dict[tuple[str, str, str], list[Place]] = {}
     for p in stations:
         if p.kind in SAME_NAME_KINDS and p.geom_quality == "exact" and norm_name(p.name):
-            named.setdefault((p.kind, norm_name(p.name)), []).append(p)
+            named.setdefault((p.kind, norm_name(p.name), stated[p.xref]), []).append(p)
     for group in named.values():
         for i, p in enumerate(group):
             for q in group[i + 1 :]:
@@ -359,15 +366,17 @@ def apply(conn: psycopg.Connection[Any], groups: list[Cluster], whole: bool = Fa
         ((scheme, code), eid) for scheme, code, eid in conn.execute("SELECT scheme, code, entity_id FROM entity_xref")
     )
     # which entity each cluster is: the one its head already points at, else the oldest of its
-    # members' entities that no other cluster has taken, else a new one
+    # members' entities that no other cluster has taken, else a new one. The public ones choose first: where a
+    # public and a closed place were one until now, the public one keeps the entity and its address
+    first = sorted(groups, key=lambda c: c.access() != "public")
     taken: dict[int, Cluster] = {}
     chosen: dict[str, int | None] = {}
-    for c in groups:
+    for c in first:
         eid = existing.get(c.head.xref)
         if eid is not None and eid not in taken:
             taken[eid] = c
             chosen[c.origin] = eid
-    for c in groups:
+    for c in first:
         if c.origin in chosen:
             continue
         free = sorted({existing[p.xref] for p in c.members if p.xref in existing} - set(taken))

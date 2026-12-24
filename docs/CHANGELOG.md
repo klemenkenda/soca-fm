@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: A closed station no longer closes the public one beside it, D-208 (code)
+
+- EIMV's station in Velenje (with a login only) was taken for the public station of the EEA at the same spot, so visitors lost that place, 2588, and its two series stood without one. Stations whose provider's terms close them are no longer merged with public ones; restricted and internal ones not with each other either.
+- To deploy: pull, `jobs restart registry` once; nothing by hand. The run makes one new place (EIMV's Velenje) and 2588 is public again under its number. No other place changes its class. No migration.
+
 ## 2026-12-24: The helper tells operators how the system runs, and finds one's own dashboards, D-209 (code)
 
 - "Do all jobs run?" is answered for operators from the records behind the page Operations: how many jobs and downloads run or are in trouble, the open problems, and for one job its state and last good run. The language model gets the names of these numbers and nothing else, not even whether a job of the asked name exists.
