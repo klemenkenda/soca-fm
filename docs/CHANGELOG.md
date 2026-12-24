@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Traffic in Nova Gorica by the hour, to 20 December 2026, D-212 (code)
+
+- New source `nova_gorica_traffic`, restricted: 24 Telraam counters, hours from 15 May 2025 to 20 December 2026, 144 series, about 1.6 million values. Not live, no job.
+- The hours are the sums of the quarters that we hold to April, checked on 6,648 hourly counts of five counters.
+- Backup: also `nova_gorica_traffic`, and of `pis_permits` the small weekly counts. The list can name files by a pattern now.
+- To deploy: pull; put the 24 files into `raw/nova_gorica_traffic/files/` as `<segment>.csv`, so that nothing is fetched twice; `python -m soca_fm.ingest nova_gorica_traffic hours`; `jobs restart loader`, wait for the load; `jobs restart registry`; `jobs restart api`; web build. No migration.
+
 ## 2026-12-24: A published data set has a licence of its own, and the backup takes seven more live sources, D-207 (code)
 
 - The export of the training data took all sets of `published` as free to pass on. The traffic in Nova Gorica is not certain to be: its Zenodo record says CC BY 4.0 in the licence field and CC BY-NC 4.0 in the description. The stricter one counts until the author answers. Its series leave the clean export and may still be learned from in-house. On the site nothing changes, it stays public with credit.

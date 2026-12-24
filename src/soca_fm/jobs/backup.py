@@ -62,6 +62,8 @@ PRECIOUS = (
     "raw/ehyd",
     "raw/pc_fvg",
     "raw/icon_eu",
+    "raw/nova_gorica_traffic",
+    "raw/pis_permits/files/counts_*",  # not the large file beside them
     "jobs",
     "provenance",
 )
@@ -80,7 +82,13 @@ def skipped(rel: str, skip=SKIP) -> bool:
 
 
 def walk(root: Path, sub: str = "", skip=SKIP):
-    """(relative posix path, size, mtime) of the files under root/sub."""
+    """(relative posix path, size, mtime) of the files under root/sub; ``sub`` may end in a pattern of files."""
+    if "*" in sub:
+        for f in root.glob(sub):
+            rel = f.relative_to(root).as_posix()
+            if f.is_file() and not skipped(rel, skip):
+                yield rel, f.stat().st_size, f.stat().st_mtime
+        return
     stack = [root / sub] if sub else [root]
     while stack:
         d = stack.pop()

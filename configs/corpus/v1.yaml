@@ -90,6 +90,8 @@ licence:
   published:stream: open
   published:telraam_ljubljana: open
   published:telraam_nova_gorica: inside  # CC BY-NC 4.0 by its text, CC BY 4.0 by its licence field: the stricter one until the author answers
+  nova_gorica_traffic: inside    # no licence stated (D-212). The same counters as the set above, by the hour and eight months longer: the months both
+                                 # have stand in the set twice, in sums of an hour and in means of its quarters
   published:household_load: open     # left out above as a household
   published:hydro_inflows: open      # scenarios, not measured
   published:sloclim_v2: open         # a grid, not measured

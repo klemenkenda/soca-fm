@@ -591,6 +591,10 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         water = "Paka" if code == "YY" else None  # nothing of EIMV without a login (D-208)
         return at("monitoring_station", "eimv", code, kind="hydro" if water else "air_quality", access="restricted",
                   operator="EIMV", water_body=water)  # fmt: skip
+    if (
+        source == "nova_gorica_traffic" and code
+    ):  # the counters of published:telraam_nova_gorica: one place, public if that set has it
+        return at("traffic_counter", "telraam", code)
     if source == "port_koper" and code:  # no positions published; nothing without a login (D-211)
         kind = str(code).split("_")[0]  # noise or dust: dust of no stated kind is no air quality station
         return at("monitoring_station", "port_koper", code, kind=kind, access="restricted", operator="Luka Koper")

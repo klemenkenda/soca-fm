@@ -137,6 +137,7 @@
     "lightning": "Lightning",
     "eimv": "Air and weather (EIMV)",
     "port_koper": "Port of Koper",
+    "nova_gorica_traffic": "Traffic in Nova Gorica",
     "lpt_parking": "Car parks of Ljubljana (LPT)",
     "nap": {
       "borderdelays": "Roads: waiting at borders",
