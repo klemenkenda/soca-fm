@@ -124,6 +124,17 @@ SYSTEM = [
         late=2880,
         at="03:30",
     ),
+    # which series can train a model (D-207): once a week, after the count of missing data
+    Service(
+        "training_data",
+        "soca_fm.training_data judge",
+        10080,
+        title="Training data: every series judged",
+        group="system",
+        timeout=60,
+        late=20160,
+        at="05:00",
+    ),
     # events per day and municipality as series (plan 12)
     Service(
         "event_counts",

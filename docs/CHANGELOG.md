@@ -10,6 +10,28 @@ Times are local (CET) unless marked UTC.
 - New: GitHub that does not answer, seconds without the site, a job started before its migration, the loader with a package brought in by hand, the large log of the database, an address that has moved, a list of stations that is refused.
 - To deploy: pull; `jobs restart assist`. No migration, no build of the web.
 
+## 2026-12-24: The helper reaches all that the person may see, and names its model, D-209 (code)
+
+- Asked by an admin for the range of the measured dew points, the helper said that it could only use public data. Every tool now searches with the rights of the person who asks, over series of every kind, also forecasts, and over events.
+- No value that is not public goes to the model, as before. It now writes the whole answer with place holders and our server puts the values and names in.
+- New tool `distribution`: range, quarters, number of places and a histogram of the newest values, or of those at a chosen time.
+- The panel says which model answers, from the setting; the helper says the same when asked.
+- The trial has up to seven new questions: the two of the owner word for word, the first also as somebody without rights, the model's name, and up to three over closed sources as admin. `python -m soca_fm.chat tool NAME JSON --admin` shows what the model would be told when an admin asks; it sends nothing.
+- To deploy: pull, web build, `jobs restart api`, `jobs restart chat`. No migration.
+
+## 2026-12-24: Training data: which series are good enough to learn from, D-207 (code)
+
+- New dashboard "Training data" for people who are logged in. In front the series one can use, by field, with their years and values, in three groups: enough for learning, tuning and testing; shorter; only to learn from. The least length and the years of the test can be chosen, and all counts follow. Below, every series with a strip of its years and the reason if it is left out, and series with what goes beside them on one line of time.
+- What can be taken: the list and a data card for the choice made, and the command that writes the values on the server. Only what may be passed on, unless asked for by those who may see the rest.
+- New tables (migration 0037), new job `training_data`, once a week at 05:00, which reads the hourly and daily means and judges every series by `configs/corpus/v1.yaml`. Until its first run the dashboard says that there is nothing to show.
+- To deploy: pull; `alembic upgrade head`; `jobs restart api`; start the job `training_data`; web build; load the dashboards. Then the first judgement once by hand.
+
+## 2026-12-24: River quality from ARSO: the corrected files, and links only to what we got, D-206 (code)
+
+- The first fetch ended at once: ARSO has replaced the file of 2015, and the old address is gone. The addresses are now those on ARSO's pages of 2026, where 2015 to 2019 are corrected files. Where one is gone, the page of that year is read for the present one, a year without a file is left out, and a run makes at most 12 requests.
+- The page of the source linked to files we did not have. It now links only to those we got, with the day.
+- To deploy: pull; `jobs restart api`; web build; `python -m soca_fm.registry sync`. No migration. Then once by hand on sentinel, when it is agreed: `python -m soca_fm.ingest arso_river_quality archive`, and after it `python -m soca_fm.registry sync`, which brings the links.
+
 ## 2026-12-24: Road weather readings that cannot be right are marked invalid, D-210 (code)
 
 - Asked by the owner. In the three road weather feeds of NAP an air temperature outside -50 to 50 °C and a dew point outside -60 to 35 °C are marked `invalid` when they arrive. Marked values stay in the store and are not shown as the newest value, in charts or in means.

@@ -2,6 +2,7 @@
   "title": "Vprašaj",
   "close": "Zapri",
   "clear": "Izbriši pogovor",
+  "model": "Odgovarja model {{name}} ({{id}}) prek {{provider}}.",
   "always": "Vprašanje prebere jezikovni model, ki se lahko moti. Ne pišite osebnih podatkov. Pogovor se izbriše po 7 dneh.",
   "hello": "Pomagam najti stran, pokazati meritve in narediti manjšo analizo.",
   "try": "Na primer",
@@ -33,6 +34,7 @@
     "person": "Danes ste porabili vsa svoja vprašanja. Znova bodo na voljo {{time}}."
   },
   "server": {
+    "filled": "Vrednosti je vpisal naš strežnik; jezikovni model jih ni videl.",
     "hidden": "Izračunal in zapisal je naš strežnik; jezikovni model teh vrednosti ni videl.",
     "numbers": "Zapisal je naš strežnik, ker besedilo modela ni imelo pravih števil."
   },
@@ -58,6 +60,7 @@
     "mean_usual": "Povprečje za iste dni vsakega leta.",
     "total_usual": "Vsota za iste dni vsakega leta.",
     "ranking": "Najnovejše vrednosti, primerjane med kraji, ki merijo isto.",
+    "distribution": "Koliko krajev ima vrednost v posameznem razponu, po ena vrednost za kraj.",
     "trend": "Premica, ki se najbolje prilega vrednostim v obdobju.",
     "correlation_hours": "Povezanost dveh vrst po urah.",
     "correlation_days": "Povezanost dveh vrst po dnevih.",

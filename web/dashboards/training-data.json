@@ -1,0 +1,22 @@
+{
+  "title_en": "Training data",
+  "title_sl": "Podatki za učenje",
+  "access_class": "internal",
+  "spec": {
+    "category": "system",
+    "about_en": "Which time series are long and full enough to train a forecasting model with, alone or with others beside them, and the list to take.",
+    "about_sl": "Katere časovne vrste so dovolj dolge in polne za učenje modela za napovedi, same ali s spremljajočimi, in seznam za prevzem.",
+    "draft": true,
+    "layout": [
+      { "id": "proposal", "x": 0, "y": 0, "w": 12, "h": 18 },
+      { "id": "single", "x": 0, "y": 18, "w": 12, "h": 14 },
+      { "id": "context", "x": 0, "y": 32, "w": 12, "h": 12 }
+    ],
+    "widgets": {
+      "proposal": { "type": "training_data", "view": "proposal" },
+      "single": { "type": "training_data", "view": "single" },
+      "context": { "type": "training_data", "view": "context" }
+    },
+    "filters": { "period": "7d" }
+  }
+}

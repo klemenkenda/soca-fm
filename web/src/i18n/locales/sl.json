@@ -161,6 +161,13 @@
       "height": "Ali je višina pomembna?"
     }
   },
+  "training": {
+    "view": {
+      "proposal": "Podatki, ki jih vzamemo",
+      "single": "Vsaka vrsta zase",
+      "context": "Vrste s spremljajočimi"
+    }
+  },
   "arrivals": {
     "view": {
       "timeline": "Vir za virom",
@@ -625,7 +632,7 @@
     "access": "Dostop",
     "origin": "Izvor",
     "originals": "Izvirne datoteke",
-    "originalsNote": "Tukaj je prikazan prepis dela njihovih vrednosti. Izvirnik so samo datoteke same.",
+    "originalsNote": "Tukaj je prikazan prepis dela njihovih vrednosti. Izvirnik so samo datoteke same. Prenesli smo jih do {{day}}; ARSO jih včasih zamenja s popravljenimi.",
     "itsSeries": "Časovne vrste tega vira",
     "variables": "Spremenljivke skozi čas",
     "coverageSummary_one": "Ena spremenljivka, od {{from}} do {{to}}",
@@ -2443,6 +2450,7 @@
       "river_bed": "Mura, ki se poglablja",
       "property_market": "Cene nepremičnin",
       "river_town": "Kostanjevica na Krki",
+      "training_data": "Podatki za učenje",
       "source_arrivals": "Novi viri podatkov",
       "buoy": "Boja Vida",
       "power_grid": "Elektrika v omrežju",
@@ -2613,6 +2621,7 @@
       "scenarios": "Scenariji »kaj če«",
       "assist": "Pomočnik za težave",
       "chat": "Vprašaj",
+      "training": "Podatki za učenje",
       "rules": "Pravila",
       "forecast": "Računanje napovedi",
       "downloads": "Prenos zgodovine",
@@ -2641,6 +2650,7 @@
       "scenarios": "Računa scenarije, ki jih kdo naroči: kaj leži na poplavnem ali narisanem območju.",
       "assist": "Oceni težavo sistema, ko ga skrbnik vpraša.",
       "chat": "Odgovarja na vprašanja prijavljenih ljudi o straneh in podatkih.",
+      "training": "Enkrat na teden pregleda vse vrste in pove, katere so dovolj dobre za učenje.",
       "rules": "Vsako novo vrednost primerjajo s pragovi in z običajnim ter odprejo ali zaprejo opozorila.",
       "forecast": "Računa napovedi in starejše primerja s tem, kar je bilo potem izmerjeno.",
       "downloads": "Po delih prenaša arhive preteklih let.",
@@ -2680,6 +2690,7 @@
       "scenarios": "Računanje scenarijev",
       "assist": "Pomočnik za težave",
       "chat": "Vprašaj",
+      "training_data": "Podatki za učenje",
       "rules": "Preverjanje pragov",
       "notify": "Pošiljanje sporočil",
       "forecast": "Računanje napovedi",
