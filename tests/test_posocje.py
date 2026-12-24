@@ -1,14 +1,16 @@
 """Amateur stations of the Soča valley (``ingest/posocje.py``). All values are made up: the source is restricted."""
 
 import csv
+import datetime as dt
 import json
 
 import pandas as pd
 import pytest
 
-from soca_fm import semantics
+from soca_fm import completeness, semantics
 from soca_fm.ingest import common
 from soca_fm.ingest import posocje as po
+from soca_fm.ingest.contract import default_options
 from soca_fm.jobs import backup
 from soca_fm.registry import entities, normalise
 from soca_fm.registry.series_names import slovenian
@@ -82,15 +84,37 @@ def test_the_time_in_the_double_hour_silence_and_a_clock_that_runs_ahead(caplog)
 
 def test_rain_is_what_fell_between_two_readings():
     def fell(before, total, at="2026-12-24T18:10Z"):
-        got = po.rain(before, pd.Timestamp(at), total)
-        return got and (f"{got[0]:%H:%M}", got[1])
+        return po.rain(before, pd.Timestamp(at), total)[1]
 
     since = "2026-12-24T18:00:00+00:00"
-    assert fell(None, 5) is None and fell([since, 1.2], 1.5) == ("18:00", 0.3) and fell([since, 1.2], 1.2) == ("18:00", 0)
-    assert fell([since, 1.2], 1.5, at=since) is None  # the same reading again
-    assert fell([since, 1.2], 0.2) is None  # set back within the day
-    assert fell(["2026-12-24T22:58:00+00:00", 9], 0.2, at="2026-12-24T23:08Z") == ("22:58", 0.2)  # after midnight at home
+    assert fell(None, 5) is None and fell([since, 1.2], 1.5) == 0.3 and fell([since, 1.2], 1.2) == 0
+    assert po.rain([since, 1.2], pd.Timestamp(since), 1.5) == ([since, 1.2], None)  # the same reading again
+    assert fell(["2026-12-24T22:58:00+00:00", 9], 0.2, at="2026-12-24T23:08Z") == 0.2  # after midnight at home
     assert fell(["2026-12-24T12:00:00+00:00", 1], 9) is None  # hours ago
+
+
+def day(*readings, before=None):
+    """What fell at each of the (time, sum)."""
+    out = []
+    for at, total in readings:
+        before, x = po.rain(before, pd.Timestamp(at), total)
+        out.append(x)
+    return out
+
+
+def test_a_sum_that_falls_and_comes_back_is_not_counted_again():
+    t = [f"2026-12-24T12:{m}0Z" for m in range(6)] + ["2026-12-24T13:00Z"]
+    assert day((t[0], 5), (t[1], 0), (t[2], 5), (t[3], 5.4)) == [None, None, 0, 0.4]
+    assert day((t[0], 5), (t[1], 0), (t[2], 0), (t[3], 6)) == [None, None, None, 1]
+    # it stays low for half an hour: it has begun anew
+    assert day((t[0], 5), (t[1], 0), (t[2], 0), (t[3], 0.2), (t[4], 0.2), (t[5], 0.5)) == [None, None, None, None, None, 0.3]
+    # two single faults are not one long one
+    assert day((t[0], 5), (t[1], 0), (t[2], 5), (t[4], 0), (t[5], 5), (t[6], 5)) == [None, None, 0, None, 0, 0]
+
+
+def test_a_station_that_is_late_at_midnight_does_not_give_yesterdays_rain_again():
+    late = [("2026-12-24T22:50Z", 5), ("2026-12-24T23:00Z", 5.2), ("2026-12-24T23:10Z", 0), ("2026-12-24T23:20Z", 0.3)]
+    assert day(*late) == [None, 0.2, None, 0.3]
 
 
 def minutes(first, n, zone=po.ZONE, **columns):
@@ -131,6 +155,12 @@ def test_tolmin_at_midnight_in_a_calm_and_in_the_double_hour():
     assert sorted(t for v, t in got if v == "air_temp_c")[::6] == ["10-24 23:30", "10-25 00:30", "10-25 01:30"]
 
 
+def test_minutes_of_tolmin_with_a_sum_that_falls_for_one_reading():
+    text = minutes("2026-12-24T17:35", 34, c10=lambda i: 0 if i == 12 else 5 + 0.2 * (i >= 20))
+    got = of_tolmin(text, tower("2026-12-24T17:35", 34))
+    assert [got["rain_mm", f"12-24 17:{m}0"] for m in (4, 5)] == [0, 0.2]
+
+
 def test_a_clock_of_tolmin_that_is_wrong_is_said(caplog):
     with pytest.raises(ValueError, match="clock"):
         of_tolmin(minutes("2026-12-24T19:00", 30), tower("2026-12-24T18:00", 30))
@@ -143,7 +173,9 @@ def test_a_clock_of_tolmin_that_is_wrong_is_said(caplog):
 def test_every_series_has_its_words_and_every_place_is_closed():
     with semantics.TABLE.open(encoding="utf-8", newline="") as f:
         known = {r["variable"]: r["long_name"] for r in csv.DictReader(f) if r["source"] == po.NAME}
-    assert set(known) == set(po.QUANTITIES)
+    days = dict(po.DAYS.values())
+    assert set(known) == set(po.QUANTITIES) | set(days)
+    assert all(slovenian(known[v]) for v in days)
     assert all(slovenian(known[v]) for v in ("soil_temp_5cm_c", "soil_temp_30cm_c", "soil_wetness", "rain_mm"))
     assert ACCESS[po.NAME][0] == "restricted" and f"raw/{po.NAME}" in backup.PRECIOUS
     places = []
@@ -154,7 +186,13 @@ def test_every_series_has_its_words_and_every_place_is_closed():
             assert not n.needs_review, (n.key, n.review)
             assert (n.statistic, n.time_label) == (m.statistic, m.time_label)
             places.append(n.place)
-    got = entities.clusters(places)
+    for v, q in days.items():
+        m = po.day_meta(v, q)
+        n = normalise.normalise(po.NAME, {"source": po.NAME, **m.record()}, semantics.rows())
+        assert not n.needs_review and (n.statistic, n.time_label) == (m.statistic, "local_day")
+        assert completeness.feed_of(po.NAME, m.series_id) == "days"
+        places.append(n.place)
+    got = entities.clusters(places)  # the days are of the same place as the minutes
     assert len(got) == len(po.STATIONS) == 9 and {c.access() for c in got} == {"restricted"}
     assert set(po.OF_TOLMIN) == set(po.QUANTITIES) - {"pressure_hpa"}
 
@@ -219,3 +257,90 @@ def test_the_raw_answer_is_kept_as_it_came(site):
     v = po.Valley(session=object())
     kept = json.loads(v.fetch("overview"))
     assert kept["rows"]["kobarid"][8] == "1000" and kept["before"] == {}
+
+
+def monthly(month="NOV. 2026", days=("01", "02"), rain="12.4", unit="mm"):
+    rule = "-" * 104
+    head = "DAY   TEMP    HIGH   TIME     LOW    TIME      DAYS     DAYS    RAIN   SPEED   HIGH    TIME      DIR"
+    rows = [f"{d}    09.0    13.0   14:31   -03.0   05:48     09.2     00.0    {rain}   05.4     55.5    21:33      S " for d in days]
+    top = f"<PRE>\n      MONTHLY CLIMATOLOGICAL SUMMARY for {month}\n\n   TEMPERATURE ( \xb0C), RAIN ({unit}), WIND SPEED (kmh)\n"
+    return "\r\n".join([top, head, rule, *rows, rule, "05.0 (5.0)   13.0  day 01", "12 whatever", "</PRE>"])
+
+
+def test_a_monthly_report_gives_local_days():
+    df = po.report(monthly(), dt.date(2026, 11, 1))
+    got = {(k.split(":", 2)[2], f"{t:%Y-%m-%d %H:%M %Z}"): x for k, t, x in df.itertuples(index=False)}
+    first = "2026-11-01 00:00 UTC"
+    assert got["tolmin:air_temp_day_c", first] == 9 and got["tolmin:air_temp_day_max_c", first] == 13
+    assert got["tolmin:air_temp_day_min_c", first] == -3 and got["tolmin:rain_day_mm", first] == 12.4
+    assert len(got) == 8  # no wind, and nothing from below the table
+    assert len(po.report(monthly(rain="---"), dt.date(2026, 11, 1))) == 6
+    for text in (monthly("OCT. 2026"), monthly(unit="in"), monthly().replace("RAIN   SPEED", "SPEED  RAIN"), "<html>"):
+        with pytest.raises(ValueError, match="the report of 2026-11"):
+            po.report(text, dt.date(2026, 11, 1))
+
+
+def options(**kw):
+    return default_options(po.SPEC, **{"today": dt.date(2026, 12, 24), "start": dt.date(2026, 7, 1), **kw})
+
+
+def test_months_are_asked_for_when_they_have_ended():
+    def names(**kw):
+        return [c.name for c in po.plan("days", options(**kw))]
+
+    assert names()[0] == "days_202611" and names(start=None)[-1] == "days_201502" and len(names(start=None)) == 142
+    assert names(today=dt.date(2027, 1, 2))[0] == "days_202611" and names(today=dt.date(2027, 1, 3))[0] == "days_202612"
+
+
+@pytest.fixture
+def reports(site, monkeypatch):
+    class Reports:
+        asked: list = []  # noqa: RUF012
+        status: dict = {}  # noqa: RUF012
+
+    r = Reports()
+    r.asked, r.status = [], {}
+
+    def fetch(session, url, **kw):
+        assert kw["attempts"] == 1 and kw["allow_redirects"] is False and kw["limiter"].min_interval >= 20
+        m = url.removeprefix("https://www.vremetolmin.si/data/noaa/dailynoaareport").removesuffix(".htm")
+        r.asked.append(m)
+
+        class Answer:
+            status_code = r.status.get(m, r.status.get("all", 200))
+            content = monthly(f"{po.MONTHS[int(m[:-4]) - 1]}. {m[-4:]}").encode("latin-1")
+
+            def raise_for_status(self):
+                if self.status_code >= 400:
+                    raise OSError(self.status_code)
+
+        return Answer()
+
+    monkeypatch.setattr(po, "fetch", fetch)
+    monkeypatch.setattr(po, "get_session", lambda **kw: object())
+    return r
+
+
+def test_a_report_is_asked_for_once(reports):
+    reports.status = {"92026": 404}
+    assert po.run("days", options()) == ["days_202611", "days_202610", "days_202608", "days_202607"]
+    assert reports.asked == ["112026", "102026", "92026", "82026", "72026"]
+    assert po.run("days", options()) == [] and len(reports.asked) == 5  # also not the one that is not there
+    common.out_path(po.NAME, "days_202610").unlink()
+    assert po.run("days", options()) == ["days_202610"] and len(reports.asked) == 5  # from the raw file
+
+
+def test_a_refusal_ends_the_download_and_the_live_feed_too(reports):
+    reports.status = {"102026": 403}
+    assert po.run("days", options()) == ["days_202611"]
+    assert po.run("days", options()) == [] and reports.asked == ["112026", "102026"]
+    assert po.Valley(session=object()).run(once=True) == {}
+
+
+def test_an_address_that_has_changed_marks_nothing_as_empty(reports):
+    reports.status = {"all": 404}
+    opts = options(start=dt.date(2025, 1, 1))
+    assert po.run("days", opts) == [] and len(reports.asked) == po.MISSING
+    assert not po.Valley(session=object()).rests()
+    reports.status = {}
+    assert len(po.run("days", opts)) == 23

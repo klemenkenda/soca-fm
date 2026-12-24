@@ -70,6 +70,7 @@ def test_the_connectors_declare_what_ran_before_plan_09():
     del before["lanes"]["noauth:nib_buoy"]                       # a daily job now
     before["lanes"]["noauth:stats_energy"].remove("energy_charts")   # a daily job now (D-179)
     before["lanes"]["noauth:river_quality"] = ["river_quality archive"]   # new (D-182)
+    before["lanes"]["noauth:posocje"] = ["posocje days"]          # new (D-221)
     queues = lanes()
     assert {k: sorted(v) for k, v in queues.items()} == {k: sorted(v) for k, v in before["lanes"].items()}
     for key, cmds in before["lanes"].items():                    # one connector's commands keep their order
