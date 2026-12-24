@@ -47,6 +47,7 @@ test('units are written as people write them', () => {
   expect(formatUnit('W/m2')).toBe('W/m²');
   expect(formatUnit(null)).toBe('');
   expect(formatUnit('{NTU}')).toBe('NTU');
+  expect(formatUnit('dB{A}')).toBe('dB(A)');
   expect(formatUnit('{CFU}/(100.mL)')).toBe('CFU/100 mL');
   expect([900, 3600, 86400, 45].map(formatPeriod)).toEqual(['15 min', '1 h', '1 d', '45 s']);
 });

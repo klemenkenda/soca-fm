@@ -10,6 +10,13 @@ Times are local (CET) unless marked UTC.
 - Dashboards that are not public but open to the person asking are added to the answer as links by our server. The language model is not told of them.
 - To deploy: pull, build the web, `jobs restart chat`. No migration.
 
+## 2026-12-24: Noise and dust in the port of Koper, live, D-211 (code)
+
+- New source `port_koper`, with a login only: noise at three meters inside the port, and dust of a kind that is not stated. The sea on the same page is kept raw only, as the time of its values is not clear. One page every 15 minutes, raw values, no positions, no history.
+- Two new quantities: noise level, and dust in the air of no stated kind (not PM10).
+- The rest of 24 hours after a refusal is now shared code (`ingest/_resting.py`), used by `eimv` too, with the same behaviour.
+- To deploy: pull; the supervisor starts the job `port_koper` (do not start it by hand); `jobs restart eimv`; `jobs restart loader`, wait for the first load of `port_koper`, then `jobs restart registry` once and `jobs restart api`; web build for the names. No migration.
+
 ## 2026-12-24: The helper tells how good our forecasts are, D-209 (code)
 
 - "How reliable are your forecasts?" is answered with the numbers of the page of forecasts: the usual error by how far ahead, and how much smaller it is than that of a simple method, from trials on history and over the series the person may see. Where some of these are closed, the language model gets the names of the results and no value.
