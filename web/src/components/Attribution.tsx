@@ -1,4 +1,5 @@
 // Whoever the data is from is named wherever it is shown: the API sends the list with each answer.
+import type { TFunction } from 'i18next';
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -30,6 +31,13 @@ export function unnamedLicence(licence: string): 'none' | 'perSet' | null {
   return /^stated per data ?set\b/i.test(licence) ? 'perSet' : null;
 }
 
+/** The licence of a source in a few words, in the language of the page. */
+export function licenceOf(t: TFunction, licence: string | null | undefined): string {
+  const unnamed = licence ? unnamedLicence(licence) : 'none';
+  if (unnamed) return t(unnamed === 'none' ? 'source.noLicence' : 'source.licencePerSet');
+  return shortLicence(licence!);
+}
+
 /** Sources whose publisher does not check the readings: said beside the name wherever the data is shown. */
 const UNVALIDATED = new Set(['pc_fvg', 'ehyd']);
 
@@ -43,22 +51,50 @@ const NOTE_BEFORE: Record<string, string> = rules.before;
 const NOTE_OF_SET = rules.sets as [string, string][];
 const WITHOUT_NOTE = rules.without as [string, string][];
 
+/** Which note is about values of a source, or of the series with this key, from ``first`` on; null: none. As in notes.py. */
+function noteCode(source: string, first?: string | null, seriesKey?: string): string | null {
+  if (WITHOUT_NOTE.some(([start, end]) => seriesKey?.startsWith(start) && seriesKey.endsWith(end))) return null;
+  const before = NOTE_BEFORE[source];
+  if (before && first && Date.parse(first) >= Date.parse(before)) return null;
+  return NOTE_OF_SET.find(([start]) => seriesKey?.startsWith(start))?.[1] ?? source;
+}
+
 /**
  * What a reader has to know before comparing the values of a source; nothing for most sources. ``first``: the first value of the one
  * series shown. ``seriesKey``: its key, for a set that differs from the rest of its source.
  */
 export function SourceNote({ source, first, seriesKey }: { source: string; first?: string | null; seriesKey?: string }) {
   const { t } = useTranslation();
-  if (WITHOUT_NOTE.some(([start, end]) => seriesKey?.startsWith(start) && seriesKey.endsWith(end))) return null;
-  const before = NOTE_BEFORE[source];
-  if (before && first && Date.parse(first) >= Date.parse(before)) return null;
-  const code = NOTE_OF_SET.find(([start]) => seriesKey?.startsWith(start))?.[1] ?? source;
-  const note = t(`sourceNote.${code}`, { defaultValue: '' });
+  const code = noteCode(source, first, seriesKey);
+  const note = code && t(`sourceNote.${code}`, { defaultValue: '' });
   return note ? (
     <p className={css.note} role="note">
       {note}
     </p>
   ) : null;
+}
+
+/** The notes about the series of a place, each once; where several sources measure, each note says whose values it is about. */
+export function PlaceNotes({ series, credits }: { series: Schemas['Series'][]; credits?: Credits }) {
+  const { t } = useTranslation();
+  const about = new Map<string, string>();
+  for (const s of series) {
+    const code = noteCode(s.source, s.first_ts, s.key);
+    if (code) about.set(code, s.source);
+  }
+  // the same cameras, by the quarter and by the hour: one warning of the dark is enough
+  if (about.has('telraam')) about.delete('nova_gorica_traffic');
+  const several = new Set(series.map((s) => s.source)).size > 1;
+  return [...about].map(([code, source]) => {
+    const note = t(`sourceNote.${code}`, { defaultValue: '' });
+    const credit = several && code === source && credits?.find((c) => c.source === source);
+    return note ? (
+      <p key={code} className={css.note} role="note">
+        {credit && <b>{creditOf(credit)}: </b>}
+        {note}
+      </p>
+    ) : null;
+  });
 }
 
 export type Credits = Schemas['Credit'][];

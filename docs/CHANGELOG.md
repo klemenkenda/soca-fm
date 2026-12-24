@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: What one has to know of a source stands on the pages of its places (code)
+
+- The note of a source, for example that the values of Maribor's stations are not finally confirmed, stood on the pages of the source and of its series only. Now it stands also on the page of each place, once for each source. Where several sources measure at a place, it says whose values it is about.
+- The page of a source says in the language of the page that no licence is stated. What our record says beyond that stays below it, in English.
+- The alert that many series of a source jumped at once has a Slovenian title and explanation.
+- To deploy: pull; web build.
+
 ## 2026-12-24: The half-hourly values of ARSO's archive belong to the time before their stamp (code)
 
 - Means, sums, highest and lowest values of `arso:meteo:halfhourly` get the label `period_end` in the registry; until now it said `instant`. The momentary temperature and humidity stay `instant`. No value and no time changes, nor do daily means and forecasts.

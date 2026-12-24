@@ -45,12 +45,37 @@ test('an ordinary place has neither headings nor folds nor a dashboard', async (
   expect(screen.queryByRole('link', { name: /See it as a picture/ })).not.toBeInTheDocument();
 });
 
-test('the page of a camera counter says what it cannot see in the dark', async () => {
-  const api = place([series(2, 'published', 'salinity', 'salt', NOW)]) as Record<string, { body: object }>;
-  api['GET /api/v1/entities/5'] = { body: { ...api['GET /api/v1/entities/5']!.body, type: 'traffic_counter', xrefs: [{ scheme: 'telraam', code: '1' }] } };
+const of = (id: number, source: string, key: string, first_ts = '2026-12-21T08:00:00Z') => ({ ...series(id, source, 'salinity', 'salt', NOW), key, first_ts });
+const notes = async (items: object[], attribution: object[] = []) => {
+  const api = place(items) as Record<string, { body: object }>;
+  api['GET /api/v1/entities/5'] = { body: { ...api['GET /api/v1/entities/5']!.body, attribution } };
   stubApi(api);
-  await renderApp('/entities/5');
-  expect(await screen.findByRole('note')).toHaveTextContent('does not mean an empty road');
+  const page = await renderApp('/entities/5');
+  await screen.findByRole('heading', { name: 'Salinity' });
+  const said = screen.queryAllByRole('note').map((n) => n.textContent);
+  page.unmount();
+  return said;
+};
+
+test('a place says what one has to know of its sources, each once', async () => {
+  // two series of one source: one note, without a name
+  expect(await notes([of(1, 'port_koper', 'port_koper:noise_1:noise'), of(2, 'port_koper', 'port_koper:noise_2:noise')])).toEqual([expect.stringMatching(/^The port's own raw values/)]);
+  // beside another source it says whose values it is about
+  const credit = { source: 'maribor_air', title: 'Air', attribution: 'City of Maribor' };
+  expect(await notes([of(1, 'maribor_air', 'maribor_air:A:o3'), of(2, 'arso_live', 'arso_live:a:o3')], [credit])).toEqual([expect.stringMatching(/^City of Maribor: Informative values/)]);
+  expect(await notes([of(1, 'arso_live', 'arso_live:a:o3')])).toEqual([]);
+});
+
+test('a note about old values stands at a place only where some series has them', async () => {
+  expect(await notes([of(1, 'eea_aq', 'a', '2010-01-01T00:00:00Z')])).toEqual([]);
+  expect(await notes([of(1, 'eea_aq', 'a', '2010-01-01T00:00:00Z'), of(2, 'eea_aq', 'b', '2001-01-01T00:00:00Z')])).toEqual([expect.stringMatching(/2001 to 2004/)]);
+});
+
+test('the page of a camera counter says once what it cannot see in the dark', async () => {
+  const dark = [expect.stringContaining('does not mean an empty road')];
+  const quarter = of(1, 'published', 'published:telraam_nova_gorica:1:car');
+  expect(await notes([quarter])).toEqual(dark);
+  expect(await notes([quarter, of(2, 'nova_gorica_traffic', 'nova_gorica_traffic:1:car')])).toEqual(dark);
 });
 
 test('a series that has ended says to when it has data, and a licence nobody stated is said in words', async () => {

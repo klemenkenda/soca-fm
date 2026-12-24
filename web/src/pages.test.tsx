@@ -153,6 +153,18 @@ test('a visitor sees Slovenia now and the map, not the overview or the catalogue
   expect(menu.queryByRole('link', { name: 'Catalogue' })).not.toBeInTheDocument();
 });
 
+test('a source without a stated licence says so in words, with what our record says beyond that', async () => {
+  const page = async (licence: string) => {
+    stubApi({ ...READER, 'GET /api/v1/sources/arso_hydro': { body: { ...SOURCE, licence } }, 'GET /api/v1/series': { body: { items: [SERIES], next: null, attribution: [] } } });
+    const { unmount } = await renderApp('/catalogue/sources/arso_hydro');
+    const said = (await screen.findByText('None stated')).textContent;
+    unmount();
+    return said;
+  };
+  expect(await page('not stated by the publisher')).not.toMatch(/publisher/);
+  expect(await page('None found on the site (read on 23 Dec 2026)')).toMatch(/read on 23 Dec 2026/);
+});
+
 test('a source shows its licence and its series, a page at a time', async () => {
   const calls = stubApi({
     ...READER,

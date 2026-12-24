@@ -58,6 +58,23 @@ export function glyphOf(a: Judged): Glyph {
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
+/** Many series of a source that jumped at once: how many of how many; null for any other alert. */
+function crowdOf(a: Alert): { source: string; n: number; of: number } | null {
+  const { together, of } = a.evidence ?? {};
+  return glyphOf(a) === 'jump' && a.subject.startsWith('source:') && isNumber(together) && isNumber(of)
+    ? { source: a.subject.slice('source:'.length), n: together, of }
+    : null;
+}
+
+/** The title of an alert. The API has those of series and places in both languages, that of a whole source in English only. */
+export function titleOfAlert(a: Alert, t: TFunction): string {
+  const crowd = crowdOf(a);
+  return crowd ? t('alertDetail.crowd', { ...crowd, source: t(`map.source.${crowd.source}`, { defaultValue: crowd.source }) }) : a.title;
+}
+
+/** The sentence of explanation, in the language of the page where we know it. */
+export const textOfAlert = (a: Alert, t: TFunction): string | null | undefined => (crowdOf(a) ? t('alertDetail.crowdWhy') : a.text);
+
 /** When the last measurement of a sensor that went silent came; null for any other alert. */
 export function lastMeasurement(a: Alert): string | null {
   const at = a.evidence?.last_value_at;
