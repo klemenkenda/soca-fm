@@ -218,6 +218,13 @@ def _of_whole_days(desk: Desk, text: str, question: str) -> bool:
     return (not from_ or bool(from_ & desk.whole_days)) and not re.search(r"\{r\d+\.(?:min|max)_at\}", text)
 
 
+def _hours_left_out(desk: Desk, text: str, lang: str) -> list[str]:
+    """The part of a day that the answer is about, where the model's words do not name its hours."""
+    used = [(key, desk.results[key].values) for key in sorted(words.used(text)) if key in desk.results]
+    spans = {(v["from"].x, v["to"].x): key for key, v in used if "from" in v and "to" in v}
+    return [words.hours(*span, lang) for span, key in spans.items() if not words.says_hours(text, key, *span)]
+
+
 def not_yet(
     desk: Desk, final: talk.Final, question: str, known: list[str]
 ) -> tuple[str, words.NotFromData | None] | None:
@@ -304,6 +311,8 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
         if desk.period and desk.results:
             more.append(words.hours(*desk.hours, lang) if desk.hours else words.period(*desk.period, lang))
         text = "\n".join([text, *more])
+    if by == "model":
+        text = "\n".join([text, *_hours_left_out(desk, final.text, lang)])
     if by == "model" and hidden:  # the values in these words are closed: ``_earlier`` does not tell them to the model
         why = "hidden"
         more = [words.only_from(name, *days, lang) for name, days in desk.short.items() if name in desk._shut_titles][
