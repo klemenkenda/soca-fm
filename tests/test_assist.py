@@ -291,6 +291,25 @@ def test_a_bad_answer_says_why_for_the_log():
     assert why(Model(secret_word="field")) == "answer: extra_forbidden"  # no word of the model
 
 
+@pytest.mark.parametrize(
+    ("transport", "told"),
+    [
+        (Model(status=429), "provider (HTTP 429)"),
+        (Model(status=503), "no_provider (HTTP 503)"),
+        (Model(error=httpx.ConnectError("secret_word")), "provider (ConnectError)"),
+        (Model(error=httpx.ReadTimeout("secret_word")), "timeout (ReadTimeout)"),
+        (Model(body={"error": {"code": 502, "message": "secret_word"}}), "provider (HTTP 200 with error 502)"),
+        (Model(body={"error": {"code": "secret_word"}}), "provider (HTTP 200 with an error)"),
+        (Model(body={"choices": []}), "provider (HTTP 200 without an answer)"),
+        (Model(body={"choices": [{"error": {"code": 429}}]}), "provider (HTTP 200 with error 429)"),
+    ],
+)
+def test_a_fault_of_the_provider_has_its_kind_for_the_log_and_no_word_of_it(transport, told):
+    with pytest.raises(model.Failed) as e:
+        call(transport)
+    assert e.value.told == told
+
+
 def test_the_state_of_the_key_shows_no_part_of_it():
     m = Model(body={"data": {"label": "sk-or-inv...000", "limit": 50, "usage": 0.5, "limit_remaining": 49.5}})
     got = model.key_state(KEY, m)

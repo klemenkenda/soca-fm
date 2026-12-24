@@ -11,6 +11,7 @@ import page from '../../pages/page.module.css';
 import { Icon } from '../../shell/icons';
 import { BlockView } from './Blocks';
 import css from './chat.module.css';
+import { failedKey } from './failed';
 import type { ChatState, Turn } from './types';
 import { useConversation, useSent } from './useConversation';
 
@@ -104,7 +105,7 @@ function Reply({ turn }: { turn: Turn }) {
         <small>{t(late ? 'chat.late' : 'chat.takes')}</small>
       </div>
     );
-  if (turn.state === 'failed') return <p className={css.failed}>{t(turn.error === 'withheld' ? 'chat.error.withheld' : turn.error === 'timeout' ? 'chat.error.timeout' : turn.error === 'day' || turn.error === 'month' ? 'chat.error.limit' : 'chat.failed')}</p>;
+  if (turn.state === 'failed') return <p className={css.failed}>{t(failedKey(turn.error))}</p>;
   return (
     <div className={css.reply} data-outcome={turn.outcome} lang={turn.lang}>
       <p className={css.words}>{turn.text ?? t('chat.nothing')}</p>

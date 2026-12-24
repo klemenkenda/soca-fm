@@ -82,7 +82,8 @@
   "error": {
     "timeout": "Odgovor je trajal predolgo. Poskusite znova ali vprašajte krajše.",
     "limit": "Omejitev je dosežena, zato na to vprašanje ni odgovora.",
-    "withheld": "To vprašanje ni bilo poslano, ker vsebuje nekaj, kar ne sme zapustiti našega strežnika. Vprašajte drugače."
+    "withheld": "To vprašanje ni bilo poslano, ker vsebuje nekaj, kar ne sme zapustiti našega strežnika. Vprašajte drugače.",
+    "provider": "Ponudnik jezikovnega modela trenutno ne odgovarja. Poskusite znova čez minuto."
   },
   "refusedAsk": "Vprašanja zdaj ni bilo mogoče poslati. Poskusite znova.",
   "sent": "Kaj je šlo k jezikovnemu modelu",
