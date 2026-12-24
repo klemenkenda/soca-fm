@@ -131,7 +131,7 @@ export function EntityPage() {
               {data.valid_to && (
                 <p role="note">
                   <span className={css.chip} data-level="warning">
-                    {t('entity.gone', { date: formatDay(data.valid_to, lang) })}
+                    {t(data.type === 'fuel_station' ? 'entity.goneFuel' : 'entity.gone', { date: formatDay(data.valid_to, lang) })}
                   </span>
                 </p>
               )}
