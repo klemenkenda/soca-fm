@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper knows the alerts and the missing data, D-209 (code)
+
+- "How many alerts are open, and which is the gravest?" is answered with the rights of the person, by the query of the page of alerts. It says that these are alerts of this site and not the official warnings, and concludes nothing about safety.
+- "Which data are missing, and why?" is answered for operators and admins, as that page is theirs: the share, the worst source or place, and the reason where our records prove one. Others are led to the gaps of a single series.
+- To the language model go only alerts that anybody can see, and only for a person who has no further rights. For everybody else it gets the names of the results, the same ones whether something closed is among them or not.
+- To deploy: pull, build the web, `jobs restart chat`. No migration.
+
 ## 2026-12-24: The helper's histogram reads better, and closed answers of a trial can be checked, D-209 (code)
 
 - Few values far from all others share one bar at the end ("below -10") in place of a row of empty bars. Below the bars stands only where each begins, and the labels no longer run into each other.
