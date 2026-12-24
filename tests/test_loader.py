@@ -59,6 +59,8 @@ def test_flags_of_the_providers():
     assert [f("goriva", x)[0] for x in (None, "", "nan", "provisional", "Provisional", "suspect", "gap_filled", "invalid")] == [0, 0, 0, 1, 1, 2, 3, 4]
     assert f("entsog", "Confirmed") == (0, True) and f("gie", "E") == (5, True) and f("gie", "C") == (0, True)
     assert [f("eea_aq", x)[0] for x in ("1/1", "2/1", "1/3", "1.0/2.0", "-1/1", "-99/3")] == [0, 0, 1, 1, 4, 4]
+    # ozone by the reference of 2019: valid; preliminary only where the field for verification says so
+    assert [f("eea_aq", x) for x in ("4/1", "4/2", "4/3", "5/1")] == [(0, True), (1, True), (1, True), (9, False)]
     assert f("eea_aq", "nan/nan") == (9, False) and f("arso_live", "odd") == (9, False)
     assert f("traffic", "3") == (9, True) and f("goriva", "3") == (9, False)      # undocumented codes of the counters
     assert f("borzen", "BO1") == (1, True) and f("borzen", "BO2") == (0, True)
