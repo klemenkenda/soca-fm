@@ -89,6 +89,18 @@ test('a series that has ended says to when it has data, and a licence nobody sta
   expect(screen.getAllByRole('link', { name: 'no licence stated' })[0]).toHaveAttribute('href', 'https://example.org/l');
 });
 
+test('a place with more series than are given says so', async () => {
+  const many = (n: number) => place(Array.from({ length: n }, (_, i) => series(100 + i, 'eurostat', 'salinity', `v${i}`, NOW)));
+  stubApi(many(500));
+  const { unmount } = await renderApp('/entities/5');
+  expect(await screen.findByText(/These are the first 500 series/)).toBeInTheDocument();
+  unmount();
+  stubApi(many(499));
+  await renderApp('/entities/5');
+  await screen.findByRole('heading', { name: 'Salinity' });
+  expect(screen.queryByText(/These are the first/)).not.toBeInTheDocument();
+});
+
 const whole = { series_id: 77, key: 'ec:si:public_power:solar', source: 'energy_charts', quantity: 'electric_generation', name: 'Generation: solar', unit: 'MW' };
 const plant = (kind: string, items: object[], me: object) => {
   const api = place(items) as Record<string, { body: object }>;

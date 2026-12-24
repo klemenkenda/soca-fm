@@ -23,7 +23,7 @@ import {
   ageSeconds,
   formatAge,
   formatDay,
-  formatInstant,
+  formatEnd, formatInstant,
   formatNumber,
   formatPeriod,
   formatTime,
@@ -78,6 +78,9 @@ function Nearby({ lon, lat }: { lon: number; lat: number }) {
     </section>
   );
 }
+
+/** The API gives this many series of a place, in the order they were taken in; only whole Slovenia has more. */
+const MOST = 500;
 
 export function EntityPage() {
   const { t, i18n } = useTranslation();
@@ -207,6 +210,11 @@ export function EntityPage() {
 
               <section className={css.section}>
                 <h2>{t('entity.series')}</h2>
+                {data.series.length >= MOST && (
+                  <p className={css.hint}>
+                    {t('entity.first', { n: formatNumber(MOST, lang) })} <Link to="/catalogue">{t('entity.allInCatalogue')}</Link>
+                  </p>
+                )}
                 <PlaceNotes series={data.series} credits={data.attribution} />
                 <PlantProduction data={data} />
                 {ordered.length === 0 && !data.plant_kind && <p className={css.hint}>{t('entity.noSeries')}</p>}
@@ -246,7 +254,7 @@ export function EntityPage() {
                                   <td className={css.num}>
                                     {latest?.value == null
                                       ? !latest && series.last_ts
-                                        ? t('state.dataTo', { time: formatInstant(series.last_ts, lang, series.time_label) })
+                                        ? t('state.dataTo', { time: formatEnd(series.last_ts, lang, series.time_label) })
                                         : t(latest ? 'possible.invalid' : 'state.noData')
                                       : impossible(latest.value, series.unit, quantities.data?.get(series.quantity ?? ''))
                                         ? t(insteadOf(series.quantity))

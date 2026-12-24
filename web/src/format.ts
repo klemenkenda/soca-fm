@@ -123,6 +123,11 @@ export function formatInstant(instant: string | number | Date, lang: string, tim
   return timeLabel === 'local_day' ? formatDay(instant, lang) : formatTime(instant, lang);
 }
 
+/** To when a series has data: a value stamped with a UTC midnight is of a day, a month or a year, and gets no hour. */
+export function formatEnd(instant: string, lang: string, timeLabel?: string): string {
+  return Date.parse(instant) % 86_400_000 === 0 ? formatDay(instant, lang) : formatInstant(instant, lang, timeLabel);
+}
+
 /** "today, 16:20", "yesterday, 18:40", else the day with the time; days as they are in Slovenia. */
 export function sayWhen(instant: string | number | Date, lang: string, now: number): string {
   const day = (at: string | number | Date) => new Date(at).toLocaleDateString('en-CA', { timeZone: ZONE });

@@ -1,7 +1,7 @@
 // A number is never shown alone: its unit and the time it holds for come with it.
 import { useTranslation } from 'react-i18next';
 
-import { ageSeconds, formatAge, formatCompact, formatInstant, formatNumber } from '../format';
+import { ageSeconds, formatAge, formatCompact, formatEnd, formatInstant, formatNumber } from '../format';
 import { useNow } from '../hooks';
 import { told } from './remarks';
 import css from './Value.module.css';
@@ -52,7 +52,7 @@ export function Value({
     <div className={css.value} data-stale={stale || undefined}>
       <div className={css.label}>{label}</div>
       {value == null ? (
-        <div className={css.none}>{lastTime ? t('state.dataTo', { time: formatInstant(lastTime, lang, timeLabel) }) : t('state.noData')}</div>
+        <div className={css.none}>{lastTime ? t('state.dataTo', { time: formatEnd(lastTime, lang, timeLabel) }) : t('state.noData')}</div>
       ) : remark ? (
         <div className={css.number}>{told(t, `${formatNumber(value, lang, maxDigits)}${unit ? ` ${unit}` : ''}`, remark)}</div>
       ) : (

@@ -1,5 +1,5 @@
 import { around, seriesLabel, axisLabel, formatAge, formatCompact,
-  formatCount, formatDay, formatNumber, formatTime, formatDuration, sayWhen } from './format';
+  formatCount, formatDay, formatNumber, formatTime, formatDuration, formatEnd, sayWhen } from './format';
 
 test('news of today and yesterday are named so, by the day in Slovenia', () => {
   const now = Date.parse('2026-12-23T23:30:00Z'); // 24 December, half past midnight
@@ -176,4 +176,9 @@ test('a chart of a single value shows some hours round it, of a daily one some d
   expect(around(1000, 5000, 60)).toEqual([1000, 5000]);
   expect(around(100_000, 100_000, null)).toEqual([100_000 - 21_600, 100_000 + 21_600]);
   expect(around(900_000, 900_000, 86_400)).toEqual([900_000 - 432_000, 900_000 + 432_000]);
+});
+
+test('the end of a monthly series is a day without an hour, that of an hourly one keeps it', () => {
+  expect(formatEnd('2026-09-01T00:00:00Z', 'sl', 'instant')).toBe('1. sep. 2026');
+  expect(formatEnd('2026-04-01T08:15:00Z', 'en', 'instant')).toBe('1 Apr 2026, 10:15');
 });

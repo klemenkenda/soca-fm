@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Small words on the pages of places and in alerts (code)
+
+- "Data to" of a monthly or yearly series is a day without an hour: "podatki do 1. sep. 2026", no longer "1. sep. 2026, 02:00".
+- The page of a place gives the first 500 series. Whole Slovenia has more than 5,000, and its page now says that the others are left out and where they are.
+- The Slovenian titles of alerts say "Slovenija", no longer "Slovenia". Only what is shown: the stored title stays English, and open alerts are found by their rule and subject.
+- To deploy: pull; `jobs restart api`; `jobs restart notify`; `jobs restart chat`; web build.
+
 ## 2026-12-24: The helper names the times of which the rain is not known (code)
 
 - Where a part of the time is missing, the sentence of our server names that part, with the name of the place, and not all the times that are known. Of several known parts the model does not get the outer ends any more: it had written that only a part of the day was known, "from 23:50 to 00:00".
