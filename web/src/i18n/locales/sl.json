@@ -838,6 +838,8 @@
     "folded_few": "{{count}} časovne vrste.",
     "folded_other": "{{count}} časovnih vrst.",
     "foldedLast": "Najnovejša vrednost: {{time}}.",
+    "first": "Tu je prvih {{n}} časovnih vrst tega mesta; drugih ta stran ne pokaže.",
+    "allInCatalogue": "Vse so v katalogu.",
     "dashboard": {
       "buoy-vida": "Poglejte v sliki: morje pred Piranom",
       "lake-cerknica": "Poglejte v sliki: jezero skozi čas"

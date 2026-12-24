@@ -40,3 +40,16 @@ def test_the_title_of_an_alert_names_the_road_in_its_language() -> None:
     }
     assert notify.title(alert, "sl") == "Glavna cesta G1-1, Maribor: Čas potovanja: ni novih vrednosti"
     assert notify.title(alert, "en") == alert["title"]
+
+
+def test_a_country_in_the_title_of_an_alert_has_its_slovenian_name():
+    alert = {
+        "place": "Slovenia",
+        "quantity_en": "Electricity load",
+        "quantity_sl": "Električna obremenitev",
+        "label_sl": "nenadna sprememba ravni",
+        "title": "Slovenia: Electricity load: a sudden change of level",
+    }
+    assert notify.title(alert, "sl") == "Slovenija: Električna obremenitev: nenadna sprememba ravni"
+    assert notify.title(alert, "en") == alert["title"]
+    assert slovenian("Maribor") == "Maribor"

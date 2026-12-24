@@ -810,6 +810,8 @@
     "folded_one": "{{count}} series.",
     "folded_other": "{{count}} series.",
     "foldedLast": "The newest value is of {{time}}.",
+    "first": "These are the first {{n}} series of this place; the others are not shown here.",
+    "allInCatalogue": "The catalogue has them all.",
     "dashboard": {
       "buoy-vida": "See it as a picture: the sea off Piran",
       "lake-cerknica": "See it as a picture: the lake through time"
