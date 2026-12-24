@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The half-hourly values of ARSO's archive belong to the time before their stamp (code)
+
+- Means, sums, highest and lowest values of `arso:meteo:halfhourly` get the label `period_end` in the registry; until now it said `instant`. The momentary temperature and humidity stay `instant`. No value and no time changes, nor do daily means and forecasts.
+- The helper now takes the right values for a part of a day. How we know it stands in the text of `ingest/arso_meteo.py`.
+- To deploy: pull; `jobs restart registry`; `jobs restart chat`. No migration, no web build.
+
 ## 2026-12-24: Series that have ended say to when they have data (code)
 
 - On the page of a place and of a series, a series without a current value says "data to 1 Apr 2026, 10:15" instead of "No data", for example the published counts of traffic in Nova Gorica.
