@@ -15,8 +15,6 @@ if TYPE_CHECKING:
 EN = {
     "title": "Data card: Slovenian series for training a forecasting model, version {v}",
     "written": "Which series are in it was judged on {day}; the values are those of the database on {today}.",
-    "customers": "The loads of the SUNSEED project are, by the description of the source, meters of industrial consumers and nodes "
-    "calculated along the grid. This was not checked against a list of the meters. Loads below {kw} kW on average are left out, as they could be a home.",
     "made": "Judged {day}. {n} series, {values} values. Hourly series of at least {h} years, daily ones of at least {d}.",
     "set": "What is in it", "field": "Field", "step": "Step", "series": "Series", "whole": "All three parts",
     "short": "Shorter", "train": "Training only", "values": "Values", "years": "Years",
@@ -27,7 +25,8 @@ EN = {
     "rules_text": "Measured series only. Hourly means of what is measured at least hourly, else daily values; an hour needs three "
     "quarters of its readings, and a sum all of them. Values outside the possible range are left out, and so are readings of a sensor that "
     "stood still for {sh} hours or {sd} days. A gap of more than {hh} days (hourly) or {hd} days (daily) ends a stretch; "
-    "smaller gaps stay as gaps, nothing is filled in. A series that says the same as another one is left out.",
+    "smaller gaps stay as gaps, nothing is filled in. A series that says the same as another one is left out, "
+    "and so are the electricity meters of single homes and of single companies in the project data.",
     "context": "What stands beside a series",
     "context_text": "Known up to the forecast only: gauges upstream, other quantities at the same place, weather nearby. Known in "
     "advance: calendar, day-ahead price, and ECMWF's weather forecasts as they were issued, held since {w}. Until February 2024 these have a "
@@ -47,8 +46,6 @@ EN = {
 SL = {
     "title": "Opis podatkov: slovenske vrste za učenje modela za napovedovanje, različica {v}",
     "written": "Katere vrste so v zbirki, je bilo presojeno {day}; vrednosti so take, kot so bile v bazi {today}.",
-    "customers": "Odjemi projekta SUNSEED so po opisu vira števci industrijskih odjemalcev in vozlišča, izračunana vzdolž omrežja. "
-    "S seznamom števcev to ni preverjeno. Odjemi, ki so v povprečju pod {kw} kW, so izpuščeni, ker bi lahko bili gospodinjstvo.",
     "made": "Presojeno {day}. Vrst: {n}, vrednosti: {values}. Urne vrste z vsaj {h} leta, dnevne z vsaj {d}.",
     "set": "Kaj je v zbirki", "field": "Področje", "step": "Korak", "series": "Vrste", "whole": "Vsi trije deli",
     "short": "Krajše", "train": "Samo za učenje", "values": "Vrednosti", "years": "Leta",
@@ -59,7 +56,8 @@ SL = {
     "rules_text": "Samo merjene vrste. Urna povprečja tistega, kar se meri vsaj vsako uro, sicer dnevne vrednosti; ura potrebuje tri "
     "četrtine meritev, vsota pa vse. Vrednosti zunaj možnega obsega so izpuščene, prav tako meritve senzorja, ki je stal {sh} ur ali "
     "{sd} dni. Vrzel, daljša od {hh} dni (urne vrste) ali {hd} dni (dnevne), konča odsek; krajše vrzeli ostanejo vrzeli, nič ni "
-    "dopolnjeno. Vrsta, ki pove isto kot druga, je izpuščena.",
+    "dopolnjeno. Vrsta, ki pove isto kot druga, je izpuščena, prav tako števci električne energije "
+    "posameznih gospodinjstev in posameznih podjetij iz projektnih podatkov.",
     "context": "Kaj stoji ob vrsti",
     "context_text": "Znano samo do trenutka napovedi: postaje više ob toku, druge količine na istem mestu, vreme v bližini. Znano "
     "vnaprej: koledar, cena za dan vnaprej in vremenske napovedi ECMWF, kot so bile izdane; imamo jih od {w}. Do februarja 2024 imajo "
@@ -171,7 +169,5 @@ def write(
             f"| {_cell(title or name)} (`{name}`) | {n_} | {shown} | {t[licence(name)]} | {_cell(attribution)} |"
         )
     out += ["", f"## {t['limits']}", "", *(f"- {x}" for x in t["limits_text"])]
-    if any(r.s.source in cfg["household_kw_of"] for r, _ in taken):
-        out.append(f"- {say('customers', kw=cfg['household_kw'])}")
     out.append("")
     return "\n".join(out)

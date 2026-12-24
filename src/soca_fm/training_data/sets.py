@@ -76,8 +76,8 @@ def choose(series: Sequence[Series], copies: Iterable[tuple[int, int, float]]) -
     for s in series:
         if s.reason is None and licence(s.source) == "no":
             leave(s, Reason("licence"))
-        elif s.reason is None and s.quantity not in cfg["households"].get(s.source, [s.quantity]):
-            leave(s, Reason("household"))
+        elif s.reason is None and (of := cfg["customers"].get(s.source)) and (who := of.get(s.quantity, of.get("*"))):
+            leave(s, Reason(who))
         elif s.reason is None and s.quantity in cfg["needs"]:
             leave(s, Reason(cfg["needs"][s.quantity]))
     same: dict[tuple[Any, ...], list[Series]] = defaultdict(list)
