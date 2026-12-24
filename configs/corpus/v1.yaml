@@ -84,7 +84,15 @@ licence:
   eea_aq: open
   geosphere: open
   energy_charts: open
-  published: open
+  # each published set has its own licence, so each is named; one that is not named is not used
+  published:gw_ljubljana: open
+  published:energy_ljubljana: open
+  published:stream: open
+  published:telraam_ljubljana: open
+  published:telraam_nova_gorica: inside  # CC BY-NC 4.0 by its text, CC BY 4.0 by its licence field: the stricter one until the author answers
+  published:household_load: open     # left out above as a household
+  published:hydro_inflows: open      # scenarios, not measured
+  published:sloclim_v2: open         # a grid, not measured
   river_quality: open    # some samples a year: left out as "samples", not for its licence
   arso_river_quality: inside  # the same samples newer; CC BY-ND, so weights that saw it would be a question
   bike_share: open

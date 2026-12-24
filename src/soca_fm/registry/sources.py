@@ -63,7 +63,10 @@ ACCESS: dict[str, tuple[str, str]] = {
         "PIS terms: free use with source and date, and also 'the user's own use' (read 2026-12-23): the stricter holds (D-184)",
     ),
     "police_accidents": ("public", "CC BY 4.0 on OPSI; daily counts, no personal data"),
-    "published": ("public", "CC BY 4.0 for every core dataset, stated per repository record"),
+    "published": (
+        "public",
+        "stated per dataset: CC BY 4.0, and CC BY-NC 4.0 for the traffic in Nova Gorica, shown with credit",
+    ),
     "seismic": ("public", "CC BY 4.0 (EMSC)"),
     "soca_rules": (
         "public",

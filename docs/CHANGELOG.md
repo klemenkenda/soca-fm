@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: A published data set has a licence of its own, and the backup takes seven more live sources, D-207 (code)
+
+- The export of the training data took all sets of `published` as free to pass on. The traffic in Nova Gorica is not certain to be: its Zenodo record says CC BY 4.0 in the licence field and CC BY-NC 4.0 in the description. The stricter one counts until the author answers. Its series leave the clean export and may still be learned from in-house. On the site nothing changes, it stays public with credit.
+- `configs/corpus/v1.yaml` names the licence of each published set; one that is not named is not used. The data card lists each set with its own licence and how to cite it.
+- The catalogue said "hourly" of this set; its values are for 15 minutes.
+- Backup: `port_koper`, `eimv`, `bike_share`, `lpt_parking`, `ehyd`, `pc_fvg` and `icon_eu` are now in the weekly and the off-site copy. Their providers give only the present, a day (`icon_eu`), or no bulk download (`pc_fvg`), so what is lost cannot be asked for again.
+- To deploy: pull; `python -m soca_fm.ingest published --convert --datasets telraam_nova_gorica --force` (reads the file on disk, no download; it writes the licence into the series); `jobs restart registry`; `jobs restart api`; judge the training data anew, or wait for its next run. No migration, no web build. A clean export written before this holds the series of Nova Gorica: write it again.
+
 ## 2026-12-24: The page of missing data lists the stations that are silent, D-204 (code)
 
 - New at the top of the page, for operators: "Silent stations", the official live stations without any value for more than a day, with since when and for how long. Also those that are silent for longer than the seven days after which the alerts give up, and those too new for us to know what is usual. A feed that is silent as a whole is one line. After ten lines the rest is folded away.

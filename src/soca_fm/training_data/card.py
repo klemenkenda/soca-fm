@@ -7,7 +7,7 @@ from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
-from .sets import SHORT, TRAIN, WHOLE, config, licence
+from .sets import SHORT, TRAIN, WHOLE, config, data_set
 
 if TYPE_CHECKING:
     from .view import Choice, Row
@@ -159,14 +159,14 @@ def write(
         f"| {t['source']} | {t['series']} | {t['licence']} | {t['terms']} | {t['name']} |",
         "|---|---:|---|---|---|",
     ]
-    by: dict[str, int] = defaultdict(int)
+    by: dict[str, list[Row]] = defaultdict(list)
     for r, _ in taken:
-        by[r.s.source] += 1
-    for name, n_ in sorted(by.items()):
+        by[data_set(r.s.source, r.key)].append(r)
+    for name, some_ in sorted(by.items()):
         title, attribution, terms, url = credit.get(name, (name, None, None, None))
         shown = f"[{_cell(terms) or '?'}]({url})" if url else _cell(terms) or "?"
         out.append(
-            f"| {_cell(title or name)} (`{name}`) | {n_} | {shown} | {t[licence(name)]} | {_cell(attribution)} |"
+            f"| {_cell(title or name)} (`{name}`) | {len(some_)} | {shown} | {t[some_[0].s.licence]} | {_cell(attribution)} |"
         )
     out += ["", f"## {t['limits']}", "", *(f"- {x}" for x in t["limits_text"])]
     out.append("")
