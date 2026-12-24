@@ -620,3 +620,24 @@ def test_a_forecast_is_named_as_one_with_the_time_of_its_issue(twin):
     got = d.run("analyse", {"kind": "summary", "series_ids": [1]})["results"][0]
     assert got["values"]["max"] == "5.0 °C" and "issued" in got["about"]  # to its end, not only until now
     assert "forecasts" in d.run("analyse", {"kind": "usual", "series_ids": [1]})["error"]
+
+
+def test_a_small_radius_does_not_tell_where_a_closed_place_is(twin):
+    """The meters stand about 8 km from Station 2, and one is moved to it: both searches must look alike."""
+    asked = {"near": 2, "quantity": "active_power", "km": 1}
+    told = []
+    for lon, lat in ((14.2, 46.1), (14.4, 46.1)):
+        twin.execute(
+            "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(%s, %s), 4326) WHERE entity_id IN (9, 10)", [lon, lat]
+        )
+        d = desk(twin, GRANTED)
+        got = [d.run("series_of", asked), d.run("series_of", {"near": 2, "km": 1})]
+        got += [d.run(tool, asked) for tool in ("ranking", "distribution")]
+        assert all(g["searched_within_km"] == 25 for g in got) and "Meter" not in json.dumps(got)
+        told.append(json.dumps(got))
+    assert told[0] == told[1]
+    # around a place without a closed one the distance is the one asked for
+    twin.execute("DELETE FROM series_latest WHERE series_id >= 25")
+    d = desk(twin, GRANTED)
+    assert "searched_within_km" not in d.run("series_of", {"near": 2, "quantity": "pm10", "km": 1})
+    assert "searched_within_km" not in desk(twin).run("series_of", asked)
