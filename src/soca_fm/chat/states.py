@@ -135,7 +135,7 @@ def alerts(desk: Desk, a: Alerts) -> Row:
         for name, r in (("newest", newest), ("gravest", worst)):
             values[name] = Value(notify.title(r, desk.lang) if r else none, form="text")
             values[f"{name}_since"] = Value(r["opened_at"], form="time") if r else Value(none, form="text")
-    out: Row = {"results": [desk._told(desk._add(Result(title, "alerts of this site", values, hidden)))]}
+    out: Row = {"results": [desk._told(desk._add(Result(title, "alerts of this site", values, hidden), titled=False))]}
     if not hidden:
         out["newest_first"] = [
             {"title": desk._tell(notify.title(r, desk.lang)), "level": r["level"], "since": desk._day(r["opened_at"]),
@@ -177,7 +177,11 @@ def _reason(cells: list[Row], desk: Desk) -> str:
 
 def missing(desk: Desk, a: Missing) -> Row:
     if not desk.access.has_scope("ops"):  # a page for operators
-        return {"nothing": "use series_of, then analyse with kind gaps, for the series that the person asks about"}
+        return {
+            "nothing": "an overview of missing data is not given here: say just that, and offer to look for gaps in the series of one "
+            "place or source. Never say that nothing was found or that nothing is missing. When the person did name one, use "
+            "series_of, then analyse with kind gaps"
+        }
     conn, access, now = desk.conn, desk.access, desk.now
     if a.source is not None and a.source not in desk._sources:
         from .tools import Wrong
@@ -236,7 +240,7 @@ def missing(desk: Desk, a: Missing) -> Row:
         more, heads = len(places) - SHOWN, desk._heads("place", "missing", "reason")
     title = ("Manjkajoči podatki" if desk.lang == "sl" else "Missing data") + (f", {a.source}" if a.source else "")
     about = f"missing data ({a.source})" if a.source else "missing data"
-    key = desk._add(Result(title, about, values, True))
+    key = desk._add(Result(title, about, values, True), titled=False)
     if table:
         desk.blocks.append({"type": "table", "columns": heads, "rows": table, "more": max(0, more)})
     starts = {"day": dt.timedelta(days=1), "month": dt.timedelta(days=31), "year": dt.timedelta(days=364)}[a.span]
@@ -244,4 +248,13 @@ def missing(desk: Desk, a: Missing) -> Row:
     desk.blocks.append(_origins(desk, sorted(n), now - starts, now, n, "missing"))
     path = "/ops/missing"
     desk._link(path, title)
-    return {"results": [desk._told(key)], "path": path, "shown_on_the_page": ["table"]}
+    over = {"day": "24 hours", "month": "31 days", "year": "12 months"}[a.span]
+    desk.counts.add(over.split()[0])
+    return {
+        "results": [desk._told(key)],
+        "path": path,
+        "shown_on_the_page": ["table"],
+        "counted_over": f"the last {over}, also when a month or a year was asked for: say 'in the last {over}'",
+        "how_to_say_it": "missing and due are numbers of values, sources_with_gaps of sources, places_with_gaps of places: write that "
+        "noun after each; reason explains the most missing values",
+    }

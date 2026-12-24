@@ -4,6 +4,7 @@ history and over the series that the person may see."""
 from __future__ import annotations
 
 import datetime as dt
+import re
 from typing import TYPE_CHECKING, Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -81,12 +82,13 @@ def accuracy(desk: Desk, a: Accuracy) -> Row:
             continue
         # a number over more series than anybody sees holds something of the closed ones
         hidden = [[r["n_series"] for r in part] for part in mine] != [[r["n_series"] for r in part] for part in public]
-        if a.about is None:  # the overview: the first hours only
-            better, errors = better[:1], []
+        if a.about is None:  # the overview: the first hours, where they are best, and the farthest range that we have
+            better, errors = [better[0], *better[1:][-1:]] if better else [], []
         title = GROUPS[g["id"]][0] if sl and g["id"] in GROUPS else g["title"]
         values = {}
         for r in better:
             name, said = ahead(r["lead_bucket"])
+            desk.counts |= set(re.findall(r"\d+", said))
             values[f"better_{name}"] = Value(100 * float(r["skill"]), "%")
             rows.append([title, said, "Napaka manjša za" if sl else "Error smaller by", 100 * float(r["skill"]), "%"])
         for r in errors:
@@ -116,7 +118,9 @@ def accuracy(desk: Desk, a: Accuracy) -> Row:
         "path": "/forecasts",
         "shown_on_the_page": ["table"],
         "what_they_are": "better_1_6h: by how many percent the error, 1 to 6 hours ahead, is smaller than that of the simple method "
-        "(the value at the same time one cycle before); below zero it is larger. error_...: the usual error in the unit given, half "
-        "of the places have a smaller one",
+        "(the value at the same time one cycle before); below zero it is larger. error_...: the usual error in the unit given, the "
+        "median of the places",
+        "how_to_say_it": "with every better_ of the first hours give in the same sentence that of the farthest range too, and the hours of "
+        "both: the first hours alone flatter the forecasts",
         "say": "these are trials on history, no promise for the next forecast",
     }

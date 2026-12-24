@@ -81,7 +81,7 @@ SAY = {
               "številke vpiše naš strežnik.",
     },
     "nothing": {"en": "I found nothing that fits.", "sl": "Ničesar ustreznega nisem našel."},
-    "none_open": {"en": "No series of this is open to you.", "sl": "Nobena taka časovna vrsta vam ni odprta."},
+    "none_open": {"en": "Nothing of this is open to you.", "sl": "Nič od tega vam ni odprto."},
     "some_closed": {
         "en": "Some data on this site are not open to everybody; this is said with every such answer, whatever was asked for.",
         "sl": "Nekateri podatki na tej strani niso odprti vsem; to piše ob vsakem takem odgovoru, ne glede na vprašanje.",
@@ -90,12 +90,15 @@ SAY = {
         "en": "Dashboards that fit and are open to you, though not to everybody, are among the links.",
         "sl": "Med povezavami so tudi ustrezne nadzorne plošče, ki so odprte vam, ne pa vsem.",
     },
+    "more_boards": {
+        "en": "And {n} more, on the page of dashboards.",
+        "sl": "In še {n}; vse so na strani Nadzorne plošče.",
+    },
     "links": {
         "en": "I have no value that answers this. These pages are the nearest that I found.",
         "sl": "Vrednosti, ki bi odgovorila na to, nimam. Najbližje so te strani, ki sem jih našel.",
     },
 }  # fmt: skip
-OWN_BOARDS = 12  # links
 LINKS = {"hazard": ("/alerts", "/situation", "/forecasts"), "only_reads": (), "off_topic": ()}
 
 
@@ -266,7 +269,15 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
         text = "\n".join([text, *more])
     if desk.gone_shut:
         text = "\n".join([text, *(words.ended(name, day, lang) for name, day in list(desk.gone_shut.items())[:5])])
-    if desk.none_open and not desk.results and (outcome == "nothing" or by == "server"):
+    # one without a pattern is of a search that found nothing: not beside a result of another search
+    notes = [
+        said
+        for has, said in dict.fromkeys(desk.notes)
+        if (not (by == "model" and has.search(final.text)) if has else not desk.results)
+    ]
+    if notes:
+        text = "\n".join([text, *notes])
+    elif desk.none_open and not desk.results and (outcome == "nothing" or by == "server"):
         text = f"{text}\n{SAY['some_closed'][lang]}"
     suggestions = []
     for s in final.suggestions if by == "model" else []:
@@ -282,7 +293,15 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
     if desk.own_boards:  # the model knows nothing of them, now or in the next question
         outcome, why = "answer", "hidden"
         text = f"{text}\n{SAY['own_boards'][lang]}"
-        links += [{"path": p, "title": title, "note": None} for p, title in list(desk.own_boards.items())[:OWN_BOARDS]]
+        links += [
+            {"path": p, "title": title, "note": None} for p, title in list(desk.own_boards.items())[: desk.most_boards]
+        ]
+        if (left := len(desk.own_boards) - desk.most_boards) > 0:
+            text += " " + SAY["more_boards"][lang].format(n=left)
+            if all(x["path"] != "/dashboards" for x in links):
+                links.append(
+                    {"path": "/dashboards", "title": "Nadzorne plošče" if lang == "sl" else "Dashboards", "note": None}
+                )
     blocks = desk.shown(words.used(final.text) if by == "model" else set())
     if links:
         blocks.append({"type": "links", "items": links})

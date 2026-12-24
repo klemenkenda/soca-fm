@@ -10,7 +10,7 @@ pytest.importorskip("psycopg")
 from test_chat_states import BOSS as ADMIN  # noqa: E402
 from test_chat_tools import desk, twin  # noqa: E402, F401  (fixture)
 
-from soca_fm.chat import running, talk, worker  # noqa: E402
+from soca_fm.chat import running, talk, tools, worker  # noqa: E402
 
 
 @pytest.fixture
@@ -45,6 +45,7 @@ def test_operators_get_the_numbers_and_the_model_their_names(twin, machines):  #
         "SECRET_feed is late",
     ]
     assert "SECRET" not in json.dumps(got) and "in_trouble" in got["results"][0]["values_not_shown_to_you"]
+    assert "what" not in v  # "the list is Jobs and downloads" came of it
     assert "celje" not in json.dumps(d.blocks) + json.dumps(got)  # also not for an admin: the words go through a model
 
 
@@ -83,6 +84,18 @@ def test_ones_own_dashboards_are_added_by_our_server(twin):  # noqa: F811
     (links,) = [b["items"] for b in page["blocks"] if b["type"] == "links"]
     assert [x["path"] for x in links] == ["/dashboards/open-one", "/dashboards/s-one"]
     assert page["why"] == "hidden" and worker.SAY["own_boards"]["en"] in page["text"]  # not told with the next question
+    assert "SECRET" not in json.dumps(told_other)
+
+    # more than are shown: said, with the way to all
+    for i in range(tools.OWN_BOARDS + 1):
+        twin.execute(
+            "INSERT INTO dashboard (slug, title_en, spec, access_class) VALUES (%s, 'Valley', '{}', 'internal')",
+            [f"t-{i:02}"],
+        )
+    _, page = asked(desk(twin, ADMIN))
+    links = [x["path"] for b in page["blocks"] if b["type"] == "links" for x in b["items"]]
+    assert page["text"].endswith("And 2 more, on the page of dashboards.") and links[-1] == "/dashboards"
+    assert len([x for x in links if x.startswith(("/dashboards/s-", "/dashboards/t-"))]) == tools.OWN_BOARDS
     assert (
         "SECRET" not in json.dumps(theirs)
         and theirs["why"] is None
