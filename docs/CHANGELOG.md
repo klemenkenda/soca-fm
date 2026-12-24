@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Weather across the Italian border: rain, wind, snow and soil at 97 stations (code, D-223)
+
+- `pc_fvg` has a new feed, `weather`: 97 stations of Friuli Venezia Giulia within 20 km of the border, once an hour. Public, CC BY 4.0, not validated.
+- Among them soil moisture and soil temperature at several depths at three stations, and soil moisture at Prosecco.
+- To deploy: pull, restart the loader **and** the API, then the job `pc_fvg`, then the job `registry`, then build the web.
+
 ## 2026-12-24: Žiri is marked as the middle of the town, and the note on Tolmin names the missing months (code)
 
 - `siwn`: the place Žiri was shown as exact. It is now marked as the middle of the settlement, as the note says.

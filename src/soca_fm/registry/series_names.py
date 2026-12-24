@@ -47,8 +47,7 @@ SLOVENIAN = {
     "Sunshine duration": "Trajanje sončnega obsevanja",
     "Snow depth": "Višina snega",
     "Precipitation (10 min)": "Padavine (10 min)",
-    "Soil temperature at 5 cm": "Temperatura tal na globini 5 cm",
-    "Soil temperature at 30 cm": "Temperatura tal na globini 30 cm",
+    "Precipitation (15 min)": "Padavine (15 min)",
     "Soil moisture in the garden, as a share": "Vlažnost tal na vrtu, kot delež",
     # noise
     "Noise level (15 min)": "Raven hrupa (15 min)",
@@ -175,6 +174,8 @@ _BUILT: tuple[tuple[str, Callable[[re.Match[str]], str]], ...] = (
         r"(East|North)ward sea current component (\d+) m below the surface \(ADCP; buoy Vida\)",
         lambda m: f"Morski tok proti {TOWARDS[m[1]]} {m[2]} m pod gladino (boja Vida)",
     ),
+    (r"Soil temperature at (\d+) cm", lambda m: f"Temperatura tal na globini {m[1]} cm"),
+    (r"Soil moisture at (\d+) cm", lambda m: f"Vlažnost tal na globini {m[1]} cm"),
     (r"([^,]+), ([^,]+)", lambda m: f"{GAS[m[1]]}, {COUNTRIES[m[2]]}"),
 )
 
