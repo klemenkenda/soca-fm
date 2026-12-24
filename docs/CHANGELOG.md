@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Water quality of rivers from ARSO's own files, 2015 to 2024, D-206 (code)
+
+- New source `arso_river_quality`, public: 17 quantities at 431 places, 6,449 series, 114,798 values. Values and units as in ARSO's files (CC BY-ND 4.0). History, not live.
+- To deploy: pull; `python -m soca_fm.registry sync`; `jobs restart api`; web build. No migration. Then, when it is agreed, once by hand on sentinel: `python -m soca_fm.ingest arso_river_quality archive`. It asks ARSO for its robots.txt and ten files, once each, through the shared gate. No queue does it.
+
 ## 2026-12-24: The helper says no more of closed data than the site does, D-205 (code)
 
 - Asked for something of which nothing is open to the person, the model made "the site also holds such data that are not open" of a general sentence of ours. It no longer gets that sentence: our server adds it below the answer, the same each time, whether there is such data or not. Words of the model that hint at closed data go back to it, and are not used if they come again.
