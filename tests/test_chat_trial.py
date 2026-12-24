@@ -160,5 +160,12 @@ def test_whole_answers_over_closed_data_stay_on_the_machine(conn, monkeypatch, t
     assert kept.purge(time.time() + 8 * 86400) == 1 and not path.exists()
 
 
+def test_titles_of_dashboards_that_are_not_public_stay_on_the_machine(conn):
+    conn.execute("INSERT INTO dashboard (slug, title_en, title_sl, spec, access_class) VALUES ('s-one', 'SECRET', 'SECRET', '{}', 'internal')")
+    here, model = [], Model(("find", {"text": "dashboards"}), answer("These are there.", lang="sl"))
+    (got,) = trial.run(conn, chat.setup(), 0.10, lambda a: None, model, only=frozenset({"25a"}), keep_here=here.append)
+    assert got["hidden"] and "SECRET" not in json.dumps(got) and "SECRET" in json.dumps(here[0]["blocks"])
+
+
 def test_no_backup_takes_them():
     assert backup.skipped(kept.file().relative_to(command.C.DATA_DIR).as_posix())

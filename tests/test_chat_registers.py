@@ -8,7 +8,7 @@ pytest.importorskip("psycopg")
 
 from test_chat_tools import ADMIN, NOW, Desk, desk, twin  # noqa: E402, F401  (fixture)
 
-from soca_fm.chat import words  # noqa: E402
+from soca_fm.chat import registers, talk, words, worker  # noqa: E402
 
 TYPES = "('power_plant', 'Power plant', 'Elektrarna'), ('small_power_plant', 'Small power plant', 'Mala elektrarna'), ('hospital', 'Hospital', 'Bolnišnica'), ('water_source', 'Water source', 'Vodni vir')"
 
@@ -81,6 +81,50 @@ def test_of_a_type_with_closed_ones_nothing_is_told_wherever_they_are(held):
     assert d.results["r1"].values["n"].x == 1 and "SECRET spring" in json.dumps(d.blocks)  # the page has it
     # who has no right gets the same as before there was one
     assert [desk(held).run("objects", a) for a in asked] == before
+
+
+def final(text, outcome="answer", links=()):
+    return talk.Final(outcome=outcome, why=None, lang="en", text=text, links=list(links), suggestions=[])
+
+
+def test_nothing_open_is_not_told_as_none_there(held):
+    """The same words whether there are only closed ones or none at all, and never that there are none."""
+    held.execute("UPDATE entity SET access_class = 'restricted' WHERE type = 'hospital'")
+    said = []
+    for asked in ({"type": "hospital"}, {"type": "hospital", "near": 3, "km": 100}, {"type": "hospital", "within": 7}):
+        closed = desk(held)
+        got = closed.run("objects", asked)
+        assert set(got) == {"nothing"} and "open to this person" in got["nothing"] and not closed.results
+        with held.transaction(force_rollback=True):
+            held.execute("DELETE FROM entity WHERE type = 'hospital'")
+            assert desk(held).run("objects", asked) == got
+        page = worker.finish(closed, final("No hospital is open to you.", "nothing"), "?", [])
+        said.append(page["text"])
+    assert set(said) == {f"No hospital is open to you.\n{registers.OTHERS[0]}"}
+
+
+def test_a_count_and_the_nearest_are_of_those_open_to_the_person(held):
+    before = desk(held)
+    got = before.run("objects", {"type": "hospital", "near": 3, "km": 100})
+    assert "the nearest of those open to you" in got["how_to_say_it"][0]
+    add(held, "hospital", "SECRET nearer", 14.45, 46.2, "restricted")
+    d = desk(held)
+    assert d.run("objects", {"type": "hospital", "near": 3, "km": 100}) == got  # nothing tells of the closed one
+    for text, more in (
+        ("The nearest is {r1.nearest}.", f"\n{registers.ONLY_OPEN[0]}"),
+        ("The nearest of those open to you is {r1.nearest}.", ""),
+    ):
+        assert worker.finish(d, final(text), "?", [])["text"] == text.replace("{r1.nearest}", "Hospital A") + more
+    assert "nearest of those open to you" in words.own(d.results, "en")
+
+
+def test_for_how_many_plants_the_power_is_known(held):
+    d = desk(held)
+    d.run("objects", {"type": "power plants"})
+    text = "Of those open to you {r1.n} are plants, the most powerful {r1.most_powerful}."
+    assert worker.finish(d, final(text), "?", [])["text"].endswith("\nThe power is known for 2 of 3.")
+    text += " The power is known for {r1.with_known_power}."
+    assert worker.finish(d, final(text), "?", [])["text"].endswith("The power is known for 2.")
 
 
 def test_what_is_only_for_admins_is_told_to_nobody(held):

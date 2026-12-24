@@ -117,10 +117,13 @@ def test_what_is_missing_stays_on_the_page_of_operators(twin, monkeypatch):  # n
     monkeypatch.setattr(counted, "overview", lambda *a: {"rows": rows})
     for who in (PERSON, GRANTED):
         d = Desk(twin, who, "en", now=NOW)
-        assert list(d.run("missing", {})) == ["nothing"] and not d.results and not d.blocks
+        got = d.run("missing", {})
+        assert list(got) == ["nothing"] and not d.results and not d.blocks
+        assert "Never say that nothing was found" in got["nothing"]
     d = Desk(twin, BOSS, "sl", now=NOW)
     got = d.run("missing", {})
     v = d.results["r1"].values
+    assert "the last 31 days" in got["counted_over"] and "31" in d.counts and "what" not in v
     assert (
         v["missing_share"].x == 0.125 and v["worst"].x == names[0] and v["reason"].x == "naš prenos ni tekel po načrtu"
     )
