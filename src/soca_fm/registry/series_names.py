@@ -16,6 +16,7 @@ SLOVENIAN = {
     "Wind speed": "Hitrost vetra",
     "Mean wind speed": "Povprečna hitrost vetra",
     "Mean wind speed (10 min)": "Povprečna hitrost vetra (10 min)",
+    "Highest wind speed of the hour": "Najvišja hitrost vetra v uri",
     "Wind gust": "Sunek vetra",
     "Precipitation": "Padavine",
     "Precipitation (30 min)": "Padavine (30 min)",
@@ -40,6 +41,10 @@ SLOVENIAN = {
     "Sunshine duration": "Trajanje sončnega obsevanja",
     "Snow depth": "Višina snega",
     "Precipitation (10 min)": "Padavine (10 min)",
+    # noise
+    "Noise level (15 min)": "Raven hrupa (15 min)",
+    "Noise level at night": "Raven hrupa ponoči",
+    "Noise level of day, evening and night (Ldvn)": "Raven hrupa podnevi, zvečer in ponoči (Ldvn)",
     # waters
     "Sea level at the Koper tide gauge": "Višina morja na mareografu Koper",
     "Sea temperature at the Koper tide gauge": "Temperatura morja na mareografu Koper",

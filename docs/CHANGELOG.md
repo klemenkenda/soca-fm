@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Clear names for the stations of towns (names only, D-220)
+
+- In Slovenian the three noise levels of `sensware` have three names, and the highest wind of the hour is no longer called just wind speed.
+- The station in Kranj that had a device's name is "Kranj, Koroška cesta (vzhod)", 36 m east of the other one on that road. Its code and its series stay the same.
+- The publisher is the company's name alone, with no English words beside it.
+- To deploy: pull, restart the job `sensware` and the API, after the next round of `sensware` run the job `registry`. No web build.
+
 ## 2026-12-24: Airport reports say when gusts are given; the catalogue names places across the border (text only)
 
 - The note of `airport_reports` says, in both languages, that wind gusts are given only when they are well above the mean wind.

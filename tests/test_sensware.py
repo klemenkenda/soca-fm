@@ -2,6 +2,7 @@
 
 import csv
 import json
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -11,6 +12,7 @@ from soca_fm.ingest import common
 from soca_fm.ingest import sensware as sw
 from soca_fm.jobs import backup
 from soca_fm.registry import entities, normalise
+from soca_fm.registry.series_names import slovenian
 from soca_fm.registry.sources import ACCESS
 
 ASKED = pd.Timestamp("2026-12-24T12:20:00Z")  # 13:20 at home
@@ -157,3 +159,12 @@ def test_a_station_that_is_gone_is_passed_over_and_faults_end_the_round(site):
     site.status, site.asked[:] = {"all": 503}, []
     towns = sw.Towns(session=object())
     assert towns.run(once=True) == {"stations": -1} and len(site.asked) == sw.FAULTS and not towns.rests()
+
+
+def test_the_names_tell_series_and_stations_apart():
+    names = [s.name for s in sw.STATIONS.values()]
+    assert len(set(names)) == len(names)
+    with (Path(sw.__file__).parents[1] / "semantics.csv").open(encoding="utf-8") as f:
+        said = {r["variable"]: slovenian(r["long_name"]) for r in csv.DictReader(f) if r["source"] == sw.NAME}
+    alike = [said[v] for v in ("noise", "noise_night", "noise_den", "wind_speed_ms", "wind_gust_ms")]
+    assert None not in alike and len(set(alike)) == 5
