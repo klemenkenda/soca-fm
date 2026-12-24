@@ -159,6 +159,13 @@
       "height": "Does height matter?"
     }
   },
+  "training": {
+    "view": {
+      "proposal": "The data to take",
+      "single": "Each series by itself",
+      "context": "Series with others beside them"
+    }
+  },
   "arrivals": {
     "view": {
       "timeline": "One source after another",
@@ -2349,6 +2356,7 @@
       "river_bed": "The Mura's sinking bed",
       "property_market": "Property prices",
       "river_town": "Kostanjevica na Krki",
+      "training_data": "Training data",
       "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
       "power_grid": "Electricity on the grid",
@@ -2517,6 +2525,7 @@
       "scenarios": "What-if scenarios",
       "assist": "Assistant for problems",
       "chat": "Ask",
+      "training": "Training data",
       "rules": "Rules",
       "forecast": "Computing forecasts",
       "downloads": "Download of history",
@@ -2545,6 +2554,7 @@
       "scenarios": "Computes the scenarios somebody asked for: what lies inside a flood zone or a drawn area.",
       "assist": "Assesses a problem of the system when an operator asks for it.",
       "chat": "Answers questions of people who are logged in, about the pages and the data.",
+      "training": "Looks through every series once a week and says which are good enough to learn from.",
       "rules": "Compare every new value with thresholds and with what is usual, and open or close alerts.",
       "forecast": "Computes the forecasts and compares older ones with what was then measured.",
       "downloads": "Fetches the archives of past years, piece by piece.",
@@ -2584,6 +2594,7 @@
       "scenarios": "Computing scenarios",
       "assist": "Assistant for problems",
       "chat": "Ask",
+      "training_data": "Training data",
       "rules": "Checking the thresholds",
       "notify": "Sending messages",
       "forecast": "Computing forecasts",

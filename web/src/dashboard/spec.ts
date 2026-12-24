@@ -40,6 +40,7 @@ export const NEW: { [K in Kind]: { widget: Of<K>; w: number; h: number } } = {
   property_market: { widget: { type: 'property_market', view: 'map' }, w: 12, h: 9 },
   river_town: { widget: { type: 'river_town', view: 'scene' }, w: 12, h: 12 },
   source_arrivals: { widget: { type: 'source_arrivals', view: 'timeline' }, w: 12, h: 9 },
+  training_data: { widget: { type: 'training_data', view: 'proposal' }, w: 12, h: 20 },
   radiation: { widget: { type: 'radiation', view: 'rain' }, w: 12, h: 12 },
   power_grid: { widget: { type: 'power_grid', view: 'day' }, w: 12, h: 15 },
   sun_price: { widget: { type: 'sun_price', view: 'day' }, w: 12, h: 17 },
@@ -70,6 +71,8 @@ export const BASIN_VIEWS = ['scene', 'why', 'days'] as const;
 export const SNOW_VIEWS = ['scene', 'winter', 'winters', 'sameday', 'years'] as const;
 /** What the widget of the Mura's sinking bed can show. */
 export const ARRIVALS_VIEWS = ['timeline', 'table'] as const;
+/** What the widget of the data for training can show. */
+export const TRAINING_VIEWS = ['proposal', 'single', 'context'] as const;
 export const MARKET_VIEWS = ['map', 'years', 'places'] as const;
 export const TOWN_VIEWS = ['scene', 'floods', 'months'] as const;
 export const BED_VIEWS = ['scene', 'years', 'periods'] as const;

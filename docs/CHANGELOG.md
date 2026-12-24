@@ -13,6 +13,13 @@ Times are local (CET) unless marked UTC.
 - The trial has up to seven new questions: the two of the owner word for word, the first also as somebody without rights, the model's name, and up to three over closed sources as admin. `python -m soca_fm.chat tool NAME JSON --admin` shows what the model would be told when an admin asks; it sends nothing.
 - To deploy: pull, web build, `jobs restart api`, `jobs restart chat`. No migration.
 
+## 2026-12-24: Training data: which series are good enough to learn from, D-207 (code)
+
+- New dashboard "Training data" for people who are logged in. In front the series one can use, by field, with their years and values, in three groups: enough for learning, tuning and testing; shorter; only to learn from. The least length and the years of the test can be chosen, and all counts follow. Below, every series with a strip of its years and the reason if it is left out, and series with what goes beside them on one line of time.
+- What can be taken: the list and a data card for the choice made, and the command that writes the values on the server. Only what may be passed on, unless asked for by those who may see the rest.
+- New tables (migration 0037), new job `training_data`, once a week at 05:00, which reads the hourly and daily means and judges every series by `configs/corpus/v1.yaml`. Until its first run the dashboard says that there is nothing to show.
+- To deploy: pull; `alembic upgrade head`; `jobs restart api`; start the job `training_data`; web build; load the dashboards. Then the first judgement once by hand.
+
 ## 2026-12-24: River quality from ARSO: the corrected files, and links only to what we got, D-206 (code)
 
 - The first fetch ended at once: ARSO has replaced the file of 2015, and the old address is gone. The addresses are now those on ARSO's pages of 2026, where 2015 to 2019 are corrected files. Where one is gone, the page of that year is read for the present one, a year without a file is left out, and a run makes at most 12 requests.

@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuantities, useSeries, useSeriesList, type DashboardWidget } from '../api/queries';
 import { plainCode, seriesLabel } from '../format';
 import css from './dashboard.module.css';
-import { ARRIVALS_VIEWS, BATTERY_VIEWS, BASIN_VIEWS, BED_VIEWS, BURJA_VIEWS, CHARGE_VIEWS, POWER_VIEWS, BUOY_VIEWS, LAKE_VIEWS, RADIATION_VIEWS, SNOW_VIEWS, SUN_VIEWS, MARKET_VIEWS, TOWN_VIEWS, INDICATORS, PERIODS, type Of, type Period } from './spec';
+import { ARRIVALS_VIEWS, TRAINING_VIEWS, BATTERY_VIEWS, BASIN_VIEWS, BED_VIEWS, BURJA_VIEWS, CHARGE_VIEWS, POWER_VIEWS, BUOY_VIEWS, LAKE_VIEWS, RADIATION_VIEWS, SNOW_VIEWS, SUN_VIEWS, MARKET_VIEWS, TOWN_VIEWS, INDICATORS, PERIODS, type Of, type Period } from './spec';
 
 interface Props<W extends DashboardWidget> {
   widget: W;
@@ -375,6 +375,16 @@ function Fields({ widget: w, onChange, hasFilter }: Props<DashboardWidget> & { h
           label={t('dashboardEditor.view')}
           value={w.view ?? 'day'}
           options={POWER_VIEWS.map((v) => [v, t(`power.view.${v}`)])}
+          onChange={(view) => onChange({ ...w, view })}
+        />
+      );
+
+    case 'training_data':
+      return (
+        <Select
+          label={t('dashboardEditor.view')}
+          value={w.view ?? 'proposal'}
+          options={TRAINING_VIEWS.map((v) => [v, t(`training.view.${v}`)])}
           onChange={(view) => onChange({ ...w, view })}
         />
       );

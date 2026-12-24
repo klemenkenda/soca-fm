@@ -5343,7 +5343,8 @@
                     "sun_price": "#/components/schemas/SunPriceWidget",
                     "table": "#/components/schemas/TableWidget",
                     "text": "#/components/schemas/TextWidget",
-                    "timeseries": "#/components/schemas/TimeseriesWidget"
+                    "timeseries": "#/components/schemas/TimeseriesWidget",
+                    "training_data": "#/components/schemas/TrainingDataWidget"
                   },
                   "propertyName": "type"
                 },
@@ -5431,6 +5432,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/SourceArrivalsWidget"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TrainingDataWidget"
                   },
                   {
                     "$ref": "#/components/schemas/TextWidget"
@@ -21946,6 +21950,1272 @@
         "title": "TrafficJam",
         "type": "object"
       },
+      "TrainingBeside": {
+        "additionalProperties": false,
+        "properties": {
+          "context": {
+            "description": "How many series stand beside it.",
+            "title": "Context",
+            "type": "integer"
+          },
+          "domain": {
+            "enum": [
+              "water",
+              "weather",
+              "air",
+              "radiation",
+              "energy",
+              "mobility",
+              "earth",
+              "society",
+              "other"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "export": {
+            "title": "Export",
+            "type": "boolean"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "known": {
+            "description": "Known only up to now, or in advance.",
+            "enum": [
+              "past",
+              "ahead"
+            ],
+            "title": "Known",
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "licence": {
+            "enum": [
+              "open",
+              "inside",
+              "no"
+            ],
+            "title": "Licence",
+            "type": "string"
+          },
+          "licence_title": {
+            "title": "Licence Title",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parts": {
+            "$ref": "#/components/schemas/TrainingParts"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainingReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "series_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for what is computed, such as the calendar.",
+            "title": "Series Id"
+          },
+          "share": {
+            "description": "How much of the usable stretch is there, in %.",
+            "title": "Share",
+            "type": "number"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "source_title": {
+            "title": "Source Title",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "whole",
+              "short",
+              "train",
+              "left"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "integer"
+          },
+          "stretches": {
+            "description": "All stretches above the floor, each as its first and last day; values and parts count them all.",
+            "items": {
+              "items": {
+                "format": "date",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Stretches",
+            "type": "array"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "usable_first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usable First"
+          },
+          "usable_last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usable Last"
+          },
+          "usable_years": {
+            "description": "The longest stretch without a big gap.",
+            "title": "Usable Years",
+            "type": "number"
+          },
+          "values": {
+            "title": "Values",
+            "type": "integer"
+          },
+          "why": {
+            "enum": [
+              "upstream",
+              "same_place",
+              "near",
+              "catchment_rain",
+              "calendar",
+              "weather_issued",
+              "day_ahead"
+            ],
+            "title": "Why",
+            "type": "string"
+          },
+          "years": {
+            "description": "How full each year is, in %, from `first_year` on; null before the first and after the last value.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "series_id",
+          "name",
+          "place",
+          "quantity",
+          "unit",
+          "step_s",
+          "domain",
+          "source",
+          "source_title",
+          "licence",
+          "licence_title",
+          "export",
+          "state",
+          "reason",
+          "first",
+          "last",
+          "usable_years",
+          "usable_first",
+          "usable_last",
+          "stretches",
+          "parts",
+          "values",
+          "share",
+          "context",
+          "years",
+          "known",
+          "why"
+        ],
+        "title": "TrainingBeside",
+        "type": "object"
+      },
+      "TrainingContextPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingTarget"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "next_cursor",
+          "items"
+        ],
+        "title": "TrainingContextPage",
+        "type": "object"
+      },
+      "TrainingCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "context": {
+            "description": "Of the usable ones, those with others beside them.",
+            "title": "Context",
+            "type": "integer"
+          },
+          "left": {
+            "description": "Cannot be used.",
+            "title": "Left",
+            "type": "integer"
+          },
+          "short": {
+            "description": "Usable, but not enough for all three parts.",
+            "title": "Short",
+            "type": "integer"
+          },
+          "train": {
+            "description": "Long, but ended before the test.",
+            "title": "Train",
+            "type": "integer"
+          },
+          "values": {
+            "description": "Values of the usable ones.",
+            "title": "Values",
+            "type": "integer"
+          },
+          "whole": {
+            "description": "Enough in all three parts.",
+            "title": "Whole",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "whole",
+          "short",
+          "train",
+          "left",
+          "context",
+          "values"
+        ],
+        "title": "TrainingCounts",
+        "type": "object"
+      },
+      "TrainingData": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingDomain"
+            },
+            "title": "Domains",
+            "type": "array"
+          },
+          "export": {
+            "$ref": "#/components/schemas/TrainingExport"
+          },
+          "first_year": {
+            "title": "First Year",
+            "type": "integer"
+          },
+          "last_year": {
+            "title": "Last Year",
+            "type": "integer"
+          },
+          "quantities": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingQuantity"
+            },
+            "title": "Quantities",
+            "type": "array"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingReasonCount"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "rule": {
+            "$ref": "#/components/schemas/TrainingRule"
+          },
+          "split": {
+            "description": "The one that is used here.",
+            "title": "Split",
+            "type": "string"
+          },
+          "splits": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingSplit"
+            },
+            "title": "Splits",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TrainingCounts"
+          }
+        },
+        "required": [
+          "computed_at",
+          "splits",
+          "split",
+          "rule",
+          "first_year",
+          "last_year",
+          "totals",
+          "domains",
+          "reasons",
+          "quantities",
+          "export"
+        ],
+        "title": "TrainingData",
+        "type": "object"
+      },
+      "TrainingDataWidget": {
+        "additionalProperties": false,
+        "description": "The series good enough to train a forecasting model with: the proposal by field, each series, or a series with\nwhat goes beside it.",
+        "properties": {
+          "title_en": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its own title; without one the widget names itself.",
+            "title": "Title En"
+          },
+          "title_sl": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Sl"
+          },
+          "type": {
+            "const": "training_data",
+            "title": "Type",
+            "type": "string"
+          },
+          "view": {
+            "default": "proposal",
+            "enum": [
+              "proposal",
+              "single",
+              "context"
+            ],
+            "title": "View",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "TrainingDataWidget",
+        "type": "object"
+      },
+      "TrainingDomain": {
+        "additionalProperties": false,
+        "properties": {
+          "context": {
+            "description": "Of the usable ones, those with others beside them.",
+            "title": "Context",
+            "type": "integer"
+          },
+          "domain": {
+            "enum": [
+              "water",
+              "weather",
+              "air",
+              "radiation",
+              "energy",
+              "mobility",
+              "earth",
+              "society",
+              "other"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "left": {
+            "description": "Cannot be used.",
+            "title": "Left",
+            "type": "integer"
+          },
+          "licences": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingLicence"
+            },
+            "title": "Licences",
+            "type": "array"
+          },
+          "short": {
+            "description": "Usable, but not enough for all three parts.",
+            "title": "Short",
+            "type": "integer"
+          },
+          "soon": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingSoon"
+            },
+            "title": "Soon",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "train": {
+            "description": "Long, but ended before the test.",
+            "title": "Train",
+            "type": "integer"
+          },
+          "values": {
+            "description": "Values of the usable ones.",
+            "title": "Values",
+            "type": "integer"
+          },
+          "whole": {
+            "description": "Enough in all three parts.",
+            "title": "Whole",
+            "type": "integer"
+          },
+          "years": {
+            "description": "Usable series with values in each year, from `first_year` on.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "whole",
+          "short",
+          "train",
+          "left",
+          "context",
+          "values",
+          "domain",
+          "first",
+          "last",
+          "steps",
+          "licences",
+          "years",
+          "soon"
+        ],
+        "title": "TrainingDomain",
+        "type": "object"
+      },
+      "TrainingEnough": {
+        "additionalProperties": false,
+        "description": "Years of values.",
+        "properties": {
+          "test": {
+            "title": "Test",
+            "type": "number"
+          },
+          "train_d": {
+            "description": "Of daily series.",
+            "title": "Train D",
+            "type": "number"
+          },
+          "train_h": {
+            "description": "Of hourly series.",
+            "title": "Train H",
+            "type": "number"
+          },
+          "validation": {
+            "title": "Validation",
+            "type": "number"
+          }
+        },
+        "required": [
+          "train_h",
+          "train_d",
+          "validation",
+          "test"
+        ],
+        "title": "TrainingEnough",
+        "type": "object"
+      },
+      "TrainingExport": {
+        "additionalProperties": false,
+        "description": "The files with the values, which only the server can write: the open series, and `inside` with the others that\nthe caller may see.",
+        "properties": {
+          "bytes": {
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command"
+          },
+          "inside_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inside Command"
+          },
+          "inside_series": {
+            "description": "Usable series that may not be passed on; 0 for who may not see them.",
+            "title": "Inside Series",
+            "type": "integer"
+          },
+          "values": {
+            "title": "Values",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "values",
+          "bytes",
+          "command",
+          "inside_series",
+          "inside_command"
+        ],
+        "title": "TrainingExport",
+        "type": "object"
+      },
+      "TrainingLicence": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "open",
+              "inside",
+              "no"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "series": {
+            "title": "Series",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "series"
+        ],
+        "title": "TrainingLicence",
+        "type": "object"
+      },
+      "TrainingParts": {
+        "additionalProperties": false,
+        "description": "Years of values in each part: gaps do not count.",
+        "properties": {
+          "test": {
+            "title": "Test",
+            "type": "number"
+          },
+          "train": {
+            "title": "Train",
+            "type": "number"
+          },
+          "validation": {
+            "title": "Validation",
+            "type": "number"
+          }
+        },
+        "required": [
+          "train",
+          "validation",
+          "test"
+        ],
+        "title": "TrainingParts",
+        "type": "object"
+      },
+      "TrainingQuantity": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "series": {
+            "title": "Series",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "series"
+        ],
+        "title": "TrainingQuantity",
+        "type": "object"
+      },
+      "TrainingReason": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "n": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N"
+          },
+          "of": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Of"
+          },
+          "of_series": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a copy: the series that is kept.",
+            "title": "Of Series"
+          }
+        },
+        "required": [
+          "code",
+          "n",
+          "of"
+        ],
+        "title": "TrainingReason",
+        "type": "object"
+      },
+      "TrainingReasonCount": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "series": {
+            "title": "Series",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "series"
+        ],
+        "title": "TrainingReasonCount",
+        "type": "object"
+      },
+      "TrainingRule": {
+        "additionalProperties": false,
+        "properties": {
+          "enough": {
+            "$ref": "#/components/schemas/TrainingEnough",
+            "description": "What a series needs in these parts to count as `whole`."
+          },
+          "floor_d": {
+            "description": "The same for daily series.",
+            "title": "Floor D",
+            "type": "number"
+          },
+          "floor_h": {
+            "description": "Hourly series with a shorter usable stretch are left out.",
+            "title": "Floor H",
+            "type": "number"
+          },
+          "max_gap_days": {
+            "description": "A longer gap ends the usable stretch of an hourly series.",
+            "title": "Max Gap Days",
+            "type": "number"
+          },
+          "max_gap_days_d": {
+            "description": "The same for daily series.",
+            "title": "Max Gap Days D",
+            "type": "number"
+          },
+          "share": {
+            "description": "How much of the usable stretch has to be there, in %.",
+            "title": "Share",
+            "type": "number"
+          }
+        },
+        "required": [
+          "floor_h",
+          "floor_d",
+          "share",
+          "max_gap_days",
+          "max_gap_days_d",
+          "enough"
+        ],
+        "title": "TrainingRule",
+        "type": "object"
+      },
+      "TrainingSeries": {
+        "additionalProperties": false,
+        "properties": {
+          "context": {
+            "description": "How many series stand beside it.",
+            "title": "Context",
+            "type": "integer"
+          },
+          "domain": {
+            "enum": [
+              "water",
+              "weather",
+              "air",
+              "radiation",
+              "energy",
+              "mobility",
+              "earth",
+              "society",
+              "other"
+            ],
+            "title": "Domain",
+            "type": "string"
+          },
+          "export": {
+            "title": "Export",
+            "type": "boolean"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "licence": {
+            "enum": [
+              "open",
+              "inside",
+              "no"
+            ],
+            "title": "Licence",
+            "type": "string"
+          },
+          "licence_title": {
+            "title": "Licence Title",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parts": {
+            "$ref": "#/components/schemas/TrainingParts"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainingReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "series_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for what is computed, such as the calendar.",
+            "title": "Series Id"
+          },
+          "share": {
+            "description": "How much of the usable stretch is there, in %.",
+            "title": "Share",
+            "type": "number"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "source_title": {
+            "title": "Source Title",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "whole",
+              "short",
+              "train",
+              "left"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "integer"
+          },
+          "stretches": {
+            "description": "All stretches above the floor, each as its first and last day; values and parts count them all.",
+            "items": {
+              "items": {
+                "format": "date",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Stretches",
+            "type": "array"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "usable_first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usable First"
+          },
+          "usable_last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usable Last"
+          },
+          "usable_years": {
+            "description": "The longest stretch without a big gap.",
+            "title": "Usable Years",
+            "type": "number"
+          },
+          "values": {
+            "title": "Values",
+            "type": "integer"
+          },
+          "years": {
+            "description": "How full each year is, in %, from `first_year` on; null before the first and after the last value.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "series_id",
+          "name",
+          "place",
+          "quantity",
+          "unit",
+          "step_s",
+          "domain",
+          "source",
+          "source_title",
+          "licence",
+          "licence_title",
+          "export",
+          "state",
+          "reason",
+          "first",
+          "last",
+          "usable_years",
+          "usable_first",
+          "usable_last",
+          "stretches",
+          "parts",
+          "values",
+          "share",
+          "context",
+          "years"
+        ],
+        "title": "TrainingSeries",
+        "type": "object"
+      },
+      "TrainingSeriesPage": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingSeries"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "next_cursor",
+          "items"
+        ],
+        "title": "TrainingSeriesPage",
+        "type": "object"
+      },
+      "TrainingSoon": {
+        "additionalProperties": false,
+        "description": "Series of one step that are still too young.",
+        "properties": {
+          "by": {
+            "description": "The day by which nine of ten of them are long enough, if they go on.",
+            "format": "date",
+            "title": "By",
+            "type": "string"
+          },
+          "series": {
+            "title": "Series",
+            "type": "integer"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step_s",
+          "series",
+          "by"
+        ],
+        "title": "TrainingSoon",
+        "type": "object"
+      },
+      "TrainingSplit": {
+        "additionalProperties": false,
+        "description": "Three parts in time, the same for all series; each begins the day after the one before it ends.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "test_until": {
+            "format": "date",
+            "title": "Test Until",
+            "type": "string"
+          },
+          "train_until": {
+            "format": "date",
+            "title": "Train Until",
+            "type": "string"
+          },
+          "validation_until": {
+            "format": "date",
+            "title": "Validation Until",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "train_until",
+          "validation_until",
+          "test_until"
+        ],
+        "title": "TrainingSplit",
+        "type": "object"
+      },
+      "TrainingStep": {
+        "additionalProperties": false,
+        "properties": {
+          "series": {
+            "title": "Series",
+            "type": "integer"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "integer"
+          },
+          "values": {
+            "title": "Values",
+            "type": "integer"
+          },
+          "whole": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "By division of time: how many would have enough in all three parts.",
+            "title": "Whole",
+            "type": "object"
+          }
+        },
+        "required": [
+          "step_s",
+          "series",
+          "values",
+          "whole"
+        ],
+        "title": "TrainingStep",
+        "type": "object"
+      },
+      "TrainingTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "beside": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingBeside"
+            },
+            "title": "Beside",
+            "type": "array"
+          },
+          "target": {
+            "$ref": "#/components/schemas/TrainingSeries"
+          }
+        },
+        "required": [
+          "target",
+          "beside"
+        ],
+        "title": "TrainingTarget",
+        "type": "object"
+      },
       "UsedDashboard": {
         "additionalProperties": false,
         "properties": {
@@ -35960,6 +37230,1285 @@
         "summary": "A vector tile of one layer",
         "tags": [
           "map"
+        ]
+      }
+    },
+    "/api/v1/training-data": {
+      "get": {
+        "description": "Counts of the usable series the caller may see, for one division of time and one least length.",
+        "operationId": "proposal_api_v1_training_data_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "split",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Split"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_h",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min H"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_d",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min D"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingData"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The proposed data by field",
+        "tags": [
+          "training-data"
+        ]
+      }
+    },
+    "/api/v1/training-data/card.md": {
+      "get": {
+        "description": "What is in the set, how it was chosen, the licence of each source, and the known limits.",
+        "operationId": "as_card_api_v1_training_data_card_md_get",
+        "parameters": [
+          {
+            "description": "Also the series that may not be passed on, for who may see them.",
+            "in": "query",
+            "name": "inside",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also the series that may not be passed on, for who may see them.",
+              "title": "Inside",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          },
+          {
+            "in": "query",
+            "name": "split",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Split"
+            }
+          },
+          {
+            "description": "Least usable years of an hourly series.",
+            "in": "query",
+            "name": "min_h",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Least usable years of an hourly series.",
+              "title": "Min H"
+            }
+          },
+          {
+            "description": "Least usable years of a daily series.",
+            "in": "query",
+            "name": "min_d",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Least usable years of a daily series.",
+              "title": "Min D"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "water",
+                    "weather",
+                    "air",
+                    "radiation",
+                    "energy",
+                    "mobility",
+                    "earth",
+                    "society",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain"
+            }
+          },
+          {
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Quantity"
+            }
+          },
+          {
+            "description": "Seconds between two values.",
+            "in": "query",
+            "name": "step",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Seconds between two values.",
+              "title": "Step"
+            }
+          },
+          {
+            "in": "query",
+            "name": "licence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Licence"
+            }
+          },
+          {
+            "description": "`taken` is `whole`, `short` and `train` together.",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "taken",
+                    "whole",
+                    "short",
+                    "train",
+                    "left"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`taken` is `whole`, `short` and `train` together.",
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The data card of the chosen series",
+        "tags": [
+          "training-data"
+        ]
+      }
+    },
+    "/api/v1/training-data/context": {
+      "get": {
+        "description": "Usable series, each with those that help to forecast it.",
+        "operationId": "context_api_v1_training_data_context_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 5,
+              "maximum": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          },
+          {
+            "in": "query",
+            "name": "split",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Split"
+            }
+          },
+          {
+            "description": "Least usable years of an hourly series.",
+            "in": "query",
+            "name": "min_h",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Least usable years of an hourly series.",
+              "title": "Min H"
+            }
+          },
+          {
+            "description": "Least usable years of a daily series.",
+            "in": "query",
+            "name": "min_d",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Least usable years of a daily series.",
+              "title": "Min D"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "water",
+                    "weather",
+                    "air",
+                    "radiation",
+                    "energy",
+                    "mobility",
+                    "earth",
+                    "society",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain"
+            }
+          },
+          {
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Quantity"
+            }
+          },
+          {
+            "description": "Seconds between two values.",
+            "in": "query",
+            "name": "step",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Seconds between two values.",
+              "title": "Step"
+            }
+          },
+          {
+            "in": "query",
+            "name": "licence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Licence"
+            }
+          },
+          {
+            "description": "`taken` is `whole`, `short` and `train` together.",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "taken",
+                    "whole",
+                    "short",
+                    "train",
+                    "left"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`taken` is `whole`, `short` and `train` together.",
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingContextPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Series with others beside them",
+        "tags": [
+          "training-data"
+        ]
+      }
+    },
+    "/api/v1/training-data/list.csv": {
+      "get": {
+        "description": "No values, only which series, their usable stretch, parts and licence.",
+        "operationId": "as_list_api_v1_training_data_list_csv_get",
+        "parameters": [
+          {
+            "description": "Also the series that may not be passed on, for who may see them.",
+            "in": "query",
+            "name": "inside",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also the series that may not be passed on, for who may see them.",
+              "title": "Inside",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          },
+          {
+            "in": "query",
+            "name": "split",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Split"
+            }
+          },
+          {
+            "description": "Least usable years of an hourly series.",
+            "in": "query",
+            "name": "min_h",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Least usable years of an hourly series.",
+              "title": "Min H"
+            }
+          },
+          {
+            "description": "Least usable years of a daily series.",
+            "in": "query",
+            "name": "min_d",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Least usable years of a daily series.",
+              "title": "Min D"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "water",
+                    "weather",
+                    "air",
+                    "radiation",
+                    "energy",
+                    "mobility",
+                    "earth",
+                    "society",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain"
+            }
+          },
+          {
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Quantity"
+            }
+          },
+          {
+            "description": "Seconds between two values.",
+            "in": "query",
+            "name": "step",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Seconds between two values.",
+              "title": "Step"
+            }
+          },
+          {
+            "in": "query",
+            "name": "licence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Licence"
+            }
+          },
+          {
+            "description": "`taken` is `whole`, `short` and `train` together.",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "taken",
+                    "whole",
+                    "short",
+                    "train",
+                    "left"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`taken` is `whole`, `short` and `train` together.",
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The chosen series as a list",
+        "tags": [
+          "training-data"
+        ]
+      }
+    },
+    "/api/v1/training-data/series": {
+      "get": {
+        "description": "The usable stretch, the years of values in each part, and the reason where one is left out.",
+        "operationId": "series_api_v1_training_data_series_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "usable",
+              "enum": [
+                "usable",
+                "name",
+                "values",
+                "share"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          },
+          {
+            "in": "query",
+            "name": "split",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Split"
+            }
+          },
+          {
+            "description": "Least usable years of an hourly series.",
+            "in": "query",
+            "name": "min_h",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Least usable years of an hourly series.",
+              "title": "Min H"
+            }
+          },
+          {
+            "description": "Least usable years of a daily series.",
+            "in": "query",
+            "name": "min_d",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Least usable years of a daily series.",
+              "title": "Min D"
+            }
+          },
+          {
+            "in": "query",
+            "name": "domain",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "water",
+                    "weather",
+                    "air",
+                    "radiation",
+                    "energy",
+                    "mobility",
+                    "earth",
+                    "society",
+                    "other"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Domain"
+            }
+          },
+          {
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Quantity"
+            }
+          },
+          {
+            "description": "Seconds between two values.",
+            "in": "query",
+            "name": "step",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Seconds between two values.",
+              "title": "Step"
+            }
+          },
+          {
+            "in": "query",
+            "name": "licence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Licence"
+            }
+          },
+          {
+            "description": "`taken` is `whole`, `short` and `train` together.",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "taken",
+                    "whole",
+                    "short",
+                    "train",
+                    "left"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`taken` is `whole`, `short` and `train` together.",
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingSeriesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Every series, taken or left out, and why",
+        "tags": [
+          "training-data"
         ]
       }
     }
