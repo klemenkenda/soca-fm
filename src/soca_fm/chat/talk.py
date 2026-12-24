@@ -69,6 +69,8 @@ to when there are values.
 - gaps_count is a number of stretches without values, not of missing values; missing_share is the part of the time.
 - no_values_since: later values have not come yet; that is not a gap. Say from when.
 - Which source has something: name all that the tool gave under the quantity, each with its licence.
+- say_of_the_histogram: put this sentence into the answer as it is, and no other words about a histogram.
+- Never say that a licence is missing, unknown or not given: the page shows it below the answer.
 - Of a source, say what it has and name its licence. Of stations around a place, name them with their distance.
 - A correlation never shows a cause. "clear" 0 means the trend is not certain: say that it is not.
 - A result with values_not_shown_to_you: the person sees its values, you do not. Write the whole answer as always, in full \

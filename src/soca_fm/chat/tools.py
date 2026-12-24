@@ -1185,9 +1185,9 @@ class Desk:
             return said
         shut = any(r["shut"] for r in fresh)
         d = compute.distribution([r["x"] for r in fresh])
-        of, bars = unit(fresh[0]["unit"]), d.pop("bars")
+        of, (bars, below, above) = unit(fresh[0]["unit"]), d.pop("bars")
         ends = {"lowest_place": min(fresh, key=lambda r: r["x"]), "highest_place": max(fresh, key=lambda r: r["x"])}
-        most = max(bars, key=lambda b: b[2])
+        most = max(bars[below : len(bars) - above], key=lambda b: b[2])
         values = {
             "places": Value(d.pop("n")), **{k: Value(x, of) for k, x in d.items()},
             "commonest_from": Value(most[0], of), "commonest_to": Value(most[1], of),
@@ -1204,9 +1204,14 @@ class Desk:
                 self._tell(str(r["place"]))
             said["paths_of_the_lowest_and_the_highest"] = [f"/series/{r['series_id']}" for r in ends.values()]
         key = self._add(Result(name, code if shut else name, values, shut))
+        sl = self.lang == "sl"
         points = [[f"{words.number(lo, self.lang)} \N{EN DASH} {words.number(hi, self.lang)}" if hi > lo else words.number(lo, self.lang), n]
                   for lo, hi, n in bars]  # fmt: skip
-        what = "število krajev po vrednosti" if self.lang == "sl" else "number of places by value"
+        if below:
+            points[0][0] = f"{'pod' if sl else 'below'} {words.number(bars[0][1], self.lang)}"
+        if above:
+            points[-1][0] = f"{'nad' if sl else 'above'} {words.number(bars[-1][0], self.lang)}"
+        what = "število krajev po vrednosti" if sl else "number of places by value"
         line = {"series_id": None, "name": f"{name}: {what}{f' ({of})' if of else ''}", "unit": None, "points": points,
                 "few_values": []}  # fmt: skip
         first, last = values["oldest_at"].x.isoformat(), values["newest_at"].x.isoformat()
@@ -1214,7 +1219,8 @@ class Desk:
             {"type": "chart", "kind": "bars", "series": [line], "category": "range", "from": first, "to": last}
         )
         self.blocks.append({"type": "method", "items": self._origins(fresh, code), "how": "distribution"})
-        return {"results": [self._told(key)], **said, "shown_on_the_page": ["histogram"]}
+        say = "Porazdelitev je na sliki spodaj." if sl else "The picture below shows how they are spread."
+        return {"results": [self._told(key)], **said, "shown_on_the_page": ["histogram"], "say_of_the_histogram": say}
 
     def _waters(self, places: Sequence[int]) -> dict[int, tuple[str, str | None]]:
         """What water these places measure: (its kind, its name). What is no place of water is left out."""

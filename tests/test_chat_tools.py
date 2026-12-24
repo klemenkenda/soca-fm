@@ -11,7 +11,7 @@ import pytest
 pytest.importorskip("psycopg")
 
 from soca_fm.auth.access import Access
-from soca_fm.chat import tools, words
+from soca_fm.chat import compute, tools, words
 from soca_fm.chat.tools import Desk
 
 TWIN = Path(__file__).parent / "fixtures" / "twin_small.sql"
@@ -719,3 +719,39 @@ def test_of_two_quantities_that_are_meant_the_open_one_is_told(twin):
         "traffic_flow"
     ] and not d.none_open
     assert len(desk(twin, GRANTED).run("find", {"text": "traffic counts"})["quantities"]) == 2
+
+
+def test_one_far_value_does_not_make_a_row_of_empty_bars():
+    near = [x / 10 for x in range(-90, 41)]
+    got, below, above = compute.bars([-24.0, *near])
+    assert (below, above) == (1, 0) and got[0] == (-24.0, got[1][0], 1) and sum(b[2] for b in got) == 132
+    assert all(b[2] for b in got) and len(got) > 6  # what is near is drawn finer
+    assert compute.bars([*near, 60.0, 61.0])[1:] == (0, 1)
+    assert compute.bars(near)[1:] == (0, 0)
+    assert compute.bars([1.0, 1.0, 1.0, 50.0])[1:] == (0, 0)  # of four values one is not few
+    assert compute.bars([*near, *[60.0] * 40])[1:] == (0, 0)  # two groups are what is to be seen
+
+
+def test_the_far_bar_is_named_and_never_the_commonest(twin):
+    """And the words about the picture are ours: the model wrote broken Slovenian for "histogram"."""
+    twin.execute(
+        "INSERT INTO entity (entity_id, type, name, geom, access_class) OVERRIDING SYSTEM VALUE "
+        "SELECT 900 + n, 'station', 'Far ' || n, ST_SetSRID(ST_Point(15, 46), 4326), 'public' "
+        "FROM generate_series(1, 30) n"
+    )
+    twin.execute(
+        "INSERT INTO series (series_id, key, source_id, entity_id, quantity_id, variable, unit, statistic, period, kind, "
+        "official, access_class) OVERRIDING SYSTEM VALUE SELECT 900 + n, 'arso_live:far' || n, 1, 900 + n, quantity_id, 't', "
+        "'Cel', 'instant', '1 hour', 'measured', false, 'public' FROM quantity, generate_series(1, 30) n "
+        "WHERE code = 'air_temperature'"
+    )
+    twin.execute(
+        "INSERT INTO series_latest (series_id, ts, value) SELECT 900 + n, %s, CASE n WHEN 1 THEN -200 ELSE n / 10.0 END "
+        "FROM generate_series(1, 30) n",
+        [NOW - dt.timedelta(hours=1)],
+    )
+    d = desk(twin, lang="sl")
+    got = d.run("distribution", {"quantity": "air_temperature"})
+    names = [p[0] for p in d.blocks[0]["series"][0]["points"]]
+    assert names[0].startswith("pod ") and got["say_of_the_histogram"] == "Porazdelitev je na sliki spodaj."
+    assert "200" not in got["results"][0]["values"]["commonest_from"]

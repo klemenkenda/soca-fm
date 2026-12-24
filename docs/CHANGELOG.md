@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper's histogram reads better, and closed answers of a trial can be checked, D-209 (code)
+
+- Few values far from all others share one bar at the end ("below -10") in place of a row of empty bars. Below the bars stands only where each begins, and the labels no longer run into each other.
+- One sentence of ours points to the picture, in correct Slovenian. The helper no longer says that a licence is not given; the box below has it.
+- A trial keeps its whole answers over closed data, with the values, in `data/chat_closed/` on the machine where it ran: one file per trial, for its account only, in no backup, deleted after 7 days. Until now nobody could check the values in them.
+- To deploy: pull, build the web, `jobs restart chat`. No migration.
+
 ## 2026-12-24: Two answers of the helper that were not right, D-209 (code)
 
 - Read after the trial with the rights of the person: 23 of 25 answers right, one half right, one wrong. Of the seven over closed data the words were read, not the values.
