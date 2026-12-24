@@ -212,6 +212,7 @@ from .scenarios import (
     WinterRoad,
 )
 from .sun_price import SunPriceDay, SunPriceSun, SunPriceYears
+from .training_data import TrainingContextPage, TrainingData, TrainingSeriesPage
 
 __all__ = [
     "AcknowledgeMany",
@@ -421,6 +422,9 @@ __all__ = [
     "TokenList",
     "TrafficCounter",
     "TrafficJam",
+    "TrainingContextPage",
+    "TrainingData",
+    "TrainingSeriesPage",
     "UsedDashboard",
     "UsedForecast",
     "User",

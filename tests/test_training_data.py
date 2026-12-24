@@ -1,0 +1,342 @@
+"""The data set for training (D-207): the judgement of the values, the choice among series, what stands beside a target."""
+
+import datetime as dt
+import json
+
+import numpy as np
+import pytest
+
+from soca_fm.training_data import context, sets
+from soca_fm.training_data.judge import Reason, copies, judge, stretches
+
+H, D = sets.config()["steps"]["1h"], sets.config()["steps"]["1d"]
+SPLIT = sets.config()["splits"]["b"]
+
+
+def noise(n, seed=0):
+    return np.random.default_rng(seed).normal(10, 3, n)
+
+
+# ------------------------------------------------------------------ one series
+def test_a_long_hole_cuts_a_series_and_both_sides_are_used():
+    y = noise(12000)
+    y[4000 : 4000 + H["hole"] + 1] = np.nan
+    y[8000 : 8000 + H["hole"]] = np.nan  # as long as may be: it stays a gap
+    assert judge(y, H).stretches == [(0, 4000), (4000 + H["hole"] + 1, 12000)]
+
+
+def test_a_stretch_shorter_than_the_floor_is_no_example():
+    y = noise(H["floor"] + 500)
+    y[300 : 300 + H["hole"] + 1] = np.nan
+    found = judge(y, H)
+    assert found.stretches == [(300 + H["hole"] + 1, len(y))]
+    assert found.used.sum() == len(y) - 301 - H["hole"]
+    assert judge(noise(H["floor"] - 1), H).reason.code == "too_short"
+    assert judge(noise(H["floor"]), H).reason is None
+
+
+def test_readings_of_a_sensor_that_stands_still_are_taken_out():
+    y = noise(5000)
+    y[1000 : 1000 + H["still"]] = 7.0
+    found = judge(y, H)
+    assert found.reason is None and not found.known[1000 : 1000 + H["still"]].any()
+    y[1000:4000] = 7.0
+    assert judge(y, H).reason.code == "stuck"
+    dry = noise(5000)
+    dry[1000:4000] = 0.0
+    assert judge(dry, H, zero_is_normal=True).reason is None
+
+
+def test_what_is_no_series_says_what_it_is():
+    monthly = np.full(3000, np.nan)
+    monthly[::30] = noise(100)
+    assert judge(monthly, D).reason.code == "samples"
+    assert judge(np.repeat([1.0, 2.0], 1000), D).reason.code == "constant"
+    assert judge(np.full(10, np.nan), D).reason.code == "gaps"
+    thin = noise(4000)
+    thin[np.random.default_rng(1).random(4000) < 0.45] = np.nan
+    assert judge(thin, D).reason is None
+    assert stretches(np.isfinite(thin), D["hole"], D["floor"], 0.9) == []
+
+
+def test_copies_are_found_by_equal_values_not_by_common_zeros():
+    a = noise(1000)
+    rain, other = np.zeros(1000), np.zeros(1000)
+    rain[::5], other[::5] = noise(200, 2), noise(200, 3)
+    wild = a.copy()
+    wild[5] = 1e300  # one impossible value does not make everything equal
+    assert copies([0, 100], [a, a[100:]], 0.95, 365) == [(0, 1, 1.0)]
+    assert copies([0, 0], [rain, other], 0.95, 365) == []
+    assert copies([0, 0], [wild, noise(1000, 5)], 0.95, 365) == []
+
+
+# ------------------------------------------------------------------ all of them
+def series(id_, source="arso_hydro", quantity="discharge", step="1d", first=1990, last=2026, entity=1, **more):
+    """Full from the first to the last year."""
+    n = 730 if step == "1h" else 30
+    return sets.Series(id_, source, quantity, more.pop("variable", quantity), more.pop("statistic", "mean"), entity, step,
+                       [(dt.date(first, 1, 1), dt.date(last, 12, 31))], (first - 1970) * 12, [n] * 12 * (last - first + 1), **more)  # fmt: skip
+
+
+def test_length_sorts_and_does_not_throw_out():
+    assert sets.sort(series(1), SPLIT) == "whole"
+    assert sets.sort(series(1, last=2023), SPLIT) == "train"
+    assert sets.sort(series(1, last=2024), SPLIT) == "short"
+    assert sets.sort(series(1, first=2025), SPLIT) == "short"
+    assert sets.sort(series(1, step="1h", first=2023), SPLIT) == "whole"
+    assert sets.sort(series(1, first=2023), SPLIT) == "short"  # a year of days is little to train on
+    assert sets.sort(series(1, first=2020, last=2023), SPLIT, least=5) == "left"
+    year = sets.Series(1, "x", "q", "", "", 1, "1d", [(dt.date(2025, 1, 1), dt.date(2025, 12, 31))], 660, [30] * 12)
+    assert sets.sort(year, SPLIT, least=1) == "short"  # 365 days are a year
+    got = sets.parts(series(1, first=2023, last=2025), SPLIT)
+    assert [round(got[p], 1) for p in sets.PARTS] == [1.0, 1.0, 1.0]
+
+
+def test_of_two_copies_the_open_one_stays_even_if_shorter():
+    a, b = series(1, "entsoe", "electric_load"), series(2, "energy_charts", "electric_load", first=2015)
+    sets.choose([a, b], [(1, 2, 0.99)])
+    assert b.reason is None
+    assert a.reason == Reason("duplicate", 0.99) and a.copy_of == 2 and a.values == 0
+
+
+def test_licences_households_and_many_of_a_kind():
+    water = series(1, "drinking_water", "turbidity")
+    unknown = series(2, "somebody_new")
+    home, load = series(3, "sunseed", "electric_energy", "1h"), series(4, "sunseed", "electric_load", "1h")
+    fuel = [series(10 + i, "goriva", "fuel_price", entity=i, variable="diesel", first=2000 + i) for i in range(15)]
+    twice = series(40, "goriva", "fuel_price", entity=0, variable="diesel")
+    sets.choose([water, unknown, home, load, *fuel, twice], [])
+    assert [s.reason.code for s in (water, unknown, home)] == ["licence", "licence", "household"]
+    assert load.reason.code == "company" and load.values == 0
+    kept = [s for s in [*fuel, twice] if s.reason is None]
+    assert len(kept) == 10 and len({s.entity for s in kept}) == 10
+
+
+def test_one_reading_of_a_thermometer_is_enough_by_the_hour():
+    all_ = [
+        series(i, "arso_meteo", "air_temperature", "1h", statistic=k)
+        for i, k in enumerate(("max", "instant", "mean", "min"))
+    ]
+    daily = [series(10 + i, "arso_meteo", "air_temperature", statistic=k) for i, k in enumerate(("max", "min"))]
+    sets.choose([*all_, *daily], [])
+    assert [s.statistic for s in all_ if s.reason is None] == ["mean"]
+    assert all(s.reason is None for s in daily)
+
+
+# ------------------------------------------------------------------ beside a target
+def test_a_river_gets_the_gauges_above_the_rain_nearby_and_only_issued_weather():
+    river, above, below = series(1, entity=1), series(2, entity=2), series(3, entity=3)
+    rain, far = series(4, "arso_meteo", "precipitation", entity=4), series(5, "arso_meteo", "precipitation", entity=5)
+    short = series(6, "arso_meteo", "precipitation", entity=4, first=2020, statistic="max")
+    places = {1: context.Place(46.0, 14.0), 2: context.Place(46.1, 14.0), 3: context.Place(45.9, 14.0),
+              4: context.Place(46.0, 14.1), 5: context.Place(46.5, 14.9)}  # fmt: skip
+    got = context.choose([river, above, below, rain, far, short], places, {1: [2], 3: [1]}, {})
+    assert [(b.series, b.why) for b in got[1] if b.series] == [(2, "upstream"), (4, "near")]
+    assert {b.code for b in got[1] if b.series is None} == {"calendar", "tp", "2t"}
+    assert all(b.known == "past" for b in got[1] if b.series)  # what is measured is never known in advance
+
+
+def test_no_weather_forecast_beside_what_ended_before_there_was_one():
+    old = series(1, last=2010)
+    got = context.choose([old], {}, {}, {})
+    assert [b.code for b in got[1]] == ["calendar"]
+
+
+def test_every_source_with_measured_series_has_a_licence_and_the_file_is_whole():
+    from soca_fm.registry import sources
+
+    cfg = sets.config()
+    named = set(cfg["licence"]) - {"default"}
+    assert not named - set(sources.modules()) - {"soca_rules"}
+    assert set(cfg["licence"].values()) <= {"open", "inside", "no"}
+    # what everybody may see on the site need not be free to pass on, but what only some may see is no gift by default
+    open_ = {k for k, v in cfg["licence"].items() if v == "open"}
+    closed = {k for k in open_ if sources.ACCESS.get(k, ("restricted",))[0] != "public"}
+    assert closed == {"gie", "sensor_community"}  # their terms are free; see the file
+    assert list(cfg["splits"]) == ["a", "b", "c"] and cfg["split"] in cfg["splits"]
+
+
+# ------------------------------------------------------------------ with a database
+@pytest.fixture
+def world(db_schema, monkeypatch):
+    pytest.importorskip("fastapi")
+    from soca_fm import config
+    from soca_fm.store import db as store
+    from soca_fm.store import maintenance
+
+    sep = "&" if "?" in db_schema.url else "?"
+    monkeypatch.setenv("SOCA_FM_DATABASE_URL", f"{db_schema.url}{sep}options=-csearch_path%3D{db_schema.name},public")
+    config.reload()
+    store.close()
+    now = dt.datetime(2026, 12, 20, tzinfo=dt.UTC)
+    with db_schema.connect(autocommit=True) as conn:
+        for name, class_ in (("arso_meteo", "public"), ("radioaktivnost", "restricted"), ("calendar", "restricted")):
+            conn.execute("INSERT INTO source (name, title, domain, licence, attribution, access_class) VALUES (%s, %s, %s, 'CC BY 4.0', 'Vir', %s)",
+                         [name, name.title(), {"radioaktivnost": "environment"}.get(name, "meteo"), class_])  # fmt: skip
+        conn.execute(
+            "INSERT INTO entity_type (code, name_en, geom_kind) VALUES ('monitoring_station', 'x', 'point') ON CONFLICT DO NOTHING"
+        )
+        conn.execute("INSERT INTO quantity (code, name_en, name_sl, unit, valid_min, valid_max) VALUES ('precipitation', 'Rain', 'Padavine', 'mm', 0, 500), "
+                     "('dose_rate', 'Dose rate', 'Hitrost doze', 'nSv/h', 0, 10000) ON CONFLICT DO NOTHING")  # fmt: skip
+        place = conn.execute("INSERT INTO entity (type, name, geom) VALUES ('monitoring_station', 'Here', ST_SetSRID(ST_MakePoint(14.5, 46), 4326)) "
+                             "RETURNING entity_id").fetchone()[0]  # fmt: skip
+        ids = {}
+        first = now - dt.timedelta(days=100)
+        for key, source, quantity, statistic, hours in (("rain", "arso_meteo", "precipitation", "sum", 2400),
+                                                        ("dose", "radioaktivnost", "dose_rate", "mean", 2400),
+                                                        ("young", "arso_meteo", "precipitation", "sum", 240)):  # fmt: skip
+            start = now - dt.timedelta(hours=hours)
+            ids[key] = conn.execute(
+                """INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, period, time_label, kind, access_class,
+                                       backend, first_ts, last_ts, n_obs)
+                   SELECT %s, s.source_id, %s, q.quantity_id, %s, 'x', %s, '1 hour', 'period_end', 'measured', s.access_class, 'db', %s, %s, %s
+                     FROM source s, quantity q WHERE s.name = %s AND q.code = %s RETURNING series_id""",
+                [key, place, quantity, statistic, start, now - dt.timedelta(hours=1), hours, source, quantity],
+            ).fetchone()[0]  # fmt: skip
+            values = np.abs(noise(hours, ids[key]))
+            if key == "dose":
+                values[50] = 1e9  # impossible: left out
+            with conn.cursor() as cur:
+                cur.executemany("INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, %s, %s, 0)",
+                                [(ids[key], start + dt.timedelta(hours=i), float(v)) for i, v in enumerate(values)])  # fmt: skip
+        maintenance.aggregates(pause_s=0, conn=conn, first_day=first.date())
+        yield conn, ids, now
+    store.close()
+    monkeypatch.undo()
+    config.reload()
+
+
+def test_judge_answer_and_export(world, tmp_path):
+    import pyarrow.parquet as pq
+
+    from soca_fm.auth import Access
+    from soca_fm.training_data import Choice, NotYet, as_card, as_csv, context_page, count, export, proposal
+    from soca_fm.training_data import series as page
+
+    conn, ids, now = world
+    with pytest.raises(NotYet):
+        proposal(conn, Access.system(), Choice())
+    assert count.run(conn, now) == {"series": 3, "taken": 2}
+
+    everybody, all_ = Access.anonymous(), Access.system()
+    body, sources = proposal(conn, all_, Choice())
+    assert body["totals"] == {"whole": 0, "short": 2, "train": 0, "left": 1, "context": 1, "values": 4799}
+    assert body["export"]["values"] == 2400 and body["export"]["inside_series"] == 1
+    assert body["export"]["inside_command"].endswith("--inside") and "--inside" not in body["export"]["command"]
+    assert {d["domain"]: [s["series"] for s in d["soon"]] for d in body["domains"]} == {
+        "weather": [1],
+        "radiation": [],
+    }
+    # neither a row nor a sum tells of what the caller may not see
+    body, sources = proposal(conn, everybody, Choice())
+    assert body["totals"]["values"] == 2400 and [d["domain"] for d in body["domains"]] == ["weather"]
+    assert "dose" not in as_csv(conn, everybody, Choice(), "en")
+    assert "radioaktivnost" not in as_card(conn, everybody, Choice(), "en")
+    # what may not leave is in a file only when it is asked for
+    assert "stays here" not in as_card(conn, all_, Choice(), "en") and "dose" not in as_csv(conn, all_, Choice(), "en")
+    assert "stays here" in as_card(conn, all_, Choice(inside=True), "en")
+    assert "ostane pri nas" in as_card(conn, all_, Choice(inside=True), "sl")
+    assert "dose" in as_csv(conn, all_, Choice(inside=True), "en")
+    assert "dose" not in as_csv(conn, everybody, Choice(inside=True), "en")
+    assert body["export"]["inside_series"] == 0 and body["export"]["inside_command"] is None
+
+    found, _ = page(conn, all_, Choice(state="taken"), "sl", sort="usable", cursor=None, limit=1)
+    assert (
+        found["total"] == 2
+        and found["next_cursor"] == "1"
+        and found["items"][0]["name"] in ("Padavine", "Hitrost doze")
+    )
+    left, _ = page(conn, all_, Choice(state="left"), "en", sort="name", cursor=None, limit=9)
+    assert left["items"][0]["reason"]["code"] == "too_short"
+    longer, _ = page(conn, all_, Choice(min_h=1), "en", sort="name", cursor=None, limit=9)
+    assert {i["state"] for i in longer["items"]} == {"left"} and longer["items"][0]["reason"]["of"] == 1
+
+    with_, _ = context_page(conn, all_, Choice(), "en", cursor=None, limit=5)
+    assert with_["items"][0]["target"]["series_id"] == ids["dose"]
+    assert [(b["series_id"], b["why"], b["known"]) for b in with_["items"][0]["beside"]] == [
+        (ids["rain"], "same_place", "past"), (None, "calendar", "ahead"), (None, "weather_issued", "ahead")]  # fmt: skip
+
+    out = tmp_path / "set"
+    manifest = export.export(conn, out, Choice())
+    rows = pq.read_table(out / "data" / "weather_1h.parquet").to_pandas()
+    assert (
+        manifest["series"] == 1 and set(rows["key"]) == {"rain"} and len(rows) == 2400
+    )  # what may not leave is not in it
+    # labelled by the end of the hour already: the time is not moved
+    assert rows["time"].min() == now - dt.timedelta(hours=2400)
+    assert json.loads((out / "split.json").read_text())["train_to"] == "2023-12-31"
+    assert "the values are those of the database on" in (out / "README.md").read_text(encoding="utf-8")
+    assert not (tmp_path / "set.unfinished").exists()
+    with pytest.raises(FileExistsError):
+        export.export(conn, out, Choice())
+    manifest = export.export(conn, tmp_path / "inside", Choice(), inside=True)
+    dose = pq.read_table(tmp_path / "inside" / "data" / "radiation_1h.parquet").to_pandas()
+    assert manifest["stays_here"] and len(dose) == 2399 and dose["value"].max() < 100
+
+
+def test_the_api_says_so_until_there_is_a_judgement_and_follows_the_rights(world):
+    from fastapi.testclient import TestClient
+
+    from soca_fm.api import models
+    from soca_fm.api.app import create_app
+    from soca_fm.training_data import count
+
+    conn, ids, now = world
+    client = TestClient(create_app(listen=False))
+    v1 = "/api/v1/training-data"
+    assert client.get(v1).status_code == 404
+    count.run(conn, now)
+    body = models.TrainingData.model_validate(client.get(v1).json())
+    assert body.totals.short == 1 and body.split == "b"
+    rows = models.TrainingSeriesPage.model_validate(client.get(f"{v1}/series").json())
+    assert {r.series_id for r in rows.items} == {ids["rain"], ids["young"]}
+    models.TrainingContextPage.model_validate(client.get(f"{v1}/context").json())
+    assert client.get(f"{v1}/list.csv").text.startswith("key,name,place")
+    assert client.get(f"{v1}/card.md").text.startswith("# Data card")
+
+
+def test_the_weather_goes_out_as_it_was_issued_at_the_nearest_point(world, tmp_path):
+    import pyarrow.parquet as pq
+
+    from soca_fm.training_data import Choice, count, export
+
+    conn, _, now = world
+    conn.execute(
+        "INSERT INTO source (name, title, domain, access_class) VALUES ('ecmwf_opendata', 'ECMWF', 'nwp', 'public')"
+    )
+    model = conn.execute("INSERT INTO model (name, version, kind) VALUES ('ecmwf_opendata:ifs/0p25', 'provider', 'nwp') RETURNING model_id").fetchone()[0]  # fmt: skip
+    points = {}
+    for point in ("46.00_14.50", "45.00_13.00"):
+        points[point] = conn.execute(
+            "INSERT INTO series (key, source_id, variable, kind, backend, access_class) SELECT %s, source_id, 'tp', 'forecast', 'forecast', 'public' "
+            "FROM source WHERE name = 'ecmwf_opendata' RETURNING series_id",
+            [f"ecmwf:{point}:tp"],
+        ).fetchone()[0]
+    for back in (2, 1):
+        issued = now - dt.timedelta(days=back)
+        run = conn.execute("INSERT INTO forecast_run (model_id, issue_time, status) VALUES (%s, %s, 'done') RETURNING run_id", [model, issued]).fetchone()[0]  # fmt: skip
+        for n, sid in enumerate(points.values()):
+            conn.execute("INSERT INTO forecast_value (run_id, series_id, valid_ts, q, value) VALUES (%s, %s, %s, -1, %s)",
+                         [run, sid, now + dt.timedelta(hours=6), 10 * back + n])  # fmt: skip
+    count.run(conn, now)
+    export.export(conn, tmp_path / "set", Choice())
+    rows = pq.read_table(tmp_path / "set" / "weather_issued.parquet").to_pandas()
+    # both runs for the same hour, each with its own issue time: never only the newest
+    assert list(rows["value"]) == [20, 10] and set(rows["point"]) == {"46.00_14.50"}
+    assert rows["issue_time"].nunique() == 2 and rows["valid_time"].nunique() == 1
+    near = pq.read_table(tmp_path / "set" / "weather_points.parquet").to_pandas()
+    assert list(near["target"]) == ["rain"] and list(near["point"]) == ["46.00_14.50"]
+
+
+def test_a_stopped_export_leaves_nothing_and_the_backup_does_not_take_it(world, tmp_path, monkeypatch):
+    from soca_fm.jobs import backup
+    from soca_fm.training_data import Choice, count, export
+
+    conn, _, now = world
+    count.run(conn, now)
+    monkeypatch.setattr(export, "FREE", float("inf"))
+    with pytest.raises(export.DiskFull):
+        export.export(conn, tmp_path / "set", Choice())
+    assert not list(tmp_path.iterdir())
+    monkeypatch.undo()
+    assert backup.skipped("corpus/v1/data/water_1d.parquet")

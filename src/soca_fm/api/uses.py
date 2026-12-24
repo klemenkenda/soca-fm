@@ -132,6 +132,7 @@ _ASKS: dict[str, Callable[[_Reader, dict[str, Any], dict[str, Any]], set[int]]] 
     "sun_price": lambda r, w, f: r.keys(sun_price.keys(w.get("view") or "day")),
     "alert_list": _none,
     "source_arrivals": _none,
+    "training_data": _none,
     "text": _none,
 }
 
