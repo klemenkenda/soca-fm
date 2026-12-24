@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: EIMV's stations live: air, weather and the river Paka, D-208 (code)
+
+- New source `eimv`, with a login only: hourly air at 15 stations, ten round the Šoštanj power plant, and weather at the same ones; temperature, level, turbidity and pH of the Paka at Šoštanj. Raw values.
+- Seven new quantities, among them toluene, xylenes and PM1.
+- To deploy: pull; the supervisor starts the job `eimv` (do not start it by hand); `jobs restart loader`, wait for the first load of `eimv`, then `jobs restart registry` once and `jobs restart api`; web build for the names. No migration.
+
 ## 2026-12-24: River quality from ARSO: the corrected files, and links only to what we got, D-206 (code)
 
 - The first fetch ended at once: ARSO has replaced the file of 2015, and the old address is gone. The addresses are now those on ARSO's pages of 2026, where 2015 to 2019 are corrected files. Where one is gone, the page of that year is read for the present one, a year without a file is left out, and a run makes at most 12 requests.
