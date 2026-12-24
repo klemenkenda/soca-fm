@@ -34,7 +34,7 @@
   "archives": "Archives with something missing",
   "coming": "Archives not yet downloaded in full",
   "fetching": "Still being downloaded",
-  "paused": "The download on the server is paused",
+  "paused": "We have paused the download on the server",
   "parts": "{{n}} of {{all}} parts still to come",
   "nothingYet": "nothing has come yet",
   "allWell": "Nothing is missing.",

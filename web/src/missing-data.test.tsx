@@ -155,7 +155,7 @@ test('an archive still being fetched says so, before its first value too, and is
   expect(within(part).getByRole('button', { name: 'ARSO, weather archive: daily values' })).toBeInTheDocument();
   expect(part).toHaveTextContent('Still being downloaded: 1,200 of 3,000 parts still to come');
   expect(within(part).getByRole('link', { name: 'Still being downloaded' })).toHaveAttribute('href', '/ops/history');
-  expect(part).toHaveTextContent('The download on the server is paused: 7 of 7 parts still to come');
+  expect(part).toHaveTextContent('We have paused the download on the server: 7 of 7 parts still to come');
   // nothing to open where nothing has come
   expect(within(part).getByText('ARSO, weather archive: monthly values')).toBeInTheDocument();
   expect(within(part).queryByRole('button', { name: /monthly/ })).not.toBeInTheDocument();
