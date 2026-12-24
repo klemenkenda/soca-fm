@@ -104,17 +104,26 @@ def alerts(desk: Desk, a: Alerts) -> Row:
             return math.inf
         return math.hypot((r["lon"] - middle[0]) * 77, (r["lat"] - middle[1]) * 111.2)
 
+    seen = kept.alerts(
+        desk.conn,
+        desk.access,
+        state=a.state,
+        classes=[a.about] if a.about else None,
+        min_level=a.least,
+        start=lo,
+        end=hi,
+        limit=MOST + 1,
+    )
+    if len(seen) > MOST:  # a count of the first ones would be told as the count of all
+        raise Wrong("too many alerts to count at once: ask for fewer days, or for a higher level")
     rows = [
         r
-        for r in kept.alerts(
-            desk.conn, desk.access, state=a.state, classes=[a.about] if a.about else None, min_level=a.least, start=lo,
-            end=hi, limit=MOST,
-        )
+        for r in seen
         if (r["source_id"] is None or r["source_id"] in names)
         and not any(admins_only.named(r[k]) for k in ("subject", "title", "rule"))
         and (code is None or r["quantity"] == code)
         and far(r) <= a.km
-    ]  # fmt: skip
+    ]
     hidden = sees_more(desk)
     title = "Opozorila" if desk.lang == "sl" else "Alerts"
     values: dict[str, Value] = {"n": Value(len(rows))}

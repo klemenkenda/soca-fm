@@ -89,6 +89,22 @@ def test_alerts_around_a_place_of_a_quantity_and_of_admins_only(twin):  # noqa: 
     assert [a["title"] for a in d.run("alerts", {"quantity": code})["newest_first"]] == ["here"]
 
 
+def test_more_alerts_than_can_be_read_are_not_counted_wrongly(twin, monkeypatch):  # noqa: F811
+    """The number of those that were read would be told as the number of all, and what is older would be missing."""
+    twin.execute("DELETE FROM alert")
+    for i in range(3):
+        add(twin, f"alert {i}", subject=f"series:{i}", state="closed", hours=i + 1)
+    monkeypatch.setattr(states, "MOST", 3)
+    assert desk(twin).run("alerts", {"state": "closed"})["results"][0]["values"]["n"] == 3
+    monkeypatch.setattr(states, "MOST", 2)
+    told = []
+    for who in (PERSON, BOSS):
+        d = Desk(twin, who, "en", now=NOW)
+        told.append(d.run("alerts", {"state": "closed"}))
+        assert not d.results and not d.blocks
+    assert told[0] == told[1] and "fewer days" in told[0]["error"]
+
+
 def a_row(source, missing, code="not_run", **more):
     cell = {"start": DAY, "missing": missing, "why": {"code": code, "n": 1, "of": 9}}
     return {"source": source, "feed": "", "live": True, "due": 100, "missing": missing, "complete": missing < 2, "last": NOW,
