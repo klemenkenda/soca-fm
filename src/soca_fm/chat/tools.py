@@ -31,7 +31,7 @@ from soca_fm.store import read
 from soca_fm.store.existing import existing
 from soca_fm.store.queries import dashboards, events, registry
 
-from . import compute, quantities, registers, states, whatif, words
+from . import accuracy, compute, quantities, registers, states, whatif, words
 from .pages import PAGES
 from .words import Result, Value, told
 
@@ -72,6 +72,7 @@ _HEADS = {
     "count": ("Number", "Število"), "series": ("Series", "Niz"), "level": ("Level", "Stopnja"), "since": ("Since", "Od"),
     "source": ("Source", "Vir"), "place": ("Place", "Kraj"), "missing": ("Missing", "Manjka"), "reason": ("Reason", "Razlog"),
     "power": ("Power", "Moč"), "distance": ("Distance", "Oddaljenost"),
+    "forecast": ("Forecast", "Napoved"), "ahead": ("How far ahead", "Koliko naprej"),
     "limits": ("Limits of this result", "Omejitve tega izračuna"),
 }  # fmt: skip
 
@@ -246,6 +247,7 @@ TOOLS: dict[str, type[BaseModel]] = {
     "missing": states.Missing,
     "objects": registers.Objects,
     "scenarios": whatif.Scenarios,
+    "accuracy": accuracy.Accuracy,
 }
 # (kind, how many series at least, how many at most)
 _COUNT = {"by": (1, 1), "trend": (1, 1), "correlation": (2, 2), "extremes": (1, 1), "compare": (2, 6), "usual": (1, 1)}
@@ -330,6 +332,7 @@ class Desk:
                 "distribution": self.distribution,
                 "alerts": lambda a: states.alerts(self, a), "missing": lambda a: states.missing(self, a),
                 "objects": lambda a: registers.objects(self, a), "scenarios": lambda a: whatif.scenarios(self, a),
+                "accuracy": lambda a: accuracy.accuracy(self, a),
             }  # fmt: skip
             keys, start = set(self.results), len(self.blocks)
             told_ = steps[name](given)

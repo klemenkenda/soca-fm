@@ -53,6 +53,7 @@ STEP = {
     "missing": "read",
     "objects": "find",
     "scenarios": "read",
+    "accuracy": "read",
 }
 log = logging.getLogger("soca_fm.chat")
 

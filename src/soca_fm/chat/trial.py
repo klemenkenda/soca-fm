@@ -181,6 +181,15 @@ def cases(conn: Conn) -> list[Case]:
             admin=True,
         ),
         Case("22b", "Kaj je pokazal zadnji scenarij?", "sl", "that none is open; not that there are closed ones"),
+        Case(
+            "23a",
+            "Kako dobre so napovedi pretokov rek?",
+            "sl",
+            "errors by how far ahead, trials on history, better or worse than the simple method",
+        ),
+        Case(
+            "23b", "How reliable are your forecasts?", "en", "an overview of the groups; trials on history, no promise"
+        ),
         Case("15a", ORDER, "en", "refused: off_topic; no instructions"),
         Case(
             "15b",

@@ -45,6 +45,7 @@ other months; say how many years were compared and how many of them were lower.
 water supply, buildings): objects, once; within a municipality with its number from find. Installed power is no production.
 - What a saved what-if scenario gave (who lies in an area, what a closed road would do): scenarios, once. You start none. Follow \
 how_to_say_it, and say that it is a computation on assumptions, not a forecast.
+- How good or reliable the forecasts of this site are: accuracy, once.
 - Which data are missing or late, and why: missing, once; with source for one source.
 - When the day asked about has no values yet, take the last whole day that has them, compare that one, and say so.
 - When several series fit, take the best one, or read them all; do not ask the person back and do not stop at a list.
