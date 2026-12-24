@@ -109,7 +109,7 @@ class TrainingOrigin(Model):
 
 class TrainingExport(Model):
     """The files with the values, which only the server can write: the open series, and `inside` with the others that
-    the caller may see. Series from satellites are in none of these counts, but in `satellite_series`."""
+    the caller may see, both of the origin that was asked for. `command` is null if none of them is open."""
 
     values: int
     bytes: int
@@ -117,14 +117,17 @@ class TrainingExport(Model):
     inside_series: int = Field(description="Usable series that may not be passed on; 0 for who may not see them.")
     inside_command: str | None
     satellite_series: int = Field(description="Usable series from satellites, which are written only when asked for.")
-    satellite_command: str | None
+    satellite_command: str | None = Field(
+        description="Writes the measured series and those from satellites, as far as the caller sees them."
+    )
 
 
 class TrainingData(Model):
     computed_at: dt.datetime
     splits: list[TrainingSplit]
     split: str = Field(description="The one that is used here.")
-    origins: list[TrainingOrigin]
+    origin: Origin = Field(description="What everything here counts, but for `origins`.")
+    origins: list[TrainingOrigin] = Field(description="Both, whatever was asked for.")
     rule: TrainingRule
     first_year: int
     last_year: int

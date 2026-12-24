@@ -3709,4 +3709,4 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **Known limits.** The series of Landsat join four satellites. The temperature of the sea is an analysis in which the producer filled cloudy days. SO2 has no value for about 15 weeks each winter and is out.
 
-**Also here:** cloud cover and base of clouds of `airport_reports` are out of the set as `doubtful`. A clear hour has no value there (D-217), so what is missing is not missing by chance.
+**Also here:** cloud cover and base of clouds of `airport_reports` are out of the set as `doubtful`. A clear hour has no value there, and often one in fog neither (D-217), so what is missing is not missing by chance.

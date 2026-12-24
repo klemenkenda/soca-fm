@@ -579,10 +579,24 @@ def test_satellites_are_judged_by_the_week_and_never_exported_unasked(lake_of_sp
     assert {o["code"]: o["series"] for o in body["origins"]} == {"measured": 2, "satellite": 2}
     assert body["export"]["satellite_series"] == 2 and "--satellite" in body["export"]["satellite_command"]
     assert "--satellite" not in body["export"]["command"] + body["export"]["inside_command"]
+    # the counts are those of what is measured on the ground, unless the caller asks for the others: never one sum
+    assert body["origin"] == "measured" and body["totals"]["short"] == 2 and body["totals"]["whole"] == 0
+    assert {d["domain"] for d in body["domains"]} == {"weather", "radiation"}
+    space, _ = proposal(conn, all_, Choice(origin="satellite"))
+    assert space["origin"] == "satellite" and space["origins"] == body["origins"]
+    assert space["totals"]["whole"] == 2 and space["totals"]["values"] == body["origins"][1]["values"]
+    assert {d["domain"] for d in space["domains"]} == {"water", "earth"}
+    assert {q["code"] for q in space["quantities"]} == {"ndvi", "sea_temperature"}
+    assert space["export"]["command"] is None and space["export"]["values"] == 0  # none is open
+    assert space["export"]["inside_series"] == 2
+    assert space["export"]["inside_command"].endswith("--inside --origin satellite")
     assert body["export"]["values"] == 2400 and body["export"]["inside_series"] == 1  # as without satellites
     assert body["rule"]["floor_w"] == 2.99 and body["rule"]["enough"]["train_w"] == 1
     body, _ = proposal(conn, everybody, Choice())
     assert {o["code"]: o["series"] for o in body["origins"]} == {"measured": 1, "satellite": 1}
+    # this caller sees no closed measured series, but the satellite is closed: without --inside it would not be written
+    assert body["export"]["inside_series"] == 0
+    assert body["export"]["satellite_command"].endswith("--inside --satellite")
 
     found, _ = page(conn, all_, Choice(origin="satellite"), "en", sort="name", cursor=None, limit=9)
     assert {(i["origin"], i["step_s"]) for i in found["items"]} == {("satellite", 604800)} and found["total"] == 2
@@ -606,6 +620,8 @@ def test_satellites_are_judged_by_the_week_and_never_exported_unasked(lake_of_sp
     assert keys(tmp_path / "clean") == {"rain"}
     export.export(conn, tmp_path / "inside", Choice(), inside=True)
     assert keys(tmp_path / "inside") == {"rain", "dose"}
+    export.export(conn, tmp_path / "space", Choice(origin="satellite"), inside=True)
+    assert keys(tmp_path / "space") == {sst, green}
     manifest = export.export(conn, tmp_path / "all", Choice(satellite=True), inside=True)
     assert keys(tmp_path / "all") == {"rain", "dose", sst, green} and manifest["satellite"] == 2
     marks = pq.read_table(tmp_path / "all" / "series.parquet").to_pandas().set_index("key")["origin"]

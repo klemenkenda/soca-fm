@@ -7,9 +7,9 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-24: Training data: series from satellites, by the week and apart from the measured ones (code, D-219)
 
 - The weekly judgement also takes the series of satellites, by the week. Of 8,251 with values 3,760 are in the set, with 1.85 million values. They have their own mark, `origin` = `satellite`, and are in no sum with the measured ones.
-- The export, the list and the data card hold them only when asked for: `--satellite`, or `satellite=true` in the API. All are `inside`, so the open export does not change.
-- API: `origin`, `origins`, `min_w` and the rule for weeks in `/training-data`.
-- Cloud cover and base of clouds of the airports' reports stay out of the set: a clear hour has no value there.
+- The export, the list and the data card hold them only when asked for: `--satellite`, or `satellite=true` in the API; `--origin satellite` writes them alone. All are `inside`, so the open export does not change.
+- API `/training-data`: `origin` (measured, if nothing is said), `origins`, `min_w` and the rule for weeks. Only `origins` tells of both.
+- Cloud cover and base of clouds of the airports' reports stay out of the set: a clear hour has no value there, and often one in fog neither.
 - Migration 0038: the judgement may hold series by the week.
 - To deploy: pull; `alembic upgrade head`; `python -m soca_fm.training_data judge` (about two minutes longer than before); `jobs restart api`; web build.
 

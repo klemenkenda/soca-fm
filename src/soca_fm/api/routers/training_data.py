@@ -57,12 +57,13 @@ def proposal(
     min_h: Annotated[float | None, Query(ge=0, le=100)] = None,
     min_d: Annotated[float | None, Query(ge=0, le=100)] = None,
     min_w: Annotated[float | None, Query(ge=0, le=100)] = None,
+    origin: Annotated[Origin, Query(description="Whose series are counted; the two are never added up.")] = "measured",
 ) -> Response:
     """Counts of the usable series the caller may see, for one division of time and one least length."""
 
     def build() -> tuple[Any, set[int]]:
         body, sources = _found(
-            lambda: training.proposal(db.conn, access, training.Choice(split, min_h, min_d, min_w=min_w))
+            lambda: training.proposal(db.conn, access, training.Choice(split, min_h, min_d, min_w=min_w, origin=origin))
         )
         return {**body, "attribution": credits(request, db, sources)}, sources
 

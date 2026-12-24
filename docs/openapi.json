@@ -22513,7 +22513,17 @@
             "title": "Last Year",
             "type": "integer"
           },
+          "origin": {
+            "description": "What everything here counts, but for `origins`.",
+            "enum": [
+              "measured",
+              "satellite"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
           "origins": {
+            "description": "Both, whatever was asked for.",
             "items": {
               "$ref": "#/components/schemas/TrainingOrigin"
             },
@@ -22557,6 +22567,7 @@
           "computed_at",
           "splits",
           "split",
+          "origin",
           "origins",
           "rule",
           "first_year",
@@ -22791,7 +22802,7 @@
       },
       "TrainingExport": {
         "additionalProperties": false,
-        "description": "The files with the values, which only the server can write: the open series, and `inside` with the others that\nthe caller may see. Series from satellites are in none of these counts, but in `satellite_series`.",
+        "description": "The files with the values, which only the server can write: the open series, and `inside` with the others that\nthe caller may see, both of the origin that was asked for. `command` is null if none of them is open.",
         "properties": {
           "bytes": {
             "title": "Bytes",
@@ -22833,6 +22844,7 @@
                 "type": "null"
               }
             ],
+            "description": "Writes the measured series and those from satellites, as far as the caller sees them.",
             "title": "Satellite Command"
           },
           "satellite_series": {
@@ -37708,6 +37720,22 @@
                 }
               ],
               "title": "Min W"
+            }
+          },
+          {
+            "description": "Whose series are counted; the two are never added up.",
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "default": "measured",
+              "description": "Whose series are counted; the two are never added up.",
+              "enum": [
+                "measured",
+                "satellite"
+              ],
+              "title": "Origin",
+              "type": "string"
             }
           }
         ],

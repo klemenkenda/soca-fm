@@ -12,7 +12,7 @@ import io
 import threading
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import psycopg
@@ -365,25 +365,37 @@ def _soon(rows: list[Row]) -> list[dict[str, Any]]:
 
 
 def command(choice: Choice, inside: bool = False, satellite: bool = False) -> str:
+    """``satellite``: also the series from space; with ``choice.origin`` only those of one origin."""
+    satellite = satellite or choice.origin == SATELLITE
     words = ["python -m soca_fm.training_data export --out DIR", f"--split {choice.split_id}"]
     words += [f"--min-h {choice.min_h:g}"] if choice.min_h else []
     words += [f"--min-d {choice.min_d:g}"] if choice.min_d else []
     words += [f"--min-w {choice.min_w:g}"] if choice.min_w and satellite else []
     words += ["--inside"] if inside else []
-    words += ["--satellite"] if satellite else []
+    words += [f"--origin {SATELLITE}"] if choice.origin == SATELLITE else ["--satellite"] if satellite else []
     return " ".join(words)
 
 
 def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any], set[int]]:
+    """Everything but ``origins`` counts the series of one origin, the measured ones unless the caller asks for the others."""
     cfg, j = config(), judged(conn)
-    choice = Choice(choice.split, choice.min_h, choice.min_d, min_w=choice.min_w)
+    origin = choice.origin or MEASURED
+    both = Choice(choice.split, choice.min_h, choice.min_d, min_w=choice.min_w)
+    choice = replace(both, origin=origin)
     totals, domains = _counts(), defaultdict(list)
     reasons: Counter[tuple[str, str]] = Counter()
     quantities: Counter[str] = Counter()
     origins = {k: [0, 0] for k in ORIGINS}  # series and values
-    exported = closed = 0
+    shut = dict.fromkeys(ORIGINS, 0)  # of them may not be passed on
+    exported = 0
     sources = set()
-    for r, state, why in chosen(j, access, choice):
+    for r, state, why in chosen(j, access, both):
+        if state != LEFT:
+            origins[r.s.origin][0] += 1
+            origins[r.s.origin][1] += r.s.values
+            shut[r.s.origin] += r.s.licence != "open"
+        if r.s.origin != origin:
+            continue
         measured = state != LEFT and any(b.series is not None for b in _beside(r, j, access))
         _add(totals, r, state, measured)
         domains[r.domain].append((r, state, measured))
@@ -392,12 +404,7 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
         if state != LEFT:
             quantities[r.s.quantity] += 1
             sources.add(r.source_id)
-            origins[r.s.origin][0] += 1
-            origins[r.s.origin][1] += r.s.values
-            if r.s.origin == MEASURED:  # the others are written only when asked for
-                free = r.s.licence == "open"
-                exported += r.s.values if free else 0
-                closed += not free
+            exported += r.s.values if r.s.licence == "open" else 0
     out: list[dict[str, Any]] = []
     for domain, some in domains.items():
         c = _counts()
@@ -420,7 +427,9 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
             "soon": _soon([r for r, _, _ in some]),
         })  # fmt: skip
     hour, day, week, whole = cfg["steps"]["1h"], cfg["steps"]["1d"], cfg["steps"]["1w"], cfg["whole"]
-    space = origins[SATELLITE][0]
+    space, closed = origins[SATELLITE][0], shut[origin]
+    # all that is measured from space may be closed: then there is no open file of it to write
+    free = command(choice) if origin == MEASURED or exported else None
     body = {
         "computed_at": j.at,
         "splits": [{"id": k, "train_until": v["train_to"], "validation_until": v["validation_to"], "test_until": j.at.date()}
@@ -442,14 +451,15 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
         "first_year": FIRST_YEAR,
         "last_year": j.at.year,
         "totals": totals,
+        "origin": origin,
         "origins": [{"code": k, "series": n, "values": v} for k, (n, v) in origins.items() if n],
         "domains": sorted(out, key=lambda d: -d["values"]),
         "reasons": [{"code": k, "series": n} for (k, _), n in reasons.most_common()],
         "quantities": [{"code": k, "series": n} for k, n in quantities.most_common() if k],
-        "export": {"values": exported, "bytes": exported * BYTES, "command": command(choice), "inside_series": closed,
+        "export": {"values": exported, "bytes": exported * BYTES, "command": free, "inside_series": closed,
                    "inside_command": command(choice, inside=True) if closed else None,
                    "satellite_series": space,
-                   "satellite_command": command(choice, inside=bool(closed), satellite=True) if space else None},
+                   "satellite_command": command(both, inside=any(shut.values()), satellite=True) if space else None},
     }  # fmt: skip
     return body, sources
 

@@ -1,7 +1,7 @@
 """Writes the data set for training: exactly the series the dashboard lists (D-207).
 
     python -m soca_fm.training_data export --out DIR [--split b] [--min-h YEARS] [--min-d YEARS] [--domain air] [--inside]
-                                          [--satellite]
+                                          [--satellite | --origin satellite]
 
     DIR/data/<field>_<step>.parquet   key, time, value. ``time`` is the END of the hour, day or week, UTC: the value is known then
                                       at the earliest. A gap has no row; nothing is filled in
@@ -17,7 +17,7 @@
 
 Without ``--inside`` only series whose licence lets them be passed on, and nothing else beside them either. With it the
 set must stay here, and so must weights that saw it. ``--no-weather`` leaves the forecasts out. Series from satellites are
-added only with ``--satellite``; ``origin`` in series.parquet tells them from those measured on the ground (D-219).
+added only with ``--satellite``, and alone with ``--origin satellite``; ``origin`` in series.parquet tells them from those measured on the ground (D-219).
 """
 
 from __future__ import annotations
@@ -306,11 +306,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     ap.add_argument("--min-w", type=float)
     ap.add_argument("--satellite", action="store_true", help="also the series measured from space")
+    ap.add_argument("--origin", choices=view.ORIGINS, help="only the series of this origin")
     ap.add_argument("--no-weather", action="store_true")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     choice = view.Choice(split=a.split, min_h=a.min_h, min_d=a.min_d, domain=a.domain, quantity=a.quantity,
-                         min_w=a.min_w, satellite=a.satellite)  # fmt: skip
+                         min_w=a.min_w, satellite=a.satellite, origin=a.origin)  # fmt: skip
     low_priority()
     if other := stale.others_running(count.OTHERS):
         log.error("nothing done: %s is running", other)
