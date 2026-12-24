@@ -65,7 +65,7 @@ def licence(source: str) -> str:
     return str(table.get(source, table["default"]))
 
 
-def _leave(s: Series, reason: Reason, copy_of: int | None = None) -> None:
+def leave(s: Series, reason: Reason, copy_of: int | None = None) -> None:
     s.reason, s.copy_of, s.stretches = reason, copy_of, []
     s.used = [0] * len(s.used)
 
@@ -75,11 +75,11 @@ def choose(series: Sequence[Series], copies: Iterable[tuple[int, int, float]]) -
     cfg = config()
     for s in series:
         if s.reason is None and licence(s.source) == "no":
-            _leave(s, Reason("licence"))
+            leave(s, Reason("licence"))
         elif s.reason is None and s.quantity not in cfg["households"].get(s.source, [s.quantity]):
-            _leave(s, Reason("household"))
+            leave(s, Reason("household"))
         elif s.reason is None and s.quantity in cfg["needs"]:
-            _leave(s, Reason(cfg["needs"][s.quantity]))
+            leave(s, Reason(cfg["needs"][s.quantity]))
     same: dict[tuple[Any, ...], list[Series]] = defaultdict(list)
     for s in series:
         if s.reason is None and s.step == cfg["one_of_step"] and s.quantity in cfg["one_of_quantities"]:
@@ -88,7 +88,7 @@ def choose(series: Sequence[Series], copies: Iterable[tuple[int, int, float]]) -
     for group in same.values():
         group.sort(key=lambda s: (order.index(s.statistic) if s.statistic in order else len(order), s.id))
         for s in group[1:]:
-            _leave(s, Reason("duplicate"), group[0].id)
+            leave(s, Reason("duplicate"), group[0].id)
     by_id = {s.id: s for s in series}
 
     def better(s: Series) -> tuple[bool, int, int]:
@@ -99,7 +99,7 @@ def choose(series: Sequence[Series], copies: Iterable[tuple[int, int, float]]) -
         a, b = by_id[i], by_id[j]
         if a.reason is None and b.reason is None:
             keep, drop = (a, b) if better(a) >= better(b) else (b, a)
-            _leave(drop, Reason("duplicate", equal), keep.id)
+            leave(drop, Reason("duplicate", equal), keep.id)
     kinds: dict[tuple[str, str], list[Series]] = defaultdict(list)
     for s in series:
         if s.reason is None and s.quantity in cfg["few"]:
@@ -113,7 +113,7 @@ def choose(series: Sequence[Series], copies: Iterable[tuple[int, int, float]]) -
                 kept += 1
                 places.add(s.entity)
             else:
-                _leave(s, Reason("many_alike", most))
+                leave(s, Reason("many_alike", most))
 
 
 def month(day: dt.date) -> int:

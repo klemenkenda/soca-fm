@@ -31,7 +31,7 @@ from soca_fm.store import db, read, stale
 
 from . import context
 from .judge import A, Reason, copies, judge
-from .sets import Series, choose, config
+from .sets import Series, choose, config, leave
 
 log = logging.getLogger("soca_fm.training_data")
 Conn = psycopg.Connection[Any]
@@ -92,6 +92,8 @@ def registry(conn: Conn, now: dt.datetime) -> list[Row]:
         floor = rule["floor"] / (24 if step == "1h" else 1)  # days
         if quantity in cfg["never"]:
             s.reason = Reason(cfg["never"][quantity])
+        elif key.startswith(tuple(cfg["household_keys"])):
+            s.reason = Reason("household")
         elif period and period > 86400:
             s.reason = Reason("samples", round(365.25 * 86400 / period, 1), 365)
         elif days < floor - 1:
@@ -143,6 +145,9 @@ def settle(row: Row, first: int, y: A) -> tuple[int, A] | None:
     if found.reason:
         return None
     z = np.where(found.used, y, np.nan)
+    if s.source in cfg["household_kw_of"] and s.quantity == "electric_load" and np.nanmean(z) < cfg["household_kw"]:
+        leave(s, Reason("household"))
+        return None
     if per == 1:
         return first, z
     at = day - day[0]

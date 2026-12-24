@@ -486,7 +486,9 @@ def as_csv(conn: Conn, access: Access, choice: Choice, lang: str) -> str:
     return out.getvalue()
 
 
-def card_of(conn: Conn, taken: Sequence[tuple[Row, str]], choice: Choice, j: Judged, lang: str) -> str:
+def card_of(
+    conn: Conn, taken: Sequence[tuple[Row, str]], choice: Choice, j: Judged, lang: str, written: dt.date | None = None
+) -> str:
     from .card import write
 
     credit = {
@@ -496,7 +498,7 @@ def card_of(conn: Conn, taken: Sequence[tuple[Row, str]], choice: Choice, j: Jud
             [sorted({r.source_id for r, _ in taken})],
         ).fetchall()
     }
-    return write(taken, choice, credit, j.at, lang)
+    return write(taken, choice, credit, j.at, lang, written)
 
 
 def as_card(conn: Conn, access: Access, choice: Choice, lang: str) -> str:
