@@ -116,7 +116,7 @@ export function Source() {
                       </span>
                     ))}
                     <br />
-                    {t('source.originalsNote', { day: formatDay(data.originals.map((f) => f.fetched).sort().at(-1), lang) })}
+                    {t('source.originalsNote', { day: formatDay(data.originals.map((f) => f.fetched).sort().at(-1)!, lang) })}
                   </dd>
                 </>
               )}
