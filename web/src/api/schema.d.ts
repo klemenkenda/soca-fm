@@ -2901,6 +2901,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/training-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The proposed data by field
+         * @description Counts of the usable series the caller may see, for one division of time and one least length.
+         */
+        get: operations["proposal_api_v1_training_data_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-data/card.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The data card of the chosen series */
+        get: operations["as_card_api_v1_training_data_card_md_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-data/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Series with others beside them
+         * @description Usable series, each with those that help to forecast it.
+         */
+        get: operations["context_api_v1_training_data_context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-data/list.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The chosen series as a list
+         * @description No values, only which series, their usable stretch, parts and licence.
+         */
+        get: operations["as_list_api_v1_training_data_list_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/training-data/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every series, taken or left out, and why */
+        get: operations["series_api_v1_training_data_series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5063,7 +5157,7 @@ export interface components {
             layout: components["schemas"]["Place"][];
             /** Widgets */
             widgets: {
-                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["BasinWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["NetworkChargeWidget"] | components["schemas"]["BatteryWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TextWidget"];
+                [key: string]: components["schemas"]["MapWidget"] | components["schemas"]["TimeseriesWidget"] | components["schemas"]["StatWidget"] | components["schemas"]["AlertListWidget"] | components["schemas"]["OfficialWarningsWidget"] | components["schemas"]["IndicatorWidget"] | components["schemas"]["RankingWidget"] | components["schemas"]["TableWidget"] | components["schemas"]["BarWidget"] | components["schemas"]["HeatCalendarWidget"] | components["schemas"]["ExposureMapWidget"] | components["schemas"]["ExposureSummaryWidget"] | components["schemas"]["ExposureRankingWidget"] | components["schemas"]["ExposureBuildingsWidget"] | components["schemas"]["BuoyWidget"] | components["schemas"]["LakeWidget"] | components["schemas"]["SnowWidget"] | components["schemas"]["RiverBedWidget"] | components["schemas"]["RiverTownWidget"] | components["schemas"]["PropertyMarketWidget"] | components["schemas"]["RadiationWidget"] | components["schemas"]["BurjaWidget"] | components["schemas"]["BasinWidget"] | components["schemas"]["PowerGridWidget"] | components["schemas"]["SunPriceWidget"] | components["schemas"]["NetworkChargeWidget"] | components["schemas"]["BatteryWidget"] | components["schemas"]["SourceArrivalsWidget"] | components["schemas"]["TrainingDataWidget"] | components["schemas"]["TextWidget"];
             };
         };
         /** DashboardVersion */
@@ -11993,6 +12087,497 @@ export interface components {
             text_en?: string | null;
             /** Text Sl */
             text_sl?: string | null;
+        };
+        /** TrainingBeside */
+        TrainingBeside: {
+            /**
+             * Context
+             * @description How many series stand beside it.
+             */
+            context: number;
+            /**
+             * Domain
+             * @enum {string}
+             */
+            domain: "water" | "weather" | "air" | "radiation" | "energy" | "mobility" | "earth" | "society" | "other";
+            /** Export */
+            export: boolean;
+            /** First */
+            first: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Known
+             * @description Known only up to now, or in advance.
+             * @enum {string}
+             */
+            known: "past" | "ahead";
+            /** Last */
+            last: string | null;
+            /**
+             * Licence
+             * @enum {string}
+             */
+            licence: "open" | "inside" | "no";
+            /** Licence Title */
+            licence_title: string;
+            /** Name */
+            name: string;
+            parts: components["schemas"]["TrainingParts"];
+            /** Place */
+            place: string | null;
+            /** Quantity */
+            quantity: string;
+            reason: components["schemas"]["TrainingReason"] | null;
+            /**
+             * Series Id
+             * @description Null for what is computed, such as the calendar.
+             */
+            series_id: number | null;
+            /**
+             * Share
+             * @description How much of the usable stretch is there, in %.
+             */
+            share: number;
+            /** Source */
+            source: string | null;
+            /** Source Title */
+            source_title: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "whole" | "short" | "train" | "left";
+            /** Step S */
+            step_s: number;
+            /**
+             * Stretches
+             * @description All stretches above the floor, each as its first and last day; values and parts count them all.
+             */
+            stretches: string[][];
+            /** Unit */
+            unit: string | null;
+            /** Usable First */
+            usable_first: string | null;
+            /** Usable Last */
+            usable_last: string | null;
+            /**
+             * Usable Years
+             * @description The longest stretch without a big gap.
+             */
+            usable_years: number;
+            /** Values */
+            values: number;
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "upstream" | "same_place" | "near" | "catchment_rain" | "calendar" | "weather_issued" | "day_ahead";
+            /**
+             * Years
+             * @description How full each year is, in %, from `first_year` on; null before the first and after the last value.
+             */
+            years: (number | null)[];
+        };
+        /** TrainingContextPage */
+        TrainingContextPage: {
+            /** Items */
+            items: components["schemas"]["TrainingTarget"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number;
+        };
+        /** TrainingCounts */
+        TrainingCounts: {
+            /**
+             * Context
+             * @description Of the usable ones, those with others beside them.
+             */
+            context: number;
+            /**
+             * Left
+             * @description Cannot be used.
+             */
+            left: number;
+            /**
+             * Short
+             * @description Usable, but not enough for all three parts.
+             */
+            short: number;
+            /**
+             * Train
+             * @description Long, but ended before the test.
+             */
+            train: number;
+            /**
+             * Values
+             * @description Values of the usable ones.
+             */
+            values: number;
+            /**
+             * Whole
+             * @description Enough in all three parts.
+             */
+            whole: number;
+        };
+        /** TrainingData */
+        TrainingData: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /** Domains */
+            domains: components["schemas"]["TrainingDomain"][];
+            export: components["schemas"]["TrainingExport"];
+            /** First Year */
+            first_year: number;
+            /** Last Year */
+            last_year: number;
+            /** Quantities */
+            quantities: components["schemas"]["TrainingQuantity"][];
+            /** Reasons */
+            reasons: components["schemas"]["TrainingReasonCount"][];
+            rule: components["schemas"]["TrainingRule"];
+            /**
+             * Split
+             * @description The one that is used here.
+             */
+            split: string;
+            /** Splits */
+            splits: components["schemas"]["TrainingSplit"][];
+            totals: components["schemas"]["TrainingCounts"];
+        };
+        /**
+         * TrainingDataWidget
+         * @description The series good enough to train a forecasting model with: the proposal by field, each series, or a series with
+         *     what goes beside it.
+         */
+        TrainingDataWidget: {
+            /**
+             * Title En
+             * @description Its own title; without one the widget names itself.
+             */
+            title_en?: string | null;
+            /** Title Sl */
+            title_sl?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "training_data";
+            /**
+             * View
+             * @default proposal
+             * @enum {string}
+             */
+            view: "proposal" | "single" | "context";
+        };
+        /** TrainingDomain */
+        TrainingDomain: {
+            /**
+             * Context
+             * @description Of the usable ones, those with others beside them.
+             */
+            context: number;
+            /**
+             * Domain
+             * @enum {string}
+             */
+            domain: "water" | "weather" | "air" | "radiation" | "energy" | "mobility" | "earth" | "society" | "other";
+            /** First */
+            first: string | null;
+            /** Last */
+            last: string | null;
+            /**
+             * Left
+             * @description Cannot be used.
+             */
+            left: number;
+            /** Licences */
+            licences: components["schemas"]["TrainingLicence"][];
+            /**
+             * Short
+             * @description Usable, but not enough for all three parts.
+             */
+            short: number;
+            soon: components["schemas"]["TrainingSoon"] | null;
+            /** Steps */
+            steps: components["schemas"]["TrainingStep"][];
+            /**
+             * Train
+             * @description Long, but ended before the test.
+             */
+            train: number;
+            /**
+             * Values
+             * @description Values of the usable ones.
+             */
+            values: number;
+            /**
+             * Whole
+             * @description Enough in all three parts.
+             */
+            whole: number;
+            /**
+             * Years
+             * @description Usable series with values in each year, from `first_year` on.
+             */
+            years: number[];
+        };
+        /**
+         * TrainingEnough
+         * @description Years of values.
+         */
+        TrainingEnough: {
+            /** Test */
+            test: number;
+            /**
+             * Train D
+             * @description Of daily series.
+             */
+            train_d: number;
+            /**
+             * Train H
+             * @description Of hourly series.
+             */
+            train_h: number;
+            /** Validation */
+            validation: number;
+        };
+        /** TrainingExport */
+        TrainingExport: {
+            /** Bytes */
+            bytes: number;
+            /**
+             * Command
+             * @description What writes the files with the values, on the server.
+             */
+            command: string | null;
+            /** Values */
+            values: number;
+        };
+        /** TrainingLicence */
+        TrainingLicence: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "open" | "inside" | "no";
+            /** Series */
+            series: number;
+        };
+        /**
+         * TrainingParts
+         * @description Years of values in each part: gaps do not count.
+         */
+        TrainingParts: {
+            /** Test */
+            test: number;
+            /** Train */
+            train: number;
+            /** Validation */
+            validation: number;
+        };
+        /** TrainingQuantity */
+        TrainingQuantity: {
+            /** Code */
+            code: string;
+            /** Series */
+            series: number;
+        };
+        /** TrainingReason */
+        TrainingReason: {
+            /** Code */
+            code: string;
+            /** N */
+            n: number | null;
+            /** Of */
+            of: number | null;
+            /**
+             * Of Series
+             * @description Of a copy: the series that is kept.
+             */
+            of_series?: number | null;
+        };
+        /** TrainingReasonCount */
+        TrainingReasonCount: {
+            /** Code */
+            code: string;
+            /** Series */
+            series: number;
+        };
+        /** TrainingRule */
+        TrainingRule: {
+            /** @description What a series needs in these parts to count as `whole`. */
+            enough: components["schemas"]["TrainingEnough"];
+            /**
+             * Floor D
+             * @description The same for daily series.
+             */
+            floor_d: number;
+            /**
+             * Floor H
+             * @description Hourly series with a shorter usable stretch are left out.
+             */
+            floor_h: number;
+            /**
+             * Max Gap Days
+             * @description A longer gap ends the usable stretch.
+             */
+            max_gap_days: number;
+            /**
+             * Share
+             * @description How much of the usable stretch has to be there, in %.
+             */
+            share: number;
+        };
+        /** TrainingSeries */
+        TrainingSeries: {
+            /**
+             * Context
+             * @description How many series stand beside it.
+             */
+            context: number;
+            /**
+             * Domain
+             * @enum {string}
+             */
+            domain: "water" | "weather" | "air" | "radiation" | "energy" | "mobility" | "earth" | "society" | "other";
+            /** Export */
+            export: boolean;
+            /** First */
+            first: string | null;
+            /** Id */
+            id: string;
+            /** Last */
+            last: string | null;
+            /**
+             * Licence
+             * @enum {string}
+             */
+            licence: "open" | "inside" | "no";
+            /** Licence Title */
+            licence_title: string;
+            /** Name */
+            name: string;
+            parts: components["schemas"]["TrainingParts"];
+            /** Place */
+            place: string | null;
+            /** Quantity */
+            quantity: string;
+            reason: components["schemas"]["TrainingReason"] | null;
+            /**
+             * Series Id
+             * @description Null for what is computed, such as the calendar.
+             */
+            series_id: number | null;
+            /**
+             * Share
+             * @description How much of the usable stretch is there, in %.
+             */
+            share: number;
+            /** Source */
+            source: string | null;
+            /** Source Title */
+            source_title: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "whole" | "short" | "train" | "left";
+            /** Step S */
+            step_s: number;
+            /**
+             * Stretches
+             * @description All stretches above the floor, each as its first and last day; values and parts count them all.
+             */
+            stretches: string[][];
+            /** Unit */
+            unit: string | null;
+            /** Usable First */
+            usable_first: string | null;
+            /** Usable Last */
+            usable_last: string | null;
+            /**
+             * Usable Years
+             * @description The longest stretch without a big gap.
+             */
+            usable_years: number;
+            /** Values */
+            values: number;
+            /**
+             * Years
+             * @description How full each year is, in %, from `first_year` on; null before the first and after the last value.
+             */
+            years: (number | null)[];
+        };
+        /** TrainingSeriesPage */
+        TrainingSeriesPage: {
+            /** Items */
+            items: components["schemas"]["TrainingSeries"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number;
+        };
+        /**
+         * TrainingSoon
+         * @description Series that are still too young.
+         */
+        TrainingSoon: {
+            /**
+             * By
+             * Format: date
+             * @description The day by which so many more are long enough, if they go on.
+             */
+            by: string;
+            /** Series */
+            series: number;
+        };
+        /**
+         * TrainingSplit
+         * @description Three parts in time, the same for all series; each begins the day after the one before it ends.
+         */
+        TrainingSplit: {
+            /** Id */
+            id: string;
+            /**
+             * Test Until
+             * Format: date
+             */
+            test_until: string;
+            /**
+             * Train Until
+             * Format: date
+             */
+            train_until: string;
+            /**
+             * Validation Until
+             * Format: date
+             */
+            validation_until: string;
+        };
+        /** TrainingStep */
+        TrainingStep: {
+            /** Series */
+            series: number;
+            /** Step S */
+            step_s: number;
+            /** Values */
+            values: number;
+        };
+        /** TrainingTarget */
+        TrainingTarget: {
+            /** Beside */
+            beside: components["schemas"]["TrainingBeside"][];
+            target: components["schemas"]["TrainingSeries"];
         };
         /** UsedDashboard */
         UsedDashboard: {
@@ -21239,6 +21824,314 @@ export interface operations {
                 };
                 content: {
                     "application/vnd.mapbox-vector-tile": unknown;
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    proposal_api_v1_training_data_get: {
+        parameters: {
+            query?: {
+                split?: string | null;
+                min_h?: number | null;
+                min_d?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingData"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    as_card_api_v1_training_data_card_md_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+                split?: string | null;
+                /** @description Least usable years of an hourly series. */
+                min_h?: number | null;
+                /** @description Least usable years of a daily series. */
+                min_d?: number | null;
+                domain?: ("water" | "weather" | "air" | "radiation" | "energy" | "mobility" | "earth" | "society" | "other") | null;
+                quantity?: string | null;
+                /** @description Seconds between two values. */
+                step?: number | null;
+                licence?: string | null;
+                /** @description `taken` is `whole`, `short` and `train` together. */
+                state?: ("taken" | "whole" | "short" | "train" | "left") | null;
+                reason?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    context_api_v1_training_data_context_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+                split?: string | null;
+                /** @description Least usable years of an hourly series. */
+                min_h?: number | null;
+                /** @description Least usable years of a daily series. */
+                min_d?: number | null;
+                domain?: ("water" | "weather" | "air" | "radiation" | "energy" | "mobility" | "earth" | "society" | "other") | null;
+                quantity?: string | null;
+                /** @description Seconds between two values. */
+                step?: number | null;
+                licence?: string | null;
+                /** @description `taken` is `whole`, `short` and `train` together. */
+                state?: ("taken" | "whole" | "short" | "train" | "left") | null;
+                reason?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingContextPage"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    as_list_api_v1_training_data_list_csv_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+                split?: string | null;
+                /** @description Least usable years of an hourly series. */
+                min_h?: number | null;
+                /** @description Least usable years of a daily series. */
+                min_d?: number | null;
+                domain?: ("water" | "weather" | "air" | "radiation" | "energy" | "mobility" | "earth" | "society" | "other") | null;
+                quantity?: string | null;
+                /** @description Seconds between two values. */
+                step?: number | null;
+                licence?: string | null;
+                /** @description `taken` is `whole`, `short` and `train` together. */
+                state?: ("taken" | "whole" | "short" | "train" | "left") | null;
+                reason?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    series_api_v1_training_data_series_get: {
+        parameters: {
+            query?: {
+                sort?: "usable" | "name" | "values" | "share";
+                cursor?: string | null;
+                limit?: number;
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+                split?: string | null;
+                /** @description Least usable years of an hourly series. */
+                min_h?: number | null;
+                /** @description Least usable years of a daily series. */
+                min_d?: number | null;
+                domain?: ("water" | "weather" | "air" | "radiation" | "energy" | "mobility" | "earth" | "society" | "other") | null;
+                quantity?: string | null;
+                /** @description Seconds between two values. */
+                step?: number | null;
+                licence?: string | null;
+                /** @description `taken` is `whole`, `short` and `train` together. */
+                state?: ("taken" | "whole" | "short" | "train" | "left") | null;
+                reason?: string | null;
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrainingSeriesPage"];
                 };
             };
             /** @description An argument cannot be used. */

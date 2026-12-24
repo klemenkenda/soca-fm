@@ -266,6 +266,7 @@ def _asks(widget, quantity):
             + "&".join(f"key=arso:hydro:surface:7160:water_level_cm:{k}" for k in ("daily", "hourly", "live"))
         ],
         "source_arrivals": ["/arrivals"],
+        "training_data": ["/training-data"],
         "text": [],
     }[widget["type"]]
 

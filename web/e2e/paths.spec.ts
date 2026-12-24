@@ -854,6 +854,41 @@ test('the network charge: the clock follows its switches, and a home may also pa
   await expect(parts.nth(2).getByRole('listitem')).toHaveCount(8);
 });
 
+test('the data for training: groups, the parts in time, and a series less gives more years', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers(ANALYST)), 'training-data'));
+  await page.goto('/dashboards/training-data');
+  const parts = page.locator('section[data-type="training_data"]');
+  const plan = parts.first();
+  await expect(plan).toContainText('2,482'); // whole, shorter and only to learn from together
+  await expect(plan).toContainText('310 more will be long enough by');
+  await expect(plan).toContainText('only for our own use: 37');
+  // the files hold what is chosen
+  const list = plan.getByRole('link', { name: 'List of the series (CSV)' });
+  await expect(list).toHaveAttribute('href', /state=taken/);
+  const asked = page.waitForRequest((r) => /training-data\?.*min_h=5/.test(r.url()));
+  await plan.getByRole('group', { name: 'Hourly values: at least' }).getByRole('button', { name: '5 years' }).click();
+  await asked;
+  await plan.getByRole('button', { name: /^Water/ }).click();
+  await expect(list).toHaveAttribute('href', /min_h=5&domain=water/);
+
+  const single = parts.nth(1);
+  await single.scrollIntoViewIfNeeded();
+  await expect(single.getByRole('listitem').filter({ hasText: 'Level at Stari Mlin' })).toContainText('0.1 of 0.25 years');
+  const strip = single.getByRole('slider', { name: 'Years of Flow at Lepi Kraj' });
+  await strip.focus();
+  await strip.press('Home');
+  await expect(strip).toHaveAttribute('aria-valuetext', '2000: 99 % filled');
+  await single.getByRole('button', { name: 'All years' }).click();
+  await strip.press('Home');
+  await expect(strip).toHaveAttribute('aria-valuetext', '1961: 99 % filled');
+
+  const group = parts.nth(2).getByRole('region', { name: 'Flow at Lepi Kraj' });
+  await parts.nth(2).scrollIntoViewIfNeeded();
+  await expect(group.getByRole('status')).toContainText('The last to begin is Forecast of rain.');
+  await group.getByRole('checkbox', { name: 'Forecast of rain' }).uncheck();
+  await expect(group.getByRole('status')).toContainText('45.5 years');
+});
+
 test('a battery at the grid: a range, never one number, and the parts answer for the same battery', async ({ page }) => {
   await serveApi(page, fromFile(board(answers(ANALYST)), 'battery'));
   await page.goto('/dashboards/battery');

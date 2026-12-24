@@ -744,6 +744,39 @@ def new_sources():
 
 
 @picture
+def training_data():
+    """Many curves of many years run together over dark hills towards the light: the last two parts of time stand apart."""
+    p = Paint(31)
+    p.sky((10, 18, 44), (232, 150, 92), 300)
+    p.clouds(0.62, -20, 210, (226, 158, 128), (52, 42, 82), 4)
+    p.hill(p.ridge(300, ((14, 110), (5, 32))), (62, 52, 92), (30, 28, 58), 0.4)
+    p.ground(344, (18, 22, 46), (30, 32, 60), 0.4, p.ridge(346, ((7, 90), (3, 26))))
+    for left, strength in ((452, 0.16), (546, 0.3)):
+        p.draw(lambda d, left=left: d.box(left, -5, 645, 405, (255, 226, 170)), 0, strength)
+    colours = [
+        (61, 150, 240),
+        (250, 128, 66),
+        (20, 208, 168),
+        (250, 184, 40),
+        (238, 128, 178),
+        (142, 118, 246),
+        (120, 206, 90),
+    ]
+    x = np.arange(-6, 648, 2.0)
+    for i, c in enumerate(colours):
+        begin = [-6, 60, 190, 120, 262, 330, 30][i]
+        walk = np.convolve(p.r.normal(0, 1, len(x) + 24), np.hanning(25), "valid")[: len(x)]
+        height = 74 + 41 * i + 10 * np.sin(x / (17 + 5 * i) + i) + 3.4 * walk
+        points = [(float(a), float(b)) for a, b in zip(x, height, strict=True) if a >= begin]
+        p.draw(lambda d, q=points, c=c: d.line(q, c, 11), 8, 0.55)
+        p.draw(lambda d, q=points, c=c: d.line(q, c, 4.4))
+        p.draw(lambda d, q=points: d.line(q, (255, 250, 236), 1.3), 0, 0.75)
+        a, b = points[0]
+        p.draw(lambda d, a=a, b=b, c=c: (d.dot(a, b, 6.4, c), d.dot(a, b, 3, (255, 250, 236))))
+    return p
+
+
+@picture
 def across_border():
     p = Paint(77)
     p.sky((60, 134, 206), (216, 232, 238), 150)

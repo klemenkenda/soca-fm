@@ -32,6 +32,7 @@ from . import (
     sources,
     sun_price,
     tiles,
+    training_data,
 )
 
 ALL = [
@@ -63,6 +64,7 @@ ALL = [
     power_grid.router,
     sun_price.router,
     network_charge.router,
+    training_data.router,
     auth.router,
     news.router,
     ops.router,

@@ -161,6 +161,13 @@
       "height": "Ali je višina pomembna?"
     }
   },
+  "training": {
+    "view": {
+      "proposal": "Podatki, ki jih vzamemo",
+      "single": "Vsaka vrsta zase",
+      "context": "Vrste s spremljajočimi"
+    }
+  },
   "arrivals": {
     "view": {
       "timeline": "Vir za virom",
@@ -2426,6 +2433,7 @@
       "river_bed": "Mura, ki se poglablja",
       "property_market": "Cene nepremičnin",
       "river_town": "Kostanjevica na Krki",
+      "training_data": "Podatki za učenje",
       "source_arrivals": "Novi viri podatkov",
       "buoy": "Boja Vida",
       "power_grid": "Elektrika v omrežju",

@@ -159,6 +159,13 @@
       "height": "Does height matter?"
     }
   },
+  "training": {
+    "view": {
+      "proposal": "The data to take",
+      "single": "Each series by itself",
+      "context": "Series with others beside them"
+    }
+  },
   "arrivals": {
     "view": {
       "timeline": "One source after another",
@@ -2332,6 +2339,7 @@
       "river_bed": "The Mura's sinking bed",
       "property_market": "Property prices",
       "river_town": "Kostanjevica na Krki",
+      "training_data": "Training data",
       "source_arrivals": "New sources of data",
       "buoy": "Buoy Vida",
       "power_grid": "Electricity on the grid",
