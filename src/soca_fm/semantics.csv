@@ -419,6 +419,27 @@ pc_fvg,wave_height_mean_m,Mean wave height (buoys off Grado),wave height,wave_he
 pc_fvg,wave_height_max_m,Maximum wave height (buoys off Grado),wave height,wave_height,m,sea,yes,measured,0,25,not validated
 pc_fvg,wave_period_mean_s,Mean wave period (buoys off Grado),wave period,wave_period,s,sea,yes,measured,0,30,not validated
 pc_fvg,wave_dir_mean_deg,Mean wave direction (buoys off Grado),wave direction,wave_direction,°,sea,yes,measured,0,360,not validated
+pc_fvg,precipitation_mm,Precipitation (15 min),precipitation,precipitation,mm,air,yes,measured,0,150,Friuli Venezia Giulia; not validated; what fell in the 15 minutes before the time stamp
+pc_fvg,air_temp_c,Air temperature,air temperature,air_temperature,°C,air,yes,measured,-40,50,Friuli Venezia Giulia; not validated
+pc_fvg,rh_pct,Relative humidity,relative humidity,relative_humidity,%,air,yes,measured,0,102,Friuli Venezia Giulia; not validated
+pc_fvg,wind_speed_ms,Mean wind speed,wind speed,wind_speed,m/s,air,yes,measured,0,75,Friuli Venezia Giulia; not validated
+pc_fvg,wind_dir_deg,Wind direction,wind direction,wind_direction,°,air,yes,measured,0,360,Friuli Venezia Giulia; not validated
+pc_fvg,wind_gust_ms,Wind gust,wind speed,wind_speed,m/s,air,yes,measured,0,90,Friuli Venezia Giulia; not validated
+pc_fvg,pressure_hpa,Air pressure at station level,air pressure,air_pressure,hPa,air,yes,measured,700,1060,Friuli Venezia Giulia; not validated; at the height of the station
+pc_fvg,global_radiation_wm2,Global solar radiation,irradiance,solar_irradiance,W/m2,air,yes,measured,-20,1600,Friuli Venezia Giulia; not validated
+pc_fvg,snow_depth_cm,Snow depth,snow depth,snow_depth,cm,snow,yes,measured,-5,1000,Friuli Venezia Giulia; not validated; can show some cm where there is no snow
+pc_fvg,soil_temp_5cm_c,Soil temperature at 5 cm,soil temperature,soil_temperature,°C,soil,yes,measured,-30,60,Friuli Venezia Giulia; not validated
+pc_fvg,soil_temp_10cm_c,Soil temperature at 10 cm,soil temperature,soil_temperature,°C,soil,yes,measured,-30,60,Friuli Venezia Giulia; not validated
+pc_fvg,soil_temp_20cm_c,Soil temperature at 20 cm,soil temperature,soil_temperature,°C,soil,yes,measured,-30,60,Friuli Venezia Giulia; not validated
+pc_fvg,soil_temp_30cm_c,Soil temperature at 30 cm,soil temperature,soil_temperature,°C,soil,yes,measured,-30,60,Friuli Venezia Giulia; not validated
+pc_fvg,soil_temp_40cm_c,Soil temperature at 40 cm,soil temperature,soil_temperature,°C,soil,yes,measured,-30,60,Friuli Venezia Giulia; not validated
+pc_fvg,soil_temp_50cm_c,Soil temperature at 50 cm,soil temperature,soil_temperature,°C,soil,yes,measured,-30,60,Friuli Venezia Giulia; not validated
+pc_fvg,soil_moisture_5cm,Soil moisture at 5 cm,soil moisture,soil_moisture,m3/m3,soil,yes,measured,0,0.7,Friuli Venezia Giulia; not validated; share of the volume of the soil
+pc_fvg,soil_moisture_10cm,Soil moisture at 10 cm,soil moisture,soil_moisture,m3/m3,soil,yes,measured,0,0.7,Friuli Venezia Giulia; not validated; share of the volume of the soil
+pc_fvg,soil_moisture_20cm,Soil moisture at 20 cm,soil moisture,soil_moisture,m3/m3,soil,yes,measured,0,0.7,Friuli Venezia Giulia; not validated; share of the volume of the soil
+pc_fvg,soil_moisture_30cm,Soil moisture at 30 cm,soil moisture,soil_moisture,m3/m3,soil,yes,measured,0,0.7,Friuli Venezia Giulia; not validated; share of the volume of the soil
+pc_fvg,soil_moisture_40cm,Soil moisture at 40 cm,soil moisture,soil_moisture,m3/m3,soil,yes,measured,0,0.7,Friuli Venezia Giulia; not validated; share of the volume of the soil
+pc_fvg,soil_moisture_50cm,Soil moisture at 50 cm,soil moisture,soil_moisture,m3/m3,soil,yes,measured,0,0.7,Friuli Venezia Giulia; not validated; share of the volume of the soil
 geosphere,air_temp_c,Air temperature at 2 m,air temperature,air_temperature,°C,air,yes,measured,-50,50,southern Austria; live values unchecked
 geosphere,precipitation_mm,Precipitation (10 min),precipitation,precipitation,mm,air,yes,measured,0,100,sum of the 10 minutes before the time stamp
 geosphere,rh_pct,Relative humidity,relative humidity,relative_humidity,%,air,yes,measured,0,100,

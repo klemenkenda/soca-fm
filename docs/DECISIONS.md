@@ -3768,3 +3768,21 @@ A process that still runs older code is not held back by this: after a deploy th
 **Not taken:** Tolmin (D-221 has it), Vojsko, Bezina pri Konjicah (1.6 km from ARSO's station, near Dobrava), the fire index. Slatina, Planina pri Cerknem and Cven were silent; they can be added when they come back.
 
 **Known limits.** The comparison should be made again after some weeks. That the sum of rain is counted since midnight has to be seen on the first wet days. After 28 March 2027 it has to be seen whether the clocks change to summer time. There is no history: the network keeps none.
+
+## D-223: Weather across the Italian border, from the source of the rivers (2026-12-24)
+
+**Context.** `pc_fvg` reads the river and sea gauges of Friuli Venezia Giulia's civil protection. The same service has rain, temperature, wind, radiation, snow and soil at about a hundred stations within 20 km of our border, on the Soča, the Nadiža, the Karst and round Tarvisio. The weather there reaches our rivers, and we have no public measurements of soil moisture near.
+
+**Decision.**
+
+- **Same source, a feed of its own** (`weather`), public under CC BY 4.0. A station that is a river's gauge too stays one place.
+- **97 stations within 20 km,** each quantity only where no public station of ours has it within 3 km. The list is fixed in the code, as of 24 December 2026; 479 series. A mobile experimental station is left out: it has no lasting place, and gave 270 W/m² of sun at night.
+- **Once an hour, two hours back,** 14 requests at least 6 seconds apart. The terms forbid bulk downloads and ask automatic tools to avoid extremely frequent access. So there is no history. The requests for the rivers stay as they were.
+- **Rain is the sensor "P",** which the provider shows on a station's page. "RR" is hidden there, has no description, and the provider's hourly sum follows it. On 20 December it was 7 to 10 % higher at six of the seven stations with much rain, and 7 % lower at one. A value is what fell in the 15 minutes before its time: the provider's hourly sums end the same way.
+- **Wind is "Vv",** the speed as the provider shows it, not the vector mean.
+- **Air pressure at the station's height,** as the provider gives it.
+- **Soil moisture as a fraction of the volume.** The sensor at 40 cm of Tribil inferiore is left out: 0 to 1 % between 14 % above and 29 % below.
+
+**First look at quality,** one wet day beside ARSO's nearest stations. At Fusine (2 km from Rateče) the day's rain was within 10 %, and temperature 0.5 °C lower. At Muggia temperature was 0.5 °C lower than at Koper. At other stations ARSO's day in our archive was too thin to judge.
+
+**Known limits.** Values are not validated. The provider does not say how a value of temperature or humidity is made; at part of the stations it is a mean of fifteen readings. Some altitudes are given as 0 and left out. The comparison should be made again after some weeks.

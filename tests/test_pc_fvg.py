@@ -9,7 +9,8 @@ import pytest
 from soca_fm import semantics
 from soca_fm.ingest import cli, common, pc_fvg
 from soca_fm.ingest.contract import default_options
-from soca_fm.registry import normalise
+from soca_fm.registry import entities, normalise
+from soca_fm.registry.series_names import slovenian
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "pc_fvg" / "answers.json").read_text("utf-8"))
 STATIONS = {s["id"]: s for s in FIXTURE["stations"]}
@@ -90,7 +91,10 @@ def test_every_series_has_a_meaning_and_a_place():
             assert n.meta["valid_min"] <= v <= n.meta["valid_max"]
     assert got["discharge_m3s"] == ("discharge", "m3/s", "hydro")
     assert got["sea_level_igm_cm"] == ("sea_level_igm", "cm", "sea")  # another zero than Koper's sea_level
-    assert {v[0] for v in pc_fvg.VARS.values()} | {"sea_temp_c"} == {r[1] for r in table[0] if r[0] == "pc_fvg"}
+    weather = {w.variable for w in pc_fvg.WEATHER.values()}
+    assert {v[0] for v in pc_fvg.VARS.values()} | {"sea_temp_c"} | weather == {
+        r[1] for r in table[0] if r[0] == "pc_fvg"
+    }
 
 
 class Fake(pc_fvg.Gauges):
@@ -98,6 +102,7 @@ class Fake(pc_fvg.Gauges):
 
     def __init__(self, clock="2026-12-22 13:34:00"):
         super().__init__(session=object())
+        self.weather = []
         self.clock, self.asked, self.broken = pd.Timestamp(clock, tz="UTC"), [], False
 
     def now(self):
@@ -109,6 +114,8 @@ class Fake(pc_fvg.Gauges):
             raise RuntimeError("down")
         if path == "/stations":
             return {"stations": FIXTURE["stations"]}
+        if path.startswith("/stations/"):
+            return {"measures": [m for m in self.weather if m["station_id"] == int(path.split("/")[2])]}
         sensor = int(path.split("/")[2])
         found = [m for m in FIXTURE["measures"] if m["sensor_id"] == sensor and m["dt"] >= params["from"]]
         return {"measures": found[params["offset"] : params["offset"] + params["last"]]}
@@ -172,3 +179,78 @@ def test_the_job_is_a_loop_and_a_dry_run_asks_nobody(monkeypatch):
     assert pc_fvg.run("live", default_options(pc_fvg.SPEC, dry_run=True)) == []
     products, opts = cli.parse_command(pc_fvg, ["live", "--once"])
     assert products == ["live"] and opts.once
+
+
+# the numbers here are made up; the stations' names too where the fixture has none
+PLACES = {
+    k: {"id": k, "name": f"Station {k}", "lat": 46.0, "lon": 13.5, "alt": 0.0 if k == 606 else 120.0}
+    for k in pc_fvg.STATIONS
+}
+
+
+def measure(station, sensor, value, at="2026-12-24 12:15:00"):
+    return {"station_id": station, "sensor_id": sensor, "lat": 46.0, "lon": 13.5, "dt": at, "value": value}
+
+
+def test_weather_takes_only_what_is_on_the_list():
+    asked = [
+        measure(189, pc_fvg.RAIN, 2.40000000001), measure(189, 1, 2.6),  # the other rain sensor
+        measure(189, 38, 11.0), measure(189, 40, 1.0),  # soil at 10 cm, and the sensor that is broken
+        measure(173, 40, 0.0),  # no soil is without any water
+        measure(109, pc_fvg.RAIN, 3.0), measure(109, pc_fvg.WIND, 4.0),  # ARSO has the rain close by, not the wind
+        measure(9999, pc_fvg.AIR, 5.0), measure(189, pc_fvg.AIR, None),
+        measure(189, 38, 11.0),  # by sensor and by station: once
+    ]  # fmt: skip
+    df, metas = pc_fvg.parse_weather(asked, PLACES)
+    assert dict(zip(df["series_id"], df["value"], strict=True)) == {
+        "pc_fvg:189:precipitation_mm": 2.4,
+        "pc_fvg:189:soil_moisture_10cm": 0.11,
+        "pc_fvg:109:wind_speed_ms": 4.0,
+    }
+    assert set(df["timestamp"]) == {pd.Timestamp("2026-12-24 12:15", tz="UTC")}
+    known = {m.series_id: m.record() for m in metas}  # all that can come is described, also what is silent
+    assert len(known) == len(metas) == sum(map(len, pc_fvg.STATIONS.values()))
+    rain = known["pc_fvg:189:precipitation_mm"]
+    assert (rain["statistic"], rain["period"], rain["time_label"]) == ("sum", "15 minutes", "period_end")
+    assert known["pc_fvg:606:air_temp_c"].get("elevation") is None  # 0 is no altitude there
+
+
+def test_every_series_of_the_weather_has_its_words_and_one_place():
+    table, places, names = semantics.rows(), [], {}
+    for m in pc_fvg.parse_weather([], PLACES)[1]:
+        n = normalise.normalise("pc_fvg", {"source": "pc_fvg", **m.record()}, table)
+        assert not n.needs_review, (n.key, n.review)
+        assert (n.statistic, n.time_label) == (m.statistic, m.time_label)
+        places.append(n.place)
+        names[m.variable] = m.extra["label"]
+    # these go by the name of their quantity
+    assert {v for v, n in names.items() if not slovenian(n)} == {"air_temp_c", "wind_dir_deg"}
+    assert len(set(names.values())) == len(names) == len(pc_fvg.WEATHER)
+    got = entities.clusters(places)
+    assert len(got) == len(pc_fvg.STATIONS) == 97 and {c.access() for c in got} == {"public"}
+    kinds = {p.code: p.kind for p in places}
+    assert (kinds["189"], kinds["571"], kinds["212"], kinds["574"]) == ("meteo", "hydro", "sea", "sea")
+
+
+def test_a_gauge_that_measures_the_weather_too_is_one_place():
+    for m in read()[1].values():
+        station = int(m["station_id"])
+        if station in pc_fvg.STATIONS and m["kind"] != "sea":
+            assert station in pc_fvg.GAUGED, station
+    assert pc_fvg.GAUGED | set(pc_fvg.SOIL) <= set(pc_fvg.STATIONS)
+
+
+def test_the_weather_is_asked_for_once_an_hour_with_pauses(raw, monkeypatch):
+    waits = []
+    monkeypatch.setattr(pc_fvg.time, "sleep", waits.append)
+    assert pc_fvg.Gauges.feeds["weather"].every == pd.Timedelta(hours=1)
+    p = Fake("2026-12-24 12:20:00")
+    p.stations = PLACES
+    p.stations_on = p.clock.date()
+    p.weather = [measure(189, 38, 11.0), measure(189, 48, 1.0)]
+    kept = json.loads(p.fetch("weather"))
+    assert [m["sensor_id"] for m in kept] == [38]  # the voltages and the rest are not kept
+    paths = [path for path, _ in p.asked]
+    assert len(paths) == 14 and waits == [pc_fvg.APART_S] * 14 and paths[-1] == "/stations/229/measures"
+    assert {q["from"] for _, q in p.asked} == {"2026-12-24 11:20:00"}
+    assert all(q["min_lon"] == 13.2 for path, q in p.asked if path.startswith("/sensors/"))
