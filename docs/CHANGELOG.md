@@ -4,6 +4,17 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: River quality from ARSO: 2025, and the original files for visitors too, D-206 (code)
+
+- The file of 2025 is added. The counts in D-206 are now those of the corrected files, and 21 places are shared with `river_quality`, not 24.
+- The page of the licences links to ARSO's original files, as the page of the source needs a login.
+- To deploy: pull; `python -m soca_fm.ingest arso_river_quality archive` (at most 3 requests: robots.txt, the file, and the page of 2025 if the address is gone). Only if it loads 2025 without a warning: `python -m soca_fm.registry sync`, `jobs restart api`, web build. No migration. (For the first load of such a source: `jobs restart loader` before the first file, when `store/flags.py` changed.)
+
+## 2026-12-24: Web pages without terms for programs are asked once, not six times, when they refuse (code)
+
+- Our usual session repeats a 429 and a 5xx up to five times. Thirteen connectors that read web pages or feeds whose owners promise nothing now use one of its own: one repeat after 10 seconds for a 5xx or a lost connection, none for a 429, after which the run asks that site for nothing more. They are borzen, celje_cuts, eles, eles_slovenija, goriva_si, lpt_parking, nib_buoy, plants_live, police_accidents, power_cuts, radioaktivnost, sos112 and zzzs_rizddz. Open data services with an API stay as they were.
+- To deploy: pull; `jobs restart lpt_parking`. The other jobs start anew by themselves. No migration.
+
 ## 2026-12-24: Training data: names one can tell apart, and gas storage stays here, D-207 (code)
 
 - After the first look at the live page. Each series now stands with its place first, then what is measured, in Slovenian also where the source gives an English name (`registry/series_names.py`; where there is no translation, the name of the quantity, with the English one only if it alone tells two series of a place apart). Sources have their short names from `registry/plain.csv`. The alerts use the same table and gain by it.

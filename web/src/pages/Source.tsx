@@ -10,6 +10,7 @@ import { Coverage } from '../components/catalogue/Coverage';
 import { colourOf, familyOf } from '../components/catalogue/fields';
 import flow from '../components/catalogue/catalogue.module.css';
 import { Download } from '../components/Download';
+import { Originals } from '../components/Originals';
 import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
 import { creditOf, SourceNote } from '../components/Attribution';
@@ -108,15 +109,7 @@ export function Source() {
                 <>
                   <dt>{t('source.originals')}</dt>
                   <dd>
-                    {data.originals.map((f) => (
-                      <span key={f.name}>
-                        <a href={web(f.url)} target="_blank" rel="noreferrer noopener">
-                          {f.name}
-                        </a>{' '}
-                      </span>
-                    ))}
-                    <br />
-                    {t('source.originalsNote', { day: formatDay(data.originals.map((f) => f.fetched).sort().at(-1)!, lang) })}
+                    <Originals files={data.originals} />
                   </dd>
                 </>
               )}

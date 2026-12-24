@@ -17,8 +17,9 @@ import re
 import zipfile
 from urllib.parse import urljoin
 
-from .common import get_session, save_raw, source_dir
+from .common import save_raw, source_dir
 from .contract import Alias, Connector, Options, Product
+from .http import calm_session
 
 NAME = "zzzs_rizddz"
 DOMAIN = "static"
@@ -77,7 +78,7 @@ def run(product: str, opts: Options) -> list[str]:
         raise SystemExit(f"{NAME}: unknown layer {unknown[0]!r} (known: {', '.join(LAYERS)})")
     if opts.dry_run:
         return list(LAYERS)
-    sess = get_session()
+    sess = calm_session()
     r = sess.get(INDEX, timeout=60)
     r.raise_for_status()
     date, url = published(r.text)

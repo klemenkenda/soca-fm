@@ -94,7 +94,7 @@ def test_one_request_and_a_file_only_when_the_list_changed(monkeypatch, tmp_path
             pass
 
     monkeypatch.setattr(common, "RAW_DIR", tmp_path)
-    monkeypatch.setattr(C, "get_session", lambda **kw: Site())
+    monkeypatch.setattr(C, "calm_session", lambda **kw: Site())
     assert C.run("cuts", default_options(C.SPEC)) == ["cuts"] and C.run("cuts", default_options(C.SPEC)) == []
     assert asked == [C.URL] * 2
     (f,) = tmp_path.rglob("*.json.gz")
@@ -115,7 +115,7 @@ def test_an_empty_list_counts_only_when_it_comes_twice_in_a_row(monkeypatch, tmp
 
     stored = []
     monkeypatch.setattr(common, "RAW_DIR", tmp_path)
-    monkeypatch.setattr(C, "get_session", lambda **kw: Site())
+    monkeypatch.setattr(C, "calm_session", lambda **kw: Site())
     clock = iter(range(100))
 
     def save(content, source, name):  # a second between two files, so that their names differ

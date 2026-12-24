@@ -29,9 +29,8 @@ from typing import ClassVar, NamedTuple
 
 import pandas as pd
 
-from .common import get_session
 from .contract import Connector, Options, Product
-from .http import fetch
+from .http import calm_session, fetch
 from .meta import SeriesMeta
 from .poller import FeedSpec, Poller
 
@@ -195,8 +194,7 @@ class Parks(Poller):
         self.session, self.clock = session, None
 
     def fetch(self, feed: str) -> bytes | None:
-        self.session = self.session or get_session()
-        r = fetch(self.session, URL, attempts=2, backoff=10, timeout=30)
+        r = fetch(self.session or calm_session(), URL, attempts=1, timeout=30)
         r.raise_for_status()
         clock, _ = read(r.content.decode("utf-8"))
         if clock == self.clock:

@@ -293,7 +293,7 @@ def test_the_register_is_kept_under_the_date_of_its_data(data, monkeypatch):
             asked.append(url)
             return Resp(text=PAGE) if url == zzzs_rizddz.INDEX else Resp(content=register_zip())
 
-    monkeypatch.setattr(zzzs_rizddz, "get_session", lambda *a, **k: S())
+    monkeypatch.setattr(zzzs_rizddz, "calm_session", lambda *a, **k: S())
     assert zzzs_rizddz.run("providers", Options()) == ["rizddz_20261220.zip"]
     assert asked[1] == "https://api.zzzs.si/ZZZS/pao/bpi.nsf/o/ABC/$FILE/bpi.zip"
     assert zipfile.ZipFile(data / "raw/zzzs_rizddz/files/rizddz_20261220.zip").namelist() == ["BPI.XML"]
@@ -308,10 +308,10 @@ def test_a_page_or_file_that_is_not_what_it_should_be(data, monkeypatch):
         def get(self, url, **kw):
             return Resp(text=self.page) if url == zzzs_rizddz.INDEX else Resp(content=self.body)
 
-    monkeypatch.setattr(zzzs_rizddz, "get_session", lambda *a, **k: S("no link here", b""))
+    monkeypatch.setattr(zzzs_rizddz, "calm_session", lambda *a, **k: S("no link here", b""))
     with pytest.raises(RuntimeError, match="no date or no bpi.zip"):
         zzzs_rizddz.run("providers", Options())
-    monkeypatch.setattr(zzzs_rizddz, "get_session", lambda *a, **k: S(PAGE, b"<html>maintenance</html>"))
+    monkeypatch.setattr(zzzs_rizddz, "calm_session", lambda *a, **k: S(PAGE, b"<html>maintenance</html>"))
     with pytest.raises(RuntimeError, match="not a zip file"):
         zzzs_rizddz.run("providers", Options())
     assert not (data / "raw/zzzs_rizddz/files").exists()
