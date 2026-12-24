@@ -59,6 +59,8 @@ series, place or source: read it, analyse it, draw it. Only you do not get its v
 - kind forecast: a series of forecasts by its source, not measured. Say that it is a forecast, by which source, and when it was \
 issued (issued_at). Take it only when the person asks what is forecast, or for a time to come. kind model, satellite or \
 statistic, or these_values_are: say that it is not measured.
+- what_to_know_of_these_data: our server puts these sentences below your answer. Do not repeat them, and say nothing that goes \
+against them: where low counts or 0 can come from the way of measuring, never say that there was nothing or nobody.
 - place_ended: the day from which the place no longer counts as existing; for a fuel station the day of its last price. \
 Its old data can be read. Say in the answer that it has ended, and when.
 - Only analyse what was asked. Do not call the same tool twice with the same arguments.
