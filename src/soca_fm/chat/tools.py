@@ -253,6 +253,7 @@ class Desk:
         self.days: set[dt.date] = words.days_near(self.now.astimezone(ZONE).date())
         self.parts: list[tuple[frozenset[str], int, int]] = []  # which results which blocks show
         self.counts: set[str] = set()  # numbers of things and distances that were told
+        self.none_open = False  # nothing of a quantity asked for is open to this person
         self.listed: list[int] = []  # series found last that still get values, as the model knows them
         self.short: dict[str, tuple[dt.date, dt.date]] = {}  # series whose values do not fill the time asked about
         self.period: tuple[dt.date, dt.date] | None = None  # of the last analysis
@@ -515,13 +516,11 @@ class Desk:
             return {"code": code, "name": self._tell(self._name(self._quantities[code])), "no_series": self._none(code)}
         return {"code": code, "name": self._tell(self._name(self._quantities[code])), "sources": few}
 
-    @staticmethod
-    def _none(code: str) -> str:
-        # the same words whether there are none or only closed ones: that some are closed is not for us to confirm
-        return (
-            f"no series of {code} is open to this person; the site also holds data that are not open to everybody. Do not "
-            "look further, and say it so, not that the site has none"
-        )
+    def _none(self, code: str) -> str:
+        """The same words whether there are none or only closed ones. That the site also holds closed data is not told here:
+        the model made "closed data of this quantity" of it. Our server adds it to the answer (``worker.finish``)."""
+        self.none_open = True
+        return f"no series of {code} is open to this person. Do not look further; say this and no more: not why, and not that the site has none"
 
     def _has(self, code: str) -> bool:
         """Is there any series of it that this person may see?"""
@@ -1112,8 +1111,6 @@ class Desk:
                 "first_year": Value(min(r["key"] for r in others), form="year"),
                 "last_year": Value(max(r["key"] for r in others), form="year"),
             }  # fmt: skip
-            if one.sums and usual > 0:
-                values["share_of_usual"] = Value(this["mean"] / usual, form="share")
         self._add(Result(one.title, one.about, values, hidden=not one.open))
         how = f"{'total' if one.sums else 'mean'}_usual"
         points = [[str(r["key"]), float(f"{r['mean']:.6g}")] for r in rows]
@@ -1169,7 +1166,7 @@ class Desk:
             g = compute.gaps(one.frame["ts"], step, pd.Timestamp(start), last, 10) if last is not None else {}
             values = {}
             if g:
-                values = {"count": Value(g["count"]), "missing_share": Value(g["missing_share"], form="share")}
+                values = {"gaps_count": Value(g["count"]), "missing_share": Value(g["missing_share"], form="share")}
                 if g["longest"]:
                     values["longest"] = Value(g["longest"][0]["hours"], "h")
                     values["longest_from"] = Value(g["longest"][0]["from"].to_pydatetime(), form="time")

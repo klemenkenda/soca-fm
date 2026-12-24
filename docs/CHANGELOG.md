@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper says no more of closed data than the site does, D-205 (code)
+
+- Asked for something of which nothing is open to the person, the model made "the site also holds such data that are not open" of a general sentence of ours. It no longer gets that sentence: our server adds it below the answer, the same each time, whether there is such data or not. Words of the model that hint at closed data go back to it, and are not used if they come again.
+- The share of the usual is no longer given ("155% times the usual"): the value, the usual and the difference are. The number of gaps is called so, as it was taken for a number of missing values.
+- To deploy: pull, `jobs restart chat`. No migration, no build of the web.
+
 ## 2026-12-24: Italian buoys are in the sea, and the helper ranks no water levels, D-205 (code)
 
 - `pc_fvg`: the buoy Mambo 1 off Trieste and the gauge Porto Buso at the lagoon had the kind of a river gauge. They are "sea" now, as are six more buoys and gauges of its list, none of which sent a water level or temperature when we looked. The temperature of such a station is a sea temperature. No key of a series changes.
