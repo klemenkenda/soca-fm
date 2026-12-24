@@ -35,8 +35,9 @@ Market extras (not in the default list; the daily loop on sentinel asks for "all
   outages              hourly MW unavailable per generation unit and 0/1 per transmission line,
                        planned and forced apart, from A80/A78 events. 0 = no outage reported;
                        a unit or line without any outage in a year has no rows in that year.
-                       What ENTSO-E refuses (HTTP 400) for a quarter is asked by months; months it refuses
-                       too are not asked again once the year is closed, and have no zeros: not known.
+                       What ENTSO-E refuses (HTTP 400) for a quarter is asked by months, and a month with too
+                       many outages for one answer by halves, down to a day. What it refuses even so is
+                       not asked again once the year is closed, and has no zeros: not known.
                        Latest revision of each event: NOT what was known at the time
   balancing            aFRR energy price (A84/A67, 4 s -> 1-min mean, 2026->), mFRR (15 min)
   reserves             contracted FCR/aFRR/mFRR capacity: volume and price (A81, 2020->)
@@ -59,6 +60,7 @@ daily run logs the curve type and how many places were filled (``_tell_curves``)
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import io
 import itertools
@@ -606,6 +608,8 @@ START_DEFAULT = dt.date(2015, 1, 1)
 REFRESH_OPEN = dt.timedelta(hours=1)  # an open chunk is asked again on every run (the service runs daily)
 EMPTY_AGAIN = dt.timedelta(days=30)  # a neighbour that publishes nothing is asked again after this
 DAY_AHEAD = ("price_day_ahead", "load_forecast_da", "wind_solar_forecast_da", "generation_forecast_da")
+# closed years asked once more, if their file is from before this: a month had been given up as a whole
+ONCE_MORE = {"outage_line_2016": dt.datetime(2026, 12, 25, tzinfo=dt.UTC)}
 OPEN_DAYS = 10  # a chunk stays open until its last day is this old
 HOURLY = ("load_actual", "generation", "flows", "outages")
 HOURLY_BACK = dt.timedelta(days=10)  # the hourly run looks back no further; older gaps are the daily run's
@@ -695,6 +699,10 @@ class Refused(RequestFailed):
     """ENTSO-E does not want to answer this request (HTTP 400): the same one will not do better tomorrow."""
 
 
+class TooMany(Refused):
+    """More outages than ENTSO-E puts in one answer: a shorter time can be had."""
+
+
 def _reason(text: str) -> str:
     """What ENTSO-E says of a refusal, in one line."""
     said = re.search(r"<text>(.*?)</text>", text, re.S)
@@ -725,7 +733,7 @@ def _request(sess, lim, token: str, prm: dict, q: str, start: str, end: str):
         return None
     if r.status_code == 400:
         log.error("%s %s to %s: refused: %s", q, day, end[:8], _reason(r.text).replace(token, "***"))
-        raise Refused
+        raise TooMany if "exceeds the allowed maximum" in r.text else Refused
     if r.status_code != 200:
         log.error("%s %s: HTTP %s (will retry on the next run)", q, day, r.status_code)
         raise RequestFailed
@@ -976,10 +984,16 @@ def run_hourly(opts: Options) -> list[str]:
     return written
 
 
+def _once_more(c: Chunk) -> bool:
+    path = common.out_path(NAME, c.name)
+    return c.name in ONCE_MORE and path.exists() and path.stat().st_mtime < ONCE_MORE[c.name].timestamp()
+
+
 def run(product: str, opts: Options) -> list[str]:
     if product == "hourly":
         return run_hourly(opts)
     plan_ = [c for c in plan(product, opts) if opts.force or not _nothing_there(c)]
+    plan_ = [dataclasses.replace(c, open=True) if _once_more(c) else c for c in plan_]
     if opts.dry_run:
         return run_chunks(NAME, plan_, None, opts, refresh_open_after=REFRESH_OPEN)
     token = get_secret("ENTSOE_TOKEN")
@@ -999,13 +1013,17 @@ def run(product: str, opts: Options) -> list[str]:
             except StopRun:
                 auth_failed.append(True)
                 raise
-            except Refused:
+            except Refused as e:
                 months = [w for _, ws in _chunks(a, b, "month") for w in ws]
                 if not q.startswith("outage"):
                     failed = True
                 elif len(months) > 1:
                     todo[:0] = [(w, prm) for w in months]
+                elif isinstance(e, TooMany) and a < b:  # an outage in both halves counts once: ``outages_hourly``
+                    mid = a + (b - a) // 2
+                    todo[:0] = [((a, mid), prm), ((mid + dt.timedelta(days=1), b), prm)]
                 else:
+                    log.error("%s: %s to %s cannot be had: the hours stay unknown", c.name, a, b)
                     refused.append((a, b))
                 continue
             except RequestFailed:
@@ -1043,7 +1061,7 @@ def run(product: str, opts: Options) -> list[str]:
             failed = True  # nothing known, and not "nothing there"
         if q.startswith("reserve") and not df.empty:  # contracts cross the year end: keep each in one chunk
             df = df[df["timestamp"].dt.year == windows[0][0].year]
-        if failed and (df.empty or not c.open):
+        if failed and (df.empty or not c.open or c.name in ONCE_MORE):
             raise RuntimeError(f"{c.name}: incomplete, not saved (retry on the next run)")
         if df.empty:
             return None

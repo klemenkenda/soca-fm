@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The missing part of August 2016 in the outages of lines of ENTSO-E (code)
+
+- For one border August 2016 had more outages than ENTSO-E puts in one answer, and the splitting stopped at a month. Such a month is now asked by halves, down to a day. A day that is refused even so is written to the log as an error, and its hours stay unknown.
+- An outage that reaches over a cut counts once, as before.
+- The daily run asks the year 2016 once more by itself. If a request fails, the stored year stays and the next run tries again.
+- To deploy: pull only, before the evening run.
+
 ## 2026-12-24: Weather at twelve amateur stations of the Slovenia Weather Network, with a login only (code, D-222)
 
 - New source `siwn`: Loka pri Mengšu, Rakitna, Stanežiče, Krčevina pri Vurbergu, Deskle, Morsko, Okroglo, Vipava, Senovo, Dobrava pri Konjicah, Daljni Vrh and Žiri. One page every 10 minutes: temperature, dew point, humidity, wind, rain, air pressure.
