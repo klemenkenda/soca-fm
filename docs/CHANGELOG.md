@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Public places keep the words of public sources (code, D-214)
+
+- A source that needs a login no longer changes the name, position, height or attributes of a place that everybody sees. Three counters in Nova Gorica had got other names on 24 December 2026; the next run of the registry gives them back.
+- To deploy: pull; `jobs restart loader`; `jobs restart registry`; no migration, no web build.
+
 ## 2026-12-24: Traffic in Nova Gorica by the hour, to 20 December 2026, D-212 (code)
 
 - New source `nova_gorica_traffic`, restricted: 24 Telraam counters, hours from 15 May 2025 to 20 December 2026, 144 series, about 1.6 million values. Not live, no job.

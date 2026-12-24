@@ -20,6 +20,10 @@ adds; each automatic merge is written to ``attrs.merged_from`` and can be undone
 5. Road-weather stations are never merged: DARS and DRSI number and place theirs independently.
 6. Rules 2 to 4 hold only among places of one class: one that its provider's terms close (``Place.access_class``)
    stays beside the public station at the same spot. Merged, it would close that one, or be shown with it.
+7. A source that is not public never changes what a public place shows (D-214): its name, position, height and
+   attributes are those of the public sources, in whatever order the sources come. What only a closed source knows
+   of such a place is not taken; its series stand there with their own class. A place that everybody sees and only closed
+   sources describe keeps what it has.
 
 A thing its provider gives no name, only a code, is called after the settlement it stands in; the code
 stays in ``entity_xref`` and ``attrs.origin``. When a thing gets another name, the titles of its alerts
@@ -125,6 +129,16 @@ class Cluster:
     merged_from: list[dict[str, Any]] = field(default_factory=list)
     said: frozenset[str] = frozenset()  # the classes its descriptions state themselves
     sources: frozenset[str] = frozenset()  # whose series stand here
+    passed: list[Place] = field(default_factory=list)  # descriptions of closed sources that a public one goes before
+
+    def shown(self) -> list[Place]:
+        """The members whose words may be shown: at a public place those of open sources, if there are any."""
+        open_ = [p for p in self.members if is_open(p)]
+        return open_ if open_ and self.access() == "public" else self.members
+
+    def quiet(self) -> bool:
+        """Only closed sources describe it: they say nothing about a place that is public already."""
+        return not self.said and not any(is_open(p) for p in self.members)
 
     def access(self) -> str:
         """The class of a new entity: the strictest that is stated, else the most open of its sources."""
@@ -149,16 +163,25 @@ class Cluster:
 
     def position(self) -> Place | None:
         """The member with the best position (the head's own when it is as good as any)."""
-        with_pos = [p for p in self.members if p.lat is not None]
+        with_pos = [p for p in self.shown() if p.lat is not None]
         if not with_pos:
             return None
         return min(with_pos, key=lambda p: (_QUALITY[p.geom_quality], p is not self.head))
 
 
+def is_open(p: Place) -> bool:
+    """May everybody see this description? What the place itself says goes first, then its source; one that no source
+    gives is our own list (``administrative``)."""
+    if p.access_class:
+        return p.access_class == "public"
+    return p.type in COMMON or p.source is None or sources.access_class(p.source) == "public"
+
+
 def _better(a: Place, b: Place) -> Place:
-    """Of two descriptions of the same code, the one with the better position, then the one with a name."""
-    ka = (a.lat is None, _QUALITY[a.geom_quality], a.nameless)
-    kb = (b.lat is None, _QUALITY[b.geom_quality], b.nameless)
+    """Of two descriptions of the same code, the one of an open source, then the one with the better position, then
+    the one with a name."""
+    ka = (not is_open(a), a.lat is None, _QUALITY[a.geom_quality], a.nameless)
+    kb = (not is_open(b), b.lat is None, _QUALITY[b.geom_quality], b.nameless)
     return b if kb < ka else a
 
 
@@ -172,11 +195,14 @@ def clusters(places: Iterable[Place], rules: Iterable[Override] = ()) -> list[Cl
     by_xref: dict[tuple[str, str], Place] = {}
     said: dict[tuple[str, str], set[str]] = {}
     whose: dict[tuple[str, str], set[str]] = {}
+    closed: dict[tuple[str, str], list[Place]] = {}
     for p in places:
         if p.access_class:
             said.setdefault(p.xref, set()).add(p.access_class)
         if p.source:
             whose.setdefault(p.xref, set()).add(p.source)
+        if not is_open(p) and p not in closed.setdefault(p.xref, []):
+            closed[p.xref].append(p)
         by_xref[p.xref] = _better(by_xref[p.xref], p) if p.xref in by_xref else p
     rules = list(rules)
     split = {(o.scheme, o.code) for o in rules if o.action == "split"}
@@ -236,20 +262,27 @@ def clusters(places: Iterable[Place], rules: Iterable[Override] = ()) -> list[Cl
     out = []
     for members in groups.values():
         members.sort(key=_rank)
-        head = members[0]
-        merged = [
-            {"scheme": p.scheme, "code": p.code, "name": p.name, **why.get(p.xref, {"rule": "merged"})}
-            for p in members[1:]
-        ]
-        out.append(
-            Cluster(
-                head,
-                members,
-                merged,
-                frozenset().union(*(said.get(p.xref, ()) for p in members)),
-                frozenset().union(*(whose.get(p.xref, ()) for p in members)),
-            )
+        c = Cluster(
+            members[0],
+            members,
+            said=frozenset().union(*(said.get(p.xref, ()) for p in members)),
+            sources=frozenset().union(*(whose.get(p.xref, ()) for p in members)),
         )
+        shown = c.shown()
+        c.head = shown[0]
+        c.merged_from = [
+            {
+                "scheme": p.scheme,
+                "code": p.code,
+                **({"name": p.name} if p in shown else {}),
+                **why.get(p.xref, {"rule": "merged"}),
+            }
+            for p in members
+            if p is not c.head
+        ]
+        if c.access() == "public" and is_open(c.head):
+            c.passed = [q for p in members for q in closed.get(p.xref, ())]
+        out.append(c)
     out.sort(key=lambda c: c.head.xref)
     return out
 
@@ -286,8 +319,10 @@ def sync_types(conn: psycopg.Connection[Any], path: Path | None = None) -> int:
 _STAGE = """
 CREATE TEMP TABLE _entity (
   origin text PRIMARY KEY, entity_id bigint, type text, name text, lat double precision, lon double precision,
-  geom_quality text, elevation real, access_class text, said boolean, alone boolean, attrs jsonb, nameless boolean
+  geom_quality text, elevation real, access_class text, said boolean, alone boolean, attrs jsonb, nameless boolean,
+  quiet boolean, open boolean, keep boolean NOT NULL DEFAULT false
 ) ON COMMIT DROP;
+CREATE TEMP TABLE _passed (origin text, lat double precision, lon double precision, elevation real) ON COMMIT DROP;
 CREATE TEMP TABLE _xref (scheme text, code text, origin text, PRIMARY KEY (scheme, code)) ON COMMIT DROP;
 """
 
@@ -308,10 +343,19 @@ _KNOWN = """
 UPDATE _entity n SET name = e.attrs->'register'->>'name' FROM entity e
  WHERE e.entity_id = n.entity_id AND n.nameless AND e.attrs->'register'->>'name' <> ''
 """
+# A closed source has nothing to say about a public place (rule 7): what the place has stands. Not so where the place
+# stops being public, as only internal sources are left (``_UPDATE``).
+_QUIET = """
+UPDATE _entity n SET keep = true FROM entity e
+ WHERE e.entity_id = n.entity_id AND n.quiet AND e.access_class = 'public'
+   AND (NOT n.alone OR e.attrs ? 'register' OR EXISTS (
+        SELECT 1 FROM series x JOIN source USING (source_id)
+         WHERE x.entity_id = e.entity_id AND source.access_class <> 'internal'))
+"""
 _TITLES = """
 UPDATE alert a SET title = n.name || substr(a.title, length(e.name) + 1)
   FROM _entity n JOIN entity e USING (entity_id)
- WHERE a.entity_id = e.entity_id AND e.name <> n.name AND starts_with(a.title, e.name || ': ')
+ WHERE a.entity_id = e.entity_id AND NOT n.keep AND e.name <> n.name AND starts_with(a.title, e.name || ': ')
    AND NOT coalesce((e.attrs->>'locked')::boolean, false)
 """
 
@@ -333,20 +377,29 @@ _UPDATE = """
 UPDATE entity e
    SET type = n.type, name = n.name, access_class = n.access_class, geom = n.geom,
        geom_quality = n.geom_quality, elevation_m = n.elevation, attrs = n.attrs
-  FROM (SELECT s.entity_id, s.type, s.name,
+  FROM (SELECT s.entity_id, s.keep, s.type, s.name,
                CASE WHEN s.said OR s.access_class = 'public' THEN s.access_class
                     WHEN s.alone AND NOT o.attrs ? 'register' AND NOT EXISTS (
                          SELECT 1 FROM series x JOIN source USING (source_id)
                           WHERE x.entity_id = o.entity_id AND source.access_class <> 'internal') THEN 'internal'
                     ELSE o.access_class END AS access_class,
-               CASE WHEN s.lat IS NULL THEN o.geom ELSE ST_SetSRID(ST_MakePoint(s.lon, s.lat), 4326) END AS geom,
+               CASE WHEN s.lat IS NULL AND (gone.place OR first) THEN NULL
+                    WHEN s.lat IS NULL THEN o.geom ELSE ST_SetSRID(ST_MakePoint(s.lon, s.lat), 4326) END AS geom,
                CASE WHEN s.lat IS NOT NULL THEN s.geom_quality
-                    WHEN o.geom IS NULL THEN 'unknown' ELSE o.geom_quality END AS geom_quality,
-               coalesce(s.elevation, o.elevation_m) AS elevation,
+                    WHEN o.geom IS NULL OR gone.place OR first THEN 'unknown' ELSE o.geom_quality END AS geom_quality,
+               coalesce(s.elevation, CASE WHEN NOT (gone.height OR first) THEN o.elevation_m END) AS elevation,
                s.attrs || coalesce((SELECT jsonb_object_agg(k, v) FROM jsonb_each(o.attrs) AS t(k, v)
                                      WHERE k = ANY(%(kept)s)), '{}'::jsonb) AS attrs
-          FROM _entity s JOIN entity o USING (entity_id)) n
- WHERE e.entity_id = n.entity_id
+          FROM _entity s JOIN entity o USING (entity_id)
+          CROSS JOIN LATERAL (SELECT
+               -- what stands there is the word of a closed source that a public one now goes before
+               NOT o.attrs ? 'register' AND EXISTS (SELECT 1 FROM _passed p WHERE p.origin = s.origin
+                          AND ST_Equals(o.geom, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326))) AS place,
+               NOT o.attrs ? 'register' AND EXISTS (SELECT 1 FROM _passed p WHERE p.origin = s.origin AND p.elevation = o.elevation_m) AS height) gone
+          -- the first public source comes to a place that only closed ones had; a register's own outline stays
+          CROSS JOIN LATERAL (SELECT s.open AND s.access_class = 'public' AND o.access_class <> 'public'
+                                     AND NOT o.attrs ? 'register' AS first) f) n
+ WHERE e.entity_id = n.entity_id AND NOT n.keep
    AND NOT coalesce((e.attrs->>'locked')::boolean, false)
    AND ((e.type, e.name, e.access_class, e.geom_quality, e.elevation_m, e.attrs)
         IS DISTINCT FROM (n.type, n.name, n.access_class, n.geom_quality, n.elevation, n.attrs)
@@ -397,12 +450,14 @@ def apply(conn: psycopg.Connection[Any], groups: list[Cluster], whole: bool = Fa
                 pos.lat if pos else None,
                 pos.lon if pos else None,
                 pos.geom_quality if pos else "unknown",
-                next((p.elevation for p in c.members if p.elevation is not None), None),
+                next((p.elevation for p in c.shown() if p.elevation is not None), None),
                 c.access(),
                 bool(c.said),
                 whole and c.access() == "internal",
                 json.dumps(c.attrs(), ensure_ascii=False, sort_keys=True),
                 h.nameless,
+                c.quiet(),
+                is_open(h),
             )
         )
     db.copy_rows(
@@ -422,12 +477,21 @@ def apply(conn: psycopg.Connection[Any], groups: list[Cluster], whole: bool = Fa
             "alone",
             "attrs",
             "nameless",
+            "quiet",
+            "open",
         ],
         rows,
     )
     db.copy_rows(
+        conn,
+        "_passed",
+        ["origin", "lat", "lon", "elevation"],
+        [(c.origin, p.lat, p.lon, p.elevation) for c in groups for p in c.passed],
+    )
+    db.copy_rows(
         conn, "_xref", ["scheme", "code", "origin"], ((p.scheme, p.code, c.origin) for c in groups for p in c.members)
     )
+    conn.execute(_QUIET)
     conn.execute(_CALL, {"limit": _SETTLEMENT_DEG})
     conn.execute(_KNOWN)
     conn.execute(_TITLES)  # before the entities: the old name is what they begin with
@@ -466,7 +530,7 @@ def apply(conn: psycopg.Connection[Any], groups: list[Cluster], whole: bool = Fa
                AND NOT EXISTS (SELECT 1 FROM entity_xref x WHERE x.entity_id = m.old_id)
             """
         )
-    conn.execute("DROP TABLE _entity, _xref, _moved")
+    conn.execute("DROP TABLE _entity, _xref, _moved, _passed")
     return {"entities": len(groups), "created": created, "updated": updated, "xrefs": xrefs, "merged": moved}
 
 
