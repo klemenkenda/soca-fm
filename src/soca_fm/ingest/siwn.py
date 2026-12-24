@@ -89,7 +89,7 @@ COLUMNS = (  # the table's headings, in their order
     "Tlak hPa", "Gibanje", "Požarna ogroženost", "Zadnji podatki",
 )  # fmt: skip
 NAMED, TEMP, DEW, HUMIDITY, WIND, GUST, RAIN, PRESSURE, TIME = 1, 3, 4, 5, 6, 7, 8, 9, 12
-WAYS = "S SSV SV VSV V VJV JV JJV J JJZ JZ ZJZ Z ZSZ SZ SSZ".split()  # from north
+WAYS = ["S", "SSV", "SV", "VSV", "V", "VJV", "JV", "JJV", "J", "JJZ", "JZ", "ZJZ", "Z", "ZSZ", "SZ", "SSZ"]  # from north
 SEA = (965, 1060)  # hPa: a value outside is not reduced to sea level
 
 
