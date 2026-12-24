@@ -26,8 +26,8 @@
     "wait": "not due yet, not fetched yet, or too new to tell"
   },
   "mark": {
-    "day": "nothing at all came on at least one day of it",
-    "month": "nothing at all came in at least one month of it"
+    "day": "at least one place brought nothing for a whole day",
+    "month": "at least one place brought nothing for a whole month"
   },
   "fewer": "fewer values than the same series once brought",
   "live": "Live sources with something missing",

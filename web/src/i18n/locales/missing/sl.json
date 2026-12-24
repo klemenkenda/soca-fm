@@ -26,8 +26,8 @@
     "wait": "še ni na vrsti, še ni preneseno ali je prenovo za oceno"
   },
   "mark": {
-    "day": "vsaj en dan ni prišlo nič",
-    "month": "vsaj en mesec ni prišlo nič"
+    "day": "vsaj en kraj ves dan ni prinesel ničesar",
+    "month": "vsaj en kraj ves mesec ni prinesel ničesar"
   },
   "fewer": "manj vrednosti, kot so jih isti nizi prinašali nekoč",
   "live": "Živi viri, pri katerih kaj manjka",

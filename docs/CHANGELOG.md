@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Missing data: the dot in a cell is explained, D-204 (code)
+
+- A dot means that at least one place brought nothing for a whole day (month). The legend did not say so with days, and said something else with weeks and years.
+- To deploy: pull, build the web.
+
 ## 2026-12-24: A helper that answers questions on the pages, the web part, D-205 (code)
 
 - A person who is logged in has a button in the corner (on a phone in the bar) of every page with a menu. It opens the panel "Ask" beside the page: a question in words, an answer with links, charts, tables and how it was computed. The situation board, screens on a wall and visitors have no button and ask the server nothing.

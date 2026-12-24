@@ -61,6 +61,7 @@ test('an operator sees what is missing, cell by cell, and opens a source to its 
   });
   await renderApp('/ops/missing');
   const live = await screen.findByRole('region', { name: 'Live sources with something missing' });
+  expect(screen.getByText('at least one place brought nothing for a whole day')).toBeInTheDocument();
   const strip = within(live).getByRole('slider', { name: 'test gaps, missing by time' });
   expect(strip).toHaveAttribute('aria-valuetext', expect.stringContaining('not due yet'));
   act(() => strip.focus());
