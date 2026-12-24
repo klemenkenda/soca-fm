@@ -42,7 +42,8 @@ def fake_session(monkeypatch, mod, handler):
     class S:
         def get(self, url, **kw):
             return handler(url, **kw)
-    monkeypatch.setattr(mod, "get_session", lambda *a, **k: S())
+    name = "calm_session" if hasattr(mod, "calm_session") else "get_session"
+    monkeypatch.setattr(mod, name, lambda *a, **k: S())
     monkeypatch.setattr(mod, "RateLimiter", lambda *a: __import__("contextlib").nullcontext(), raising=False)
 
 
