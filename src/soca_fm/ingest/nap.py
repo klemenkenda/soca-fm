@@ -60,7 +60,7 @@ import pandas as pd
 from . import limits
 from .xmlsafe import fromstring as xml_fromstring
 
-from . import timeutil
+from . import _nap_checks, timeutil
 from .common import get_session, save_raw, write_series_meta
 from .contract import Alias, Connector, Options, Product
 from .meta import SeriesMeta
@@ -576,6 +576,7 @@ class Nap(Poller):
         self.names: dict[str, dict[str, str]] = {}  # feed: {number or position: name}
         self.names_due: dict[str, float] = {}
         self.clocks: dict[str, dict] = {}  # feed: its part of the poller's state, for ``right_times``
+        self.zeros: dict[str, dict] = {}  # the same for ``_nap_checks``: stations whose humidity is at 0 %
 
     def fetch(self, feed: str) -> bytes:
         return self._get(DATASETS[feed][0])
@@ -596,11 +597,18 @@ class Nap(Poller):
         df = parse(feed, payload, fetched_at, meta)
         if feed in LOCAL_AS_UTC:
             df = right_times(df, fetched_at, self.clocks.setdefault(feed, {}))
+        if feed in _nap_checks.FEEDS:
+            df = _nap_checks.mark(df, self.zeros.setdefault(feed, {}))
         return df, list(meta.values())
 
     def poll_feed(self, feed: str, state: dict) -> int:
         if feed in LOCAL_AS_UTC:
             self.clocks[feed] = state["feeds"].setdefault(feed, {}).setdefault("clock", {})
+        if feed in _nap_checks.FEEDS:
+            fstate = state["feeds"].setdefault(feed, {})
+            if "zeros" not in fstate:
+                fstate["zeros"] = _nap_checks.history(feed, self.now())
+            self.zeros[feed] = fstate["zeros"]
         return super().poll_feed(feed, state)
 
     def extra_provenance(self, feed: str) -> dict:
