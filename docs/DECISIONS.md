@@ -3750,3 +3750,21 @@ A process that still runs older code is not held back by this: after a deploy th
 **Added the same day: Tolmin by day since February 2015.** The site keeps a monthly report of the station with a line for each day, in a folder that robots.txt leaves open. We take the mean, highest and lowest temperature and the rain, as series of their own: they are values of a day, not of 10 minutes. The day is the local calendar day, as a comparison with the half-hourly rain of ARSO at Tolmin-Volče showed (July 2023, November 2026). Months of 2016 and 2020 were compared with ARSO's daily values around. January 2015 is left out, because the station then showed heavy rain on a day that was dry at seven stations of ARSO around. The wind of the reports is not used, for the reason above. About 140 reports are asked for once, at least 20 seconds apart, and then one a month.
 
 **Rain that falls back.** When the sum since midnight falls within the day and comes back, it adds nothing. A lower sum is taken as a new beginning only after half an hour.
+
+## D-222: Amateur stations of the Slovenia Weather Network, live, with a login only (2026-12-24)
+
+**Context.** Owners of amateur weather stations across Slovenia show them together at sloveniaweather.net. We compared their places with our own live stations. Twelve add something, mostly wind and air pressure where ARSO measures neither near by, and weather at Rakitna, Morsko and Senovo, where our nearest weather station is 10 km away or more. In looks on 24 December 2026 in the morning and at 19:13 and 19:20 UTC, the time of every one of the eleven that were there in the morning moved on, and so did that of Krčevina between the two evening looks.
+
+**Decision.**
+
+- **Restricted**, places too. The network states no terms of use. Its pages were read to the end, and robots.txt leaves the page open.
+- **One address:** the home page with the table of all stations, every 10 minutes. The site renews it every 5. A refusal stops everything for 24 hours.
+- **What is shown rests on a first look, not on a settled result:** two moments of one day beside ARSO's nearest stations. Air pressure is shown at eight stations that were within 2 hPa. At Loka pri Mengšu, Stanežiče and Okroglo it was 3 to 5 hPa off, and at Dobrava about 2: raw files only.
+- **The time of day comes without a date.** A reading gets the last such moment, is dropped when older than two hours, and keeps its first time as long as it stays on the page.
+- **Frozen values are not stored** beyond three hours. The page showed the same values of Vojsko in the morning and in the evening, each time with a new time.
+- **Rain as what fell between two readings,** by the same rule as in D-221. A sum that midnight does not change adds nothing.
+- **Žiri stands in the middle of the town,** as the network's map puts the station on a mountain 13 km away.
+
+**Not taken:** Tolmin (D-221 has it), Vojsko, Bezina pri Konjicah (1.6 km from ARSO's station, near Dobrava), the fire index. Slatina, Planina pri Cerknem and Cven were silent; they can be added when they come back.
+
+**Known limits.** The comparison should be made again after some weeks. That the sum of rain is counted since midnight has to be seen on the first wet days. After 28 March 2027 it has to be seen whether the clocks change to summer time. There is no history: the network keeps none.

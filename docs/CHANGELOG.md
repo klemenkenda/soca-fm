@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Weather at twelve amateur stations of the Slovenia Weather Network, with a login only (code, D-222)
+
+- New source `siwn`: Loka pri Mengšu, Rakitna, Stanežiče, Krčevina pri Vurbergu, Deskle, Morsko, Okroglo, Vipava, Senovo, Dobrava pri Konjicah, Daljni Vrh and Žiri. One page every 10 minutes: temperature, dew point, humidity, wind, rain, air pressure.
+- Indicative values. The air pressure of four stations and the rain of one did not fit and stay in the raw files.
+- To deploy: pull, restart the loader **and** the API, only then start the job `siwn`, then the job `registry`, then build the web.
+
 ## 2026-12-24: Late series of the Soča valley and of the towns have their place at once (code)
 
 - The loader stores values every minute, `registry` reads the descriptions every 30 minutes. A series whose first value came between two runs of `registry` stood until the next one as a series of Slovenia, without a period. So did the rain of seven stations of `posocje` and two wind directions.
