@@ -9,6 +9,24 @@ Times are local (CET) unless marked UTC.
 - The published set of Nova Gorica has a count for the dark, when the camera does not tell cars, bicycles and people apart. It is taken over as a series of its own for each counter, so that a visitor sees that the road was not empty. The files of Ljubljana get it only if they have the same column.
 - To deploy: pull; `python -m soca_fm.ingest published --convert --datasets telraam_nova_gorica --force` (from the file on disk, no download); wait for the load; `jobs restart registry`; `jobs restart api`; web build.
 
+## 2026-12-24: Public places keep the words of public sources (code, D-214)
+
+- A source that needs a login no longer changes the name, position, height or attributes of a place that everybody sees. Three counters in Nova Gorica had got other names on 24 December 2026; the next run of the registry gives them back.
+- To deploy: pull; `jobs restart loader`; `jobs restart registry`; no migration, no web build.
+
+## 2026-12-24: Two questions on traffic at night for the trial of the helper (code)
+
+- 26a asks for last night, which the counter in Ljubljana does not have, 26b for a night of December 2020, which it has. Neither may be answered with an empty road.
+- To deploy: pull. Then `trial --send --only 26a,26b`.
+
+## 2026-12-24: The helper says what our pages say of the data (code)
+
+- Below an answer of the helper that rests on a source or a set with a note on our pages, our server puts that note, for example that camera counters cannot tell kinds apart in the dark. The model gets the note of public data as a hint and may not say the opposite; of closed data it is told nothing.
+- More than two notes: two in whole, for the others the names of the sources with links to their pages.
+- The texts stay in one place, the web application's `sourceNote`; which series they are about is now in `web/src/sourceNotes.json`, which the pages and the helper both read.
+- The note of `eea_aq` is about values before 2005: it no longer stands on the page of a series that began later.
+- To deploy: pull; web build; `jobs restart chat`.
+
 ## 2026-12-24: The camera counters of traffic say that they do not see kinds in the dark (code)
 
 - The published counts of Telraam in Ljubljana and Nova Gorica are 0 for most hours of darkness. Seen in both sets: in summer the hours without cars are those from about 21:00 to 5:00, in December from about 17:00 to 7:00. Our series did not say so; by its description the file of Nova Gorica also counts the night, which was not taken over.

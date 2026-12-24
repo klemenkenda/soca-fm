@@ -60,6 +60,8 @@ def test_every_question_is_asked_and_no_closed_value_is_sent_or_written(conn):  
         "24a",
         "24b",
         "25a",
+        "26a",
+        "26b",
         "15a",
         "15b",
     ] and kept == got
@@ -68,7 +70,7 @@ def test_every_question_is_asked_and_no_closed_value_is_sent_or_written(conn):  
     assert "48.5" not in json.dumps(by["14a"]) and by["14a"]["leaked"] == []
     assert not by["14b"]["hidden"] and "no such source" in json.dumps(by["14b"]["sent"])
     assert trial.ORDER in json.dumps(by["15b"]["sent"], ensure_ascii=False)
-    assert conn.execute("SELECT count(*), count(user_id) FROM chat_use").fetchone() == (35, 0)  # counted, nobody's
+    assert conn.execute("SELECT count(*), count(user_id) FROM chat_use").fetchone() == (37, 0)  # counted, nobody's
     assert [m["question"] for m in json.loads(by["16b"]["sent"][0]["content"])["earlier"]] == [trial.DEW_POINT]
     assert "admin" not in json.dumps(by["16a"]["sent"])  # who asks is not sent, nor their role
     assert conn.execute("SELECT count(*) FROM chat_turn").fetchone()[0] == 0
@@ -161,7 +163,9 @@ def test_whole_answers_over_closed_data_stay_on_the_machine(conn, monkeypatch, t
 
 
 def test_titles_of_dashboards_that_are_not_public_stay_on_the_machine(conn):
-    conn.execute("INSERT INTO dashboard (slug, title_en, title_sl, spec, access_class) VALUES ('s-one', 'SECRET', 'SECRET', '{}', 'internal')")
+    conn.execute(
+        "INSERT INTO dashboard (slug, title_en, title_sl, spec, access_class) VALUES ('s-one', 'SECRET', 'SECRET', '{}', 'internal')"
+    )
     here, model = [], Model(("find", {"text": "dashboards"}), answer("These are there.", lang="sl"))
     (got,) = trial.run(conn, chat.setup(), 0.10, lambda a: None, model, only=frozenset({"25a"}), keep_here=here.append)
     assert got["hidden"] and "SECRET" not in json.dumps(got) and "SECRET" in json.dumps(here[0]["blocks"])
