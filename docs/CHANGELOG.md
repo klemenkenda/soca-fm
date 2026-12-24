@@ -4,6 +4,18 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper on the pages after its second trial, D-205 (code)
+
+- The second trial (26 questions, 0.03 USD) had no wrong answer; the helper is switched on since 02:36. High effort took twice the time and was no better, so it stays low.
+- "Than usual" is now the same days of all other years, with their number, the highest and the lowest of them. Before, a November was compared with the means of other months.
+- One tool compares the newest values of a quantity at all public places, for "which river is the warmest now". It took eight rounds before. Rivers, lakes, springs, groundwater and the sea are kept apart, as in winter the wells are warmer than every river.
+- Days such as 2026-12-23 for yesterday and times such as "ob 01.00" may stand in the words; two honest answers were lost over them. A fault in the last round can be put right once.
+- When there is no value to give, our own words say so in place of "This is what I found". What was tried beside the answer is no longer shown below it.
+- When nothing of a quantity is open to the person, that is said at once, in the same words whether there is none or only closed data.
+- A series that stops has no gap at its end; it is said since when there are no values.
+- In Slovenian the series have Slovenian names, with the English one beside it only where a place has several of a kind. The axis has °C in place of Cel, licences have their short name, and one day is "1 day".
+- To deploy: pull, `jobs restart chat`, `jobs restart api`, build the web. No migration.
+
 ## 2026-12-24: The assistant for problems says things in plainer words, D-203 (code)
 
 - Rules of alerts are called by their name, in Slovenian and in English, on the page, in mails and in what the assistant writes; before, it was their code. "About 0 minutes" is now "less than a minute".

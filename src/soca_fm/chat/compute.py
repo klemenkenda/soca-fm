@@ -7,6 +7,7 @@ and hours are those of Ljubljana.
 
 from __future__ import annotations
 
+import datetime as dt
 import math
 from collections.abc import Sequence
 from typing import Any
@@ -110,6 +111,31 @@ def ranked(rows: Sequence[Numbers]) -> Numbers:
     top, low = max(good, key=lambda r: r["mean"]), min(good, key=lambda r: r["mean"])
     return {"highest": top["key"], "highest_mean": top["mean"], "lowest": low["key"], "lowest_mean": low["mean"],
             "left_out": len(rows) - len(good)}  # fmt: skip
+
+
+def against_years(frame: pd.DataFrame, first: dt.date, last: dt.date, total: bool) -> list[Numbers]:
+    """The days from ``first`` to ``last``, and the same days of every other year: the mean, or the sum. ``key``: the year in
+    which the time begins; ``thin``: values on less than 80 % of the days (90 % for a sum), so not to be compared."""
+    f = clean(frame)
+    if f.empty or last < first or (last - first).days > 365:
+        return []
+    f = f.assign(day=f["ts"].dt.tz_convert(ZONE).dt.date, w=_n(f)).assign(x=lambda t: t["value"] * t["w"])
+    days = f.groupby("day")[["x", "w"]].sum()
+    value = days["x"] if total else days["x"] / days["w"]
+    out = []
+    for year in range(days.index[0].year - 1, days.index[-1].year + 1):
+        ends = [_in_year(d, year + d.year - first.year) for d in (first, last)]
+        part = value[(value.index >= ends[0]) & (value.index <= ends[1])]
+        if part.empty:
+            continue
+        share = len(part) / ((ends[1] - ends[0]).days + 1)
+        mean = float(part.sum() if total else part.mean())
+        out.append({"key": year, "n": len(part), "mean": mean, "thin": share < (0.9 if total else 0.8)})
+    return out
+
+
+def _in_year(day: dt.date, year: int) -> dt.date:
+    return day.replace(year=year, day=28) if (day.month, day.day) == (2, 29) else day.replace(year=year)
 
 
 def trend(frame: pd.DataFrame) -> Numbers:

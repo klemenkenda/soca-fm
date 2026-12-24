@@ -45,6 +45,9 @@ SAID = {
 _PHRASES = {code: {" ".join(p.split()) for p in said.split(",")} for code, said in SAID.items()}
 
 
+ALSO = {"traffic_flow": ("daily_traffic",)}  # what people mean too, when they ask which sources there are
+
+
 def plain(text: str) -> str:
     """In small letters, single spaces and with the dot in PM2.5."""
     return " ".join(re.sub(r"(?<=\d),(?=\d)", ".", text.casefold()).replace("_", " ").split())

@@ -70,6 +70,8 @@ _CALLED = {
         "r": "correlation", "lag": "delay", "count": "number of gaps", "missing_share": "missing",
         "longest": "longest gap", "first_minus_second": "the first is higher on average by",
         "top1": "first in the table", "n": "number",
+        "this": "in this time", "usual": "mean of the same days in other years", "record": "highest of other years",
+        "least": "lowest of other years", "no_values_since": "no values since",
     },
     "sl": {
         "mean": "povprečje", "min": "najnižja vrednost", "max": "najvišja vrednost",
@@ -78,13 +80,15 @@ _CALLED = {
         "count": "število vrzeli", "missing_share": "manjka",
         "longest": "najdaljša vrzel", "first_minus_second": "prva je v povprečju višja za",
         "top1": "prva v tabeli", "n": "število",
+        "this": "v tem obdobju", "usual": "povprečje istih dni v drugih letih", "record": "najvišje v drugih letih",
+        "least": "najnižje v drugih letih", "no_values_since": "brez vrednosti od",
     },
 }  # fmt: skip
 
 
 # what is told together with a value, in brackets
 _WITH = {"highest": "highest_value", "lowest": "lowest_value", "last": "last_at", "min": "min_at", "max": "max_at",
-         "longest": "longest_from", "top1": "top1_at"}  # fmt: skip
+         "longest": "longest_from", "top1": "top1_at", "record": "record_year", "least": "least_year"}  # fmt: skip
 # a number with one of these behind it reads as measured
 _MEASURED = re.compile(
     r"\s*(?:°|º|%|µ|ug\b|mg\b|m³|m3|m²|m/s|[mc]m\b|m\b|[kMG]?Wh?\b|hPa\b|V\b|A\b|nSv|EUR|€|cubic|degree|percent|"
@@ -99,13 +103,19 @@ _MONTH = "|".join(
     )
 )  # fmt: skip
 _STARTS = ("jan", "feb", "mar", "apr", "ma", "jun", "jul", "a", "sep", "o", "nov", "dec")
-_DAY = r"(\d{1,2})(?:st|nd|rd|th)?\.?"
+_DAY = r"(?<![\d:])(\d{1,2})(?!:)(?:st|nd|rd|th)?\.?"
 _TILL = r"(?:\s*(?:\N{EN DASH}|\N{EM DASH}|-|to|do|and|in|until|through)\s*" + _DAY + ")?"
 _DATES = (
     re.compile(rf"\b{_DAY}{_TILL}\s*(?:of\s+)?(?P<m>{_MONTH})\b(?:,?\s+(?P<y>\d{{4}}))?", re.IGNORECASE),
     re.compile(rf"\b(?P<m>{_MONTH})\s+{_DAY}(?!\d){_TILL}(?!\d)(?:,?\s+(?P<y>\d{{4}}))?", re.IGNORECASE),
     re.compile(r"\b(?:(\d{1,2})\.?\s*(?:\N{EN DASH}|-|do)\s*)?(\d{1,2})\.\s?(?P<n>\d{1,2})\.(?:\s?(?P<y>\d{4}))?"),
     re.compile(r"\b(?P<y>\d{4})-(?P<n>\d\d)-(\d\d)\b"),
+)
+
+
+# a time of day: 02:00, and 2.00 only after a word that says so
+_CLOCK = re.compile(
+    r"\b(\d{1,2}):(\d\d)(?::00)?\b|(?<=\b(?:at|to|do|od|ob) )(\d{1,2})\.(\d\d)\b(?!\.?\d)(?!\.\s?\d)", re.IGNORECASE
 )
 
 
@@ -172,8 +182,36 @@ def shown(v: Value, lang: str) -> str:
     return f"{number(v.x, lang)} {v.unit}".rstrip()
 
 
+def used(text: str) -> set[str]:
+    """The results that the model's words take a value from."""
+    return {m[1] for m in _HOLDER.finditer(text)}
+
+
 def _figures(texts: Iterable[str]) -> set[str]:
     return {m.replace(",", ".") for t in texts for m in _NUMBER.findall(t)}
+
+
+def days_near(today: dt.date) -> set[dt.date]:
+    """The days that "yesterday", "last week" or "last month" mean: whoever knows today may write them."""
+    back = {today - dt.timedelta(days=n) for n in (0, 1, 2, 6, 7, 8, 14, 30, 31, 365)}
+    monday = today - dt.timedelta(days=today.weekday())
+    weeks = {monday - dt.timedelta(days=n) for n in (0, 1, 7)}
+    month = today.replace(day=1)
+    ended_ = month - dt.timedelta(days=1)
+    next_ = (month + dt.timedelta(days=32)).replace(day=1) - dt.timedelta(days=1)
+    years = {dt.date(y, m, d) for y in (today.year, today.year - 1) for m, d in ((1, 1), (12, 31))}
+    return back | weeks | {month, next_, ended_, ended_.replace(day=1)} | years
+
+
+def _without_times(text: str, clock: Collection[tuple[int, int]]) -> str:
+    """``text`` without the times of day in it that a result has; midnight is the end of any day."""
+
+    def one(m: re.Match[str]) -> str:
+        at = (int(m[1] or m[3]), int(m[2] or m[4]))
+        known = at in clock or at in ((0, 0), (24, 0))
+        return " " if known and not _MEASURED.match(m.string[m.end() :]) else m[0]
+
+    return _CLOCK.sub(one, text)
 
 
 def _without_dates(text: str, days: Collection[dt.date]) -> str:
@@ -239,12 +277,15 @@ def fill(
     values = [v for r in results.values() for v in r.values.values()]
     times = [v.x.astimezone(ZONE) for v in values if v.form == "time"]
     days = {*days, *(t.date() for t in times)}
-    years = {str(d.year) for d in days}
-    clock = {f"{t:%H:%M}" for t in times} | {f"{t.hour}:{t:%M}" for t in times}
-    bare = _without_dates(bare, days)
+    years = {str(d.year) for d in days} | {str(v.x)[:4] for v in values if v.form in ("year", "yearmonth")}
+    bare = _without_dates(_without_times(bare, {(t.hour, t.minute) for t in times}), days)
+    if wrong := re.search(r"\b\d{4}-\d\d-\d\d\b", bare):
+        if wrong[0] not in known and not all(p in known for p in wrong[0].split("-")):
+            raise NotFromData("a day that no tool gave", wrong[0])
+        bare = bare.replace(wrong[0], " ")
     for m in _NUMBER.finditer(bare):
         before, after = bare[: m.start()], bare[m.end() :]
-        if m[0].replace(",", ".") in known or m[0] in years or m[0] in clock:
+        if m[0].replace(",", ".") in known or m[0] in years:
             continue
         if any(_is_value(m[0], before, after, v) for v in values):
             continue
