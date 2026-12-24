@@ -3667,7 +3667,9 @@ A process that still runs older code is not held back by this: after a deploy th
 - **Base of clouds** is a new quantity, `cloud_base_height`, in metres above the airport. No cloud, no value.
 - **Weather codes** (fog, rain, snow) stay in the raw files: the pages show numbers only.
 
-**Price.** Clear hours are often missing in the cloud cover, so its mean is too high; the source's text says so. Temperatures are whole degrees. Reports from before about 2000 were written by Iowa from climate archives, with pressure and wind rounded once more.
+**Price.** Clear hours are often missing in the cloud cover, and foggy ones too: in fog a report gives the vertical visibility (VV) and no layer, and no 100 % is made of it. So its mean is not reliable; the source's text says so. Temperatures are whole degrees. Reports from before about 2000 were written by Iowa from climate archives, with pressure and wind rounded once more.
+
+**Pressure (checked on 48 hours of reports).** The airports report QNH: the pressure at the station brought down to sea level for a standard atmosphere, in whole hPa. ARSO's `msl` uses the measured temperature. QNH worked out from ARSO's pressure at the station gives the whole number of the report in 86 to 95 % of the cases at all four airports, rounded down and with a height within 3 m of the one that ARSO's own values imply. In cold weather QNH is below ARSO's (0.2 to 2 hPa on average on these days, more the higher the airport), in hot weather above it. The four series say so in a sentence and are left out of comparisons of places (`registry/doubtful.py`): there they would stand beside ARSO's pressure at the height of the station, which has the same quantity.
 
 ## D-218: Tezno's temperature and dust get a sentence, its wrong nitrogen oxides a mark (2026-12-24)
 
