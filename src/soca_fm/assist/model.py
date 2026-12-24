@@ -32,11 +32,12 @@ WORDS = 600  # characters of a field that we keep
 
 
 class Failed(Exception):
-    """No assessment. ``code`` is for the page; ``cost`` in USD, None: not told, so the highest it can have been."""
+    """No assessment. ``code`` is for the page; ``cost`` in USD, None: not told, so the highest it can have been.
+    ``reason``: for our log, what was wrong with an answer; never a word of it."""
 
-    def __init__(self, code: str, cost: float | None = 0.0) -> None:
+    def __init__(self, code: str, cost: float | None = 0.0, reason: str | None = None) -> None:
         super().__init__(code)
-        self.code, self.cost = code, cost
+        self.code, self.cost, self.reason = code, cost, reason
 
 
 class Answer(BaseModel):
@@ -107,8 +108,14 @@ def ask(
     try:
         answer = Answer.model_validate_json(got["choices"][0]["message"]["content"])
         return Reply(answer, *used(got, model), highest_cost(rules + facts) if cost is None else cost)
-    except ValidationError:
-        raise Failed("bad_answer", cost) from None
+    except ValidationError as e:
+        wrong = sorted(
+            {
+                f"{x['loc'][0] if x['loc'] and x['loc'][0] in Answer.model_fields else 'answer'}: {x['type']}"
+                for x in e.errors()
+            }
+        )
+        raise Failed("bad_answer", cost, "; ".join(wrong)[:200]) from None
     except (ValueError, TypeError, KeyError, AttributeError):
         raise Failed("bad_answer", None) from None
 
@@ -156,7 +163,8 @@ def post(
         if got.get("error") or not choices or "error" in choices[0]:  # an error can come with status 200
             raise Failed("provider", cost)
         if choices[0].get("finish_reason") not in ("stop", "tool_calls", None):
-            raise Failed("bad_answer", cost)
+            cut = choices[0]["finish_reason"] == "length"  # what it thought counts too
+            raise Failed("bad_answer", cost, "cut off at the most tokens" if cut else "ended early")
         if not isinstance(choices[0]["message"], dict):
             raise TypeError
         return got, cost

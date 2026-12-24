@@ -20,7 +20,7 @@ from soca_fm.config import value
 from .tools import TOOLS
 
 ROUNDS = 5  # the last can only answer
-TOKENS_OUT = 1500
+TOKENS_OUT = 4000  # with what a model thinks before it chooses: about 1,000 to 2,000 in the trials of D-203
 PRICE_MAX = {"prompt": 1, "completion": 3}  # USD for a million tokens: a dearer provider is not taken
 SECONDS = 30  # for one round
 CALLS = 4  # tools in one round
