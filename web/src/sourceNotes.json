@@ -15,7 +15,17 @@
     ["maribor_air:TEZNO:nox", "maribor_tezno_no2"],
     ["ec:si:public_power:load", "energy_charts_load"],
     ["ec:si:public_power:residual_load", "energy_charts_load"],
-    ["ec:si:public_power:renewable_share_of_load", "energy_charts_load"]
+    ["ec:si:public_power:renewable_share_of_load", "energy_charts_load"],
+    ["arso:meteo:daily:", "arso_daily_precipitation"]
   ],
-  "without": [["published:telraam_", ":night"]]
+  "without": [
+    ["published:telraam_", ":night"],
+    ["arso:meteo:daily:", ":tmin"],
+    ["arso:meteo:daily:", ":tmax"],
+    ["arso:meteo:daily:", ":t2m_klima"],
+    ["arso:meteo:daily:", ":oblacnost"],
+    ["arso:meteo:daily:", ":trajanje_so"],
+    ["arso:meteo:daily:", ":sneg_novi"],
+    ["arso:meteo:daily:", ":sneg_skupni"]
+  ]
 }

@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: A sentence on ARSO's daily precipitation (text only)
+
+- The daily precipitation of `arso_meteo` says that its day runs from 7:00 to 7:00 CET: the value of the 5th fell between 7:00 on the 4th and 7:00 on the 5th. No value, time or label changes. The other daily series, snow among them, do not carry it.
+- To deploy: pull, restart the API, build the web.
+
 ## 2026-12-24: Sentences on the load of Energy-Charts and on the missing days of radiation, and on noise in towns (text only)
 
 - Load, residual load and the renewables' share of load of Energy-Charts say that single hours since 2015 are wrong at the source. These are the hours that D-215 marks. No value and no mark changes.

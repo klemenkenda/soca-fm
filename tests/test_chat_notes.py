@@ -104,3 +104,11 @@ def test_the_load_of_energy_charts_has_a_note_and_its_other_series_none():
         assert notes.code_of("energy_charts", ec + key) == "energy_charts_load"
     assert notes.code_of("energy_charts", ec + "renewable_share_of_generation") is None
     assert notes.code_of("energy_charts", "ec:si:price_day_ahead") is None
+
+
+def test_only_the_precipitation_of_arsos_daily_values_tells_of_its_day():
+    daily = "arso:meteo:daily:1050:"
+    assert notes.code_of("arso_meteo", daily + "padavine_klima") == "arso_daily_precipitation"
+    for other in ("tmin", "tmax", "t2m_klima", "oblacnost", "trajanje_so", "sneg_novi", "sneg_skupni"):
+        assert notes.code_of("arso_meteo", daily + other) is None
+    assert notes.code_of("arso_meteo", "arso:meteo:monthly:1080:padavine_klima") is None
