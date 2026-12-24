@@ -2,6 +2,7 @@
 
 import calendar
 import datetime as dt
+import json
 
 import pytest
 
@@ -871,3 +872,74 @@ def test_monthly_values_of_an_archive_are_not_missing_on_the_days_between(db, st
     assert sum(r["missing"] for r in rows(db).values()) == 0
     count.run(db, "history", NOW)
     assert [k[-1] for k, r in rows(db, "month").items() if r["missing"]] == [dt.date(2025, 5, 1)]
+
+
+# ------------------------------------------------------------------ stations that are silent
+def test_silent_stations_are_listed_until_they_speak_or_end(db, store, monkeypatch, tmp_path):
+    import gzip
+
+    from soca_fm.api import models, silent
+    from soca_fm.auth import Access
+    from soca_fm.ingest import common
+
+    monkeypatch.setattr(common, "DATA_DIR", tmp_path)
+    everyone = Access.system()
+    db.execute(
+        "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('t', 't', 't', 'point') ON CONFLICT DO NOTHING"
+    )
+
+    def station(name, key, hours, *, source="arso_live", access="public", **more):
+        place = db.execute(
+            "INSERT INTO entity (type, name, access_class) VALUES ('t', %s, %s) RETURNING entity_id", [name, access]
+        ).fetchone()[0]
+        sid = store(source, key, place=place, days=[400], per_day=1, access=access)
+        db.execute("UPDATE series SET official = true, meta = %s WHERE series_id = %s", [json.dumps(more), sid])
+        db.execute("UPDATE series_latest SET ts = %s WHERE series_id = %s", [NOW - dt.timedelta(hours=hours), sid])
+        return place
+
+    def listed(access=everyone):
+        body = silent.stations(db, access, NOW)
+        models.OpsSilent.model_validate(body)
+        return {s["name"]: s for s in body["stations"]}
+
+    station("Reports", "arso:obs:GOOD:t", 1)
+    gone = station("Gone", "arso:obs:GONE_X:t", 24 * 20)  # longer than the alerts wait, and never judged
+    station("Mute", "arso:obs:MUTE:t", 30)
+    station("Loads badly", "arso:obs:OURS:t", 30)
+    station("Read once a day", "arso:hydro:groundwater:1:level", 30, silent_after_h=36)
+    station("Reports river", "arso:hydro:surface:7:level", 1)
+    station("Closed", "arso:obs:SHUT:t", 30, access="restricted")
+    for n in (1, 2):
+        station(f"Wind {n}", f"nap:wind:{n}:speed", 24 * n + 10, source="nap", access="restricted")
+    station("An archive", "arso:meteo:daily:1:t", 9999, source="arso_meteo")
+
+    seen = listed()
+    assert list(seen) == ["Closed", "Loads badly", "Mute", None, "Gone"]  # the latest first
+    assert {s["why"] for s in seen.values()} == {None}  # no file of the provider is here: nothing is claimed
+    assert (seen[None]["silent"], seen[None]["of"], seen[None]["since"]) == (2, 2, NOW - dt.timedelta(hours=34))
+    assert set(listed(Access.anonymous())) == {
+        "Loads badly",
+        "Mute",
+        "Gone",
+    }  # neither the closed ones nor their number
+
+    old, new = ((NOW - dt.timedelta(hours=h)).astimezone(dt.UTC).strftime("%d.%m.%Y %H:%M UTC") for h in (30, 2))
+    blocks = "".join(
+        f"<metData><domain_meteosiId>{code}_</domain_meteosiId><valid_UTC>{at}</valid_UTC><t>{t}</t></metData>"
+        for code, at, t in (("MUTE", new, ""), ("MUTE", old, "3"), ("OURS", new, "4"))
+    )
+    folder = tmp_path / "raw/arso_live/files/meteo/day"
+    folder.mkdir(parents=True)
+    for n in range(silent.ENOUGH):
+        if n == silent.ENOUGH - 1:
+            assert listed()["Gone"]["why"] is None  # too few files to say that it is in none
+        at = (NOW - dt.timedelta(hours=n + 1)).astimezone(dt.UTC)
+        (folder / f"meteo_{at:%Y%m%dT%H%M}.xml.gz").write_bytes(gzip.compress(f"<data>{blocks}</data>".encode()))
+    assert {n: s["why"] for n, s in listed().items() if s["feed"] == "obs"} == {
+        "Gone": "absent",
+        "Mute": "empty",
+        "Loads badly": None,  # it did bring values: the fault may be ours
+        "Closed": "absent",
+    }
+    db.execute("UPDATE entity SET valid_to = %s WHERE entity_id = %s", [NOW.date() - dt.timedelta(days=3), gone])
+    assert "Gone" not in listed()

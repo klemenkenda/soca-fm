@@ -30,6 +30,22 @@
     "month": "vsaj en kraj ves mesec ni prinesel ničesar"
   },
   "fewer": "manj vrednosti, kot so jih isti nizi prinašali nekoč",
+  "mute": {
+    "title": "Postaje, ki molčijo",
+    "lead": "Uradne žive postaje, ki že več kot en dan niso poslale nobene vrednosti. Na vrhu so tiste, ki so utihnile zadnje.",
+    "none": "Vse uradne žive postaje so v zadnjem dnevu poslale kakšno vrednost.",
+    "since": "od {{time}} ({{long}})",
+    "all_one": "Edina postaja vira",
+    "all_two": "Obe postaji vira",
+    "all_few": "Vse {{count}} postaje vira",
+    "all_other": "Vseh {{count}} postaj vira",
+    "absent": "ni je v ponudnikovih datotekah zadnjega dne",
+    "empty": "je v ponudnikovih datotekah, a brez novih vrednosti",
+    "more_one": "Še {{count}}, ki molči dlje",
+    "more_two": "Še {{count}}, ki molčita dlje",
+    "more_few": "Še {{count}}, ki molčijo dlje",
+    "more_other": "Še {{count}}, ki molčijo dlje"
+  },
   "live": "Živi viri, pri katerih kaj manjka",
   "archives": "Arhivi, v katerih kaj manjka",
   "coming": "Arhivi, ki še niso v celoti preneseni",

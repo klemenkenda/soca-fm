@@ -333,7 +333,7 @@ def test_range_and_stale():
     (e2,) = step(e, None, evaluate.stale(NOW + H, 6 * H, NOW + H), NOW + H)
     assert e2.closed_at == NOW + H and e2.reason == "cleared"
     (e3,) = step(e, None, evaluate.stale(NOW - 7 * H, 6 * H, NOW + pd.Timedelta(days=8)), NOW + pd.Timedelta(days=8))
-    assert e3.reason == "given up" and e3.closed_at == NOW - 7 * H + evaluate.FORGET
+    assert e3.reason == "still silent, see missing data" and e3.closed_at == NOW - 7 * H + evaluate.FORGET
     assert not any(evaluate.stale(NOW - pd.Timedelta(days=30), 6 * H, NOW).fire)  # ended long ago: nobody waits
 
 

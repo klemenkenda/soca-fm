@@ -15423,6 +15423,106 @@
         "title": "OpsMissingWhy",
         "type": "object"
       },
+      "OpsSilent": {
+        "additionalProperties": false,
+        "properties": {
+          "stations": {
+            "description": "Those that fell silent last come first.",
+            "items": {
+              "$ref": "#/components/schemas/OpsSilentStation"
+            },
+            "title": "Stations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stations"
+        ],
+        "title": "OpsSilent",
+        "type": "object"
+      },
+      "OpsSilentStation": {
+        "additionalProperties": false,
+        "description": "An official live station without a value for more than a day, or a feed of which no station brings any.",
+        "properties": {
+          "feed": {
+            "description": "Where a source has several feeds that are published apart; else empty.",
+            "title": "Feed",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "of": {
+            "description": "Stations of the feed.",
+            "title": "Of",
+            "type": "integer"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the whole feed is silent.",
+            "title": "Place"
+          },
+          "silent": {
+            "description": "Stations in this line.",
+            "title": "Silent",
+            "type": "integer"
+          },
+          "since": {
+            "description": "The time of its newest value.",
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "enum": [
+                  "absent",
+                  "empty"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the provider's own files of the last day hold: `absent`: the station is in none of them. `empty`: it is there without new values. null: not known.",
+            "title": "Why"
+          }
+        },
+        "required": [
+          "source",
+          "feed",
+          "place",
+          "name",
+          "silent",
+          "of",
+          "since",
+          "why"
+        ],
+        "title": "OpsSilentStation",
+        "type": "object"
+      },
       "Original": {
         "additionalProperties": false,
         "properties": {
@@ -34137,6 +34237,78 @@
           }
         },
         "summary": "What is missing of one source, by place",
+        "tags": [
+          "ops"
+        ]
+      }
+    },
+    "/api/v1/ops/silent-stations": {
+      "get": {
+        "description": "The stations without any value for more than a day, those that fell silent last first, also when they have been\nsilent for long or were new to us. A place that has ended is left out. A feed that is silent as a whole is one line.",
+        "operationId": "silent_stations_api_v1_ops_silent_stations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpsSilent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not logged in."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Logged in, but not as an operator."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Official live stations that are silent",
         "tags": [
           "ops"
         ]

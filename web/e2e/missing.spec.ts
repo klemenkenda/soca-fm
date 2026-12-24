@@ -25,6 +25,8 @@ async function serve(page: Page) {
     { ...row([]), ...fetched, feed: 'monthly', due: 0, first: null, last: null },
   ];
   const place = { place: 7, name: 'Test station', series: 1, missing: 24, cells: [{ start: days[3], due: 24, came: 0, missing: 24, whole: 1 }] };
+  const quiet = (n: number, why: string | null) => ({ source: 'arso_live', feed: 'obs', place: n, name: `Quiet station with a long name ${n}`, silent: 1, of: 40, since: new Date(Date.UTC(2026, 11, 22 - n, 9)).toISOString(), why });
+  await page.route('**/api/v1/ops/silent-stations', (route) => route.fulfill({ json: { stations: Array.from({ length: 12 }, (_, i) => quiet(i + 1, i ? null : 'absent')) } }));
   // both answers depend on what is asked for
   await page.route('**/api/v1/ops/missing?*', (route) =>
     route.fulfill({
@@ -45,11 +47,14 @@ test('missing data: the cell under the mouse, a source with its places, a year w
   await page.goto('/ops/missing');
   const strip = page.getByRole('slider', { name: 'Buoy Vida (NIB), missing by time' });
   const over = async (i: number, of: number, click = false) => {
+    await strip.first().scrollIntoViewIfNeeded(); // the mouse goes by the window
     const box = (await strip.first().boundingBox())!;
     const [x, y] = [box.x + (box.width * (i + 0.5)) / of, box.y + box.height / 2];
     await (click ? page.mouse.click(x, y) : page.mouse.move(x, y));
   };
   await strip.waitFor();
+  await expect(page.getByRole('link', { name: 'Quiet station with a long name 1', exact: true })).toBeVisible();
+  await expect(page.getByText('2 more, silent for longer')).toBeVisible();
   await over(3, 31);
   await expect(page.getByText('48 of about 72 values came')).toBeVisible();
   await page.getByRole('button', { name: 'Buoy Vida (NIB)' }).click();

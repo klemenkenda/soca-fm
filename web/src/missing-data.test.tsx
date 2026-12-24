@@ -14,6 +14,7 @@ const BASE = {
   'GET /api/v1/forecasts/warnings': { body: { items: [], next: null, attribution: [] } },
   'GET /api/v1/auth/me': { body: ANONYMOUS },
   'GET /api/v1/quantities': { body: { items: [] } },
+  'GET /api/v1/ops/silent-stations': { body: { stations: [] as object[] } },
 };
 
 const cell = (start: string, came: number, due: number, more = {}) => ({
@@ -279,4 +280,31 @@ test('the last 24 hours are told in local time, with the places of a source', as
   act(() => place.focus());
   await userEvent.keyboard('{End}');
   expect(place).toHaveAttribute('aria-valuetext', expect.stringContaining('not due yet'));
+});
+
+test('silent stations: since when, for how long, and why only where it is known', async () => {
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const quiet = (n: number, more = {}) => ({ source: 'arso_live', feed: 'obs', place: n, name: `Station ${n}`, silent: 1, of: 40, since: ago(n + 1), why: null as string | null, ...more });
+  const stations = [
+    quiet(1, { why: 'absent' }), quiet(2, { why: 'empty' }), quiet(3),
+    quiet(4, { feed: 'aq', place: null, name: null, silent: 6, of: 6 }), ...[5, 6, 7, 8, 9, 10, 11, 12].map((n) => quiet(n)),
+  ];
+  stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/ops/silent-stations': { body: { stations } },
+    'GET /api/v1/ops/missing': { body: { span: 'month', unit: 'day', starts, counted_at: null, rows: [], irregular: [] } },
+  });
+  await renderApp('/ops/missing');
+  const part = await screen.findByRole('region', { name: 'Silent stations' });
+  const line = async (name: string) => (await within(part).findByText(name)).closest('li')!;
+  expect(await line('Station 1')).toHaveTextContent(/ARSO live: weather.*since .* \(2 days\).*not in the provider's files of the last day/);
+  expect(within(part).getByRole('link', { name: 'Station 1' })).toHaveAttribute('href', '/entities/1');
+  expect(await line('Station 2')).toHaveTextContent('in the provider\'s files, but without new values');
+  expect(await line('Station 3')).not.toHaveTextContent("provider's files");
+  expect(await line('All 6 stations of the source')).toHaveTextContent('ARSO live: air quality');
+  const more = within(part).getByText('2 more, silent for longer').closest('details')!;
+  expect(more).not.toHaveAttribute('open');
+  expect(within(more).getByText('Station 12')).toBeInTheDocument();
+  expect(within(more).queryByText('Station 10')).not.toBeInTheDocument();
 });

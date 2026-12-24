@@ -12,6 +12,8 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from soca_fm.store.existing import existing
+
 from .access import Access
 
 Conn = psycopg.Connection[Any]
@@ -173,6 +175,27 @@ def judged_at(conn: Conn, access: Access, entity: int) -> list[Row] | None:
     return _rows(conn, query, {"e": entity})
 
 
+def newest(conn: Conn, access: Access, sources: list[str]) -> list[Row]:
+    """The places of some sources with official measurements: the newest value of any of their series, how long they
+    may be silent (a day, or longer where a station reports more seldom) and its codes in ARSO's files of the weather
+    and of rivers.
+    Not a place that has ended (``valid_to``), nor one the caller may not see."""
+    query = f"""
+        SELECT so.name AS source, {_FEED} AS feed, s.entity_id AS place, e.name, max(l.ts) AS since,
+               greatest(interval '1 day', 3 * min(s.period),
+                        max((s.meta->>'silent_after_h')::float8) * interval '1 hour') AS patience,
+               coalesce(array_agg(DISTINCT CASE WHEN s.key LIKE 'arso:hydro:surface:%%' THEN split_part(s.key, ':', 4)
+                                                ELSE split_part(s.key, ':', 3) END)
+                            FILTER (WHERE s.key LIKE 'arso:hydro:surface:%%' OR s.key LIKE 'arso:obs:%%'), '{{}}') AS codes
+          FROM source so JOIN series s ON s.source_id = so.source_id JOIN series_latest l ON l.series_id = s.series_id
+          JOIN entity e ON e.entity_id = s.entity_id
+         WHERE so.name = ANY(%(sources)s) AND s.kind = 'measured' AND s.official AND {existing("e")}
+           AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
+         GROUP BY 1, 2, 3, 4
+    """
+    return _rows(conn, query, {"sources": sources, "split": _split()})
+
+
 def lookups(conn: Conn, access: Access, since: dt.date, until: dt.date, source: str | None = None) -> list[Row]:
     """Per source, key and day the values missing: in our files, not in them, maybe in one that
     could not be read, or not looked up. By key, as a feed is a
@@ -218,6 +241,7 @@ __all__ = [
     "first_month",
     "judged_at",
     "lookups",
+    "newest",
     "places",
     "runs",
 ]

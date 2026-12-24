@@ -534,7 +534,7 @@ def stale(ts: pd.Timestamp, limit: pd.Timedelta, now: pd.Timestamp) -> Samples:
     if silent <= limit:
         s.add(ts, 0.0, False, True)  # a value came
     elif silent > FORGET:
-        s.clear_reason = "given up"
+        s.clear_reason = "still silent, see missing data"
         s.add(ts + FORGET, round(FORGET / HOUR, 2), False, True)
     else:
         s.add(ts + limit, round(limit / HOUR, 2), True, False)

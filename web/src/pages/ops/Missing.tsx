@@ -9,6 +9,7 @@ import { MissingHours } from '../../components/ops/MissingHours';
 import { Axis, MissingRow, useSourceName } from '../../components/ops/MissingRows';
 import { LEVELS } from '../../components/ops/MissingStrip';
 import { OpsTabs } from '../../components/ops/parts';
+import { SilentStations } from '../../components/ops/SilentStations';
 import { Answer } from '../../components/states';
 import { ageSeconds, formatAge, formatLocalDay } from '../../format';
 import { useNow } from '../../hooks';
@@ -41,6 +42,7 @@ export function OpsMissingPage() {
                 <h2>{t('opsMissing.title')}</h2>
                 <p className={page.hint}>{t('opsMissing.lead')}</p>
               </div>
+              <SilentStations />
               <div className={css.bar}>
                 <div className={css.segment} role="group" aria-label={t('opsMissing.span.label')}>
                   {SPANS.map((s) => (

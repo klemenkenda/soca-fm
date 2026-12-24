@@ -3434,6 +3434,8 @@ A process that still runs older code is not held back by this: after a deploy th
 
 - **A reason is told only when our records prove it.** Two facts are kept for a gap of a day: how many of its values are in the files we received, and how often our download was planned, ran and failed while they were due. Jobs that never end are not in the journal, so of their sources only the files speak. The files are those on disk, also what the loader has refused or not read yet. While one of them cannot be read, the page says so and does not blame the provider. Older than 14 days: not known.
 
+- **Silent stations have a list of their own** (24 December 2026). The counts need days to learn what is usual, and the alerts give a series up after seven days, so a station that fell silent on its first day with us was told by neither for long. `api/silent.py` lists every official live station without a value for more than a day (or for longer than it may be silent), however long ago; a feed of which no station reports is one line, and a place that has ended is left out. That a station is missing in the provider's files is said only for ARSO's weather and rivers, and only when at least 12 files of the last day are here. No alert comes of it.
+
 **Consequences.** The alerts keep their own rules for now; bringing them to this definition is a step of its own, with a before and after. A slow decay lowers what is due, and only `once` tells it. In the first weeks most delays are guesses, so real gaps of the last days of slow feeds show late rather than early.
 
 ## D-205: A helper on the pages: the model chooses, our server computes (2026-12-24)
