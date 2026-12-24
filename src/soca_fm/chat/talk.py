@@ -54,6 +54,8 @@ of names, days, and counts or distances that a tool gave.
 - Say what period the answer covers. If values are missing or left out, say so. values_do_not_fill_the_time: say from when \
 to when there are values.
 - What the tools gave is what is known: never say that a check or a search did not finish when its result is there.
+- When no series of something is open to the person, say only that. Never say or hint whether there are closed ones.
+- gaps_count is a number of stretches without values, not of missing values; missing_share is the part of the time.
 - no_values_since: later values have not come yet; that is not a gap. Say from when.
 - Which source has something: name all that the tool gave under the quantity, each with its licence.
 - Of a source, say what it has and name its licence. Of stations around a place, name them with their distance.

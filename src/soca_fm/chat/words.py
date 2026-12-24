@@ -67,7 +67,7 @@ _CALLED = {
     "en": {
         "mean": "mean", "min": "lowest", "max": "highest", "last": "newest",
         "highest": "highest in", "lowest": "lowest in", "per_year": "change per year",
-        "r": "correlation", "lag": "delay", "count": "number of gaps", "missing_share": "missing",
+        "r": "correlation", "lag": "delay", "gaps_count": "number of gaps", "missing_share": "missing",
         "longest": "longest gap", "first_minus_second": "the first is higher on average by",
         "top1": "first in the table", "n": "number",
         "this": "in this time", "usual": "mean of the same days in other years", "record": "highest of other years",
@@ -77,7 +77,7 @@ _CALLED = {
         "mean": "povprečje", "min": "najnižja vrednost", "max": "najvišja vrednost",
         "last": "najnovejša vrednost", "highest": "najvišje v obdobju",
         "lowest": "najnižje v obdobju", "per_year": "sprememba na leto", "r": "korelacija", "lag": "zamik",
-        "count": "število vrzeli", "missing_share": "manjka",
+        "gaps_count": "število vrzeli", "missing_share": "manjka",
         "longest": "najdaljša vrzel", "first_minus_second": "prva je v povprečju višja za",
         "top1": "prva v tabeli", "n": "število",
         "this": "v tem obdobju", "usual": "povprečje istih dni v drugih letih", "record": "najvišje v drugih letih",
@@ -180,6 +180,19 @@ def shown(v: Value, lang: str) -> str:
     if v.form == "share":
         return f"{number(100 * float(v.x), lang)}{' ' if lang == 'sl' else ''}%"
     return f"{number(v.x, lang)} {v.unit}".rstrip()
+
+
+# words that would say that closed data of what was asked for exist; looked for only when nothing of it was open
+_CLOSED = re.compile(
+    r"restrict|\bclosed\b|confidential|\bprivate\b|\bpermission|\bnon-?public|not (?:yet )?(?:publicly |generally )?"
+    r"(?:public\b|(?:available|open|accessible|visible) (?:to|for) (?:everybody|everyone|all|the public|anyone|others))|"
+    r"\bzaprt|\bomejen|\bzaupn|\bnejavn|\bdovoljenj|\bni(?:so)? (?:\w+ )?(?:javn|(?:odprt|dostopn|na voljo)\w* (?:za )?(?:vsem|vsakomur|vse\b))",
+    re.IGNORECASE,
+)
+
+
+def hints_at_closed(text: str) -> bool:
+    return bool(_CLOSED.search(text))
 
 
 def used(text: str) -> set[str]:
