@@ -641,3 +641,46 @@ def test_a_small_radius_does_not_tell_where_a_closed_place_is(twin):
     d = desk(twin, GRANTED)
     assert "searched_within_km" not in d.run("series_of", {"near": 2, "quantity": "pm10", "km": 1})
     assert "searched_within_km" not in desk(twin).run("series_of", asked)
+
+
+def test_that_a_closed_place_is_on_a_river_is_not_told(twin):
+    """The meter is on the river, or 10 km beside it: the model is told the same, and the person sees where."""
+    twin.execute("INSERT INTO entity_type (code, name_en, geom_kind) VALUES ('watercourse', 'Watercourse', 'line')")
+    twin.execute("UPDATE entity SET type = 'watercourse' WHERE entity_id = 8")
+    twin.execute("UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(14.3, 46.2), 4326) WHERE entity_id IN (9, 10)")
+    told = []
+    for on_it in (True, False):
+        twin.execute(
+            "UPDATE entity SET attrs = %s WHERE entity_id = 9", ['{"water_body": "Dolga reka"}' if on_it else "{}"]
+        )
+        twin.execute("DELETE FROM series WHERE entity_id = 10")
+        d = desk(twin, GRANTED)
+        got = [d.run("series_of", {k: 8, "quantity": "active_power"}) for k in ("near", "place")]
+        assert all("within 25 km" in g["those_not_shown_to_you_are"] and g["series"] for g in got)
+        d.run("latest", {"series_ids": [got[0]["series"][0]["series_id"]]})
+        assert "Meter 1" in d.blocks[0]["rows"][0][0]
+        told.append(json.dumps(got))
+    assert told[0] == told[1] and "Meter" not in told[0]
+    # who may not see it is told nothing of it
+    assert "those_not_shown_to_you_are" not in json.dumps(
+        desk(twin).run("series_of", {"near": 8, "quantity": "active_power"})
+    )
+
+
+def test_that_closed_events_are_in_a_municipality_is_not_told(twin):
+    twin.execute("INSERT INTO event_type (code, name_en) VALUES ('test_a', 'Test A'), ('test_b', 'Test B')")
+    twin.execute(
+        "INSERT INTO event (source_id, ext_id, type, t_start, access_class, geom) VALUES "
+        "(1, 'x1', 'test_a', '2026-01-01T10:00Z', 'public', ST_SetSRID(ST_MakePoint(14.4, 46.2), 4326)), "
+        "(3, 'x3', 'test_b', '2026-01-02T10:00Z', 'internal', ST_SetSRID(ST_MakePoint(14.4, 46.2), 4326))"
+    )
+    asked, told, seen = {**DAYS, "within": 7}, [], []
+    for lon in (14.4, 15.4):  # in the municipality, and far from it
+        twin.execute("UPDATE event SET geom = ST_SetSRID(ST_MakePoint(%s, 46.2), 4326) WHERE ext_id = 'x3'", [lon])
+        d = desk(twin, GRANTED)
+        told.append(json.dumps(d.run("events", asked)))
+        seen.append(words.fill("{r3.n} of type {r3.what}.", d.results, "?", d.names, "en"))
+    assert told[0] == told[1] and '"n": 1' in told[0]  # the public one is told
+    assert seen == ["1 of type Test B.", "0 of type Test B."]
+    assert "Test B" not in words.own(d.results, "en")  # our own words do not list what is not there
+    assert "Test B" not in json.dumps(desk(twin).run("events", asked))

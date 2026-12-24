@@ -374,7 +374,9 @@ def fill(
 def own(results: Mapping[str, Result], lang: str) -> str:
     """The answer without the model: one line for each result, only what was computed and no judgement."""
     lines = []
-    for r in results.values():
+    # a type of event of which there is none here is named to the model only so that it learns nothing from it
+    said = [r for r in results.values() if not (r.hidden and set(r.values) == {"n", "what"} and not r.values["n"].x)]
+    for r in said or results.values():
         over_a_time = "mean" in r.values  # then the newest value says nothing of it, and the number of values little
         told = []
         for k, name in _CALLED[lang].items():

@@ -61,6 +61,7 @@ KINDS = (
     "metadata",
 )  # the first there is, is compared
 AROUND_SHUT = 25.0  # km: a closed place is never told to be nearer to a public one than this
+ON_RIVER = "on this river or within 25 km of it: which of the two is not known, so do not say that they are on it"
 OF_PLACES = ("place", "near", "within", "first_place", "then_place")  # arguments that are numbers of places
 _WRITTEN = {"Cel": "°C", "deg": "°", "1": ""}
 
@@ -139,7 +140,7 @@ class Find(Args):
 class SeriesOf(Args):
     """The series of a place, a source or a quantity, those that still get values first. quantity in any words
     ("temperature", "pretok"). near: a place; gives the nearest stations within km, with their distance. A river given as
-    place or near gives the stations on it. Without a quantity, near says what is measured around."""
+    place or near gives the stations on it; those not shown to you are on it or within 25 km of it. Without a quantity, near says what is measured around."""
 
     place: Number | None = None
     source: Code | None = None
@@ -750,6 +751,8 @@ class Desk:
             out["not_at_this_place"] = "these are the nearest"
             far = {**self._stations(place, code, a.km)}
             rows, closed = self._rows(far, None, code, shut)
+        if closed and (near is not None or "not_at_this_place" in out) and self._river(int(near or place or 0)):
+            out["those_not_shown_to_you_are"] = ON_RIVER
         listed = [(self._live(r["last_ts"]), r, True) for r in rows] + [
             (self._live(r["last_ts"]), r, False) for r in closed
         ]
@@ -869,12 +872,11 @@ class Desk:
 
     def _stations(self, place: int, quantity: str, km: float, of: int | None = None) -> dict[int, float | None]:
         """Where ``quantity`` is measured around a place, with the distance; of a river, the stations on it, those nearest
-        to ``of`` first. Stations with values now come before those without."""
-        river = self.conn.execute(
-            f"SELECT e.name FROM entity e WHERE e.entity_id = %s AND e.type = 'watercourse' AND {self.access.clause('e.access_class')}",
-            [place],
-        ).fetchone()
-        if river and river[0]:
+        to ``of`` first. Stations with values now come before those without. Where nothing closed is on a river, what is closed
+        around it comes last, so that a closed one does not tell that it is on the river."""
+        river = self._river(place)
+        beside: list[int] = []
+        if river:
             middle = _middle(self.conn, self.access, of or place)
             rows = self.conn.execute(
                 "SELECT e.entity_id, ST_X(c.p), ST_Y(c.p) FROM entity e CROSS JOIN LATERAL (SELECT ST_PointOnSurface(e.geom) AS p) c "
@@ -892,11 +894,33 @@ class Desk:
                 )
                 for i, x, y in rows
             ]
+            beside = self._beside(river[1], quantity, [i for i, _ in far])
         else:
             far = [(int(e["entity_id"]), d) for d, e in self._near(place, km, quantity)]
         seen = self._measured([i for i, _ in far], self.access)
         far.sort(key=lambda x: (x[0] not in seen or not self._live(seen[x[0]][1]), x[1] or 0.0))
-        return dict(far[:STATIONS])
+        return {**dict(far[:STATIONS]), **dict.fromkeys(beside, 1000.0)}
+
+    def _river(self, place: int) -> tuple[str, str] | None:
+        """The name and the simplified line of a place that is a river."""
+        row = self.conn.execute(
+            "SELECT e.name, ST_AsEWKT(ST_Simplify(e.geom, 0.005)) FROM entity e WHERE e.entity_id = %s "
+            f"AND e.type = 'watercourse' AND {self.access.clause('e.access_class')}",
+            [place],
+        ).fetchone()
+        return (str(row[0]), str(row[1])) if row and row[0] else None
+
+    def _beside(self, line: str, quantity: str, on_it: Sequence[int]) -> list[int]:
+        """Closed ones within 25 km of a river, a few, when none is on it."""
+        rows = self.conn.execute(
+            "SELECT DISTINCT e.entity_id, e.entity_id = ANY(%s) FROM series s JOIN quantity q USING (quantity_id) "
+            f"JOIN entity e ON e.entity_id = s.entity_id WHERE q.code = %s AND {existing('e')} "
+            f"AND {self.access.clause('e.access_class')} AND {self.access.clause('s.access_class', 's.source_id')} "
+            f"AND NOT ({self.nobody.clause('e.access_class')} AND {self.nobody.clause('s.access_class', 's.source_id')}) "
+            "AND (e.entity_id = ANY(%s) OR ST_DWithin(e.geom, %s::geometry, 0.22)) ORDER BY 2 DESC, 1 LIMIT 3",
+            [list(on_it), quantity, list(on_it), line],
+        ).fetchall()
+        return [] if any(on for _, on in rows) else [int(i) for i, _ in rows]
 
     def _around(self, place: int, km: float, shut: bool = False) -> Row:
         """What is measured around a place, with the nearest station of each quantity; of what is closed only the quantity."""
@@ -1384,8 +1408,10 @@ class Desk:
         start = max(start, end - dt.timedelta(days=365)) if lo is None else start
         ones = [self._one(self._made_up(r["series_id"]) if r["shut"] else r["series_id"]) for r in (x, y)]
         ask = Analyse(kind="correlation", series_ids=[o.id for o in ones])
+        rivers = any(r["shut"] and self._river(p) for r, p in ((x, first), (y, then)))
         return {
             **wider,
+            **({"those_not_shown_to_you_are": ON_RIVER} if rivers else {}),
             "chosen": [self._closed(r) if r["shut"] else self._series(r) for r in (x, y)],
             **self._analysis(ask, ones, start, min(end + dt.timedelta(seconds=1), hi)),
         }
@@ -1543,7 +1569,8 @@ class Desk:
 
     # ------------------------------------------------------------------ events
     def events(self, a: Events) -> Row:
-        """Counted are those that the person sees. A number in which closed ones are, or that is of a closed place, is closed."""
+        """Counted are those that the person sees. The number of a type is closed when there are closed ones of it anywhere,
+        also when none is within the place: what is closed must not tell that there is one there."""
         kinds = {t["code"]: t for t in events.types(self.conn)}
         if a.type is not None and a.type not in kinds:
             raise Wrong(f"no such type; there are: {', '.join(sorted(kinds))}"[:900])
@@ -1551,28 +1578,30 @@ class Desk:
         types = events.with_children(self.conn, [a.type]) if a.type else None
         within, shut = self._place(a.within) if a.within is not None else (None, False)
         by_id = {s["source_id"]: s for s in self._sources.values()}
-        rows, public = (
-            [
-                r
-                for r in events.counts(self.conn, who, types=types, start=lo, end=hi, within=within)
-                if r["source_id"] in by_id
-            ]
-            for who in (self.access, self.nobody)
-        )
+
+        def counts(who: Access, place: int | None) -> list[Row]:
+            found_ = events.counts(self.conn, who, types=types, start=lo, end=hi, within=place)
+            return [r for r in found_ if r["source_id"] in by_id]
+
+        rows = counts(self.access, within)
+        # of the whole country, so that what is closed says nothing of the place
+        whole_of: dict[str, int] = {}
+        for r in counts(self.access, None):
+            whole_of[r["type"]] = whole_of.get(r["type"], 0) + r["n"]
+        for r in counts(self.nobody, None):
+            if by_id[r["source_id"]]["access_class"] == "public":
+                whole_of[r["type"]] -= r["n"]
+        shut_types = {code for code, n in whole_of.items() if shut or n}
         by_type: dict[str, int] = {}
         for r in rows:
             by_type[r["type"]] = by_type.get(r["type"], 0) + r["n"]
-        anybody: dict[str, int] = {}
-        for r in public:
-            if by_id[r["source_id"]]["access_class"] == "public":
-                anybody[r["type"]] = anybody.get(r["type"], 0) + r["n"]
         top = sorted(by_type.items(), key=lambda x: -x[1])
-        # those with closed ones last and by their name: another order would say which are many
-        shut_types = {c for c, n in by_type.items() if shut or anybody.get(c) != n}
-        top_told = sorted(top[:10], key=lambda x: (1, 0, x[0]) if x[0] in shut_types else (0, -x[1], x[0]))
+        # those with closed ones last, all of them and by their name: else it would be told which there are, or are many
+        top_told = [(c, n) for c, n in top if c not in shut_types][:10]
+        top_told += [(c, by_type.get(c, 0)) for c in sorted(shut_types)]
         whole = "Vsi dogodki" if self.lang == "sl" else "All events"
         found = [
-            self._told(self._add(Result(whole, whole, {"n": Value(sum(by_type.values()))}, shut or by_type != anybody)))
+            self._told(self._add(Result(whole, whole, {"n": Value(sum(by_type.values()))}, shut or bool(shut_types))))
         ]
         for code, n in top_told:
             name = self._name(kinds[code], code)
@@ -1589,4 +1618,9 @@ class Desk:
             for i, s in by_id.items() if any(r["source_id"] == i for r in rows)
         ]  # fmt: skip
         self.blocks.append({"type": "method", "items": items, "how": "events"})
-        return {"results": found, "shown_on_the_page": ["table"]}
+        out: Row = {"results": found, "shown_on_the_page": ["table"]}
+        if shut_types and within is not None:
+            out["note"] = (
+                "values_not_shown_to_you are of the types that there are in the country; here the number may be 0"
+            )
+        return out
