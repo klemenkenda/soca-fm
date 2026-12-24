@@ -64,9 +64,7 @@ export function OpsMissingPage() {
                     {LEVELS.map((level) => (
                       <li key={level}><i data-m={level} aria-hidden="true" />{t(`opsMissing.level.${level}`)}</li>
                     ))}
-                    {data.unit !== 'day' && (
-                      <li><i data-m="p1" data-whole aria-hidden="true" />{t(`opsMissing.mark.${data.unit === 'week' ? 'day' : 'month'}`)}</li>
-                    )}
+                    <li><i data-m="p1" data-whole aria-hidden="true" />{t(`opsMissing.mark.${data.unit === 'day' || data.unit === 'week' ? 'day' : 'month'}`)}</li>
                     <li><i data-m="ok" data-fewer aria-hidden="true" />{t('opsMissing.fewer')}</li>
                   </ul>
                   {parts.every((p) => p.rows.length === 0) && <p>{t('opsMissing.allWell')}</p>}

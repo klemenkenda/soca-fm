@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Missing data: the dot in a cell is explained, D-204 (code)
+
+- A dot means that at least one place brought nothing for a whole day (month). The legend did not say so with days, and said something else with weeks and years.
+- To deploy: pull, build the web.
+
 ## 2026-12-24: Missing data: a row for each step of an archive, no car at a charging point is not a gap, D-204 (code)
 
 - NAP's charging points are counted by status, and a status is written only where it is above 0. Hours without a charging car looked like missing data. The feed is now judged by the hours in which anything of it came.
