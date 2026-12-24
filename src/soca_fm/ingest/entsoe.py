@@ -35,6 +35,8 @@ Market extras (not in the default list; the daily loop on sentinel asks for "all
   outages              hourly MW unavailable per generation unit and 0/1 per transmission line,
                        planned and forced apart, from A80/A78 events. 0 = no outage reported;
                        a unit or line without any outage in a year has no rows in that year.
+                       What ENTSO-E refuses (HTTP 400) for a quarter is asked by months; months it refuses
+                       too are not asked again once the year is closed, and have no zeros: not known.
                        Latest revision of each event: NOT what was known at the time
   balancing            aFRR energy price (A84/A67, 4 s -> 1-min mean, 2026->), mFRR (15 min)
   reserves             contracted FCR/aFRR/mFRR capacity: volume and price (A81, 2020->)
@@ -689,6 +691,16 @@ class RequestFailed(Exception):
     """One request did not succeed; it is logged already."""
 
 
+class Refused(RequestFailed):
+    """ENTSO-E does not want to answer this request (HTTP 400): the same one will not do better tomorrow."""
+
+
+def _reason(text: str) -> str:
+    """What ENTSO-E says of a refusal, in one line."""
+    said = re.search(r"<text>(.*?)</text>", text, re.S)
+    return " ".join((said[1] if said else re.sub(r"<[^>]*>", " ", text)).split())[:300] or "no reason given"
+
+
 def _request(sess, lim, token: str, prm: dict, q: str, start: str, end: str):
     """One request for ``start`` to ``end`` (YYYYMMDDhhmm, UTC); None when ENTSO-E has nothing there."""
     p = {**prm, "securityToken": token, "periodStart": start, "periodEnd": end}
@@ -711,6 +723,9 @@ def _request(sess, lim, token: str, prm: dict, q: str, start: str, end: str):
         raise StopRun("ENTSO-E authentication failed")
     if r.status_code == 400 and "No matching data" in r.text:
         return None
+    if r.status_code == 400:
+        log.error("%s %s to %s: refused: %s", q, day, end[:8], _reason(r.text).replace(token, "***"))
+        raise Refused
     if r.status_code != 200:
         log.error("%s %s: HTTP %s (will retry on the next run)", q, day, r.status_code)
         raise RequestFailed
@@ -975,12 +990,24 @@ def run(product: str, opts: Options) -> list[str]:
     def fetch_one(c: Chunk):
         q, params, unit, cov, zone, windows = c.item
         frames, failed, seen = [], False, {}
-        for (a, b), prm in itertools.product(windows, params if isinstance(params, list) else [params]):
+        refused: list[tuple[dt.date, dt.date]] = []
+        todo = list(itertools.product(windows, params if isinstance(params, list) else [params]))
+        while todo:
+            (a, b), prm = todo.pop(0)
             try:
                 r = _request(sess, lim, token, prm, q, f"{a:%Y%m%d}0000", f"{b + dt.timedelta(days=1):%Y%m%d}0000")
             except StopRun:
                 auth_failed.append(True)
                 raise
+            except Refused:
+                months = [w for _, ws in _chunks(a, b, "month") for w in ws]
+                if not q.startswith("outage"):
+                    failed = True
+                elif len(months) > 1:
+                    todo[:0] = [(w, prm) for w in months]
+                else:
+                    refused.append((a, b))
+                continue
             except RequestFailed:
                 failed = True
                 continue
@@ -1007,6 +1034,13 @@ def run(product: str, opts: Options) -> list[str]:
         df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
         if q.startswith("outage") and not df.empty:
             df = outages_hourly(df, windows[0][0], windows[-1][1])
+        if refused and not df.empty:  # 0 would say that nothing was out
+            day = df["timestamp"].dt.date
+            for a, b in refused:
+                df = df[(df["value"] > 0) | ~day.between(a, b)]
+                day = day[df.index]
+        if refused and df.empty:
+            failed = True  # nothing known, and not "nothing there"
         if q.startswith("reserve") and not df.empty:  # contracts cross the year end: keep each in one chunk
             df = df[df["timestamp"].dt.year == windows[0][0].year]
         if failed and (df.empty or not c.open):

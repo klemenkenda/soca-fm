@@ -490,6 +490,56 @@ def test_a_kind_that_lags_is_asked_again_and_one_that_ended_is_not(hour):
         ("generation:nuclear", "22T00:00"): 9, ("generation:solar", "21T22:00"): 1, ("generation:solar", "21T23:00"): 2, ("generation:solar", "22T00:00"): 3}
 
 
+class Lines:
+    """A line out from 22 June to 5 August 2016; ENTSO-E refuses Italy the third quarter, and of its months those given."""
+
+    def __init__(self, months):
+        self.months, self.asked = months, []
+
+    def request(self, method, url, params, **kw):
+        a, b, italy = params["periodStart"][:8], params["periodEnd"][:8], params.get("out_Domain") == entsoe.NEIGHBOURS["IT_NORD"]
+        self.asked.append((a, b, italy))
+        if italy and (a in self.months or (a, b) == ("20160701", "20161001")):
+            return Resp(400, text="<Acknowledgement><Reason><text>too much, TOKEN123\n asked</text></Reason></Acknowledgement>")
+        if a in ("20160401", "20160701") and params.get("out_Domain") == entsoe.NEIGHBOURS["AT"]:
+            text = line_out("2016-08-05T00:00:00Z").text.replace("2026-12-22", "2016-06-22")
+            return Resp(text=text, content=text.encode())
+        return NOTHING
+
+
+@pytest.mark.parametrize("months", [(), ("20160801",)])
+def test_a_refused_quarter_of_outages_is_asked_by_months_and_then_never_again(monkeypatch, tmp_path, caplog, months):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(entsoe, "get_secret", lambda name: "TOKEN123")
+    monkeypatch.setattr(entsoe, "RateLimiter", lambda seconds: None)
+    monkeypatch.setattr(entsoe, "write_series_meta", lambda source, found: None)
+    fake = Lines(months)
+    monkeypatch.setattr(entsoe, "get_session", lambda: fake)
+    o = opts(entsoe, only=("outages",), start=dt.date(2016, 1, 1), end=dt.date(2016, 12, 31))
+    assert entsoe.run("queries", o) == ["outage_line_2016"]
+    asked = [x for x in fake.asked if x[2] and "20160701" <= x[0] < "20161001"]
+    assert [a for a, _, _ in asked] == ["20160701", "20160701", "20160801", "20160901"]
+    assert "too much, *** asked" in caplog.text and "TOKEN123" not in caplog.text
+    d = pd.read_parquet(common.out_path("entsoe", "outage_line_2016"))
+    of = d.groupby(d["timestamp"].dt.strftime("%m"))["value"].agg(["size", "sum"])
+    # what is known to be out stays; the other hours of a refused month are left out and not called 0
+    assert of.loc["08"].tolist() == ([4 * 24, 4 * 24] if months else [31 * 24, 4 * 24])
+    assert of.loc["07"].tolist() == [31 * 24, 31 * 24] and of.loc["09"].tolist() == [30 * 24, 0]
+    fake.asked.clear()
+    entsoe.run("queries", o)
+    assert fake.asked == []
+
+
+def test_a_year_of_which_all_that_is_known_is_a_refusal_is_not_called_empty(monkeypatch, tmp_path):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(entsoe, "get_secret", lambda name: "T")
+    monkeypatch.setattr(entsoe, "RateLimiter", lambda seconds: None)
+    monkeypatch.setattr(entsoe, "get_session", lambda: Fake(Resp(400, text="Bad request")))
+    with pytest.raises(RuntimeError):
+        entsoe.run("queries", opts(entsoe, only=("outages",), start=dt.date(2016, 1, 1), end=dt.date(2016, 12, 31)))
+    assert not list(tmp_path.rglob("outage*"))
+
+
 def test_a_failed_hour_leaves_what_is_stored_and_never_shows_the_token(hour, caplog):
     caplog.set_level(logging.DEBUG)
     hour("2026-12-22 03:20", "load_actual", document(curve("", "2026-12-22T01:00", [3, 4])))
