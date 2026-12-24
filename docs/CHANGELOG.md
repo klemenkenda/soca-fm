@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: One rule for the names of all small plants (code)
+
+- What held for small hydropower plants now holds for solar, wind, biogas and the other small ones from OpenStreetMap: a name is kept when it begins with a settlement or a stream nearby, or is that of a company, a public body or a plant of our table. Else the plant is called after its kind and settlement.
+- To deploy: pull, then `python -m soca_fm.infra plants --again`. No migration, no build of the web.
+
 ## 2026-12-24: The helper knows the objects of the registers, D-209 (code)
 
 - It counts and names what there is: hospitals, bridges, power plants with their power, areas of water supply and all other types of the registers, in the whole country, within a municipality, or around a place with the distance. Of buildings it gives sums by use only.
