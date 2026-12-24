@@ -20,7 +20,7 @@ Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
 KEPT, COST_KEPT = "7 days", "1 year"  # DATA-PROTECTION.md §2
 WAIT = dt.timedelta(minutes=2)  # nobody took it up
-USUAL_USD = 0.02  # about the most one round can cost
+USUAL_USD = 0.01  # about the most one round can cost
 
 
 class Full(Exception):

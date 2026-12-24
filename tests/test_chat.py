@@ -39,7 +39,13 @@ def shut(monkeypatch):
         raise AssertionError("a test tried to call the internet")
 
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", no)
-    for name in ("SOCA_FM_ASSIST_ON", "SOCA_FM_ASSIST_DAY_USD", "SOCA_FM_ASSIST_MONTH_USD", "SOCA_FM_CHAT_MODEL"):
+    for name in (
+        "SOCA_FM_ASSIST_ON",
+        "SOCA_FM_ASSIST_DAY_USD",
+        "SOCA_FM_ASSIST_MONTH_USD",
+        "SOCA_FM_CHAT_MODEL",
+        "SOCA_FM_CHAT_EFFORT",
+    ):
         monkeypatch.setenv(name, "")
     monkeypatch.setenv("SOCA_FM_OPENROUTER_KEY", KEY)
     monkeypatch.setenv("SOCA_FM_ASSIST_MODEL", "maker/model-1")
@@ -267,13 +273,13 @@ def test_deleting_while_it_works_ends_the_work(conn, monkeypatch):
 
 # ------------------------------------------------------------------ money and time
 def test_the_pot_of_the_chat_leaves_the_rest_to_the_others(conn):
-    conn.execute("INSERT INTO chat_use (cost) VALUES (0.19)")
+    conn.execute("INSERT INTO chat_use (cost) VALUES (0.195)")
     now = store.ready(conn, chat.setup(), 20)
     assert not now["ready"] and now["why"] == "day" and now["opens_at"] > dt.datetime.now(dt.UTC)
     with pytest.raises(store.Full, match="day"):
         put(conn)
     limits = assist_setup()
-    assert ask.over(conn, limits, 0.05, "click") is None  # 0.50 less 0.19 is still there for problems
+    assert ask.over(conn, limits, 0.05, "click") is None  # 0.50 less 0.195 is still there for problems
     conn.execute("INSERT INTO chat_use (cost) VALUES (0.15), (0.15)")
     assert ask.over(conn, limits, 0.05, "click") == "limit_day"  # but it all counts
 
@@ -340,3 +346,15 @@ def test_the_worker_as_a_service(conn, monkeypatch):
     monkeypatch.setattr(worker, "_beat", lambda n: None)
     worker.run(poll_s=0, passes=1, transport=Model(answer("Yes.")))
     assert store.turn(conn, 20, made)["text"] == "Yes."
+
+
+def test_a_day_has_room_for_many_questions(monkeypatch):
+    """Only one worker asks, so what is written down before a round is one round's highest cost and never a sum."""
+    long = [{"role": "user", "content": "x" * 30_000}]  # a question late in its rounds
+    most = talk.highest_cost(talk.body("a/model", long, False))
+    share = 0.5 * ask.SHARES["chat"]
+    assert most < share / 8 and talk.body("a/model", long, False)["reasoning"] == {"effort": "low"}
+    monkeypatch.setenv("SOCA_FM_CHAT_EFFORT", "high")
+    assert talk.body("a/model", long, False)["reasoning"] == {"effort": "high"}
+    monkeypatch.setenv("SOCA_FM_CHAT_EFFORT", "endless")
+    assert talk.effort() == "low"

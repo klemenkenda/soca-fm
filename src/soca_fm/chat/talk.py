@@ -21,7 +21,7 @@ from .tools import TOOLS
 
 ROUNDS = 5  # the last can only answer
 TOKENS_OUT = 4000  # with what a model thinks before it chooses: about 1,000 to 2,000 in the trials of D-203
-PRICE_MAX = {"prompt": 1, "completion": 3}  # USD for a million tokens: a dearer provider is not taken
+PRICE_MAX = {"prompt": 0.5, "completion": 1.5}  # USD for a million tokens: a dearer provider is not taken
 SECONDS = 30  # for one round
 CALLS = 4  # tools in one round
 
@@ -96,12 +96,19 @@ def _tool(name: str, args: type[BaseModel]) -> dict[str, Any]:
 TOOL_LIST = [*(_tool(n, a) for n, a in TOOLS.items()), _tool("answer", Final)]
 
 
+def effort() -> str:
+    """How long the model thinks. To choose a tool takes little; ``high`` is what it does when nobody says."""
+    said = value("SOCA_FM_CHAT_EFFORT") or "low"
+    return said if said in ("low", "high") else "low"
+
+
 def body(name: str, messages: list[dict[str, Any]], last: bool) -> dict[str, Any]:
     return {
         "model": name,
         "messages": [{"role": "system", "content": RULES}, *messages],
         "max_tokens": TOKENS_OUT,
         "stream": False,
+        "reasoning": {"effort": effort()},
         "tools": TOOL_LIST,
         "tool_choice": {"type": "function", "function": {"name": "answer"}} if last else "required",
         "provider": {"zdr": True, "data_collection": "deny", "require_parameters": True, "max_price": PRICE_MAX},
