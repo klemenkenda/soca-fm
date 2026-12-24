@@ -64,7 +64,7 @@ export function Share({ missing, due, children }: { missing: number; due: number
 export function MissingRow({ row, name, starts, unit, open, onToggle }: {
   row: OpsMissingRow; name: string; starts: string[]; unit: MissingUnit; open: boolean; onToggle: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [cell, setCell] = useState<string>();
   const short = Math.max(0, ...row.cells.map((c) => c.short));
   const toggle = () => {
@@ -79,11 +79,20 @@ export function MissingRow({ row, name, starts, unit, open, onToggle }: {
   return (
     <>
       <div className={css.row}>
-        <button type="button" className={css.name} aria-expanded={open} onClick={toggle} title={t(open ? 'opsMissing.close' : 'opsMissing.open', { name })}>
-          {name}
-        </button>
-        <MissingStrip starts={starts} cells={row.cells} unit={unit} label={name} onNearer={NEARER[unit] ? nearer : undefined} />
+        {row.first == null ? <span className={css.empty}>{name}</span> : (
+          <button type="button" className={css.name} aria-expanded={open} onClick={toggle} title={t(open ? 'opsMissing.close' : 'opsMissing.open', { name })}>
+            {name}
+          </button>
+        )}
+        {row.first == null ? <span className={css.none}>{t('opsMissing.nothingYet')}</span>
+          : <MissingStrip starts={starts} cells={row.cells} unit={unit} label={name} onNearer={NEARER[unit] ? nearer : undefined} />}
         <Share missing={row.missing} due={row.due}>{short > 0 && t('opsMissing.series', { count: short })}</Share>
+        {row.fetching && (
+          <p className={css.fetching}>
+            <Link to="/ops/history">{t(row.fetching.paused ? 'opsMissing.paused' : 'opsMissing.fetching')}</Link>{': '}
+            {t('opsMissing.parts', { n: formatNumber(row.fetching.missing, i18n.language, 0), all: formatNumber(row.fetching.total, i18n.language, 0) })}
+          </p>
+        )}
       </div>
       {open && <Inside key={`${unit}:${cell}`} row={row} name={name} starts={starts} unit={unit} cell={cell} onBack={() => setCell(undefined)} />}
     </>

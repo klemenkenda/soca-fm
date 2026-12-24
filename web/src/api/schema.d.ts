@@ -8632,18 +8632,33 @@ export interface components {
             feed: string;
             /**
              * First
-             * Format: date-time
+             * @description null: nothing of it has come yet.
              */
-            first: string;
-            /**
-             * Last
-             * Format: date-time
-             */
-            last: string;
+            first?: string | null;
+            /** Last */
+            last?: string | null;
             /** Source */
             source: string;
             /** Title */
             title: string;
+        };
+        /**
+         * OpsMissingFetching
+         * @description How far the download of its history is, in parts (a station and a year).
+         */
+        OpsMissingFetching: {
+            /**
+             * Missing
+             * @description Still to download.
+             */
+            missing: number;
+            /**
+             * Paused
+             * @description Held on the server, and no part of it came in the last three hours.
+             */
+            paused: boolean;
+            /** Total */
+            total: number;
         };
         /** OpsMissingHour */
         OpsMissingHour: {
@@ -8807,7 +8822,7 @@ export interface components {
             cells: components["schemas"]["OpsMissingCell"][];
             /**
              * Complete
-             * @description Under 2 % missing.
+             * @description Under 2 % missing, and nothing of it still being downloaded.
              */
             complete: boolean;
             /**
@@ -8827,16 +8842,15 @@ export interface components {
              * @description Where a source has several feeds that are published apart; else empty.
              */
             feed: string;
+            /** @description Its history is still being downloaded. */
+            fetching?: components["schemas"]["OpsMissingFetching"] | null;
             /**
              * First
-             * Format: date-time
+             * @description null: nothing of it has come yet.
              */
-            first: string;
-            /**
-             * Last
-             * Format: date-time
-             */
-            last: string;
+            first?: string | null;
+            /** Last */
+            last?: string | null;
             /**
              * Live
              * @description Values of the last 90 days; else an archive.

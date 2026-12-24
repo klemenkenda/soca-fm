@@ -4,6 +4,16 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Missing data: a row for each step of an archive, no car at a charging point is not a gap, D-204 (code)
+
+- NAP's charging points are counted by status, and a status is written only where it is above 0. Hours without a charging car looked like missing data. The feed is now judged by the hours in which anything of it came.
+- `python -m soca_fm.completeness history --source <name> --again` counts the months of one source from the beginning, as after a change of its rule. Without it they are counted again after 30 days at the earliest, and only if files came. The old months stay until the new ones are done.
+- The months of a source whose history is still being downloaded are counted again each night in which files of it came, so that the view of all years follows the download.
+- The weather archive of ARSO has a row each for daily, half-hourly and monthly values. The traffic counters (5 minutes, day, year), the older collections of IJS and SUNSEED are split in the same way.
+- An archive that is still being downloaded has its own part of the page, with how many parts are to come and a link to the page of the downloads. It is shown before its first value too, and never as complete. One that is paused, with no part come for three hours, says that instead.
+- The page told when the newest day was first counted, not when the last count ran.
+- To deploy: pull, build the web, `jobs restart api`, then once `python -m soca_fm.completeness night --days 400`, and `python -m soca_fm.completeness history --source <name> --again` for arso_meteo, traffic, atena, sunseed and nap. Until then the new rows have no colours.
+
 ## 2026-12-24: Fuel stations that are gone get an end, D-194 (code)
 
 - 55 fuel stations of the registry were not on the provider's list any more, some since 2024 or earlier, and were shown as if they existed. A station that none of the last 14 lists has, and that had no price on the last 14 days with prices, now gets the day of its last price as its end. It goes from the map, the lists, the counts and the missing data; its page and prices stay and say so. It exists again when a list has it.

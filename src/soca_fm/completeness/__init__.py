@@ -46,24 +46,25 @@ class Feed:
 
 
 @cache
-def _table() -> tuple[dict[tuple[str, str], Feed], frozenset[str]]:
+def _table() -> tuple[dict[tuple[str, str], Feed], dict[str, int]]:
     with (Path(__file__).parent / "feeds.csv").open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
     feeds = {
         (r["source"], r["feed"]): Feed(r["how"], float(r["delay_h"]) if r["delay_h"] else None)
         for r in rows
-        if r["how"] != "split"
+        if not r["how"].startswith("split")
     }
-    return feeds, frozenset(r["source"] for r in rows if r["how"] == "split")
+    return feeds, {r["source"]: int(r["how"][5:] or 2) for r in rows if r["how"].startswith("split")}
 
 
-def split_sources() -> frozenset[str]:
-    """The sources of which the second word of a series' key names a feed of its own."""
+def split_sources() -> dict[str, int]:
+    """The sources with several feeds, and which word of a series' key names them (the second; ``split3``: the third)."""
     return _table()[1]
 
 
 def feed_of(source: str, key: str) -> str:
-    return key.partition(":")[2].partition(":")[0] if source in split_sources() else ""
+    word = split_sources().get(source)
+    return "".join(key.split(":")[word - 1 : word]) if word else ""
 
 
 def rule_of(source: str, feed: str) -> Feed:
