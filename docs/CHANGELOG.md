@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Airport reports say when gusts are given; the catalogue names places across the border (text only)
+
+- The note of `airport_reports` says, in both languages, that wind gusts are given only when they are well above the mean wind.
+- The catalogue rows of `pc_fvg` and `geosphere` name their main places, Trieste among them, so that a search finds them. The sea temperatures and wave buoys of `pc_fvg` are counted anew: three each, not two.
+- To deploy: build the web.
+
 ## 2026-12-24: Dust, weather and noise at 43 stations of towns, with a login only (code, D-220)
 
 - New source `sensware`: stations that towns run on the platform SensWare, among them Kranj, Škofja Loka, Krško, Portorož and Žalec. Hourly, asked every three hours; noise at Portorož every 15 minutes, elsewhere once a day.

@@ -536,7 +536,7 @@
     "eimv": "Surove urne vrednosti EIMV, ki niso preverjene. Deset postaj okoli termoelektrarne Šoštanj ter postaje v Ljubljani, Celju, Medvodah, Kidričevem in pri Brestanici niso postaje ARSO.",
     "telraam": "Ti števci štejejo s kamero. V temi ne loči avtomobilov, koles in pešcev, zato so števila ponoči prenizka, pogosto 0. To ne pomeni prazne ceste.",
     "nova_gorica_traffic": "Urna štetja kamer v Novi Gorici do 20. decembra 2026. V temi ne ločijo avtomobilov, koles in pešcev: nič avtomobilov ponoči ne pomeni prazne ceste.",
-    "airport_reports": "Poročila za letalstvo. Vidnost 10 km pomeni 10 km ali več. Oblačnost je podana v stopnjah. Ob jasnem nebu in v megli vrednosti pogosto ni, zato njeno povprečje ni zanesljivo. Višina baze oblakov je nad letališčem, ne nad morjem.",
+    "airport_reports": "Poročila za letalstvo. Vidnost 10 km pomeni 10 km ali več. Oblačnost je podana v stopnjah. Ob jasnem nebu in v megli vrednosti pogosto ni, zato njeno povprečje ni zanesljivo. Višina baze oblakov je nad letališčem, ne nad morjem. Sunki vetra so navedeni samo, kadar so precej močnejši od povprečnega vetra.",
     "maribor_air": "Informativni podatki NLZOH, ki jih objavlja Mestna občina Maribor in niso dokončno potrjeni. Tezno in Pohorje nista postaji ARSO.",
     "airport_pressure": "Zračni tlak na morski gladini za potrebe letalstva (QNH), v celih hPa. Preračunan je po standardni atmosferi, ARSO pa upošteva izmerjeno temperaturo. Vrednosti se lahko razlikujejo za nekaj hPa, zato jih ne primerjajte.",
     "maribor_tezno_temperature": "Temperatura na Teznem je v primerjavi z bližnjima postajama ARSO previsoka: do januarja 2026 ob sončnih dneh, poleti opoldne za približno 4 do 5 °C, od takrat pa tudi ponoči, za več stopinj. Vzrok ni znan.",
