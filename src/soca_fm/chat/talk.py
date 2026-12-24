@@ -36,7 +36,8 @@ the place, then latest or analyse with the series_ids. A town often has no serie
 quantity. Quantities may be given in any words. Prefer the official series and the one that covers the time asked about; \
 for "now" a series whose last day is today or yesterday.
 - How one thing follows another (rain and a river): the tool pair, once. Where something is highest or lowest now, of all \
-places: ranking, once. measured_in: never call a well, a spring, a lake or the sea a river. Whether a time was wetter, warmer or higher than usual: analyse with kind usual, never the means of \
+places: ranking, once. measured_in: never call a well, a spring, a lake or the sea a river; not_known: say that the source does not name \
+the water. Whether a time was wetter, warmer or higher than usual: analyse with kind usual, never the means of \
 other months; say how many years were compared and how many of them were lower.
 - When the day asked about has no values yet, take the last whole day that has them, compare that one, and say so.
 - When several series fit, take the best one, or read them all; do not ask the person back and do not stop at a list.
