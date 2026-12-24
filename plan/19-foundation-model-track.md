@@ -36,8 +36,10 @@ The research plan of [PROPOSAL.md](../PROPOSAL.md) continues, now fed by the twi
 
 ### A. Data for training
 
+*Steps 1 to 5 are built (D-207): `python -m soca_fm.training_data judge` and `export`, and the dashboard "training-data".*
+
 1. **Corpus definition** `configs/corpus/v1.yaml`: quantities, kinds, minimum length, sources included and excluded with the licence reason (non-commercial sources kept in a separate, optional subset so a model trained without them can be released), time range, splits.
-2. **Splits fixed once**, by time: train to 2022-12-31, validation 2023, test 2024-01-01 onward (adjust to the as-issued forecast availability noted in D-005; hydrology's 2025 gap, D-007, excluded from sub-daily tests). Store the split in the corpus file; every experiment references the corpus version.
+2. *(Changed by D-207: train to 2023, validation 2024, test from 2025; `configs/corpus/v1.yaml`.)* **Splits fixed once**, by time: train to 2022-12-31, validation 2023, test 2024-01-01 onward (adjust to the as-issued forecast availability noted in D-005; hydrology's 2025 gap, D-007, excluded from sub-daily tests). Store the split in the corpus file; every experiment references the corpus version.
 3. Export with the plan 07 tool to `data/corpus/v1/` (Parquet: `series_id, ts, value`, plus `series.parquet` with registry columns and a `mask` column from flags and valid ranges). Write a manifest with row counts and SHA-256 per file. This directory is what is copied to e3black.
 4. **Data card** generated from the registry and manifest (`reports/data-card-v1.md`): sources, licences, counts by domain and resolution, time coverage, known issues from the decision log.
 5. Canonical resolution per quantity (PROPOSAL §4.2): the exporter resamples with the registry's statistic rule; raw resolution is kept as an option. Record the choice per quantity.

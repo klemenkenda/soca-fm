@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -38,6 +39,7 @@ def _choice(
 
 
 Choice = Annotated[training.Choice, Depends(_choice)]
+Inside = Annotated[bool, Query(description="Also the series that may not be passed on, for who may see them.")]
 Cursor = Annotated[str | None, Query(max_length=200)]
 
 
@@ -70,6 +72,8 @@ def series(
     cursor: Cursor = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
 ) -> Response:
+    """The usable stretch, the years of values in each part, and the reason where one is left out."""
+
     def build() -> tuple[Any, set[int]]:
         return _found(lambda: training.series(db.conn, access, choice, lang, sort=sort, cursor=cursor, limit=limit))
 
@@ -95,14 +99,23 @@ def context(
 
 
 @router.get("/list.csv", summary="The chosen series as a list", response_class=Response)
-def as_list(db: Database, access: Caller, lang: Lang, choice: Choice) -> Response:
+def as_list(db: Database, access: Caller, lang: Lang, choice: Choice, inside: Inside = False) -> Response:
     """No values, only which series, their usable stretch, parts and licence."""
-    return _file(_found(lambda: training.as_csv(db.conn, access, choice, lang)), "text/csv", "training-data.csv")
+    return _file(
+        _found(lambda: training.as_csv(db.conn, access, replace(choice, inside=inside), lang)),
+        "text/csv",
+        "training-data.csv",
+    )
 
 
 @router.get("/card.md", summary="The data card of the chosen series", response_class=Response)
-def as_card(db: Database, access: Caller, lang: Lang, choice: Choice) -> Response:
-    return _file(_found(lambda: training.as_card(db.conn, access, choice, lang)), "text/markdown", "training-data.md")
+def as_card(db: Database, access: Caller, lang: Lang, choice: Choice, inside: Inside = False) -> Response:
+    """What is in the set, how it was chosen, the licence of each source, and the known limits."""
+    return _file(
+        _found(lambda: training.as_card(db.conn, access, replace(choice, inside=inside), lang)),
+        "text/markdown",
+        "training-data.md",
+    )
 
 
 def _found[T](answer: Callable[[], T]) -> T:

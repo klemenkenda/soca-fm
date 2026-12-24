@@ -55,6 +55,7 @@ class TrainingStep(Model):
     step_s: int
     series: int
     values: int
+    whole: dict[str, int] = Field(description="By division of time: how many would have enough in all three parts.")
 
 
 class TrainingLicence(Model):
@@ -63,10 +64,11 @@ class TrainingLicence(Model):
 
 
 class TrainingSoon(Model):
-    """Series that are still too young."""
+    """Series of one step that are still too young."""
 
+    step_s: int
     series: int
-    by: dt.date = Field(description="The day by which so many more are long enough, if they go on.")
+    by: dt.date = Field(description="The day by which nine of ten of them are long enough, if they go on.")
 
 
 class TrainingDomain(TrainingCounts):
@@ -76,7 +78,7 @@ class TrainingDomain(TrainingCounts):
     steps: list[TrainingStep]
     licences: list[TrainingLicence]
     years: list[int] = Field(description="Usable series with values in each year, from `first_year` on.")
-    soon: TrainingSoon | None
+    soon: list[TrainingSoon]
 
 
 class TrainingReasonCount(Model):
@@ -90,9 +92,14 @@ class TrainingQuantity(Model):
 
 
 class TrainingExport(Model):
+    """The files with the values, which only the server can write: the open series, and `inside` with the others that
+    the caller may see."""
+
     values: int
     bytes: int
-    command: str | None = Field(description="What writes the files with the values, on the server.")
+    command: str | None
+    inside_series: int = Field(description="Usable series that may not be passed on; 0 for who may not see them.")
+    inside_command: str | None
 
 
 class TrainingData(Model):

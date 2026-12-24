@@ -96,7 +96,8 @@ def registry(conn: Conn, now: dt.datetime) -> list[Row]:
             s.reason = Reason("samples", round(365.25 * 86400 / period, 1), 365)
         elif days < floor - 1:
             s.reason = Reason("too_short", round(days / 365.25, 2), round(floor / 365.25, 2))
-            if now - last < dt.timedelta(days=14) and n / max(days, 1) >= 0.5:
+            going = now - last < dt.timedelta(days=14) and quantity not in cfg["few"]
+            if going and n / max(days, 1) >= 0.5:
                 row.soon = first.date() + dt.timedelta(days=int(floor))
         out.append(row)
     return out

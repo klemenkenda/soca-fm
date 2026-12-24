@@ -12307,7 +12307,8 @@ export interface components {
              * @description Usable, but not enough for all three parts.
              */
             short: number;
-            soon: components["schemas"]["TrainingSoon"] | null;
+            /** Soon */
+            soon: components["schemas"]["TrainingSoon"][];
             /** Steps */
             steps: components["schemas"]["TrainingStep"][];
             /**
@@ -12351,15 +12352,23 @@ export interface components {
             /** Validation */
             validation: number;
         };
-        /** TrainingExport */
+        /**
+         * TrainingExport
+         * @description The files with the values, which only the server can write: the open series, and `inside` with the others that
+         *     the caller may see.
+         */
         TrainingExport: {
             /** Bytes */
             bytes: number;
-            /**
-             * Command
-             * @description What writes the files with the values, on the server.
-             */
+            /** Command */
             command: string | null;
+            /** Inside Command */
+            inside_command: string | null;
+            /**
+             * Inside Series
+             * @description Usable series that may not be passed on; 0 for who may not see them.
+             */
+            inside_series: number;
             /** Values */
             values: number;
         };
@@ -12529,17 +12538,19 @@ export interface components {
         };
         /**
          * TrainingSoon
-         * @description Series that are still too young.
+         * @description Series of one step that are still too young.
          */
         TrainingSoon: {
             /**
              * By
              * Format: date
-             * @description The day by which so many more are long enough, if they go on.
+             * @description The day by which nine of ten of them are long enough, if they go on.
              */
             by: string;
             /** Series */
             series: number;
+            /** Step S */
+            step_s: number;
         };
         /**
          * TrainingSplit
@@ -12572,6 +12583,13 @@ export interface components {
             step_s: number;
             /** Values */
             values: number;
+            /**
+             * Whole
+             * @description By division of time: how many would have enough in all three parts.
+             */
+            whole: {
+                [key: string]: number;
+            };
         };
         /** TrainingTarget */
         TrainingTarget: {
@@ -21909,6 +21927,8 @@ export interface operations {
     as_card_api_v1_training_data_card_md_get: {
         parameters: {
             query?: {
+                /** @description Also the series that may not be passed on, for who may see them. */
+                inside?: boolean;
                 /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
                 lang?: ("en" | "sl") | null;
                 split?: string | null;
@@ -22037,6 +22057,8 @@ export interface operations {
     as_list_api_v1_training_data_list_csv_get: {
         parameters: {
             query?: {
+                /** @description Also the series that may not be passed on, for who may see them. */
+                inside?: boolean;
                 /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
                 lang?: ("en" | "sl") | null;
                 split?: string | null;

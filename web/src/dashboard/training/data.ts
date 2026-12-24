@@ -64,8 +64,8 @@ export function asked(c: Chosen) {
     ...(c.q.trim() && { q: c.q.trim() }),
   };
 }
-export const fileOf = (name: 'list.csv' | 'card.md', c: Chosen, lang: string): string =>
-  `/api/v1/training-data/${name}?${new URLSearchParams({ ...Object.fromEntries(Object.entries(asked(c)).map(([k, v]) => [k, String(v)])), lang })}`;
+export const fileOf = (name: 'list.csv' | 'card.md', c: Chosen, inside: boolean, lang: string): string =>
+  `/api/v1/training-data/${name}?${new URLSearchParams({ ...Object.fromEntries(Object.entries(asked(c)).map(([k, v]) => [k, String(v)])), ...(inside && { inside: 'true' }), lang })}`;
 
 const HOUR = 3_600_000;
 export function usePlan() {
@@ -78,6 +78,18 @@ export function usePlan() {
   });
 }
 export const splitOf = (plan: Plan) => plan.splits.find((s) => s.id === plan.split) ?? plan.splits[0]!;
+
+/** Where another division of time would give the most more series with all three parts; null when none does. */
+export function costOf(plan: Plan) {
+  let most: { domain: Row['domain']; step_s: number; series: number; whole: number; better: number; split: Plan['splits'][number] } | null = null;
+  for (const d of plan.domains)
+    for (const s of d.steps)
+      for (const split of plan.splits) {
+        const [whole, better] = [s.whole[plan.split] ?? 0, s.whole[split.id] ?? 0];
+        if (better - whole > (most ? most.better - most.whole : 0)) most = { domain: d.domain, step_s: s.step_s, series: s.series, whole, better, split };
+      }
+  return most;
+}
 
 export function useRows(c: Chosen, lang: string) {
   const query = { ...asked(c), sort: c.sort };

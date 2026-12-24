@@ -22415,14 +22415,11 @@
             "type": "integer"
           },
           "soon": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TrainingSoon"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "items": {
+              "$ref": "#/components/schemas/TrainingSoon"
+            },
+            "title": "Soon",
+            "type": "array"
           },
           "steps": {
             "items": {
@@ -22507,6 +22504,7 @@
       },
       "TrainingExport": {
         "additionalProperties": false,
+        "description": "The files with the values, which only the server can write: the open series, and `inside` with the others that\nthe caller may see.",
         "properties": {
           "bytes": {
             "title": "Bytes",
@@ -22521,8 +22519,23 @@
                 "type": "null"
               }
             ],
-            "description": "What writes the files with the values, on the server.",
             "title": "Command"
+          },
+          "inside_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inside Command"
+          },
+          "inside_series": {
+            "description": "Usable series that may not be passed on; 0 for who may not see them.",
+            "title": "Inside Series",
+            "type": "integer"
           },
           "values": {
             "title": "Values",
@@ -22532,7 +22545,9 @@
         "required": [
           "values",
           "bytes",
-          "command"
+          "command",
+          "inside_series",
+          "inside_command"
         ],
         "title": "TrainingExport",
         "type": "object"
@@ -22692,8 +22707,13 @@
             "type": "number"
           },
           "max_gap_days": {
-            "description": "A longer gap ends the usable stretch.",
+            "description": "A longer gap ends the usable stretch of an hourly series.",
             "title": "Max Gap Days",
+            "type": "number"
+          },
+          "max_gap_days_d": {
+            "description": "The same for daily series.",
+            "title": "Max Gap Days D",
             "type": "number"
           },
           "share": {
@@ -22707,6 +22727,7 @@
           "floor_d",
           "share",
           "max_gap_days",
+          "max_gap_days_d",
           "enough"
         ],
         "title": "TrainingRule",
@@ -22997,10 +23018,10 @@
       },
       "TrainingSoon": {
         "additionalProperties": false,
-        "description": "Series that are still too young.",
+        "description": "Series of one step that are still too young.",
         "properties": {
           "by": {
-            "description": "The day by which so many more are long enough, if they go on.",
+            "description": "The day by which nine of ten of them are long enough, if they go on.",
             "format": "date",
             "title": "By",
             "type": "string"
@@ -23008,9 +23029,14 @@
           "series": {
             "title": "Series",
             "type": "integer"
+          },
+          "step_s": {
+            "title": "Step S",
+            "type": "integer"
           }
         },
         "required": [
+          "step_s",
           "series",
           "by"
         ],
@@ -23064,12 +23090,21 @@
           "values": {
             "title": "Values",
             "type": "integer"
+          },
+          "whole": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "By division of time: how many would have enough in all three parts.",
+            "title": "Whole",
+            "type": "object"
           }
         },
         "required": [
           "step_s",
           "series",
-          "values"
+          "values",
+          "whole"
         ],
         "title": "TrainingStep",
         "type": "object"
@@ -37221,8 +37256,21 @@
     },
     "/api/v1/training-data/card.md": {
       "get": {
+        "description": "What is in the set, how it was chosen, the licence of each source, and the known limits.",
         "operationId": "as_card_api_v1_training_data_card_md_get",
         "parameters": [
+          {
+            "description": "Also the series that may not be passed on, for who may see them.",
+            "in": "query",
+            "name": "inside",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also the series that may not be passed on, for who may see them.",
+              "title": "Inside",
+              "type": "boolean"
+            }
+          },
           {
             "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
             "in": "query",
@@ -37790,6 +37838,18 @@
         "operationId": "as_list_api_v1_training_data_list_csv_get",
         "parameters": [
           {
+            "description": "Also the series that may not be passed on, for who may see them.",
+            "in": "query",
+            "name": "inside",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also the series that may not be passed on, for who may see them.",
+              "title": "Inside",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
             "in": "query",
             "name": "lang",
@@ -38051,6 +38111,7 @@
     },
     "/api/v1/training-data/series": {
       "get": {
+        "description": "The usable stretch, the years of values in each part, and the reason where one is left out.",
         "operationId": "series_api_v1_training_data_series_get",
         "parameters": [
           {

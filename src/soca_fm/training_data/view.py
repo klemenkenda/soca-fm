@@ -43,7 +43,7 @@ COMPUTED = {
     "2t": ("Air temperature, ECMWF forecast as issued", "Temperatura zraka, napoved ECMWF, kot je bila izdana", "weather", "Cel"),
     "wind": ("Wind speed, ECMWF forecast as issued", "Hitrost vetra, napoved ECMWF, kot je bila izdana", "weather", "m/s"),
 }  # fmt: skip
-CALENDAR = (dt.date(1990, 1, 1), dt.date(2028, 12, 31))
+CALENDAR = (dt.date(FIRST_YEAR, 1, 1), dt.date(2028, 12, 31))  # it can be computed for any day, so it limits nothing
 TERMS = {
     "open": ("Free to use with the source named", "Prosta uporaba z navedbo vira"),
     "inside": ("For learning here only, not passed on", "Samo za učenje pri nas, ne gre naprej"),
@@ -69,6 +69,7 @@ class Choice:
     state: str | None = None
     reason: str | None = None
     q: str | None = None
+    inside: bool = False  # files only: also the series that may not be passed on
 
     @property
     def split_id(self) -> str:
@@ -313,22 +314,24 @@ def _add(c: dict[str, int], r: Row, state: str, beside: bool) -> None:
         c["values"] += r.s.values
 
 
-def _soon(rows: list[Row]) -> dict[str, Any] | None:
-    """Of the step with the most young series: how many, and when nine of ten of them are long enough."""
+def _soon(rows: list[Row]) -> list[dict[str, Any]]:
+    """By step: how many are still too young, and when nine of ten of them are long enough."""
     by: dict[str, list[dt.date]] = defaultdict(list)
     for r in rows:
         if r.soon:
             by[r.s.step].append(r.soon)
-    if not by:
-        return None
-    days = sorted(max(by.values(), key=lambda x: len(x)))
-    return {"series": len(days), "by": days[int(0.9 * (len(days) - 1))]}
+    return [
+        {"step_s": SECONDS[k], "series": len(by[k]), "by": sorted(by[k])[int(0.9 * (len(by[k]) - 1))]}
+        for k in SECONDS
+        if by[k]
+    ]
 
 
-def command(choice: Choice) -> str:
+def command(choice: Choice, inside: bool = False) -> str:
     words = ["python -m soca_fm.training_data export --out DIR", f"--split {choice.split_id}"]
     words += [f"--min-h {choice.min_h:g}"] if choice.min_h else []
     words += [f"--min-d {choice.min_d:g}"] if choice.min_d else []
+    words += ["--inside"] if inside else []
     return " ".join(words)
 
 
@@ -338,7 +341,7 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
     totals, domains = _counts(), defaultdict(list)
     reasons: Counter[tuple[str, str]] = Counter()
     quantities: Counter[str] = Counter()
-    exported = 0
+    exported = closed = 0
     sources = set()
     for r, state, why in chosen(j, access, choice):
         measured = state != LEFT and any(b.series is not None for b in _beside(r, j, access))
@@ -349,7 +352,9 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
         if state != LEFT:
             quantities[r.s.quantity] += 1
             sources.add(r.source_id)
-            exported += r.s.values if licence(r.s.source) == "open" else 0
+            free = licence(r.s.source) == "open"
+            exported += r.s.values if free else 0
+            closed += not free
     out: list[dict[str, Any]] = []
     for domain, some in domains.items():
         c = _counts()
@@ -365,7 +370,8 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
             "domain": domain, **c,
             "first": min((r.s.stretches[0][0] for r in taken), default=None),
             "last": max((r.s.stretches[-1][1] for r in taken), default=None),
-            "steps": [{"step_s": SECONDS[k], "series": len(x), "values": sum(r.s.values for r in x)} for k, x in steps if x],
+            "steps": [{"step_s": SECONDS[k], "series": len(x), "values": sum(r.s.values for r in x),
+                 "whole": {i: sum(sort(r.s, v, choice.least(k)) == WHOLE for r in x) for i, v in cfg["splits"].items()}} for k, x in steps if x],
             "licences": [{"code": k, "series": n} for k, n in sorted(terms.items(), reverse=True)],
             "years": [years[y] for y in range(FIRST_YEAR, j.at.year + 1)],
             "soon": _soon([r for r, _, _ in some]),
@@ -391,7 +397,8 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
         "domains": sorted(out, key=lambda d: -d["values"]),
         "reasons": [{"code": k, "series": n} for (k, _), n in reasons.most_common()],
         "quantities": [{"code": k, "series": n} for k, n in quantities.most_common() if k],
-        "export": {"values": exported, "bytes": exported * BYTES, "command": command(choice)},
+        "export": {"values": exported, "bytes": exported * BYTES, "command": command(choice), "inside_series": closed,
+                   "inside_command": command(choice, inside=True) if closed else None},
     }  # fmt: skip
     return body, sources
 
@@ -454,14 +461,22 @@ _CSV = ["key", "name", "place", "quantity", "unit", "step_s", "domain", "source"
         "found", "asked"]  # fmt: skip
 
 
+def _for_files(j: Judged, access: Access, choice: Choice) -> list[tuple[Row, str, Reason | None]]:
+    """Only what may be passed on, unless the reader asked for the rest too."""
+    return [x for x in chosen(j, access, choice) if choice.inside or licence(x[0].s.source) == "open"]
+
+
 def as_csv(conn: Conn, access: Access, choice: Choice, lang: str) -> str:
     j = judged(conn)
     out = io.StringIO()
     writer = csv.DictWriter(out, _CSV, lineterminator="\n", extrasaction="ignore")
     writer.writeheader()
-    for r, state, why in sorted(chosen(j, access, choice), key=lambda x: (x[0].domain, x[0].s.quantity, x[0].s.id)):
+    for r, state, why in sorted(_for_files(j, access, choice), key=lambda x: (x[0].domain, x[0].s.quantity, x[0].s.id)):
         row = as_row(r, state, why, j, access, choice, lang)
         beside = _beside(r, j, access) if state != LEFT else []
+        beside = [
+            b for b in beside if choice.inside or b.series is None or licence(j.rows[b.series].s.source) == "open"
+        ]
         names = [j.rows[b.series].key if b.series is not None else b.code for b in beside]
         reason = row["reason"] or {}
         safe = {k: "'" + v if isinstance(v, str) and v[:1] in "=+-@" else v for k, v in row.items()}
@@ -486,4 +501,6 @@ def card_of(conn: Conn, taken: Sequence[tuple[Row, str]], choice: Choice, j: Jud
 
 def as_card(conn: Conn, access: Access, choice: Choice, lang: str) -> str:
     j = judged(conn)
-    return card_of(conn, [(r, state) for r, state, _ in chosen(j, access, choice) if state != LEFT], choice, j, lang)
+    return card_of(
+        conn, [(r, state) for r, state, _ in _for_files(j, access, choice) if state != LEFT], choice, j, lang
+    )

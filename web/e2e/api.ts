@@ -1167,12 +1167,12 @@ export function training(table: Record<string, Answer>) {
     row(6, 'Level at Stari Mlin', 'water', 'water_level', 2026, 2026, { state: 'left', reason: { code: 'too_short', n: 0.1, of: 0.25 }, usable_years: 0.1, parts: { train: 0, validation: 0, test: 0.1 } }),
   ];
   const domain = (code: string, whole: number, short: number, train: number, more: object = {}) => ({
-    domain: code, whole, short, train, left: 20, context: whole, values: (whole + short + train) * 90_000, first: '1961-01-01', last: '2026-12-20', soon: null,
-    steps: [{ step_s: 3600, series: whole, values: whole * 80_000 }, { step_s: 86400, series: short + train, values: (short + train) * 9000 }],
+    domain: code, whole, short, train, left: 20, context: whole, values: (whole + short + train) * 90_000, first: '1961-01-01', last: '2026-12-20', soon: [],
+    steps: [{ step_s: 3600, series: whole, values: whole * 80_000, whole: { 2024: Math.round(whole * 0.9), 2025: whole } }, { step_s: 86400, series: short + train, values: (short + train) * 9000, whole: { 2024: 0, 2025: 0 } }],
     licences: [{ code: 'open', series: whole + short + train }],
     years: Array.from({ length: last - first + 1 }, (_, i) => Math.round(((whole + short + train) * (i + 4)) / (last - first + 4))), ...more,
   });
-  const domains = [domain('water', 420, 150, 80), domain('weather', 610, 90, 40), domain('air', 60, 25, 70), domain('energy', 24, 8, 5, { licences: [{ code: 'inside', series: 37 }] }), domain('mobility', 0, 900, 0, { soon: { series: 310, by: '2027-03-31' } })];
+  const domains = [domain('water', 420, 150, 80), domain('weather', 610, 90, 40), domain('air', 60, 25, 70), domain('energy', 24, 8, 5, { licences: [{ code: 'inside', series: 37 }] }), domain('mobility', 0, 900, 0, { soon: [{ step_s: 86400, series: 310, by: '2027-03-31' }] })];
   const sum = (of: 'whole' | 'short' | 'train' | 'left' | 'context' | 'values') => domains.reduce((all, d) => all + d[of], 0);
   table['GET /api/v1/training-data'] = {
     body: {
@@ -1182,7 +1182,7 @@ export function training(table: Record<string, Answer>) {
       totals: { whole: sum('whole'), short: sum('short'), train: sum('train'), left: sum('left'), context: sum('context'), values: sum('values') }, domains,
       reasons: [{ code: 'too_short', series: 70 }, { code: 'stuck', series: 22 }, { code: 'duplicate', series: 8 }],
       quantities: ['discharge', 'air_temperature', 'pm10', 'electricity_load', 'traffic_count'].map((code) => ({ code, series: 100 })),
-      export: { values: sum('values'), bytes: 1_400_000_000, command: 'python -m soca_fm.training_data write --out FOLDER' }, attribution: [CREDIT],
+      export: { values: sum('values'), bytes: 1_400_000_000, command: 'python -m soca_fm.training_data write --out FOLDER', inside_series: 37, inside_command: 'python -m soca_fm.training_data write --inside --out FOLDER' }, attribution: [CREDIT],
     },
   };
   table['GET /api/v1/training-data/series'] = { body: { total: items.length, next_cursor: null, items } };

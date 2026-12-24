@@ -124,7 +124,7 @@ SYSTEM = [
         late=2880,
         at="03:30",
     ),
-    # which series can train a model (D-207): once a week, before the backup and the count of missing data
+    # which series can train a model (D-207): once a week, after the count of missing data
     Service(
         "training_data",
         "soca_fm.training_data judge",

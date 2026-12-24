@@ -26,17 +26,26 @@ function Heights({ plan, years, label }: { plan: Plan; years: readonly number[];
 }
 
 function Files({ plan }: { plan: Plan }) {
-  const { t, lang, many } = useWords();
+  const { t, lang, many, num } = useWords();
   const c = useChosen();
   const [copied, setCopied] = useState(false);
-  const command = plan.export.command;
+  const [inside, setInside] = useState(false);
+  const closed = plan.export.inside_series;
+  const command = inside ? plan.export.inside_command : plan.export.command;
   return (
     <div className={css.files}>
       <h3>{t('training.files.title')}</h3>
       <p>{t('training.files.lead')}</p>
+      {closed > 0 && (
+        <p>
+          <label>
+            <input type="checkbox" checked={inside} onChange={(e) => { setInside(e.target.checked); setCopied(false); }} /> {t('training.files.inside', { n: num(closed) })}
+          </label>
+        </p>
+      )}
       <p className={css.links}>
-        <a className={css.go} href={fileOf('list.csv', c, lang)} download>{t('training.files.list')}</a>
-        <a className={css.go} href={fileOf('card.md', c, lang)} download>{t('training.files.card')}</a>
+        <a className={css.go} href={fileOf('list.csv', c, inside, lang)} download>{t('training.files.list')}</a>
+        <a className={css.go} href={fileOf('card.md', c, inside, lang)} download>{t('training.files.card')}</a>
       </p>
       {command && (
         <>
@@ -97,7 +106,7 @@ export function Proposal({ plan }: { plan: Plan }) {
               <b>{domain(d.domain)}</b>
               <span>{t('training.nFound', { count: taken(d), n: num(taken(d)) })}</span>
               <small>{d.steps.filter((s) => s.series).map((s) => t('training.perStep', { step: step(s.step_s), n: num(s.series) })).join(' · ')}</small>
-              {d.soon && <small className={css.soon}>{t('training.soon', { count: d.soon.series, n: num(d.soon.series), day: day(d.soon.by) })}</small>}
+              {d.soon.map((s) => <small key={s.step_s}>{t('training.soon', { step: step(s.step_s), n: num(s.series), day: day(s.by) })}</small>)}
             </span>
             <Heights plan={plan} years={d.years} label={t('training.heights', { name: domain(d.domain), n: num(Math.max(0, ...d.years)) })} />
             <span className={css.facts}>

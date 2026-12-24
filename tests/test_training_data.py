@@ -86,6 +86,8 @@ def test_length_sorts_and_does_not_throw_out():
     assert sets.sort(series(1, step="1h", first=2023), SPLIT) == "whole"
     assert sets.sort(series(1, first=2023), SPLIT) == "short"  # a year of days is little to train on
     assert sets.sort(series(1, first=2020, last=2023), SPLIT, least=5) == "left"
+    year = sets.Series(1, "x", "q", "", "", 1, "1d", [(dt.date(2025, 1, 1), dt.date(2025, 12, 31))], 660, [30] * 12)
+    assert sets.sort(year, SPLIT, least=1) == "short"  # 365 days are a year
     got = sets.parts(series(1, first=2023, last=2025), SPLIT)
     assert [round(got[p], 1) for p in sets.PARTS] == [1.0, 1.0, 1.0]
 
@@ -219,19 +221,24 @@ def test_judge_answer_and_export(world, tmp_path):
     everybody, all_ = Access.anonymous(), Access.system()
     body, sources = proposal(conn, all_, Choice())
     assert body["totals"] == {"whole": 0, "short": 2, "train": 0, "left": 1, "context": 1, "values": 4799}
-    assert body["export"]["values"] == 2400
-    assert {d["domain"]: d["soon"] and d["soon"]["series"] for d in body["domains"]} == {
-        "weather": 1,
-        "radiation": None,
+    assert body["export"]["values"] == 2400 and body["export"]["inside_series"] == 1
+    assert body["export"]["inside_command"].endswith("--inside") and "--inside" not in body["export"]["command"]
+    assert {d["domain"]: [s["series"] for s in d["soon"]] for d in body["domains"]} == {
+        "weather": [1],
+        "radiation": [],
     }
     # neither a row nor a sum tells of what the caller may not see
     body, sources = proposal(conn, everybody, Choice())
     assert body["totals"]["values"] == 2400 and [d["domain"] for d in body["domains"]] == ["weather"]
     assert "dose" not in as_csv(conn, everybody, Choice(), "en")
     assert "radioaktivnost" not in as_card(conn, everybody, Choice(), "en")
-    assert "stays here" in as_card(conn, all_, Choice(), "en") and "ostane pri nas" in as_card(
-        conn, all_, Choice(), "sl"
-    )
+    # what may not leave is in a file only when it is asked for
+    assert "stays here" not in as_card(conn, all_, Choice(), "en") and "dose" not in as_csv(conn, all_, Choice(), "en")
+    assert "stays here" in as_card(conn, all_, Choice(inside=True), "en")
+    assert "ostane pri nas" in as_card(conn, all_, Choice(inside=True), "sl")
+    assert "dose" in as_csv(conn, all_, Choice(inside=True), "en")
+    assert "dose" not in as_csv(conn, everybody, Choice(inside=True), "en")
+    assert body["export"]["inside_series"] == 0 and body["export"]["inside_command"] is None
 
     found, _ = page(conn, all_, Choice(state="taken"), "sl", sort="usable", cursor=None, limit=1)
     assert (
@@ -284,3 +291,36 @@ def test_the_api_says_so_until_there_is_a_judgement_and_follows_the_rights(world
     models.TrainingContextPage.model_validate(client.get(f"{v1}/context").json())
     assert client.get(f"{v1}/list.csv").text.startswith("key,name,place")
     assert client.get(f"{v1}/card.md").text.startswith("# Data card")
+
+
+def test_the_weather_goes_out_as_it_was_issued_at_the_nearest_point(world, tmp_path):
+    import pyarrow.parquet as pq
+
+    from soca_fm.training_data import Choice, count, export
+
+    conn, _, now = world
+    conn.execute(
+        "INSERT INTO source (name, title, domain, access_class) VALUES ('ecmwf_opendata', 'ECMWF', 'nwp', 'public')"
+    )
+    model = conn.execute("INSERT INTO model (name, version, kind) VALUES ('ecmwf_opendata:ifs/0p25', 'provider', 'nwp') RETURNING model_id").fetchone()[0]  # fmt: skip
+    points = {}
+    for point in ("46.00_14.50", "45.00_13.00"):
+        points[point] = conn.execute(
+            "INSERT INTO series (key, source_id, variable, kind, backend, access_class) SELECT %s, source_id, 'tp', 'forecast', 'forecast', 'public' "
+            "FROM source WHERE name = 'ecmwf_opendata' RETURNING series_id",
+            [f"ecmwf:{point}:tp"],
+        ).fetchone()[0]
+    for back in (2, 1):
+        issued = now - dt.timedelta(days=back)
+        run = conn.execute("INSERT INTO forecast_run (model_id, issue_time, status) VALUES (%s, %s, 'done') RETURNING run_id", [model, issued]).fetchone()[0]  # fmt: skip
+        for n, sid in enumerate(points.values()):
+            conn.execute("INSERT INTO forecast_value (run_id, series_id, valid_ts, q, value) VALUES (%s, %s, %s, -1, %s)",
+                         [run, sid, now + dt.timedelta(hours=6), 10 * back + n])  # fmt: skip
+    count.run(conn, now)
+    export.export(conn, tmp_path / "set", Choice())
+    rows = pq.read_table(tmp_path / "set" / "weather_issued.parquet").to_pandas()
+    # both runs for the same hour, each with its own issue time: never only the newest
+    assert list(rows["value"]) == [20, 10] and set(rows["point"]) == {"46.00_14.50"}
+    assert rows["issue_time"].nunique() == 2 and rows["valid_time"].nunique() == 1
+    near = pq.read_table(tmp_path / "set" / "weather_points.parquet").to_pandas()
+    assert list(near["target"]) == ["rain"] and list(near["point"]) == ["46.00_14.50"]

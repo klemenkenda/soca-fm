@@ -860,11 +860,18 @@ test('the data for training: groups, the parts in time, and a series less gives 
   const parts = page.locator('section[data-type="training_data"]');
   const plan = parts.first();
   await expect(plan).toContainText('2,482'); // whole, shorter and only to learn from together
-  await expect(plan).toContainText('310 more will be long enough by');
+  await expect(plan).toContainText('Still too young, daily: 310');
   await expect(plan).toContainText('only for our own use: 37');
   // the files hold what is chosen
   const list = plan.getByRole('link', { name: 'List of the series (CSV)' });
   await expect(list).toHaveAttribute('href', /state=taken/);
+  // what may not be passed on is in the files only when asked for
+  await expect(list).not.toHaveAttribute('href', /inside/);
+  await plan.getByRole('checkbox', { name: /^Also those only for our own use: 37/ }).check();
+  await expect(list).toHaveAttribute('href', /inside=true/);
+  await expect(plan).toContainText('write --inside');
+  // what the choice of years costs
+  await expect(plan).toContainText('Weather, hourly: 549 of 610 series have all three parts. With tuning 2025, test 2026 it would be 610.');
   const asked = page.waitForRequest((r) => /training-data\?.*min_h=5/.test(r.url()));
   await plan.getByRole('group', { name: 'Hourly values: at least' }).getByRole('button', { name: '5 years' }).click();
   await asked;
@@ -885,6 +892,7 @@ test('the data for training: groups, the parts in time, and a series less gives 
   const group = parts.nth(2).getByRole('region', { name: 'Flow at Lepi Kraj' });
   await parts.nth(2).scrollIntoViewIfNeeded();
   await expect(group.getByRole('status')).toContainText('The last to begin is Forecast of rain.');
+  await expect(group.getByRole('status')).toContainText('Without the weather forecast from');
   await group.getByRole('checkbox', { name: 'Forecast of rain' }).uncheck();
   await expect(group.getByRole('status')).toContainText('45.5 years');
 });

@@ -1,5 +1,5 @@
 // The choice, the same for all parts of the dashboard: what is shown is also what the files hold.
-import { choose, DAILY, HOURLY, splitOf, useChosen, type Plan } from './data';
+import { choose, costOf, DAILY, HOURLY, splitOf, useChosen, type Plan } from './data';
 import css from './training.module.css';
 import { useWords } from './words';
 
@@ -45,8 +45,9 @@ function yearsOf(before: string, until: string): string {
 
 /** How long a series has to be, and where the three parts in time lie. Everything on the page follows. */
 export function Length({ plan }: { plan: Plan }) {
-  const { t, num } = useWords();
+  const { t, num, domain, step } = useWords();
   const c = useChosen();
+  const cost = costOf(plan);
   const name = (s: Plan['splits'][number]) => t('training.splitName', { a: yearsOf(s.train_until, s.validation_until), b: yearsOf(s.validation_until, s.test_until) });
   const { rule } = plan;
   const long = (years: number) => (years < 1 ? t('training.months', { count: Math.round(years * 12), n: num(Math.round(years * 12)) }) : t('training.nYears', { count: years, n: num(years, 1) }));
@@ -56,7 +57,13 @@ export function Length({ plan }: { plan: Plan }) {
       <div><h3>{t('training.lengthHourly')}</h3><Buttons label={t('training.lengthHourly')} value={c.min_h} options={lengths(rule.floor_h, HOURLY)} onPick={(min_h) => choose({ min_h })} /></div>
       <div><h3>{t('training.lengthDaily')}</h3><Buttons label={t('training.lengthDaily')} value={c.min_d} options={lengths(rule.floor_d, DAILY)} onPick={(min_d) => choose({ min_d })} /></div>
       {plan.splits.length > 1 && (
-        <div><h3>{t('training.split')}</h3><Buttons label={t('training.split')} value={splitOf(plan).id} options={plan.splits.map((s) => [s.id, name(s)] as const)} onPick={(split) => choose({ split })} /></div>
+        <div><h3>{t('training.split')}</h3><Buttons label={t('training.split')} value={splitOf(plan).id} options={plan.splits.map((s) => [s.id, name(s)] as const)} onPick={(split) => choose({ split })} />
+          {cost && (
+            <p className={css.note}>
+              {t('training.cost', { domain: domain(cost.domain), step: step(cost.step_s), whole: num(cost.whole), all: num(cost.series), split: name(cost.split), better: num(cost.better) })}
+            </p>
+          )}
+        </div>
       )}
     </div>
   );

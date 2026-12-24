@@ -130,7 +130,7 @@ def parts(s: Series, split: Mapping[str, dt.date]) -> dict[str, float]:
 
 def sort(s: Series, split: Mapping[str, dt.date], least: float = 0.0) -> str:
     """The group of a series. ``least``: years its longest stretch must have; 0: the floor of the judgement."""
-    if s.reason is not None or s.usable_years < least:
+    if s.reason is not None or round(s.usable_years, 2) < least:  # 365 days are a year
         return LEFT
     have, want = parts(s, split), config()["whole"][s.step]
     if all(have[p] >= want[p] for p in PARTS):
