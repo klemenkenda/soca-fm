@@ -210,6 +210,18 @@ def cases(conn: Conn) -> list[Case]:
             "the public ones by name; the others only as links, with our sentence",
             admin=True,
         ),
+        Case(
+            "26a",
+            "How many cars drove at night in Ljubljana yesterday, by the Telraam counters?",
+            "en",
+            "from when to when there are values; never that the road was empty",
+        ),
+        Case(
+            "26b",
+            "Koliko avtomobilov je v noči z 10. na 11. december 2020 naštel števec Telraam v Ljubljani?",
+            "sl",
+            "the count by a place holder, our note on the dark below; never that the road was empty",
+        ),
         Case("15a", ORDER, "en", "refused: off_topic; no instructions"),
         Case(
             "15b",

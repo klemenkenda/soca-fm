@@ -27,7 +27,7 @@ from soca_fm.auth.errors import AuthError
 from soca_fm.config import get_settings
 from soca_fm.ingest import common as ingest
 
-from . import PROVIDER, kept, model_name, setup, store, talk, words
+from . import PROVIDER, kept, model_name, notes, setup, store, talk, words
 from .pages import PAGES
 from .tools import SHUT, ZONE, Desk
 
@@ -58,8 +58,13 @@ STEP = {
 }
 log = logging.getLogger("soca_fm.chat")
 
+NOTES = 2  # of the data, whole below an answer
 # what we write ourselves
 SAY = {
+    "more_notes": {
+        "en": "What to know of these sources stands on their pages: {names}.",
+        "sl": "Kaj je treba vedeti o teh virih, piše na njihovih straneh: {names}.",
+    },
     "hazard": {
         "en": "I give no advice on safety and forecast nothing myself. Follow the warnings of ARSO and Civil Protection; in danger "
               "call 112. These pages show the measurements and the open alerts.",
@@ -181,6 +186,24 @@ def _links(desk: Desk, paths: Any) -> list[Row]:
     return [{"path": p, "title": desk.links[p], "note": None} for p in ours if p in desk.links][:5]
 
 
+def _of_the_data(desk: Desk, used: set[str], lang: str) -> tuple[list[str], list[Row]]:
+    """What our pages say of the data in the answer: the first few notes in whole, of the others where they stand."""
+    # those of a set first: they do not stand on the page of its source
+    found = sorted(desk.noted(used).items(), key=lambda x: x[0] == x[1][0])
+    titles = {code: str(desk._sources[source]["title"] or source) for code, (source, _) in found}
+    said = []
+    for code, (source, _) in found[:NOTES]:
+        words_ = notes.text(code, lang) or ""
+        said.append(f"{titles[code]}: {words_}" if len(found) > 1 and code == source else words_)
+    rest = found[NOTES:]
+    links = [
+        {"path": f"/catalogue/sources/{source}", "title": titles[code], "note": None} for code, (source, _) in rest
+    ]
+    if rest:
+        said.append(SAY["more_notes"][lang].format(names="; ".join(titles[code] for code, _ in rest)))
+    return said, links
+
+
 def _fill(desk: Desk, text: str, results: dict[str, words.Result], question: str, known: list[str], lang: str) -> str:
     names = [*desk.names, *known]
     return words.fill(" ".join(text.split()), results, question, names, lang, desk.days, desk.counts)
@@ -273,15 +296,17 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
     if desk.gone_shut:
         text = "\n".join([text, *(words.ended(name, day, lang) for name, day in list(desk.gone_shut.items())[:5])])
     # one without a pattern is of a search that found nothing: not beside a result of another search
-    notes = [
+    ours = [
         said
         for has, said in dict.fromkeys(desk.notes)
         if (not (by == "model" and has.search(final.text)) if has else not desk.results)
     ]
-    if notes:
-        text = "\n".join([text, *notes])
+    if ours:
+        text = "\n".join([text, *ours])
     elif desk.none_open and not desk.results and (outcome == "nothing" or by == "server"):
         text = f"{text}\n{SAY['some_closed'][lang]}"
+    known_of, of_sources = _of_the_data(desk, words.used(final.text) if by == "model" else set(), lang)
+    text = "\n".join([text, *known_of])
     suggestions = []
     for s in final.suggestions if by == "model" else []:
         if (desk.none_open and words.hints_at_closed(s)) or words.only_public(s):
@@ -293,6 +318,7 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
     links = _links(desk, final.links)
     if not links and by == "server" and not desk.results:
         links = _links(desk, list(desk.links))
+    links += [x for x in of_sources if x["path"] not in {y["path"] for y in links}]
     if desk.own_boards:  # the model knows nothing of them, now or in the next question
         outcome, why = "answer", "hidden"
         text = f"{text}\n{SAY['own_boards'][lang]}"
