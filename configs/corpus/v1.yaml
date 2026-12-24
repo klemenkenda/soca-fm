@@ -1,0 +1,120 @@
+# The data set for fine-tuning a foundation model on Slovenian series, version 1 (D-207, plan 19 part A).
+#
+# One definition: the nightly judgement, the page and the export all read this file. Every number stands with
+# its reason. Length does not throw a series out, it sorts: `whole` has enough values for training, validation and
+# test, `train` ended before the validation, `short` is the rest. Only `left` is not in the set.
+version: 1
+
+# Measured series only. Models, satellites, statistics and other people's forecasts are context at most.
+kinds: [measured]
+
+# How a series is judged, by the step it is used at. Series measured at least hourly are used by the hour, slower
+# ones by the day. A value of a step follows the statistic; an hour needs three quarters of its readings (a sum all of
+# them), as in forecast/dataset.py. An hour with a reading outside the range of the quantity is left empty.
+steps:
+  1h:
+    per_year: 8766
+    floor: 2184       # 13 weeks: twelve weeks of context (2,016 h) and one to forecast. Shorter has no whole example
+    hole: 168         # a week. The model takes gaps as gaps, and twelve weeks of context stand one empty week
+    filled: 0.5       # of a stretch: with less, a series is more gap than value
+    still: 48         # so many equal hours in a row are a sensor that stands still; they are taken out
+    stuck: 0.3        # with more of them than this the rest is not believed either
+    distinct: 10
+  1d:
+    per_year: 365.25
+    floor: 365        # a year: eleven months of context and one to forecast
+    hole: 31
+    filled: 0.5
+    still: 45         # levels in whole centimetres stand still for weeks in a dry summer
+    stuck: 0.3
+    distinct: 10
+
+# "Whole": enough values in all three parts of the split, in years of values. Winter and summer in each.
+whole:
+  1h: {train: 0.8, validation: 0.8, test: 0.8}   # a whole year each, with 80 % of the values there
+  1d: {train: 3, validation: 0.8, test: 0.8}
+
+# The same value for long is normal here (no rain, no snow, night)
+zero_is_normal: [precipitation, snow_depth, solar_irradiance, sunshine_duration, par, cloud_cover, electric_exchange,
+                 electric_generation, gas_flow, congestion_income, reserve_price, electric_energy, reactive_energy]
+
+# No target, whatever the values look like
+never:
+  installed_capacity: register      # a register, not a measurement
+  operating_status: register
+  plant_count: register
+  reporting_stations: register
+  unavailable_capacity: register
+  daily_traffic: samples            # one value a year
+
+# Could be used once somebody has done this
+needs:
+  wind_direction: circle            # 359 and 1 degree are neighbours: to be split into two components first
+  wave_direction: circle
+
+# Two series that say the same teach twice what is there once. The one with an open licence stays, then the longer.
+copies:
+  equal: 0.95          # so large a share of equal values where both have one
+  common: 365          # days both must have
+# At one place and step, readings of one instrument written as mean, last, greatest and least of ten minutes are one
+# signal by the hour: the first of these that is there is taken.
+one_of: [mean, instant, max, min]
+one_of_step: 1h
+one_of_quantities: [air_temperature]
+
+# Meters of single households are left out until the owner has said yes to them, whatever the licence. The quantities
+# named are the loads of transformers and feeders in the same source.
+households:
+  sunseed: [electric_load]
+
+# Prices of fuel at 600 stations are few signals many times: so many of one fuel are taken, the longest first
+few:
+  fuel_price: 10
+
+# What the licence allows. open: the trained weights may be given to anybody. inside: we may learn from it, but weights that
+# saw it stay with us, until the publisher has said more. no: not at all.
+# Not legal advice: a proposal for the owner to confirm.
+licence:
+  arso_hydro: open
+  arso_meteo: open
+  arso_live: open
+  eea_aq: open
+  geosphere: open
+  energy_charts: open
+  published: open
+  river_quality: open
+  bike_share: open
+  ehyd: open
+  lightning: open
+  seismic: open
+  pc_fvg: open
+  gie: open              # "used or repackaged in any way", with the source named
+  sensor_community: open # DbCL 1.0
+  eles: inside           # not stated
+  eles_slovenija: inside
+  entsoe: inside         # only the data on ENTSO-E's list are free; not yet checked one by one
+  entsog: inside
+  jao: inside            # research use; reproduction reserved
+  borzen: inside
+  nib_buoy: inside       # not stated
+  radioaktivnost: inside # not stated
+  goriva: inside         # not stated
+  elektro_ljubljana: inside
+  sunseed: inside        # project data
+  atena: inside
+  plants_live: inside    # NEK: not for commercial purposes
+  lpt_parking: inside
+  nap: inside            # terms of the B2B registration
+  traffic: inside
+  arso_potresi: inside
+  drinking_water: "no"   # personal, non-commercial use only, as far as anything is said
+  default: "no"           # in quotes: a bare no is false in YAML
+
+# By time, one split for all series, so that no day of the test is seen through a neighbour or a context. The last
+# `apart` days of a part are not used as targets of windows that reach into the next one.
+apart: 14
+split: b
+splits:
+  a: {train_to: 2022-12-31, validation_to: 2023-12-31}   # as in plan 19: no weather as issued to train on
+  b: {train_to: 2023-12-31, validation_to: 2024-12-31}
+  c: {train_to: 2024-12-31, validation_to: 2025-12-31}   # no daily river in validation or test

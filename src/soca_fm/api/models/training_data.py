@@ -37,7 +37,8 @@ class TrainingRule(Model):
     floor_h: float = Field(description="Hourly series with a shorter usable stretch are left out.")
     floor_d: float = Field(description="The same for daily series.")
     share: float = Field(description="How much of the usable stretch has to be there, in %.")
-    max_gap_days: float = Field(description="A longer gap ends the usable stretch.")
+    max_gap_days: float = Field(description="A longer gap ends the usable stretch of an hourly series.")
+    max_gap_days_d: float = Field(description="The same for daily series.")
     enough: TrainingEnough = Field(description="What a series needs in these parts to count as `whole`.")
 
 

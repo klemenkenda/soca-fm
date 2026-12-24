@@ -27,6 +27,7 @@ TABLES = {
     "user_identity", "invitation", "user_session", "login_state", "source_grant",
     "user_group", "user_group_member", "news", "news_seen", "water_place", "battery_result",
     "assessment", "problem_case", "assistant_replay", "chat_turn", "chat_use",
+    "training_run", "training_series", "training_beside",
     "completeness", "completeness_gap", "completeness_series", "completeness_feed",
     "completeness_history", "completeness_part", "completeness_check", "completeness_runs",
     "completeness_hour", "completeness_hour_gap", "completeness_behind",

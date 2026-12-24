@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -11,6 +12,7 @@ from soca_fm import training_data as training
 
 from .. import cache, models
 from ..deps import Caller, Database, Lang, credits
+from ..errors import Problem
 from ..models.common import ERRORS
 from ..models.training_data import Theme
 
@@ -51,7 +53,7 @@ def proposal(
     """Counts of the usable series the caller may see, for one division of time and one least length."""
 
     def build() -> tuple[Any, set[int]]:
-        body, sources = training.proposal(db.conn, access, training.Choice(split, min_h, min_d))
+        body, sources = _found(lambda: training.proposal(db.conn, access, training.Choice(split, min_h, min_d)))
         return {**body, "attribution": credits(request, db, sources)}, sources
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
@@ -69,7 +71,7 @@ def series(
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
 ) -> Response:
     def build() -> tuple[Any, set[int]]:
-        return training.series(db.conn, access, choice, lang, sort=sort, cursor=cursor, limit=limit)
+        return _found(lambda: training.series(db.conn, access, choice, lang, sort=sort, cursor=cursor, limit=limit))
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, extra=(lang,))
 
@@ -87,7 +89,7 @@ def context(
     """Usable series, each with those that help to forecast it."""
 
     def build() -> tuple[Any, set[int]]:
-        return training.context(db.conn, access, choice, lang, cursor=cursor, limit=limit)
+        return _found(lambda: training.context_page(db.conn, access, choice, lang, cursor=cursor, limit=limit))
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, extra=(lang,))
 
@@ -95,12 +97,19 @@ def context(
 @router.get("/list.csv", summary="The chosen series as a list", response_class=Response)
 def as_list(db: Database, access: Caller, lang: Lang, choice: Choice) -> Response:
     """No values, only which series, their usable stretch, parts and licence."""
-    return _file(training.as_csv(db.conn, access, choice, lang), "text/csv", "training-data.csv")
+    return _file(_found(lambda: training.as_csv(db.conn, access, choice, lang)), "text/csv", "training-data.csv")
 
 
 @router.get("/card.md", summary="The data card of the chosen series", response_class=Response)
 def as_card(db: Database, access: Caller, lang: Lang, choice: Choice) -> Response:
-    return _file(training.as_card(db.conn, access, choice, lang), "text/markdown", "training-data.md")
+    return _file(_found(lambda: training.as_card(db.conn, access, choice, lang)), "text/markdown", "training-data.md")
+
+
+def _found[T](answer: Callable[[], T]) -> T:
+    try:
+        return answer()
+    except training.NotYet:
+        raise Problem(404, "The series are not judged yet.") from None
 
 
 def _file(text: str, kind: str, name: str) -> Response:
