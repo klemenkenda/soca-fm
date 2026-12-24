@@ -125,6 +125,10 @@ def test_the_forms_of_the_years():
     )
     assert p["9999"]["at"] == pytest.approx(q["9999"]["at"], abs=3e-5)
     A.read(year_file(2023, sample(2023, ph=7), columns=[c.replace("25 0C", "25 °C") for c in A.COLUMNS]), 2023)
+    # 2025: another word for the place
+    now = [h.replace("Ime postaje", "Merilno mesto") for h in new]
+    df, r = A.read(year_file(2025, sample(2025, x=174277, y=550970, ph=7, nitrate="<0,5"), first=now), 2025)
+    assert r["9999"] == p["9999"] and dict(zip(df.variable, df.flag, strict=True)) == {"ph": "", "nitrate": "below_detection"}
     # 2015: the positions stand on a sheet of their own
     book = workbook(
         Podatki=[FIRST[2:5] + FIRST[7:] + list(A.COLUMNS), [""] * 4 + [u[0] for _, _, u in A.COLUMNS.values()],
@@ -147,6 +151,27 @@ def test_what_is_not_understood_is_an_error():
     for why, content in bad.items():
         with pytest.raises(ValueError, match=why):
             A.read(content, 2021)
+
+
+def test_all_that_is_not_understood_is_named_at_once_with_counts():
+    units = [u[0] for _, _, u in A.COLUMNS.values()]
+    names = ["Nitrat" if c == "Nitrati" else c for c in A.COLUMNS]
+    rows = [sample(2025, code=c, ph=7, sulfate="ni podatka") for c in (1, 2)]
+    with pytest.raises(ValueError) as e:
+        A.read(year_file(2025, *rows, units=["mg P/l" if u == "mg PO4/l" else u for u in units], columns=names), 2025)
+    for said in ("Nitrati: missing (1x)", "Ortofosfati: unit 'mg P/l' (1x)", "sulfate: neither a number", "(2x)"):
+        assert said in str(e.value)
+
+
+@pytest.mark.parametrize("change, said", [({"place": "Drugje"}, "Vas -> "), ({"y": 561338}, "9999: (")])
+def test_a_new_year_whose_station_numbers_mean_other_places_is_left_out(arso, caplog, change, said):
+    arso.files[2025] = year_file(2025, sample(2025, nitrate=1, **change))
+    arso.files[2016] = year_file(2016, sample(2016, nitrate=1, **change))  # an older year: known
+    if "place" in change:
+        arso.files[2016] = year_file(2016, sample(2016, nitrate=1))
+    A.run("archive", default_options(A.SPEC))
+    assert "2025 cannot be read" in caplog.text and "1 stations are not as before" in caplog.text and said in caplog.text
+    assert set(A.build()[0]["timestamp"].dt.year) == set(A.FILES) - {2025}
 
 
 def test_each_file_is_asked_for_once_and_a_refusal_ends_it(arso):
@@ -245,6 +270,15 @@ def test_a_corrected_file_in_a_new_form_is_kept_and_left_out(arso, caplog):
     A.run("archive", default_options(A.SPEC))
     assert "file of 2017 cannot be read" in caplog.text and A._file(2017).exists() and len(arso.asked) == 11
     assert set(A.build()[0]["timestamp"].dt.year) == set(A.FILES) - {2017}
+
+
+def test_a_kept_file_is_loaded_once_it_can_be_read_without_asking_again(arso):
+    arso.files[2025] = workbook(Novice=[["Danes"]])
+    run = lambda: A.run("archive", default_options(A.SPEC))  # noqa: E731
+    run()
+    A._file(2025).write_bytes(year_file(2025, sample(2025, nitrate=1)))  # stands for a reader that was mended
+    arso.asked = []
+    assert run() == ["samples"] and A._unread() == [] and run() == [] and arso.asked == []
 
 
 def test_series_places_and_words(arso):
