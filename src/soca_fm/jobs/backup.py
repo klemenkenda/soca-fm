@@ -38,7 +38,8 @@ from . import common as C
 
 # relative to data/: never copied (rebuilt from the rest, or scratch)
 # and what is for admins only: it must be possible to delete all of it (registry/removal.py)
-SKIP = ("dashboard/series_store", "dashboard/tiles", "_cache", "lake", "corpus", *(f"raw/{n}" for n in sorted(admins_only.NAMES)))
+# and the answers of the helper's trial over closed data, which stay on their machine (chat/kept.py)
+SKIP = ("chat_closed", "dashboard/series_store", "dashboard/tiles", "_cache", "lake", "corpus", *(f"raw/{n}" for n in sorted(admins_only.NAMES)))
 # relative to data/: live feeds and short-lived provider archives, plus our own records
 PRECIOUS = (
     "raw/nap",

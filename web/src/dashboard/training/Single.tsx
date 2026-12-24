@@ -10,8 +10,10 @@ import { Axis, Key, Strip } from './Strip';
 import css from './training.module.css';
 import { useWords } from './words';
 
-export function Name({ row }: { row: Pick<Row, 'series_id' | 'name'> }) {
-  return row.series_id ? <Link to={`/series/${row.series_id}`}>{row.name}</Link> : <>{row.name}</>;
+/** The place in bold and what is measured there; only the name where there is no place. */
+export function Name({ row, plain }: { row: Pick<Row, 'series_id' | 'name' | 'place'>; plain?: boolean }) {
+  const words = row.place && row.place !== row.name ? <><b>{row.place}</b> {row.name}</> : <b>{row.name}</b>;
+  return row.series_id && !plain ? <Link className={css.name} to={`/series/${row.series_id}`}>{words}</Link> : <span className={css.name}>{words}</span>;
 }
 
 /** How many years it has in each part. */
@@ -27,22 +29,22 @@ function Three({ row }: { row: Row }) {
 }
 
 function One({ row, plan }: { row: Row; plan: Plan }) {
-  const { t, quantity, step, num, many, reason, span } = useWords();
+  const { t, step, num, many, reason, span, title } = useWords();
   return (
     <li className={css.row} style={{ '--c': colourOf(row.domain) } as CSSProperties}>
       <div className={css.what}>
-        <b><Name row={row} /></b>
-        <small>{[row.place !== row.name && row.place, quantity(row.quantity), step(row.step_s)].filter(Boolean).join(' · ')}</small>
+        <Name row={row} />
+        <small>{step(row.step_s)}</small>
         <small>{row.source_title} · {row.licence_title}{!row.export && ` (${t(`training.terms.${row.licence}`)})`}</small>
       </div>
-      <Strip plan={plan} years={row.years} name={row.name} />
+      <Strip plan={plan} years={row.years} name={title(row)} />
       <div className={css.facts}>
         <span>{row.usable_years > 0 && <b>{t('training.usableYears', { n: num(row.usable_years, 1) })} </b>}<small>{span(row)}</small></span>
         {row.state !== 'left' && <Three row={row} />}
         <span><span className={css.state} data-state={row.state}>{t(`training.state.${row.state}`)}</span> {row.reason && reason(row.reason)}</span>
         {row.values > 0 && <small>{t('training.nValues', { n: many(row.values) })} · {t('training.filled', { n: num(row.share) })}</small>}
         {row.context > 0 && (
-          <button type="button" className={css.link} onClick={() => { choose({ q: row.name }); [...document.querySelectorAll('[data-type="training_data"]')].at(-1)?.scrollIntoView({ block: 'start' }); }}>
+          <button type="button" className={css.link} onClick={() => { choose({ q: [row.place, row.name].filter(Boolean).join(' ') }); [...document.querySelectorAll('[data-type="training_data"]')].at(-1)?.scrollIntoView({ block: 'start' }); }}>
             {t('training.nBeside', { count: row.context, n: num(row.context) })}
           </button>
         )}

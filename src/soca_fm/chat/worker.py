@@ -27,7 +27,7 @@ from soca_fm.auth.errors import AuthError
 from soca_fm.config import get_settings
 from soca_fm.ingest import common as ingest
 
-from . import PROVIDER, model_name, setup, store, talk, words
+from . import PROVIDER, kept, model_name, setup, store, talk, words
 from .pages import PAGES
 from .tools import SHUT, ZONE, Desk
 
@@ -450,6 +450,7 @@ def run(poll_s: float = POLL_S, passes: int | None = None, transport: Transport 
                     if time.monotonic() - side >= SIDE_S:
                         side = time.monotonic()
                         store.purge(conn)
+                        kept.purge()
                     done += 1
                     if n or time.monotonic() - beaten >= BEAT_S:
                         _beat(n)

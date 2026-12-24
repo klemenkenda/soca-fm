@@ -45,10 +45,9 @@ def test_the_first_time_is_kept(twin, tmp_path):  # noqa: F811
 
 
 def test_every_source_has_its_words_in_both_languages():
-    from soca_fm.api import uses
-    from soca_fm.registry import sources
+    from soca_fm.registry import plain, sources
 
-    words = uses.words()
+    words = plain.words()
     assert set(sources.modules()) <= set(words), "add a line to registry/plain.csv"
     for row in words.values():
         assert all(row.values()), row["source"]
