@@ -4,6 +4,8 @@
 
 **Suggested model:** **Fable** for experiment design, the benchmark definition and reading results (research judgement, leakage and evaluation pitfalls). Opus for the training and evaluation code. Sonnet for data-card and model-card generation, export scripts and plotting. Training-loop performance work on accelerators is an area where any model should check current library documentation rather than rely on memory.
 
+**State, 2026-12-24:** begun; about a third of the 19 steps by our estimate, all preparation, no training. Built and live: part A, the data for training (D-207), with a first export of 4,266 series and 90 million values; a clean one follows, as the first holds 107 series whose licence is unclear. Partly there from plan 13: the evaluator (step 7), Chronos-2 without fine-tuning and ETS as baselines (step 8), inference on sentinel (step 12). Missing: benchmark and leaderboard, LightGBM, access to e3black, the fine-tuning, the shadow run. No acceptance check is met in full. Training starts on the owner's word only.
+
 ## Goal
 
 The research plan of [PROPOSAL.md](../PROPOSAL.md) continues, now fed by the twin's registry and store and delivering into the twin's forecasting slot. The twin gives the model clean, documented training data and a live proving ground; the model gives the twin better forecasts and a reason for the data to be collected well.
