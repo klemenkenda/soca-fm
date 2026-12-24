@@ -103,6 +103,9 @@ class Targets:
     lags: dict[str, pd.Timedelta]  # source -> publication lag; "default" for the rest
     groups: dict[str, Group]
     retention: Retention | None = None  # None: every run is kept whole
+    unfinished: dict[str, int] = dataclasses.field(
+        default_factory=dict
+    )  # source -> newest values a live run leaves out
 
     def group(self, name: str) -> Group:
         if name not in self.groups:
@@ -210,7 +213,10 @@ def parse(doc: dict[str, Any]) -> Targets:
             raise ValueError("retention: `full` of at least 8 days (a run must be scored first), quantiles with 0.5")
         if not keep.leads or min(keep.leads) <= pd.Timedelta(0):
             raise ValueError("retention: name the lead times that are kept")
-    return Targets(quantiles, str(doc["reference"]), lags, groups, keep)
+    unfinished = {str(k): int(v) for k, v in (doc.get("unfinished") or {}).items()}
+    if any(n < 1 for n in unfinished.values()):
+        raise ValueError("unfinished: at least one value of a source")
+    return Targets(quantiles, str(doc["reference"]), lags, groups, keep, unfinished)
 
 
 @functools.cache

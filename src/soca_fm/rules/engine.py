@@ -31,6 +31,7 @@ import datetime as dt
 import logging
 import time
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import psycopg
@@ -46,6 +47,8 @@ from . import alerts, evaluate, table
 from .alerts import Subject
 from .evaluate import Samples, Series
 from .table import Rule
+
+LOCAL = ZoneInfo("Europe/Ljubljana")
 
 log = logging.getLogger("soca_fm.rules")
 
@@ -626,6 +629,15 @@ def _spike(
             stats.add(rule, alerts.apply(conn, rule, who, s, now, None, notify))
 
 
+def _when(t: pd.Timestamp, period: dt.timedelta | None) -> str:
+    """The time of a value for people: an alert may open well after it."""
+    local = t.tz_convert(LOCAL)
+    day = f"{local.day} {local:%b %Y}"
+    if period is None:
+        return f"At {local:%H:%M} on {day}"
+    return f"In the {period / dt.timedelta(minutes=1):g} minutes from {local:%H:%M} on {day}"
+
+
 def _jumps(
     conn: Conn,
     rules: list[Rule],
@@ -659,9 +671,11 @@ def _jumps(
                     continue
                 series, text = cat[sid], ""
                 if s.notes:
-                    last = s.notes[max(s.notes)]
+                    at = max(s.notes)
+                    last = s.notes[at]
                     text = (
-                        f"From {last['from']:g} to {last['to']:g} {series.unit or ''} at once; "
+                        f"{_when(at, series.period if series.time_label == 'period_start' else None)} (Slovenian time) "
+                        f"from {last['from']:g} to {last['to']:g} {series.unit or ''} at once; "
                         f"99 of 100 steps are below {last['usual']:g}."
                     ).replace(" ;", ";")
                 name = series.label or f"{series.name}: {series.quantity_name}"
@@ -678,6 +692,7 @@ def _jumps(
                 who = Subject(
                     subject,
                     f"{source}: {crowd['together']} of {crowd['of']} series jumped at once",
+                    f"{_when(max(s.notes), None)} (Slovenian time). "
                     "So many at once: the source or its collection, or an event as large as the source.",
                 )
             row = open_.get((rule.rule_id or 0, subject))

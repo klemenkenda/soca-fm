@@ -8,6 +8,7 @@ said in the words of the registry (quantity, statistic, period, time label). The
 from __future__ import annotations
 
 import csv
+import dataclasses
 import datetime as dt
 import json
 import threading
@@ -413,7 +414,7 @@ def load(n, end, seed=3):
 
 
 def test_a_jump_is_a_level_that_changes_at_once_and_stays():
-    rule = BY_CODE["jump_load"]
+    rule = dataclasses.replace(BY_CODE["jump_load"], later=0)  # judged at once
     week = 9 * 96
     assert not any(evaluate.jump(load(week, NOW), rule, NOW).fire)
     df = load(week, NOW)
@@ -439,6 +440,34 @@ def test_a_jump_is_a_level_that_changes_at_once_and_stays():
     pump["value"] = 0.0
     pump.loc[pump.index[-3:], "value"] = 180  # a pump that is switched on
     assert not any(evaluate.jump(pump, rule, NOW).fire)
+
+
+def test_a_value_that_comes_before_it_is_complete_waits_for_the_next_one():
+    rule = BY_CODE["jump_load"]
+    assert rule.later == 1 and BY_CODE["jump_power_source"].later == 1 and BY_CODE["spike_pressure"].later == 0
+    df = load(9 * 96, NOW)
+    df.loc[df.index[-1], "value"] = 347
+    got = evaluate.jump(df, rule, NOW)
+    assert not any(got.fire) and got.t[-1] == df["ts"].iloc[-2] and got.last_t == df["ts"].iloc[-1]
+    df.loc[df.index[-2], "value"] = 347  # it stays there with the next one
+    got = evaluate.jump(df, rule, NOW)
+    assert got.fire[-1] and sum(got.fire) == 1 and got.t[-1] == df["ts"].iloc[-2]
+
+
+def test_an_alert_whose_value_was_corrected_says_so():
+    rule = BY_CODE["jump_load"]
+    df = load(9 * 96, NOW)
+    df.loc[df.index[-4:], "value"] = 347
+    (alert,) = evaluate.step(None, None, evaluate.jump(df, rule, NOW), NOW)
+    assert alert.closed_at is None and alert.opened_at == df["ts"].iloc[-4]
+    open_ = dataclasses.replace(alert, alert_id=1)
+    right = evaluate.jump(load(9 * 96, NOW), rule, NOW)
+    (end,) = evaluate.step(open_, None, right, NOW)
+    assert end.closed_at is not None and end.reason == "value corrected"
+    back = df.copy()
+    back.loc[back.index[-2:], "value"] = load(9 * 96, NOW)["value"].iloc[-2:]  # a true fall, and back
+    (end,) = evaluate.step(open_, None, evaluate.jump(back, rule, NOW), NOW)
+    assert end.reason == "cleared"
 
 
 def test_a_gap_is_counted_against_what_the_series_usually_delivers():
@@ -552,7 +581,7 @@ class Store:
         return engine.run_pass(conn or self.conn, now=T0 + minutes * MIN, **kw)
 
     def alerts(self, where="true"):
-        q = f"""SELECT r.code, a.state, a.opened_at, a.closed_at, a.peak_value, a.last_value, a.evidence, a.subject, a.title, a.class, a.level
+        q = f"""SELECT r.code, a.state, a.opened_at, a.closed_at, a.peak_value, a.last_value, a.evidence, a.subject, a.title, a.class, a.level, a.text
                   FROM alert a JOIN rule r USING (rule_id) WHERE {where} ORDER BY a.opened_at, r.rule_id"""
         cols = (
             "rule",
@@ -566,6 +595,7 @@ class Store:
             "title",
             "class",
             "level",
+            "text",
         )
         return [dict(zip(cols, row, strict=True)) for row in self.conn.execute(q)]
 
@@ -1159,28 +1189,34 @@ def test_a_source_whose_series_all_jump_is_one_alarm(db_schema):
             store.put(k, [((t - T0) / MIN, v) for t, v in zip(df["ts"], df["value"], strict=True)])
         store.run(0)
         assert store.alerts("r.kind = 'jump'") == []
-        store.put("e:0", [(15, 0)])  # one alone: its own warning, and somebody is told
+        store.put("e:0", [(15, 0)])  # one alone
         store.run(16)
+        assert store.alerts("r.kind = 'jump'") == []  # the newest value may not be complete
+        store.put("e:0", [(30, 0)])  # its own warning, and somebody is told
+        store.run(31)
         (a,) = store.alerts("r.kind = 'jump'")
         assert (a["rule"], a["level"], a["class"]) == ("jump_load", "warning", "values") and a["evidence"]["to"] == 0
         assert a["title"] == "Station e:0: Electric load: a sudden change of level"
         assert [w for w, _ in store.told()] == ["alert_opened"]
+        assert a["opened_at"] == T0 + 15 * MIN and a["text"].startswith("In the 15 minutes from ")
         for k in keys[1:5]:
-            store.put(k, [(15, 0)])
-        store.run(17)
+            store.put(k, [(15, 0), (30, 0)])
+        store.run(32)
         (s,) = store.alerts("r.code = 'jump_power_source'")
         assert s["subject"] == "source:eles_slovenija" and s["level"] == "alarm" and s["evidence"]["together"] == 5
         assert s["opened_at"] == T0 + 15 * MIN
         assert len(store.alerts("r.code = 'jump_load'")) == 5  # each page shows it ...
         assert len(store.told()) == 2  # ... and nobody is told five times
-        store.put(keys[5], [(15, 0)])  # the second file of the source
-        store.run(18)
+        store.put(keys[5], [(15, 0), (30, 0)])  # the second file of the source
+        store.run(33)
         (s,) = store.alerts("r.code = 'jump_power_source'")
         assert s["evidence"]["together"] == 6 and s["title"] == "eles_slovenija: 6 of 6 series jumped at once"
         for k in keys:
-            store.put(k, [(15, 1800), (30, 1800)])  # the provider corrects it
-        store.run(31)
-        assert {a["state"] for a in store.alerts("r.kind = 'jump'")} == {"closed"}
+            store.put(k, [(15, 1800), (30, 1800), (45, 1800)])  # the provider corrects it
+        store.run(46)
+        ended = store.alerts("r.kind = 'jump'")
+        assert {a["state"] for a in ended} == {"closed"}
+        assert {a["evidence"]["closed_reason"] for a in ended} == {"value corrected"}
         assert [w for w, _ in store.told()] == ["alert_opened", "alert_opened", "alert_closed"]
     finally:
         store.conn.close()

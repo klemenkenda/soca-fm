@@ -86,6 +86,8 @@ def predict(
     ``weather``, ``runoff``, ``oracle``: the covariates of the group, see ``dataset.build_context``.
     ``wells``: what the groundwater models read (wells.py), cut at the same time as the other weather.
     ``base``: in place of the model that the named ones build on, its stored forecast (trial.py)."""
+    if lags is None:
+        reader = dataset.finished(reader, series, targets.unfinished)
     ctx = dataset.build_context(group, series, issue_time, reader=reader, lags=lags, weather=weather, oracle=oracle,
                                 runoff=runoff)  # fmt: skip
     if wells is not None:

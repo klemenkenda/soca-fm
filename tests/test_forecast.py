@@ -126,6 +126,18 @@ def test_a_context_holds_nothing_from_after_its_issue_time(label, period, lag):
     np.testing.assert_array_equal(ctx.y, again.y)
 
 
+def test_a_live_run_leaves_out_the_newest_value_of_a_source_that_gives_it_unfinished():
+    at = pd.date_range("2026-12-01", periods=8, freq="15min", tz="UTC")
+    rows = pd.concat(pd.DataFrame({"series_id": i, "ts": at, "value": np.arange(8.0)}) for i in (1, 2, 3))
+    rows.loc[(rows["series_id"] == 3) & (rows["ts"] == at[-1]), "value"] = np.nan  # no value is no newest value
+    source = {1: "early", 2: "whole", 3: "early"}
+    some = [SeriesInfo(i, f"s:{i}", source[i]) for i in source]
+    read = dataset.finished(dataset.frame_reader(rows), some, {"early": 1})
+    left = read([1, 2, 3], at[0], at[-1]).dropna().groupby("series_id")["ts"].max()
+    assert list(left) == [at[-2], at[-1], at[-3]]
+    assert targets.load().unfinished == {"eles_slovenija": 1}
+
+
 def test_live_and_past_differ_only_by_the_publication_lag():
     info = SeriesInfo(1, "a", "src")
     data = instants()

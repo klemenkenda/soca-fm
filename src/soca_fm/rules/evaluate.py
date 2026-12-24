@@ -33,6 +33,7 @@ DAY = pd.Timedelta(days=1)
 # the END of its day (the old table counted 56 h from the start).
 DAILY_MAX_AGE = pd.Timedelta(hours=32)
 MIN_CLEAR = pd.Timedelta(minutes=30)
+CORRECTED = "value corrected"  # why an alert ended whose value has been replaced since
 GIVE_UP = 4  # an alert without fresh values ends after this many max_age
 
 
@@ -77,6 +78,9 @@ class Samples:
     fresh_for: pd.Timedelta | None = None  # None: the values never go out of date
     clear_after: pd.Timedelta = dataclasses.field(default_factory=lambda: pd.Timedelta(0))
     clear_reason: str = "cleared"
+    rejudged: bool = (
+        False  # the sample an alert opened at is judged again: if it does not fire now, its value was corrected
+    )
     evidence: dict[str, Any] = dataclasses.field(default_factory=dict)  # for an alert that opens
     notes: dict[pd.Timestamp, dict[str, Any]] = dataclasses.field(default_factory=dict)  # ... at this sample
 
@@ -124,6 +128,15 @@ def step(open_: Episode | None, after: pd.Timestamp | None, s: Samples, now: pd.
     """
     out: list[Episode] = []
     cur = dataclasses.replace(open_) if open_ else None
+    corrected = (
+        s.rejudged
+        and open_ is not None
+        and any(t == open_.opened_at and not fire for t, fire in zip(s.t, s.fire, strict=True))
+    )
+
+    def reason(e: Episode) -> str:
+        return CORRECTED if corrected and open_ is not None and e.opened_at == open_.opened_at else s.clear_reason
+
     for t, x, fire, below in zip(s.t, s.x, s.fire, s.below, strict=True):
         if cur is None:
             if fire and (after is None or t > after):
@@ -138,7 +151,7 @@ def step(open_: Episode | None, after: pd.Timestamp | None, s: Samples, now: pd.
             continue
         cur.below_since = cur.below_since or t
         if t - cur.below_since >= s.clear_after:
-            cur._close(cur.below_since, s.clear_reason)
+            cur._close(cur.below_since, reason(cur))
             out.append(cur)
             cur = None
     if cur is None:
@@ -146,7 +159,7 @@ def step(open_: Episode | None, after: pd.Timestamp | None, s: Samples, now: pd.
     fresh = s.fresh_for is None or (s.last_t is not None and now - s.last_t <= s.fresh_for)
     if fresh:
         if cur.below_since is not None and now - cur.below_since >= s.clear_after:
-            cur._close(cur.below_since, s.clear_reason)
+            cur._close(cur.below_since, reason(cur))
     else:
         assert s.fresh_for is not None
         cur.stale_since = cur.stale_since or cur.last_ts
@@ -593,14 +606,15 @@ JUMP_NEAR = HOUR  # series that jump within this time jump together
 def jump(df: pd.DataFrame, rule: Rule, now: pd.Timestamp, ahead: pd.Timedelta = HOUR) -> Samples:
     """A level that changes at once and stays: a step of at least ``least``, and larger than ``value`` times
     the usual large step (99 of 100 steps of the trailing ``period`` are smaller). Judged at the value
-    itself, without waiting for the next one, as a spike must.
+    itself, or, with ``later``, when so many values after it have come: some sources give the newest one
+    before it is complete and correct it with the next.
 
     It fires until a step of at least half its size leads back, or a value is within a quarter of it from the
     level before (the hours of a day alone may cross the middle), or for ``JUMP_HELD``: then it is the new level. A step over missing values is
     not judged (a load changes in a few hours), nor a series that rests more than half of the time (a unit
     that is switched on and off steps by its nature). ``persist`` earlier steps are needed."""
     assert rule.max_age is not None and rule.value is not None and rule.least is not None
-    s = Samples(fresh_for=pd.Timedelta(rule.max_age))
+    s = Samples(fresh_for=pd.Timedelta(rule.max_age), rejudged=True)
     df = df.dropna(subset=["value"])
     df = df[df["ts"] <= now + ahead].drop_duplicates("ts", keep="last").sort_values("ts")
     if len(df) < 3:
@@ -615,7 +629,7 @@ def jump(df: pd.DataFrame, rule: Rule, now: pd.Timestamp, ahead: pd.Timedelta = 
     since: pd.Timestamp | None = None
     before = 0.0
     by = 0.0
-    for i in range(1, len(v)):
+    for i in range(1, len(v) - rule.later):
         t, x = times[i], float(v[i])
         if t <= judged_from:
             continue
@@ -646,7 +660,7 @@ def jumps_together(each: dict[int, Samples], rule: Rule) -> tuple[Samples, set[i
     jump within ``JUMP_NEAR``, and until fewer than half of these are still away. Also returns the series
     that ever took part."""
     assert rule.max_age is not None
-    out = Samples(fresh_for=pd.Timedelta(rule.max_age))
+    out = Samples(fresh_for=pd.Timedelta(rule.max_age), rejudged=True)
     out.last_t = max((s.last_t for s in each.values() if s.last_t is not None), default=None)
     crowd: set[int] = set()
     members: set[int] = set()
