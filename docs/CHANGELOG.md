@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper names the times of which the rain is not known (code)
+
+- Where a part of the time is missing, the sentence of our server names that part, with the name of the place, and not all the times that are known. Of several known parts the model does not get the outer ends any more: it had written that only a part of the day was known, "from 23:50 to 00:00".
+- Series with a Slovenian name of their own have it in the Slovenian answers of the helper too.
+- To deploy: pull; `jobs restart chat`. Then `trial --send --only 27b,27c`.
+
 ## 2026-12-24: What one has to know of a source stands on the pages of its places (code)
 
 - The note of a source, for example that the values of Maribor's stations are not finally confirmed, stood on the pages of the source and of its series only. Now it stands also on the page of each place, once for each source. Where several sources measure at a place, it says whose values it is about.

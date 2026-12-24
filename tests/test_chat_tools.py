@@ -433,7 +433,7 @@ def test_slovenian_names_and_short_licences(twin):
     )
     several = desk(twin, lang="sl")
     analyse(several, "summary", [1])
-    assert several.blocks[0]["series"][0]["name"] == "Temperatura zraka (Air temperature at 2 m), Station 1"
+    assert several.blocks[0]["series"][0]["name"] == "Temperatura zraka na 2 m, Station 1"
     assert tools._short("CC BY 4.0 (ARSO lists it on OPSI, no restrictions); the pages state none") == "CC BY 4.0"
     assert tools._short("stated per dataset; CC BY 4.0") == "stated per dataset" and tools._short(None) is None
 
