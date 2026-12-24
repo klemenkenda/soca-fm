@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import datetime as dt
 import io
+import re
 import threading
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -30,6 +31,7 @@ FIRST_YEAR = 1950
 SECONDS = {"1h": 3600, "1d": 86400, "1w": 604800}
 ORIGINS = (MEASURED, SATELLITE)
 BYTES = 7  # of a value in the files of the export, about: a time, a name and a number, packed
+_DEPTH = re.compile(r"current_[en]_(\d+)m")  # of the buoy Vida: current_e_12m_cms
 STATES = (WHOLE, SHORT, TRAIN, LEFT)
 # the families of the pages (web/src/components/catalogue/fields.ts)
 FAMILY = {
@@ -71,6 +73,7 @@ class Choice:
     state: str | None = None
     reason: str | None = None
     q: str | None = None
+    source: str | None = None
     inside: bool = False  # files only: also the series that may not be passed on
     satellite: bool = False  # files only: also the series measured from space
     origin: str | None = None
@@ -105,12 +108,20 @@ class Row:
     beside: list[Beside] = field(default_factory=list)
     alone: bool = True  # no other series of its place has the same quantity and another name
 
+    @property
+    def called(self) -> str | None:
+        """Its own name; the currents of the buoy have one name at all depths, and only the variable knows which."""
+        if self.own_name and (m := _DEPTH.match(self.s.variable or "")):
+            return self.own_name.replace("at depth", f"{m[1]} m below the surface")
+        return self.own_name
+
     def name(self, lang: str) -> str:
         en, sl = self.names
-        if lang == "sl" and self.own_name and sl and slovenian(self.own_name) is None:
+        own = self.called
+        if lang == "sl" and own and sl and slovenian(own) is None:
             # the quantity says it in Slovenian; the English name only where it alone tells two series apart
-            return sl if self.alone else f"{sl} ({self.own_name})"
-        return in_language(self.own_name, lang) or (sl if lang == "sl" else None) or en or self.s.variable or self.key
+            return sl if self.alone else f"{sl} ({own})"
+        return in_language(own, lang) or (sl if lang == "sl" else None) or en or self.s.variable or self.key
 
     def source_name(self, lang: str) -> str:
         """The short one of the page "Data and licences"."""
@@ -167,7 +178,7 @@ def judged(conn: Conn) -> Judged:
                             place, place_class, first, last, have_, soon)  # fmt: skip
         called = defaultdict(set)
         for row in rows.values():
-            called[row.s.entity, row.s.quantity].add(row.own_name)
+            called[row.s.entity, row.s.quantity].add(row.called)
         for row in rows.values():
             row.alone = len(called[row.s.entity, row.s.quantity]) == 1
         for target, sid, known, why, what, km in conn.execute(
@@ -206,6 +217,8 @@ def _matches(r: Row, choice: Choice, words: list[str], place: str | None) -> boo
     if choice.domain and r.domain != choice.domain:
         return False
     if choice.quantity and r.s.quantity != choice.quantity:
+        return False
+    if choice.source and r.s.source != choice.source:
         return False
     if choice.step and SECONDS[r.s.step] != choice.step:
         return False
@@ -388,6 +401,8 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
     origins = {k: [0, 0] for k in ORIGINS}  # series and values
     shut = dict.fromkeys(ORIGINS, 0)  # of them may not be passed on
     exported = 0
+    by_source: Counter[str] = Counter()
+    called: dict[str, tuple[str, str]] = {}
     sources = set()
     for r, state, why in chosen(j, access, both):
         if state != LEFT:
@@ -404,6 +419,8 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
         if state != LEFT:
             quantities[r.s.quantity] += 1
             sources.add(r.source_id)
+            by_source[r.s.source] += 1
+            called.setdefault(r.s.source, (r.source_name("en"), r.source_name("sl")))
             exported += r.s.values if r.s.licence == "open" else 0
     out: list[dict[str, Any]] = []
     for domain, some in domains.items():
@@ -456,6 +473,8 @@ def proposal(conn: Conn, access: Access, choice: Choice) -> tuple[dict[str, Any]
         "domains": sorted(out, key=lambda d: -d["values"]),
         "reasons": [{"code": k, "series": n} for (k, _), n in reasons.most_common()],
         "quantities": [{"code": k, "series": n} for k, n in quantities.most_common() if k],
+        "sources": [{"code": k, "name_en": called[k][0], "name_sl": called[k][1], "series": n}
+                    for k, n in by_source.most_common()],
         "export": {"values": exported, "bytes": exported * BYTES, "command": free, "inside_series": closed,
                    "inside_command": command(choice, inside=True) if closed else None,
                    "satellite_series": space,

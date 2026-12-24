@@ -56,6 +56,36 @@ SLOVENIAN = {
     "Suspended sediment concentration": "Koncentracija suspendiranih snovi",
     "Specific electrical conductivity of water": "Specifična električna prevodnost vode",
     "Water turbidity": "Motnost vode",
+    # the buoy Vida
+    "Air temperature (buoy Vida)": "Temperatura zraka (boja Vida)",
+    "Relative humidity (buoy Vida)": "Relativna vlažnost (boja Vida)",
+    "Mean wind speed (buoy Vida)": "Povprečna hitrost vetra (boja Vida)",
+    "Wind gust (buoy Vida)": "Sunek vetra (boja Vida)",
+    "Mean wind direction (buoy Vida)": "Povprečna smer vetra (boja Vida)",
+    "Photosynthetically active radiation (buoy Vida)": "Fotosintetsko aktivno sevanje (boja Vida)",
+    "Dissolved oxygen near the bottom (buoy Vida)": "Raztopljeni kisik pri dnu (boja Vida)",
+    "Salinity 3 m below the surface (buoy Vida)": "Slanost 3 m pod gladino (boja Vida)",
+    "Sea temperature 3 m below the surface (buoy Vida)": "Temperatura morja 3 m pod gladino (boja Vida)",
+    "Sea temperature at the bottom (~22 m; buoy Vida)": "Temperatura morja pri dnu (približno 22 m; boja Vida)",
+    "Mean wave height (buoy Vida)": "Povprečna višina valov (boja Vida)",
+    "Maximum wave height (buoy Vida)": "Najvišja višina valov (boja Vida)",
+    "Mean wave period (buoy Vida)": "Povprečna perioda valov (boja Vida)",
+    "Mean wave direction (buoy Vida)": "Povprečna smer valov (boja Vida)",
+    # from satellites; the other names of these sources say no more than the quantity does
+    "Land surface temperature by day (MODIS)": "Temperatura površja tal podnevi (MODIS)",
+    "Land surface temperature by night (MODIS)": "Temperatura površja tal ponoči (MODIS)",
+    "Potential evapotranspiration (MODIS)": "Potencialna evapotranspiracija (MODIS)",
+    "Evapotranspiration (MODIS)": "Evapotranspiracija (MODIS)",
+    "Radar backscatter VH (Sentinel-1)": "Odboj radarja VH (Sentinel-1)",
+    "Radar backscatter VV (Sentinel-1)": "Odboj radarja VV (Sentinel-1)",
+    "Radar backscatter VH of a land-use patch": "Odboj radarja VH s krpe zemljišča",
+    "Radar backscatter VV of a land-use patch": "Odboj radarja VV s krpe zemljišča",
+    "NDVI regional mean (Sentinel-2)": "Vegetacijski indeks NDVI, povprečje regije (Sentinel-2)",
+    "NDVI regional median (Sentinel-2)": "Vegetacijski indeks NDVI, mediana regije (Sentinel-2)",
+    "NDVI regional standard deviation (Sentinel-2)": "Vegetacijski indeks NDVI, standardni odklon v regiji (Sentinel-2)",
+    "NDVI regional 10th percentile (Sentinel-2)": "Vegetacijski indeks NDVI, 10. percentil v regiji (Sentinel-2)",
+    "NDVI regional 90th percentile (Sentinel-2)": "Vegetacijski indeks NDVI, 90. percentil v regiji (Sentinel-2)",
+    "Sea surface temperature (satellite L4 analysis)": "Temperatura morske gladine (iz satelitov)",
     # radiation
     "Ambient gamma dose rate": "Hitrost doze sevanja gama",
     # traffic
@@ -107,6 +137,7 @@ GAS = {
     "Gas injection into storage": "Polnjenje skladišč plina", "Gas withdrawal from storage": "Praznjenje skladišč plina",
     "LNG inventory": "Zaloga utekočinjenega plina", "LNG send-out into the grid": "Oddaja utekočinjenega plina v omrežje",
 }  # fmt: skip
+TOWARDS = {"East": "vzhodu", "North": "severu"}
 WAY = {"entry": "vstop", "exit": "izstop"}
 
 
@@ -122,6 +153,14 @@ _BUILT: tuple[tuple[str, Callable[[re.Match[str]], str]], ...] = (
     (r"Scheduled commercial exchange \(sched_(\w\w)_to_(\w\w)\)", _border("Napovedana komercialna izmenjava")),
     (r"Cross-border physical flow \(flow_(\w\w)_to_(\w\w)\)", _border("Čezmejni fizični pretok")),
     (r"Natural gas flow at (.+) \((entry|exit)\)", lambda m: f"Pretok zemeljskega plina, {m[1]} ({WAY[m[2]]})"),
+    (
+        r"(East|North)ward sea current component at depth \(ADCP; buoy Vida\)",
+        lambda m: f"Morski tok proti {TOWARDS[m[1]]} v globini (boja Vida)",
+    ),
+    (
+        r"(East|North)ward sea current component (\d+) m below the surface \(ADCP; buoy Vida\)",
+        lambda m: f"Morski tok proti {TOWARDS[m[1]]} {m[2]} m pod gladino (boja Vida)",
+    ),
     (r"([^,]+), ([^,]+)", lambda m: f"{GAS[m[1]]}, {COUNTRIES[m[2]]}"),
 )
 

@@ -300,6 +300,10 @@ def test_a_series_is_named_in_slovenian_and_two_of_a_place_stay_apart():
     assert row("Net physical exchange with Croatia").name("sl") == "Fizična izmenjava elektrike s Hrvaško, neto"
     assert row("Some price").name("sl") == "Cena" and row("Some price", alone=False).name("sl") == "Cena (Some price)"
     assert row("Some price", (None, None)).name("sl") == "Some price" and row(None).name("sl") == "Cena"
+    current = row("Eastward sea current component at depth (ADCP; buoy Vida)")
+    current.s.variable = "current_e_12m_cms"
+    assert current.name("sl") == "Morski tok proti vzhodu 12 m pod gladino (boja Vida)"
+    assert current.name("en") == "Eastward sea current component 12 m below the surface (ADCP; buoy Vida)"
     assert row(None).source_name("sl") == "ARSO, reke in podzemna voda"
     assert row(None, source="nobody").source_name("sl") == "A long title"
 
@@ -325,9 +329,13 @@ def test_judge_answer_and_export(world, tmp_path):
         "weather": [1],
         "radiation": [],
     }
+    assert {s["code"]: s["series"] for s in body["sources"]} == {"arso_meteo": 1, "radioaktivnost": 1}
+    of_one, _ = page(conn, all_, Choice(source="radioaktivnost"), "en", sort="name", cursor=None, limit=9)
+    assert [i["series_id"] for i in of_one["items"]] == [ids["dose"]]
     # neither a row nor a sum tells of what the caller may not see
     body, sources = proposal(conn, everybody, Choice())
     assert body["totals"]["values"] == 2400 and [d["domain"] for d in body["domains"]] == ["weather"]
+    assert [s["code"] for s in body["sources"]] == ["arso_meteo"]
     assert "dose" not in as_csv(conn, everybody, Choice(), "en")
     assert "radioaktivnost" not in as_card(conn, everybody, Choice(), "en")
     # what may not leave is in a file only when it is asked for

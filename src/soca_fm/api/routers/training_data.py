@@ -36,9 +36,22 @@ def _choice(
     q: Annotated[str | None, Query(max_length=80)] = None,
     min_w: Annotated[float | None, Query(ge=0, le=100, description="Least usable years of a weekly series.")] = None,
     origin: Annotated[Origin | None, Query(description="Measured on the ground, or from space.")] = None,
+    source: Annotated[str | None, Query(max_length=80)] = None,
 ) -> training.Choice:
     return training.Choice(
-        split, min_h, min_d, domain, quantity, step, licence, state, reason, q, min_w=min_w, origin=origin
+        split,
+        min_h,
+        min_d,
+        domain,
+        quantity,
+        step,
+        licence,
+        state,
+        reason,
+        q,
+        min_w=min_w,
+        origin=origin,
+        source=source,
     )
 
 

@@ -107,6 +107,13 @@ class TrainingOrigin(Model):
     values: int
 
 
+class TrainingSource(Model):
+    code: str
+    name_en: str
+    name_sl: str
+    series: int
+
+
 class TrainingExport(Model):
     """The files with the values, which only the server can write: the open series, and `inside` with the others that
     the caller may see, both of the origin that was asked for. `command` is null if none of them is open."""
@@ -135,6 +142,7 @@ class TrainingData(Model):
     domains: list[TrainingDomain]
     reasons: list[TrainingReasonCount]
     quantities: list[TrainingQuantity]
+    sources: list[TrainingSource] = Field(description="Of the usable series, those with the most first.")
     export: TrainingExport
     attribution: list[Credit] = []
 
