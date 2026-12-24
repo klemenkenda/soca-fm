@@ -38,6 +38,7 @@ const NOTE_OF_SET: [string, string][] = [['published:telraam_', 'telraam']];
  */
 export function SourceNote({ source, first, seriesKey }: { source: string; first?: string | null; seriesKey?: string }) {
   const { t } = useTranslation();
+  if (seriesKey?.endsWith(':night')) return null; // the count of the dark itself lacks nothing
   const before = NOTE_BEFORE[source];
   if (before && first && Date.parse(first) >= Date.parse(before)) return null;
   const code = NOTE_OF_SET.find(([start]) => seriesKey?.startsWith(start))?.[1] ?? source;

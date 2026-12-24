@@ -256,6 +256,7 @@ published,car,Cars counted (Telraam),traffic volume,traffic_flow,vehicles/interv
 published,bike,Cyclists counted (Telraam),traffic volume,bicycle_traffic,bicycles/interval,traffic,yes,measured,0,20000,
 published,pedestrian,Pedestrians counted (Telraam),traffic volume,pedestrian_traffic,persons/interval,traffic,yes,measured,0,20000,
 published,large_vehicle,Large vehicles counted (Telraam),traffic volume,traffic_flow,vehicles/interval,traffic,yes,measured,0,20000,
+published,night,"Counted in the dark, kinds not told apart (Telraam)",traffic volume,traffic_flow,vehicles/interval,traffic,yes,measured,0,20000,"cars, bicycles and people together"
 published,speed_v85_kmh,85th-percentile car speed (Telraam),speed,vehicle_speed,km/h,traffic,yes,measured,0,250,
 published,active power,Transformer active power,power,electric_load,kW,power grid,,measured,-2000,2000,MV/LV transformers in Ajdovščina
 published,reactive power,Transformer reactive power,reactive power,reactive_power,kvar,power grid,,measured,-2000,2000,

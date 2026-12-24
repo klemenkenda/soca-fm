@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: What passed the counters of Nova Gorica at night, public (code)
+
+- The published set of Nova Gorica has a count for the dark, when the camera does not tell cars, bicycles and people apart. It is taken over as a series of its own for each counter, so that a visitor sees that the road was not empty. The files of Ljubljana get it only if they have the same column.
+- To deploy: pull; `python -m soca_fm.ingest published --convert --datasets telraam_nova_gorica --force` (from the file on disk, no download); wait for the load; `jobs restart registry`; `jobs restart api`; web build.
+
 ## 2026-12-24: The camera counters of traffic say that they do not see kinds in the dark (code)
 
 - The published counts of Telraam in Ljubljana and Nova Gorica are 0 for most hours of darkness. Seen in both sets: in summer the hours without cars are those from about 21:00 to 5:00, in December from about 17:00 to 7:00. Our series did not say so; by its description the file of Nova Gorica also counts the night, which was not taken over.
