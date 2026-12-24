@@ -1,6 +1,8 @@
 """Command line of the registry.
 
     python -m soca_fm.registry sync [--source X ...] [--dry-run]   files -> tables
+                                                                   and an end for fuel stations that are gone
+    python -m soca_fm.registry fuel [--dry]                        only that; --dry: who would end, nothing written
     python -m soca_fm.registry review [--limit N]                  what a person should look at
     python -m soca_fm.registry lock KEY [--unlock]                 keep a series row as edited by hand
     python -m soca_fm.registry inventory [--out FILE]              what the store holds, per source -> docs/INVENTORY.md
@@ -23,7 +25,7 @@ import psycopg
 from soca_fm.config import get_settings
 from soca_fm.store import db
 
-from . import inventory, licences, normalise, quantities, removal, sync
+from . import fuel, inventory, licences, normalise, quantities, removal, sync
 
 log = logging.getLogger("soca_fm.registry")
 
@@ -129,6 +131,18 @@ def lock(conn: psycopg.Connection[Any], key: str, locked: bool = True) -> bool:
     return cur.rowcount == 1
 
 
+def fuel_stations(dry: bool) -> int:
+    try:
+        with db.connect() as conn, conn.transaction():
+            got = fuel.settle(conn, get_settings().data_dir / "raw", dry)
+    except fuel.Refused as why:
+        log.error("%s", why)
+        return 1
+    if dry or any(got.values()):
+        log.info("fuel stations: %d ended, %d exist again%s", got["ended"], got["back"], " (dry run)" if dry else "")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m soca_fm.registry", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
@@ -136,6 +150,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--source", action="append", help="only the series of this source (may be repeated)")
     p.add_argument("--dry-run", action="store_true", help="do everything, then roll back")
     p.add_argument("--force", action="store_true", help="also sources whose metadata file did not change")
+    p = sub.add_parser("fuel", help="end the fuel stations that are no longer on the provider's list")
+    p.add_argument("--dry", action="store_true", help="only name them")
     p = sub.add_parser("review", help="what a person should look at")
     p.add_argument("--limit", type=int, default=20)
     p = sub.add_parser("lock", help="keep a series row as edited by hand")
@@ -169,6 +185,8 @@ def main(argv: list[str] | None = None) -> int:
         log.info("SOCA_FM_DATABASE_URL is not set: nothing to do")
         return 0
     try:
+        if a.command == "fuel":
+            return fuel_stations(a.dry)
         if a.command == "sync":
             with db.connect() as conn:
                 may = conn.execute("SELECT has_database_privilege(current_database(), 'TEMPORARY')").fetchone()
@@ -181,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
             res = sync(get_settings().data_dir / "raw", only=a.source, dry_run=a.dry_run, force=a.force)
             if res.get("unchanged"):
                 log.info("no metadata file and no rule changed: nothing to do (%s s)", res["seconds"])
-                return 0
+                return fuel_stations(a.dry_run)
             e = res["entities"]
             log.info(
                 "%s%d sources, %d quantities, %d entity types changed; entities: %d in all, %d new, %d changed, "
@@ -202,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
                 if n:
                     log.info("  %-18s %7d of %7d series written or changed", name, n, res["read"][name])
             log.info("%d series written or changed in %s s", sum(res["series"].values()), res["seconds"])
-            return 0
+            return fuel_stations(a.dry_run)
         with db.connect() as conn:
             if a.command == "review":
                 print(review(conn, a.limit))

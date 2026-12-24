@@ -14,6 +14,13 @@ Times are local (CET) unless marked UTC.
 - The page told when the newest day was first counted, not when the last count ran.
 - To deploy: pull, build the web, `jobs restart api`, then once `python -m soca_fm.completeness night --days 400`, and `python -m soca_fm.completeness history --source <name> --again` for arso_meteo, traffic, atena, sunseed and nap. Until then the new rows have no colours.
 
+## 2026-12-24: Fuel stations that are gone get an end, D-194 (code)
+
+- 55 fuel stations of the registry were not on the provider's list any more, some since 2024 or earlier, and were shown as if they existed. A station that none of the last 14 lists has, and that had no price on the last 14 days with prices, now gets the day of its last price as its end. It goes from the map, the lists, the counts and the missing data; its page and prices stay and say so. It exists again when a list has it.
+- Stations that are closed for a time stay as they are.
+- The registry job does it after each run. `python -m soca_fm.registry fuel --dry` names who would end and writes nothing.
+- To deploy: pull, `registry fuel --dry` and a look at the names before the next run of the registry job, `jobs restart api`, the web. No migration.
+
 ## 2026-12-24: The ARSO weather archive in a fifth of the requests (code)
 
 - ARSO's station list depends on the period asked for. A station is now asked only for the periods of five years in which it is listed: 17 small requests for the lists, kept for a year (that of the running period for 30 days). Years outside them get no mark, so they are asked when ARSO lists the station later.

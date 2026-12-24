@@ -8652,6 +8652,11 @@ export interface components {
              * @description Still to download.
              */
             missing: number;
+            /**
+             * Paused
+             * @description Held on the server, and no part of it came in the last three hours.
+             */
+            paused: boolean;
             /** Total */
             total: number;
         };
