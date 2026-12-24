@@ -195,7 +195,7 @@ def test_that_some_data_are_closed_is_said_by_us_and_never_told_to_the_model(con
     assert turn["written_by"] == "model" and turn["text"].startswith("None is open to you.\n")
     assert "nothing about closed data" in model.sent[-1]["messages"][-1]["content"]
     turn, _ = one(conn, asked, answer(hint, outcome="nothing"))
-    assert turn["written_by"] == "server" and turn["text"].startswith("Nothing of this is open to you.\n")
+    assert turn["written_by"] == "server" and turn["text"].startswith("This site has nothing of this that it may show you.\n")
 
 
 def test_a_list_of_series_is_no_answer(conn):

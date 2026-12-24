@@ -1,6 +1,7 @@
 """The helper on objects of the registers (D-209): counted as the person sees them, told only where the type is public."""
 
 import json
+import re
 
 import pytest
 
@@ -83,8 +84,8 @@ def test_of_a_type_with_closed_ones_nothing_is_told_wherever_they_are(held):
     assert [desk(held).run("objects", a) for a in asked] == before
 
 
-def final(text, outcome="answer", links=()):
-    return talk.Final(outcome=outcome, why=None, lang="en", text=text, links=list(links), suggestions=[])
+def final(text, outcome="answer", links=(), lang="en"):
+    return talk.Final(outcome=outcome, why=None, lang=lang, text=text, links=list(links), suggestions=[])
 
 
 def test_nothing_open_is_not_told_as_none_there(held):
@@ -94,34 +95,62 @@ def test_nothing_open_is_not_told_as_none_there(held):
     for asked in ({"type": "hospital"}, {"type": "hospital", "near": 3, "km": 100}, {"type": "hospital", "within": 7}):
         closed = desk(held)
         got = closed.run("objects", asked)
-        assert set(got) == {"nothing"} and "open to this person" in got["nothing"] and not closed.results
+        assert set(got) == {"nothing"} and "that it may show you" in got["nothing"] and not closed.results
         with held.transaction(force_rollback=True):
             held.execute("DELETE FROM entity WHERE type = 'hospital'")
             assert desk(held).run("objects", asked) == got
-        page = worker.finish(closed, final("No hospital is open to you.", "nothing"), "?", [])
+        page = worker.finish(closed, final("This site has no hospital that it may show you.", "nothing"), "?", [])
         said.append(page["text"])
-    assert set(said) == {f"No hospital is open to you.\n{registers.OTHERS[0]}"}
+    assert set(said) == {f"This site has no hospital that it may show you.\n{registers.OTHERS[0]}"}
 
 
 def test_a_count_and_the_nearest_are_of_those_open_to_the_person(held):
     before = desk(held)
     got = before.run("objects", {"type": "hospital", "near": 3, "km": 100})
-    assert "the nearest of those open to you" in got["how_to_say_it"][0]
+    assert "the nearest of those that this site may show you" in got["how_to_say_it"][0]
     add(held, "hospital", "SECRET nearer", 14.45, 46.2, "restricted")
     d = desk(held)
     assert d.run("objects", {"type": "hospital", "near": 3, "km": 100}) == got  # nothing tells of the closed one
     for text, more in (
         ("The nearest is {r1.nearest}.", f"\n{registers.ONLY_OPEN[0]}"),
-        ("The nearest of those open to you is {r1.nearest}.", ""),
+        ("The nearest of those that this site may show you is {r1.nearest}.", ""),
     ):
         assert worker.finish(d, final(text), "?", [])["text"] == text.replace("{r1.nearest}", "Hospital A") + more
-    assert "nearest of those open to you" in words.own(d.results, "en")
+    assert "nearest of those that this site may show you" in words.own(d.results, "en")
+
+
+def test_no_sentence_can_be_read_as_a_hospital_that_is_shut(held):
+    """ "Not open to you" is what a door says: our words are of what the site may show."""
+    held.execute("UPDATE entity SET access_class = 'restricted' WHERE type = 'hospital'")
+    for lang, i in (("en", 0), ("sl", 1)):
+        ours = [registers.OTHERS[i], registers.ONLY_OPEN[i], worker.SAY["none_open"][lang]]
+        ours += [
+            words._CALLED[lang]["nearest"],
+            worker.finish(desk(held, lang=lang), final("{r9.n}", lang=lang), "?", [])["text"],
+        ]
+        d = desk(held, lang=lang)
+        d.run("objects", {"type": "hospital", "near": 3, "km": 100})
+        ours.append(worker.finish(d, final("{r9.n}", "nothing", lang=lang), "?", [])["text"])  # the words are ours
+        assert not re.search(r"open|closed|shut|odprt|zaprt", " ".join(ours), re.IGNORECASE)
+    got = desk(held).run("objects", {"type": "hospital"})["nothing"]
+    assert "Never call an object itself open" in got.replace("never", "Never") and "no advice on where to go" in got
+    for text in (
+        "Of those that this site may show you there are 2.",
+        "Od tistih, ki vam jih ta stran sme pokazati, sta 2.",
+        "Med objekti, ki vam jih smemo pokazati, sta 2.",
+    ):
+        assert words.OF_THOSE.search(text), text
+    for text in (
+        "This site has no hospital near X that it may show you.",
+        "Na tej strani ni bolnišnice v bližini X, ki bi vam jo smeli pokazati.",
+    ):
+        assert not words.hints_at_closed(text), text
 
 
 def test_for_how_many_plants_the_power_is_known(held):
     d = desk(held)
     d.run("objects", {"type": "power plants"})
-    text = "Of those open to you {r1.n} are plants, the most powerful {r1.most_powerful}."
+    text = "Of those that this site may show you {r1.n} are plants, the most powerful {r1.most_powerful}."
     assert worker.finish(d, final(text), "?", [])["text"].endswith("\nThe power is known for 2 of 3.")
     text += " The power is known for {r1.with_known_power}."
     assert worker.finish(d, final(text), "?", [])["text"].endswith("The power is known for 2.")

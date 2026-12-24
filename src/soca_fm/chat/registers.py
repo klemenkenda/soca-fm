@@ -24,12 +24,23 @@ if TYPE_CHECKING:
 
 Row = dict[str, Any]
 SHOWN, TOLD = 20, 10
-_OF_THOSE = "with a count say 'of those open to you', and of the nearest 'the nearest of those open to you': there may be others"
+# "open to you" would be read as the opening hours of a hospital or a pharmacy: it is the site that may show it or not
+_OF_THOSE = (
+    "with a count say 'of those that this site may show you' (sl: 'od tistih, ki vam jih ta stran sme pokazati'), and of the "
+    "nearest 'the nearest of those that this site may show you' (sl: 'najbližja od tistih, ki vam jih ta stran sme pokazati'): "
+    "there may be others. Never call an object itself open, closed or not open. No advice on where to go or whom to call"
+)
+_NONE = (
+    "nothing that may be shown to this person. Say in this form, outcome nothing: 'This site has no pharmacy near Tolmin that it may "
+    "show you' (sl: 'Na tej strani ni lekarne v bližini Tolmina, ki bi vam jo smeli pokazati'), with the type and the place asked "
+    "for, and no more. Never that there are none, that the site or its register has none, or why; never call an object itself "
+    "open, closed or not open; no advice on where to go or whom to call"
+)
 # our own sentences, for everybody and every type: [English, Slovenian]
-OTHERS = ("Some objects on this site are not open to everybody; this is said with every such answer, whatever was asked for.",
-          "Nekateri objekti na tej strani niso odprti vsem; to piše ob vsakem takem odgovoru, ne glede na vprašanje.")  # fmt: skip
-ONLY_OPEN = ("Only objects that are open to you are counted; there may be others.",
-             "Upoštevani so samo objekti, ki so vam odprti; lahko so še drugi.")  # fmt: skip
+OTHERS = ("This site may not show every object to everybody; this is said with every such answer, whatever was asked for.",
+          "Vseh objektov ta stran ne sme pokazati vsakomur; to piše ob vsakem takem odgovoru, ne glede na vprašanje.")  # fmt: skip
+ONLY_OPEN = ("Only objects that this site may show you are counted; there may be others.",
+             "Upoštevani so samo objekti, ki vam jih ta stran sme pokazati; lahko so še drugi.")  # fmt: skip
 PLANTS = {
     "solar": ("solar", "sončne"), "wind": ("wind", "vetrne"), "hydro": ("hydro", "hidroelektrarne"),
     "pumped": ("pumped storage", "črpalne"), "thermal": ("thermal", "termoelektrarne"), "nuclear": ("nuclear", "jedrske"),
@@ -197,8 +208,7 @@ def objects(desk: Desk, a: Objects) -> Row:
     if not n and not hidden:  # the same words whether there are none or only closed ones
         desk.none_open = True
         desk.notes.append((None, OTHERS[sl]))
-        return {"nothing": "none of these is open to this person" + (" there" if number is not None else "") + ": say just this, outcome "
-                "nothing. Never that there are none, that the site or its register has none, or why"}  # fmt: skip
+        return {"nothing": _NONE}
     none = "nobeden" if sl else "none"
     values = {"n": Value(n)}
     if of_plants:
