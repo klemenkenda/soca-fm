@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: River quality from ARSO: 2025, and the original files for visitors too, D-206 (code)
+
+- The file of 2025 is added. The counts in D-206 are now those of the corrected files, and 21 places are shared with `river_quality`, not 24.
+- The page of the licences links to ARSO's original files, as the page of the source needs a login.
+- To deploy: pull; `python -m soca_fm.ingest arso_river_quality archive` (at most 3 requests: robots.txt, the file, and the page of 2025 if the address is gone). Only if it loads 2025 without a warning: `python -m soca_fm.registry sync`, `jobs restart api`, web build. No migration. (For the first load of such a source: `jobs restart loader` before the first file, when `store/flags.py` changed.)
+
 ## 2026-12-24: Training data: which series are good enough to learn from, D-207 (code)
 
 - New dashboard "Training data" for people who are logged in. In front the series one can use, by field, with their years and values, in three groups: enough for learning, tuning and testing; shorter; only to learn from. The least length and the years of the test can be chosen, and all counts follow. Below, every series with a strip of its years and the reason if it is left out, and series with what goes beside them on one line of time.

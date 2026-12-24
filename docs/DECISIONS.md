@@ -3455,19 +3455,21 @@ A process that still runs older code is not held back by this: after a deploy th
 
 ## D-206: ARSO's own files of river quality are shown to everybody, as they are (2026-12-24)
 
-**Context.** The samples of D-182 end in 2021, and the service of the EEA that holds newer ones has been down for about a month. ARSO publishes the samples of its monitoring itself, one Excel file a year for 2015 to 2024. In 2021 the 147 nitrate and 117 BOD5 values that we hold by way of the EEA are the same in ARSO's file. The licence on ARSO's pages is **CC BY-ND 4.0**: sharing is free with the source named, altered versions are not.
+**Context.** The samples of D-182 end in 2021, and the service of the EEA that holds newer ones has been down for about a month. ARSO publishes the samples of its monitoring itself, one Excel file a year for 2015 to 2025. In 2021 the 147 nitrate and 117 BOD5 values that we hold by way of the EEA are the same in ARSO's file. The licence on ARSO's pages is **CC BY-ND 4.0**: sharing is free with the source named, altered versions are not.
 
 **Decision.**
 
 - **Public, by the user's decision of 24 December 2026**, who knew the licence and that a restricted class was proposed. Whether a database of the values is an altered version is an open question; ARSO is to be asked. If it objects, the class is changed in one line of `registry/sources.py`.
 - **As near to the original as we can:** values and units as in the file, phosphorus as PO4 and not converted, "<0.02" as 0.02 marked below detection. The files themselves are stored.
-- **A source of its own, `arso_river_quality`,** beside `river_quality`. The two are not joined into one series and not drawn in one chart, though the samples are the same up to 2021. At the 24 places that both have, one page shows both.
-- **The pages say who and what:** ARSO, the licence with its link, that the last samples are of December 2024, and that the smallest, largest and last value below a chart are picked out by us. The page of the source links to the files we really got, with the day; ARSO replaces files by corrected ones. No averages, classes or colours by quality are made of it.
+- **A source of its own, `arso_river_quality`,** beside `river_quality`. The two are not joined into one series and not drawn in one chart, though the samples are the same up to 2021. At the 21 places that both have, one page shows both; of the 24 places of `river_quality`, ARSO's files have no samples at Dravograd (Drava), Rakovec (Sotla) and Trenta (Soča).
+- **The pages say who and what:** ARSO, the licence with its link, that the last samples are of 2025, and that the smallest, largest and last value below a chart are picked out by us. The page of the source and the page of the licences, which needs no login, link to the files we really got, with the day; ARSO replaces files by corrected ones. No averages, classes or colours by quality are made of it.
 - **17 quantities**, those measured at nearly every place. Metals, pesticides, sediment and organisms stay in the stored files.
 - **A quantity of its own for the temperature of a sample,** so that no list or map of the water temperature of now takes one from the past.
 - **Each file is asked for once,** through the gate that all jobs for ARSO share; the first refusal ends it. Where an address is gone (404), ARSO's page of that year is read once for the present one; a year without a file is left out and named. At most 12 requests in a run. Its robots.txt is read before that, and nothing is fetched if it forbids a file or gives no clear answer. It is run by hand, not by the queues. A file for a later year is a line in the connector and a run by hand, when ARSO has published it. No job looks for it.
 
-**Corrected files.** ARSO has replaced the files of 2015 to 2019 by corrected ones, as its own pages of April to October 2026 show. The first run, on 24 December 2026, met the old address of 2015 and ended there. The web archive does not hold the corrected files, so the trial and the counts given here rest on the older ones, and the numbers from the real files can differ.
+**Corrected files.** ARSO has replaced the files of 2015 to 2019 by corrected ones, as its own pages of April to October 2026 show. The first run, on 24 December 2026, met the old address of 2015 and ended there. The second run on the same day got all ten years: 6,449 series, 114,894 values, 431 places, 10,961 values below detection. That is 96 values more than in the older files of the trial.
+
+**2025** came out in July 2026. Nobody here has read it before its download; if it has another form, it is left out and the pages stay as they are until it can be read.
 
 **Consequences.** Places are given to a few metres: the older files use the former national grid, and one shift for the whole country stands in for the exact conversion. Lakes, groundwater and the sea have such files too, on the same pages; each would be a source of its own.
 

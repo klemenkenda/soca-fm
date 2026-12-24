@@ -161,8 +161,8 @@ def test_each_file_is_asked_for_once_and_a_refusal_ends_it(arso):
         A.run("archive", default_options(A.SPEC))
     arso.files[2020], arso.asked = year_file(2020, sample(2020, nitrate=2)), []
     assert A.run("archive", default_options(A.SPEC)) == ["samples"]
-    assert len(arso.asked) == 5  # 2020 to 2024: the others were on disk
-    assert A.run("archive", default_options(A.SPEC)) == [] and len(arso.asked) == 5
+    assert len(arso.asked) == 6  # 2020 to 2025: the others were on disk
+    assert A.run("archive", default_options(A.SPEC)) == [] and len(arso.asked) == 6
     assert all(re.fullmatch(r"https://www\.arso\.gov\.si/vode/podatki/arhiv/[\w%().-]+\.xlsx", u) for u in arso.asked)
 
 
@@ -183,7 +183,7 @@ def test_robots_txt_is_asked_first_and_obeyed(arso):
         200,
         b"User-agent: Other\nDisallow: /\n\nUser-agent: *\nDisallow: /vode/\nAllow: /vode/podatki/ # open\nDisallow:\n",
     )
-    assert len(A.fetch()) == 10
+    assert len(A.fetch()) == 11
     assert A.forbidden("User-agent: soca-fm-ingest\nDisallow: /", [A.BASE]) == [A.BASE]
     assert A.forbidden("User-agent: *\nDisallow: /vode/podatki/arhiv/Podatki%20-%20reke%202016", arso.asked) == [
         arso.asked[1]
@@ -211,7 +211,7 @@ def test_where_an_address_is_gone_the_page_of_the_year_tells_the_present_one(ars
     A.run("archive", default_options(A.SPEC))
     # robots.txt and 11 more: the last year is over the limit, is named, and is all that a second run asks for
     assert len(arso.asked) == A.MOST - 1 and arso.asked[-1] == address(2023)
-    assert "no file for 2024" in caplog.text
+    assert "no file for 2024, 2025" in caplog.text
     got = A.originals(common.RAW_DIR)
     assert got[0] == {"name": "2015", "url": "https://www.arso.gov.si" + new, "fetched": dt.date.today().isoformat()}
     assert [g["name"] for g in got] == [str(y) for y in range(2015, 2024)]
@@ -219,13 +219,13 @@ def test_where_an_address_is_gone_the_page_of_the_year_tells_the_present_one(ars
     assert "originals" not in json.loads(describe(A.NAME, A)["meta"])
     arso.asked = []
     A.run("archive", default_options(A.SPEC))
-    assert arso.asked == [address(2024)] and len(A.originals(common.RAW_DIR)) == 10
+    assert arso.asked == [address(2024), address(2025)] and len(A.originals(common.RAW_DIR)) == 11
 
 
 def test_a_year_without_a_file_is_left_out_and_a_page_that_is_gone_ends_the_run(arso, caplog):
     arso.other = {address(2016): (404, b""), A.PAGE.format(2016): (200, listed(2016))}
     A.run("archive", default_options(A.SPEC))
-    assert "no file for 2016" in caplog.text and len(arso.asked) == 11
+    assert "no file for 2016" in caplog.text and len(arso.asked) == 11 and "2025" in caplog.text
     arso.other[A.PAGE.format(2016)] = (404, b"")
     with pytest.raises(RuntimeError, match="page of 2016 is gone"):
         A.fetch()
@@ -243,7 +243,7 @@ def test_a_link_is_taken_only_if_it_is_the_one():
 def test_a_corrected_file_in_a_new_form_is_kept_and_left_out(arso, caplog):
     arso.files[2017] = workbook(Novice=[["Danes"]])
     A.run("archive", default_options(A.SPEC))
-    assert "file of 2017 cannot be read" in caplog.text and A._file(2017).exists() and len(arso.asked) == 10
+    assert "file of 2017 cannot be read" in caplog.text and A._file(2017).exists() and len(arso.asked) == 11
     assert set(A.build()[0]["timestamp"].dt.year) == set(A.FILES) - {2017}
 
 
@@ -254,7 +254,7 @@ def test_series_places_and_words(arso):
     )
     A.fetch()
     df, meta = A.build()
-    assert len(meta) == len(A.COLUMNS) + 1 and len(df) == len(A.COLUMNS) + 10
+    assert len(meta) == len(A.COLUMNS) + 1 and len(df) == len(A.COLUMNS) + len(A.FILES)
     assert str(df["timestamp"].iloc[0]) == "2015-07-01 22:00:00+00:00"
     n = {m.series_id: normalise.normalise(A.NAME, m.record()) for m in meta}
     assert {k: v.review for k, v in n.items() if v.needs_review} == {}
@@ -271,7 +271,7 @@ def test_series_places_and_words(arso):
     for lang in ("sl", "en"):
         words = json.loads((ROOT / "web" / "src" / "i18n" / "locales" / f"{lang}.json").read_text(encoding="utf-8"))
         assert set(words["riverQuality"]) >= set(codes)
-        assert "CC BY-ND 4.0" in words["sourceNote"][A.NAME] and "2024" in words["sourceNote"][A.NAME]
+        assert "CC BY-ND 4.0" in words["sourceNote"][A.NAME] and "2025" in words["sourceNote"][A.NAME]
 
 
 def test_no_queue_asks_arso_by_itself():
