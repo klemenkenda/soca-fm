@@ -530,6 +530,85 @@ def test_a_refused_quarter_of_outages_is_asked_by_months_and_then_never_again(mo
     assert fake.asked == []
 
 
+class Crowded(Lines):
+    """Too many outages for one answer in every time that has 20 August 2016 and more than ``days`` days. A line of
+    Italy is out from 14 to 19 August, over the cut between the halves of the month."""
+
+    def __init__(self, days):
+        super().__init__(())
+        self.days = days
+
+    def request(self, method, url, params, **kw):
+        if params.get("out_Domain") != entsoe.NEIGHBOURS["IT_NORD"]:
+            return super().request(method, url, params, **kw)
+        a, b = (dt.datetime.strptime(params[k][:8], "%Y%m%d").date() for k in ("periodStart", "periodEnd"))
+        self.asked.append((f"{a:%m%d}", (b - a).days, True))
+        if a <= dt.date(2016, 8, 20) < b and (b - a).days > self.days:
+            return Resp(400, text="<Reason><text>The number of instances (7) exceeds the allowed maximum (5) for data item X.</text></Reason>")
+        if a < dt.date(2016, 8, 19) and b > dt.date(2016, 8, 14):
+            text = line_out("2016-08-19T00:00:00Z").text.replace("2026-12-22", "2016-08-14").replace("08:00:00Z", "00:00:00Z")
+            return Resp(text=text, content=text.encode())
+        return NOTHING
+
+
+@pytest.fixture
+def crowded(monkeypatch, tmp_path):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(entsoe, "get_secret", lambda name: "T")
+    monkeypatch.setattr(entsoe, "RateLimiter", lambda seconds: None)
+    monkeypatch.setattr(entsoe, "write_series_meta", lambda source, found: None)
+
+    def go(fake):
+        monkeypatch.setattr(entsoe, "get_session", lambda: fake)
+        o = opts(entsoe, only=("outages",), start=dt.date(2016, 1, 1), end=dt.date(2017, 3, 31))
+        written = entsoe.run("queries", o)
+        return written, [x[:2] for x in fake.asked if x[2] and x[0][:2] == "08"]
+
+    return go
+
+
+def in_august():
+    d = pd.read_parquet(common.out_path("entsoe", "outage_line_2016"))
+    assert not d.duplicated(["series_id", "timestamp"]).any()
+    return d[d["timestamp"].dt.month == 8]
+
+
+@pytest.mark.parametrize("days", [15, 1, 0])
+def test_a_month_with_too_many_outages_is_asked_by_halves_down_to_a_day(crowded, caplog, days):
+    written, asked = crowded(Crowded(days))
+    assert written == ["outage_line_2016"]
+    halves = [("0801", 31), ("0801", 16), ("0817", 15)]
+    smaller = [("0817", 8), ("0817", 4), ("0817", 2), ("0819", 2), ("0819", 1), ("0820", 1), ("0821", 4), ("0825", 7)]
+    assert asked == (halves if days == 15 else halves + smaller)
+    d = in_august()
+    assert d["value"].sum() == (4 + 5) * 24  # the outage over the cut once
+    unknown = "2016-08-20 to 2016-08-20 cannot be had" in caplog.text
+    assert unknown == (days == 0) and len(d) == (31 - unknown) * 24
+    assert (d["timestamp"].dt.day == 20).any() != unknown
+
+
+def test_the_year_with_a_month_given_up_is_asked_once_more_and_kept_if_that_fails(crowded, monkeypatch):
+    since = dt.datetime.now(dt.UTC) - dt.timedelta(hours=2)
+    monkeypatch.setattr(entsoe, "ONCE_MORE", {"outage_line_2016": since})
+    crowded(Crowded(15))
+    path = common.out_path("entsoe", "outage_line_2016")
+    assert crowded(Crowded(15))[1] == []  # it is new enough
+    d = pd.read_parquet(path)
+    d[d["timestamp"].dt.month != 8].to_parquet(path)
+    old = since.timestamp() - 60
+    os.utime(path, (old, old))
+
+    fails = Crowded(15)
+    good = fails.request
+    fails.request = lambda m, u, params, **kw: Resp(404) if params["periodStart"][:6] == "201608" else good(m, u, params, **kw)
+    with pytest.raises(RuntimeError):
+        crowded(fails)
+    assert in_august().empty and path.stat().st_mtime == pytest.approx(old)
+
+    assert crowded(Crowded(15))[0] == ["outage_line_2016"] and len(in_august()) == 31 * 24
+    assert crowded(Crowded(15))[1] == []
+
+
 def test_a_year_of_which_all_that_is_known_is_a_refusal_is_not_called_empty(monkeypatch, tmp_path):
     monkeypatch.setattr(common, "RAW_DIR", tmp_path)
     monkeypatch.setattr(entsoe, "get_secret", lambda name: "T")
