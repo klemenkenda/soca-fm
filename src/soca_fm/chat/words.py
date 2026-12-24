@@ -76,7 +76,7 @@ _CALLED = {
         "top1": "first in the table", "n": "number",
         "q1": "a quarter are below", "q3": "a quarter are above", "places": "number of places",
         "this": "in this time", "usual": "mean of the same days in other years", "record": "highest of other years",
-        "least": "lowest of other years", "no_values_since": "no values since",
+        "least": "lowest of other years", "no_values_since": "no values since", "total": "total",
         "nearest": "the nearest of those that this site may show you", "most_powerful": "the most powerful",
         "with_known_power": "with known power",
         "problems": "open problems", "in_trouble": "jobs in trouble", "running": "jobs running", "gravest": "the gravest",
@@ -90,7 +90,7 @@ _CALLED = {
         "top1": "prva v tabeli", "n": "število",
         "q1": "četrtina jih je pod", "q3": "četrtina jih je nad", "places": "število krajev",
         "this": "v tem obdobju", "usual": "povprečje istih dni v drugih letih", "record": "najvišje v drugih letih",
-        "least": "najnižje v drugih letih", "no_values_since": "brez vrednosti od",
+        "least": "najnižje v drugih letih", "no_values_since": "brez vrednosti od", "total": "skupaj",
         "nearest": "najbližja od tistih, ki vam jih ta stran sme pokazati", "most_powerful": "najmočnejša",
         "with_known_power": "z znano močjo",
         "problems": "odprte težave", "in_trouble": "opravila s težavami", "running": "opravila v teku", "gravest": "najhujša",
@@ -406,7 +406,7 @@ def own(results: Mapping[str, Result], lang: str) -> str:
             told.append(f"{name}: {shown(r.values[k], lang)}{f' ({shown(beside, lang)})' if beside else ''}")
         if told:
             lines.append(f"{r.title}: {'; '.join(told)}.")
-        elif set(r.values) <= {"n", "what", "place"}:
+        elif set(r.values) <= {"n", "what", "place", "from", "to", "n_expected"}:
             lines.append(f"{r.title}: {'ni vrednosti' if lang == 'sl' else 'no values'}.")
         else:
             lines.append(f"{r.title}: {'glejte spodaj' if lang == 'sl' else 'see below'}.")
@@ -420,6 +420,35 @@ def day(d: dt.date, lang: str) -> str:
 def period(first: dt.date, last: dt.date, lang: str) -> str:
     """The time that an answer of ours is about."""
     return f"{'Obdobje' if lang == 'sl' else 'Period'}: {day(first, lang)} \N{EN DASH} {day(last, lang)}."
+
+
+def hours(lo: dt.datetime, hi: dt.datetime, lang: str) -> str:
+    """The part of a day that an answer of ours is about."""
+    first, last = (shown(Value(x, form="time"), lang) for x in (lo, hi))
+    return f"Ure: od {first} do {last}." if lang == "sl" else f"Hours: from {first} to {last}."
+
+
+def of_expected(title: str, n: int, most: int, lang: str) -> str:
+    """That some values of a part of a day are missing."""
+    if lang == "sl":
+        return f"{title}: za te ure je {n} od {most} pričakovanih vrednosti."
+    return f"{title}: for these hours there are {n} of {most} expected values."
+
+
+# a part of a day; not a greeting, and not "jutri", which is tomorrow
+_PART_OF_DAY = re.compile(
+    r"(?<!\bgood )(?<!\blahko )(?<!\bdober )(?<!\bdobro )(?:"
+    r"\b(?:nights?|night-?time|overnight|tonight|mornings?|evenings?|afternoons?|"
+    r"noč(?:i|jo|eh|mi)?|nočn\w+|ponoči|sinoči|nocoj|zjutraj|jutr(?:o|a|u|om|anj\w*)|davi|drevi|dopoldn\w+|popoldn\w+|zvečer|večer\w*)\b"
+    r"|\b(?:med|od)\s+\d{1,2}(?:[.:]\d\d)?\.?\s+(?:in|do)\s+\d{1,2}(?:[.:]\d\d)?\.?\s*(?:uro|ure|h)\b"
+    r"|\b\d{1,2}(?::\d\d)?\s*(?:am|pm|o'clock)\b"
+    r"|\b(?:between|from)\s+\d{1,2}:\d\d\s+(?:and|to)\s+\d{1,2}:\d\d\b)",
+    re.IGNORECASE,
+)
+
+
+def part_of_day(question: str) -> bool:
+    return bool(_PART_OF_DAY.search(question))
 
 
 def only_from(title: str, first: dt.date, last: dt.date, lang: str) -> str:
