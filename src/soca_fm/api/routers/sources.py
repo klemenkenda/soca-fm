@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 from starlette.responses import Response
 
+from soca_fm.registry.plain import words
 from soca_fm.store.queries import registry
 
 from .. import cache, models, uses
@@ -19,8 +20,8 @@ router = APIRouter(tags=["sources"], responses=ERRORS)
 
 def _item(row: dict[str, Any], lang: str) -> dict[str, Any]:
     item = {k: v for k, v in row.items() if k != "source_id"}
-    words = uses.words().get(row["name"])  # the registry has its titles in English only
-    return {**item, "title": words["name_sl"]} if lang == "sl" and words else item
+    said = words().get(row["name"])  # the registry has its titles in English only
+    return {**item, "title": said["name_sl"]} if lang == "sl" and said else item
 
 
 @router.get("/sources", response_model=models.SourcePage, summary="The sources")
