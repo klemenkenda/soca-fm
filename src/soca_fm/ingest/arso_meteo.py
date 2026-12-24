@@ -22,7 +22,9 @@ OUTAGE_PAUSE_MAX_MIN. All requests also pass the gate shared by every ARSO job
 (_arso_net: 20 s apart, daily limit, fallback through atena) (the backend was down most of 2026-12-18, and ARSO then stopped
 answering sentinel altogether), rather than walking through every station.
 Order: newest years first, for all stations, then back in time; daily and monthly are
-fetched BLOCK_YEARS years per request.
+fetched BLOCK_YEARS years per request. The station list depends on d1 and d2: a station is asked only for
+the periods (PERIOD_YEARS) in which it is listed. ``id`` takes two stations, no more: the server answers for the
+first two and leaves the others out without a word (measured 2026-12-24).
 A block of years with any failed chunk is neither saved nor marked empty, so the next
 run fetches it again: saved years are complete, empty markers mean "no data".
 License: free reuse with attribution "Vir: ARSO" (ZDMHOSS čl. 14).
@@ -83,11 +85,17 @@ DATASETS = {
     # Tmean, Tmax, Tmin, Tmin5cm, precip 24h@07, snow total, new snow, sunshine, cloud, RH, p, wind
     "daily": ("dailyData0", "35,38,36,37,85,88,89,41,46,40,33,43", "1,2,3", 5 * 366, "1948-01-01"),
     # Tmean, mean Tmax, mean Tmin, abs Tmax, abs Tmin, precip total, max daily precip, sunshine, cloud, max snow
-    "monthly": ("monthlyData0", "101,105,106,108,110,136,137,129,133,140", "1,2,3", 35 * 366, "1948-01-01"),
+    "monthly": ("monthlyData0", "101,105,106,108,110,136,137,129,133,140", "1,2,3", 200 * 366, "1948-01-01"),
 }
 # Years fetched together per station (files stay one per year). Measured 2026-12-19: daily 5 years
-# 5.7 s (1 year: 1.5 s), monthly 35 years 4.0 s, 10-min 1 month 6.7 s; the backend gives up at ~15 s.
-BLOCK_YEARS = {"halfhourly": 1, "daily": 5, "monthly": 35}
+# 5.7 s (1 year: 1.5 s), 10-min 1 month 6.7 s; the backend gives up at ~15 s. 2026-12-24: daily 12 years of a
+# precipitation station 9.5 s, monthly 35 years of two main stations 1.9 s.
+BLOCK_YEARS = {"halfhourly": 1, "daily": 5, "monthly": None}  # None: all years
+PERIOD_YEARS = 5  # one station list for each: 1950-1954, 1955-1959, ...
+LIST_AGE = {
+    True: dt.timedelta(days=30),
+    False: dt.timedelta(days=365),
+}  # a list is asked again; True: the running period
 OUTAGE_AFTER = 5  # consecutive failed requests that count as a backend outage
 OUTAGE_PAUSE_MIN = 15  # minutes to wait before trying again; doubles while the outage lasts
 OUTAGE_PAUSE_MAX_MIN = 240
@@ -164,6 +172,43 @@ def station_ids_cached(d1: dt.date, d2: dt.date, types: str, dataset: str = "*")
     seen |= {p.name.split("_")[1] for p in (d / "_empty").glob(f"{dataset}_*_*")}
     seen |= {p.name.split("_")[1] for p in (d / "_empty_open").glob(f"{dataset}_*_*")}
     return sorted(seen)
+
+
+def _periods(start: dt.date, end: dt.date) -> list[int]:
+    """The first years of the periods from ``start`` to ``end``, the newest first."""
+    return list(range(end.year - end.year % PERIOD_YEARS, start.year - PERIOD_YEARS, -PERIOD_YEARS))
+
+
+def _list_file(types: str, y0: int) -> Path:
+    from .common import CACHE_DIR
+
+    return CACHE_DIR / f"arso_meteo_listed_{'4' if types == '4' else '1+2+3'}_{y0}.json"
+
+
+def _listed_cached(types: str, y0: int, today: dt.date | None = None) -> list[dict] | None:
+    """The stations listed in a period, as kept; None when not kept or, with ``today``, too old."""
+    try:
+        kept = json.loads(_list_file(types, y0).read_text("utf-8"))
+        asked = dt.date.fromisoformat(kept["asked"])
+    except (OSError, ValueError, KeyError):
+        return None
+    if today and today - asked > LIST_AGE[asked.year < y0 + PERIOD_YEARS]:
+        return None
+    return [s for s in kept["stations"] if str(s.get("type")) in types.split(",")]
+
+
+def _ask_listed(sess, types: str, y0: int, today: dt.date) -> list[dict]:
+    """An empty list is not kept: the next run asks again."""
+    last = min(dt.date(y0 + PERIOD_YEARS - 1, 12, 31), today - dt.timedelta(days=1))
+    df = stations(sess, dt.date(y0, 1, 1), last, "4" if types == "4" else "1,2,3")
+    if df.empty:
+        log.warning("no station is listed from %d on; the period is left out in this run", y0)
+        return []
+    f = _list_file(types, y0)
+    part = f.with_name(f.name + ".part")
+    part.write_text(json.dumps({"asked": today.isoformat(), "stations": df.to_dict("records")}, default=str), "utf-8")
+    part.replace(f)
+    return _listed_cached(types, y0) or []
 
 
 def parse_data(obj: dict, dataset: str) -> pd.DataFrame:
@@ -306,18 +351,24 @@ def _span(product: str, opts: Options) -> tuple[dt.date, dt.date, str]:
     return opts.start or dt.date.fromisoformat(dstart), opts.end_or_yesterday(), opts.get("station_types") or types
 
 
-def _blocks(product: str, ids: list[str], start: dt.date, end: dt.date, today: dt.date) -> list[list[Chunk]]:
+def _blocks(
+    product: str, listed: dict[str, set[int]], start: dt.date, end: dt.date, today: dt.date
+) -> list[list[Chunk]]:
     """One block per station and BLOCK_YEARS years (one request series), one chunk (file) per year:
-    newest years first, for all stations, then back in time.
+    newest years first, for all stations, then back in time. ``listed``: the periods of each station; years
+    outside them are not asked for.
 
     A year is open while it ends less than 30 days before yesterday. An open year on disk is not
     fetched again; one that had no data is asked again after RECHECK_DAYS."""
-    size = BLOCK_YEARS[product]
+    size = BLOCK_YEARS[product] or end.year + 1  # one block from the year 0
     cutoff = today - dt.timedelta(days=31)
     out = []
-    for y1 in range(end.year, start.year - 1, -size):
-        y0 = max(y1 - size + 1, start.year)
-        for sid in ids:
+    for first in range(end.year - end.year % size, start.year - size, -size):
+        y0, y1 = max(first, start.year), min(first + size - 1, end.year)
+        for sid, periods in listed.items():
+            years = [y for y in range(y0, y1 + 1) if y - y % PERIOD_YEARS in periods]
+            if not years:
+                continue
             out.append(
                 [
                     Chunk(
@@ -328,7 +379,7 @@ def _blocks(product: str, ids: list[str], start: dt.date, end: dt.date, today: d
                         (sid, y),
                         settle=SETTLE,
                     )
-                    for y in range(y0, y1 + 1)
+                    for y in years
                 ]
             )
     return out
@@ -339,10 +390,46 @@ def plan(product: str, opts: Options) -> list[Chunk]:
     if product == "main":  # adds to the files of "daily"; what is due is told by ``_run_main``
         return []
     start, end, types = _span(product, opts)
-    ids = station_ids_cached(start, end, types, product)
-    if opts.get("stations", "all") != "all":
-        ids = [i for i in ids if i in opts.stations.split(",")]
-    return [c for block in _blocks(product, ids, start, end, opts.today) for c in block]
+    periods = _periods(start, end)
+    kept = {y0: _listed_cached(types, y0) for y0 in periods}
+    if all(k is not None for k in kept.values()):
+        listed = _by_station(kept)
+    else:  # not asked by period yet
+        listed = {i: set(periods) for i in station_ids_cached(start, end, types, product)}
+    return [c for b in _blocks(product, _wanted(listed, opts), start, end, opts.today) for c in b]
+
+
+def _by_station(lists: dict[int, list[dict] | None]) -> dict[str, set[int]]:
+    out: dict[str, set[int]] = {}
+    for y0, rows in lists.items():
+        for s in rows or []:
+            out.setdefault(str(s["id"]), set()).add(y0)
+    return out
+
+
+def _wanted(listed: dict[str, set[int]], opts: Options) -> dict[str, set[int]]:
+    if opts.get("stations", "all") == "all":
+        return listed
+    return {i: p for i, p in listed.items() if i in opts.stations.split(",")}
+
+
+def _pairs(product: str, blocks: list[list[Chunk]], light: set[str]) -> list[list[list[Chunk]]]:
+    """Blocks that go into one request: two stations with the same years. Monthly: any two that began and ended at
+    about the same time. Daily: only stations that measure little (``light``), so that no answer takes long."""
+    out: list[list[list[Chunk]]] = []
+    open_: dict[object, list[list[Chunk]]] = {}
+    if product == "monthly":
+        blocks = sorted(blocks, key=lambda b: (-b[-1].item[1], -b[0].item[1]))
+    for b in blocks:
+        years = "any" if product == "monthly" else (b[0].item[1], b[-1].item[1])
+        if product == "halfhourly" or (product == "daily" and b[0].item[0] not in light):
+            out.append([b])
+        elif years in open_:
+            open_.pop(years).append(b)
+        else:
+            open_[years] = [b]
+            out.append(open_[years])
+    return out
 
 
 def _todo(cs: list[Chunk], opts: Options) -> list[Chunk]:
@@ -518,37 +605,61 @@ def _run(product: str, opts: Options) -> list[str] | None:
     pause = opts.get("pause", 15.0)
     sess = arso_session(wait=True, pause=pause)  # shared gate, atena fallback, daily limit
     lim = Pacer(pause)
-    wait = OUTAGE_PAUSE_MIN
-
-    while True:  # the station list comes from WebMet too: wait out an outage
-        try:
-            with turn(NAME):
-                st = stations(sess, start, end, types)
-            break
-        except Exception as e:
-            log.warning("WebMet station list unavailable (%s); retrying in %d min", str(e)[:120], wait)
-            long_sleep(wait * 60, "WebMet station list unavailable")
-            wait = min(wait * 2, OUTAGE_PAUSE_MAX_MIN)
     if opts.get("list_stations"):
-        print(st.to_string())
+        with turn(NAME):
+            print(stations(sess, start, end, types).to_string())
         return None
-    if opts.get("stations", "all") != "all":
-        st = st[st["id"].isin(opts.stations.split(","))]
-    log.info("%d stations, %s → %s", len(st), start, end)
+    lists: dict[int, list[dict] | None] = {}
+    for y0 in _periods(start, end):
+        wait = OUTAGE_PAUSE_MIN
+        while (kept := _listed_cached(types, y0, opts.today)) is None:  # from WebMet too: wait out an outage
+            try:
+                with turn(NAME):
+                    kept = _ask_listed(sess, types, y0, opts.today)
+                break
+            except Exception as e:
+                log.warning("WebMet station list unavailable (%s); retrying in %d min", str(e)[:120], wait)
+                long_sleep(wait * 60, "WebMet station list unavailable")
+                wait = min(wait * 2, OUTAGE_PAUSE_MAX_MIN)
+        lists[y0] = kept
     write_series_meta(NAME, [])  # ensure file exists
-    rows = {str(r["id"]): r for _, r in st.iterrows()}
-    blocks = _blocks(product, list(rows), start, end, opts.today)
+    rows = {str(r["id"]): r for y0 in sorted(lists) for r in lists[y0] or []}  # as last listed
+    blocks = _blocks(product, _wanted(_by_station(lists), opts), start, end, opts.today)
     left = {c.name for c in _todo([c for b in blocks for c in b], opts)}  # one look at the disk for all
+    blocks = [b for b in ([c for c in b if c.name in left] for b in blocks) if b]
+    light = {i for i, r in rows.items() if str(r.get("type")) == "1"}
+    groups = _pairs(product, blocks, light)
+    log.info("%d stations, %s → %s: %d files in %d requests or more", len(rows), start, end, len(left), len(groups))
     written: list[str] = []
     failed_blocks = [0]
     meta_lock = threading.Lock()
 
-    def do_block(block: list[Chunk]):
-        """One station, years y0..y1: fetch what is missing, save one file per year."""
-        todo = [c for c in block if c.name in left]
-        if not todo:
-            return
-        sid, meta = block[0].item[0], {}
+    def do_group(group: list[list[Chunk]]):
+        """The years that are missing of one station or two."""
+        if len(group) == 2 and all(_begun(todo, opts).empty for todo in group):
+            a = max(start, dt.date(min(todo[0].item[1] for todo in group), 1, 1))
+            b = min(end, dt.date(max(todo[-1].item[1] for todo in group), 12, 31))
+            sids = [todo[0].item[0] for todo in group]
+            with turn(NAME, yield_after=True):
+                try:
+                    obj, df = fetch(sess, lim, product, vars_, ",".join(sids), a, b)
+                except Exception as e:  # each by itself then, with the second try there
+                    log.error("stations %s %s..%s: %s", " and ".join(sids), a, b, e)
+                    obj, df = {}, pd.DataFrame()
+            of = df["series_id"].str.split(":").str[3] if not df.empty else None
+            reqs = pending_requests()  # the request belongs to the files of both
+            for sid, todo in zip(sids, group, strict=True):
+                mine = df[of == sid] if of is not None else df
+                restore_requests(reqs)
+                # one that is not in the answer is asked by itself: only its own answer can say that there is nothing
+                do_block(todo, None if mine.empty else (obj, mine))
+        else:
+            for todo in group:
+                do_block(todo, None)
+
+    def do_block(todo: list[Chunk], got: tuple[dict, pd.DataFrame] | None):
+        """One station, years y0..y1: fetch what is missing, unless it is there (``got``), save one file per year."""
+        sid, meta = todo[0].item[0], {}
         row = rows[sid]
         years = [c.item[1] for c in todo]
         with turn(NAME, yield_after=True):
@@ -557,7 +668,17 @@ def _run(product: str, opts: Options) -> list[str] | None:
             if not have.empty:  # a year that went on after it was fetched: only the days since
                 cur = max(cur, (have["timestamp"].max() - OVERLAP).date())
             parts, failed = [], 0
-            while cur <= last:
+
+            def note(obj: dict, df: pd.DataFrame) -> None:
+                parts.append(df)
+                here = set(df["series_id"])
+                for p in obj.get("params", {}).values():
+                    if (key := f"arso:meteo:{product}:{sid}:{p['name']}") in here:
+                        meta[key] = (p.get("unit"), p.get("l"), p.get("pid"))
+
+            if got is not None:
+                note(*got)
+            while got is None and cur <= last:
                 nxt = min(cur + dt.timedelta(days=chunk - 1), last)
                 for attempt in range(1, ATTEMPTS + 1):
                     try:
@@ -569,9 +690,7 @@ def _run(product: str, opts: Options) -> list[str] | None:
                     df, obj = pd.DataFrame(), {}
                     failed += 1
                 if not df.empty:
-                    parts.append(df)
-                    for p in obj.get("params", {}).values():
-                        meta[f"arso:meteo:{product}:{sid}:{p['name']}"] = (p.get("unit"), p.get("l"), p.get("pid"))
+                    note(obj, df)
                 cur = nxt + dt.timedelta(days=1)
             if failed:  # incomplete: keep nothing, the next run refetches the block
                 log.warning(
@@ -582,11 +701,13 @@ def _run(product: str, opts: Options) -> list[str] | None:
             df = pd.concat(parts) if parts else pd.DataFrame()
             if not have.empty and not df.empty:
                 df = pd.concat([have, df]).drop_duplicates(["series_id", "timestamp"], keep="last")
+            if got is not None and (more := set(df["timestamp"].dt.year) - set(years)):
+                log.warning("station %s has values in years not asked for: %s", sid, sorted(more))
             reqs = pending_requests()  # the same requests belong to every year of the block
             for c in todo:
                 y = c.item[1]
-                # a one-year block is kept whole: its first hour (CET) is the previous year in UTC
-                part = df if df.empty or len(block) == 1 else df[df["timestamp"].dt.year == y]
+                # half-hourly, a block is one year and is kept whole: its first hour (CET) is the previous year in UTC
+                part = df if df.empty or product == "halfhourly" else df[df["timestamp"].dt.year == y]
                 restore_requests(reqs)
                 if not part.empty:
                     save_frame(part, NAME, c.name)
@@ -628,7 +749,7 @@ def _run(product: str, opts: Options) -> list[str] | None:
                     )
 
     with ThreadPoolExecutor(max_workers=opts.get("workers", 1)) as ex:
-        for _ in ex.map(do_block, blocks):
+        for _ in ex.map(do_group, groups):
             pass
     if failed_blocks[0] and not written:
         raise RuntimeError(f"[{NAME}] {failed_blocks[0]} block(s) failed and nothing was written")
