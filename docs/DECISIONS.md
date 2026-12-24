@@ -2850,13 +2850,13 @@ With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net
 
 - **The source counts more solar plants since 1 September 2025.** In `ec:si:public_power:solar` the highest hour goes from 374 MW in the last week of August to 835 MW on 1 September, while the installed power that ELES publishes hardly grew that month. The yearly sums (527 GWh in 2024, 783 in 2025, 1,705 in 2026 until 20 December) are therefore not growth. ENTSO-E has the same step.
 - **Load has two steps.** `ec:si:public_power:load` was raised in January 2018, and at midday on 1 September 2025 by about as much as solar.
-- **Load is wrong in single hours**, for example on 4 February 2026 at 17 and 18 UTC (127 MW at 18). Medians and the 10 to 90 % range are not moved by them; a maximum is. No record is shown.
+- **Load is wrong in single hours**, for example on 4 February 2026 at 17 and 18 UTC (127 MW at 18). Medians and the 10 to 90 % range are not moved by them; a maximum is. No record is shown. Since 24 December 2026 the known ones are marked and left out (D-215).
 - Lignite has no value in 2,930 of the 11,400 hours since September 2025, solar shows a few MW at night in 2026, and single hours of solar before 2022 are far too high. We hold no price of gas.
 
 **Shown.**
 
 - **Swings, September 2025 to December 2026.** Sun gives 11 % of load, run-of-river water 21 %, wind 0.05 %. The middle daily range is 629 MW for sun, 527 for water, 651 for load.
-- **More sun means less import, and this is nearly bookkeeping.** With load, water and Krško held equal, the balance of the system almost forces 100 MW less import for 100 MW more sun. That the result is 93 MW says only that the other power plants hardly adapt. The page says it so: "Sun replaces imports almost entirely, because the other power plants hardly adapt" ("Sonce skoro v celoti nadomesti uvoz, ker se druge elektrarne komaj prilagodijo"). It is no finding about trade.
+- **More sun means less import, and this is nearly bookkeeping.** With load, water and Krško held equal, the balance of the system almost forces 100 MW less import for 100 MW more sun. That the result is 92 MW says only that the other power plants hardly adapt. The page says it so: "Sun replaces imports almost entirely, because the other power plants hardly adapt" ("Sonce skoro v celoti nadomesti uvoz, ker se druge elektrarne komaj prilagodijo"). It is no finding about trade.
 - **The price falls with our sun, and falls about as much in the neighbouring countries.** The likely reason is that the sun shines on the whole region at once in one coupled market. Against the neighbours our own price moves little. Our load, sun, water, wind and Krško improve an estimate of the price only slightly on weeks that were not used for the fit. Before September 2025 no clear link is found.
 - **When Krško stood still, imports rose:** in all eight outages of four weeks or more since 2015, by 340 to 860 MW for nearly 700 MW gone, against the two weeks before and after. Our price against the neighbours' moved in both directions.
 - **The evening rise has grown** from 141 MW in 2018 and 178 in 2022 to 523 in 2026 (picture B).
@@ -2902,10 +2902,10 @@ With 50 for nothing allowed to each, the mean has 52 right, ECMWF 42 and the net
 
 | C, MW for 100 MW more sun | all borders | Austria | Croatia | Hungary | Italy |
 |---|---|---|---|---|---|
-| change of imports | −92.9 | −40.2 | −16.1 | −13.2 | −23.4 |
-| range | −98.7 to −87.2 | −68.2 to −15.9 | −41.9 to 11.8 | −22.3 to −3.1 | −40.0 to −6.9 |
+| change of imports | −92.4 | −40.1 | −15.7 | −13.2 | −23.4 |
+| range | −98.1 to −86.5 | −67.9 to −15.9 | −41.9 to 12.6 | −22.3 to −3.0 | −40.1 to −7.0 |
 
-C has 11,397 hours. The ends of the ranges may differ by a few tenths, or by about 1 to 2 MW for a single border, with other random draws. The split by border is loose, and for Croatia even the direction is open.
+C has 11,389 hours. It was calculated again on 24 December 2026 without 8 hours whose load is wrong at the source (D-215); before, with 11,397 hours, the change over all borders was −92.9. B did not change. The ends of the ranges may differ by a few tenths, or by about 1 to 2 MW for a single border, with other random draws. The split by border is loose, and for Croatia even the direction is open.
 
 **Days to play** (local days, hourly means, imports as the mean of the day):
 
@@ -3145,9 +3145,9 @@ The winter reading changes the picture: with the passes closed, a break that is 
 
 | Claim | Says | Why |
 |---|---|---|
-| Dear in winter when the grid is most loaded | holds | 91 to 97 of the 100 highest hours of each year 2019-2026 (91 to 98 without faulty hours) are in block 1, a tenth of all hours |
+| Dear in winter when the grid is most loaded | holds | 91 to 98 of the 100 highest hours of each year 2019-2026 are in block 1 (without the faulty hours of D-215; 91 to 97 with them), a tenth of all hours |
 | The same in summer, until the end of 2026 | does not hold | working days, 10-14 h against 0-5 h, middle values: 137 % in 2019, 118 in 2023, 85 in 2026, yet these hours are in the dearest summer block |
-| The hours from 2027 are better | in part | rank correlation of block and load in 2025: 0.66 against 0.48; but only 75 to 91 of the 100 highest hours |
+| The hours from 2027 are better | in part | rank correlation of block and load in 2025: 0.66 against 0.48; but only 78 to 91 of the 100 highest hours (75 to 91 with the faulty ones) |
 | Dear when energy is dear | in part | block 1 is 41 to 56 % above the mean price of the year in 2023-2026; not the aim of a network charge |
 | People moved their use because of it | in part: it moved, probably, and little; why is not shown | see below |
 | Some pay less, others more | holds | the calculator, and the regulator's typical customers |
@@ -3615,3 +3615,19 @@ A process that still runs older code is not held back by this: after a deploy th
 **What it changes:** of 11,367 public places three get another name, and none loses a position, a height or an attribute (counted on 24 December 2026, before the deploy). If a source ever brings many positions that only it knows, they can be kept in a table of their own for those with the right.
 
 **What was wrong before is restored by the next run of the registry**, with the titles of alerts, where a public source describes the place. The two pages disagree about the street of counter 9000009352; the public one stands, and the author is to be asked.
+
+## D-215: Wrong hours in the load of Energy-Charts are marked, not changed, and two pages leave them out (2026-12-24)
+
+**Context.** `ec:si:public_power:load` is wrong in single hours. One such evening had led to a wrong sentence on the page of the network charge (D-191). The store holds exactly what the source sent.
+
+**Decision.**
+
+- **A list of 39 hours** from 2015 to 2026 (`ODD_HOURS` in `ingest/energy_charts.py`), found by comparison with other sources, each looked at by a person. The connector marks load, residual load and the renewables' share of load in these hours `suspect`.
+- **Marked, not `invalid`.** The pages of the series show what the source says, and the means keep the values.
+- **Whoever calculates with load asks for the mark.** The pages "network-charge" and "sun-price" leave the hours out and say how many. Loads below 450 MW are still left out too, for an error that nobody has marked yet.
+- **Not in the list:** 1 and 2 December 2019 at 22 h, where the sources do not agree with each other, and the first days of September 2025, when the source began to count more solar plants (D-156): a step, no error.
+- **No automatic mark.** A rule on the series alone found fewer than half of these hours, as some errors last several hours. The comparison is repeated once a month by hand, and new hours come into the list after a look.
+
+**What it changed.** Network charge, of the 100 highest hours of what the grid brings in, those in block 1 (rules of 2024): 2019 from 92 to 96, 2020 and 2023 from 97 to 98, the other years as before. Sun price: 92 MW less import for 100 MW more sun, before 93; the evening rise is the same.
+
+**Consequences.** Files on disk get the mark with `mark_stored`, without a request, and are then loaded again; no value changes.

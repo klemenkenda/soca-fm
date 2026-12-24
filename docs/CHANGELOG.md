@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Wrong hours in the load of Energy-Charts are marked and left out of two pages (code, D-215)
+
+- 39 hours whose load is wrong at the source are marked `suspect` (load, residual load, renewables' share of load). No value changes.
+- The pages of the network charge and of sun, water and price leave them out and say so; their numbers were counted again.
+- To deploy: pull; `python -c "from soca_fm.ingest import energy_charts as e; print(e.mark_stored())"` (from the files on disk, no request; it prints the tables it wrote); wait for the load; `jobs restart api`; web build. No migration.
+
 ## 2026-12-24: The helper can read a part of a day (code)
 
 - Analyses of the helper take hours, for one night, one morning or the time between two hours, in local time, also over midnight and on the days when the clock changes. Which value belongs to an hour follows the time stamp of its series, the beginning or the end of the interval.

@@ -40,4 +40,5 @@ test('hours are set against the night, and prices against the mean of their day'
 });
 
 const keys = (o: object, at = ''): string[] => Object.entries(o).flatMap(([k, v]) => (typeof v === 'object' ? keys(v as object, `${at}${k}.`) : [`${at}${k} ${[...String(v).matchAll(/{{(\w+)}}/g)].map((m) => m[1]).sort().join(' ')}`]));
-test('both languages say the same things with the same numbers', () => expect(keys(sl)).toEqual(keys(en)));
+const once = (o: object) => [...new Set(keys(o).map((k) => k.replace(/_(one|two|few|other) /, ' ')))];
+test('both languages say the same things with the same numbers', () => expect(once(sl)).toEqual(once(en)));

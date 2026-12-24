@@ -8526,6 +8526,11 @@ export interface components {
             billed: components["schemas"]["ChargeBilled"][];
             /** Last Day */
             last_day: string | null;
+            /**
+             * Left Out
+             * @description Hours left out of the load, as the source has a wrong value there.
+             */
+            left_out: number;
             /** Rules */
             rules: components["schemas"]["ChargeRules"][];
             /**
@@ -11863,8 +11868,13 @@ export interface components {
              */
             last_day: string | null;
             /**
+             * Left Out
+             * @description Hours without a load, as the source has a wrong value there.
+             */
+            left_out: number;
+            /**
              * Load
-             * @description Without the values below 450 MW, which are errors of the source.
+             * @description Without known errors of the source and values below 450 MW.
              */
             load: (number | null)[];
             /**
@@ -11894,6 +11904,11 @@ export interface components {
             first: string;
             /** Imports */
             imports: components["schemas"]["SunChange"][];
+            /**
+             * Left Out
+             * @description Hours of the study without a load, as the source has a wrong value there.
+             */
+            left_out: number;
             /** More Mw */
             more_mw: number;
             /**
@@ -11958,6 +11973,11 @@ export interface components {
              * @default []
              */
             attribution: components["schemas"]["Credit"][];
+            /**
+             * Left Out
+             * @description Hours of these summers without a load, as the source has a wrong value there.
+             */
+            left_out: number;
             /** Years */
             years: components["schemas"]["SunPriceYear"][];
         };

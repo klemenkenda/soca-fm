@@ -27,7 +27,7 @@ export function Changes() {
             </section>
           )}
           <div className={shared.notes}>
-            <p>{t('sunPrice.period', { first: date(Date.parse(d.first)), last: date(Date.parse(d.end) - 1), studied: date(Date.parse(`${d.studied}T12:00Z`)) })}</p>
+            <p>{t('sunPrice.period', { first: date(Date.parse(d.first)), last: date(Date.parse(d.end) - 1), studied: date(Date.parse(`${d.studied}T12:00Z`)) })}{d.left_out > 0 && ` ${t('sunPrice.leftOut', { count: d.left_out })}`}</p>
             <details>
               <summary>{t('sunPrice.more')}</summary>
               <p>{t('sunPrice.fit')}</p>

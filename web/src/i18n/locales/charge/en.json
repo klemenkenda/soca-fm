@@ -15,6 +15,8 @@
   "hour": "Hour", "year": "Year", "block": "block {{b}}",
   "cheap": "price on the exchange: low", "dear": "high", "under": "less than at night (dashed circle)",
   "hits": "Of the {{top}} highest hours of {{year}}, {{n}} are in block 1 (rules: {{rule}}).",
+  "leftOut_one": "{{count}} hour with an odd value of the source is left out.",
+  "leftOut_other": "{{count}} hours with odd values of the source are left out.",
   "why": "The network charge pays for lines and transformers, so what counts is how much the grid has to bring in, not how much people use. It is the use less sun and wind.",
   "sunNote": "At noon people use much, but the sun covers a large part, also from roofs. The lines in a single village may behave differently: at noon the sun can load them in the other direction.",
   "useNote": "Since 1 September 2025 the source counts more solar plants, so do not compare the use before and after that day.",
@@ -47,9 +49,9 @@
   },
   "says": { "yes": "Holds", "no": "Does not hold", "partly": "Holds in part", "open": "Cannot be told" },
   "claim": {
-    "winter": { "title": "In winter it is dear when the grid is most loaded", "text": "Of the 100 highest hours of a year, 91 to 97 were in block 1, though it covers only a tenth of all hours.", "limit": "Years 2019–2026, rules until the end of 2026." },
+    "winter": { "title": "In winter it is dear when the grid is most loaded", "text": "Of the 100 highest hours of a year, 91 to 98 were in block 1, though it covers only a tenth of all hours.", "limit": "Years 2019–2026, rules until the end of 2026." },
     "summer": { "title": "In summer, too, it is dear when the grid is full", "text": "From 10 to 14 h on working days the grid has to bring in 15 % less than at night; in 2019 it was 37 % more. Until the end of 2026 these hours are in the dearest summer block, and the more loaded evening hours from 20 to 22 h in a cheaper one.", "limit": "This holds for what the grid brings in. Looking at all use, the old summer hours fit better than the new. Local lines may behave differently." },
-    "newHours": { "title": "The hours from 2027 are better", "text": "Over the whole year they fit the load better, above all in summer. But of the 100 highest hours of a year fewer fall in block 1: 75 to 91.", "limit": "The new hours were tested on the years 2019–2026. The regulator changed them because of the sun." },
+    "newHours": { "title": "The hours from 2027 are better", "text": "Over the whole year they fit the load better, above all in summer. But of the 100 highest hours of a year fewer fall in block 1: 78 to 91.", "limit": "The new hours were tested on the years 2019–2026. The regulator changed them because of the sun." },
     "price": { "title": "The dear blocks fall on hours when electricity is dear too", "text": "In block 1 electricity on the exchange cost 40 to 60 % more than the mean of the year in 2023–2026. But in summer the cheapest hours of a working day are, until the end of 2026, in the dearest summer block.", "limit": "The network charge is not meant to follow the price on the exchange, so a difference alone proves nothing." },
     "moved": { "title": "Use moved after the blocks came in", "text": "Probably, but only a little. On winter working days the load from 17 to 20 h, against that from 20 to 22 h, is about 1.6 % lower than in the winter before the blocks. At the hours when the block changes, use moved to the cheaper side; among the neighbours we do not see this at all four hours. The highest peak is not lower.", "limit": "This is no proof: there are only two winters before the change to compare with, and at one of these hours use was already moving that way the winter before. Heat pumps, cars and batteries may be the reason as well." },
     "who": { "title": "Some pay less, others more", "text": "A typical house pays less, a large home less still. Firms on medium and high voltage pay more: with the same use day and night about 31 % and 179 % in 2026.", "limit": "By the regulator's data the smallest homes pay about the same as in 2023. A home can pay more too: try a car that charges in the evening." },
@@ -59,5 +61,5 @@
   "lines": "We do not have the load of single transformers and local lines. That may be a better reason for the blocks than the country as a whole shows.",
   "sources": "Sources:",
   "source": { "report2025": "report of the energy regulator for 2025", "report2024": "for 2024", "act": "act on the network charge (September 2025)", "tariffs2027": "tariffs for 2027", "lists": "price lists of SODO", "sta": "STA, 29 June 2026" },
-  "studied": "Load and price: Energy-Charts. The numbers are from the study of 23 December 2026."
+  "studied": "Load and price: Energy-Charts. The numbers are from the study of 23 December 2026, counted again on 24 December without odd values of the source."
 }

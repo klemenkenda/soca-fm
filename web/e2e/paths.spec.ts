@@ -827,6 +827,7 @@ test('sun, water and price: the day plays, and what is not known yet is not on t
   await parts.nth(3).scrollIntoViewIfNeeded();
   await expect(parts.nth(3).getByRole('img')).toHaveCount(2);
   await expect(parts.nth(3)).toContainText('Italy North');
+  await expect(parts.nth(3)).toContainText('8 hours with odd values of the source are left out.');
 });
 
 test('the network charge: the clock follows its switches, and a home may also pay more', async ({ page }) => {
@@ -836,6 +837,7 @@ test('the network charge: the clock follows its switches, and a home may also pa
   const clock = parts.first();
   await expect(clock).toContainText('Summer working day 2026: from 10 to 14 h 15 % less than at night');
   await expect(clock).toContainText('Block at noon: 2, in the evening: 3.');
+  await expect(clock).toContainText('38 hours with odd values of the source are left out.');
   await clock.getByRole('button', { name: 'What people use' }).click();
   await expect(clock).toContainText('from 10 to 14 h 40 % more than at night');
   await clock.getByRole('button', { name: 'From 2027' }).click();

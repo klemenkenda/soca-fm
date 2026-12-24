@@ -70,6 +70,23 @@ def test_what_the_grid_brings_in_is_use_less_sun_and_the_highest_hours_are_count
     assert year["hits"]["grid"] == {"2024": working, "2027": 0}  # 12 to 13 h is in block 1 only until 2026
 
 
+def test_hours_marked_at_the_source_are_left_out_of_the_load(frame, monkeypatch):
+    odd = frame.index[1000]
+    frame.loc[odd, charge.USE] = 9000
+    found = {k: {"series_id": i, "source_id": 1} for i, k in enumerate(charge.KEYS)}
+    monkeypatch.setattr(charge.registry, "series_of_keys", lambda conn, access, keys: found)
+    monkeypatch.setattr(charge.registry, "newest", lambda conn, access, key: None)
+    monkeypatch.setattr(charge, "_hours", lambda *a: frame.copy())
+    seen = []
+    monkeypatch.setattr(charge, "usual", lambda f: seen.append(f) or [])
+    for marks in ([], [(charge.USE, odd.to_pydatetime())]):
+        monkeypatch.setattr(charge.registry, "marked", lambda conn, access, keys, flag, first, end, m=marks: m)
+        body, _ = charge.years(None, None, dt.date(2026, 1, 1))
+        assert body["left_out"] == len(marks)
+    assert seen[0].loc[odd, charge.USE] == 9000 and pd.isna(seen[1].loc[odd, charge.USE])
+    assert seen[1].loc[odd, charge.SOLAR] == frame.loc[odd, charge.SOLAR]
+
+
 def test_a_year_that_has_just_begun_is_not_shown(frame):
     assert charge.usual(frame.iloc[: 24 * 200]) == []
 

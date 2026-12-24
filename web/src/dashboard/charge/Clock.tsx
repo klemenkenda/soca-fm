@@ -140,6 +140,7 @@ function Face({ charge }: { charge: Charge }) {
         <li><i className={css.load} data-under="" />{t('networkCharge.under')}</li>
       </ul>
       {code !== 'before' && <p>{t('networkCharge.hits', { year: year.year, n: year.hits[measure][code], top: charge.top, rule: t(`networkCharge.rule.${code}`) })}</p>}
+      {charge.left_out > 0 && <p className={css.note}>{t('networkCharge.leftOut', { count: charge.left_out })}</p>}
       <p className={css.note}>{t('networkCharge.why')}</p>
       <p className={css.note}>{t('networkCharge.sunNote')} {measure === 'use' && t('networkCharge.useNote')}</p>
       <Table

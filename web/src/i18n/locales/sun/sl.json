@@ -84,6 +84,10 @@
     "HU": "Madžarska",
     "IT": "Severna Italija"
   },
+  "leftOut_one": "Izpustili smo {{count}} uro z nenavadno vrednostjo vira.",
+  "leftOut_two": "Izpustili smo {{count}} uri z nenavadnimi vrednostmi vira.",
+  "leftOut_few": "Izpustili smo {{count}} ure z nenavadnimi vrednostmi vira.",
+  "leftOut_other": "Izpustili smo {{count}} ur z nenavadnimi vrednostmi vira.",
   "period": "Obdobje: {{first}} – {{last}}. Študija: {{studied}}.",
   "fit": "Vsako uro primerjamo z običajno za njen mesec in čas dneva. Izračun upošteva enako porabo, vodo v rekah in moč Krškega; plina in premoga ne. Pokaže, kaj gre skupaj, ne kaj kaj povzroči.",
   "range": "Tanka črta je razpon, v katerem je rezultat s 95-odstotno zanesljivostjo. Dobimo ga s 1000 ponovitvami z naključno izbranimi tedni.",
