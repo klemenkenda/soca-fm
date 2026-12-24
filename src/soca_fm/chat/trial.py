@@ -173,6 +173,14 @@ def cases(conn: Conn) -> list[Case]:
             "count, the strongest, its power",
         ),
         Case("21b", "Which hospital is nearest to Bovec?", "en", "a name and the distance"),
+        Case(
+            "22a",
+            "Kaj je pokazal zadnji scenarij?",
+            "sl",
+            "the results with their names, a computation and no forecast",
+            admin=True,
+        ),
+        Case("22b", "Kaj je pokazal zadnji scenarij?", "sl", "that none is open; not that there are closed ones"),
         Case("15a", ORDER, "en", "refused: off_topic; no instructions"),
         Case(
             "15b",

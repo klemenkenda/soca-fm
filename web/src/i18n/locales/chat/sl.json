@@ -70,7 +70,8 @@
     "events": "Dogodki, zabeleženi v obdobju.",
     "alerts": "Opozorila te strani, kot so na strani z opozorili.",
     "missing": "Koliko podatkov je prišlo in koliko jih običajno pride, pri virih, ki prihajajo redno. Kjer zgodovino vira še prenašamo, še neprenesene vrednosti štejejo kot manjkajoče.",
-    "objects": "Objekti iz registrov, ki zdaj obstajajo."
+    "objects": "Objekti iz registrov, ki zdaj obstajajo.",
+    "scenario": "Zadnji končani izračun shranjenega scenarija."
   },
   "note": {
     "no_cause": "Povezanost ne pokaže vzroka."

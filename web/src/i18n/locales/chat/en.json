@@ -70,7 +70,8 @@
     "events": "Events recorded in the period.",
     "alerts": "Alerts of this site, as on the page of alerts.",
     "missing": "How much came against how much usually does, for data that come regularly. Where the history of a source is still being fetched, the part to come counts as missing.",
-    "objects": "Objects of the registers that exist now."
+    "objects": "Objects of the registers that exist now.",
+    "scenario": "The newest finished run of a saved scenario."
   },
   "note": {
     "no_cause": "Going together shows no cause."

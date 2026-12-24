@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper tells the results of saved scenarios, D-209 (code)
+
+- "What did the last scenario show?" is answered for people with internal data, as the page of scenarios is: the totals of the newest finished run, with its limits below. It starts none and changes none.
+- The language model gets the kind of the scenario and the names of its results, never the title or a value, and it is told which words the kind of claim allows.
+- To deploy: pull, build the web, `jobs restart chat`. No migration.
+
 ## 2026-12-24: One rule for the names of all small plants (code)
 
 - What held for small hydropower plants now holds for solar, wind, biogas and the other small ones from OpenStreetMap: a name is kept when it begins with a settlement or a stream nearby, or is that of a company, a public body or a plant of our table. Else the plant is called after its kind and settlement.
