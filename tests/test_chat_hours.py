@@ -115,14 +115,40 @@ def test_no_values_are_never_a_zero(conn):  # noqa: F811
 def test_missing_values_are_said(conn):  # noqa: F811
     conn.execute("DELETE FROM obs WHERE series_id = 2 AND ts IN ('2026-01-01T22:00Z', '2026-01-01T23:00Z')")
     call = ("analyse", {"kind": "summary", "series_ids": [2], **NIGHT})
-    turn, model = one(conn, call, answer("Up to {r1.max}."))
+    turn, model = one(conn, call, answer("Up to {r1.max} between 22:00 and 6:00."))
     assert turn["written_by"] == "model" and turn["text"].endswith("there are 6 of 8 expected values.")
     assert "not_all_values_of_these_hours" in model.text
-    turn, _ = one(conn, call, answer("Up to {r1.max}, from {r1.n} of {r1.n_expected} values."))
-    assert turn["text"] == "Up to 16 °C, from 6 of 8 values."
+    turn, _ = one(conn, call, answer("Up to {r1.max} from 22:00 to 06:00, {r1.n} of {r1.n_expected} values."))
+    assert turn["text"] == "Up to 16 °C from 22:00 to 06:00, 6 of 8 values."
     beside = ("latest", {"series_ids": [4]})
     turn, _ = one(conn, call, beside, answer("Now {r2.last}."))
     assert "expected" not in turn["text"]
+
+
+@pytest.mark.parametrize(
+    ("lang", "text", "added"),
+    [
+        ("sl", "Med 22.00 in 6.00 je bilo do {r1.max}.", False),
+        ("sl", "V noči, med 22. in 6. uro, je bilo do {r1.max}.", False),
+        ("en", "Between 22.00 and 6.00 it was up to {r1.max}.", False),
+        ("en", "From {r1.from} to {r1.to} it was up to {r1.max}.", False),
+        ("sl", "V izbranem delu noči je bilo do {r1.max}.", True),
+    ],
+)
+def test_the_answer_always_names_its_hours(conn, lang, text, added):  # noqa: F811
+    call = ("analyse", {"kind": "summary", "series_ids": [2], **NIGHT})
+    asked = "Kako toplo je bilo v noči na 2. januar 2026, med 22. in 6. uro?"
+    turn, _ = one(conn, call, answer(text, lang=lang), lang=lang, question=asked)
+    assert turn["written_by"] == "model" and "16 °C" in turn["text"]
+    assert turn["text"].endswith("\nUre: od 1. 1. 2026 ob 22:00 do 2. 1. 2026 ob 06:00.") is added
+    assert added or "\n" not in turn["text"]
+
+
+def test_a_time_of_the_hours_is_known_with_a_point_too():
+    clock = {(22, 0), (6, 0)}
+    assert not any(c.isdigit() for c in words._without_times("med 22.00 in 6.00", clock))
+    for other in ("med 21.00 in 5.00", "in 6.00 mm"):
+        assert any(c.isdigit() for c in words._without_times(other, clock))
 
 
 def test_what_has_no_hours_and_what_cannot_be_asked(conn):  # noqa: F811
@@ -154,7 +180,9 @@ def test_a_part_of_a_day_is_not_told_from_whole_days(conn):  # noqa: F811
     hours = ("analyse", {"kind": "summary", "series_ids": [2], **NIGHT})
     turn, model = one(conn, whole, answer("Up to {r1.max}."), hours, answer("Up to {r2.max}."), **asked)
     assert "your results are of whole days" in model.text
-    assert turn["text"] == "Up to 16 °C." and turn["written_by"] == "model"
+    assert (
+        turn["text"].startswith("Up to 16 °C.\nHours: from 1 January 2026 at 22:00") and turn["written_by"] == "model"
+    )
     turn, _ = one(conn, whole, answer("Up to {r1.max}."), **asked)  # said to the end: our words, with the days
     assert turn["written_by"] == "server" and "Period:" in turn["text"]
     for fine in ("The lowest was {r1.min}, at {r1.min_at}.",):

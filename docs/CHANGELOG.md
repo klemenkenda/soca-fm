@@ -17,6 +17,12 @@ Times are local (CET) unless marked UTC.
 - The pages of the network charge and of sun, water and price leave them out and say so; their numbers were counted again.
 - To deploy: pull; `python -c "from soca_fm.ingest import energy_charts as e; print(e.mark_stored())"` (from the files on disk, no request; it prints the tables it wrote); wait for the load; `jobs restart api`; web build. No migration.
 
+## 2026-12-24: The answer of the helper names the hours it is about (code)
+
+- The hours of a part of a day may be written with a point too ("med 22.00 in 6.00"); that went back to the model as a number from nowhere, and it left the hours out.
+- Where the words of the model do not name the hours, our server adds the line "Hours: from ... to ...".
+- To deploy: pull; `jobs restart chat`. Then `trial --send --only 26b`.
+
 ## 2026-12-24: The helper can read a part of a day (code)
 
 - Analyses of the helper take hours, for one night, one morning or the time between two hours, in local time, also over midnight and on the days when the clock changes. Which value belongs to an hour follows the time stamp of its series, the beginning or the end of the interval.

@@ -128,7 +128,8 @@ _DATES = (
 
 # a time of day: 02:00, and 2.00 only after a word that says so
 _CLOCK = re.compile(
-    r"\b(\d{1,2}):(\d\d)(?::00)?\b|(?<=\b(?:at|to|do|od|ob) )(\d{1,2})\.(\d\d)\b(?!\.?\d)(?!\.\s?\d)", re.IGNORECASE
+    r"\b(\d{1,2}):(\d\d)(?::00)?\b|(?:(?<=\b(?:at|to|do|od|ob|in) )|(?<=\b(?:med|and) )|(?<=\bfrom )|(?<=\bbetween ))(\d{1,2})\.(\d\d)\b(?!\.?\d)(?!\.\s?\d)",
+    re.IGNORECASE,
 )
 
 
@@ -426,6 +427,17 @@ def hours(lo: dt.datetime, hi: dt.datetime, lang: str) -> str:
     """The part of a day that an answer of ours is about."""
     first, last = (shown(Value(x, form="time"), lang) for x in (lo, hi))
     return f"Ure: od {first} do {last}." if lang == "sl" else f"Hours: from {first} to {last}."
+
+
+def says_hours(text: str, key: str, lo: dt.datetime, hi: dt.datetime) -> bool:
+    """Do the words name both ends of the hours of the result ``key``, by place holders or as people write them?"""
+
+    def said(name: str, at: dt.datetime) -> bool:
+        local = at.astimezone(ZONE)
+        clock = rf"(?<![\d.:])0?{local.hour}(?:[.:]{local:%M}|\.?(?=\s+(?:in|do|and|to|uro|ure|h|am|pm)\b))(?!\d)"
+        return f"{{{key}.{name}}}" in text or bool(re.search(clock, text))
+
+    return said("from", lo) and said("to", hi)
 
 
 def of_expected(title: str, n: int, most: int, lang: str) -> str:
