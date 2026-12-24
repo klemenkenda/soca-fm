@@ -1,6 +1,7 @@
 source,feed,how,delay_h,why
 arso_live,,split,,weather; waters and air come from different files
 eimv,,split,,air and water every hour; weather every three
+maribor_air,,split,,the newest hour every hour; the last three days once a day
 port_koper,,split,,noise and dust have clocks of their own
 entsoe,,split,,a country or zone each
 gie,,split,,storage and LNG are published apart

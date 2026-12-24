@@ -3584,6 +3584,22 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **Consequences.** The training data may use the source in-house. There the months that both have stand twice, in sums of an hour and in means of its quarters; the rule for copies does not see it, as it compares equal values.
 
+## D-213: Air in Maribor, NLZOH's stations Tezno and Pohorje, live, with a login only (2026-12-24)
+
+**Context.** The city of Maribor shows the hourly air of five stations on its map "Maribor - okolje in zdravje". Three are ARSO's, which we have. Tezno (PM10, PM2.5, PM1, ozone, nitrogen dioxide and oxides, temperature) and Pohorje (ozone) are of the National Laboratory of Health, Environment and Food (NLZOH), and we had neither. The map's data service answers without a key. Between two looks on 24 December 2026, at 07:54 and 08:12 UTC, all eight series advanced by an hour.
+
+**Decision.**
+
+- **Restricted**, places too. The page of the legal notice is empty, the map says only that the values are informative and not finally confirmed. A letter is ready for the owner to send; if the answer is no, the job is stopped and the source removed.
+- **The time is local time, end of the hour**, though the service writes it as UTC. Ozone at Vrbanski plato, ARSO's station on the same map, equals `eea_aq` in every hour of two weeks in July and two in December 2025, moved by two hours and by one. For Tezno it is shown by its correlation with that station only.
+- **One hour a year is left out:** in October the service has one value for the two hours named 2:00.
+- **Every value is preliminary**, those of past years too.
+- **Requests:** two an hour, eight more once a day for what came late. A refusal stops everything for 24 hours.
+- **History once**, about 110 requests, ten seconds apart, from sentinel, after the live part has run for some hours. The main quantities come first. It stops at a refusal, a fault or a slow answer, and goes on later without asking for anything twice. The raw answers are kept and backed up.
+- **ARSO's weather station "Maribor - Tezno"**, whose series end in 1962, is another place 2.6 km away; the two are not joined.
+
+**Not taken:** the map's noise (computed, by district), groundwater and soil (samples), and the wells for drinking water.
+
 ## D-214: A source that is not public never changes what a public place shows (2026-12-24)
 
 **Context.** The hourly counts of Nova Gorica (D-212) have the counters of the published set, by the same code. Of two descriptions of one code the registry took the one with the better position or name, whoever gave it. So three public counters got the words of a source that needs a login: "Solkanska obvoznica" became "Vojkova cesta", and two names were spelled in another way.

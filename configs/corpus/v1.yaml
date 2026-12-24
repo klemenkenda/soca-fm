@@ -120,6 +120,7 @@ licence:
   lpt_parking: inside
   eimv: inside           # non-commercial use only (D-208; added after the list was confirmed). Zavodnje and Velenje have older values
                          # in eea_aq: the same stations, so not two signals
+  maribor_air: inside    # no licence stated (D-213; added after the list was confirmed)
   port_koper: inside     # no licence stated (D-211; added after the list was confirmed)
   nap: inside            # terms of the B2B registration
   traffic: inside
