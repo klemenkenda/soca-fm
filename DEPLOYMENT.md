@@ -127,6 +127,7 @@ One supervisor runs every live source, the unfinished one-off downloads and the 
 | `jobs status` | All jobs, last good run, next run, open problems |
 | `jobs restart JOB` | Run or restart now |
 | `jobs pause JOB` / `jobs resume JOB` | Stop and continue; the job name `downloads` means all one-off downloads |
+| `jobs pause "arso_meteo --dataset monthly"` / `jobs resume …` | The same for a single download, by its command as `jobs status` shows it or by its job name (`dl_…`). It stays stopped, also after a restart and when all downloads are resumed, until it is resumed itself |
 | `python -m soca_fm.ingest._arso_calm` | How much ARSO's weather archive is asked for at once, and whether it rests or is stopped |
 | `python -m soca_fm.ingest._arso_calm resume` | Lets that archive ask again after ARSO refused it. **Only a person decides this**, after a look at the reason on /ops; no program and no assistant runs it without their word |
 | `jobs reload` | Reload the supervisor |

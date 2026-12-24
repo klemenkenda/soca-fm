@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: A single download of history can be paused (code)
+
+- `jobs pause "<command>"` and `jobs resume "<command>"` hold and free one download, by its command as `jobs status` shows it or by its job name (`dl_…`). Until now only all of them could be paused together. The pause is a file, so it outlives a restart and a deployment; neither the queue nor a failed run before it starts such a download, and resuming `downloads` leaves it paused. The others of its queue go on.
+- A name that is not known is refused, and nothing is done. Before, such a pause was accepted and held nothing.
+- The pages say "paused by us" in place of "paused".
+- To deploy: pull; `jobs reload`; build of the web. No migration. No download starts by it: what is paused stays paused.
+
 ## 2026-12-24: An alert on an impossible value ends when the value is marked invalid, also after its time moved (code)
 
 - An open alert "value outside the valid range" skipped a newest value older than the one it had seen last. When the times of a feed are put right, or a value is taken back, that is the only value there is, and the alert stayed open for four days. Now the newest value there is decides.

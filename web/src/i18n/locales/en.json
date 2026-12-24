@@ -1283,7 +1283,7 @@
     "states": {
       "running": "running",
       "idle": "waiting for its time",
-      "paused": "paused",
+      "paused": "paused by us",
       "queued": "queued",
       "waiting": "waiting",
       "standby": "standby",
@@ -1557,7 +1557,7 @@
         "queued": "queued",
         "retry": "waiting before the next attempt",
         "by_hand": "started by hand",
-        "paused": "paused",
+        "paused": "paused by us",
         "idle": "not started yet"
       },
       "behind": "behind {{name}}",

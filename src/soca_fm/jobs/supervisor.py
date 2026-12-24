@@ -537,11 +537,12 @@ class Supervisor:
                 )
 
     def downloads(self, now: float) -> None:
-        """Each lane works through its commands one at a time, again and again until done."""
+        """Each lane works through its commands one at a time, again and again until done. One that is paused by
+        its own name (``pause-dl_...``) is passed over, also when all others go on; its queue does not wait for it."""
         self.replan(now)
         if not self.plan.get("commands"):
             return
-        paused, known = (C.CONTROL / "pause-downloads").exists(), set()
+        everything, known = (C.CONTROL / "pause-downloads").exists(), set()
         for key, cmds in lanes().items():
             self.look()
             busy = self.lane_by_hand(cmds)
@@ -550,6 +551,8 @@ class Supervisor:
                 known.add(c)
                 d = self.down.setdefault(c, {"state": "idle"})
                 d.update(lane=key, job=slug(c), plan=self.plan["commands"].get(c), next=None)
+                d["paused_alone"] = (C.CONTROL / f"pause-{d['job']}").exists()
+                paused = everything or d["paused_alone"]
                 if d.get("last_start") and self.follow(d["job"], d, now):
                     if paused:
                         self.stop(d["job"], d)
@@ -557,8 +560,8 @@ class Supervisor:
                 elif self.by_hand("soca_fm.ingest " + c):
                     d["state"], busy = "by hand", True
                 else:
-                    todo.append((c, d))
-            for c, d in todo:
+                    todo.append((c, d, paused))
+            for c, d, paused in todo:
                 if d.get("last_end") and d.get("judged") != d["last_end"]:
                     self.judge(d)
                 if left(d) == 0:

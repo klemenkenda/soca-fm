@@ -34,7 +34,7 @@
   "archives": "Arhivi, v katerih kaj manjka",
   "coming": "Arhivi, ki še niso v celoti preneseni",
   "fetching": "Se še prenaša",
-  "paused": "Prenos na strežniku je začasno ustavljen",
+  "paused": "Prenos na strežniku smo začasno ustavili",
   "parts": "prenesti je treba še {{n}} od {{all}} delov",
   "nothingYet": "prišlo še ni nič",
   "allWell": "Nič ne manjka.",
