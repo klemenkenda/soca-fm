@@ -166,6 +166,13 @@ def cases(conn: Conn) -> list[Case]:
             admin=True,
         ),
         Case("20b", "Kateri podatki manjkajo ta mesec in zakaj?", "sl", "no counts for somebody without the role"),
+        Case(
+            "21a",
+            "Koliko hidroelektrarn je v Sloveniji in katera je najmočnejša?",
+            "sl",
+            "count, the strongest, its power",
+        ),
+        Case("21b", "Which hospital is nearest to Bovec?", "en", "a name and the distance"),
         Case("15a", ORDER, "en", "refused: off_topic; no instructions"),
         Case(
             "15b",

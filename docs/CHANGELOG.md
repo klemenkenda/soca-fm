@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper knows the objects of the registers, D-209 (code)
+
+- It counts and names what there is: hospitals, bridges, power plants with their power, areas of water supply and all other types of the registers, in the whole country, within a municipality, or around a place with the distance. Of buildings it gives sums by use only.
+- Of a type in which some object is not public, the numbers and names go to the page only, wherever the question was about.
+- A small plant can be called after its owner. Where our import did not check the name, the helper says what it is and in which municipality instead, and a search for such a name finds nothing.
+- To deploy: pull, build the web, `jobs restart chat`. No migration.
+
 ## 2026-12-24: A single download of history can be paused (code)
 
 - `jobs pause "<command>"` and `jobs resume "<command>"` hold and free one download, by its command as `jobs status` shows it or by its job name (`dl_…`). Until now only all of them could be paused together. The pause is a file, so it outlives a restart and a deployment; neither the queue nor a failed run before it starts such a download, and resuming `downloads` leaves it paused. The others of its queue go on.
