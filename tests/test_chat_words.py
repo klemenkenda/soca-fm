@@ -77,6 +77,13 @@ def test_a_hidden_result_has_whole_sentences_with_our_values():
     assert fill("The open one rose to {r2.max}. The other has a mean of {r1.mean}.", beside, "?", [], "en")
 
 
+def test_half_lie_between_the_quarters():
+    r = {"r1": Result("a", "b", {"q1": Value(1.5, "°C"), "q3": Value(4.0, "°C"), "max": Value(9.0, "°C")}, hidden=True)}
+    assert fill("Polovica je med {r1.q1} in {r1.q3}.", r, "?", [], "sl") == "Polovica je med 1,5 °C in 4 °C."
+    with pytest.raises(NotFromData):
+        fill("Polovica je pod {r1.max}.", r, "?", [], "sl")
+
+
 @pytest.mark.parametrize("number_", ["98.6 MW", "41.7 MW", "42 MW", "7.3 MW"])
 def test_a_guess_at_a_hidden_value_is_refused_alike_right_or_wrong(number_):
     with pytest.raises(NotFromData) as e:

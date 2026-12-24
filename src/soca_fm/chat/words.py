@@ -355,7 +355,10 @@ def fill(
             continue
         raise NotFromData("a number that no tool gave", (m[0] + after[:12]).strip())
     said = " ".join([question, *names]).casefold()
+    quarters = any(m[2] in ("q1", "median", "q3") for m in _HOLDER.finditer(text))  # half lie between the quarters
     for word in _IN_WORDS.findall(bare):
+        if quarters and re.fullmatch(r"half|polovic\w*", word, re.IGNORECASE):
+            continue
         if word.casefold() not in said:
             raise NotFromData("a number in words", word)
 
