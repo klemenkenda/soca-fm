@@ -1,11 +1,11 @@
 {
   "commands": [
     "arso_meteo --dataset daily --station-types 3",
-    "arso_meteo --dataset halfhourly --start 2015-01-01",
     "arso_meteo --dataset daily --station-types 1,2 --start 2015-01-01",
-    "arso_meteo --dataset halfhourly --start 1991-01-01 --end 2014-12-31",
+    "arso_meteo --dataset monthly",
     "arso_meteo --dataset daily --station-types 1,2 --end 2014-12-31",
-    "arso_meteo --dataset monthly"
+    "arso_meteo --dataset halfhourly --start 2015-01-01",
+    "arso_meteo --dataset halfhourly --start 1991-01-01 --end 2014-12-31"
   ],
   "legacy": []
 }

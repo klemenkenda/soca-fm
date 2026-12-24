@@ -44,6 +44,7 @@ KINDS = {
     "arso_tunnel": "the ssh tunnel through the backup machine, by which ARSO is reached, is down",
     "arso_direct": "ARSO does not answer the main machine directly; requests go through the tunnel",
     "arso_paused": "requests to ARSO are paused after a refusal",
+    "arso_archive": "the weather archive of ARSO is stopped after a refusal, until a person lets it go on",
 }
 
 # checks whose texts hold numbers of our own only: free disk, minutes, numbers of rows
