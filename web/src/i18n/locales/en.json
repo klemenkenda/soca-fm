@@ -2281,6 +2281,8 @@
     "spike": "a jump of {{value}} and back",
     "jump": "at once from {{from}} to {{to}}",
     "jumpTogether": "{{n}} series jumped at once",
+    "crowd": "{{source}}: {{n}} of {{of}} series jumped at once",
+    "crowdWhy": "So many at once: the source or its collection, or an event as large as the source.",
     "neighbour": "{{value}}, the stations near it {{median}}",
     "expected": "above {{threshold}} from {{from}}, probability {{probability}}%, middle forecast at most {{peak}}",
     "peak": "peak {{value}}, threshold {{threshold}}"

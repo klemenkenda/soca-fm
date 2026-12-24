@@ -31,7 +31,7 @@ import { useOfficial } from '../components/alerts/useOfficial';
 import { areaOf, byArea, SEVERITY_COLOUR } from '../components/board/official';
 import { AlertIcon } from '../components/alerts/AlertIcon';
 import { placeAsAlert } from '../components/alerts/missing';
-import { detailOf, glyphOf, shapeOf } from '../components/alerts/kinds';
+import { detailOf, glyphOf, shapeOf, titleOfAlert } from '../components/alerts/kinds';
 import { Attribution } from '../components/Attribution';
 import { eventColour, quakeColour } from '../colours';
 import { QuakeLegend } from '../components/overview/QuakeLegend';
@@ -772,7 +772,7 @@ export function MapPage() {
                     onClick={() => a.entity_id != null && pick(a.entity_id)}
                   >
                     <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} size={24} />
-                    <span>{a.title}</span>
+                    <span>{titleOfAlert(a, t)}</span>
                     <small>
                       {t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, now)},{' '}
                       {t('alerts.since', { age: formatAge((now - Date.parse(a.opened_at)) / 1000, lang) })}

@@ -13,7 +13,7 @@ import { Download } from '../components/Download';
 import { Originals } from '../components/Originals';
 import { SeriesTable } from '../components/SeriesTable';
 import { Answer } from '../components/states';
-import { creditOf, SourceNote } from '../components/Attribution';
+import { creditOf, licenceOf, SourceNote, unnamedLicence } from '../components/Attribution';
 import { withoutSeries } from '../components/catalogue/noSeries';
 import { formatCount, formatDay, formatNumber, plainCode } from '../format';
 import css from './page.module.css';
@@ -59,7 +59,7 @@ export function Source() {
               </dd>
               <dt>{t('source.licence')}</dt>
               <dd>
-                {data.licence ?? t('source.noLicence')}
+                {data.licence && !unnamedLicence(data.licence) ? data.licence : licenceOf(t, data.licence)}
                 {web(data.licence_url) && (
                   <>
                     {' '}
@@ -67,6 +67,12 @@ export function Source() {
                       {t('source.licenceText')}
                     </a>
                   </>
+                )}
+                {/* what our record says beyond that, in English */}
+                {data.licence && unnamedLicence(data.licence) && !/^not stated( by the publisher)?\.?$/i.test(data.licence) && (
+                  <span className={css.sub} lang="en">
+                    {data.licence}
+                  </span>
                 )}
               </dd>
               {data.attribution && (

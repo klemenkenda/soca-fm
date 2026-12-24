@@ -23,7 +23,7 @@ import { AlertKey } from '../components/alerts/AlertKey';
 import { Expected } from '../components/alerts/Expected';
 import { OfficialList } from '../components/alerts/OfficialWarnings';
 import { Incidents } from '../components/alerts/Incidents';
-import { detailOf, glyphOf, lastMeasurement, shapeOf } from '../components/alerts/kinds';
+import { detailOf, glyphOf, lastMeasurement, shapeOf, textOfAlert, titleOfAlert } from '../components/alerts/kinds';
 import { alertsOf, measurementName, placeAsAlert, placeDetail, placeTitle, sourceAsAlert, sourceDetail, sourceTitle, unseen } from '../components/alerts/missing';
 import { Attribution } from '../components/Attribution';
 import { Failed, Loading } from '../components/states';
@@ -462,7 +462,7 @@ function AlertRow({
       <button type="button" className={css.head} aria-expanded={open} onClick={onToggle}>
         <AlertIcon shape={shapeOf(a)} glyph={glyphOf(a)} level={a.level} size={30} />
         <span className={css.what}>
-          <b>{a.title}</b>
+          <b>{titleOfAlert(a, t)}</b>
           <small>
             {t(`chart.level.${a.level}`)}, {detailOf(a, t, lang, now)}
             {others.length > 0 && `; ${t('alertsPage.alsoOpen', { count: others.length })}`}
@@ -477,13 +477,13 @@ function AlertRow({
       </button>
       {open && (
         <div className={css.body}>
-          {a.text && !last && <p>{a.text}</p>}
+          {a.text && !last && <p>{textOfAlert(a, t)}</p>}
           {others.length > 0 && (
             <ul className={css.others} aria-label={t('alertsPage.sameIncident')}>
               {others.map((o) => (
                 <li key={o.alert_id}>
                   <AlertIcon shape={shapeOf(o)} glyph={glyphOf(o)} level={o.level} size={20} />
-                  {o.title}, {t(`chart.level.${o.level}`)}, {formatInstant(o.opened_at, lang)}
+                  {titleOfAlert(o, t)}, {t(`chart.level.${o.level}`)}, {formatInstant(o.opened_at, lang)}
                   {operator && o.state === 'open' && !o.acknowledged_at && <Acknowledge ids={[o.alert_id]} compact />}
                 </li>
               ))}

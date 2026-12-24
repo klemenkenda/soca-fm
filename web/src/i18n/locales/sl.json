@@ -2375,6 +2375,8 @@
     "spike": "skok za {{value}} in vrnitev",
     "jump": "naenkrat z {{from}} na {{to}}",
     "jumpTogether": "hkratni skok, število nizov: {{n}}",
+    "crowd": "{{source}}: število nizov, ki so skočili hkrati: {{n}} od {{of}}",
+    "crowdWhy": "Toliko naenkrat: vzrok je pri viru ali pri zbiranju podatkov ali pa gre za dogodek, ki zadeva celoten vir.",
     "neighbour": "{{value}}, bližnje postaje {{median}}",
     "expected": "nad {{threshold}} od {{from}}, verjetnost {{probability}} %, srednja napoved največ {{peak}}",
     "peak": "višek {{value}}, prag {{threshold}}"
