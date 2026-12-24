@@ -19,7 +19,7 @@
 .name { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 4px 0; font: inherit; font-size: 14px; font-weight: 600; color: var(--fg); text-align: left; background: none; border: 0; cursor: pointer; }
 .name::before { content: '▸'; flex: none; color: var(--dim); font-size: 11px; }
 .name[aria-expanded='true']::before { content: '▾'; }
-.empty { padding: 4px 0 4px 17px; font-size: 14px; font-weight: 600; }
+.empty { padding: 4px 0 4px 11px; font-size: 14px; font-weight: 600; }
 .none { font-size: 13px; color: var(--dim); }
 .fetching { grid-column: 2 / -1; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 .place { padding-left: 18px; font-size: 13.5px; overflow-wrap: anywhere; }
