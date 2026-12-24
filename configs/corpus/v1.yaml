@@ -107,6 +107,8 @@ licence:
   atena: inside
   plants_live: inside    # NEK: not for commercial purposes
   lpt_parking: inside
+  eimv: inside           # non-commercial use only (D-208; added after the list was confirmed). Zavodnje and Velenje have older values
+                         # in eea_aq: the same stations, so not two signals
   nap: inside            # terms of the B2B registration
   traffic: inside
   arso_potresi: inside
