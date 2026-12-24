@@ -11,7 +11,8 @@ other substances, and the sheets on sediment and organisms, are only in the stor
 laboratory can measure with enough certainty (LOQ).
 
 **History, not live:** one file a year, of samples taken some times a year. It is run by hand, and ARSO is asked once for
-each file, through the gate that all its jobs share (``_arso_net``). Where an address no longer holds, look at the page of that year for the new one.
+each file, through the gate that all its jobs share (``_arso_net``). Its robots.txt is read first, and no file is asked for
+if it forbids one of them. Where an address no longer holds, look at the page of that year for the new one.
 
 Series: ``arso_river_quality:<station>:<variable>``, by day of sampling.
 """
@@ -24,7 +25,7 @@ import logging
 import math
 import re
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlsplit
 
 import pandas as pd
 
@@ -39,7 +40,8 @@ DOMAIN = "hydro"
 DESCRIPTION = "Water quality of rivers: ARSO's samples at 431 places, 2015 to 2024"
 AUTH = None
 BASE = "https://www.arso.gov.si/vode/podatki/arhiv/"
-# the newest version of each year as of June 2025
+ROBOTS = "https://www.arso.gov.si/robots.txt"
+# the newest version of each year; the page of the source links to them (web/src/components/originals.json) as of June 2025
 FILES = {
     2015: "Podatki - reke 2015 - voda in sediment.xlsx",
     2016: "Podatki - reke 2016.xlsx",
@@ -208,6 +210,50 @@ def _file(year: int):
     return source_dir(NAME) / "files" / f"rivers_{year}.xlsx"
 
 
+def forbidden(robots: str, urls: list[str]) -> list[str]:
+    """Those of ``urls`` that a robots.txt closes to us: the rules for all, and any for a program named as ours. The
+    longest rule that fits counts, and between two as long the one that allows; ``*`` and ``$`` as in RFC 9309."""
+    from .http import USER_AGENT
+
+    rules: list[tuple[bool, str]] = []
+    agents: list[str] = []
+    heading = False
+    for line in robots.splitlines():
+        key, _, text = (x.strip() for x in line.split("#")[0].partition(":"))
+        if key.lower() == "user-agent":
+            agents = [*agents, text.lower()] if heading else [text.lower()]
+            heading = True
+        elif key.lower() in ("allow", "disallow"):
+            heading = False
+            if text and any(a == "*" or (a and a in USER_AGENT.lower()) for a in agents):
+                rules.append((key.lower() == "allow", unquote(text)))
+    out = []
+    for url in urls:
+        path, best = unquote(urlsplit(url).path), (0, True)
+        for allowed, rule in rules:
+            fits = re.escape(rule.removesuffix("$")).replace(r"\*", ".*") + ("$" if rule.endswith("$") else "")
+            if re.match(fits, path):
+                best = max(best, (len(rule), allowed))
+        if not best[1]:
+            out.append(url)
+    return out
+
+
+def _ask_robots(sess: Any, urls: list[str]) -> None:
+    """One request. No robots.txt (404) forbids nothing; no clear answer is not taken for a yes."""
+    r = sess.get(ROBOTS, timeout=60)
+    if r.status_code == 404:
+        log.info("[%s] ARSO has no robots.txt", NAME)
+        return
+    r.raise_for_status()
+    text = r.content.decode("utf-8-sig", "replace")
+    if r.status_code != 200 or "<" in text or (text.strip() and "user-agent" not in text.lower()):
+        raise RuntimeError(f"[{NAME}] no robots.txt but something else (HTTP {r.status_code}): nothing fetched")
+    if closed := forbidden(text, urls):
+        raise RuntimeError(f"[{NAME}] robots.txt closes {len(closed)} of the files to us, nothing fetched: {closed[0]}")
+    log.info("[%s] robots.txt lets us have the %d files", NAME, len(urls))
+
+
 def fetch(force: bool = False) -> list[int]:
     """Ask ARSO for the files that are not on disk, each once. The first refusal or error ends it."""
     from ._arso_net import arso_session, backfill, turn
@@ -218,6 +264,8 @@ def fetch(force: bool = False) -> list[int]:
         return []
     sess = arso_session(wait=True)
     with backfill(NAME):
+        with turn(NAME, yield_after=True):
+            _ask_robots(sess, [BASE + quote(FILES[y]) for y in years])
         for year in years:
             with turn(NAME, yield_after=True):
                 r = sess.get(BASE + quote(FILES[year]), timeout=180)

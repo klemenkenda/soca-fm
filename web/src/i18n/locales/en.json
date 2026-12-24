@@ -608,6 +608,8 @@
     "attribution": "To be credited as",
     "access": "Access",
     "origin": "Where it is from",
+    "originals": "Original files",
+    "originalsNote": "What is shown here is a copy of part of their values. Only the files themselves are the original.",
     "itsSeries": "Series of this source",
     "variables": "Variables over time",
     "coverageSummary_one": "One variable, from {{from}} to {{to}}",

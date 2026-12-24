@@ -73,17 +73,22 @@ def arso(monkeypatch, tmp_path):
     class Site:
         files = {y: year_file(y, sample(y, nitrate=1.5)) for y in A.FILES}
         asked, status = [], 200
+        robots = (404, b"<html>Ni strani</html>")
 
         def get(self, url, **kw):
+            if url == A.ROBOTS:
+                return self.answer(*self.robots)
             self.asked.append(url)
             year = next(y for y, f in A.FILES.items() if url == A.BASE + A.quote(f))
+            return self.answer(self.status, self.files[year])
 
+        def answer(self, status, body):
             class Answer:
-                content = self.files[year]
+                status_code, content = status, body
 
                 def raise_for_status(_):
-                    if self.status != 200:
-                        raise OSError(f"HTTP {self.status}")
+                    if status >= 400:
+                        raise OSError(f"HTTP {status}")
 
             return Answer()
 
@@ -159,6 +164,35 @@ def test_each_file_is_asked_for_once_and_a_refusal_ends_it(arso):
     assert len(arso.asked) == 5  # 2020 to 2024: the others were on disk
     assert A.run("archive", default_options(A.SPEC)) == [] and len(arso.asked) == 5
     assert all(re.fullmatch(r"https://www\.arso\.gov\.si/vode/podatki/arhiv/[\w%().-]+\.xlsx", u) for u in arso.asked)
+
+
+def test_robots_txt_is_asked_first_and_obeyed(arso):
+    no = [
+        (200, b"User-agent: *\nDisallow: /vode/podatki/arhiv/"),
+        (200, b"User-agent: Other\nUser-agent: *\nDisallow: /*2018*.xlsx$"),
+        (200, b"<html>Stran</html>"),
+        (200, b"Stran je v prenovi"),
+        (403, b""),
+        (503, b""),
+    ]
+    for arso.robots in no:
+        with pytest.raises((RuntimeError, OSError)):
+            A.fetch()
+        assert arso.asked == []
+    arso.robots = (
+        200,
+        b"User-agent: Other\nDisallow: /\n\nUser-agent: *\nDisallow: /vode/\nAllow: /vode/podatki/ # open\nDisallow:\n",
+    )
+    assert len(A.fetch()) == 10
+    assert A.forbidden("User-agent: soca-fm-ingest\nDisallow: /", [A.BASE]) == [A.BASE]
+    assert A.forbidden("User-agent: *\nDisallow: /vode/podatki/arhiv/Podatki%20-%20reke%202016", arso.asked) == [
+        arso.asked[1]
+    ]
+
+
+def test_the_page_of_the_source_links_to_the_files():
+    links = json.loads((ROOT / "web" / "src" / "components" / "originals.json").read_text(encoding="utf-8"))
+    assert links == {A.NAME: {str(y): A.BASE + A.quote(f) for y, f in A.FILES.items()}}
 
 
 def test_series_places_and_words(arso):
