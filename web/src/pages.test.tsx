@@ -169,6 +169,23 @@ test('a source shows its licence and its series, a page at a time', async () => 
   expect(asked.at(-1)!.get('cursor')).toBe('Mg');
 });
 
+test('a source links to the files we got from the publisher, and to nothing before there are any', async () => {
+  const originals = [
+    { name: '2023', url: 'https://example.org/reke%202023.xlsx', fetched: '2026-12-24' },
+    { name: '2024', url: 'javascript:alert(1)', fetched: '2026-12-25' },
+  ];
+  stubApi({ ...READER, 'GET /api/v1/sources/arso_hydro': { body: { ...SOURCE, originals } } });
+  const { unmount } = await renderApp('/catalogue/sources/arso_hydro');
+  expect(await screen.findByRole('link', { name: '2023' })).toHaveAttribute('href', originals[0]!.url);
+  expect(screen.queryByRole('link', { name: '2024' })).not.toBeInTheDocument();
+  expect(screen.getByText(/We got them by .*25/)).toBeInTheDocument();
+  unmount();
+  stubApi({ ...READER, 'GET /api/v1/sources/arso_hydro': { body: SOURCE } });
+  await renderApp('/catalogue/sources/arso_hydro');
+  await screen.findByRole('heading', { level: 1, name: 'ARSO rivers' });
+  expect(screen.queryByText('Original files')).not.toBeInTheDocument();
+});
+
 test('a series page says what the curve says, and offers the same values as a file', async () => {
   const calls = stubApi({
     ...BASE,
