@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import random
 import sys
 from pathlib import Path
 
@@ -167,6 +168,30 @@ def test_the_times_that_are_not_known():
     open_end = fell(total, "2026-05-01T10:00Z", "2026-05-01T16:00Z")
     assert open_end.gaps == ((pd.Timestamp("2026-05-01T11:30Z"), pd.Timestamp("2026-05-01T16:00Z")),)
     assert fell(total[:0], "2026-05-01T10:00Z", "2026-05-01T16:00Z").gaps[0][1].hour == 16
+
+
+def test_a_short_gap_at_an_edge_is_named_too():
+    """The restart lies a few minutes after the beginning, and the last reading before it is too old to stand for it."""
+    total = readings(0.5, without=("01 17:00", "01 17:30", "01 18:00"))
+    got = fell(total, "2026-05-01T17:50Z", "2026-05-01T20:00Z")
+    assert got.gaps == ((pd.Timestamp("2026-05-01T17:50Z"), pd.Timestamp("2026-05-01T18:00Z")),)
+    end = fell(readings(0.5, without=("01 20:00", "01 20:30")), "2026-05-01T18:00Z", "2026-05-01T20:15Z")
+    assert end.gaps == ((pd.Timestamp("2026-05-01T19:30Z"), pd.Timestamp("2026-05-01T20:15Z")),)
+
+
+def test_what_is_not_whole_always_names_a_gap():
+    rng = random.Random(5)
+    seen = 0
+    for _ in range(300):
+        share = rng.choice((0.02, 0.1, 0.3))
+        total = readings(lambda at: rng.choice((0, 0, 0.2)))
+        total = total[[rng.random() < share for _ in total]]
+        lo = pd.Timestamp("2026-05-01T12:00Z") + pd.Timedelta(minutes=5 * rng.randrange(250))
+        hi = lo + pd.Timedelta(minutes=rng.choice((30, 60, 120, 600, 1440)))
+        got = rain.fallen(total, lo, hi)
+        assert got.whole is not bool(got.gaps) and all(a < b for a, b in got.gaps)
+        seen += not got.whole
+    assert seen > 50
 
 
 def test_the_day_is_named_once_and_ends_at_24():

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime as dt
+import itertools
 
 import pandas as pd
 
@@ -50,6 +51,7 @@ def fallen(total: pd.Series, lo: dt.datetime, hi: dt.datetime) -> Rain:
     total = total.dropna().sort_index()
     first, end = pd.Timestamp(lo), pd.Timestamp(hi)
     amount, parts, whole, a = 0.0, list[Part](), True, first
+    begins = ends = False  # does a reading stand for the edge of the time asked about
     while a < end:
         start = _run(a)
         b = min(end, start + RUN)
@@ -59,6 +61,7 @@ def fallen(total: pd.Series, lo: dt.datetime, hi: dt.datetime) -> Rain:
         known = pd.concat([pd.Series([0.0], index=pd.DatetimeIndex([start])), inside])
         one, two = _at(known, a, near=a == first), _at(known, b, near=b == end)
         whole = whole and one is not None and two is not None
+        edges = one is not None, two is not None
         if one is None:
             later = known[known.index > a]
             one = (later.index[0], float(later.iloc[0])) if len(later) else None
@@ -70,18 +73,19 @@ def fallen(total: pd.Series, lo: dt.datetime, hi: dt.datetime) -> Rain:
                 parts[-1] = parts[-1][0], two[0]
             else:
                 parts.append((one[0], two[0]))
+            begins = begins or (a == first and edges[0])
+            ends = b == end and edges[1]
         else:
             whole = False
         a = b
     whole = whole and len(parts) == 1
-    return Rain(amount, tuple(parts), whole, () if whole else _gaps(parts, first, end))
+    return Rain(amount, tuple(parts), whole, () if whole else _gaps(parts, first, end, begins, ends))
 
 
-def _gaps(parts: list[Part], first: pd.Timestamp, end: pd.Timestamp) -> tuple[Part, ...]:
+def _gaps(parts: list[Part], first: pd.Timestamp, end: pd.Timestamp, begins: bool, ends: bool) -> tuple[Part, ...]:
     if not parts:
         return ((first, end),)
-    ends = [first, *(b for _, b in parts)]
-    begins = [*(a for a, _ in parts), end]
-    spans = list(zip(ends, begins, strict=True))
-    # a reading that stands for an edge leaves nothing open there
-    return tuple((a, b) for i, (a, b) in enumerate(spans) if a < b and (0 < i < len(spans) - 1 or b - a > NEAR))
+    between = [(x[1], y[0]) for x, y in itertools.pairwise(parts)]
+    before = [] if begins else [(first, parts[0][0])]
+    after = [] if ends else [(parts[-1][1], end)]
+    return tuple((a, b) for a, b in before + between + after if a < b)
