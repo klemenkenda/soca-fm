@@ -117,8 +117,8 @@ def test_a_name_that_may_be_the_owners_is_not_told(held):
     got = d.run("objects", {"type": "elektrarne", "within": town})
     said = json.dumps([got, d.blocks, d.links, d.names], ensure_ascii=False)
     assert "Person" not in said and "Sončna elektrarna, Velika Občina" in said
-    found = desk(held).run("find", {"text": "Person"})
-    assert found["places"][0]["name"] == "Solar plant, Velika Občina" and "SE Person" not in json.dumps(found)
+    # a search for the name finds just as much as one for a name that is nowhere
+    assert desk(held).run("find", {"text": "Person"}) == desk(held).run("find", {"text": "Nobody"})
     assert "HE Log" in said and "Elektrarna 5" in said and got["results"][0]["values"]["n"] == 5
 
 

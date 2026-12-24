@@ -43,7 +43,7 @@ MAY = {
         ).split(),
         "goes from a series, an alert or a result to its place; one with new values does not end",
     ),
-    "chat/registers.py:names": "what to call places that a search has found, by their numbers",
+    "chat/registers.py:untold": "which places that a search has found are not told, by their numbers",
     "chat/registers.py:_shape": "the outline of a place by its number, to look for others in it",
     "store/queries/missing.py:places": "names the place of a series with a gap; after its end nothing is due",
     "store/queries/missing.py:places_by_hour": "names the place of a series with a gap; after its end nothing is due",

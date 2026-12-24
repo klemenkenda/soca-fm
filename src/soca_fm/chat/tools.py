@@ -684,9 +684,8 @@ class Desk:
             for w in apart:
                 rows += registry.entities(self.conn, self.access, q=w, best=True, limit=LOOKED // 3)
         rows = list({e["entity_id"]: e for e in rows if e["name"]}.values())
-        other = registers.names(self, [e["entity_id"] for e in rows])
-        rows = [{**e, "name": other.get(e["entity_id"], e["name"])} for e in rows]
-        rows = [e for e in rows if e["name"]]
+        untold = registers.untold(self, [e["entity_id"] for e in rows])
+        rows = [e for e in rows if e["entity_id"] not in untold]
         public = self._public([e["entity_id"] for e in rows])
         seen = self._measured([e["entity_id"] for e in rows])
         mine = self._measured([e["entity_id"] for e in rows], self.access)

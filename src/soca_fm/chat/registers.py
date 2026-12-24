@@ -101,15 +101,14 @@ def by_what_it_is(kind: str, town: str | None, sl: bool) -> str:
     return ", ".join(x for x in (PLANT[kind][sl], town) if x)
 
 
-def names(desk: Desk, places: list[int]) -> dict[int, str | None]:
-    """Of these places those that do not go by their name here: what stands for it, or None for one that is not told."""
+def untold(desk: Desk, places: list[int]) -> set[int]:
+    """Those of these places that a search by name must not give: also "a solar plant in this municipality" as the answer to
+    the name of a person would say that the name stands on a plant there."""
     rows = desk.conn.execute(
-        f"SELECT e.entity_id, NOT {_OPEN}, {plants.kind()}, (SELECT u.name FROM entity u WHERE u.entity_id = e.parent_id "
-        f"AND u.type = 'municipality' AND {desk.access.clause('u.access_class')}) FROM entity e "
-        f"WHERE e.entity_id = ANY(%(places)s) AND {desk.access.clause('e.access_class')} AND (NOT {_OPEN} OR {_UNCHECKED})",
+        f"SELECT e.entity_id FROM entity e WHERE e.entity_id = ANY(%(places)s) AND (NOT {_OPEN} OR {_UNCHECKED})",
         {"places": places, "shut": sorted(admins_only.NAMES)},
     ).fetchall()
-    return {int(i): None if shut else by_what_it_is(kind, town, desk.lang == "sl") for i, shut, kind, town in rows}
+    return {int(i) for (i,) in rows}
 
 
 def _shape(desk: Desk, place: int) -> str | None:
