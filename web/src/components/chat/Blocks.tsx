@@ -29,7 +29,7 @@ export function BlockView({ block: b }: { block: Block }): ReactNode {
       );
     case 'chart':
       // one below the other, each with its own unit: never two axes in one picture
-      return b.series.map((s) => (b.kind === 'bars' ? <Bars key={s.name} s={s} shorten={b.category === 'month' || b.category === 'weekday' || b.category === 'each_month'} /> : <Line key={s.name} s={s} />));
+      return b.series.map((s) => (b.kind === 'bars' ? <Bars key={s.name} s={s} range={b.category === 'range'} shorten={b.category === 'month' || b.category === 'weekday' || b.category === 'each_month'} /> : <Line key={s.name} s={s} />));
     case 'table':
       return b.rows.length > 0 ? <Rows t={b} /> : null;
     case 'method':
@@ -62,7 +62,10 @@ const TALL = 130;
 /** "januar 2026" is "jan 2026", "ponedeljek" is "pon": the whole name is in the title of the bar. */
 const short = (name: string) => name.replace(/^(\p{L}{3})\p{L}+/u, '$1');
 
-function Bars({ s, shorten }: { s: ChartSeries; shorten: boolean }) {
+/** Below a bar of a range stands where it begins: "-25 – -20" is "-25". The bar's title has both ends. */
+const begins = (name: string) => name.split(' – ')[0]!;
+
+function Bars({ s, shorten, range }: { s: ChartSeries; shorten: boolean; range: boolean }) {
   const { t, i18n } = useTranslation();
   const known = s.points.map((p) => p[1]).filter((v): v is number => v != null);
   if (known.length === 0) return null;
@@ -75,7 +78,8 @@ function Bars({ s, shorten }: { s: ChartSeries; shorten: boolean }) {
   const most = ranked.length > 0 ? Math.max(...ranked) : null;
   // where there are many bars their names thin out, longer names more
   const fit = s.points.length > 12 && s.points.some(([name]) => name.length > 2) ? 5 : 12;
-  const every = Math.ceil(s.points.length / fit);
+  const labels = s.points.map(([name]) => (range ? begins(name) : shorten ? short(name) : name));
+  const every = range ? Math.ceil((s.points.length * (Math.max(...labels.map((l) => l.length)) + 1)) / 50) : Math.ceil(s.points.length / fit);
   return (
     <figure className={css.figure}>
       <Caption s={s} />
@@ -85,7 +89,7 @@ function Bars({ s, shorten }: { s: ChartSeries; shorten: boolean }) {
             <span className={css.column} style={{ height: TALL + 18 }}>
               {v != null && <i style={{ top: 18 + y(Math.max(v, 0)), height: Math.max(1, Math.abs(y(v) - y(0))) }}>{v === most && !few.has(name) && <b>{formatNumber(v, i18n.language, 1)}</b>}</i>}
             </span>
-            <span>{i % every === 0 ? (shorten ? short(name) : name) : ''}</span>
+            <span>{i % every === 0 ? labels[i] : ''}</span>
           </li>
         ))}
       </ol>

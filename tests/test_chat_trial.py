@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 
 import httpx
 import pytest
@@ -14,7 +16,8 @@ from test_chat import MADE_UP, Model, answer, conn, shut  # noqa: E402, F401  (f
 
 from soca_fm import chat  # noqa: E402
 from soca_fm.chat import __main__ as command  # noqa: E402
-from soca_fm.chat import trial  # noqa: E402
+from soca_fm.chat import kept, trial  # noqa: E402
+from soca_fm.jobs import backup  # noqa: E402
 
 
 class Obliging(Model):
@@ -121,3 +124,28 @@ def test_a_tool_can_be_tried_without_the_model(twin, conn, monkeypatch, capsys):
     monkeypatch.setattr(command.psycopg, "connect", lambda *a, **k: ours)
     assert command.main(["tool", "series_of", '{"source": "sunseed"}']) == 0
     assert "no such source" in capsys.readouterr().out  # as somebody without an account
+
+
+def test_whole_answers_over_closed_data_stay_on_the_machine(conn, monkeypatch, tmp_path):
+    here = []
+    got = list(
+        trial.run(
+            conn, chat.setup(), 0.10, lambda a: None, Obliging(), only=frozenset({"1", "14a"}), keep_here=here.append
+        )
+    )
+    closed = [a["no"] for a in got if a["hidden"]]
+    assert [a["no"] for a in here] == closed == ["14a"] and here[0]["text"] and here[0]["blocks"]
+    assert all("text" not in a for a in got if a["hidden"])  # the other file has none of it
+    monkeypatch.setattr(kept, "FOLDER", tmp_path / "chat_closed")
+    path = kept.file()
+    kept.write(path, here[0])
+    kept.write(path, here[0])
+    assert len(path.read_text(encoding="utf-8").splitlines()) == 2
+    if os.name == "posix":
+        assert path.stat().st_mode & 0o077 == 0
+    assert kept.purge() == 0 and path.exists()
+    assert kept.purge(time.time() + 8 * 86400) == 1 and not path.exists()
+
+
+def test_no_backup_takes_them():
+    assert backup.skipped(kept.file().relative_to(command.C.DATA_DIR).as_posix())

@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper's histogram reads better, and closed answers of a trial can be checked, D-209 (code)
+
+- Few values far from all others share one bar at the end ("below -10") in place of a row of empty bars. Below the bars stands only where each begins, and the labels no longer run into each other.
+- One sentence of ours points to the picture, in correct Slovenian. The helper no longer says that a licence is not given; the box below has it.
+- A trial keeps its whole answers over closed data, with the values, in `data/chat_closed/` on the machine where it ran: one file per trial, for its account only, in no backup, deleted after 7 days. Until now nobody could check the values in them.
+- To deploy: pull, build the web, `jobs restart chat`. No migration.
+
 ## 2026-12-24: An alert on an impossible value ends when the value is marked invalid, also after its time moved (code)
 
 - An open alert "value outside the valid range" skipped a newest value older than the one it had seen last. When the times of a feed are put right, or a value is taken back, that is the only value there is, and the alert stayed open for four days. Now the newest value there is decides.
