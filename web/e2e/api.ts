@@ -1153,7 +1153,7 @@ export function training(table: Record<string, Answer>) {
   const [first, last] = [1961, 2026];
   const years = (from: number, to: number, holes: Record<number, number> = {}) => Array.from({ length: last - first + 1 }, (_, i) => (first + i < from || first + i > to ? null : (holes[first + i] ?? 99)));
   const row = (id: number, name: string, domain: string, quantity: string, from: number, to: number, more: object = {}) => ({
-    id: `s${id}`, series_id: id, name, place: 'Lepi Kraj', quantity, unit: 'm³/s', step_s: 3600, domain, source: 'made_up', source_title: 'Made up', licence: 'open', licence_title: 'CC BY 4.0', export: true, stretches: [[`${from}-01-01`, `${to}-12-20`]],
+    id: `s${id}`, series_id: id, name, place: 'Lepi Kraj', quantity, unit: 'm³/s', step_s: 3600, domain, origin: 'measured', source: 'made_up', source_title: 'Made up', licence: 'open', licence_title: 'CC BY 4.0', export: true, stretches: [[`${from}-01-01`, `${to}-12-20`]],
     state: 'whole', reason: null, first: `${from}-01-01`, last: `${to}-12-20`, usable_years: to - from + 1, usable_first: `${from}-01-01`, usable_last: `${to}-12-20`,
     parts: { train: Math.max(0, Math.min(2024, to + 1) - from), validation: to === last ? 1 : 0, test: to === last ? 2 : 0 }, values: 8766 * (to - from + 1), share: 99, context: 0, years: years(from, to), ...more,
   });
@@ -1174,24 +1174,44 @@ export function training(table: Record<string, Answer>) {
     years: Array.from({ length: last - first + 1 }, (_, i) => Math.round(((whole + short + train) * (i + 4)) / (last - first + 4))), ...more,
   });
   const domains = [domain('water', 420, 150, 80), domain('weather', 610, 90, 40), domain('air', 60, 25, 70), domain('energy', 24, 8, 5, { licences: [{ code: 'inside', series: 37 }] }), domain('mobility', 0, 900, 0, { soon: [{ step_s: 86400, series: 310, by: '2027-03-31' }] })];
+  // from satellites: by the week, all of it only for our own use
+  const seen = { origin: 'satellite', step_s: 604_800, export: false, licence: 'inside', licence_title: 'Only to learn from here', source: 'images', source_title: 'Images' };
+  const patches = [
+    row(21, 'Vegetation index', 'earth', 'evi', 1984, 2026, { ...seen, place: 'Meadow, Lepi Kraj', values: 900, share: 41, years: years(1984, 2026).map((y) => y && 41) }),
+    row(22, 'Radar', 'earth', 'backscatter', 2015, 2026, { ...seen, place: 'Forest, Mali Most', values: 600 }),
+  ];
+  const space = [domain('earth', 3681, 52, 27, { values: 1_850_000, steps: [{ step_s: 604_800, series: 3760, values: 1_850_000, whole: { 2024: 3681, 2025: 3681 } }], licences: [{ code: 'inside', series: 3760 }] })];
   const sum = (of: 'whole' | 'short' | 'train' | 'left' | 'context' | 'values') => domains.reduce((all, d) => all + d[of], 0);
-  table['GET /api/v1/training-data'] = {
-    body: {
+  const plan = {
       computed_at: '2026-12-24T03:00:00Z', first_year: first, last_year: last, split: '2024',
       splits: [{ id: '2024', train_until: '2023-12-31', validation_until: '2024-12-31', test_until: '2026-12-20' }, { id: '2025', train_until: '2024-12-31', validation_until: '2025-12-31', test_until: '2026-12-20' }],
-      rule: { floor_h: 0.25, floor_d: 1, share: 80, max_gap_days: 7, max_gap_days_d: 31, enough: { train_h: 1, train_d: 3, validation: 1, test: 1 } },
-      totals: { whole: sum('whole'), short: sum('short'), train: sum('train'), left: sum('left'), context: sum('context'), values: sum('values') }, domains,
+      rule: { floor_h: 0.25, floor_d: 1, share: 80, max_gap_days: 7, max_gap_days_d: 31, floor_w: 3, share_w: 33, max_gap_days_w: 91, enough: { train_h: 1, train_d: 3, validation: 1, test: 1, train_w: 1, validation_w: 0.3, test_w: 0.3 } },
+      totals: { whole: sum('whole'), short: sum('short'), train: sum('train'), left: sum('left'), context: sum('context'), values: sum('values') }, domains, origin: 'measured',
+      origins: [{ code: 'measured', series: sum('whole') + sum('short') + sum('train'), values: sum('values') }, { code: 'satellite', series: 3760, values: 1_850_000 }],
       reasons: [{ code: 'too_short', series: 70 }, { code: 'stuck', series: 22 }, { code: 'duplicate', series: 8 }],
       quantities: ['discharge', 'air_temperature', 'pm10', 'electricity_load', 'traffic_count'].map((code) => ({ code, series: 100 })),
       sources: [{ code: 'made_up', name_en: 'Made up', name_sl: 'Izmišljeno', series: 2445 }, { code: 'buoy', name_en: 'A buoy', name_sl: 'Boja', series: 37 }],
-      export: { values: sum('values'), bytes: 1_400_000_000, command: 'python -m soca_fm.training_data write --out FOLDER', inside_series: 37, inside_command: 'python -m soca_fm.training_data write --inside --out FOLDER' }, attribution: [CREDIT],
+      export: { values: sum('values'), bytes: 1_400_000_000, command: 'python -m soca_fm.training_data write --out FOLDER', inside_series: 37, inside_command: 'python -m soca_fm.training_data write --inside --out FOLDER', satellite_series: 3760, satellite_command: 'python -m soca_fm.training_data write --satellite --out FOLDER' }, attribution: [CREDIT],
+  };
+  const ofSpace = {
+    ...plan, origin: 'satellite', domains: space, totals: { whole: 3681, short: 52, train: 27, left: 4491, context: 3496, values: 1_850_000 },
+    reasons: [{ code: 'many_alike', series: 4000 }, { code: 'modelled', series: 96 }, { code: 'mirror', series: 442 }],
+    quantities: ['evi', 'backscatter'].map((code) => ({ code, series: 1000 })), sources: [{ code: 'images', name_en: 'Images', name_sl: 'Posnetki', series: 3760 }],
+    export: { ...plan.export, values: 0, bytes: 0, command: null, inside_series: 3760, inside_command: 'python -m soca_fm.training_data write --inside --origin satellite --out FOLDER' },
+  };
+  const isSpace = (url: URL) => url.searchParams.get('origin') === 'satellite';
+  table['GET /api/v1/training-data'] = { body: (_: unknown, url: URL) => (isSpace(url) ? ofSpace : plan) };
+  table['GET /api/v1/training-data/series'] = {
+    body: (_: unknown, url: URL) => {
+      const words = (url.searchParams.get('q') ?? '').toLowerCase();
+      const found = (isSpace(url) ? patches : items).filter((r) => `${r.name} ${r.place}`.toLowerCase().includes(words));
+      return { total: found.length, next_cursor: null, items: found };
     },
   };
-  table['GET /api/v1/training-data/series'] = { body: { total: items.length, next_cursor: null, items } };
   const beside = [
     { ...row(7, 'Rain', 'weather', 'precipitation', 1980, 2026), known: 'past', why: 'catchment_rain' },
     { ...row(8, 'Forecast of rain', 'weather', 'precipitation', 2024, 2026, { place: null }), known: 'ahead', why: 'weather_issued' },
-    { ...row(9, 'Calendar', 'society', 'calendar', 1961, 2026, { series_id: null, place: null, source: null, source_title: 'Computed' }), known: 'ahead', why: 'calendar' },
+    { ...row(9, 'Calendar', 'society', 'calendar', 1961, 2026, { series_id: null, place: null, origin: null, source: null, source_title: 'Computed' }), known: 'ahead', why: 'calendar' },
   ];
   table['GET /api/v1/training-data/context'] = { body: { total: 1, next_cursor: null, items: [{ target: river, beside }] } };
 }
@@ -1314,7 +1334,7 @@ export async function serveApi(page: Page, table: Record<string, Answer>) {
     }
     return route.fulfill({
       status: answer.status ?? 200,
-      json: typeof answer.body === 'function' ? answer.body(request.postDataJSON()) : answer.body,
+      json: typeof answer.body === 'function' ? answer.body(request.postDataJSON(), url) : answer.body,
     });
   });
   return { made, unexpected };

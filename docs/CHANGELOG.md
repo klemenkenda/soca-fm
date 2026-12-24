@@ -10,6 +10,9 @@ Times are local (CET) unless marked UTC.
 - The export, the list and the data card hold them only when asked for: `--satellite`, or `satellite=true` in the API; `--origin satellite` writes them alone. All are `inside`, so the open export does not change.
 - API `/training-data`: `origin` (measured, if nothing is said), `origins`, `min_w` and the rule for weeks. Only `origins` tells of both.
 - Cloud cover and base of clouds of the airports' reports stay out of the set: a clear hour has no value there, and often one in fog neither.
+- The page has a switch at the top, measured or from satellites, each with its count and never a sum. Everything below is about the chosen one. A search without a hit says how many series the other side has.
+- The buoy Vida was in the set but hard to find. New: a filter by source, only with sources that the reader may see. Its series have Slovenian names, and its currents tell their depth. These names are made when they are shown; nothing in the registry changes.
+- Visitors are told that some series are only for our own use and are seen after a login. Neither names nor numbers are given.
 - Migration 0038: the judgement may hold series by the week.
 - To deploy: pull; `alembic upgrade head`; `python -m soca_fm.training_data judge` (about two minutes longer than before); `jobs restart api`; web build.
 
