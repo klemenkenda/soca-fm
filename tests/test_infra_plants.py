@@ -116,6 +116,13 @@ def test_kind_power_and_name():
     assert name("MHE Novak") is None and name("hidroelektrarna") is None and name(None) is None
     assert name("Bovec", "airfield") == "Vzletišče Bovec" and name("Letališče B", "airfield") == "Letališče B"
     assert name("BIO PLINARNA, Janez Novak s.p", "biogas") is None and name("SE Šola", "solar") == "SE Šola"
+    # of every small kind, not only hydropower
+    for what, given in (("solar", "SE Novak"), ("solar", "Janez Novak"), ("wind", "VE Novak"), ("biogas", "Bioplinarna Novak"),
+                        ("biomass", "Kmetija Novak"), ("solar", "MFE Šolar"), ("solar", "SE Javnik")):  # fmt: skip
+        assert name(given, what) is None, given
+    for what, given in (("solar", "SE Log 2"), ("solar", "Stara vas"), ("solar", "MFE Podjetje d.o.o."), ("solar", "OŠ Nekje"),
+                        ("solar", "PGD Nekje"), ("biogas", "Bioplinarna Zadruga"), ("solar", "Kanalski Vrh 1")):  # fmt: skip
+        assert name(given, what) == given
 
 
 def test_the_table_is_whole():
@@ -263,6 +270,22 @@ def test_the_rest_comes_from_openstreetmap(land, tmp_path):
     # drawn again: it exists again
     assert plants.load(land, write(tmp_path / "power_20271001.jsonl", ROWS))["back"] == 1
     assert land.execute(ended).fetchall() == []
+
+
+def test_a_plant_that_is_here_loses_a_name_that_is_no_longer_kept(land, tmp_path):
+    """The file did not change, only what we take from it: the same plants, and the site finds none by the old name."""
+    rows = [solar("w1", 14.5, 46.0, name="SE Novak"), solar("w3", 14.51, 46.0), solar("w4", 14.52, 46.0, name="SE Šola")]
+    path = write(tmp_path / "power_20270101.jsonl", rows)
+    plants.load(land, path)
+    ids = dict(land.execute("SELECT attrs->>'origin', entity_id FROM entity WHERE attrs->>'origin' LIKE 'osm:%'").fetchall())
+    land.execute("UPDATE entity SET name = 'SE Novak', attrs = jsonb_set(attrs, '{register,named}', 'true') WHERE entity_id = %s", [ids["osm:w1"]])
+    got = plants.load(land, path, again=True)
+    assert got["changed"] == 1 and got.get("new", 0) == got["ended"] == got["missed"] == 0
+    held = land.execute(HELD).fetchall()
+    assert [r[0] for r in held] == ["osm:w1", "osm:w3", "osm:w4"] and held[2][2] == "SE Šola"
+    assert all(r[2].startswith("Sončna elektrarna Dol") for r in held[:2]) and held[0][2] != held[1][2]
+    assert ids == dict(land.execute("SELECT attrs->>'origin', entity_id FROM entity WHERE attrs->>'origin' LIKE 'osm:%'").fetchall())
+    assert plants.load(land, path, again=True)["changed"] == 0
 
 
 def test_a_plant_that_a_better_source_now_has_is_ended_at_once(land, tmp_path):

@@ -2,10 +2,12 @@
 import json
 import urllib.error
 import time
+import types
 
 import pytest
 
-from soca_fm.jobs import alerts, child, common as C, pull_backup as B, supervisor as S
+from soca_fm.jobs import alerts, child, common as C, pull_backup as B, services, supervisor as S
+from soca_fm.jobs.__main__ import main
 from soca_fm.jobs.services import BROKEN, SERVICES, Service, lanes, service_of
 
 H = 3600
@@ -86,6 +88,77 @@ def test_a_download_taken_out_of_the_code_ends_its_process(jobdir, monkeypatch):
     monkeypatch.setattr(s, "stop", lambda job, d: stopped.append((job, d["pid"])))
     s.downloads(10.0)
     assert stopped == [(S.slug("gone --a"), 7)] and s.down == {}
+
+
+@pytest.fixture
+def queue(jobdir, monkeypatch):
+    """A queue of three downloads, and a second one; ``look()`` is a round of the supervisor, begun anew each time."""
+    lanes = {"q": ["src --a", "src --b", "src --c"], "other": ["else --d"]}
+    monkeypatch.setattr(S, "lanes", lambda: lanes)
+    monkeypatch.setattr(services, "lanes", lambda: lanes)
+    monkeypatch.setattr(S.Supervisor, "replan", lambda self, now: None)
+    monkeypatch.setattr(S.Supervisor, "look", lambda self: None)
+    monkeypatch.setattr(S.Supervisor, "follow", lambda self, job, d, now: d["state"] == "running")
+    monkeypatch.setattr(S.C, "kill", lambda pid: None)
+    q = types.SimpleNamespace(plan={"commands": {}}, down={}, now=1000.0, started=[])
+    q.plan["commands"] = {c: {"done": 0, "total": 5, "open": 0} for cmds in lanes.values() for c in cmds}
+    monkeypatch.setattr(S.Supervisor, "start", lambda self, job, args: q.started.append(args.split(" ", 1)[1]))
+
+    def look():
+        s = S.Supervisor.__new__(S.Supervisor)                                   # a new process: only the files stay
+        s.plan, s.procs, s.rows, s.down = q.plan, {}, [], json.loads(json.dumps(q.down))
+        q.now += 60
+        s.downloads(q.now)
+        q.down = s.down
+        return {c: d["state"] for c, d in s.down.items()}
+
+    q.look = look
+    return q
+
+
+def test_a_single_download_can_be_paused_and_the_others_go_on(queue):
+    assert main(["pause", "src --a"]) == 0 and main(["pause", S.slug("src --c")]) == 0    # by its command, by its job name
+    assert queue.look() == {"src --a": "paused", "src --b": "running", "src --c": "paused", "else --d": "running"}
+    queue.down["src --b"].update(state="idle", last_start=1.0, last_end=queue.now, last_exit=1, writes=0)  # it failed
+    got = queue.look()
+    assert got["src --b"] == "waiting" and got["src --a"] == got["src --c"] == "paused"   # nobody takes its place
+    queue.plan["commands"]["src --b"]["done"] = 5
+    assert queue.look()["src --b"] == "complete" and queue.started == ["src --b", "else --d"]
+    assert main(["resume", "src --a"]) == 0 and queue.look()["src --a"] == "running"
+
+
+def test_all_resumed_leaves_the_single_ones_paused_and_the_other_way_round(queue):
+    main(["pause", "downloads"]), main(["pause", "src --a"])
+    assert set(queue.look().values()) == {"paused"} and queue.started == []
+    main(["resume", "src --a"])
+    assert set(queue.look().values()) == {"paused"}                              # all are still held
+    main(["pause", "src --a"]), main(["resume", "downloads"])
+    assert queue.look()["src --a"] == "paused" and queue.started == ["src --b", "else --d"]
+
+
+def test_a_running_download_is_ended_by_its_own_pause_only(queue):
+    assert queue.look()["src --a"] == "running"
+    main(["pause", "src --a"])
+    queue.look()
+    got = queue.look()
+    assert got["src --a"] == "paused" and got["src --b"] == "running" and got["else --d"] == "running"
+
+
+def test_a_pause_under_a_wrong_name_is_refused(queue, capsys):
+    assert main(["pause", "src --a", "src --typo"]) == 2 and "src --typo" in capsys.readouterr().err
+    assert not list(S.C.CONTROL.glob("pause-*"))                                 # nothing was done by half
+    (S.C.CONTROL / "pause-gone").touch()                                         # its job is no more in the code
+    assert main(["resume", "gone"]) == 0 and not list(S.C.CONTROL.glob("pause-*"))
+    assert main(["resume", "typo"]) == 2
+
+
+def test_the_status_says_which_download_is_paused_by_its_own_name(queue, capsys):
+    main(["pause", "src --a"])
+    queue.look()
+    S.C.write_json(S.C.STATE, {"at": queue.now, "host": "x", "role": "sentinel", "jobs": {}, "downloads": queue.down, "alerts": {"open": {}}})
+    main(["status"])
+    lines = capsys.readouterr().out.splitlines()
+    assert [("resume dl_src_a" in x, x.split()[0]) for x in lines if "src --a" in x or "src --b" in x] == [(True, "paused"), (False, "running")]
 
 
 def test_a_connector_that_cannot_be_loaded_is_a_critical_problem(jobdir, monkeypatch):

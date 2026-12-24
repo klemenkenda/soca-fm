@@ -1328,7 +1328,7 @@
     "states": {
       "running": "teče",
       "idle": "čaka na svoj čas",
-      "paused": "ustavljeno",
+      "paused": "ustavili smo ga",
       "queued": "v vrsti",
       "waiting": "čaka",
       "standby": "v pripravljenosti",
@@ -1620,7 +1620,7 @@
         "queued": "v vrsti",
         "retry": "čaka na naslednji poskus",
         "by_hand": "zagnano ročno",
-        "paused": "ustavljeno",
+        "paused": "ustavili smo ga",
         "idle": "še ni začeto"
       },
       "behind": "za: {{name}}",

@@ -67,7 +67,10 @@
     "extremes_highest": "The highest values in the period.",
     "extremes_lowest": "The lowest values in the period.",
     "gaps": "Stretches without data in the period.",
-    "events": "Events recorded in the period."
+    "events": "Events recorded in the period.",
+    "alerts": "Alerts of this site, as on the page of alerts.",
+    "missing": "How much came against how much usually does, for data that come regularly. Where the history of a source is still being fetched, the part to come counts as missing.",
+    "objects": "Objects of the registers that exist now."
   },
   "note": {
     "no_cause": "Going together shows no cause."
