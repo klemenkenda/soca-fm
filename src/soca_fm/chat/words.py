@@ -76,7 +76,7 @@ _CALLED = {
         "top1": "first in the table", "n": "number",
         "q1": "a quarter are below", "q3": "a quarter are above", "places": "number of places",
         "this": "in this time", "usual": "mean of the same days in other years", "record": "highest of other years",
-        "least": "lowest of other years", "no_values_since": "no values since", "total": "total",
+        "least": "lowest of other years", "no_values_since": "no values since", "total": "total", "at_least": "total",
         "nearest": "the nearest of those that this site may show you", "most_powerful": "the most powerful",
         "with_known_power": "with known power",
         "problems": "open problems", "in_trouble": "jobs in trouble", "running": "jobs running", "gravest": "the gravest",
@@ -90,7 +90,7 @@ _CALLED = {
         "top1": "prva v tabeli", "n": "število",
         "q1": "četrtina jih je pod", "q3": "četrtina jih je nad", "places": "število krajev",
         "this": "v tem obdobju", "usual": "povprečje istih dni v drugih letih", "record": "najvišje v drugih letih",
-        "least": "najnižje v drugih letih", "no_values_since": "brez vrednosti od", "total": "skupaj",
+        "least": "najnižje v drugih letih", "no_values_since": "brez vrednosti od", "total": "skupaj", "at_least": "skupaj",
         "nearest": "najbližja od tistih, ki vam jih ta stran sme pokazati", "most_powerful": "najmočnejša",
         "with_known_power": "z znano močjo",
         "problems": "odprte težave", "in_trouble": "opravila s težavami", "running": "opravila v teku", "gravest": "najhujša",
@@ -177,6 +177,8 @@ def shown(v: Value, lang: str) -> str:
     """A value as people read it."""
     if v.form == "text":
         return str(v.x)
+    if v.form == "at_least":
+        return f"{'vsaj' if lang == 'sl' else 'at least'} {number(v.x, lang)} {v.unit}".rstrip()
     if v.form == "time":
         at = v.x.astimezone(ZONE)
         if lang == "sl":
@@ -389,7 +391,8 @@ def fill(
             raise NotFromData("a result that is not there", m[0])
         return shown(result.values[m[2]], lang)
 
-    return _HOLDER.sub(one, text)
+    # a value may bring its own "at least"
+    return re.sub(r"\b(?:vsaj|najmanj|at least) (vsaj|at least)\b", r"\1", _HOLDER.sub(one, text), flags=re.IGNORECASE)
 
 
 def own(results: Mapping[str, Result], lang: str) -> str:
@@ -427,6 +430,26 @@ def hours(lo: dt.datetime, hi: dt.datetime, lang: str) -> str:
     """The part of a day that an answer of ours is about."""
     first, last = (shown(Value(x, form="time"), lang) for x in (lo, hi))
     return f"Ure: od {first} do {last}." if lang == "sl" else f"Hours: from {first} to {last}."
+
+
+def of_rain(title: str, parts: Sequence[tuple[dt.datetime, dt.datetime]], wet: bool, usable: bool, lang: str) -> str:
+    """Of which part of the time the rain is known, where it is not all of it."""
+    sl = lang == "sl"
+    if not usable:
+        return f"{title}: {'vsota postaje v tem času ni pravilna, zato količine ni.' if sl else 'the total of the station is not regular in this time, so there is no amount.'}"
+    if not parts:
+        return f"{title}: {'za ta čas ni vrednosti.' if sl else 'there are no values for this time.'}"
+    told = [tuple(shown(Value(x, form="time"), lang) for x in p) for p in parts[:4]]
+    times = "; ".join(f"od {a} do {b}" if sl else f"from {a} to {b}" for a, b in told)
+    if len(parts) > 4:
+        times += (
+            f"; {'in še deli do' if sl else 'and further parts until'} {shown(Value(parts[-1][1], form='time'), lang)}"
+        )
+    if wet:
+        return f"{title}: {'dež je znan le za čas' if sl else 'the rain is known only'} {times}."
+    if sl:
+        return f"{title}: v delu, za katerega so vrednosti, ni bilo izmerjenega dežja ({times}). Za preostali čas ni podatka."
+    return f"{title}: no rain was measured in the part that has values ({times}). Of the rest nothing is known."
 
 
 def says_hours(text: str, key: str, lo: dt.datetime, hi: dt.datetime) -> bool:

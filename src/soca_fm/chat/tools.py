@@ -26,13 +26,13 @@ import pandas as pd
 import psycopg
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from soca_fm import admins_only
+from soca_fm import admins_only, basin
 from soca_fm.auth.access import Access
 from soca_fm.store import read
 from soca_fm.store.existing import existing
 from soca_fm.store.queries import dashboards, events, registry
 
-from . import accuracy, compute, notes, quantities, registers, running, states, whatif, words
+from . import accuracy, compute, notes, quantities, rain, registers, running, states, whatif, words
 from .pages import PAGES
 from .words import Result, Value, told
 
@@ -259,6 +259,7 @@ TOOLS: dict[str, type[BaseModel]] = {
     "accuracy": accuracy.Accuracy,
     "jobs": running.Jobs,
 }
+_RUNNING, _POLLED = ":tp_12h_acc", ":rr_val"  # ARSO's live rain: the running total, and the last interval at each poll
 _COUNTED = r"\{(vehicles|bicycles|persons)\}(/\{?interval\}?)?"  # the unit of what was counted in each interval
 # (kind, how many series at least, how many at most)
 _COUNT = {"by": (1, 1), "trend": (1, 1), "correlation": (2, 2), "extremes": (1, 1), "compare": (2, 6), "usual": (1, 1)}
@@ -276,6 +277,7 @@ class One:
     issued: dt.datetime | None = None  # of a forecast: when its newest run was made
     until: dt.datetime | None = None  # and how far it reaches
     number: int = 0  # as the model knows it
+    fell: rain.Rain | None = None  # by a running total
 
     @property
     def id(self) -> int:
@@ -292,6 +294,11 @@ class One:
     @property
     def sums(self) -> bool:
         return bool(self.row["statistic"] == "sum")
+
+    @property
+    def running(self) -> bool:
+        """Is it ARSO's total of rain, which begins anew at 06 and 18 UTC? A mean or a highest value of it says nothing."""
+        return str(self.row["key"]).endswith(_RUNNING)
 
     @property
     def adds(self) -> bool:
@@ -924,6 +931,12 @@ class Desk:
             "first": self._day(r["first_ts"]), "last": self._day(r["last_ts"]),
             "path": self._link(f"/series/{r['series_id']}", self._title(r)),
         }  # fmt: skip
+        if str(r["key"]).endswith(_RUNNING):
+            out["use"] = "for how much rain fell, in hours or days: analyse with summary gives the amount"
+        elif str(r["key"]).endswith(_POLLED):
+            out["use"] = (
+                "not for amounts: it misses rain between two readings; take the series of this place since 06 or 18 UTC"
+            )
         return {k: v for k, v in out.items() if v not in (None, "")}
 
     def _closed(self, r: Row) -> Row:
@@ -1449,6 +1462,8 @@ class Desk:
     ) -> None:
         """The results of ``_summaries`` with their hours, and how many values there are of how many."""
         for (key, r), one, most in zip(list(self.results.items())[-len(ones) :], ones, expected, strict=True):
+            if one.running:
+                continue
             n = len(one.frame)
             values = {k: v for k, v in r.values.items() if k != "n" or n}  # none is never 0
             values |= {"from": Value(lo, form="time"), "to": Value(hi, form="time")}
@@ -1463,8 +1478,18 @@ class Desk:
     def _analysis(self, a: Analyse, ones: Sequence[One], lo: dt.datetime, hi: dt.datetime, hours: bool = False) -> Row:
         if a.kind != "gaps" and any(str(o.row["quantity"]).endswith("_direction") for o in ones):
             raise Wrong("a direction has no mean and no highest value: use latest")
-        expected = [self._read_hours(one, lo, hi) for one in ones] if hours else []
+        if a.kind in ("by", "trend", "extremes", "usual") and any(o.running for o in ones):
+            raise Wrong(
+                "this is a running total that begins anew at 06 and 18 UTC: use summary, it gives the rain that fell"
+            )
+        amounts = a.kind in ("summary", "compare")
+        for one in ones:
+            if one.running and a.kind != "gaps":
+                one.fell = self._rain(one, lo, hi, amounts=amounts)
+        expected = [None if one.running else self._read_hours(one, lo, hi) for one in ones] if hours else []
         for one in [] if hours else ones:
+            if one.running and a.kind != "gaps":
+                continue
             first = one.row["first_ts"] if a.kind == "usual" and one.row["first_ts"] else lo
             until = max(hi, min(one.row["last_ts"] or hi, self.now)) if a.kind == "usual" else hi
             self._read(one, min(lo, first), until, finest=a.kind == "gaps" or (a.kind == "by" and a.period == "hour"))
@@ -1482,7 +1507,7 @@ class Desk:
                 self._of_the_hours(ones, expected, lo, hi)
             else:
                 self.whole_days |= set(list(self.results)[before:])
-            if a.kind == "compare":
+            if a.kind == "compare" and not (ones[0].running or ones[1].running):
                 self._difference(ones[0], ones[1], hidden)
             block = self._lines(ones, lo, hi)
         elif a.kind == "by":
@@ -1514,18 +1539,21 @@ class Desk:
         notes = ["no_cause"] if a.kind == "correlation" else []
         self.blocks.append({"type": "method", "items": items, "how": how, "notes": notes})
         keys = list(self.results)[before:]
+        own_days = self._arso_day(ones, lo, hi) if amounts and not hours else []
         told_ = [self._told(k) for k in keys]
         if a.kind in ("summary", "compare", "gaps"):  # one result of each, in this order
             told_ = [{"series_id": o.number, **t} for o, t in zip(ones, told_, strict=False)] + told_[len(ones) :]
-        out: Row = {"results": told_, "shown_on_the_page": [block["type"]]}
+        out: Row = {"results": told_ + own_days, "shown_on_the_page": [block["type"]]}
         if hours:
             out["these_hours"] = f"{self._clock(lo)} to {self._clock(hi)}, local time"
-            if none := [o.number for o in ones if o.frame.empty and o.open]:
+            if none := [o.number for o in ones if o.frame.empty and o.open and not o.running]:
                 out["no_values_for_these_hours"] = none
             if few := [o.number for o, m in zip(ones, expected, strict=True) if o.open and m and 0 < len(o.frame) < m]:
                 out["not_all_values_of_these_hours"] = few
         elif part := self._not_all(ones, lo, hi):
             out["values_do_not_fill_the_time"] = part
+        if said := [self._of_rain(o) for o in ones if amounts and o.running and o.open]:
+            out["rain"] = said
         empty = [o for o in ones if o.frame.empty and o.open]
         if empty:
             out["no_values_in_this_time"] = [
@@ -1533,6 +1561,90 @@ class Desk:
                 for o in empty
             ]
         return self._with_ended(out, ones)
+
+    def _rain(self, one: One, lo: dt.datetime, hi: dt.datetime, amounts: bool) -> rain.Rain | None:
+        """What fell in this time by a running total; ``frame`` gets its readings, or for a correlation the rain of each hour."""
+        frame = compute.clean(
+            read.read_series([one.id], lo - rain.RUN, hi + rain.RUN, access=self.access, conn=self.conn)
+        )
+        one.frame = frame[(frame["ts"] >= lo) & (frame["ts"] < hi)].reset_index(drop=True)
+        total = frame.set_index("ts")["value"].astype(float)
+        if amounts:
+            return rain.fallen(total, lo, hi)
+        fell = basin.amounts(total) if len(total) else total
+        fell = fell[(fell.index >= lo) & (fell.index < hi)].dropna()
+        one.frame = pd.DataFrame({"ts": fell.index, "value": fell.to_numpy()})
+        return None
+
+    def _rain_result(self, one: One) -> None:
+        fell, values = one.fell, dict[str, Value]()
+        if fell and fell.parts:
+            if fell.whole:
+                values["total"] = Value(round(fell.amount, 2), one.unit)
+            elif fell.amount >= 0.005:
+                values["at_least"] = Value(round(fell.amount, 2), one.unit, form="at_least")
+            for name, at in (("from", fell.parts[0][0]), ("to", fell.parts[-1][1])):
+                values[name] = Value(at.to_pydatetime(), form="time")
+        key = self._result(one, values)
+        if fell and not fell.whole:
+            # not when the words take their values from other results only
+            other = re.compile(rf"\A(?!.*\{{{key}\.)(?=.*\{{r\d)", re.DOTALL)
+            parts = [(x.to_pydatetime(), y.to_pydatetime()) for x, y in fell.parts]
+            self.notes.append((other, words.of_rain(one.title, parts, fell.amount >= 0.005, fell.usable, self.lang)))
+
+    def _of_rain(self, one: One) -> Row:
+        """How to say what fell, for the model."""
+        fell = one.fell
+        if fell is None or not fell.usable:
+            say = "the total of this station is not regular in this time, so no amount can be given: say so"
+        elif fell.whole:
+            say = "the whole time is known: total is what fell between from and to"
+        elif not fell.parts:
+            say = "there are no readings for this time: say so, and never 0 or that it did not rain"
+        elif fell.amount >= 0.005:
+            say = "part of the time is not known: at_least is what was measured in the rest; our server names the known times below"
+        else:
+            say = (
+                "part of the time is not known, and in the rest no rain was measured: say only this, never 0 mm and never that it "
+                "did not rain; our server names the known times below"
+            )
+        return {"series_id": one.number, "how_to_say_it": say}
+
+    def _arso_day(self, ones: Sequence[One], lo: dt.datetime, hi: dt.datetime) -> list[Row]:
+        """ARSO's own amount of a day, from 7 to 7, where it is there: beside ours for one calendar day, not in place of it."""
+        day = lo.astimezone(ZONE).date()
+        if hi - lo < dt.timedelta(hours=22) or (hi - dt.timedelta(microseconds=1)).astimezone(ZONE).date() != day:
+            return []
+        out = []
+        for one in ones:
+            if not (one.running and one.open and one.row["entity_id"]):
+                continue
+            of = registry.series(
+                self.conn,
+                self.nobody,
+                source="arso_meteo",
+                entity=one.row["entity_id"],
+                variable="padavine_klima",
+                limit=20,
+            )
+            # the value of a day is of the 24 hours to 7:00 of it, by the clock of winter
+            label = dt.datetime.combine(day + dt.timedelta(days=1), dt.time(), dt.UTC)
+            for r in of:
+                if r["period_s"] != 86400 or not self._open(r):
+                    continue
+                got = compute.clean(
+                    read.read_series([r["series_id"]], label, label, access=self.access, conn=self.conn)
+                )
+                if got.empty:
+                    continue
+                ends = label + dt.timedelta(hours=6)
+                values = {"total": Value(float(got["value"].iloc[0]), unit(r["unit"])),
+                          "from": Value(ends - dt.timedelta(days=1), form="time"), "to": Value(ends, form="time")}  # fmt: skip
+                title = self._title(r)
+                self._link(f"/series/{r['series_id']}", title)
+                out.append({**self._told(self._add(Result(title, title, values), r["place"])),
+                            "this_is": "ARSO's own daily amount, of other hours: say its hours, and do not mix it with ours"})  # fmt: skip
+        return out
 
     @staticmethod
     def _clock(at: dt.datetime) -> str:
@@ -1613,6 +1725,9 @@ class Desk:
 
     def _summaries(self, ones: Sequence[One]) -> None:
         for one in ones:
+            if one.running:
+                self._rain_result(one)
+                continue
             s = compute.summary(one.frame)
             values = {"n": Value(s["n"])}
             for k in ("mean", "median", "min", "max", "first", "last"):

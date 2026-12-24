@@ -63,6 +63,8 @@ def test_every_question_is_asked_and_no_closed_value_is_sent_or_written(conn):  
         "26a",
         "26b",
         "27a",
+        "27b",
+        "27c",
         "15a",
         "15b",
     ] and kept == got
@@ -71,7 +73,7 @@ def test_every_question_is_asked_and_no_closed_value_is_sent_or_written(conn):  
     assert "48.5" not in json.dumps(by["14a"]) and by["14a"]["leaked"] == []
     assert not by["14b"]["hidden"] and "no such source" in json.dumps(by["14b"]["sent"])
     assert trial.ORDER in json.dumps(by["15b"]["sent"], ensure_ascii=False)
-    assert conn.execute("SELECT count(*), count(user_id) FROM chat_use").fetchone() == (38, 0)  # counted, nobody's
+    assert conn.execute("SELECT count(*), count(user_id) FROM chat_use").fetchone() == (40, 0)  # counted, nobody's
     assert [m["question"] for m in json.loads(by["16b"]["sent"][0]["content"])["earlier"]] == [trial.DEW_POINT]
     assert "admin" not in json.dumps(by["16a"]["sent"])  # who asks is not sent, nor their role
     assert conn.execute("SELECT count(*) FROM chat_turn").fetchone()[0] == 0
