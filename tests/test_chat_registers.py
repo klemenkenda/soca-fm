@@ -83,6 +83,45 @@ def test_of_a_type_with_closed_ones_nothing_is_told_wherever_they_are(held):
     assert [desk(held).run("objects", a) for a in asked] == before
 
 
+def test_what_is_only_for_admins_is_told_to_nobody(held):
+    """Neither an object of such a source, nor the word for a type that has no others."""
+    held.execute(
+        "INSERT INTO entity_type (code, name_en, name_sl, geom_kind, critical) VALUES ('odd_thing', 'Odd thing', 'Čudo', 'point', false)"
+    )
+    for type_, attrs in (
+        ("hospital", {"origin": "celje_cuts:1"}),
+        ("hospital", {"register": {"source": "celje_cuts"}}),
+        ("odd_thing", {"origin": "celje_cuts:2"}),
+    ):
+        n = add(held, type_, "SECRET", 14.3, 46.2)
+        held.execute("UPDATE entity SET attrs = %s WHERE entity_id = %s", [json.dumps(attrs), n])
+    for who in (ADMIN, None):
+        d = Desk(held, who, "en", now=NOW) if who else desk(held)
+        d.run("objects", {"type": "hospital"})
+        assert d.results["r1"].values["n"].x == 2 and "SECRET" not in json.dumps(d.blocks)
+        assert "odd_thing" not in d.run("objects", {"type": "castle"})["error"]
+        assert "error" in d.run("objects", {"type": "odd thing"})
+
+
+def test_a_name_that_may_be_the_owners_is_not_told(held):
+    town = 7
+    for name, kind, named in (
+        ("SE Person", "solar", True),
+        ("HE Log", "hydro", True),
+        ("Elektrarna 5", "biogas", False),
+    ):
+        n = add(held, "small_power_plant", name, 14.35, 46.2)
+        attrs = {"origin": f"osm:{n}", "register": {"source": "osm", "kind": kind, "named": named}}
+        held.execute("UPDATE entity SET attrs = %s, parent_id = %s WHERE entity_id = %s", [json.dumps(attrs), town, n])
+    d = desk(held, lang="sl")
+    got = d.run("objects", {"type": "elektrarne", "within": town})
+    said = json.dumps([got, d.blocks, d.links, d.names], ensure_ascii=False)
+    assert "Person" not in said and "Sončna elektrarna, Velika Občina" in said
+    found = desk(held).run("find", {"text": "Person"})
+    assert found["places"][0]["name"] == "Solar plant, Velika Občina" and "SE Person" not in json.dumps(found)
+    assert "HE Log" in said and "Elektrarna 5" in said and got["results"][0]["values"]["n"] == 5
+
+
 def test_buildings_only_in_sum(held):
     held.execute("DELETE FROM exposure_static")
     held.execute(

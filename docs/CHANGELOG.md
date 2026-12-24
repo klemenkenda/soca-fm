@@ -8,6 +8,7 @@ Times are local (CET) unless marked UTC.
 
 - It counts and names what there is: hospitals, bridges, power plants with their power, areas of water supply and all other types of the registers, in the whole country, within a municipality, or around a place with the distance. Of buildings it gives sums by use only.
 - Of a type in which some object is not public, the numbers and names go to the page only, wherever the question was about.
+- A small plant can be called after its owner. Where our import did not check the name, the helper says what it is and in which municipality instead, also when it searches.
 - To deploy: pull, build the web, `jobs restart chat`. No migration.
 
 ## 2026-12-24: The helper knows the alerts and the missing data, D-209 (code)

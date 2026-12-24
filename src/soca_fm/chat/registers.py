@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal
 from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 
+from soca_fm import admins_only
 from soca_fm.store.existing import existing
 from soca_fm.store.queries import exposure, plants
 
@@ -43,6 +44,20 @@ USES = {
     "health": ("Health and care", "Zdravstvo in oskrba"),
     "unknown": ("Use not known", "Raba ni znana"),
 }  # as on the map of objects
+PLANT = {
+    "solar": ("Solar plant", "Sončna elektrarna"), "wind": ("Wind plant", "Vetrna elektrarna"),
+    "hydro": ("Hydropower plant", "Hidroelektrarna"), "pumped": ("Pumped storage plant", "Črpalna hidroelektrarna"),
+    "thermal": ("Thermal plant", "Termoelektrarna"), "nuclear": ("Nuclear plant", "Jedrska elektrarna"),
+    "biomass": ("Biomass plant", "Elektrarna na biomaso"), "biogas": ("Biogas plant", "Elektrarna na bioplin"),
+    "waste": ("Waste plant", "Elektrarna na odpadke"), "other": ("Power plant", "Elektrarna"),
+}  # fmt: skip
+# made from a source for admins only (D-202): neither the object nor, when there is no other, its type is told to anybody here
+_OPEN = """(split_part(coalesce(e.attrs->>'origin', ''), ':', 1) <> ALL(%(shut)s)
+  AND coalesce(e.attrs->'register'->>'source', '') <> ALL(%(shut)s) AND coalesce(e.attrs->'power'->>'source', '') <> ALL(%(shut)s))"""
+# A small plant can be called after its owner. The importer keeps the name of a hydropower plant only when it is that of a
+# settlement or a stream (infra/plants.py); of the other kinds nobody checked it, so such a name is not told here.
+_UNCHECKED = f"""(e.type = 'small_power_plant' AND e.attrs->>'origin' LIKE 'osm:%%'
+  AND coalesce(e.attrs->'register'->>'named', 'true') = 'true' AND {plants.kind()} <> 'hydro')"""
 # what people say, beside the names in the vocabulary; the first that fits
 SAID = {
     ("power_plant", "small_power_plant"): "power plants, plants, power stations, elektrarne, elektrarna, elektrarn",
@@ -82,6 +97,21 @@ def types_of(said: str, known: dict[str, Row]) -> list[str]:
     return [c for c, t in known.items() if alike(word, f"{plain(c)} {t['name_en']} {t['name_sl'] or ''}")]
 
 
+def by_what_it_is(kind: str, town: str | None, sl: bool) -> str:
+    return ", ".join(x for x in (PLANT[kind][sl], town) if x)
+
+
+def names(desk: Desk, places: list[int]) -> dict[int, str | None]:
+    """Of these places those that do not go by their name here: what stands for it, or None for one that is not told."""
+    rows = desk.conn.execute(
+        f"SELECT e.entity_id, NOT {_OPEN}, {plants.kind()}, (SELECT u.name FROM entity u WHERE u.entity_id = e.parent_id "
+        f"AND u.type = 'municipality' AND {desk.access.clause('u.access_class')}) FROM entity e "
+        f"WHERE e.entity_id = ANY(%(places)s) AND {desk.access.clause('e.access_class')} AND (NOT {_OPEN} OR {_UNCHECKED})",
+        {"places": places, "shut": sorted(admins_only.NAMES)},
+    ).fetchall()
+    return {int(i): None if shut else by_what_it_is(kind, town, desk.lang == "sl") for i, shut, kind, town in rows}
+
+
 def _shape(desk: Desk, place: int) -> str | None:
     row = desk.conn.execute(
         f"SELECT o.geom::text FROM entity o WHERE o.entity_id = %s AND {desk.access.clause('o.access_class')}", [place]
@@ -103,7 +133,13 @@ def objects(desk: Desk, a: Objects) -> Row:
     if plain(a.type) in ("building", "buildings", "stavba", "stavbe", "stavb"):
         return _buildings(desk, a, place, shut_place)
     with desk.conn.cursor(row_factory=dict_row) as cur:
-        known = {r["code"]: r for r in cur.execute("SELECT code, name_en, name_sl FROM entity_type ORDER BY code")}
+        shut = sorted(admins_only.NAMES)
+        types = cur.execute(
+            "SELECT t.code, t.name_en, t.name_sl FROM entity_type t WHERE NOT EXISTS (SELECT FROM entity e WHERE e.type = t.code) "
+            f"OR EXISTS (SELECT FROM entity e WHERE e.type = t.code AND {_OPEN}) ORDER BY t.code",
+            {"shut": shut},
+        )
+        known = {r["code"]: r for r in types}
         codes = types_of(a.type, known)
         if a.plant and not set(codes) & set(plants.TYPES):
             codes = list(plants.TYPES)
@@ -111,8 +147,8 @@ def objects(desk: Desk, a: Objects) -> Row:
             raise Wrong("no such type of object; there are: " + ", ".join(sorted(known))[:900])
         if len(codes) > 1 and set(codes) != set(plants.TYPES):
             raise Wrong(f"which of these types? {', '.join(codes[:12])}")
-        p: Row = {"types": codes, "plant": a.plant, "place": place, "m": a.km * 1000}
-        what = f"e.type = ANY(%(types)s) AND {existing('e')} AND {desk.access.clause('e.access_class')}"
+        p: Row = {"types": codes, "plant": a.plant, "place": place, "m": a.km * 1000, "shut": shut}
+        what = f"e.type = ANY(%(types)s) AND {existing('e')} AND {_OPEN} AND {desk.access.clause('e.access_class')}"
         some = cur.execute(
             f"SELECT EXISTS (SELECT FROM entity e WHERE {what} AND NOT ({desk.nobody.clause('e.access_class')})) AS closed",
             p,
@@ -137,9 +173,15 @@ def objects(desk: Desk, a: Objects) -> Row:
             f"FROM entity e WHERE {what} GROUP BY 1 ORDER BY 2 DESC, 1", p
         ).fetchall()  # fmt: skip
         rows = cur.execute(
-            f"SELECT e.entity_id, coalesce(e.name, e.entity_id::text) AS name, {plants.power()} AS mw, {far} AS km "
+            f"SELECT e.entity_id, coalesce(e.name, e.entity_id::text) AS name, {plants.power()} AS mw, {far} AS km, "
+            f"{_UNCHECKED} AS unchecked, {plants.kind()} AS kind, "
+            f"(SELECT u.name FROM entity u WHERE u.entity_id = e.parent_id AND u.type = 'municipality' "
+            f"AND {desk.access.clause('u.access_class')}) AS town "
             f"FROM entity e WHERE {what} ORDER BY {'4, ' if a.near else ''}3 DESC NULLS LAST, 2, 1 LIMIT {SHOWN}", p
         ).fetchall()  # fmt: skip
+    for r in rows:
+        if r["unchecked"]:
+            r["name"] = by_what_it_is(r["kind"], r["town"], sl)
     of_plants = set(codes) <= set(plants.TYPES)
     name = " / ".join(desk._name(known[c], c) for c in codes)
     if a.plant:
