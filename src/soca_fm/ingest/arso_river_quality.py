@@ -34,7 +34,7 @@ from urllib.parse import quote, unquote, urljoin, urlsplit
 import pandas as pd
 
 from .chunks import Archive, Chunk
-from .common import save_frame, save_raw, source_dir, write_series_meta
+from .common import out_path, save_frame, save_raw, source_dir, write_series_meta
 from .contract import Connector, Options, Product
 from .meta import SeriesMeta
 from .timeutil import local_to_utc
@@ -387,14 +387,22 @@ def build() -> tuple[pd.DataFrame, list[SeriesMeta]]:
     return out, meta
 
 
+def _unread() -> list[int]:
+    """The years whose file is on disk but not in the table that was built last."""
+    days = pd.read_parquet(out_path(NAME, "samples"), columns=["timestamp"])["timestamp"]
+    built = set(days.dt.tz_convert("Europe/Ljubljana").dt.year)
+    return [y for y in FILES if _file(y).exists() and y not in built]
+
+
 def plan(product: str, opts: Options) -> list[Chunk]:
     return [Chunk("samples")]
 
 
 def run(product: str, opts: Options) -> list[str]:
-    """By hand. A second run asks only for the years that are missing; with ``--force`` for all."""
+    """By hand. A second run asks only for the years that are missing; with ``--force`` for all. A year whose file is
+    kept but could not be read before is read again, and ARSO is not asked for it."""
     missing = [y for y in FILES if not _file(y).exists()]
-    if Archive(NAME, opts.today).on_disk("samples") and not missing and not opts.force:
+    if Archive(NAME, opts.today).on_disk("samples") and not missing and not opts.force and not _unread():
         return []
     if opts.dry_run:
         return ["samples"]

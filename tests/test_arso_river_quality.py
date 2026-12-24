@@ -247,6 +247,15 @@ def test_a_corrected_file_in_a_new_form_is_kept_and_left_out(arso, caplog):
     assert set(A.build()[0]["timestamp"].dt.year) == set(A.FILES) - {2017}
 
 
+def test_a_kept_file_is_loaded_once_it_can_be_read_without_asking_again(arso):
+    arso.files[2025] = workbook(Novice=[["Danes"]])
+    run = lambda: A.run("archive", default_options(A.SPEC))  # noqa: E731
+    run()
+    A._file(2025).write_bytes(year_file(2025, sample(2025, nitrate=1)))  # stands for a reader that was mended
+    arso.asked = []
+    assert run() == ["samples"] and A._unread() == [] and run() == [] and arso.asked == []
+
+
 def test_series_places_and_words(arso):
     every = {v: 1 for v, _, _ in A.COLUMNS.values()}
     arso.files[2015] = year_file(
