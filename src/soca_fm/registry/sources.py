@@ -114,6 +114,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     "jao": ("restricted", "JAO general terms: conditions to settle"),
     "nap": ("restricted", "terms accepted at registration; no public licence"),
     "nib_buoy": ("restricted", "licence not stated by the publisher"),
+    "nova_gorica_traffic": ("restricted", "licence not stated by the publisher: with a login only (D-212)"),
     "open_meteo": ("restricted", "data CC BY 4.0, but the free API is for non-commercial use (D-009)"),
     "plants_live": ("restricted", "licence not stated by DEM and NEK"),
     "radioaktivnost": ("restricted", "licence not stated by the publisher"),

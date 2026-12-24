@@ -527,4 +527,10 @@ eimv,turbidity_pct,"Turbidity of the Paka, in %",water quality,turbidity_percent
 eimv,ph,pH of the Paka,water quality,water_ph,1,surface water,yes,measured,0,14,"raw values, not validated"
 port_koper,noise,Noise level in the port of Koper,noise level,noise_level,dB(A),,yes,measured,0,150,"informative; measured inside the port, not at the houses, so not to be compared with limit values; averaging time not stated"
 port_koper,dust,"Dust in the air in the port of Koper, kind not stated",mass concentration,airborne_dust,µg/m3,air,yes,measured,0,20000,"raw values, not validated; which particles is not stated: not PM10"
+nova_gorica_traffic,car,"Cars counted by the hour (Telraam)",traffic volume,traffic_flow,vehicles/interval,traffic,yes,measured,0,4000,in the dark kinds are not told apart: see night
+nova_gorica_traffic,large_vehicle,"Large vehicles counted by the hour (Telraam)",traffic volume,traffic_flow,vehicles/interval,traffic,yes,measured,0,2000,in the dark kinds are not told apart: see night
+nova_gorica_traffic,bike,"Cyclists counted by the hour (Telraam)",traffic volume,bicycle_traffic,bicycles/interval,traffic,yes,measured,0,10000,in the dark kinds are not told apart: see night
+nova_gorica_traffic,pedestrian,"Pedestrians counted by the hour (Telraam)",traffic volume,pedestrian_traffic,persons/interval,traffic,yes,measured,0,20000,in the dark kinds are not told apart: see night
+nova_gorica_traffic,night,"Counted by the hour in the dark, kinds not told apart (Telraam)",traffic volume,traffic_flow,vehicles/interval,traffic,yes,measured,0,10000,"cars, bicycles and people together"
+nova_gorica_traffic,speed_v85_kmh,85th-percentile car speed by the hour (Telraam),speed,vehicle_speed,km/h,traffic,yes,measured,0,250,
 *,*,{variable},,,,,,,,,no semantic row yet

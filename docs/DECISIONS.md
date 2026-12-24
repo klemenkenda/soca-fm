@@ -3567,3 +3567,19 @@ A process that still runs older code is not held back by this: after a deploy th
 - **No positions**: none are published, so the instruments are not on the map.
 
 **Consequences.** There is no history: our archive starts with the job. A unit that is not known is an error in the log, and the value is left out.
+
+## D-212: Traffic in Nova Gorica by the hour, to 20 December 2026, with a login only (2026-12-24)
+
+**Context.** We hold the counts of 26 Telraam counters in Nova Gorica by 15 minutes, May 2025 to 1 April 2026, from Zenodo. The page of the same project (EnCLOD) gives the hours of 24 of them to 20 December 2026. On that day GitHub switched off the job that renews the page, as nothing had changed in its repository for 60 days.
+
+**Decision.**
+
+- **A source of its own, `nova_gorica_traffic`, restricted.** The page says "Open data" and names no licence. The author is to be asked; a letter is ready for the owner to send.
+- **All hours are taken, also those we hold by the quarter.** The two are not joined: one counts by the quarter and is public, the other by the hour and is not.
+- **Checked against each other** on 24 December 2026, over our public API: five counters, four kinds, 19 October to 1 November 2025, with the change of the clock in it. Each of the 6,648 hourly counts that have all four quarters is their sum (to 0.6 of a count, for rounding). A shift of one hour or a label at the end fits 60 % at best. So the hours are UTC and named by their beginning.
+- **In the dark there are no kinds.** The camera counts whatever passes as one number, and cars, bicycles and people are then too low, often 0. That number is a series of its own, and the other counts of such an hour have the flag `dark`.
+- **One place for a counter.** It stays public, as the published set has it; the hourly series at it need a login. The one counter that only the new source has is closed.
+- **Only the street is kept**, not the house number that the page gives: a counter may hang in the window of somebody's home.
+- **Read once, by hand.** No job: nothing new comes. If the page is renewed again, a job can be added.
+
+**Consequences.** The training data may use the source in-house. There the months that both have stand twice, in sums of an hour and in means of its quarters; the rule for copies does not see it, as it compares equal values.
