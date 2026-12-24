@@ -99,6 +99,8 @@ COLUMNS = {
     "Ortofosfati": ("orthophosphate", "mg/L", ("mg PO4/l",)),
 }
 RIVER, PLACE, CODE, DAY = "vodotok", "ime postaje", "šifra postaje", "datum"
+SAME = {"vodotoki": RIVER, "merilno mesto": PLACE}  # other words in the headings of 2018 and of 2025
+MOVED = 0.01  # degrees, about 1 km: a station number that is this far from where it was is named in the log
 # The older files give places in the former grid (D48/GK), those since 2024 in the present one (D96/TM). The 132 places
 # that are in both and did not move differ by this much, to a few metres.
 SHIFT = (485.0, -370.0)
@@ -162,14 +164,16 @@ def reading(cell: Any) -> tuple[float, str] | None:
 def _table(rows: list[list[Any]], *needed: str) -> tuple[dict[str, int], int]:
     """Column by name in lower letters, and the row of the heading."""
     for i, row in enumerate(rows[:10]):
-        names = [_words(c).lower().replace("vodotoki", RIVER).replace("25 °c", "25 0c") for c in row]
+        names = [_words(c).lower().replace("25 °c", "25 0c") for c in row]
+        names = [SAME.get(n, n) for n in names]
         if all(n in names for n in needed):
             return {n: k for k, n in reversed(list(enumerate(names))) if n}, i
     raise ValueError(f"[{NAME}] no heading with {', '.join(needed)}")
 
 
 def read(content: bytes, year: int) -> tuple[pd.DataFrame, dict[str, dict[str, Any]]]:
-    """The samples of a file, a row for each value, and its places by code."""
+    """The samples of a file, a row for each value, and its places by code. A quantity that is missing or has another
+    unit is left out and named, and so is a value that is no number: nothing is converted or guessed."""
     from python_calamine import CalamineWorkbook
 
     book = CalamineWorkbook.from_filelike(io.BytesIO(content))
@@ -180,8 +184,12 @@ def read(content: bytes, year: int) -> tuple[pd.DataFrame, dict[str, dict[str, A
     for name, (variable, _, spellings) in COLUMNS.items():
         k = col.get(name.lower())
         if k is None or _words(units[k]) not in spellings:
-            raise ValueError(f"[{NAME}] {year}: {name}: " + ("missing" if k is None else f"unit {units[k]!r}"))
+            why = "missing" if k is None else f"unit {units[k]!r}"
+            log.warning("[%s] %d: %s is left out: %s", NAME, year, name, why)
+            continue
         wanted[variable] = k
+    if not wanted:
+        raise ValueError(f"[{NAME}] {year}: none of the quantities")
     at: dict[tuple[str, str], tuple[float, float]] = {}  # 2015 has the positions on a sheet of its own
     for n, other in sheets.items():
         if "mreža" in n.lower():
@@ -205,7 +213,12 @@ def read(content: bytes, year: int) -> tuple[pd.DataFrame, dict[str, dict[str, A
         known = isinstance(n, float) and isinstance(e, float) and 20_000 < n < 200_000 and 370_000 < e < 630_000
         places[code] = {"river": river, "place": place, "at": lat_lon(n, e) if known else None}
         for variable, k in wanted.items():
-            if (r := reading(row[k])) is not None:
+            try:
+                r = reading(row[k])
+            except ValueError as e:
+                log.warning("[%s] %d: %s at %s on %s is left out: %s", NAME, year, variable, code, day, e)
+                continue
+            if r is not None:
                 out.append((code, variable, pd.Timestamp(day.year, day.month, day.day), *r))
     df = pd.DataFrame(out, columns=["code", "variable", "day", "value", "flag"])
     if df.duplicated(["code", "variable", "day"]).any():
@@ -349,7 +362,12 @@ def build() -> tuple[pd.DataFrame, list[SeriesMeta]]:
             log.warning("[%s] the file of %d cannot be read and is left out: %s", NAME, year, e)
             continue
         parts.append(df)
+        new = len(found.keys() - places.keys())
+        log.info("[%s] %d: %d values, %d places, %d of them new", NAME, year, len(df), len(found), new)
         for code, p in found.items():  # the newest name and position, but no position lost
+            was = places.get(code, {}).get("at")
+            if was and p["at"] and max(abs(a - b) for a, b in zip(was, p["at"], strict=True)) > MOVED:
+                log.warning("[%s] %d: station %s is not where it was: %s -> %s", NAME, year, code, was, p["at"])
             places[code] = {**p, "at": p["at"] or places.get(code, {}).get("at")}
     if not parts:
         raise ValueError(f"[{NAME}] no file that can be read")

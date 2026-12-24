@@ -125,6 +125,10 @@ def test_the_forms_of_the_years():
     )
     assert p["9999"]["at"] == pytest.approx(q["9999"]["at"], abs=3e-5)
     A.read(year_file(2023, sample(2023, ph=7), columns=[c.replace("25 0C", "25 °C") for c in A.COLUMNS]), 2023)
+    # 2025: another word for the place
+    now = [h.replace("Ime postaje", "Merilno mesto") for h in new]
+    df, r = A.read(year_file(2025, sample(2025, x=174277, y=550970, ph=7, nitrate="<0,5"), first=now), 2025)
+    assert r["9999"] == p["9999"] and dict(zip(df.variable, df.flag, strict=True)) == {"ph": "", "nitrate": "below_detection"}
     # 2015: the positions stand on a sheet of their own
     book = workbook(
         Podatki=[FIRST[2:5] + FIRST[7:] + list(A.COLUMNS), [""] * 4 + [u[0] for _, _, u in A.COLUMNS.values()],
@@ -137,9 +141,7 @@ def test_the_forms_of_the_years():
 def test_what_is_not_understood_is_an_error():
     units = [u[0] for _, _, u in A.COLUMNS.values()]
     bad = {
-        "unit": year_file(2021, sample(2021, ph=7), units=["mg P/l" if u == "mg PO4/l" else u for u in units]),
-        "missing": year_file(2021, sample(2021), columns=["Nitrat" if c == "Nitrati" else c for c in A.COLUMNS]),
-        "neither a number": year_file(2021, sample(2021, nitrate="ni podatka")),
+        "none of the quantities": year_file(2021, sample(2021, ph=7), units=["?"] * len(units)),
         "a sample of 2020": year_file(2021, sample(2021, day=dt.date(2020, 1, 1))),
         "two samples of one day": year_file(2021, sample(2021, ph=7), sample(2021, ph=8)),
         "no heading": workbook(Novice=[["Danes"]]),
@@ -147,6 +149,22 @@ def test_what_is_not_understood_is_an_error():
     for why, content in bad.items():
         with pytest.raises(ValueError, match=why):
             A.read(content, 2021)
+
+
+def test_one_quantity_or_value_that_is_not_understood_is_left_out_and_named(caplog):
+    units = [u[0] for _, _, u in A.COLUMNS.values()]
+    names = ["Nitrat" if c == "Nitrati" else c for c in A.COLUMNS]
+    row = sample(2021, ph=7, nitrate=1, orthophosphate=2, sulfate="ni podatka", chloride=4)
+    df, _ = A.read(year_file(2021, row, units=["mg P/l" if u == "mg PO4/l" else u for u in units], columns=names), 2021)
+    assert dict(zip(df.variable, df.value, strict=True)) == {"ph": 7, "chloride": 4}
+    for said in ("Nitrati is left out: missing", "Ortofosfati is left out: unit 'mg P/l'", "sulfate at 9999", "ni podatka"):
+        assert said in caplog.text
+
+
+def test_a_station_number_at_another_place_is_named(arso, caplog):
+    arso.files[2016] = year_file(2016, sample(2016, y=561338, nitrate=1))
+    A.run("archive", default_options(A.SPEC))
+    assert "2016: station 9999 is not where it was" in caplog.text and "2018: station" not in caplog.text
 
 
 def test_each_file_is_asked_for_once_and_a_refusal_ends_it(arso):
