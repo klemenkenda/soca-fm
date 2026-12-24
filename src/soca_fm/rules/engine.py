@@ -542,7 +542,8 @@ _HI = f"coalesce((s.meta->>'valid_max')::float8, CASE WHEN {_SAME_UNIT} THEN q.v
 _RANGE = (
     f"""
 SELECT l.series_id, l.ts, l.value, s.key, s.entity_id, e.name AS place, q.name_en AS quantity_name,
-       {_LO} AS lo, {_HI} AS hi, NOT ({_NOT_PLACEHOLDER}) OR l.flag = ANY(%(masking)s) AS no_value
+       {_LO} AS lo, {_HI} AS hi, NOT ({_NOT_PLACEHOLDER}) OR l.flag = ANY(%(masking)s) AS no_value,
+       l.flag = ANY(%(masking)s) AS invalid
 """
     + _SELECT
     + f"""
@@ -824,8 +825,14 @@ def _range(conn: Conn, rule: Rule, now: pd.Timestamp, stats: Stats, notify: bool
         # a placeholder is no value (D-111), nor is one marked invalid, which readers do not see: it opens
         # nothing, and ends an open alert at once, as a value in range does, not only after days without values
         lo, hi = (None, None) if r["no_value"] else (r["lo"], r["hi"])
-        s = evaluate.out_of_range(ts, r["value"], lo, hi, rule)
         row = open_.get((rule.rule_id or 0, subject))
+        if row is not None and row["last_ts"]:
+            # the newest value lies before the one the alert saw last: that one was taken back, or moved to its
+            # right time, and is no more. This one counts from there on, or it would be skipped as judged long ago
+            ts = max(ts, pd.Timestamp(row["last_ts"]).tz_convert("UTC"))
+        s = evaluate.out_of_range(ts, r["value"], lo, hi, rule)
+        if r["invalid"]:
+            s.clear_reason = "value marked invalid"
         if alerts.worth_a_look(row, s, now):
             title = f"{r['place'] or r['key']}: {r['quantity_name']}: {rule.label_en}"
             text = f"{r['value']:g} is outside {r['lo']:g} to {r['hi']:g}." if None not in (r["lo"], r["hi"]) else ""

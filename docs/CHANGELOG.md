@@ -18,6 +18,18 @@ Times are local (CET) unless marked UTC.
 - A trial keeps its whole answers over closed data, with the values, in `data/chat_closed/` on the machine where it ran: one file per trial, for its account only, in no backup, deleted after 7 days. Until now nobody could check the values in them.
 - To deploy: pull, build the web, `jobs restart chat`. No migration.
 
+## 2026-12-24: An alert on an impossible value ends when the value is marked invalid, also after its time moved (code)
+
+- An open alert "value outside the valid range" skipped a newest value older than the one it had seen last. When the times of a feed are put right, or a value is taken back, that is the only value there is, and the alert stayed open for four days. Now the newest value there is decides.
+- Such an alert says why it ended: "value marked invalid".
+- To deploy: pull; restart the job of the rules (`jobs restart rules`). The alerts end by themselves with its next round; nothing is changed by hand. No migration, no build of the web.
+
+## 2026-12-24: EIMV's stations live: air, weather and the river Paka, D-208 (code)
+
+- New source `eimv`, with a login only: hourly air at 15 stations, ten round the Šoštanj power plant, and weather at the same ones; temperature, level, turbidity and pH of the Paka at Šoštanj. Raw values.
+- Seven new quantities, among them toluene, xylenes and PM1.
+- To deploy: pull; the supervisor starts the job `eimv` (do not start it by hand); `jobs restart loader`, wait for the first load of `eimv`, then `jobs restart registry` once and `jobs restart api`; web build for the names. No migration.
+
 ## 2026-12-24: Two answers of the helper that were not right, D-209 (code)
 
 - Read after the trial with the rights of the person: 23 of 25 answers right, one half right, one wrong. Of the seven over closed data the words were read, not the values.
