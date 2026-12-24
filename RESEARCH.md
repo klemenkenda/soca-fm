@@ -113,7 +113,7 @@ Strength is a frank guess for a good international venue: **strong**, **medium**
   known at the time. This is a finding of a short search. Do not write "first" before a proper one.
 - **Where others are ahead.** Denmark has real physics under its twin. Cyprus has paying users. Both matter to a reviewer.
 - **Missing.** (1) Proof that the rules matter: switch each off and measure the harm. (2) Months of operation: most feeds and
-  all live scores began in December 2026. (3) People who use it for their work. (4) Scenarios checked against a real event.
+  all live scores began in December 2026. (3) People who use it for their work: there are none so far, and the paper must say so. (4) Scenarios checked against a real event.
 - **The word.** By strict definitions a twin also acts back on the real thing. Ours advises people and steers nothing. Say so
   in the first paragraph.
 
@@ -270,11 +270,14 @@ became P0.) Effort is for one experienced person, without waiting for reviews.
   1. *Switch each rule off.* Forecasts that see data before they were published; alerts without marks for faulty values; gaps
      counted as calm; a chat that writes its own numbers. Measure the error, the false alerts and the wrong answers.
   2. *Operation.* Six months: share of feeds alive, delay, gaps found and explained, work needed to keep it going.
-  3. *Use.* Five to ten people from the field solve ten set tasks with the twin and with today's web pages: time and errors.
+  3. *Replay of known days.* The storm, flood or outage of a day in the past is played again: what would the twin have said,
+     when, and was it right? This needs no outside users. A small test with colleagues or students, ten set tasks with the twin
+     and with today's web pages, can be added.
 - **One result is known already, and it is awkward.** Letting the air forecast see near-perfect weather changed its error by
   0 to 3 % only (D-088). The delay of the *measurements* may matter more; that must be tested first.
 - **Ready.** The system about 80 %, the evidence about 25 %. **Effort.** 3 months of work, over half a year of operation.
-- **Risk.** Medium: "a system paper without a result" if part 1 or 3 is left out. Users must be found early.
+- **Risk.** Medium: "a system paper without a result" if part 1 is left out. Without users the paper may claim
+  that the twin is right and honest, not that it is useful.
 - **Venue.** Environmental Modelling & Software; second Environmental Data Science. After a year in use, the applied track of
   KDD. A short first version for EGU or SiKDD is possible now.
 
@@ -438,7 +441,7 @@ All pages were read on 24 December 2026 unless it says otherwise. No date means 
 | Venue | Fits | Length | Next deadline, from the official page |
 |---|---|---|---|
 | [SiKDD, in Information Society](https://aile3.ijs.si/dunja/SiKDD2026/) | Student papers, all fields | 4 pages | **2027 not announced yet.** Dates of 2026: papers 31 August, answer 20 September, final 25 September |
-| [EGU General Assembly 2027](https://www.egu27.eu/), Vienna, 4 to 9 April | P1, P2, P10, I10 | Abstract | **12 January 2027, 13:00 CET** |
+| [EGU General Assembly 2027 (European Geosciences Union)](https://www.egu27.eu/), Vienna, 4 to 9 April | P1, P2, P10, I10 | Abstract | **12 January 2027, 13:00 CET** |
 | [KDD 2027, applied data science](https://kdd2027.kdd.org/applied-data-science-ads-track-call-for-papers/), San Jose, 1 to 5 August | P0 after a year: it asks for measured results in use | 8 pages | Abstract **18 January 2027**, paper **25 January 2027** |
 | [KDD 2027, data sets and benchmarks](https://kdd2027.kdd.org/datasets-and-benchmarks-track-call-for-papers/) | P4, I1 | 8 pages | The same two dates. Too early for us; aim at the next year |
 | [ECML PKDD 2027](https://ecmlpkdd.org/2027/), Eindhoven, 30 August to 3 September | P3; has an applied track | Not stated yet | Not announced yet |
@@ -775,12 +778,11 @@ All pages were read on 24 December 2026 unless it says otherwise. No date means 
 4. **Keep every issued forecast of the contest I1 whole.** Today only the median at seven lead times stays after 90 days
    (D-057).
 5. **Ask ARSO**, if it can share it, for hourly flow of 2020 to 2026, above all for August 2023. It would help P1, T9 and I10 more than any model.
-6. **For P0: keep a monthly record of operation**: feeds alive, delays, gaps, alerts, hours of work. And find the first five
-   people who would use the twin.
+6. **For P0: keep a monthly record of operation**: feeds alive, delays, gaps, alerts, hours of work.
 
 ## 8. What is still open
 
-1. **Which papers first?** Proposed: P0, P1 and P2. For P0: who are the first users?
+1. **Which papers first?** Proposed: P0, P1 and P2.
 2. **An abstract for EGU by 12 January 2027?** P1 fits, and so does P0; what we have is enough for an abstract of either.
 3. **Who writes**, and who joins from ARSO and other owners of data.
 4. **Whom to talk to first** among the owners of data: for P1, P7, P9, T16 and I3.

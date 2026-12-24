@@ -79,7 +79,7 @@ PROVENANCE = dict(
     notes="ARSO takes no responsibility for the use of the data. Public by the user's decision of 24 December 2026.",
     checked="2026-12-24",
 )
-# name of the column -> (variable, unit, spellings of the unit in the files)
+# name of the column -> (variable, unit, spellings of the unit in the files; 2025 writes the ions with their charge)
 COLUMNS = {
     "Temperatura vode": ("water_temperature", "°C", ("°C", "0C")),
     "pH": ("ph", "1", ("-",)),
@@ -91,17 +91,18 @@ COLUMNS = {
     "BPK5": ("bod5", "mg/L", ("mg O2/l",)),
     "DOC": ("dissolved_organic_carbon", "mg/L", ("mg C/l",)),
     "Skupni dušik TN": ("total_nitrogen", "mg/L", ("mg N/l",)),
-    "Amonij": ("ammonium", "mg/L", ("mg NH4/l",)),
-    "Nitriti": ("nitrite", "mg/L", ("mg NO2/l",)),
-    "Nitrati": ("nitrate", "mg/L", ("mg NO3/l",)),
+    "Amonij": ("ammonium", "mg/L", ("mg NH4/l", "mg NH4+/l")),
+    "Nitriti": ("nitrite", "mg/L", ("mg NO2/l", "mg NO2-/l")),
+    "Nitrati": ("nitrate", "mg/L", ("mg NO3/l", "mg NO3-/l")),
     "Sulfati": ("sulfate", "mg/L", ("mg/l",)),
     "Kloridi": ("chloride", "mg/L", ("mg/l",)),
-    "Celotni fosfor - nefiltriran": ("total_phosphorus_po4", "mg/L", ("mg PO4/l",)),
-    "Ortofosfati": ("orthophosphate", "mg/L", ("mg PO4/l",)),
+    "Celotni fosfor - nefiltriran": ("total_phosphorus_po4", "mg/L", ("mg PO4/l", "mg PO43-/l")),
+    "Ortofosfati": ("orthophosphate", "mg/L", ("mg PO4/l", "mg PO43-/l")),
 }
 RIVER, PLACE, CODE, DAY = "vodotok", "ime postaje", "šifra postaje", "datum"
 SAME = {"vodotoki": RIVER, "merilno mesto": PLACE}  # other words in the headings of 2018 and of 2025
 KNOWN_TO = 2024  # the newest year whose stations were compared with those before
+RENAMED = {("6060", "Grušovje", "Grušovlje")}  # 2025 corrects the name of the village; the same place
 MOVED = 0.01  # degrees, about 1 km
 # The older files give places in the former grid (D48/GK), those since 2024 in the present one (D96/TM). The 132 places
 # that are in both and did not move differ by this much, to a few metres.
@@ -140,6 +141,14 @@ def lat_lon(n: float, e: float) -> tuple[float, float]:
     )
     lon = d - (1 + 2 * t + k) * d**3 / 6 + (5 - 2 * k + 28 * t - 3 * k * k + 8 * ep2 + 24 * t * t) * d**5 / 120
     return round(math.degrees(lat), 6), round(15 + math.degrees(lon / c), 6)
+
+
+class Odd(ValueError):
+    """What is not understood in a file, all of it, and the places that could be read none the less."""
+
+    def __init__(self, text: str, places: dict[str, dict[str, Any]]):
+        super().__init__(text)
+        self.places = places
 
 
 def _words(cell: Any) -> str:
@@ -200,10 +209,11 @@ def read(content: bytes, year: int) -> tuple[pd.DataFrame, dict[str, dict[str, A
         day = row[col[DAY]]
         if not isinstance(day, dt.date):
             if _words(row[col[CODE]]):
-                raise ValueError(f"[{NAME}] {year}: a sample without a day")
+                odd["a sample without a day"] += 1
             continue  # the remark below the table
         if day.year != year:
-            raise ValueError(f"[{NAME}] a sample of {day.year} in the file of {year}")
+            odd[f"a sample of {day.year}"] += 1
+            continue
         code, river, place = _code(row[col[CODE]]), _words(row[col[RIVER]]), _words(row[col[PLACE]])
         if "koordinata n" in col:
             n, e = row[col["koordinata n"]], row[col["koordinata e"]]
@@ -220,11 +230,12 @@ def read(content: bytes, year: int) -> tuple[pd.DataFrame, dict[str, dict[str, A
                 continue
             if r is not None:
                 out.append((code, variable, pd.Timestamp(day.year, day.month, day.day), *r))
-    if odd:
-        raise ValueError(f"[{NAME}] {year}: " + "; ".join(f"{what} ({n}x)" for what, n in odd.most_common()))
     df = pd.DataFrame(out, columns=["code", "variable", "day", "value", "flag"])
-    if df.duplicated(["code", "variable", "day"]).any():
-        raise ValueError(f"[{NAME}] {year}: a place has two samples of one day")
+    twice = df[df.duplicated(["code", "variable", "day"])]
+    for code, day in twice[["code", "day"]].drop_duplicates().itertuples(index=False):
+        odd[f"two samples of one day at {code} on {day:%Y-%m-%d}"] += 1
+    if odd:
+        raise Odd("; ".join(f"{what} ({n}x)" for what, n in odd.most_common()), places)
     return df, places
 
 
@@ -353,7 +364,8 @@ def _changed(places: dict[str, dict[str, Any]], found: dict[str, dict[str, Any]]
     out = []
     for code in sorted(places.keys() & found.keys()):
         was, now = places[code], found[code]
-        if any(was[k].lower() != now[k].lower() for k in ("river", "place")):
+        same = was["place"].lower() == now["place"].lower() or (code, was["place"], now["place"]) in RENAMED
+        if was["river"].lower() != now["river"].lower() or not same:
             out.append(f"{code}: {was['river']}, {was['place']} -> {now['river']}, {now['place']}")
         elif was["at"] and now["at"] and max(abs(a - b) for a, b in zip(was["at"], now["at"], strict=True)) > MOVED:
             out.append(f"{code}: {was['at']} -> {now['at']}")
@@ -371,10 +383,16 @@ def build() -> tuple[pd.DataFrame, list[SeriesMeta]]:
         if not _file(year).exists():
             continue
         try:
-            df, found = read(_file(year).read_bytes(), year)
+            wrong = []
+            try:
+                df, found = read(_file(year).read_bytes(), year)
+            except Odd as e:
+                found, wrong = e.places, [str(e)]
             # the changes up to 2024 are known and right: works that were renamed, a place that was moved
             if year > KNOWN_TO and (changed := _changed(places, found)):
-                raise ValueError(f"{len(changed)} stations are not as before: " + "; ".join(changed))
+                wrong.append(f"{len(changed)} stations are not as before: " + "; ".join(changed))
+            if wrong:
+                raise ValueError("; ".join(wrong))
         except Exception as e:  # ARSO's corrected files can be laid out anew: the other years go in, this one is kept
             log.warning("[%s] the file of %d cannot be read and is left out: %s", NAME, year, e)
             continue
