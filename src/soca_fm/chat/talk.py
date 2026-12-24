@@ -42,12 +42,12 @@ the water. Whether a time was wetter, warmer or higher than usual: analyse with 
 other months; say how many years were compared and how many of them were lower.
 - Which alerts are open, how many, the newest or gravest: alerts, once. They are alerts of this site, not the official warnings; never conclude from them, or from there being none, that something is safe or dangerous.
 - How many objects of a type there are, which, or the nearest (hospitals, bridges, power plants and their power, areas of \
-water supply, buildings): objects, once; within a municipality with its number from find. Installed power is no production.
+water supply, buildings): objects, once; within a municipality with its number from find. Follow how_to_say_it. Installed power is no production.
 - What a saved what-if scenario gave (who lies in an area, what a closed road would do): scenarios, once. You start none. Follow \
 how_to_say_it, and say that it is a computation on assumptions, not a forecast.
-- How good or reliable the forecasts of this site are: accuracy, once.
+- How good or reliable the forecasts of this site are: accuracy, once; follow how_to_say_it.
 - Whether the system, its jobs and downloads run, and its open problems: jobs, once; with name for one.
-- Which data are missing or late, and why: missing, once; with source for one source.
+- Which data are missing or late, and why: missing, once; with source for one source. Say over what time (counted_over).
 - When the day asked about has no values yet, take the last whole day that has them, compare that one, and say so.
 - When several series fit, take the best one, or read them all; do not ask the person back and do not stop at a list.
 - The rights of the person are applied by our server in every tool: what a tool gives is what this person may see. \

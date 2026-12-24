@@ -5,6 +5,7 @@ sees it, the numbers and names stay on our page, whatever place was asked about:
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from psycopg.rows import dict_row
@@ -14,6 +15,7 @@ from soca_fm import admins_only
 from soca_fm.store.existing import existing
 from soca_fm.store.queries import exposure, plants
 
+from . import words
 from .quantities import alike, plain
 from .words import Result, Value
 
@@ -22,6 +24,12 @@ if TYPE_CHECKING:
 
 Row = dict[str, Any]
 SHOWN, TOLD = 20, 10
+_OF_THOSE = "with a count say 'of those open to you', and of the nearest 'the nearest of those open to you': there may be others"
+# our own sentences, for everybody and every type: [English, Slovenian]
+OTHERS = ("Some objects on this site are not open to everybody; this is said with every such answer, whatever was asked for.",
+          "Nekateri objekti na tej strani niso odprti vsem; to piše ob vsakem takem odgovoru, ne glede na vprašanje.")  # fmt: skip
+ONLY_OPEN = ("Only objects that are open to you are counted; there may be others.",
+             "Upoštevani so samo objekti, ki so vam odprti; lahko so še drugi.")  # fmt: skip
 PLANTS = {
     "solar": ("solar", "sončne"), "wind": ("wind", "vetrne"), "hydro": ("hydro", "hidroelektrarne"),
     "pumped": ("pumped storage", "črpalne"), "thermal": ("thermal", "termoelektrarne"), "nuclear": ("nuclear", "jedrske"),
@@ -186,6 +194,11 @@ def objects(desk: Desk, a: Objects) -> Row:
     if a.plant:
         name += f" ({PLANTS[a.plant][sl]})"
     n, powers = sum(r["n"] for r in sums), sum(r["n_mw"] for r in sums)
+    if not n and not hidden:  # the same words whether there are none or only closed ones
+        desk.none_open = True
+        desk.notes.append((None, OTHERS[sl]))
+        return {"nothing": "none of these is open to this person" + (" there" if number is not None else "") + ": say just this, outcome "
+                "nothing. Never that there are none, that the site or its register has none, or why"}  # fmt: skip
     none = "nobeden" if sl else "none"
     values = {"n": Value(n)}
     if of_plants:
@@ -198,7 +211,18 @@ def objects(desk: Desk, a: Objects) -> Row:
         values |= {"nearest": Value(rows[0]["name"] if rows else none, form="text"),
                    "nearest_km": Value(float(rows[0]["km"]) if rows else 0.0, "km")}  # fmt: skip
     key = desk._add(Result(name, " / ".join(codes) + (f" ({a.plant})" if a.plant else ""), values, hidden))
-    out: Row = {"results": [desk._told(key)], "shown_on_the_page": ["table"], "path": "/objects"}
+    out: Row = {
+        "results": [desk._told(key)],
+        "shown_on_the_page": ["table"],
+        "path": "/objects",
+        "how_to_say_it": [_OF_THOSE],
+    }
+    desk.notes.append((words.OF_THOSE, ONLY_OPEN[sl]))
+    if of_plants:
+        out["how_to_say_it"].append("say of how many the power is known: with_known_power")
+        if hidden or powers < n:
+            known_of = f"Moč je znana za {powers} od {n}." if sl else f"The power is known for {powers} of {n}."
+            desk.notes.append((re.compile(rf"\{{{key}\.with_known_power\}}|\b{powers}\b"), known_of))
     desk._link("/objects", "Zemljevid objektov" if sl else "Map of objects")
     if not hidden:
         out["objects"] = []

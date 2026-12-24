@@ -77,6 +77,8 @@ _CALLED = {
         "q1": "a quarter are below", "q3": "a quarter are above", "places": "number of places",
         "this": "in this time", "usual": "mean of the same days in other years", "record": "highest of other years",
         "least": "lowest of other years", "no_values_since": "no values since",
+        "nearest": "the nearest of those open to you", "most_powerful": "the most powerful",
+        "with_known_power": "with known power",
         "problems": "open problems", "in_trouble": "jobs in trouble", "running": "jobs running", "gravest": "the gravest",
     },
     "sl": {
@@ -89,6 +91,8 @@ _CALLED = {
         "q1": "četrtina jih je pod", "q3": "četrtina jih je nad", "places": "število krajev",
         "this": "v tem obdobju", "usual": "povprečje istih dni v drugih letih", "record": "najvišje v drugih letih",
         "least": "najnižje v drugih letih", "no_values_since": "brez vrednosti od",
+        "nearest": "najbližja od vam odprtih", "most_powerful": "najmočnejša",
+        "with_known_power": "z znano močjo",
         "problems": "odprte težave", "in_trouble": "opravila s težavami", "running": "opravila v teku", "gravest": "najhujša",
     },
 }  # fmt: skip
@@ -200,6 +204,10 @@ _CLOSED = re.compile(
     r"\bzaprt|\bomejen|\bzaupn|\bnejavn|\bdovoljenj|\bni(?:so)? (?:\w+ )?(?:javn|(?:odprt|dostopn|na voljo)\w* (?:za )?(?:vsem|vsakomur|vse\b))",
     re.IGNORECASE,
 )
+
+
+# that only what the person may see is counted: "of those open to you"
+OF_THOSE = re.compile(r"\bopen to you\b|\bodprt\w* vam\b|\bvam (?:so )?odprt", re.IGNORECASE)
 
 
 # of a licence: "no restrictions" says nothing of closed data

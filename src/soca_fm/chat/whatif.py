@@ -69,12 +69,13 @@ def _told(desk: Desk, s: Row, run: Row, sl: bool) -> Row:
         values["computed_at"] = Value(run["finished_at"], form="time")
     kind = TYPES.get(s["type"])
     about = f"what-if scenario ({kind.name_en if kind else s['type']})"
-    key = desk._add(Result(s["title"], about, values, True))
+    key = desk._add(Result(s["title"], about, values, True), titled=False)
     desk.blocks.append({"type": "table", "columns": desk._heads("what", "value", "unit"), "rows": table, "more": 0})
     limits = [[x["sl" if sl else "en"]] for x in summary["limits"]]
     desk.blocks.append({"type": "table", "columns": desk._heads("limits"), "rows": limits, "more": 0})
     desk.blocks.append({"type": "method", "items": [], "how": "scenario"})
     desk._link("/scenarios", "Scenariji »kaj če«" if sl else "What-if scenarios")
+    desk.counts |= {"65"}  # of the name of a result: aged 65 and over
     claims = dict.fromkeys(h["claim"] for h in summary["headline"])
     return {
         "results": [desk._told(key)],
