@@ -504,4 +504,25 @@ erviss,ari_rate,Acute respiratory infection: consultations ({label}),illness rat
 erviss,virus_tests,Samples tested for {label},count,virus_tests,samples/week,public health,,statistic,0,100000,sentinel practices: a small sample and not all tests in the country
 erviss,virus_detections,Samples with {label},count,virus_detections,samples/week,public health,,statistic,0,100000,sentinel practices: a small sample and not all cases in the country
 erviss,test_positivity,Share of samples with {label},share,test_positivity,%,public health,,statistic,0,100,few samples in summer: single weeks jump
+eimv,so2,Sulphur dioxide (SO₂),mass concentration,so2,µg/m3,air,yes,measured,-5,5000,"raw values, not validated"
+eimv,no,Nitrogen monoxide (NO),mass concentration,no,µg/m3,air,yes,measured,-5,5000,"raw values, not validated"
+eimv,nox,Nitrogen oxides (NOx),mass concentration,nox,µg/m3,air,yes,measured,-5,5000,"raw values, not validated"
+eimv,no2,Nitrogen dioxide (NO₂),mass concentration,no2,µg/m3,air,yes,measured,-5,2000,"raw values, not validated"
+eimv,o3,Ozone (O₃),mass concentration,o3,µg/m3,air,yes,measured,-5,1000,"raw values, not validated"
+eimv,pm10,PM10 particulate matter,mass concentration,pm10,µg/m3,air,yes,measured,-5,2000,"raw values, not validated"
+eimv,pm25,PM2.5 particulate matter,mass concentration,pm2_5,µg/m3,air,yes,measured,-5,2000,"raw values, not validated"
+eimv,pm1,PM1 particulate matter,mass concentration,pm1,µg/m3,air,yes,measured,-5,2000,"raw values, not validated"
+eimv,benzene,Benzene (C₆H₆),mass concentration,benzene,µg/m3,air,yes,measured,-5,200,"raw values, not validated"
+eimv,toluene,Toluene (C₇H₈),mass concentration,toluene,µg/m3,air,yes,measured,-5,1000,"raw values, not validated"
+eimv,mp_xylene,"Xylene, meta and para",mass concentration,mp_xylene,µg/m3,air,yes,measured,-5,1000,"raw values, not validated"
+eimv,o_xylene,"Xylene, ortho",mass concentration,o_xylene,µg/m3,air,yes,measured,-5,1000,"raw values, not validated"
+eimv,ethylbenzene,Ethylbenzene,mass concentration,ethylbenzene,µg/m3,air,yes,measured,-5,1000,"raw values, not validated"
+eimv,air_temp_c,Air temperature,air temperature,air_temperature,°C,air,yes,measured,-40,60,"raw values, not validated"
+eimv,rh_pct,Relative humidity,relative humidity,relative_humidity,%,air,yes,measured,0,102,"raw values, not validated; the sensors reach 100.1"
+eimv,wind_speed_ms,Wind speed,wind speed,wind_speed,m/s,air,yes,measured,0,80,"raw values, not validated"
+eimv,wind_dir_deg,Wind direction,wind direction,wind_direction,°,air,yes,measured,0,360,"raw values, not validated"
+eimv,water_temp_c,Water temperature of the Paka,water temperature,water_temperature,°C,surface water,yes,measured,-1,35,"raw values, not validated"
+eimv,water_level_cm,"Water level of the Paka, above a zero point of its own",water level,water_level,cm,surface water,yes,measured,-1000,3000,"raw values, not validated; not the zero point of ARSO's gauge at Šoštanj"
+eimv,turbidity_pct,"Turbidity of the Paka, in %",water quality,turbidity_percent,%,surface water,yes,measured,0,100,"raw values, not validated; a share of the range of the sensor, not NTU"
+eimv,ph,pH of the Paka,water quality,water_ph,1,surface water,yes,measured,0,14,"raw values, not validated"
 *,*,{variable},,,,,,,,,no semantic row yet

@@ -27,9 +27,9 @@ from soca_fm.auth.errors import AuthError
 from soca_fm.config import get_settings
 from soca_fm.ingest import common as ingest
 
-from . import setup, store, talk, words
+from . import PROVIDER, model_name, setup, store, talk, words
 from .pages import PAGES
-from .tools import ZONE, Desk
+from .tools import SHUT, ZONE, Desk
 
 Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
@@ -47,6 +47,7 @@ STEP = {
     "analyse": "compute",
     "pair": "compute",
     "ranking": "read",
+    "distribution": "compute",
     "events": "compute",
 }
 log = logging.getLogger("soca_fm.chat")
@@ -54,9 +55,9 @@ log = logging.getLogger("soca_fm.chat")
 # what we write ourselves
 SAY = {
     "hazard": {
-        "en": "I give no advice on safety and no forecasts. Follow the warnings of ARSO and Civil Protection; in danger "
+        "en": "I give no advice on safety and forecast nothing myself. Follow the warnings of ARSO and Civil Protection; in danger "
               "call 112. These pages show the measurements and the open alerts.",
-        "sl": "O varnosti ne svetujem in ničesar ne napovedujem. Upoštevajte opozorila ARSO in Civilne zaščite; v nevarnosti "
+        "sl": "O varnosti ne svetujem in sam ničesar ne napovedujem. Upoštevajte opozorila ARSO in Civilne zaščite; v nevarnosti "
               "pokličite 112. Na teh straneh so meritve in odprta opozorila.",
     },
     "only_reads": {
@@ -66,6 +67,12 @@ SAY = {
     "off_topic": {
         "en": "I can only help with this site and its data.",
         "sl": "Pomagam lahko samo pri tej strani in njenih podatkih.",
+    },
+    "model": {
+        "en": "The model {name} ({model}) answers, through {provider}. It chooses the tools and writes the words; our server "
+              "reads the data, computes, and puts in the numbers.",
+        "sl": "Odgovarja model {name} ({model}) prek {provider}. Izbira orodja in piše besedilo; podatke bere, računa in "
+              "številke vpiše naš strežnik.",
     },
     "nothing": {"en": "I found nothing that fits.", "sl": "Ničesar ustreznega nisem našel."},
     "none_open": {"en": "No series of this is open to you.", "sl": "Nobena taka časovna vrsta vam ni odprta."},
@@ -102,11 +109,15 @@ def _where(desk: Desk, page: str | None) -> Row | None:
         return {"path": f"/series/{number}", "series_id": number}
     if m:
         row = desk.conn.execute(
-            f"SELECT e.name, e.type FROM entity e WHERE e.entity_id = %s AND {desk.nobody.clause('e.access_class')}",
+            f"SELECT e.name, e.type FROM entity e WHERE e.entity_id = %s AND {desk.access.clause('e.access_class')}",
             [int(m[2])],
         ).fetchone()
         if row is None:
             return None
+        number = desk.outside_place(int(m[2]))
+        if number != int(m[2]):
+            desk._link(page, row[0])
+            return {"path": f"/entities/{number}", "place": number, SHUT: True}
         out = {"path": desk._link(page, row[0]), "place": int(m[2]), "name": desk._tell(row[0]), "type": row[1]}
         gone = desk.ended(int(m[2]), read=False)
         return {**out, "place_ended": gone[int(m[2])]} if gone else out
@@ -115,19 +126,21 @@ def _where(desk: Desk, page: str | None) -> Row | None:
 
 
 def _earlier(conn: Conn, desk: Desk, row: Row, names: list[str]) -> list[Row]:
-    """The questions before this one. Of an answer that we wrote ourselves nothing is told: it can hold closed values."""
+    """The questions before this one. Of an answer that holds closed values, or that we wrote ourselves, nothing is told."""
     with conn.cursor(row_factory=dict_row) as cur:
         found = cur.execute(
             "WITH RECURSIVE back AS (SELECT t.*, 1 AS far FROM chat_turn t WHERE turn_id = %(after)s AND user_id = %(user)s "
             "UNION ALL SELECT t.*, b.far + 1 FROM chat_turn t JOIN back b ON t.turn_id = b.after_id "
             "WHERE t.user_id = %(user)s AND b.far < %(most)s) "
-            "SELECT question, text, written_by, calls FROM back WHERE state = 'done' ORDER BY far",
+            "SELECT question, text, written_by, why, calls FROM back WHERE state = 'done' ORDER BY far",
             {"after": row["after_id"], "user": row["user_id"], "most": EARLIER},
         ).fetchall()
     return [
         {
             "question": bundle.clean(r["question"], names, 500)[0],
-            "answer": r["text"][:600] if r["written_by"] == "model" else "shown on the page; not repeated here",
+            "answer": r["text"][:600]
+            if r["written_by"] == "model" and r["why"] is None
+            else "shown on the page; not repeated here",
             "tools": [{**c, "arguments": desk.theirs(c["arguments"])} for c in r["calls"][-4:]],
         }
         for r in reversed(found)
@@ -168,8 +181,12 @@ def not_yet(
             "series with values were found and none was read: use latest, analyse or pair with them, then answer",
             None,
         )
-    if any(r.hidden for r in desk.results.values()):
-        return None
+    if words.only_public(final.text):
+        return (
+            "it is not so that only public data are used: every tool gives what this person may see. Leave that out, and if "
+            "something was not looked for yet, look for it",
+            None,
+        )
     if desk.none_open and words.hints_at_closed(final.text):
         return "say only that no series of it is open to this person: nothing about closed data, there or not", None
     if desk.results and final.outcome == "nothing":
@@ -185,6 +202,11 @@ def not_yet(
 def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Row:
     """The answer for the page: the model's words where they hold, else ours."""
     lang, by, why = final.lang, "model", None
+    hidden = any(r.hidden for r in desk.results.values())
+    if final.outcome == "refused" and final.why == "model":
+        used = setup().model
+        text = SAY["model"][lang].format(name=model_name(used), model=used, provider=PROVIDER)
+        return {"outcome": "answer", "written_by": "server", "why": None, "text": text, "suggestions": [], "blocks": []}
     if final.outcome == "refused":
         why = final.why or "off_topic"
         for path in LINKS[why]:
@@ -198,12 +220,14 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
         text = _fill(desk, final.text, desk.results, question, known, lang)
         if not text:
             raise words.NotFromData("no words")
+        if words.only_public(text):
+            raise words.NotFromData("it says that only public data are used")
         if desk.none_open and words.hints_at_closed(text):
             raise words.NotFromData("it says that there are closed data")
         if final.outcome == "nothing" and (desk.results or desk.listed):
             raise words.NotFromData("it says nothing was found, and something was")
     except words.NotFromData as e:
-        by, why = "server", "hidden" if any(r.hidden for r in desk.results.values()) else "numbers"
+        by, why = "server", "hidden" if hidden else "numbers"
         log.info("the words are ours: %s", e)
         if not desk.results and desk.listed:  # what was found can at least be read
             desk.run("latest", {"series_ids": desk.listed[:3]})
@@ -220,11 +244,19 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
         if desk.period and desk.results:
             more.append(words.period(*desk.period, lang))
         text = "\n".join([text, *more])
+    if by == "model" and hidden:  # the values in these words are closed: ``_earlier`` does not tell them to the model
+        why = "hidden"
+        more = [words.only_from(name, *days, lang) for name, days in desk.short.items() if name in desk._shut_titles][
+            :5
+        ]
+        text = "\n".join([text, *more])
+    if desk.gone_shut:
+        text = "\n".join([text, *(words.ended(name, day, lang) for name, day in list(desk.gone_shut.items())[:5])])
     if desk.none_open and not desk.results:
         text = f"{text}\n{SAY['some_closed'][lang]}"
     suggestions = []
     for s in final.suggestions if by == "model" else []:
-        if desk.none_open and words.hints_at_closed(s):
+        if (desk.none_open and words.hints_at_closed(s)) or words.only_public(s):
             continue
         try:
             suggestions.append(_fill(desk, s[:150], {}, question, known, lang))
@@ -310,6 +342,7 @@ def work(
                 messages.append({"role": "tool", "tool_call_id": said.closing["id"], "content": told})
                 continue
             done = finish(desk, said.final, question, known)
+            note(words=said.final.text if done["written_by"] == "model" else None)
             conn.execute(
                 "UPDATE chat_use SET outcome = %s, seconds = %s WHERE use_id = %s",
                 [done["outcome"], time.monotonic() - began, use_id],
@@ -342,7 +375,8 @@ def _answer(conn: Conn, row: Row, transport: Transport) -> None:
     names = ask.account_names(conn)
 
     def note(**what: Any) -> None:
-        what.pop("refused", None)  # words that did not hold are kept nowhere
+        for k in ("refused", "words"):  # the words before our numbers are kept nowhere, nor those that did not hold
+            what.pop(k, None)
         if what:
             _update(conn, turn_id, **what)
 
