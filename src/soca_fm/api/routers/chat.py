@@ -70,8 +70,8 @@ def turns(db: Database, access: Person) -> Response:
     },
 )
 def put(db: Database, access: Changing, body: models.ChatQuestion) -> Response:
-    """The question goes to a language model at OpenRouter, with names and results of public data; values of other data
-    and who asks do not. Ask again with the `id` until `state` is done or failed."""
+    """The question goes to a language model at OpenRouter, with names and results of public data. Everything that you may
+    see on the site can be asked about; values of data that are not public, and who asks, do not go there. Ask again with the `id` until `state` is done or failed."""
     full = access.pending_role is None
     try:
         made = store.put(db.conn, setup(), _me(access), body.question.strip(), body.lang, body.page, body.after, full)

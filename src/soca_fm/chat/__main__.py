@@ -1,7 +1,8 @@
 """python -m soca_fm.chat worker [--once]              the service: answers what people asked on the pages (D-205)
 python -m soca_fm.chat trial [--send] [--most-usd X]  the questions of the trial; without --send nothing leaves.
                                                       Answers go to data/jobs/chat_trial.jsonl as they come
-python -m soca_fm.chat tool NAME JSON                 what a tool answers to somebody without an account; sends nothing
+python -m soca_fm.chat tool NAME JSON [--admin]       what a tool tells the model when somebody without an account asks, or
+                                                      an admin; of closed data no value is in it; sends nothing
 """
 
 import argparse
@@ -15,7 +16,7 @@ from typing import Any
 
 import psycopg
 
-from soca_fm.auth.access import Access
+from soca_fm.auth.access import CLASSES, Access
 from soca_fm.config import get_settings, value
 from soca_fm.jobs import common as C
 
@@ -64,11 +65,12 @@ def _trial(send: bool, most_usd: float, file: Path | None = None, only: frozense
     return 1 if bad or untried else 0
 
 
-def _tool(name: str, args: str) -> int:
+def _tool(name: str, args: str, admin: bool = False) -> int:
+    everything = Access(role="admin", via="session", classes=frozenset(CLASSES), everything=True)
     with psycopg.connect(get_settings().database_url, autocommit=True, application_name="soca_fm.chat tool") as conn:
         conn.execute("SET statement_timeout = '20s'")
         began = time.monotonic()
-        told = Desk(conn, Access.anonymous(), "en").run(name, json.loads(args))
+        told = Desk(conn, everything if admin else Access.anonymous(), "en").run(name, json.loads(args))
     print(json.dumps(told, ensure_ascii=False, indent=1))
     print(f"{time.monotonic() - began:.1f} s, {len(json.dumps(told, ensure_ascii=False))} characters")
     return 0
@@ -87,6 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--most-usd", type=float, default=trial.MOST_USD, help="trial: ends before this could be passed"
     )
+    parser.add_argument("--admin", action="store_true", help="tool: as a person who may see everything")
     parser.add_argument("--file", type=Path, help="trial: a JSON file with more questions")
     parser.add_argument("--only", default="", help="trial: only these numbers, as 5,7,10")
     args = parser.parse_args(argv)
@@ -95,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.what == "tool":
         if len(args.tool) != 2:
             parser.error("tool needs a name and its arguments as JSON")
-        return _tool(*args.tool)
+        return _tool(*args.tool, admin=args.admin)
     if args.what == "trial":
         return _trial(
             args.send, min(args.most_usd, trial.MOST_USD), args.file, frozenset(x for x in args.only.split(",") if x)
