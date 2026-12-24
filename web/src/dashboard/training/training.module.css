@@ -104,6 +104,7 @@
 .go { display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px; font-weight: 600; color: var(--on-accent); text-decoration: none; background: var(--accent); border-radius: 19px; }
 .command { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
 .command code { padding: 6px 10px; font: 13px var(--mono); overflow-wrap: anywhere; background: var(--chip); border-radius: 6px; }
+@media (max-width: 1320px) { .axis span:has(+ [data-end]) { display: none; } }
 @media (max-width: 760px) {
   .domain, .row { grid-template-columns: minmax(0, 1fr); }
   .row[data-head] > span, .domain[data-head] > span { display: none; }
@@ -113,6 +114,5 @@
   .select input, .select select { width: 100%; }
   .group { padding: 10px 12px; }
   .strip { height: 26px; }
-  .axis span:has(+ [data-end]) { display: none; }
 }
 @media (forced-colors: active) { .piece, .parts i, .key i, .heights rect { forced-color-adjust: none; } }
