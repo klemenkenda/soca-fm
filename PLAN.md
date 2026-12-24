@@ -275,9 +275,9 @@ The reasoning is in [plan/00 §6](plan/00-conventions-and-hints.md): Fable for d
 | 16 Dashboards | 🟢 | Sonnet | Opus for indicator definitions | Definitions and SQL |
 | 17 Security and governance | 🟢 | Opus; Sonnet for registers and plumbing | **Fable: threat model and access-control review; an external human review before the phase 5 gate** | |
 | 18 Deployment target | ⚪ | Opus; Sonnet for compose and runbook text | owner present for the cut-over | Live migration |
-| 19 Foundation-model track | ⚪ | Opus (code); Sonnet (cards, exports, plots) | **Fable: experiment design and reading results** | Research judgement |
+| 19 Foundation-model track | 🟠 | Opus (code); Sonnet (cards, exports, plots) | **Fable: experiment design and reading results** | Research judgement |
 | 21 Anomaly detection | 🟠 | Opus (rule kind, attribution); Sonnet (baseline job, endpoints, chart band) | **Fable: evaluation design before any rule is enabled** | No labels exist; a detector tuned on its own alerts looks good while it is not ([plan/21](plan/21-anomaly-detection.md)) |
-| 20 Hardening | ⚪ | Sonnet (measurements); Opus (anything that stops a service) | owner present for every deliberate outage | The long tests and deliberate faults, collected so that they do not hold up development ([plan/20](plan/20-hardening.md)) |
+| 20 Hardening | 🟠 | Sonnet (measurements); Opus (anything that stops a service) | owner present for every deliberate outage | The long tests and deliberate faults, collected so that they do not hold up development ([plan/20](plan/20-hardening.md)) |
 
 ## 7a. Backlog: left to do, not in a plan's checks
 
@@ -303,6 +303,14 @@ Things put off on purpose. An item leaves the list when it is done or dropped by
 | **Groundwater: ECMWF's rain after day 4, river levels beside the wells** | A new fit and test of the models | Plan 13; D-121 |
 | **Older series of the gauges in Friuli Venezia Giulia** (`pc_fvg`: Soča below the border, Vipava, Nadiža, sea level), into the same series as the live values | The owner sends the [request to the publisher](docs/requests/pc-fvg-history.md) (drafted in Italian): its terms forbid bulk downloads and give older series on request | Plan 09; D-128, owner 2026-12-22 |
 | **Older series of the gauges in southern Austria** (eHYD, daily values, beside the live `ehyd`): not downloaded | A stated licence: the history has none, and nobody was asked (owner, 2026-12-22) | Plan 09; D-133 |
+| **Expected ranges for all chosen series**, and a warning when a value is unusual | The first set of quantities and the acceptable number of alerts; resting (owner, 2026-12-24: only new sensor sources are added) | Plan 21 |
+| **Silent stations that no rule finds**: the radiation network, stations that lost their main quantity, wells that repeat an old reading | A rule for each; resting, as above | Plans 11, 21 |
+| **The dew point of road stations whose humidity is stuck at 0 %** | The owner's yes to marking it invalid | Plan 09; D-210 |
+| **Mails about warnings on rivers, wind and other dangers** | The owner's word; the engine runs with `--quiet` on purpose | Plan 11 |
+| **Weather such as fog or snow in words** on the standard pages | A way to show codes in words; the airport reports keep them in their raw files | Plan 15; D-217 |
+| **Small blemishes in the wording of the chat** | The owner's trial of it first, then all in one go | Plan 15; D-209 |
+| **Daily values of ARSO before 2015 and its half-hourly archive** | The owner's word; both downloads are paused | Plan 09 |
+| **Letters to owners of sensors** (stream levels, groundwater, karst springs, weather stations, particles) | The owner sends them | Plan 09 |
 
 ## 8. Decisions that are yours
 

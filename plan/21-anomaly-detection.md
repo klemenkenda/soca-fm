@@ -8,6 +8,8 @@
 
 **State, 2026-12-22:** begun with the owner's first case, the ELES report that fell to zero (D-130). Written: the rule kind `jump` (`evaluate.jump`, `jumps_together`), with a warning per consumption series and one alarm for the source. It needs no band and is measured on four years of history. Next: part A, the band `week` for national load, which finds what `jump` cannot (small and slow changes); then attribution against an independent source, and masking of values under an open alert. The first set, the budgets and the level of *unusual* are still the owner's to decide.
 
+**State, 2026-12-24:** about a fifth by our estimate, much of it outside the steps below. Done: jumps, tried on four years and judged one value later (D-130, D-216); values that look wrong as a class of their own (D-132); neighbours for particles (D-069); failed citizen sensors, road stations with impossible temperatures or dead humidity, wrong hours of a source (D-138, D-210, D-215); an assistant whose answers are judged right or wrong (D-203); what a series usually brings (D-204). What is usual is shown on single dashboards, each worked out for itself. Missing: the bands of part A, the kind `unexpected`, attribution for all quantities, injected faults, the band in charts and on the map. No acceptance check is met in full. Resting: the owner decided on 2026-12-24 that only new sensor sources are added.
+
 ## Goal
 
 For chosen quantities the twin knows what is **usual** for each series at this hour and season, and says so when a value is not. It then tells apart two things a threshold cannot: **the sensor looks wrong** and **the world is unusual**. Both become alerts through the one engine of plan 11, with the same life cycle, replay and delivery.

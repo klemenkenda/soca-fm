@@ -6,6 +6,8 @@
 
 **This is the backlog of the checks that need days, or people who use the system for days.** What was put off for other reasons is in `PLAN.md` §7a. Both are shown under the graph of the progress page.
 
+**State, 2026-12-24:** begun; about a quarter by our estimate: 4 of the 17 tests of A and B are done (the latency of polls over a day, the reboot, the replay of August 2023, the back-test). No deliberate outage has been made.
+
 ## Why this plan exists
 
 Owner's decision, 2026-12-20: this is not production yet, and tests that take a day or a week, or that stop a live service on purpose, must not hold up development. Each plan is therefore closed on a **brief check** (minutes, with numbers written beside the tick), and the long version of the same check is collected here.
@@ -23,7 +25,7 @@ What does not belong here: reviews by people, letters, the edge and the host bef
 
 From plan 06 (loader), 2026-12-20:
 
-- [ ] **Latency of polls over a whole day.** A poll written at T is visible in `series_latest` before T + 60 s; report the 99th percentile of `loaded_at − mtime` of the staged polls in `ingest_file` over 24 hours, leaving out any time the database was stopped on purpose. *Brief check passed: 186 polls over 2.5 hours, 99th percentile about 5 s, longest 5.1 s (plan 06).*
+- [x] **Latency of polls over a whole day.** A poll written at T is visible in `series_latest` before T + 60 s; report the 99th percentile of `loaded_at − mtime` of the staged polls in `ingest_file` over 24 hours, leaving out any time the database was stopped on purpose. *Brief check passed: 186 polls over 2.5 hours, 99th percentile about 5 s, longest 5.1 s (plan 06).* **Done, 2026-12-24:** the whole of 23 December (local day), 3,662 polls: 50 % within 2.5 s, 99 % within 5.3 s, longest 275 s; 8 polls took over 60 s, at least 6 of them at one moment at 22:35. No stop was left out.
 - [ ] **PostgreSQL stopped for 10 minutes on purpose.** Stop only the database container, cleanly. Pollers keep writing, notices accumulate, everything loads after the restart, no alert except `database` and `loader`. Record: polls of `nap`, `traffic_nap` and `arso_live` during the stop, files in the outbox, alerts raised, the time until the outbox is empty, and that every file of the gap is in the ledger; note what the job `api` does. *Known without it: the test `test_without_the_database_the_notices_wait`, and a real absence of six minutes on 2026-12-20 that the loader came through without an error; the alerts were not recorded.*
 
 From plan 11 (rules and alerts), 2026-12-21:
@@ -34,7 +36,7 @@ From plan 11 (rules and alerts), 2026-12-21:
 
 From plans 13, 16 and 18, 2026-12-22 (the owner: what needs people to use the system for days does not belong in a plan's checks):
 
-- [ ] **A forecast of every enabled target at 24 scheduled issue times in a row** (plan 13). Reached on 2026-12-27 when none fails. *Brief check passed: three in a row, 2026-12-21 (plan 13).*
+- [ ] **A forecast of every enabled target at 24 scheduled issue times in a row** (plan 13). Reached on 2026-12-27 when none fails. *Brief check passed: three in a row, 2026-12-21 (plan 13).* *(2026-12-24: 13 in a row, from 2026-12-21 08:20 UTC on, none failed.)*
 - [ ] **Each dashboard used for a week by a person from its audience** (plan 16); their remarks recorded and the mark "draft" removed or kept. *No brief form without such a person: until then every dashboard says that it is a draft.*
 - **Dropped: the daily report on five days in a row** (plan 16). The owner, 2026-12-22: the report is sent on request only, so there is no schedule to test. One was made and delivered on request.
 - [ ] **30 days of probe data meet the availability target** (plan 18). *Brief form, in plan 18: the probe runs and its first day is read.*
@@ -60,7 +62,7 @@ Reboots and deliberate faults:
 
 Measurements over days or weeks:
 
-- [ ] **48 hours of each migrated poller beside atena on the old code** (plan 09): day files of both machines compared. Running since 2026-12-20, ends about 2026-12-22 17:00; the pollers must not be restarted before. Brief form for later pollers: one day file compared.
+- [ ] **48 hours of each migrated poller beside atena on the old code** (plan 09): day files of both machines compared. Running since 2026-12-20, ends about 2026-12-22 17:00; the pollers must not be restarted before. Brief form for later pollers: one day file compared. *(2026-12-24: the time is over, no result is written down.)*
 
 Measurements that are short but need a quiet or a special moment on the live machine:
 
