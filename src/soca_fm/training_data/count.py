@@ -31,7 +31,7 @@ from soca_fm.store import db, read, stale
 
 from . import context
 from .judge import A, Reason, copies, judge
-from .sets import Series, choose, config, leave
+from .sets import Series, choose, config
 
 log = logging.getLogger("soca_fm.training_data")
 Conn = psycopg.Connection[Any]
@@ -145,9 +145,6 @@ def settle(row: Row, first: int, y: A) -> tuple[int, A] | None:
     if found.reason:
         return None
     z = np.where(found.used, y, np.nan)
-    if s.source in cfg["household_kw_of"] and s.quantity == "electric_load" and np.nanmean(z) < cfg["household_kw"]:
-        leave(s, Reason("household"))
-        return None
     if per == 1:
         return first, z
     at = day - day[0]

@@ -62,22 +62,20 @@ one_of: [mean, instant, max, min]
 one_of_step: 1h
 one_of_quantities: [air_temperature]
 
-# Meters of single households are left out until the owner has said yes to them, whatever the licence. The quantities
-# named are other loads in the same source: by its description (D-014 and after) meters of industrial consumers and
-# nodes calculated along the grid, not checked against a list of the meters. So what is as small as a home is left out too.
-households:
-  sunseed: [electric_load]
-household_kw: 5          # a mean load below this could be a single home
-household_kw_of: [sunseed]
+# Whoever uses the electricity must not be read out of a series: meters of single homes and of single companies in the
+# project data are left out (decided by the user on 24 December 2026). By source and quantity; "*": all others of the source.
+# The loads of sunseed are by its description meters of industrial consumers and nodes calculated along the grid.
+customers:
+  sunseed: {electric_load: company, "*": household}
 household_keys: ["published:household_load:"]  # one home, given away by its owner; the same rule for all
 
 # Prices of fuel at 600 stations are few signals many times: so many of one fuel are taken, the longest first
 few:
   fuel_price: 10
 
-# What the licence allows. open: the trained weights may be given to anybody. inside: we may learn from it, but weights that
-# saw it stay with us, until the publisher has said more. no: not at all.
-# Not legal advice: a proposal for the owner to confirm.
+# What the licence allows. open: the trained weights may be given to anybody. inside: we may learn from it, but the data and
+# weights that saw them stay with us, until the publisher has said more. no: not at all.
+# Confirmed by the user on 24 December 2026. Our reading, not legal advice.
 licence:
   arso_hydro: open
   arso_meteo: open
@@ -105,7 +103,7 @@ licence:
   radioaktivnost: inside # not stated
   goriva: inside         # not stated
   elektro_ljubljana: inside
-  sunseed: inside        # project data
+  sunseed: inside        # project data; all of it is left out above
   atena: inside
   plants_live: inside    # NEK: not for commercial purposes
   lpt_parking: inside
