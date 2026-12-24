@@ -160,7 +160,7 @@
     "cause": "The provider's site gives the field, but empty. Why is not known.",
     "cause_known": "shown",
     "recognised_by": "One request for one station shows the empty field.",
-    "helped": "Nothing yet. The daily run looks back about two weeks and takes what is filled in; later it has to be fetched by hand.",
+    "helped": "Nothing yet. The daily run reads the whole current year again, so what the provider fills in comes by itself; the past year is read until 7 January, later it has to be fetched by hand.",
     "passes_by_itself": "unknown",
     "written_in": null
   },

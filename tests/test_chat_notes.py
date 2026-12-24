@@ -96,3 +96,11 @@ def test_of_many_notes_two_stand_whole_and_the_others_are_links():
     assert [s.split(":")[0] for s in said[:2]] == ["Source ehyd", "Source pc_fvg"] and len(said) == 3
     assert said[2] == "What to know of these sources stands on their pages: Source geosphere."
     assert [x["path"] for x in links] == ["/catalogue/sources/geosphere"]
+
+
+def test_the_load_of_energy_charts_has_a_note_and_its_other_series_none():
+    ec = "ec:si:public_power:"
+    for key in ("load", "residual_load", "renewable_share_of_load"):
+        assert notes.code_of("energy_charts", ec + key) == "energy_charts_load"
+    assert notes.code_of("energy_charts", ec + "renewable_share_of_generation") is None
+    assert notes.code_of("energy_charts", "ec:si:price_day_ahead") is None
