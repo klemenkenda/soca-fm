@@ -32,11 +32,12 @@ WORDS = 600  # characters of a field that we keep
 
 
 class Failed(Exception):
-    """No assessment. ``code`` is for the page; ``cost`` in USD, None: not told, so the highest it can have been."""
+    """No assessment. ``code`` is for the page; ``cost`` in USD, None: not told, so the highest it can have been.
+    ``reason``: for our log, what was wrong with an answer; never a word of it."""
 
-    def __init__(self, code: str, cost: float | None = 0.0) -> None:
+    def __init__(self, code: str, cost: float | None = 0.0, reason: str | None = None) -> None:
         super().__init__(code)
-        self.code, self.cost = code, cost
+        self.code, self.cost, self.reason = code, cost, reason
 
 
 class Answer(BaseModel):
@@ -103,15 +104,40 @@ def ask(
     key: str, model: str, rules: str, facts: str, commands: list[str], transport: httpx.BaseTransport | None = None
 ) -> Reply:
     """The assessment, or ``Failed``. The key and the texts are in no message of an error."""
+    got, cost = post(key, body(model, rules, facts, commands), transport)
+    try:
+        answer = Answer.model_validate_json(got["choices"][0]["message"]["content"])
+        return Reply(answer, *used(got, model), highest_cost(rules + facts) if cost is None else cost)
+    except ValidationError as e:
+        wrong = sorted(
+            {
+                f"{x['loc'][0] if x['loc'] and x['loc'][0] in Answer.model_fields else 'answer'}: {x['type']}"
+                for x in e.errors()
+            }
+        )
+        raise Failed("bad_answer", cost, "; ".join(wrong)[:200]) from None
+    except (ValueError, TypeError, KeyError, AttributeError):
+        raise Failed("bad_answer", None) from None
+
+
+def used(got: dict[str, Any], model: str) -> tuple[str, int, int]:
+    """(the model that answered, tokens in, tokens out)"""
+    usage = got.get("usage") or {}
+    tokens = (int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0))
+    return (str(got.get("model") or model)[:100], *tokens)
+
+
+def post(
+    key: str, payload: dict[str, Any], transport: httpx.BaseTransport | None, seconds: float = TIMEOUT_S
+) -> tuple[dict[str, Any], float | None]:
+    """One request: the answer with its first choice complete, and what it cost (None: not told). Else ``Failed``."""
     if not re.fullmatch(r"[\x21-\x7e]{8,300}", key):
         raise Failed("no_key")
-    until = time.monotonic() + TIMEOUT_S
+    until = time.monotonic() + seconds
     try:
         with (
-            httpx.Client(timeout=TIMEOUT_S, follow_redirects=False, trust_env=False, transport=transport) as client,
-            client.stream(
-                "POST", URL, json=body(model, rules, facts, commands), headers={"Authorization": f"Bearer {key}"}
-            ) as r,
+            httpx.Client(timeout=seconds, follow_redirects=False, trust_env=False, transport=transport) as client,
+            client.stream("POST", URL, json=payload, headers={"Authorization": f"Bearer {key}"}) as r,
         ):
             raw = b""
             for part in r.iter_bytes():
@@ -136,18 +162,12 @@ def ask(
         choices = got.get("choices") or []
         if got.get("error") or not choices or "error" in choices[0]:  # an error can come with status 200
             raise Failed("provider", cost)
-        if choices[0].get("finish_reason") not in ("stop", None):
-            raise Failed("bad_answer", cost)
-        answer = Answer.model_validate_json(choices[0]["message"]["content"])
-        return Reply(
-            answer=answer,
-            model=str(got.get("model") or model)[:100],
-            tokens_in=int(usage.get("prompt_tokens") or 0),
-            tokens_out=int(usage.get("completion_tokens") or 0),
-            cost=highest_cost(rules + facts) if cost is None else cost,
-        )
-    except ValidationError:
-        raise Failed("bad_answer", cost) from None
+        if choices[0].get("finish_reason") not in ("stop", "tool_calls", None):
+            cut = choices[0]["finish_reason"] == "length"  # what it thought counts too
+            raise Failed("bad_answer", cost, "cut off at the most tokens" if cut else "ended early")
+        if not isinstance(choices[0]["message"], dict):
+            raise TypeError
+        return got, cost
     except (ValueError, TypeError, KeyError, AttributeError):
         raise Failed("bad_answer", None) from None
 

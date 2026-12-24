@@ -198,6 +198,8 @@ export default function TimeChart(props: TimeChartProps) {
       {
         width: el.clientWidth || 600,
         height: 260,
+        // a narrow chart has no room beside it for half of the last label
+        ...(el.clientWidth > 0 && el.clientWidth < 440 && { padding: [null, 34, null, null] as uPlot.Padding }),
         tzDate: (t) => uPlot.tzDate(new Date(t * 1000), zone),
         legend: { show: false },
         cursor: { y: false },

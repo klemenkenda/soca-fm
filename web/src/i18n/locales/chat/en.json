@@ -1,0 +1,79 @@
+{
+  "title": "Ask",
+  "close": "Close",
+  "clear": "Delete the conversation",
+  "always": "A language model reads the question, and it can be wrong. Do not write personal data. The conversation is deleted after 7 days.",
+  "hello": "I help to find a page, show measurements and do a small analysis.",
+  "try": "For example",
+  "examples": {
+    "find": "Where do I see the state of the rivers?",
+    "show": "Show the temperature in Ljubljana over the last week.",
+    "analyse": "Which month was the hottest in Koper in the last 5 years?",
+    "follow": "Does the flow of the Soča follow the rain in Bovec?"
+  },
+  "ask": "Your question",
+  "send": "Send",
+  "left": "You can ask {{n}} more times today",
+  "you": "You",
+  "step": {
+    "find": "Searching pages and sources …",
+    "read": "Reading the data …",
+    "compute": "Computing …",
+    "write": "Writing the answer …"
+  },
+  "waits": "Waiting for its turn …",
+  "takes": "It usually takes less than a minute.",
+  "nothing": "I did not find this.",
+  "failed": "The answer failed. Try again, or ask in another way.",
+  "again": "Try again",
+  "off": "The conversation is switched off now.",
+  "limit": {
+    "day": "The limit for the day is reached. Available again {{time}}.",
+    "month": "The limit for the month is reached. Available again {{time}}.",
+    "person": "You have used all your questions for today. They are available again {{time}}."
+  },
+  "server": {
+    "hidden": "Computed and written on our server; the language model did not see these values.",
+    "numbers": "Written by our server, as the text of the model did not have the right numbers."
+  },
+  "next": "You can also ask",
+  "more": "and {{n}} more rows",
+  "how": "How it was computed",
+  "source": "Source",
+  "period": "Period",
+  "values": "Number of values",
+  "missing": "{{n}}% missing",
+  "licence": "licence {{name}}",
+  "method": {
+    "latest": "The last value published.",
+    "summary": "A summary of all values in the period.",
+    "compare": "The same measures for each series or period.",
+    "mean_by_hour": "The mean for each hour of the day, over all days.",
+    "mean_by_weekday": "The mean for each day of the week, over all weeks.",
+    "mean_by_month": "The mean for the same month, over all years in the period.",
+    "mean_by_year": "The mean for each year.",
+    "mean_by_each_month": "The mean for every single month.",
+    "total_by_year": "The total for each year.",
+    "total_by_each_month": "The total for every single month.",
+    "trend": "The straight line that fits the values in the period best.",
+    "correlation_hours": "How two series go together, by hours.",
+    "correlation_days": "How two series go together, by days.",
+    "extremes_highest": "The highest values in the period.",
+    "extremes_lowest": "The lowest values in the period.",
+    "gaps": "Stretches without data in the period.",
+    "events": "Events recorded in the period."
+  },
+  "note": {
+    "no_cause": "Going together shows no cause."
+  },
+  "few": "Pale bars have too few values to compare.",
+  "error": {
+    "timeout": "The answer took too long. Try again, or ask something shorter.",
+    "limit": "The limit is reached, so there is no answer to this question.",
+    "withheld": "This question was not sent, because it holds something that must not leave our server. Ask it in another way."
+  },
+  "refusedAsk": "The question could not be sent now. Try again.",
+  "sent": "What went to the language model",
+  "sentNothing": "Nothing.",
+  "late": "There is still no answer. You can wait a little longer or come back later: if it comes, it will be here."
+}

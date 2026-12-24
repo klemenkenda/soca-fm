@@ -3435,3 +3435,20 @@ A process that still runs older code is not held back by this: after a deploy th
 - **A reason is told only when our records prove it.** Two facts are kept for a gap of a day: how many of its values are in the files we received, and how often our download was planned, ran and failed while they were due. Jobs that never end are not in the journal, so of their sources only the files speak. The files are those on disk, also what the loader has refused or not read yet. While one of them cannot be read, the page says so and does not blame the provider. Older than 14 days: not known.
 
 **Consequences.** The alerts keep their own rules for now; bringing them to this definition is a step of its own, with a before and after. A slow decay lowers what is due, and only `once` tells it. In the first weeks most delays are guesses, so real gaps of the last days of slow feeds show late rather than early.
+
+## D-205: A helper on the pages: the model chooses, our server computes (2026-12-24)
+
+**Context.** The owner wants a chat bot, as an icon on every page but the situation board, that helps to find things on the site, explores the data, does small analyses and shows the results.
+
+**Decision.**
+- **Five tools and no query.** The model chooses among: find, series of a place or source, newest values, one of seven fixed analyses, counts of events. No SQL and no code of the model runs. Every tool works with the rights of the person who asks, by the same `Access` as every page.
+- **The model never writes a number.** It writes a place holder such as `{r1.max}`, and our server puts the value in with its unit. Any other number must stand in the question or in a name; if not, the words are thrown away and our server writes the plain results.
+- **What is not public is computed and drawn here and not sent.** The model learns the source, the quantity and which results there are. An answer that rests on such a result is written by our server alone, because "above" or "rose" would be a guess that reads like a result. A source for admins only is left out also for admins.
+- **It only reads, and it does not warn.** Questions about safety and about what will happen are refused in fixed words of ours, with ARSO, 112 and our own pages. There is no tool for forecasts and warnings.
+- **A mean is not always right.** Directions have no mean; rain of a month or a year is a sum; a month with few days is drawn but not ranked; a trend is taken from whole years where there are five, and is called clear only by a test; with a correlation always stands that it shows no cause.
+- **Money**: the same limits as the assistant for problems, of which the helper may use 40 %, so that it never takes all from the problems. The most a request can cost is written down before it leaves, under one lock for both. 20 questions a day for a person, one at a time.
+- **Kept 7 days**, for the person only, who can delete it at once and can read exactly what left.
+- **What may leave**, by the owner's consent of 24 December 2026, as the consent of D-203 did not hold it: the question and up to three earlier ones with their answers from public data; the names of pages, public dashboards, sources and public places; results computed from public data. Of restricted data only the source's name, what is measured and which results exist, never a value. Never who asks. Anything beyond that needs a new consent. A series that is not public is called by a made-up number that counts only within one question, so that the model can choose it; its real number stays here, also in questions that follow and when the person stands on its page.
+- **A switch of its own**, off until the answers to the trial have been read.
+
+**Consequences.** A place that is not public cannot be found by name here, only through its source. The first questions with a real model, 15 of them written down beforehand, are to show what a question costs and how often the answer is right; until then the estimate is 0.003 USD.

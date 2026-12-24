@@ -21,6 +21,7 @@ MAIL_SHARE = (
     0.5  # of a limit: mails that go out by themselves may not use up what is left for clicks; the replay even less
 )
 REPLAY_SHARE = 0.2
+CHAT_SHARE = 0.4  # the helper on the pages (D-205)
 MODEL_NAME = r"[a-z0-9._-]+/[a-z0-9._-]+"  # no ":online" and the like: they send the text elsewhere too
 
 

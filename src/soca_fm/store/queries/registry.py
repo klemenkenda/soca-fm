@@ -583,11 +583,15 @@ def series(
     after: int = 0,
     limit: int = 100,
     latest: bool = False,
+    of_existing: bool = False,
 ) -> list[Row]:
     """Series by source, quantity, entity, kind, domain and words of their key, variable, place or
     quantity. ``latest``: with the latest value. ``quantity="-"``: series of no quantity. The readings of road
-    sections are no series: they come only for one entity, or when their kind is asked for."""
+    sections are no series: they come only for one entity, or when their kind is asked for. ``of_existing``: without
+    those of places that have ended."""
     where = [access.clause("s.access_class", "s.source_id"), "s.series_id > %(after)s"]
+    if of_existing:
+        where.append(f"NOT EXISTS (SELECT 1 FROM entity x WHERE x.entity_id = s.entity_id AND NOT {existing('x')})")
     if entity is None and kind is None:
         where.append(_IS_SERIES)
     params: dict[str, Any] = {"after": after, "limit": limit}

@@ -4,6 +4,7 @@
     "tagline": "Digitalni dvojček Slovenije"
   },
   "nav": {
+    "ask": "Vprašaj",
     "label": "Glavni meni",
     "entityMap": "Zemljevid objektov",
     "toggle": "Meni",
@@ -2594,6 +2595,7 @@
       "missing": "Manjkajoči podatki",
       "scenarios": "Scenariji »kaj če«",
       "assist": "Pomočnik za težave",
+      "chat": "Vprašaj",
       "rules": "Pravila",
       "forecast": "Računanje napovedi",
       "downloads": "Prenos zgodovine",
@@ -2621,6 +2623,7 @@
       "missing": "Šteje, kateri podatki so prišli in kateri manjkajo: zadnje dni vsako uro, starejše ponoči.",
       "scenarios": "Računa scenarije, ki jih kdo naroči: kaj leži na poplavnem ali narisanem območju.",
       "assist": "Oceni težavo sistema, ko ga skrbnik vpraša.",
+      "chat": "Odgovarja na vprašanja prijavljenih ljudi o straneh in podatkih.",
       "rules": "Vsako novo vrednost primerjajo s pragovi in z običajnim ter odprejo ali zaprejo opozorila.",
       "forecast": "Računa napovedi in starejše primerja s tem, kar je bilo potem izmerjeno.",
       "downloads": "Po delih prenaša arhive preteklih let.",
@@ -2659,6 +2662,7 @@
       "completeness_night": "Nočno štetje",
       "scenarios": "Računanje scenarijev",
       "assist": "Pomočnik za težave",
+      "chat": "Vprašaj",
       "rules": "Preverjanje pragov",
       "notify": "Pošiljanje sporočil",
       "forecast": "Računanje napovedi",
