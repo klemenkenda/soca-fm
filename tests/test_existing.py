@@ -29,7 +29,7 @@ MAY = {
     **dict.fromkeys(
         (
             "infra/stations.py infra/plants.py infra/units.py infra/utilities.py infra/eic.py "
-            "registry/entities.py registry/sections.py registry/cli.py store/existing.py"
+            "registry/entities.py registry/fuel.py registry/sections.py registry/cli.py store/existing.py"
         ).split(),
         "writes the entities or checks the registry",
     ),
