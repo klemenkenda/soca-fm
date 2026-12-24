@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: No more alarms from a quarter of an hour that is not complete yet (code, D-216)
+
+- The rules on sudden jumps judge a value when the next one is there (`later` in `rules.csv`). Most of the 155 alerts of the first two days came from the newest value of ELES, which is corrected a little later.
+- The text of such an alert names the time of the value. An alert whose value was corrected ends with the reason "value corrected".
+- The forecasts of electricity leave the newest quarter of an hour of the same source out.
+- To deploy: pull; `python -m soca_fm.rules sync`; `jobs restart rules`; `jobs restart forecast`. No migration, no web build.
+
 ## 2026-12-24: Small words on the pages of places and in alerts (code)
 
 - "Data to" of a monthly or yearly series is a day without an hour: "podatki do 1. sep. 2026", no longer "1. sep. 2026, 02:00".

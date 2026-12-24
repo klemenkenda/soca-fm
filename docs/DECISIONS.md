@@ -3631,3 +3631,22 @@ A process that still runs older code is not held back by this: after a deploy th
 **What it changed.** Network charge, of the 100 highest hours of what the grid brings in, those in block 1 (rules of 2024): 2019 from 92 to 96, 2020 and 2023 from 97 to 98, the other years as before. Sun price: 92 MW less import for 100 MW more sun, before 93; the evening rise is the same.
 
 **Consequences.** Files on disk get the mark with `mark_stored`, without a request, and are then loaded again; no value changes.
+
+## D-216: The newest quarter of an hour of ELES is judged, and used, only when the next one is there (2026-12-24)
+
+**Context.** In its first two days the rule `jump_load` (D-130) opened 146 warnings and `jump_power_source` 9 alarms. ELES publishes the newest quarter of an hour before it is complete and corrects it with a later one, too low or too high at first. An alert keeps the value it fired on: 137 of the 146 warnings did, and in all 137 the value stored now differs from it by more than half of the step. The four years on which the rule was tried hold the corrected values only, so the trial could not show it.
+
+**Decision.**
+
+- **A setting of the rule, not of the source:** `later`, a new column of `rules.csv` (a key of `rule.params`, no migration). A jump is judged when so many later values of the series are there. It is 1 for both jump rules and empty for all others.
+- **The alert says when it was.** It opens at the time of the value, as before, but is seen a quarter of an hour later or more; so the text names the time.
+- **"value corrected".** When the value an alert opened at shows no jump any more, the alert ends with this as `closed_reason` in its evidence, not with "cleared". So one can count how often a source corrects itself. Alerts that ended before stay as they are.
+- **The forecasts leave the newest quarter out too** (`unfinished` in `forecast/targets.yaml`), in live runs; in back-tests the publication lag of three hours does it. An hour needs three of its quarters, so the unfinished one was in a run only when it was the third or fourth.
+
+**What it does to a forecast.** Of the 16 live runs of the group `power` kept since 21 December, 6 used an hour with the newest quarter in it; in 5 of them the hour was right within 1 %, in one it was wrong by 11 % of the mean load. Made again, that forecast is wrong by 5.6 % of the mean load over the first six hours, by 1.9 % without the quarter. Over the five runs that can be compared, leaving it out was no worse than knowing the right value. This is few; it shows that nothing is lost, not how much is won.
+
+**Tried on the past.** On the values as they are now, neither the old nor the new form of the rules opens anything in those two days: no jump was real. In the files of the 23 series since January 2023 both forms find the same 59 jumps, 9 of them in the consumption series that `jump_load` watches, the rest in production. The replay cannot show how many false alerts go, as the store keeps only the corrected values. The alerts tell: 116 of the 146 warnings and 7 of the 9 alarms ended at the very value they had opened at.
+
+**Not touched.** The page of the power grid leaves the newest quarter out already (D-176). The page of missing data counts whether a value is there, not which. The situation board shows no electricity. The page of a series shows what the source says, the newest value included.
+
+**Price.** A true jump is told a quarter of an hour later, or with the next delivery. When a source sends wrong values for several quarters in a row, the alarm still comes, as it should.

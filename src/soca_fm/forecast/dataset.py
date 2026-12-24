@@ -26,7 +26,7 @@ series the newest run that had been published at the issue time, never a later o
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Protocol
 
 import numpy as np
@@ -84,6 +84,22 @@ def frame_reader(rows: pd.DataFrame) -> Reader:
         return part[part["series_id"].isin(list(ids))]
 
     return reader
+
+
+def finished(reader: Reader, series: Sequence[SeriesInfo], unfinished: Mapping[str, int]) -> Reader:
+    """Without the newest values of the sources that give them before they are complete ({source: how many})."""
+    leave = {x.series_id: unfinished[x.source] for s in series for x in (s, *s.history) if x.source in unfinished}
+    if not leave:
+        return reader
+
+    def cut(ids: Sequence[int], start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
+        rows = reader(ids, start, end).reset_index(drop=True)
+        known = rows[rows["value"].notna()].sort_values("ts", kind="stable")
+        from_end = known.groupby("series_id").cumcount(ascending=False)
+        late = from_end[from_end < known["series_id"].map(leave).fillna(0)].index
+        return rows.drop(index=late)
+
+    return cut
 
 
 def label_offset(info: SeriesInfo, step: pd.Timedelta) -> pd.Timedelta:

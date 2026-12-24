@@ -42,6 +42,8 @@ One row per rule:
   near            neighbour: how far the neighbours may be ("25km")
   least           spike, jump, neighbour: the smallest jump or difference that counts, in the quantity's unit
                   (below it a quiet series' tiny scale would make every step an outlier)
+  later           jump: a value is judged when so many later ones of its series are there; empty: at once. For a source
+                  whose newest value comes before it is complete
   label_en, label_sl, basis, basis_url, note
 
 A series is compared only with thresholds of its own averaging period (see ``evaluate.how``).
@@ -69,7 +71,7 @@ TABLE = Path(__file__).with_name("rules.csv")
 log = logging.getLogger("soca_fm.rules")
 COLUMNS = (
     "code", "class", "kind", "level", "quantity", "official_only", "sources", "statistic", "period", "value",
-    "value_from", "persist", "hold", "together", "max_age", "min_coverage", "hysteresis", "near", "least", "label_en", "label_sl",
+    "value_from", "persist", "hold", "together", "max_age", "min_coverage", "hysteresis", "near", "least", "later", "label_en", "label_sl",
     "basis", "basis_url", "note",
 )  # fmt: skip
 CLASSES = ("system", "data", "values", "hazard")
@@ -132,6 +134,7 @@ class Rule:
     together: int = 1
     near_km: float | None = None
     least: float | None = None
+    later: int = 0
     rule_id: int | None = None
 
     @property
@@ -174,6 +177,7 @@ class Rule:
             "note": self.note,
             **({"near_km": self.near_km} if self.near_km is not None else {}),
             **({"least": self.least} if self.least is not None else {}),
+            **({"later": self.later} if self.later else {}),
         }
 
 
@@ -217,6 +221,8 @@ def _rule(r: dict[str, str]) -> Rule:
         least is None or kind in ("spike", "jump", "neighbour", "forecast_exceedance"),
         "least belongs to spike, jump, neighbour and forecast_exceedance rules",
     )
+    later = int(r["later"]) if r["later"] else 0
+    need(later >= 0 and (kind == "jump" or not later), "later belongs to jumps, and is not negative")
     if kind == "threshold":
         need(r["class"] == "hazard", "a threshold is a hazard rule")
         need(r["period"] in PERIODS, f"period {r['period']!r}")
@@ -280,6 +286,7 @@ def _rule(r: dict[str, str]) -> Rule:
         together=together,
         near_km=float(near.group(1)) if near else None,
         least=least,
+        later=later,
     )
 
 
@@ -380,5 +387,6 @@ def _loaded(
         together=int(par.get("together") or 1),
         near_km=par.get("near_km"),
         least=par.get("least"),
+        later=int(par.get("later") or 0),
         rule_id=rule_id,
     )
