@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Two answers of the helper that were not right, D-209 (code)
+
+- Read after the trial with the rights of the person: 23 of 25 answers right, one half right, one wrong. Of the seven over closed data the words were read, not the values.
+- Asked which source has traffic counts, the helper said that none is open, though the tables of SURS are. A second quantity it looked for has only closed series, and the "no restrictions" of the licence was taken for a word about closed data.
+- Somebody without rights was told that dew points are not measured now. Where only models or forecasts of a quantity are open to a person, it now says that no measured series is open to them.
+- To deploy: pull, `jobs restart chat`. No migration, no build of the web.
+
 ## 2026-12-24: The helper reaches all that the person may see, and names its model, D-209 (code)
 
 - Asked by an admin for the range of the measured dew points, the helper said that it could only use public data. Every tool now searches with the rights of the person who asks, over series of every kind, also forecasts, and over events.

@@ -200,8 +200,14 @@ _CLOSED = re.compile(
 )
 
 
+# of a licence: "no restrictions" says nothing of closed data
+_FREE = re.compile(
+    r"\b(?:no|without(?: any)?|brez)\s+(?:\w+\s+)?(?:restrict|omejit)\w*|\bunrestricted\b|\bneomejen\w*", re.IGNORECASE
+)
+
+
 def hints_at_closed(text: str) -> bool:
-    return bool(_CLOSED.search(text))
+    return bool(_CLOSED.search(_FREE.sub(" ", text)))
 
 
 # "only public data": the person's rights are applied by the server, so it is never true that only public data are used
