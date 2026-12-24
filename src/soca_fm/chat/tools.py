@@ -51,6 +51,7 @@ SPAN = dt.timedelta(days=30)
 _NICE = ("10min", "15min", "30min", "1h", "3h", "6h", "12h", "1D", "2D", "7D", "30D", "90D", "365D")
 MADE_UP = 2_000_000_000  # numbers above it stand for closed series, and count only within one question
 MADE_UP_PLACE = 2_100_000_000  # and above this one for closed places
+OWN_BOARDS = 12  # links to dashboards that are not public
 SHUT = "open_to_this_person_but_not_shown_to_you"
 KINDS = (
     "measured",
@@ -308,6 +309,9 @@ class Desk:
         self.own_boards: dict[
             str, str
         ] = {}  # the same of dashboards that are not public: our server adds them, the model is told nothing
+        self.most_boards = OWN_BOARDS
+        # sentences of ours that go below the answer, but not when its words already have what the pattern finds
+        self.notes: list[tuple[re.Pattern[str] | None, str]] = []
         self.names: list[str] = []  # what was told: numbers in them may stand in the words
         # that were told, or that anybody knows who knows today: they may stand in the words
         self.days: set[dt.date] = words.days_near(self.now.astimezone(ZONE).date())
@@ -465,11 +469,12 @@ class Desk:
     def _source_links(self, name: str) -> str:
         return self._link(f"/catalogue/sources/{name}", str(self._sources[name]["title"] or name))
 
-    def _add(self, result: Result, place: str | None = None) -> str:
-        """``place``: its name, which stands in the words by a place holder when the result is closed."""
+    def _add(self, result: Result, place: str | None = None, titled: bool = True) -> str:
+        """``place``: its name, which stands in the words by a place holder when the result is closed. ``titled``: so does the
+        title; not where it is only that of our page, as "Alerts"."""
         key = f"r{len(self.results) + 1}"
         if result.hidden:
-            names = {"what": result.title, "place": place}
+            names = {"what": result.title if titled else None, "place": place}
             texts = {k: Value(v, form="text") for k, v in names.items() if v}
             result = dataclasses.replace(result, values={**texts, **result.values})
         self.results[key] = result
@@ -629,7 +634,8 @@ class Desk:
             for d in every if not admins_only.named(json.dumps(d, default=str))
         ]  # fmt: skip
         shut = [d for d in boards if d["slug"] not in public]
-        for d in shut if all_boards else fits(shut, "title_en", "title_sl", "slug")[:3]:
+        self.most_boards = OWN_BOARDS if all_boards else 3
+        for d in shut if all_boards else fits(shut, "title_en", "title_sl", "slug"):
             self.own_boards[f"/dashboards/{d['slug']}"] = self._board(d)
         boards = [d for d in boards if d["slug"] in public]
         found: dict[str, list[Row]] = {

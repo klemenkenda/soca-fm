@@ -11,6 +11,19 @@ Times are local (CET) unless marked UTC.
 - A chart with a single value shows some hours round it, or days where the values are daily. It drew years before, as for a source on its first day.
 - To deploy: pull; `jobs restart api`; web build. No migration.
 
+## 2026-12-24: A closed station no longer closes the public one beside it, D-208 (code)
+
+- EIMV's station in Velenje (with a login only) was taken for the public station of the EEA at the same spot, so visitors lost that place, 2588, and its two series stood without one. Stations whose provider's terms close them are no longer merged with public ones; restricted and internal ones not with each other either.
+- To deploy: pull, `jobs restart registry` once; nothing by hand. The run makes one new place (EIMV's Velenje) and 2588 is public again under its number. No other place changes its class. No migration.
+
+## 2026-12-24: What the trial of the helper showed is mended, D-209 (code)
+
+- When no object of a type is open to the person asking, the answer says so, in the same words whether there are none or only some that are not open. Before, it said that the register has none. A count or a nearest object is of those open to the person, and says it.
+- The overview of how good our forecasts are has the farthest range beside the first hours, where they are best. The hours may now stand in the words.
+- Missing data: the time counted over (the last 24 hours, 31 days or 12 months) is said, and who is not an operator is told that there is no overview, not that nothing was found. Power plants: for how many the power is known.
+- Own dashboards: at most 12 links, then how many more there are. The trial keeps their titles on the server, as it does closed values.
+- To deploy: pull, `jobs restart chat`. No migration, no build of the web.
+
 ## 2026-12-24: The helper tells operators how the system runs, and finds one's own dashboards, D-209 (code)
 
 - "Do all jobs run?" is answered for operators from the records behind the page Operations: how many jobs and downloads run or are in trouble, the open problems, and for one job its state and last good run. The language model gets the names of these numbers and nothing else, not even whether a job of the asked name exists.

@@ -311,7 +311,7 @@ def run(
             del done["calls"]  # with the real numbers; as the model wrote them they stand in what was sent
         except worker.Stopped as e:
             done = {"stopped": e.why}
-        hidden = any(r.hidden for r in desk.results.values())
+        hidden = any(r.hidden for r in desk.results.values()) or bool(desk.own_boards)  # their titles too stay here
         if hidden:
             if keep_here:
                 keep_here(

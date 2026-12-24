@@ -92,7 +92,7 @@ def jobs(desk: Desk, a: Jobs) -> Row:
         "machines_not_answering": Value(silent),
     }
     title = "Opravila in prenosi" if sl else "Jobs and downloads"
-    key = desk._add(Result(title, "jobs and downloads of the system", values, True))
+    key = desk._add(Result(title, "jobs and downloads of the system", values, True), titled=False)
     table = [
         [p.get("title") or p.get("key"), said(_LEVEL, p.get("level")), when(p.get("since")), p["host"]]
         for p in problems

@@ -10,6 +10,7 @@ pytest.importorskip("yaml")
 from test_api_forecast import DOC, PM10  # noqa: E402
 from test_chat_tools import ADMIN, desk, twin  # noqa: E402, F401  (fixture)
 
+from soca_fm.chat import words  # noqa: E402
 from soca_fm.forecast import serve, targets  # noqa: E402
 
 
@@ -43,7 +44,13 @@ def test_the_numbers_of_the_page(tried):
     assert got["path"] == "/forecasts" and len(d.blocks[0]["rows"]) == 4
     d = desk(tried, lang="sl")
     d.run("accuracy", {})  # the overview: the first hours
-    assert d.results["r1"].title == "Kakovost zraka" and set(values(d)) == {"better_1_6h"}
+    assert d.results["r1"].title == "Kakovost zraka" and set(values(d)) == {
+        "better_1_6h",
+        "better_7_24h",
+    }  # and the farthest
+    assert words.fill(
+        "1–6 ur vnaprej {r1.better_1_6h}, 7–24 ur {r1.better_7_24h}.", d.results, "?", d.names, "sl", d.days, d.counts
+    )  # noqa: RUF001
     assert "there are" in desk(tried).run("accuracy", {"about": "volcano"})["error"]
 
 

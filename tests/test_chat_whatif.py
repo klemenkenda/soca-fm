@@ -29,6 +29,7 @@ def test_the_newest_finished_run_with_its_limits(twin):  # noqa: F811
     got = d.run("scenarios", {})
     assert d.results["r1"].hidden and d.results["r1"].values["people_in_area"].x == 77.0
     assert {"people_in_area", "footprint_km2", "title"} <= set(got["results"][0]["values_not_shown_to_you"])
+    assert "what" not in got["results"][0]["values_not_shown_to_you"] and "65" in d.counts
     assert (
         "SECRET" not in json.dumps(got)
         and "77" not in json.dumps(got)

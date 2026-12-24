@@ -3542,6 +3542,8 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **History, a plan only.** The site answers for days back to 2010 at least. One table a day and station makes about 90,000 requests for air and water and 80,000 for weather, some 0.2 GB compressed. At one in two seconds that is two and four days without a break; it would go slowly, from sentinel only, and after EIMV has answered.
 
+**A closed station stays beside the public one** (added the same day). EIMV's Velenje and the EEA's station there have one name and one spot, so the registry made them one place and closed it for visitors. Places that differ in the class they state are now never merged by a rule; only a row in `overrides.csv` can do it.
+
 **Consequences.** Places come from EIMV's own reports, to a metre. Medvode, Kidričevo and the Paka have none yet and are not on the map.
 
 ## D-211: Noise and dust in the port of Koper, live, with a login only (2026-12-24)
