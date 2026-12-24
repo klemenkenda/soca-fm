@@ -316,9 +316,10 @@ def reports(site, monkeypatch):
     class Reports:
         asked: list = []  # noqa: RUF012
         status: dict = {}  # noqa: RUF012
+        empty: set = set()  # noqa: RUF012
 
     r = Reports()
-    r.asked, r.status = [], {}
+    r.asked, r.status, r.empty = [], {}, set()
 
     def fetch(session, url, **kw):
         assert kw["attempts"] == 1 and kw["allow_redirects"] is False and kw["limiter"].min_interval >= 20
@@ -327,7 +328,7 @@ def reports(site, monkeypatch):
 
         class Answer:
             status_code = r.status.get(m, r.status.get("all", 200))
-            content = monthly(f"{po.MONTHS[int(m[:-4]) - 1]}. {m[-4:]}").encode("latin-1")
+            content = b"" if m in r.empty else monthly(f"{po.MONTHS[int(m[:-4]) - 1]}. {m[-4:]}").encode("latin-1")
 
             def raise_for_status(self):
                 if self.status_code >= 400:
@@ -362,4 +363,26 @@ def test_an_address_that_has_changed_marks_nothing_as_empty(reports):
     assert po.run("days", opts) == [] and len(reports.asked) == po.MISSING
     assert not po.Valley(session=object()).rests()
     reports.status = {}
+    assert len(po.run("days", opts)) == 23
+
+
+def test_an_empty_report_is_no_report(reports):
+    reports.empty = {"82026", "112026"}
+    assert po.run("days", options()) == ["days_202610", "days_202609", "days_202607"] and len(reports.asked) == 5
+    reports.asked.clear()
+    assert po.run("days", options()) == [] and reports.asked == ["112026"]  # just ended: it may still be written
+    # an empty file that an earlier run has kept
+    common.out_path(po.NAME, "days_202609").unlink()
+    (common.source_dir(po.NAME) / "files" / "days_202609.htm").write_bytes(b"")
+    reports.empty.clear()
+    assert po.run("days", options()) == ["days_202611"]
+    reports.asked.clear()
+    assert po.run("days", options()) == [] and reports.asked == []
+
+
+def test_many_empty_reports_mark_nothing(reports):
+    opts = options(start=dt.date(2025, 1, 1))
+    reports.empty = {f"{m}{y}" for m in range(1, 13) for y in (2025, 2026)}
+    assert po.run("days", opts) == [] and len(reports.asked) == po.MISSING
+    reports.empty = set()
     assert len(po.run("days", opts)) == 23

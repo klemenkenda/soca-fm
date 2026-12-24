@@ -54,7 +54,7 @@ PROVENANCE = dict(
     landing=PAGE,
     endpoints=[PAGE],
     docs=PAGE,
-    licence="not stated by the network, nor for its stations",
+    licence="not stated by the publisher",
     licence_short="not stated",
     licence_url=PAGE,
     attribution="Slovenia Weather Network (sloveniaweather.net)",
@@ -102,6 +102,7 @@ class Station(NamedTuple):
     page: str  # its name in the table
     pressure: bool = True  # False: raw only
     rain: bool = True
+    coords: str | None = None  # where the position is from, when it is not that of the station
 
 
 STATIONS = {
@@ -116,7 +117,7 @@ STATIONS = {
     "senovo": Station("Senovo", 46.02197, 15.470279, "Senovo"),
     "dobrava": Station("Dobrava pri Konjicah", 46.351441, 15.411225, "Dobrava", pressure=False),
     "daljni_vrh": Station("Daljni Vrh", 45.839167, 15.131944, "Daljni Vrh"),
-    "ziri": Station("Žiri", 46.0488, 14.1055, "Ziri"),  # the middle of the town, see above
+    "ziri": Station("Žiri", 46.0488, 14.1055, "Ziri", coords="approximate (settlement)"),  # see above
 }
 QUANTITIES = {  # variable -> (unit, label)
     "air_temp_c": ("°C", "Air temperature"),
@@ -246,6 +247,7 @@ def described() -> list[SeriesMeta]:
                     time_source="feed",
                     lat=s.lat,
                     lon=s.lon,
+                    coord_source=s.coords,
                     extra={
                         "label": label,
                         "covariate_type": "past",

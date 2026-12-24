@@ -128,6 +128,8 @@ def test_every_series_has_its_words_and_every_place_is_closed():
         assert not n.needs_review, (n.key, n.review)
         assert (n.statistic, n.time_label) == (m.statistic, m.time_label)
         places.append(n.place)
+        quality = "settlement" if m.station_id == "ziri" else "exact"
+        assert normalise.position(siwn.NAME, m.record())[2] == quality
     got = entities.clusters(places)
     assert len(got) == len(siwn.STATIONS) == 12 and {c.access() for c in got} == {"restricted"}
     assert completeness.feed_of(siwn.NAME, "siwn:rakitna:air_temp_c") is not None

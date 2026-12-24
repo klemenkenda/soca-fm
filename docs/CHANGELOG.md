@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Žiri is marked as the middle of the town, and the note on Tolmin names the missing months (code)
+
+- `siwn`: the place Žiri was shown as exact. It is now marked as the middle of the settlement, as the note says.
+- Note of `posocje`: there are no monthly reports of Tolmin for March 2021, February 2026 and May 2026.
+- `posocje days`: the report of March 2021 is an empty file at the source. An empty report now counts as none and is not tried again at each run.
+- To deploy: pull, restart the jobs `siwn` and `posocje`, the download `posocje days` and the API, then the job `registry` and the web build.
+
 ## 2026-12-24: The missing part of August 2016 in the outages of lines of ENTSO-E (code)
 
 - For one border August 2016 had more outages than ENTSO-E puts in one answer, and the splitting stopped at a month. Such a month is now asked by halves, down to a day. A day that is refused even so is written to the log as an error, and its hours stay unknown.

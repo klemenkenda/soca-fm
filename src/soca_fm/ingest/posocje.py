@@ -30,6 +30,7 @@ The station owners show their data together. These are the pages and texts that 
   reports is not used, as the place of that wind meter is not representative; it stays in the raw files.
 - **Requests:** the overview every 10 minutes, the two texts once an hour, a report at least 20 seconds after the one before.
   A refusal stops all of it for 24 hours. A report that is not there (404) is no refusal, but several in a row end the run.
+  An empty text counts as no report.
 """
 
 from __future__ import annotations
@@ -181,6 +182,7 @@ DAYS = {  # column of a monthly report -> (variable, what it is)
 MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 FIRST = dt.date(2015, 2, 1)  # January 2015: the station was being set up
 AFTER = dt.timedelta(days=2)  # a month is asked for so long after its end
+SETTLED = dt.timedelta(days=60)  # an empty report of a month that ended so long ago stays empty
 MISSING = 6  # so many reports in a row that are not there: the address has changed
 OF_TOLMIN = (*MINUTES.values(), "rain_mm", "soil_wetness", "wind_speed_ms", "wind_gust_ms", "wind_dir_deg")
 OF_OTHERS = ("air_temp_c", "dew_point_c", "wind_speed_ms", "wind_gust_ms", "wind_dir_deg", "rain_mm")  # and the pressure
@@ -487,13 +489,21 @@ def plan(product: str, opts: Options) -> list[Chunk]:
 def _days(opts: Options) -> list[str]:
     valley, limiter = Valley(), RateLimiter(20.0)
     absent: list[str] = []
+    blank: list[Chunk] = []
+
+    def nothing(c: Chunk) -> Any:
+        blank.append(c)
+        if len(blank) >= MISSING:
+            raise StopRun(f"{MISSING} reports are empty")
+        return SKIPPED
 
     def fetch_one(c: Chunk) -> Any:
         assert c.start is not None
         name = f"{c.name}.htm"
         kept = common.source_dir(NAME) / "files" / name
         if kept.exists() and not opts.force:  # read before, only not stored: it is not asked again
-            return report(kept.read_bytes().decode("latin-1"), c.start)
+            content = kept.read_bytes()
+            return report(content.decode("latin-1"), c.start) if content.strip() else nothing(c)
         if valley.rests():
             raise StopRun("refused: nothing is asked for 24 hours")
         valley.session = valley.session or get_session(retries=0, retry_429=False)
@@ -508,6 +518,8 @@ def _days(opts: Options) -> list[str]:
             content = valley.answer(r).content
         except RuntimeError as e:
             raise StopRun(str(e)) from e
+        if not content.strip():
+            return nothing(c)
         common.save_raw(content, NAME, name)  # before it is read: what cannot be read is not asked again
         for gone in absent:  # the address is right: these months have no report
             common.mark_empty(NAME, gone)
@@ -517,7 +529,12 @@ def _days(opts: Options) -> list[str]:
     def after(c: Chunk, df: Any) -> None:
         common.write_series_meta(NAME, [day_meta(*v) for v in DAYS.values()])
 
-    return run_chunks(NAME, plan("days", opts), fetch_one, opts, after=after)
+    done = run_chunks(NAME, plan("days", opts), fetch_one, opts, after=after)
+    if len(blank) < MISSING:  # else something is wrong with the site
+        for c in blank:  # an empty text is no report; that of a month just ended may still be written
+            if c.end is not None and opts.today - c.end > SETTLED:
+                common.mark_empty(NAME, c.name)
+    return done
 
 
 def run(product: str, opts: Options) -> list[str]:
