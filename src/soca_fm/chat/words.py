@@ -3,8 +3,12 @@
 The model writes ``{r2.max}`` where the highest value of the second result belongs, and ``fill`` puts it in, with its unit
 and in the form of the language. A number that it writes itself must be one of these: in the question or in a name that a
 tool showed; a value of a result with its unit, rounded; a day or a year that a tool gave; or a count or distance that a
-tool gave, and then not with a unit behind it, as if it had been measured. Else the answer is not used. A result that must not leave the server is told to the model without its values, and then no word of
-the model is used at all: "above" or "rose" would be a guess that reads like a result. ``own`` writes that answer.
+tool gave, and then not with a unit behind it, as if it had been measured. Else the answer is not used.
+
+A result that must not leave the server is told to the model without its values (D-209). It writes the whole answer all the
+same, with place holders, also for the name of the place. Its own numbers are never compared with such a result, so that no
+answer of ours tells whether a guess was right; and "above" or "rose" beside one is refused (``guesses``), as it would be a
+guess that reads like a result. ``own`` writes what the model could not.
 """
 
 from __future__ import annotations
@@ -70,6 +74,7 @@ _CALLED = {
         "r": "correlation", "lag": "delay", "gaps_count": "number of gaps", "missing_share": "missing",
         "longest": "longest gap", "first_minus_second": "the first is higher on average by",
         "top1": "first in the table", "n": "number",
+        "q1": "a quarter are below", "q3": "a quarter are above", "places": "number of places",
         "this": "in this time", "usual": "mean of the same days in other years", "record": "highest of other years",
         "least": "lowest of other years", "no_values_since": "no values since",
     },
@@ -80,6 +85,7 @@ _CALLED = {
         "gaps_count": "število vrzeli", "missing_share": "manjka",
         "longest": "najdaljša vrzel", "first_minus_second": "prva je v povprečju višja za",
         "top1": "prva v tabeli", "n": "število",
+        "q1": "četrtina jih je pod", "q3": "četrtina jih je nad", "places": "število krajev",
         "this": "v tem obdobju", "usual": "povprečje istih dni v drugih letih", "record": "najvišje v drugih letih",
         "least": "najnižje v drugih letih", "no_values_since": "brez vrednosti od",
     },
@@ -89,6 +95,7 @@ _CALLED = {
 # what is told together with a value, in brackets
 _WITH = {"highest": "highest_value", "lowest": "lowest_value", "last": "last_at", "min": "min_at", "max": "max_at",
          "longest": "longest_from", "top1": "top1_at", "record": "record_year", "least": "least_year"}  # fmt: skip
+_WHERE = {"min": "lowest_place", "max": "highest_place"}  # beside it when there is no time
 # a number with one of these behind it reads as measured
 _MEASURED = re.compile(
     r"\s*(?:°|º|%|µ|ug\b|mg\b|m³|m3|m²|m/s|[mc]m\b|m\b|[kMG]?Wh?\b|hPa\b|V\b|A\b|nSv|EUR|€|cubic|degree|percent|"
@@ -129,7 +136,7 @@ class NotFromData(ValueError):
 
 @dataclasses.dataclass(frozen=True)
 class Value:
-    """One number of a result. ``form``: number, share, time, hour, weekday, month, year or yearmonth."""
+    """One number of a result. ``form``: number, share, time, hour, weekday, month, year, yearmonth or text (a name)."""
 
     x: Any
     unit: str = ""
@@ -139,7 +146,7 @@ class Value:
 @dataclasses.dataclass(frozen=True)
 class Result:
     """What a tool computed. ``title``: what it is about, as the person may know it, for our own page. ``about``: the same as
-    anybody may know it, for the model. ``hidden``: its values stay here."""
+    anybody may know it, for the model; of a hidden one the source and what is measured. ``hidden``: its values stay here."""
 
     title: str
     about: str
@@ -161,6 +168,8 @@ def number(x: float, lang: str) -> str:
 
 def shown(v: Value, lang: str) -> str:
     """A value as people read it."""
+    if v.form == "text":
+        return str(v.x)
     if v.form == "time":
         at = v.x.astimezone(ZONE)
         if lang == "sl":
@@ -193,6 +202,46 @@ _CLOSED = re.compile(
 
 def hints_at_closed(text: str) -> bool:
     return bool(_CLOSED.search(text))
+
+
+# "only public data": the person's rights are applied by the server, so it is never true that only public data are used
+_ONLY_PUBLIC = re.compile(
+    r"\b(?:only|just|solely)\b[^.!?]{0,60}\bpublic(?:ly)?\b|\b(?:samo|le|zgolj|izključno)\b[^.!?]{0,60}\bjavn",
+    re.IGNORECASE,
+)
+
+
+def only_public(text: str) -> bool:
+    return bool(_ONLY_PUBLIC.search(text))
+
+
+# what nobody can say of a value that they have not seen. "Highest" is no guess: the place holder is the highest
+_GUESS = re.compile(
+    r"\b(?:ris(?:es?|ing|en)|rose|fall(?:s|ing|en)?|fell|increas\w*|decreas\w*|dropp?\w*|climb\w*|higher|lower|warmer|colder|"
+    r"wetter|drier|above|below|exceed\w*|normal\w*|usual\w*|unusual\w*|stable|steady|constant|strong\w*|weak\w*|"
+    r"naraš\w*|narast\w*|pada(?:jo|l[aio]?)?|pade\w*|padl\w*|upad\w*|zviš\w*|zniž\w*|poveč\w*|zmanjš\w*|višj\w*|nižj\w*|"
+    r"toplejš\w*|hladnejš\w*|večj\w*|manjš\w*|presega\w*|običajn\w*|neobičajn\w*|stabil\w*|močn\w*|šibk\w*)\b"
+    r"|\b(?:nad|pod) (?:povpreč|običaj|ničl|mej)\w*",
+    re.IGNORECASE,
+)
+_SAYS_WHICH = {"first_higher_share", "years_that_were_lower", "q1", "q3"}  # the value itself says how many are higher
+
+
+def guesses(text: str, results: Mapping[str, Result]) -> str:
+    """A word that judges a value which the model has not seen, or nothing. A sentence is free of it when all its place
+    holders are of results that the model saw."""
+    if not any(r.hidden for r in results.values()):
+        return ""
+    for sentence in re.split(r"(?<=[!?;])\s+|(?<=\.)\s+(?=[^\W\d_])", text):
+        held = [(m[1], m[2]) for m in _HOLDER.finditer(sentence)]
+        if held and all(k in results and not results[k].hidden for k, _ in held):
+            continue
+        if any(name in _SAYS_WHICH for _, name in held):
+            continue
+        for m in _GUESS.finditer(_HOLDER.sub(" ", sentence)):
+            if not (re.match("usual|običajn", m[0], re.IGNORECASE) and any(name == "usual" for _, name in held)):
+                return m[0]
+    return ""
 
 
 def used(text: str) -> set[str]:
@@ -279,15 +328,15 @@ def fill(
     """The model's words with our numbers. ``names``: of places, series and pages that the tools showed; ``days`` and
     ``counts``: those that they gave beside the results.
 
-    Raises NotFromData for a number that is from nowhere, for a place holder without a result, and whenever a hidden
-    result is among ``results``, also when the words do not mention it."""
-    if any(r.hidden for r in results.values()):
-        raise NotFromData("a result that the model did not see")
+    Raises NotFromData for a number that is from nowhere, for a place holder without a result, and for a judgement of a
+    hidden result. Nothing that it raises depends on the value of one."""
+    if word := guesses(text, results):
+        raise NotFromData("a judgement of values that you were not shown", word)
     known = _figures([question, *names])
     bare = _HOLDER.sub(" ", text)
     if "{" in bare or "}" in bare:
         raise NotFromData("a place holder that is none", bare[bare.find("{" if "{" in bare else "}") :][:40])
-    values = [v for r in results.values() for v in r.values.values()]
+    values = [v for r in results.values() if not r.hidden for v in r.values.values()]
     times = [v.x.astimezone(ZONE) for v in values if v.form == "time"]
     days = {*days, *(t.date() for t in times)}
     years = {str(d.year) for d in days} | {str(v.x)[:4] for v in values if v.form in ("year", "yearmonth")}
@@ -328,11 +377,11 @@ def own(results: Mapping[str, Result], lang: str) -> str:
         for k, name in _CALLED[lang].items():
             if k not in r.values or (over_a_time and k in ("last", "n")):
                 continue
-            beside = r.values.get(_WITH.get(k, ""))
+            beside = r.values.get(_WITH.get(k, "")) or r.values.get(_WHERE.get(k, ""))
             told.append(f"{name}: {shown(r.values[k], lang)}{f' ({shown(beside, lang)})' if beside else ''}")
         if told:
             lines.append(f"{r.title}: {'; '.join(told)}.")
-        elif not r.values or set(r.values) == {"n"}:
+        elif set(r.values) <= {"n", "what", "place"}:
             lines.append(f"{r.title}: {'ni vrednosti' if lang == 'sl' else 'no values'}.")
         else:
             lines.append(f"{r.title}: {'glejte spodaj' if lang == 'sl' else 'see below'}.")
@@ -365,7 +414,7 @@ def ended(name: str, since: dt.date, lang: str) -> str:
 def told(result_id: str, r: Result) -> dict[str, Any]:
     """A result as the model gets it: with values, or only which there are."""
     if r.hidden:
-        return {"id": result_id, "values_not_shown_to_you": sorted(r.values)}
+        return {"id": result_id, "about": r.about, "values_not_shown_to_you": sorted(r.values)}
     out: dict[str, Any] = {}
     for k, v in r.values.items():
         x = (

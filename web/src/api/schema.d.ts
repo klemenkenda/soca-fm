@@ -895,8 +895,8 @@ export interface paths {
         put?: never;
         /**
          * Ask the helper
-         * @description The question goes to a language model at OpenRouter, with names and results of public data; values of other data
-         *     and who asks do not. Ask again with the `id` until `state` is done or failed.
+         * @description The question goes to a language model at OpenRouter, with names and results of public data. Everything that you may
+         *     see on the site can be asked about; values of data that are not public, and who asks, do not go there. Ask again with the `id` until `state` is done or failed.
          */
         post: operations["put_api_v1_chat_questions_post"];
         /**
@@ -4528,7 +4528,7 @@ export interface components {
              * Category
              * @description Of bars: what they stand for; the first of a point is its name.
              */
-            category?: ("hour" | "weekday" | "month" | "year" | "each_month") | null;
+            category?: ("hour" | "weekday" | "month" | "year" | "each_month" | "range") | null;
             /** From */
             from?: string | null;
             /**
@@ -4702,8 +4702,23 @@ export interface components {
              * @description Questions this person has left today.
              */
             left_today: number;
+            /**
+             * Model
+             * @description The language model that answers, by the setting of the server.
+             */
+            model?: string | null;
+            /**
+             * Model Name
+             * @description The same as people write it.
+             */
+            model_name?: string | null;
             /** Opens At */
             opens_at?: string | null;
+            /**
+             * Provider
+             * @description Through whom it is asked.
+             */
+            provider?: string | null;
             /** Ready */
             ready: boolean;
             /**
@@ -4784,7 +4799,7 @@ export interface components {
             text?: string | null;
             /**
              * Why
-             * @description Why our server wrote the words, or why the question was refused.
+             * @description Why our server wrote the words, or why the question was refused; `hidden` with words of the model: our server put values in that the model did not see.
              */
             why?: ("hidden" | "numbers" | "hazard" | "only_reads" | "off_topic") | null;
             /** Written By */

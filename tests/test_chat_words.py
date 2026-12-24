@@ -7,7 +7,19 @@ import json
 
 import pytest
 
-from soca_fm.chat.words import hints_at_closed, NotFromData, Result, Value, fill, number, own, shown, told, days_near
+from soca_fm.chat.words import (
+    only_public,
+    hints_at_closed,
+    NotFromData,
+    Result,
+    Value,
+    fill,
+    number,
+    own,
+    shown,
+    told,
+    days_near,
+)
 
 AT = dt.datetime(2026, 7, 1, 12, 30, tzinfo=dt.UTC)
 OPEN = {
@@ -17,7 +29,11 @@ OPEN = {
         {"max": Value(1234.56, "µg/m³"), "max_at": Value(AT, form="time"), "n": Value(720)},
     )
 }
-HIDDEN = {"r1": Result("Zaprti vir", "Zaprti vir", {"mean": Value(41.7, "MW"), "last": Value(98.6, "MW")}, hidden=True)}
+HIDDEN = {
+    "r1": Result(
+        "Zaprti vir", "power (closed_one)", {"mean": Value(41.7, "MW"), "last": Value(98.6, "MW")}, hidden=True
+    )
+}
 
 
 def test_our_numbers_go_into_the_words():
@@ -51,8 +67,43 @@ def test_numbers_of_the_question_and_of_names_may_stand():
     assert said == "PM2.5 since 2020 at Testno 2: 720 values."
 
 
-@pytest.mark.parametrize("text", ["It rose to {r1.last}.", "It is above the mean.", "Vrednost pada.", "See the chart."])
-def test_nothing_the_model_says_about_a_hidden_result_is_used(text):
+def test_a_hidden_result_has_whole_sentences_with_our_values():
+    """The words of the model were thrown away until D-209."""
+    text = "Povprečje je {r1.mean}, zadnja vrednost pa {r1.last}. Graf kaže celo obdobje."
+    assert (
+        fill(text, HIDDEN, "?", [], "sl") == "Povprečje je 41,7 MW, zadnja vrednost pa 98,6 MW. Graf kaže celo obdobje."
+    )
+    beside = {**HIDDEN, "r2": OPEN["r1"]}
+    assert fill("The open one rose to {r2.max}. The other has a mean of {r1.mean}.", beside, "?", [], "en")
+
+
+@pytest.mark.parametrize("number_", ["98.6 MW", "41.7 MW", "42 MW", "7.3 MW"])
+def test_a_guess_at_a_hidden_value_is_refused_alike_right_or_wrong(number_):
+    with pytest.raises(NotFromData) as e:
+        fill(f"It is {number_}.", HIDDEN, "?", [], "en")
+    assert str(e.value) == "a number that no tool gave" and e.value.what.startswith(number_[:2])
+
+
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("I can only use data that is publicly accessible.", True),
+        ("Uporabljam lahko samo javno dostopne podatke.", True),
+        ("Samo podatki, ki so javni, so na voljo.", True),
+        ("The source is public and has the licence CC BY 4.0.", False),
+        ("Nobena taka časovna vrsta vam ni odprta.", False),
+    ],
+)
+def test_only_public_data_is_never_said(text, said):
+    assert only_public(text) is said
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["It rose to {r1.last}.", "It is above the mean.", "Vrednost pada.", "Da, narašča.", "Vrednost {r1.last} je višja kot običajno.",
+     "{r1.last} is higher than {r2.max}."],
+)  # fmt: skip
+def test_no_judgement_of_a_hidden_result_is_used(text):
     with pytest.raises(NotFromData):
         fill(text, HIDDEN, "?", [], "en")
     with pytest.raises(NotFromData):  # nor beside an open one
@@ -62,7 +113,9 @@ def test_nothing_the_model_says_about_a_hidden_result_is_used(text):
 def test_a_hidden_result_is_told_without_values_and_written_by_us():
     sent = json.dumps(told("r1", HIDDEN["r1"]))
     assert "41" not in sent and "98" not in sent and "MW" not in sent and "Zaprti" not in sent
-    assert json.loads(sent)["values_not_shown_to_you"] == ["last", "mean"]
+    assert json.loads(sent) == {
+        "id": "r1", "about": "power (closed_one)", "values_not_shown_to_you": ["last", "mean"],
+    }  # fmt: skip
     assert own(HIDDEN, "en") == "Zaprti vir: mean: 41.7 MW."
     assert own({"r1": Result("Prazno", "Prazno", {})}, "sl") == "Prazno: ni vrednosti."
 

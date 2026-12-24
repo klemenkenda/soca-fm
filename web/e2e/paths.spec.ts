@@ -2548,7 +2548,7 @@ test('the assistant at a line of alerts: one question for the whole line, and no
   expect(api.unexpected).toEqual([]);
 });
 
-const HELPER = { body: { ready: true, why: null, left_today: 20, opens_at: null } };
+const HELPER = { body: { ready: true, why: null, left_today: 20, opens_at: null, model: 'maker/model-1', model_name: 'Model 1', provider: 'OpenRouter' } };
 const HELPED = { ...OPERATOR, chat: true };
 
 test('the helper has a button on the pages of the frame, and none on the board, on a screen on a wall or for a visitor', async ({ page }) => {
@@ -2612,6 +2612,7 @@ test('the helper: a question, its steps, the answer in blocks, what was sent, an
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
   const panel = page.getByRole('complementary', { name: 'Ask', exact: true });
   await expect(panel).toContainText('A language model reads the question, and it can be wrong.');
+  await expect(panel).toContainText('Answered by the model Model 1 (maker/model-1) through OpenRouter.');
   await panel.getByRole('textbox', { name: 'Your question' }).fill(turn.question);
   await page.keyboard.press('Enter');
   await expect(panel).toContainText('Computing');

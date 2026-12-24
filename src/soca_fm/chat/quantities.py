@@ -19,6 +19,7 @@ SAID = {
     "water_level": "river level, level of the river, vodostaj, vodostaja, gladina reke, višina vode, water height",
     "water_temperature": "river temperature, temperatura reke, temperatura vode",
     "relative_humidity": "humidity, air humidity, vlaga, vlažnost, vlažnost zraka, vlaga zraka, vlage",
+    "dew_point": "dew points, dew point temperature, dewpoint, temperatura rosišča, temperature rosišča, točka rosišča",
     "wind_speed": "wind, veter, vetra, hitrost vetra, burja, bora",
     "air_pressure": "pressure, barometric pressure, tlak, zračni tlak",
     "snow_depth": "snow, sneg, snega, snežna odeja, višina snega, depth of snow",
@@ -45,6 +46,9 @@ SAID = {
 _PHRASES = {code: {" ".join(p.split()) for p in said.split(",")} for code, said in SAID.items()}
 
 
+# words that say how or when, not what: "izmerjena rosišča" are dew points
+_BESIDE = re.compile(r"\b(?:izmerjen|merjen|trenutn|zdajšnj|najnovejš|measured|current|newest|latest)\w*\s*")
+
 ALSO = {"traffic_flow": ("daily_traffic",)}  # what people mean too, when they ask which sources there are
 
 
@@ -68,6 +72,7 @@ def alike(text: str, among: str) -> bool:
 def match(text: str, known: Mapping[str, Mapping[str, Any]]) -> list[str]:
     """The codes that ``text`` can mean; one alone is meant outright. ``known``: {code: {name_en, name_sl}}."""
     said = plain(text)
+    said = _BESIDE.sub("", said).strip() or said
     for code, row in known.items():
         if said in (plain(code), plain(str(row["name_en"] or "")), plain(str(row["name_sl"] or ""))):
             return [code]

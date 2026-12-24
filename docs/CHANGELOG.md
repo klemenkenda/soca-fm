@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper reaches all that the person may see, and names its model, D-209 (code)
+
+- Asked by an admin for the range of the measured dew points, the helper said that it could only use public data. Every tool now searches with the rights of the person who asks, over series of every kind, also forecasts, and over events.
+- No value that is not public goes to the model, as before. It now writes the whole answer with place holders and our server puts the values and names in.
+- New tool `distribution`: range, quarters, number of places and a histogram of the newest values, or of those at a chosen time.
+- The panel says which model answers, from the setting; the helper says the same when asked.
+- The trial has up to seven new questions: the two of the owner word for word, the first also as somebody without rights, the model's name, and up to three over closed sources as admin. `python -m soca_fm.chat tool NAME JSON --admin` shows what the model would be told when an admin asks; it sends nothing.
+- To deploy: pull, web build, `jobs restart api`, `jobs restart chat`. No migration.
+
 ## 2026-12-24: Water quality of rivers from ARSO's own files, 2015 to 2024, D-206 (code)
 
 - New source `arso_river_quality`, public: 17 quantities at 431 places, 6,449 series, 114,798 values. Values and units as in ARSO's files (CC BY-ND 4.0). History, not live.
