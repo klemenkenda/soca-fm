@@ -11,6 +11,13 @@ Times are local (CET) unless marked UTC.
 - `gie` and `sensor_community` are `inside` in `configs/corpus/v1.yaml`: the site keeps them behind the grant, so they are no part of the export that may be passed on. Expected on the page: 30 series fewer that may be passed on (gas storage), the total stays.
 - To deploy: pull, `jobs restart api`, web build. No migration; no new judgement is needed, as licences are read at each request.
 
+## 2026-12-24: Sources and quantities have Slovenian names on the Slovenian pages (code)
+
+- The API gives the title of a source in the language asked for (`lang` or `Accept-Language`, as for quantities): in Slovenian the name from `registry/plain.csv`, in English the title of the registry as before.
+- Catalogue and page of a source, in Slovenian: a series is listed under the Slovenian name of its quantity, and the registry's own name stands below it in English, since it tells apart two series of one quantity.
+- The strips of a source's variables carry the name of the quantity instead of the provider's code, in both languages; the code is in the tooltip. Where a source has several variables of one quantity the code stays.
+- To deploy: pull; `jobs restart api`; web build. No migration.
+
 ## 2026-12-24: The helper reaches all that the person may see, and names its model, D-209 (code)
 
 - Asked by an admin for the range of the measured dew points, the helper said that it could only use public data. Every tool now searches with the rights of the person who asks, over series of every kind, also forecasts, and over events.

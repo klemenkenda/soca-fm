@@ -3,6 +3,7 @@
 import type { TFunction } from 'i18next';
 
 import type { Schemas } from '../api/client';
+import { seriesLabel } from '../format';
 
 export type Remark = NonNullable<Schemas['Latest']['remark']>;
 
@@ -25,6 +26,22 @@ export const samplesOnly = (groups: { source: string }[]): boolean =>
 /** The registry has the names of series in English only; those of the rivers say in which form a substance is given. */
 export const riverName = (t: TFunction, series: { source: string; variable?: string | null }): string =>
   RIVERS.includes(series.source) ? t(`riverQuality.${series.variable}`, { defaultValue: '' }) : '';
+
+/** What a list calls a series, in the language of the page. The registry's own name is in English: on a page in
+ * another language the quantity leads and that name stands below it, since it tells apart two series of one quantity. */
+export function listed(
+  t: TFunction,
+  lang: string,
+  series: { source: string; variable?: string | null; name?: string | null },
+  quantity: string | null | undefined,
+  code: string,
+): { name: string; english?: string } {
+  const own = seriesLabel(series, quantity ?? code);
+  if (lang === 'en') return { name: riverName(t, series) || own };
+  const name = riverName(t, series) || quantity;
+  const english = series.name?.trim();
+  return { name: name || own, ...(name && english && english !== name ? { english } : {}) };
+}
 
 type Columns = Pick<Schemas['SeriesData'], 'value' | 'remarks'>;
 

@@ -363,6 +363,18 @@ def test_sources_with_their_visible_series(client):
     assert client.get(f"{V1}/sources/nothing").status_code == 404
 
 
+def test_a_source_has_its_title_in_the_language_asked_for(client):
+    from soca_fm.api import uses
+
+    said = {k: v["name_sl"] for k, v in uses.words().items()}
+    listed = ok(client.get(f"{V1}/sources?lang=sl"), models.SourcePage)["items"]
+    assert {s["name"]: s["title"] for s in listed} == {n: said[n] for n in ("arso_live", "eea_aq")}
+    one = f"{V1}/sources/arso_live"
+    assert ok(client.get(one, headers={"Accept-Language": "sl"}))["title"] == said["arso_live"]
+    english = ok(client.get(one), models.SourceDetail)["title"]  # the answer kept for the other language is not given
+    assert english != said["arso_live"] and english == ok(client.get(f"{one}?lang=en"))["title"]
+
+
 def test_readings_of_road_sections_are_no_series(twin, insider, db_schema):
     with db_schema.connect() as conn:
         sid, entity = conn.execute(
