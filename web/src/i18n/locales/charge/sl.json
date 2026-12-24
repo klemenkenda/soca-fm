@@ -15,6 +15,10 @@
   "hour": "Ura", "year": "Leto", "block": "blok {{b}}",
   "cheap": "cena na borzi: nizka", "dear": "visoka", "under": "manj kot ponoči (črtkani krog)",
   "hits": "Od {{top}} najvišjih ur leta {{year}} jih je {{n}} v bloku 1 (pravila: {{rule}}).",
+  "leftOut_one": "Izpustili smo {{count}} uro z nenavadno vrednostjo vira.",
+  "leftOut_two": "Izpustili smo {{count}} uri z nenavadnimi vrednostmi vira.",
+  "leftOut_few": "Izpustili smo {{count}} ure z nenavadnimi vrednostmi vira.",
+  "leftOut_other": "Izpustili smo {{count}} ur z nenavadnimi vrednostmi vira.",
   "why": "Omrežnina plačuje vode in transformatorje, zato šteje, koliko mora prinesti omrežje, in ne, koliko ljudje porabijo. To je poraba, zmanjšana za sonce in veter.",
   "sunNote": "Opoldne ljudje porabijo veliko, a velik del pokrije sonce, tudi s streh. Vodi v posamezni vasi se lahko vedejo drugače: opoldne jih lahko sonce obremeni v obratni smeri.",
   "useNote": "Vir od 1. septembra 2025 šteje več sončnih elektrarn, zato porabe pred tem dnem in po njem ne primerjajte.",
@@ -47,9 +51,9 @@
   },
   "says": { "yes": "Drži", "no": "Ne drži", "partly": "Drži deloma", "open": "Ni mogoče reči" },
   "claim": {
-    "winter": { "title": "Pozimi je drago takrat, ko je omrežje najbolj obremenjeno", "text": "Od 100 najvišjih ur v letu jih je bilo v bloku 1 od 91 do 97, čeprav zajema le desetino vseh ur.", "limit": "Leta 2019–2026, pravila do konca leta 2026." },
+    "winter": { "title": "Pozimi je drago takrat, ko je omrežje najbolj obremenjeno", "text": "Od 100 najvišjih ur v letu jih je bilo v bloku 1 od 91 do 98, čeprav zajema le desetino vseh ur.", "limit": "Leta 2019–2026, pravila do konca leta 2026." },
     "summer": { "title": "Tudi poleti je drago takrat, ko je omrežje polno", "text": "Od 10. do 14. ure ob delovnikih mora omrežje prinesti 15 % manj kot ponoči, leta 2019 pa 37 % več. Do konca leta 2026 so te ure v najdražjem poletnem bloku, bolj obremenjene večerne ure od 20. do 22. pa v cenejšem.", "limit": "Velja za to, kar prinese omrežje. Če gledamo vso porabo, so stare poletne ure boljše od novih. Krajevni vodi se lahko vedejo drugače." },
-    "newHours": { "title": "Ure od leta 2027 so boljše", "text": "Čez vse leto se z obremenitvijo ujemajo bolje, predvsem poleti. Od 100 najvišjih ur v letu pa jih v blok 1 pade manj: od 75 do 91.", "limit": "Nove ure smo preverili na letih 2019–2026. Agencija jih je spremenila zaradi sonca." },
+    "newHours": { "title": "Ure od leta 2027 so boljše", "text": "Čez vse leto se z obremenitvijo ujemajo bolje, predvsem poleti. Od 100 najvišjih ur v letu pa jih v blok 1 pade manj: od 78 do 91.", "limit": "Nove ure smo preverili na letih 2019–2026. Agencija jih je spremenila zaradi sonca." },
     "price": { "title": "Dragi bloki padejo na ure, ko je draga tudi elektrika", "text": "V bloku 1 je bila elektrika na borzi v letih 2023–2026 za 40 do 60 % dražja od letnega povprečja. Poleti pa so najcenejše ure delovnika do konca leta 2026 v najdražjem poletnem bloku.", "limit": "Omrežnina ni namenjena sledenju ceni na borzi, zato razlika sama ničesar ne dokazuje." },
     "moved": { "title": "Poraba se je po uvedbi blokov premaknila", "text": "Verjetno, a malo. Ob zimskih delavnikih je obremenitev od 17. do 20. ure glede na čas od 20. do 22. ure približno 1,6 % nižja kot zimo pred uvedbo blokov. Ob urah, ko se blok zamenja, se je poraba premaknila na cenejšo stran; pri sosedih tega ob vseh štirih urah ne vidimo. Najvišja konica ni nižja.", "limit": "To ni dokaz: primerjamo lahko le dve zimi pred spremembo, ob eni od teh ur pa se je poraba tako premikala že zimo prej. Razlog so lahko tudi toplotne črpalke, avti in baterije." },
     "who": { "title": "Eni plačajo manj, drugi več", "text": "Značilna hiša plača manj, veliko gospodinjstvo še bolj. Podjetja na srednji in visoki napetosti plačajo več: pri enaki porabi noč in dan leta 2026 za približno 31 % oziroma 179 %.", "limit": "Najmanjša gospodinjstva po podatkih agencije plačajo približno enako kot leta 2023. Tudi gospodinjstvo lahko plača več: preizkusite avto, ki se polni zvečer." },
@@ -59,5 +63,5 @@
   "lines": "Obremenitve posameznih transformatorjev in krajevnih vodov nimamo. Prav ta je lahko boljši razlog za bloke, kot ga kaže država v celoti.",
   "sources": "Viri:",
   "source": { "report2025": "poročilo Agencije za energijo za leto 2025", "report2024": "za leto 2024", "act": "akt o obračunavanju omrežnine (september 2025)", "tariffs2027": "tarife za leto 2027", "lists": "ceniki SODO", "sta": "STA, 29. junij 2026" },
-  "studied": "Obremenitev in cena: Energy-Charts. Številke so iz študije z dne 23. decembra 2026."
+  "studied": "Obremenitev in cena: Energy-Charts. Številke so iz študije z dne 23. decembra 2026, 24. decembra znova preštete brez nenavadnih vrednosti vira."
 }

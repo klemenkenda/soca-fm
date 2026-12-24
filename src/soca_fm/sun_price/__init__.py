@@ -48,14 +48,14 @@ LEAST = 450
 
 # the study: the hours that begin from the first to before the second
 FROM, TO = dt.datetime(2025, 8, 31, 22, tzinfo=dt.UTC), dt.datetime(2026, 12, 19, 23, tzinfo=dt.UTC)
-STUDIED = dt.date(2026, 12, 23)
+STUDIED = dt.date(2026, 12, 24)
 MORE = 100  # MW of sun
 INPUTS = (SOLAR, LOAD, POWER + "hydro_run_of_river", POWER + "nuclear")  # the sun is the first
 DRAWS, SEED = 1000, 1
 # the change of what comes over the borders, in MW, with the 95 % range (D-156); `fit` gives the same from the store
 IMPORTS = (
-    ("all", -92.9, -98.7, -87.2), ("AT", -40.2, -68.2, -15.9), ("HR", -16.1, -41.9, 11.8),
-    ("HU", -13.2, -22.3, -3.1), ("IT", -23.4, -40.0, -6.9),
+    ("all", -92.4, -98.1, -86.5), ("AT", -40.1, -67.9, -15.9), ("HR", -15.7, -41.9, 12.6),
+    ("HU", -13.2, -22.3, -3.0), ("IT", -23.4, -40.1, -7.0),
 )  # fmt: skip
 
 Answer = tuple[dict[str, Any], set[int]]
@@ -71,15 +71,24 @@ def keys(view: str) -> list[str]:
     return of.get(view) or [LOAD, *(POWER + k for of in KINDS.values() for k in of), ALL, *BORDERS.values(), PRICE]
 
 
+def _odd(conn: Any, access: Any, first: dt.datetime, end: dt.datetime) -> pd.DatetimeIndex:
+    """The hours whose load is wrong at the source and marked so (D-215)."""
+    return pd.DatetimeIndex([t for _, t in registry.marked(conn, access, [LOAD], "suspect", first, end)], tz="UTC")
+
+
 def _hours(conn: Any, access: Any, found: Mapping[str, Any], first: dt.datetime, end: dt.datetime) -> pd.DataFrame:
-    """A column for every series, a row for every hour from ``first`` to before ``end``: the mean of the hour."""
+    """A column for every series, a row for every hour from ``first`` to before ``end``: the mean of the hour.
+    A load that is wrong at the source is left out."""
     times = pd.date_range(first, end - HOUR, freq="h")
     ids = {int(s["series_id"]): key for key, s in found.items()}
     rows = read.read_series(list(ids), first, end - HOUR, access=access, resolution="1h", conn=conn)
     if rows.empty:
         return pd.DataFrame(index=times, columns=list(found), dtype=float)
     wide = rows.assign(key=rows["series_id"].map(ids)).pivot_table(index="ts", columns="key", values="value")
-    return wide.reindex(index=times, columns=list(found)).astype(float)
+    wide = wide.reindex(index=times, columns=list(found)).astype(float)
+    if LOAD in wide:
+        wide.loc[wide.index.isin(_odd(conn, access, first, end)), LOAD] = float("nan")
+    return wide
 
 
 def _list(column: pd.Series | None, times: float = 1, digits: int = 0) -> list[float | None]:
@@ -109,7 +118,7 @@ def day(conn: Any, access: Any, on: dt.date) -> Answer:
         "kinds": kinds,
         "imports": _list(frame.get(ALL), 1000),
         "borders": {c: _list(frame[key], 1000) for c, key in BORDERS.items() if key in frame},
-        "price": _list(frame.get(PRICE), digits=2),
+        "price": _list(frame.get(PRICE), digits=2), "left_out": len(_odd(conn, access, *bounds(on))),
     }, _sources(found)  # fmt: skip
 
 
@@ -152,7 +161,8 @@ def years(conn: Any, access: Any, today: dt.date) -> Answer:
         for y in sorted(evenings)
         if evenings[y]["days"] >= FEWEST
     ]
-    return {"years": rows}, _sources(found)
+    odd = pd.Series(index=_odd(conn, access, first, bounds(today)[1]), dtype=float).to_frame("v")
+    return {"years": rows, "left_out": len(_summer(odd))}, _sources(found)
 
 
 # ------------------------------------------------------------------ 100 MW more sun
@@ -183,7 +193,7 @@ def sun(conn: Any, access: Any) -> Answer:
     body: dict[str, Any] = {
         "more_mw": MORE, "first": FROM, "end": TO, "studied": STUDIED,
         "imports": [dict(zip(("place", "change", "low", "high"), row, strict=True)) for row in IMPORTS],
-        "prices": None,
+        "prices": None, "left_out": len(_odd(conn, access, FROM, TO)),
     }  # fmt: skip
     prices = {"SI": PRICE, **NEAR}
     near = registry.series_of_keys(conn, access, list(prices.values()))

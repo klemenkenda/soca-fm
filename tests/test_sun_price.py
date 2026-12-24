@@ -34,14 +34,14 @@ def store(twin):  # noqa: F811
         ).fetchone()[0]
         place = conn.execute("SELECT entity_id FROM entity ORDER BY 1 LIMIT 1").fetchone()[0]
 
-        def fill(key, value, first, end, step="1 hour"):
+        def fill(key, value, first, end, step="1 hour", flag="0"):
             number = conn.execute(
                 "INSERT INTO series (key, source_id, entity_id, access_class) VALUES (%s, %s, %s, 'public') "
                 "ON CONFLICT (key) DO UPDATE SET access_class = 'public' RETURNING series_id",
                 [key, source, place],
             ).fetchone()[0]
             conn.execute(
-                f"INSERT INTO obs (series_id, ts, value) SELECT %s, t, {value} "
+                f"INSERT INTO obs (series_id, ts, value, flag) SELECT %s, t, {value}, {flag} "
                 "FROM generate_series(%s::timestamptz, %s::timestamptz - interval '1 second', %s::interval) t",
                 [number, first, end, step],
             )
@@ -66,6 +66,16 @@ def test_a_day_is_of_hourly_means_and_a_kind_without_a_value_has_none(store, cli
     assert "coal" not in day["kinds"]
     assert day["imports"] == [-250] * 24  # GW to MW, above 0 into Slovenia
     assert {c["source"] for c in day["attribution"]} == {"energy_charts"}
+
+
+def test_an_hour_whose_load_is_marked_is_left_out_and_counted(store, client):
+    first, end = sun_price.bounds(DAY)
+    marked = "CASE WHEN extract(hour FROM t AT TIME ZONE 'UTC') = 10 THEN 2 ELSE 0 END"
+    store(sun_price.LOAD, "1000", first, end, flag=marked)
+    store(sun_price.SOLAR, "300", first, end, flag=marked)  # the mark of another series says nothing of the load
+    day = ok(client.get(f"{V1}/sun-price/day?date={DAY}"), models.SunPriceDay)
+    assert day["load"] == [1000] * 12 + [None] + [1000] * 11 and day["left_out"] == 1
+    assert day["kinds"]["solar"] == [300] * 24
 
 
 def test_a_day_out_of_range_is_refused(client):
@@ -104,6 +114,14 @@ def test_a_summer_is_shown_from_its_sixtieth_day_and_says_that_it_is_not_over(st
     with twin.connect() as conn:
         early, _ = sun_price.years(conn, Access(), dt.date(2026, 5, 1))
     assert [y["year"] for y in early["years"]] == [2025]
+    assert body["left_out"] == 0
+    with twin.connect() as conn:  # two hours of a summer and one of winter
+        conn.execute(
+            "UPDATE obs SET flag = 2 WHERE series_id = (SELECT series_id FROM series WHERE key = %s) AND ts = ANY(%s)",
+            [sun_price.LOAD, [dt.datetime(2025, m, 20, 18, tzinfo=dt.UTC) for m in (5, 8, 11)]],
+        )
+        conn.commit()
+        assert sun_price.years(conn, Access(), dt.date(2026, 7, 1))[0]["left_out"] == 2
 
 
 def test_the_fit_finds_what_was_put_in():

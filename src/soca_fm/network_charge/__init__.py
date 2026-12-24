@@ -192,9 +192,13 @@ def usual(frame: pd.DataFrame) -> list[dict[str, Any]]:
 def years(conn: Any, access: Any, today: dt.date) -> Answer:
     found = registry.series_of_keys(conn, access, list(KEYS))
     whole = {USE, SOLAR, WIND, PRICE} <= set(found)
-    frame = _hours(conn, access, found, bounds(dt.date(FIRST_YEAR, 1, 1))[0], bounds(today)[1]) if whole else None
+    span = bounds(dt.date(FIRST_YEAR, 1, 1))[0], bounds(today)[1]
+    frame = _hours(conn, access, found, *span) if whole else None
     newest = registry.newest(conn, access, USE)
+    odd = [t for _, t in registry.marked(conn, access, [USE], "suspect", *span)] if whole else []
+    if frame is not None:  # hours whose load is wrong at the source (D-215)
+        frame.loc[frame.index.isin(odd), USE] = float("nan")
     return {
-        "years": usual(frame) if frame is not None and len(frame) else [], "top": TOP,
+        "years": usual(frame) if frame is not None and len(frame) else [], "top": TOP, "left_out": len(odd),
         "last_day": newest["ts"].astimezone(ZONE).date() if newest else None, **tariff(),
     }, {int(s["source_id"]) for s in found.values()}  # fmt: skip

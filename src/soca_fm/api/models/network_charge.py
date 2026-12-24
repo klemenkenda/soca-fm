@@ -73,6 +73,7 @@ class ChargeBefore(Model):
 class NetworkCharge(Model):
     top: int = Field(description="How many highest hours of a year are looked at.")
     last_day: dt.date | None
+    left_out: int = Field(description="Hours left out of the load, as the source has a wrong value there.")
     rules: list[ChargeRules]
     before: ChargeBefore
     billed: list[ChargeBilled] = Field(description="Without VAT and levies.")

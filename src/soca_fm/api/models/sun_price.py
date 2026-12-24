@@ -16,7 +16,8 @@ class SunPriceDay(Model):
     first: dt.datetime = Field(description="The time of the first value of each list; one follows every hour.")
     first_day: dt.date
     last_day: dt.date | None = Field(description="The newest day with values; its last hours may be missing.")
-    load: Values = Field(description="Without the values below 450 MW, which are errors of the source.")
+    load: Values = Field(description="Without known errors of the source and values below 450 MW.")
+    left_out: int = Field(description="Hours without a load, as the source has a wrong value there.")
     kinds: dict[str, Values] = Field(description="Output by kind.")
     imports: Values = Field(description="Over all borders; above 0 into Slovenia.")
     borders: dict[str, Values] = Field(description="Over each border; above 0 into Slovenia.")
@@ -42,6 +43,7 @@ class SunPriceYear(Model):
 
 class SunPriceYears(Model):
     years: list[SunPriceYear]
+    left_out: int = Field(description="Hours of these summers without a load, as the source has a wrong value there.")
     attribution: list[Credit] = []
 
 
@@ -57,6 +59,7 @@ class SunPriceSun(Model):
     first: dt.datetime = Field(description="The hours from here ...")
     end: dt.datetime = Field(description="... to before here.")
     studied: dt.date
+    left_out: int = Field(description="Hours of the study without a load, as the source has a wrong value there.")
     imports: list[SunChange]
     prices: list[SunChange] | None = Field(description="None while the prices of the neighbours are not in the store.")
     attribution: list[Credit] = []

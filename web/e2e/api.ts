@@ -947,9 +947,9 @@ export function sunPrice(table: Record<string, Answer>, near = false) {
   const change = (place: string, v: number) => ({ place, change: v, low: v - 12, high: v + 14 });
   const year = (y: number, middle: number, dip: number) => ({ year: y, over: y < 2026, evening: { days: 183, low: middle - 90, middle, high: middle + 120 }, price: hours((h) => 100 - dip * Math.exp(-((h - 13) ** 2) / 8) + dip * Math.exp(-((h - 20) ** 2) / 4)) });
   Object.assign(table, {
-    'GET /api/v1/sun-price/day': { body: { date: '2026-05-01', first: '2026-04-30T22:00:00Z', first_day: '2015-01-01', last_day: '2026-12-20', load: hours((h) => 1000 + 200 * Math.sin(h / 4)), kinds: { solar: sun, hydro: hours((h) => 300 + 120 * Math.cos(h / 4)), nuclear: hours(() => 700) }, imports: sun.map((v) => 200 - v), borders: {}, price, attribution: [CREDIT] } },
-    'GET /api/v1/sun-price/years': { body: { years: [year(2018, 140, 10), year(2025, 480, 60), year(2026, 520, 70)], attribution: [CREDIT] } },
-    'GET /api/v1/sun-price/sun': { body: { more_mw: 100, first: '2025-08-31T22:00:00Z', end: '2026-12-19T23:00:00Z', studied: '2026-12-23', imports: [change('all', -90), change('AT', -40), change('HR', -10), change('HU', -20), change('IT', -20)], prices: near ? [change('SI', -30), change('AT', -31), change('HU', -29), change('IT', -20)] : null, attribution: [CREDIT] } },
+    'GET /api/v1/sun-price/day': { body: { date: '2026-05-01', first: '2026-04-30T22:00:00Z', first_day: '2015-01-01', last_day: '2026-12-20', left_out: 0, load: hours((h) => 1000 + 200 * Math.sin(h / 4)), kinds: { solar: sun, hydro: hours((h) => 300 + 120 * Math.cos(h / 4)), nuclear: hours(() => 700) }, imports: sun.map((v) => 200 - v), borders: {}, price, attribution: [CREDIT] } },
+    'GET /api/v1/sun-price/years': { body: { years: [year(2018, 140, 10), year(2025, 480, 60), year(2026, 520, 70)], left_out: 17, attribution: [CREDIT] } },
+    'GET /api/v1/sun-price/sun': { body: { more_mw: 100, first: '2025-08-31T22:00:00Z', end: '2026-12-19T23:00:00Z', studied: '2026-12-24', left_out: 8, imports: [change('all', -90), change('AT', -40), change('HR', -10), change('HU', -20), change('IT', -20)], prices: near ? [change('SI', -30), change('AT', -31), change('HU', -29), change('IT', -20)] : null, attribution: [CREDIT] } },
   });
 }
 
@@ -959,7 +959,7 @@ export function networkCharge(table: Record<string, Answer>) {
   const row = (night: number, noon: number, evening: number) => Array.from({ length: 24 }, (_, h) => (h < 6 ? night : h >= 10 && h < 16 ? noon : h >= 17 && h < 22 ? evening : (night + evening) / 2));
   const day = (kind: string, noon: number) => ({ kind, grid: row(1000, noon, 1300), use: row(1000, 1400, 1300), price: row(60, 40, 140) });
   const year = (y: number, noon: number) => ({ year: y, hits: { grid: { 2024: 95, 2027: 80 }, use: { 2024: 92, 2027: 71 } }, days: [day('winter_work', 1200), day('winter_off', 1100), day('summer_work', noon), day('summer_off', noon - 100)] });
-  table['GET /api/v1/network-charge'] = { body: { ...CHARGE, years: [year(2019, 1370), year(2026, 850)], attribution: [CREDIT] } };
+  table['GET /api/v1/network-charge'] = { body: { ...CHARGE, left_out: 38, years: [year(2019, 1370), year(2026, 850)], attribution: [CREDIT] } };
 }
 
 /** A battery at the grid: invented sums near the real ones, and three invented days. */

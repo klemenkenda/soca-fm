@@ -96,7 +96,7 @@ export function Evenings() {
           <>
             <p className={css.result}>{t('sunPrice.rise', { first: d.years[0]!.year, a: num(d.years[0]!.evening.middle), last: d.years.at(-1)!.year, b: num(d.years.at(-1)!.evening.middle) })}</p>
             <Rises years={d.years} />
-            <p className={css.credit}>{t('sunPrice.riseNote')} {t('sunPrice.riseSun')}</p>
+            <p className={css.credit}>{t('sunPrice.riseNote')} {t('sunPrice.riseSun')}{d.left_out > 0 && ` ${t('sunPrice.leftOut', { count: d.left_out })}`}</p>
             <Table
               head={[t('sunPrice.year'), t('sunPrice.middle'), t('sunPrice.lowest'), t('sunPrice.highest'), t('sunPrice.days')]}
               rows={d.years.map((y) => [`${y.year}${y.over ? '' : ` (${t('sunPrice.unfinished')})`}`, num(y.evening.middle), num(y.evening.low), num(y.evening.high), y.evening.days])}

@@ -5,6 +5,7 @@ import json
 import os
 import time
 
+import pandas as pd
 import pytest
 import requests
 
@@ -162,3 +163,30 @@ def test_the_try_of_the_day_stays_after_noon_also_after_days_without_an_answer()
 
 def test_two_requests_a_minute_at_most():
     assert energy_charts.PACE >= 30
+
+
+def power(first, hours=3):
+    at = int(first.timestamp())
+    kinds = [{"name": n, "data": [1000.0] * hours} for n in ("Load", "Residual load", "Renewable share of load", "Solar")]
+    return {"unix_seconds": [at + 3600 * i for i in range(hours)], "production_types": kinds}
+
+
+def test_the_known_wrong_hours_of_load_are_marked_and_keep_their_value():
+    odd = energy_charts.ODD_HOURS
+    assert len(set(odd)) == len(odd) == 39 and odd.is_monotonic_increasing
+    df = energy_charts.parse("public_power", power(pd.Timestamp("2020-03-04 19:00", tz="UTC")))  # 20 UTC is one of them
+    hit = df[df["quality_flag"].eq("suspect")]
+    assert set(hit["series_id"]) == set(energy_charts.OF_LOAD) <= set(df["series_id"]) and len(hit) == 3
+    assert set(hit["timestamp"]) == {pd.Timestamp("2020-03-04 20:00", tz="UTC")} and (df["value"] == 1000).all()
+    assert "quality_flag" not in energy_charts.parse("public_power", power(pd.Timestamp("2020-03-05", tz="UTC")))
+
+
+def test_files_on_disk_get_the_mark_once_and_only_where_it_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    for name, day in (("public_power_20200304_20200403", "2020-03-04 19:00"), ("public_power_20200504_20200603", "2020-05-05")):
+        df = energy_charts.parse("public_power", power(pd.Timestamp(day, tz="UTC"))).drop(columns="quality_flag", errors="ignore")
+        common.save_frame(df, "energy_charts", name)
+    assert energy_charts.mark_stored() == ["public_power_20200304_20200403"]
+    new = pd.read_parquet(tmp_path / "energy_charts" / "public_power_20200304_20200403.parquet")
+    assert new["quality_flag"].eq("suspect").sum() == 3 and len(new) == 12 and (new["value"] == 1000).all()
+    assert energy_charts.mark_stored() == []

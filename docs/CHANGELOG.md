@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Wrong hours in the load of Energy-Charts are marked and left out of two pages (code, D-215)
+
+- 39 hours whose load is wrong at the source are marked `suspect` (load, residual load, renewables' share of load). No value changes.
+- The pages of the network charge and of sun, water and price leave them out and say so; their numbers were counted again.
+- To deploy: pull; `python -c "from soca_fm.ingest import energy_charts as e; print(e.mark_stored())"` (from the files on disk, no request; it prints the tables it wrote); wait for the load; `jobs restart api`; web build. No migration.
+
 ## 2026-12-24: Air in Maribor, live (code, D-213)
 
 - New source `maribor_air`, with a login only: hourly dust, ozone, nitrogen oxides and temperature at NLZOH's station Tezno, and ozone at Pohorje. Two requests an hour, eight more once a day.

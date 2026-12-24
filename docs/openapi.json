@@ -13361,6 +13361,11 @@
             ],
             "title": "Last Day"
           },
+          "left_out": {
+            "description": "Hours left out of the load, as the source has a wrong value there.",
+            "title": "Left Out",
+            "type": "integer"
+          },
           "rules": {
             "items": {
               "$ref": "#/components/schemas/ChargeRules"
@@ -13384,6 +13389,7 @@
         "required": [
           "top",
           "last_day",
+          "left_out",
           "rules",
           "before",
           "billed",
@@ -21266,8 +21272,13 @@
             "description": "The newest day with values; its last hours may be missing.",
             "title": "Last Day"
           },
+          "left_out": {
+            "description": "Hours without a load, as the source has a wrong value there.",
+            "title": "Left Out",
+            "type": "integer"
+          },
           "load": {
-            "description": "Without the values below 450 MW, which are errors of the source.",
+            "description": "Without known errors of the source and values below 450 MW.",
             "items": {
               "anyOf": [
                 {
@@ -21303,6 +21314,7 @@
           "first_day",
           "last_day",
           "load",
+          "left_out",
           "kinds",
           "imports",
           "borders",
@@ -21341,6 +21353,11 @@
             "title": "Imports",
             "type": "array"
           },
+          "left_out": {
+            "description": "Hours of the study without a load, as the source has a wrong value there.",
+            "title": "Left Out",
+            "type": "integer"
+          },
           "more_mw": {
             "title": "More Mw",
             "type": "integer"
@@ -21371,6 +21388,7 @@
           "first",
           "end",
           "studied",
+          "left_out",
           "imports",
           "prices"
         ],
@@ -21482,6 +21500,11 @@
             "title": "Attribution",
             "type": "array"
           },
+          "left_out": {
+            "description": "Hours of these summers without a load, as the source has a wrong value there.",
+            "title": "Left Out",
+            "type": "integer"
+          },
           "years": {
             "items": {
               "$ref": "#/components/schemas/SunPriceYear"
@@ -21491,7 +21514,8 @@
           }
         },
         "required": [
-          "years"
+          "years",
+          "left_out"
         ],
         "title": "SunPriceYears",
         "type": "object"

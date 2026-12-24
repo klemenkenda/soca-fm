@@ -156,6 +156,7 @@ function Notes({ day }: { day: Day }) {
         )}
         <details>
           <summary>{t('sunPrice.more')}</summary>
+          {day.left_out > 0 && <p>{t('sunPrice.leftOut', { count: day.left_out })}</p>}
           <p>{t('sunPrice.hourly')}</p>
           <p>{t('sunPrice.drawn')}</p>
           <p>{t('sunPrice.priceAbout')}</p>

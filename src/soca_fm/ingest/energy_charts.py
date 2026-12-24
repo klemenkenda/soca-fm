@@ -14,6 +14,9 @@ form: never add one. Each answer states its licence, and a price under another o
 Prices are asked to the end of tomorrow, as they are settled about noon of the day before; the rest ends with yesterday.
 
 The API allows 2 requests a minute per endpoint, so each endpoint has a pace of its own here.
+
+Load is wrong in single hours at the source. Those we know (``ODD_HOURS``) get ``quality_flag="suspect"``, the values stay as they
+came (D-215). ``mark_stored`` gives the mark to files that are on disk already, without a request.
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ import requests
 
 from . import http, updates
 from .chunks import Chunk, plan_days, run_chunks
-from .common import RateLimiter, get_session, parse_date, source_dir, write_series_meta
+from .common import RateLimiter, get_session, parse_date, save_frame, source_dir, write_series_meta
 from .contract import Alias, Connector, Opt, Options, Product
 from .meta import SeriesMeta
 from .textutil import slug
@@ -88,10 +91,45 @@ SPEC = Connector(
     # no command in a download queue: beside the daily job it would double the requests
 )
 START = dt.date(2015, 1, 1)
+# Hours (UTC) whose load is wrong at the source: found by comparison with other sources, each looked at by a person. Not in the list:
+# 1 and 2 December 2019 at 21 UTC, where the sources do not agree, and the step of September 2025, a new way of counting (D-156)
+ODD_HOURS = pd.DatetimeIndex([f"{t}:00" for t in (
+    "2015-02-08 09", "2019-01-01 12", "2019-03-06 13", "2019-03-07 15", "2019-03-08 20", "2019-04-08 11", "2019-04-09 08",
+    "2019-04-09 09", "2019-04-09 10", "2019-07-18 23", "2019-07-19 00", "2019-07-19 01", "2019-07-19 02", "2019-07-19 03",
+    "2019-07-29 22", "2019-07-29 23", "2019-07-30 00", "2019-07-30 03", "2019-10-24 21", "2020-03-04 20", "2022-07-11 04",
+    "2022-08-10 02", "2023-02-08 17", "2023-04-01 22", "2023-11-07 17", "2023-11-07 18", "2023-11-07 19", "2023-11-07 20",
+    "2023-11-07 21", "2024-07-27 19", "2025-02-20 11", "2026-02-04 17", "2026-02-04 18", "2026-02-06 23", "2026-10-23 05",
+    "2026-10-23 06", "2026-10-27 06", "2026-10-28 06", "2026-10-28 17",
+)], tz="UTC")  # fmt: skip
+OF_LOAD = tuple(f"ec:si:public_power:{k}" for k in ("load", "residual_load", "renewable_share_of_load"))
 REFRESH_OPEN = dt.timedelta(hours=20)  # the running chunk is asked again once a day
 # after no answer or a refusal: one try a day, however often the job starts. Not less than a day: the next try would come
 # earlier after each bad day, in the end before the prices are out
 LEAVE_ALONE = dt.timedelta(hours=24)
+
+
+def _mark(df: pd.DataFrame) -> pd.DataFrame:
+    """With the hours of ``ODD_HOURS`` marked; a table without any keeps its columns."""
+    odd = df["series_id"].isin(OF_LOAD) & pd.to_datetime(df["timestamp"], utc=True).isin(ODD_HOURS)
+    return df.assign(quality_flag=odd.map({True: "suspect", False: None}).astype(object)) if odd.any() else df
+
+
+def mark_stored() -> list[str]:
+    """Write the stored tables again that hold hours of ``ODD_HOURS`` without the mark; the loader then loads them. Safe to
+    repeat. The names of the tables written. After a change of ``ODD_HOURS``:
+
+        python -c "from soca_fm.ingest import energy_charts as e; print(e.mark_stored())"
+    """
+    done = []
+    for path in sorted(source_dir(NAME).glob("public_power_*.parquet")):
+        old = pd.read_parquet(path)
+        new = _mark(old.drop(columns="quality_flag", errors="ignore"))
+        before = old["quality_flag"].eq("suspect") if "quality_flag" in old else pd.Series(False, index=old.index)
+        after = new["quality_flag"].eq("suspect") if "quality_flag" in new else pd.Series(False, index=new.index)
+        if not before.equals(after):
+            save_frame(new, NAME, path.stem)
+            done.append(path.stem)
+    return done
 
 
 def parse(kind: str, js: dict) -> pd.DataFrame:
@@ -107,7 +145,8 @@ def parse(kind: str, js: dict) -> pd.DataFrame:
         for s in js.get(key, []):
             sid = f"ec:si:{kind}:{slug(s['name'], letters='unicode', collapse=False)}"
             frames.append(pd.DataFrame({"series_id": sid, "timestamp": ts, "value": s["data"]}))
-    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    df = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+    return _mark(df) if kind == "public_power" and len(df) else df
 
 
 def plan(product: str, opts: Options) -> list[Chunk]:
