@@ -69,7 +69,7 @@
     "gaps": "Odseki brez podatkov v obdobju.",
     "events": "Dogodki, zabeleženi v obdobju.",
     "alerts": "Opozorila te strani, kot so na strani z opozorili.",
-    "missing": "Koliko podatkov je prišlo in koliko jih običajno pride, pri virih, ki prihajajo redno."
+    "missing": "Koliko podatkov je prišlo in koliko jih običajno pride, pri virih, ki prihajajo redno. Kjer zgodovino vira še prenašamo, še neprenesene vrednosti štejejo kot manjkajoče."
   },
   "note": {
     "no_cause": "Povezanost ne pokaže vzroka."
