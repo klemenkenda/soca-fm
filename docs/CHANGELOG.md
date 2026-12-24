@@ -7,7 +7,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-24: River quality: the file of 2025 can be read, D-206 (code)
 
 - ARSO's file of 2025 calls the station "Merilno mesto", not "Ime postaje", so the load of #408 left the year out. The reader knows both.
-- A quantity that is missing or has another unit, and a value that is no number, are now left out and named in the log; before, one of them cost the whole year. A station number that moved by more than about 1 km is named too.
+- What is not understood still keeps a year out, but all of it is named at once, with counts. New: 2025 also stays out if a station number has another name than before, or stands more than about 1 km from where it was.
 - A stored file that could not be read before is read again by the next run, without asking ARSO.
 - To deploy: pull; first dry, nothing is written: `python -c "import logging; logging.basicConfig(level=20); from soca_fm.ingest import arso_river_quality as a; d, m = a.build(); print(len(d), len(m), d.timestamp.max())"`. If 2025 is in and the warnings are fine: `python -m soca_fm.ingest arso_river_quality archive` (no request), then the registry, `jobs restart api` and the web build that #408 waits for. No migration.
 

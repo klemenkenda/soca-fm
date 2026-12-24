@@ -27,6 +27,7 @@ import json
 import logging
 import math
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote, urljoin, urlsplit
@@ -100,7 +101,8 @@ COLUMNS = {
 }
 RIVER, PLACE, CODE, DAY = "vodotok", "ime postaje", "šifra postaje", "datum"
 SAME = {"vodotoki": RIVER, "merilno mesto": PLACE}  # other words in the headings of 2018 and of 2025
-MOVED = 0.01  # degrees, about 1 km: a station number that is this far from where it was is named in the log
+KNOWN_TO = 2024  # the newest year whose stations were compared with those before
+MOVED = 0.01  # degrees, about 1 km
 # The older files give places in the former grid (D48/GK), those since 2024 in the present one (D96/TM). The 132 places
 # that are in both and did not move differ by this much, to a few metres.
 SHIFT = (485.0, -370.0)
@@ -172,8 +174,8 @@ def _table(rows: list[list[Any]], *needed: str) -> tuple[dict[str, int], int]:
 
 
 def read(content: bytes, year: int) -> tuple[pd.DataFrame, dict[str, dict[str, Any]]]:
-    """The samples of a file, a row for each value, and its places by code. A quantity that is missing or has another
-    unit is left out and named, and so is a value that is no number: nothing is converted or guessed."""
+    """The samples of a file, a row for each value, and its places by code. Whatever is not understood is an error
+    that names all of it at once, with counts: nothing is converted or guessed."""
     from python_calamine import CalamineWorkbook
 
     book = CalamineWorkbook.from_filelike(io.BytesIO(content))
@@ -181,15 +183,13 @@ def read(content: bytes, year: int) -> tuple[pd.DataFrame, dict[str, dict[str, A
     rows = sheets[book.sheet_names[0]]
     col, head = _table(rows, RIVER, PLACE, CODE, DAY)
     units, wanted = rows[head + 1], {}
+    odd: Counter[str] = Counter()
     for name, (variable, _, spellings) in COLUMNS.items():
         k = col.get(name.lower())
         if k is None or _words(units[k]) not in spellings:
-            why = "missing" if k is None else f"unit {units[k]!r}"
-            log.warning("[%s] %d: %s is left out: %s", NAME, year, name, why)
+            odd[f"{name}: " + ("missing" if k is None else f"unit {units[k]!r}")] += 1
             continue
         wanted[variable] = k
-    if not wanted:
-        raise ValueError(f"[{NAME}] {year}: none of the quantities")
     at: dict[tuple[str, str], tuple[float, float]] = {}  # 2015 has the positions on a sheet of its own
     for n, other in sheets.items():
         if "mreža" in n.lower():
@@ -216,10 +216,12 @@ def read(content: bytes, year: int) -> tuple[pd.DataFrame, dict[str, dict[str, A
             try:
                 r = reading(row[k])
             except ValueError as e:
-                log.warning("[%s] %d: %s at %s on %s is left out: %s", NAME, year, variable, code, day, e)
+                odd[f"{variable}: {e}"] += 1
                 continue
             if r is not None:
                 out.append((code, variable, pd.Timestamp(day.year, day.month, day.day), *r))
+    if odd:
+        raise ValueError(f"[{NAME}] {year}: " + "; ".join(f"{what} ({n}x)" for what, n in odd.most_common()))
     df = pd.DataFrame(out, columns=["code", "variable", "day", "value", "flag"])
     if df.duplicated(["code", "variable", "day"]).any():
         raise ValueError(f"[{NAME}] {year}: a place has two samples of one day")
@@ -346,6 +348,18 @@ def fetch(force: bool = False) -> list[int]:
     return fetched
 
 
+def _changed(places: dict[str, dict[str, Any]], found: dict[str, dict[str, Any]]) -> list[str]:
+    """Station numbers of ``found`` that had another name or stood elsewhere before."""
+    out = []
+    for code in sorted(places.keys() & found.keys()):
+        was, now = places[code], found[code]
+        if any(was[k].lower() != now[k].lower() for k in ("river", "place")):
+            out.append(f"{code}: {was['river']}, {was['place']} -> {now['river']}, {now['place']}")
+        elif was["at"] and now["at"] and max(abs(a - b) for a, b in zip(was["at"], now["at"], strict=True)) > MOVED:
+            out.append(f"{code}: {was['at']} -> {now['at']}")
+    return out
+
+
 def build() -> tuple[pd.DataFrame, list[SeriesMeta]]:
     """All samples and what describes their series, from the files on disk."""
     from soca_fm.registry.names import spelled
@@ -358,6 +372,9 @@ def build() -> tuple[pd.DataFrame, list[SeriesMeta]]:
             continue
         try:
             df, found = read(_file(year).read_bytes(), year)
+            # the changes up to 2024 are known and right: works that were renamed, a place that was moved
+            if year > KNOWN_TO and (changed := _changed(places, found)):
+                raise ValueError(f"{len(changed)} stations are not as before: " + "; ".join(changed))
         except Exception as e:  # ARSO's corrected files can be laid out anew: the other years go in, this one is kept
             log.warning("[%s] the file of %d cannot be read and is left out: %s", NAME, year, e)
             continue
@@ -365,9 +382,6 @@ def build() -> tuple[pd.DataFrame, list[SeriesMeta]]:
         new = len(found.keys() - places.keys())
         log.info("[%s] %d: %d values, %d places, %d of them new", NAME, year, len(df), len(found), new)
         for code, p in found.items():  # the newest name and position, but no position lost
-            was = places.get(code, {}).get("at")
-            if was and p["at"] and max(abs(a - b) for a, b in zip(was, p["at"], strict=True)) > MOVED:
-                log.warning("[%s] %d: station %s is not where it was: %s -> %s", NAME, year, code, was, p["at"])
             places[code] = {**p, "at": p["at"] or places.get(code, {}).get("at")}
     if not parts:
         raise ValueError(f"[{NAME}] no file that can be read")

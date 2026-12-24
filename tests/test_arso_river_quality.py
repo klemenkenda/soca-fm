@@ -141,7 +141,9 @@ def test_the_forms_of_the_years():
 def test_what_is_not_understood_is_an_error():
     units = [u[0] for _, _, u in A.COLUMNS.values()]
     bad = {
-        "none of the quantities": year_file(2021, sample(2021, ph=7), units=["?"] * len(units)),
+        "unit": year_file(2021, sample(2021, ph=7), units=["mg P/l" if u == "mg PO4/l" else u for u in units]),
+        "missing": year_file(2021, sample(2021), columns=["Nitrat" if c == "Nitrati" else c for c in A.COLUMNS]),
+        "neither a number": year_file(2021, sample(2021, nitrate="ni podatka")),
         "a sample of 2020": year_file(2021, sample(2021, day=dt.date(2020, 1, 1))),
         "two samples of one day": year_file(2021, sample(2021, ph=7), sample(2021, ph=8)),
         "no heading": workbook(Novice=[["Danes"]]),
@@ -151,20 +153,25 @@ def test_what_is_not_understood_is_an_error():
             A.read(content, 2021)
 
 
-def test_one_quantity_or_value_that_is_not_understood_is_left_out_and_named(caplog):
+def test_all_that_is_not_understood_is_named_at_once_with_counts():
     units = [u[0] for _, _, u in A.COLUMNS.values()]
     names = ["Nitrat" if c == "Nitrati" else c for c in A.COLUMNS]
-    row = sample(2021, ph=7, nitrate=1, orthophosphate=2, sulfate="ni podatka", chloride=4)
-    df, _ = A.read(year_file(2021, row, units=["mg P/l" if u == "mg PO4/l" else u for u in units], columns=names), 2021)
-    assert dict(zip(df.variable, df.value, strict=True)) == {"ph": 7, "chloride": 4}
-    for said in ("Nitrati is left out: missing", "Ortofosfati is left out: unit 'mg P/l'", "sulfate at 9999", "ni podatka"):
-        assert said in caplog.text
+    rows = [sample(2025, code=c, ph=7, sulfate="ni podatka") for c in (1, 2)]
+    with pytest.raises(ValueError) as e:
+        A.read(year_file(2025, *rows, units=["mg P/l" if u == "mg PO4/l" else u for u in units], columns=names), 2025)
+    for said in ("Nitrati: missing (1x)", "Ortofosfati: unit 'mg P/l' (1x)", "sulfate: neither a number", "(2x)"):
+        assert said in str(e.value)
 
 
-def test_a_station_number_at_another_place_is_named(arso, caplog):
-    arso.files[2016] = year_file(2016, sample(2016, y=561338, nitrate=1))
+@pytest.mark.parametrize("change, said", [({"place": "Drugje"}, "Vas -> "), ({"y": 561338}, "9999: (")])
+def test_a_new_year_whose_station_numbers_mean_other_places_is_left_out(arso, caplog, change, said):
+    arso.files[2025] = year_file(2025, sample(2025, nitrate=1, **change))
+    arso.files[2016] = year_file(2016, sample(2016, nitrate=1, **change))  # an older year: known
+    if "place" in change:
+        arso.files[2016] = year_file(2016, sample(2016, nitrate=1))
     A.run("archive", default_options(A.SPEC))
-    assert "2016: station 9999 is not where it was" in caplog.text and "2018: station" not in caplog.text
+    assert "2025 cannot be read" in caplog.text and "1 stations are not as before" in caplog.text and said in caplog.text
+    assert set(A.build()[0]["timestamp"].dt.year) == set(A.FILES) - {2025}
 
 
 def test_each_file_is_asked_for_once_and_a_refusal_ends_it(arso):
