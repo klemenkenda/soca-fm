@@ -224,11 +224,12 @@ def test_values_of_a_closed_source_are_shown_but_never_told(twin, access, kind):
     d = desk(twin, access)
     listed = d.run("series_of", {"source": "sunseed"})
     assert listed["series"][0] == {
-        "series_id": MADE_UP, "quantity": "active_power", "source": "sunseed", "not_public": True,
+        "series_id": MADE_UP, "quantity": "active_power", "source": "sunseed", tools.SHUT: True,
         "path": f"/series/{MADE_UP}",
     }  # fmt: skip
     got = analyse(d, kind, [MADE_UP])
-    assert set(got["results"][0]) == {"id", "values_not_shown_to_you"}
+    assert set(got["results"][0]) - {"series_id"} == {"id", "about", "values_not_shown_to_you"}
+    assert got["results"][0]["about"] == "active_power (sunseed)"
     assert "Meter" not in json.dumps([listed, got]) and "Meter" not in " ".join(d.names)
     assert d.results["r1"].hidden and "Meter 1" in d.results["r1"].title
     if kind == "summary":
@@ -261,13 +262,13 @@ def test_a_source_for_admins_only_is_not_there_for_admins_either(twin):
     assert "error" in d.run("series_of", {"source": "celje_cuts"}) and "nothing" in d.run("find", {"text": "celje"})
 
 
-def test_events_are_counted_by_type_and_only_public_ones(twin):
+def test_events_are_counted_by_type(twin):
     twin.execute("INSERT INTO event_type (code, name_en) VALUES ('test_a', 'Test A'), ('test_b', 'Test B')")
     twin.execute(
         "INSERT INTO event (source_id, ext_id, type, t_start, access_class) VALUES (1, 'x1', 'test_a', '2026-01-01T10:00Z', 'public'), "
         "(1, 'x2', 'test_a', '2026-01-02T10:00Z', 'public'), (3, 'x3', 'test_b', '2026-01-02T10:00Z', 'internal')"
     )
-    d = desk(twin, ADMIN)
+    d = desk(twin)
     got = d.run("events", {**DAYS, "type": "test_a"})
     assert [r["values"]["n"] for r in got["results"]] == [2, 2] and d.blocks[0]["rows"] == [["Test A", 2]]
     assert d.run("events", {**DAYS, "type": "test_b"})["results"][0]["values"]["n"] == 0
@@ -340,8 +341,6 @@ def test_a_ranking_compares_what_is_alike_and_new(twin):
     assert (
         old["results"][0]["about"].endswith("Station 5") and old["places_left_out_as_older_or_measured_otherwise"] == 2
     )
-    # nothing of a closed source, also for who may see it
-    assert "nothing" in desk(twin, GRANTED).run("ranking", {"quantity": "active_power"})
 
 
 def test_a_warm_well_is_no_river(twin):
@@ -445,3 +444,243 @@ def test_one_day_is_one_day(twin, monkeypatch):
     ask = {"kind": "correlation", "series_ids": [19, 20], **DAYS}
     assert desk(twin).run("analyse", ask)["results"][0]["values"]["lag"] == "1 day"
     assert desk(twin, lang="sl").run("analyse", ask)["results"][0]["values"]["lag"] == "1 dan"
+
+
+# ------------------------------------------------------------------ all that the person may see (D-209)
+def dew_points(conn, first_place=1, access="internal"):
+    """Dew points at the six stations, only of the closed source: -4, -2, 0, 2, 4 and 6 degrees."""
+    conn.execute(
+        "INSERT INTO quantity (code, name_en, name_sl, unit, setting) VALUES ('dew_point', 'Dew point', 'Rosišče', 'Cel', 'air')"
+    )
+    conn.execute(
+        "INSERT INTO series (series_id, key, source_id, entity_id, quantity_id, variable, unit, statistic, period, kind, official, access_class) "
+        "OVERRIDING SYSTEM VALUE SELECT 500 + i, 'sunseed:dew' || i, 3, i, (SELECT quantity_id FROM quantity WHERE code = 'dew_point'), "
+        "'dew', 'Cel', 'instant', '1 hour', 'measured', true, %s FROM generate_series(1, 6) i",
+        [access],
+    )
+    conn.execute(
+        "INSERT INTO obs (series_id, ts, value) SELECT 500 + i, %s, -6 + 2 * i FROM generate_series(1, 6) i "
+        "UNION ALL SELECT 500 + i, %s, 10 + i FROM generate_series(1, 6) i",
+        [NOW - dt.timedelta(minutes=30), NOW - dt.timedelta(days=1)],
+    )
+    conn.execute(
+        "INSERT INTO series_latest (series_id, ts, value) SELECT 500 + i, %s, -6 + 2 * i FROM generate_series(1, 6) i",
+        [NOW - dt.timedelta(minutes=30)],
+    )
+
+
+def test_the_distribution_of_closed_values_is_drawn_and_not_told(twin):
+    dew_points(twin)
+    d = desk(twin, ADMIN, "sl")
+    (found,) = d.run("find", {"text": "rosišče"})["quantities"]
+    assert found["sources"] == [{"name": "sunseed", tools.SHUT: True, "path": "/catalogue/sources/sunseed"}]
+    got = d.run("distribution", {"quantity": "izmerjena rosišča"})
+    told = got["results"][0]
+    assert told["about"] == "dew_point" and {"min", "max", "median", "places", "lowest_place"} <= set(
+        told["values_not_shown_to_you"]
+    )
+    assert "Station" not in json.dumps(got) and "places_compared" not in got and got["sources"] == ["sunseed"]
+    v = d.results["r1"].values
+    assert (v["min"].x, v["q1"].x, v["median"].x, v["q3"].x, v["max"].x, v["places"].x) == (-4, -1.5, 1, 3.5, 6, 6)
+    text = "Rosišča so med {r1.min} ({r1.lowest_place}) in {r1.max}; srednje je {r1.median}, merjeno na {r1.places} krajih."
+    assert words.fill(text, d.results, "?", d.names, "sl", d.days, d.counts) == (
+        "Rosišča so med −4 °C (Station 1) in 6 °C; srednje je 1 °C, merjeno na 6 krajih."
+    )
+    chart = d.blocks[0]
+    assert (
+        chart["kind"] == "bars"
+        and chart["category"] == "range"
+        and sum(p[1] for p in chart["series"][0]["points"]) == 6
+    )
+    assert d.blocks[1]["how"] == "distribution" and d.blocks[1]["items"][0]["n"] == 6
+    # at another time
+    d = desk(twin, ADMIN)
+    d.run("distribution", {"quantity": "dew point", "at": "2026-01-02T01:00"})
+    assert (d.results["r1"].values["min"].x, d.results["r1"].values["max"].x) == (11, 16)
+    assert "future" in d.run("distribution", {"quantity": "dew point", "at": "2026-02-02T01:00"})["error"]
+    # and for somebody without the right there is nothing, and no word of why
+    d = desk(twin)
+    assert (
+        "no series of dew_point is open to this person" in d.run("distribution", {"quantity": "dew point"})["nothing"]
+    )
+    assert not d.blocks and not d.results
+
+
+def test_the_distribution_of_public_values_is_told(twin):
+    d = desk(twin)
+    got = d.run("distribution", {"quantity": "temperatura"})
+    v = got["results"][0]["values"]
+    assert got["places_compared"] == v["places"] == 5 and v["min"].endswith("°C") and v["highest_place"] == "Station 6"
+    assert words.fill("Highest at Station 6: {r1.max}.", d.results, "?", d.names, "en", d.days, d.counts)
+
+
+def test_a_ranking_with_closed_places_tells_no_order(twin):
+    dew_points(twin)
+    d = desk(twin, GRANTED)
+    listed = d.run("series_of", {"near": 3, "quantity": "dew_point"})["series"]
+    got = d.run("ranking", {"quantity": "dew_point"})
+    assert [r[1] for r in d.blocks[0]["rows"]] == [6, 4, 2, 0, -2, -4]
+    sent = json.dumps(got)
+    assert "Station" not in sent and "km" not in sent and "°C" not in sent
+    # a number known from before would say which place is first
+    assert not {r["series_id"] for r in got["results"]} & {s["series_id"] for s in listed}
+    said = words.fill("Najvišje: {r1.last}, {r1.place}.", d.results, "?", [], "sl")
+    assert said == "Najvišje: 6 °C, Station 6."
+    assert d.path(f"/series/{got['results'][0]['series_id']}") == "/series/506"
+    # one closed place among open ones closes the whole, and all are compared
+    twin.execute("UPDATE entity SET access_class = 'internal', name = 'Skrito' WHERE entity_id = 6")
+    d = desk(twin, GRANTED)
+    got = d.run("ranking", {"quantity": "temperatura"})
+    assert "Skrito" in d.blocks[0]["rows"][0][0] and "values" not in got["results"][0]
+    assert "Skrito" not in json.dumps(got) and "Station" not in json.dumps(got)
+    assert "values" in desk(twin).run("ranking", {"quantity": "temperatura"})["results"][0]
+
+
+def test_a_closed_place_is_found_by_its_name_and_told_as_a_number(twin):
+    d = desk(twin, GRANTED)
+    (place,) = d.run("find", {"text": "Meter 1"})["places"]
+    number = place["place"]
+    assert (
+        number == tools.MADE_UP_PLACE + 1 and place["measures"] == ["active_power"] and "Meter" not in json.dumps(place)
+    )
+    assert d.path(place["path"]) == "/entities/9" and d.links["/entities/9"] == "Meter 1"
+    one = d.run("series_of", {"place": number, "quantity": "active_power"})["series"][0]
+    assert one["series_id"] > tools.MADE_UP and "km" not in one
+    assert d.ours({"near": number, "km": 5}) == {"near": 9, "km": 5} and d.theirs({"place": 9}) == {"place": number}
+    # what is around it would tell where it is: no name, no distance, and also public series only by a made-up number
+    around = d.run("series_of", {"near": number, "km": 40})
+    near = d.run("series_of", {"near": number, "quantity": "pm10", "km": 40})
+    assert "Station" not in json.dumps([around, near]) and '"km"' not in json.dumps([around, near])
+    assert all(s["series_id"] > tools.MADE_UP for s in near["series"])
+    read = d.run("latest", {"series_ids": [near["series"][0]["series_id"]]})
+    assert (
+        "values" not in read["results"][0]
+        and "Station" not in json.dumps(read)
+        and "Station" in d.blocks[-2]["rows"][0][0]
+    )
+    assert "nothing" in desk(twin).run("find", {"text": "Meter 1"})
+
+
+def test_series_of_closed_sources_are_found_around_a_place_and_paired(twin):
+    dew_points(twin)
+    twin.execute(
+        "INSERT INTO obs (series_id, ts, value) SELECT 501, t, extract(hour FROM t) FROM "
+        "generate_series(timestamptz '2025-12-15', '2026-01-01', interval '1 hour') t"
+    )
+    twin.execute("UPDATE series SET first_ts = '2025-12-15', last_ts = '2026-01-02' WHERE series_id IN (1, 501)")
+    d = desk(twin, GRANTED)
+    assert tools.SHUT in json.dumps(d.run("series_of", {"near": 1, "km": 12}))
+    got = d.run(
+        "pair",
+        {"first_place": 1, "first_quantity": "temperatura", "then_place": 1, "then_quantity": "dew_point", "km": 1},
+    )
+    assert got["chosen"][0]["series_id"] == 1 and got["chosen"][1][tools.SHUT] and "values" not in got["results"][0]
+    assert (
+        "is open to this person"
+        in desk(twin).run(
+            "pair", {"first_place": 1, "first_quantity": "temperatura", "then_place": 1, "then_quantity": "dew_point"}
+        )["nothing"]
+    )
+
+
+def test_events_that_only_the_person_sees_are_counted_and_not_told(twin):
+    twin.execute("INSERT INTO event_type (code, name_en) VALUES ('test_a', 'Test A'), ('test_b', 'Test B')")
+    twin.execute(
+        "INSERT INTO event (source_id, ext_id, type, t_start, access_class) VALUES (1, 'x1', 'test_a', '2026-01-01T10:00Z', 'public'), "
+        "(3, 'x3', 'test_b', '2026-01-02T10:00Z', 'internal'), (3, 'x4', 'test_b', '2026-01-02T11:00Z', 'internal')"
+    )
+    d = desk(twin, GRANTED)
+    whole, a, b = d.run("events", DAYS)["results"]
+    assert a["values"] == {"n": 1} and "values" not in whole and "values" not in b and b["about"] == "Test B"
+    assert d.blocks[0]["rows"] == [["Test B", 2], ["Test A", 1]]
+    assert [r["values"]["n"] for r in desk(twin).run("events", DAYS)["results"]] == [1, 1]
+
+
+def test_a_forecast_is_named_as_one_with_the_time_of_its_issue(twin):
+    (model,) = twin.execute(
+        "INSERT INTO model (name, version, kind) VALUES ('fc', '1', 'nwp') RETURNING model_id"
+    ).fetchone()
+    twin.execute(
+        "UPDATE series SET kind = 'forecast', backend = 'forecast', last_ts = '2026-01-05' WHERE series_id = 1"
+    )
+    (run,) = twin.execute(
+        "INSERT INTO forecast_run (model_id, issue_time, status) VALUES (%s, '2026-01-02T12:00Z', 'done') RETURNING run_id",
+        [model],
+    ).fetchone()
+    twin.execute(
+        "INSERT INTO forecast_value (run_id, series_id, valid_ts, q, value) SELECT %s, 1, t, -1, extract(day FROM t) "
+        "FROM generate_series(timestamptz '2026-01-02T12:00Z', '2026-01-05T00:00Z', interval '1 hour') t",
+        [run],
+    )
+    d = desk(twin)
+    (one,) = d.run("series_of", {"place": 1, "quantity": "temperatura", "source": "arso_live"})["series"][-1:]
+    assert one["kind"] == "forecast"
+    got = d.run("latest", {"series_ids": [1]})["results"][0]
+    assert "forecast, issued 2 January 2026 at 13:00" in got["about"] and got["values"]["last"] == "3.0 °C"
+    got = d.run("analyse", {"kind": "summary", "series_ids": [1]})["results"][0]
+    assert got["values"]["max"] == "5.0 °C" and "issued" in got["about"]  # to its end, not only until now
+    assert "forecasts" in d.run("analyse", {"kind": "usual", "series_ids": [1]})["error"]
+
+
+def test_a_small_radius_does_not_tell_where_a_closed_place_is(twin):
+    """The meters stand about 8 km from Station 2, and one is moved to it: both searches must look alike."""
+    asked = {"near": 2, "quantity": "active_power", "km": 1}
+    told = []
+    for lon, lat in ((14.2, 46.1), (14.4, 46.1)):
+        twin.execute(
+            "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(%s, %s), 4326) WHERE entity_id IN (9, 10)", [lon, lat]
+        )
+        d = desk(twin, GRANTED)
+        got = [d.run("series_of", asked), d.run("series_of", {"near": 2, "km": 1})]
+        got += [d.run(tool, asked) for tool in ("ranking", "distribution")]
+        assert all(g["searched_within_km"] == 25 for g in got) and "Meter" not in json.dumps(got)
+        told.append(json.dumps(got))
+    assert told[0] == told[1]
+    # around a place without a closed one the distance is the one asked for
+    twin.execute("DELETE FROM series_latest WHERE series_id >= 25")
+    d = desk(twin, GRANTED)
+    assert "searched_within_km" not in d.run("series_of", {"near": 2, "quantity": "pm10", "km": 1})
+    assert "searched_within_km" not in desk(twin).run("series_of", asked)
+
+
+def test_that_a_closed_place_is_on_a_river_is_not_told(twin):
+    """The meter is on the river, or 10 km beside it: the model is told the same, and the person sees where."""
+    twin.execute("INSERT INTO entity_type (code, name_en, geom_kind) VALUES ('watercourse', 'Watercourse', 'line')")
+    twin.execute("UPDATE entity SET type = 'watercourse' WHERE entity_id = 8")
+    twin.execute("UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(14.3, 46.2), 4326) WHERE entity_id IN (9, 10)")
+    told = []
+    for on_it in (True, False):
+        twin.execute(
+            "UPDATE entity SET attrs = %s WHERE entity_id = 9", ['{"water_body": "Dolga reka"}' if on_it else "{}"]
+        )
+        twin.execute("DELETE FROM series WHERE entity_id = 10")
+        d = desk(twin, GRANTED)
+        got = [d.run("series_of", {k: 8, "quantity": "active_power"}) for k in ("near", "place")]
+        assert all("within 25 km" in g["those_not_shown_to_you_are"] and g["series"] for g in got)
+        d.run("latest", {"series_ids": [got[0]["series"][0]["series_id"]]})
+        assert "Meter 1" in d.blocks[0]["rows"][0][0]
+        told.append(json.dumps(got))
+    assert told[0] == told[1] and "Meter" not in told[0]
+    # who may not see it is told nothing of it
+    assert "those_not_shown_to_you_are" not in json.dumps(
+        desk(twin).run("series_of", {"near": 8, "quantity": "active_power"})
+    )
+
+
+def test_that_closed_events_are_in_a_municipality_is_not_told(twin):
+    twin.execute("INSERT INTO event_type (code, name_en) VALUES ('test_a', 'Test A'), ('test_b', 'Test B')")
+    twin.execute(
+        "INSERT INTO event (source_id, ext_id, type, t_start, access_class, geom) VALUES "
+        "(1, 'x1', 'test_a', '2026-01-01T10:00Z', 'public', ST_SetSRID(ST_MakePoint(14.4, 46.2), 4326)), "
+        "(3, 'x3', 'test_b', '2026-01-02T10:00Z', 'internal', ST_SetSRID(ST_MakePoint(14.4, 46.2), 4326))"
+    )
+    asked, told, seen = {**DAYS, "within": 7}, [], []
+    for lon in (14.4, 15.4):  # in the municipality, and far from it
+        twin.execute("UPDATE event SET geom = ST_SetSRID(ST_MakePoint(%s, 46.2), 4326) WHERE ext_id = 'x3'", [lon])
+        d = desk(twin, GRANTED)
+        told.append(json.dumps(d.run("events", asked)))
+        seen.append(words.fill("{r3.n} of type {r3.what}.", d.results, "?", d.names, "en"))
+    assert told[0] == told[1] and '"n": 1' in told[0]  # the public one is told
+    assert seen == ["1 of type Test B.", "0 of type Test B."]
+    assert "Test B" not in words.own(d.results, "en")  # our own words do not list what is not there
+    assert "Test B" not in json.dumps(desk(twin).run("events", asked))

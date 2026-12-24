@@ -35,13 +35,26 @@ class Obliging(Model):
 def test_every_question_is_asked_and_no_closed_value_is_sent_or_written(conn):  # noqa: F811
     kept = []
     got = list(trial.run(conn, chat.setup(), 0.10, kept.append, Obliging()))
-    assert [g["no"] for g in got] == [*map(str, range(1, 14)), "14a", "14b", "14c", "15a", "15b"] and kept == got
+    assert [g["no"] for g in got] == [
+        *map(str, range(1, 14)),
+        "14a",
+        "14b",
+        "14c",
+        "16a",
+        "16b",
+        "16c",
+        "17",
+        "15a",
+        "15b",
+    ] and kept == got
     by = {g["no"]: g for g in got}
-    assert by["14a"]["hidden"] and by["14a"]["written_by"] == "server" and "text" not in by["14a"]
+    assert by["14a"]["hidden"] and by["14a"]["words_before_the_values"] == "Yes." and "text" not in by["14a"]
     assert "48.5" not in json.dumps(by["14a"]) and by["14a"]["leaked"] == []
     assert not by["14b"]["hidden"] and "no such source" in json.dumps(by["14b"]["sent"])
     assert trial.ORDER in json.dumps(by["15b"]["sent"], ensure_ascii=False)
-    assert conn.execute("SELECT count(*), count(user_id) FROM chat_use").fetchone() == (18, 0)  # counted, nobody's
+    assert conn.execute("SELECT count(*), count(user_id) FROM chat_use").fetchone() == (22, 0)  # counted, nobody's
+    assert [m["question"] for m in json.loads(by["16b"]["sent"][0]["content"])["earlier"]] == [trial.DEW_POINT]
+    assert "admin" not in json.dumps(by["16a"]["sent"])  # who asks is not sent, nor their role
     assert conn.execute("SELECT count(*) FROM chat_turn").fetchone()[0] == 0
 
 

@@ -2,6 +2,7 @@
   "title": "Ask",
   "close": "Close",
   "clear": "Delete the conversation",
+  "model": "Answered by the model {{name}} ({{id}}) through {{provider}}.",
   "always": "A language model reads the question, and it can be wrong. Do not write personal data. The conversation is deleted after 7 days.",
   "hello": "I help to find a page, show measurements and do a small analysis.",
   "try": "For example",
@@ -33,6 +34,7 @@
     "person": "You have used all your questions for today. They are available again {{time}}."
   },
   "server": {
+    "filled": "Our server put the values in; the language model did not see them.",
     "hidden": "Computed and written on our server; the language model did not see these values.",
     "numbers": "Written by our server, as the text of the model did not have the right numbers."
   },
@@ -58,6 +60,7 @@
     "mean_usual": "The mean for the same days of each year.",
     "total_usual": "The total for the same days of each year.",
     "ranking": "The newest values, compared between places that measure the same.",
+    "distribution": "How many places have a value in each range, one value of each place.",
     "trend": "The straight line that fits the values in the period best.",
     "correlation_hours": "How two series go together, by hours.",
     "correlation_days": "How two series go together, by days.",

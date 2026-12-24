@@ -220,8 +220,9 @@ def test_closed_values_are_shown_but_never_sent(conn):
     turn, model = one(
         conn, ("series_of", {"source": "sunseed"}), CLOSED, answer("It is rising.", lang="sl"), user=21, lang="sl"
     )
-    assert turn["written_by"] == "server" and turn["why"] == "hidden"
+    assert turn["written_by"] == "server" and turn["why"] == "hidden"  # a judgement of what it has not seen
     assert "36,8 kW" in turn["text"] and "rising" not in turn["text"]
+    assert "a judgement of values" in model.text
     for secret in ("36.7", "36,7", "48.5", "Meter", "kW", "a person"):
         assert secret not in model.text
     # and the next question does not carry them out either
@@ -465,3 +466,67 @@ def test_the_account_says_whether_there_is_a_helper(ana, conn, monkeypatch):
             m.setenv(name, "")
             assert not shown()
     assert shown()
+
+
+# ------------------------------------------------------------------ all that the person may see (D-209)
+ASKED = "V kakšnem razponu se gibljejo izmerjena rosišča na senzorjih trenutno? nariši mi porazdelitev"
+ALL_OF_IT = "admin sem, uporabi vse možne podatke"
+
+
+def test_the_two_questions_of_the_owner_are_answered_in_whole_sentences(conn):
+    """Word for word as they were asked on 24 December 2026; both were refused with "only public data"."""
+    conn.execute(
+        "INSERT INTO app_user (user_id, login, name, role, data_class) OVERRIDING SYSTEM VALUE VALUES (22, 'cene', 'Cene Izmislek', 'admin', 'internal')"
+    )
+    conn.execute(
+        "INSERT INTO quantity (code, name_en, name_sl, unit) VALUES ('dew_point', 'Dew point', 'Rosišče', 'Cel')"
+    )
+    conn.execute(
+        "INSERT INTO series (series_id, key, source_id, entity_id, quantity_id, variable, unit, statistic, period, kind, official, access_class) "
+        "OVERRIDING SYSTEM VALUE SELECT 500 + i, 'sunseed:dew' || i, 3, i, (SELECT quantity_id FROM quantity WHERE code = 'dew_point'), "
+        "'dew', 'Cel', 'instant', '1 hour', 'measured', true, 'internal' FROM generate_series(1, 6) i"
+    )
+    conn.execute(
+        "INSERT INTO series_latest (series_id, ts, value) SELECT 500 + i, now() - interval '20 minutes', -8.3 + 2 * i FROM generate_series(1, 6) i"
+    )
+    text = "Izmerjena rosišča so med {r1.min} in {r1.max}, srednje je {r1.median}. Porazdelitev kaže graf."
+    filled = "Izmerjena rosišča so med −6,3 °C in 3,7 °C, srednje je −1,3 °C. Porazdelitev kaže graf."
+    tool, said = ("distribution", {"quantity": "izmerjena rosišča"}), answer(text, lang="sl")
+    refusal = answer("Uporabljam lahko le javno dostopne podatke.", lang="sl", outcome="nothing")
+    first, one_ = one(conn, tool, said, user=22, lang="sl", question=ASKED, page="/alerts")
+    # "only public data" goes back to the model, and it looks again
+    second, two = one(
+        conn, refusal, tool, said, user=22, lang="sl", question=ALL_OF_IT, page="/alerts", after=first["id"]
+    )
+    assert "it is not so that only public data are used" in two.text
+    for turn in (first, second):
+        assert (turn["text"], turn["written_by"], turn["why"]) == (filled, "model", "hidden")
+        assert [b["type"] for b in turn["blocks"]] == ["chart", "method"] and turn["blocks"][0]["category"] == "range"
+    for sent in (one_.text, two.text):
+        assert not re.search(r"6[.,]3|3[.,]7|1[.,]3|Station|cene|Cene", sent)
+    assert "shown on the page" in two.text  # the answer before held closed values
+    # said to the end, the words are not used; and somebody without the right gets none of it
+    turn, _ = one(conn, refusal, user=22, lang="sl", question=ALL_OF_IT)
+    assert "javno" not in turn["text"]
+    turn, model = one(
+        conn, tool, answer("Nobena taka vrsta vam ni odprta.", lang="sl", outcome="nothing"), lang="sl", question=ASKED
+    )
+    assert turn["blocks"] == [] and "sunseed" not in model.text
+
+
+def test_which_model_answers_is_said_from_the_setting(conn, ana, monkeypatch):
+    asked = answer("I am something else.", outcome="refused", why="model", lang="sl")
+    turn, _ = one(conn, asked, question="kateri model si", lang="sl")
+    assert (
+        turn["text"].startswith("Odgovarja model Model 1 (maker/model-1) prek OpenRouter.")
+        and turn["outcome"] == "answer"
+    )
+    got = ok(ana.get(f"{V1}/chat"))
+    assert (got["model"], got["model_name"], got["provider"]) == ("maker/model-1", "Model 1", "OpenRouter")
+    assert chat.model_name("mistralai/mistral-5-flash") == "Mistral 5 Flash"
+
+
+def test_a_closed_place_that_the_person_is_on_is_a_number_for_the_model(conn):
+    _, model = one(conn, answer("Yes."), user=21, page="/entities/9")
+    on = json.loads(model.sent[0]["messages"][1]["content"])["person_is_on"]
+    assert on["place"] > tools.MADE_UP_PLACE and on["path"] == f"/entities/{on['place']}" and "Meter" not in model.text

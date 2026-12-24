@@ -14,7 +14,7 @@ from psycopg.rows import dict_row
 
 from soca_fm.assist import Setup, ask
 
-from . import A_DAY, talk
+from . import A_DAY, PROVIDER, model_name, talk
 
 Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
@@ -49,7 +49,8 @@ def ready(conn: Conn, limits: Setup, user_id: int) -> Row:
     day, month = ask.begins()
     tomorrow = (day + dt.timedelta(days=1, hours=2)).replace(hour=0)
     opens = {"day": tomorrow, "person": tomorrow, "month": (month + dt.timedelta(days=32)).replace(day=1, hour=0)}
-    return {"ready": why is None, "why": why, "left_today": left, "opens_at": opens.get(why or "")}
+    model = {"model": limits.model or None, "model_name": model_name(limits.model or "") or None, "provider": PROVIDER}
+    return {"ready": why is None, "why": why, "left_today": left, "opens_at": opens.get(why or ""), **model}
 
 
 def put(

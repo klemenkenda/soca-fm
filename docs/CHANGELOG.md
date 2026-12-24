@@ -4,6 +4,15 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper reaches all that the person may see, and names its model, D-209 (code)
+
+- Asked by an admin for the range of the measured dew points, the helper said that it could only use public data. Every tool now searches with the rights of the person who asks, over series of every kind, also forecasts, and over events.
+- No value that is not public goes to the model, as before. It now writes the whole answer with place holders and our server puts the values and names in.
+- New tool `distribution`: range, quarters, number of places and a histogram of the newest values, or of those at a chosen time.
+- The panel says which model answers, from the setting; the helper says the same when asked.
+- The trial has up to seven new questions: the two of the owner word for word, the first also as somebody without rights, the model's name, and up to three over closed sources as admin. `python -m soca_fm.chat tool NAME JSON --admin` shows what the model would be told when an admin asks; it sends nothing.
+- To deploy: pull, web build, `jobs restart api`, `jobs restart chat`. No migration.
+
 ## 2026-12-24: Training data: which series are good enough to learn from, D-207 (code)
 
 - New dashboard "Training data" for people who are logged in. In front the series one can use, by field, with their years and values, in three groups: enough for learning, tuning and testing; shorter; only to learn from. The least length and the years of the test can be chosen, and all counts follow. Below, every series with a strip of its years and the reason if it is left out, and series with what goes beside them on one line of time.
