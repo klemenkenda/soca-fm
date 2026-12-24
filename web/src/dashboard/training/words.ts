@@ -18,6 +18,8 @@ export function useWords() {
       day: (d: string) => formatLocalDay(d, lang),
       domain: (d: Row['domain']) => t(`field.${d}`),
       step: (s: number) => (s === 3600 ? t('training.step.hour') : s === 86400 ? t('training.step.day') : t('training.step.minutes', { n: num(s / 60) })),
+      /** The place first: ten series of one name are told apart by it. */
+      title: (r: Pick<Row, 'name' | 'place'>) => (r.place && r.place !== r.name ? `${r.place}, ${r.name}` : r.name),
       /** From when to when, in years. */
       span: (r: Pick<Row, 'first' | 'last'>) => (!r.first || !r.last ? '' : [...new Set([r.first.slice(0, 4), r.last.slice(0, 4)])].join('–')),
       reason: (r: NonNullable<Row['reason']>) =>

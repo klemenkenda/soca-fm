@@ -1,4 +1,4 @@
-"""Water quality of rivers, 2015 to 2024: the samples of ARSO's monitoring, one Excel file a year (D-206).
+"""Water quality of rivers, 2015 to 2025: the samples of ARSO's monitoring, one Excel file a year (D-206).
 
 ARSO publishes them on "Podatki o kakovosti voda", with the licence CC BY-ND 4.0: values and units are kept **as they
 stand in the files**, phosphorus as PO4 too, and the files themselves are stored. This is a source of its own beside
@@ -41,7 +41,7 @@ from .timeutil import local_to_utc
 
 NAME = "arso_river_quality"
 DOMAIN = "hydro"
-DESCRIPTION = "Water quality of rivers: ARSO's samples at 431 places, 2015 to 2024"
+DESCRIPTION = "Water quality of rivers: ARSO's samples, 2015 to 2025"
 AUTH = None
 BASE = "https://www.arso.gov.si/vode/podatki/arhiv/"
 ROBOTS = "https://www.arso.gov.si/robots.txt"
@@ -60,6 +60,7 @@ FILES = {
     2022: "Reke_izpis podatkov za leto 2022_popravek_K.xlsx",
     2023: "Reke_izpis_podatov za leto 2023_popravek_K.xlsx",
     2024: "Reke_izpis_podatkov za leto 2024_26.05.2025.xlsx",
+    2025: "Reke_izpis_podatkov za leto 2025_10jul2026.xlsx",
 }
 PROVENANCE = dict(
     publisher="Slovenian Environment Agency (ARSO)",

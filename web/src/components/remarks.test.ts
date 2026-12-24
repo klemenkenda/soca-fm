@@ -1,6 +1,7 @@
+import type { TFunction } from 'i18next';
 import { expect, test } from 'vitest';
 
-import { apart, sampled, samplesOnly } from './remarks';
+import { apart, listed, sampled, samplesOnly } from './remarks';
 
 test('a limit is taken out of the curve and kept beside it', () => {
   const { measured, limits } = apart({ value: [1, 2, null, 100, 4], remarks: { below_detection: [1, 2], above_range: [3] } });
@@ -25,4 +26,15 @@ test('samples taken now and then are told as such, yearly counts and live values
   expect(samplesOnly([{ source: 'arso_river_quality' }, { source: 'river_quality' }])).toBe(true);
   expect(samplesOnly([{ source: 'river_quality' }, { source: 'arso_hydro' }])).toBe(false);
   expect(samplesOnly([])).toBe(false);
+});
+
+test('a list names a series in the language of the page, and the English name of the registry only where there is one', () => {
+  const t = ((_: string, o: { defaultValue: string }) => o.defaultValue) as unknown as TFunction;
+  const series = { source: 'eles', name: 'Production of hydro plants' };
+  expect(listed(t, 'en', series, 'Electric power', 'p')).toEqual({ name: 'Production of hydro plants' });
+  expect(listed(t, 'sl', series, 'Električna moč', 'p')).toEqual({ name: 'Električna moč', english: 'Production of hydro plants' });
+  expect(listed(t, 'sl', series, undefined, 'p')).toEqual({ name: 'Production of hydro plants' });
+  expect(listed(t, 'sl', { source: 'eles', name: null }, 'Električna moč', 'p')).toEqual({ name: 'Električna moč' });
+  const river = ((k: string) => (k === 'riverQuality.nitrate' ? 'Nitrat, kot NO₃' : '')) as unknown as TFunction;
+  expect(listed(river, 'sl', { source: 'river_quality', variable: 'nitrate' }, 'Nitrat v rekah', 'n')).toEqual({ name: 'Nitrat, kot NO₃' });
 });

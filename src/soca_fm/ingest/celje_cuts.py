@@ -33,8 +33,9 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Any
 
-from .common import get_session, save_raw, source_dir
+from .common import save_raw, source_dir
 from .contract import Connector, Options, Product
+from .http import calm_session
 from .power_cuts import _text, empty_for_the_first_time, packed, without_numbers
 from .xmlsafe import fromstring
 
@@ -147,7 +148,7 @@ def run(product: str, opts: Options) -> list[str]:
     if opts.dry_run:
         return [product]
     fetched = dt.datetime.now(dt.UTC)
-    r = get_session(retry_429=False).get(URL, timeout=40)
+    r = calm_session().get(URL, timeout=40)
     r.raise_for_status()
     content = packed(notices(r.content))
     files = sorted((source_dir(NAME) / "files").glob("*/celje_*.json.gz"))

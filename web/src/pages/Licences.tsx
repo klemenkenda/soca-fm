@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { useMe, useSources } from '../api/queries';
 import { hasRole } from '../auth';
 import { creditOf } from '../components/Attribution';
+import { Originals } from '../components/Originals';
 import { Answer } from '../components/states';
 import css from './page.module.css';
 
@@ -62,6 +63,12 @@ export function Licences() {
                               </li>
                             ))}
                           </ul>
+                        </details>
+                      )}
+                      {!!s.originals?.length && (
+                        <details>
+                          <summary>{t('source.originals')}</summary>
+                          <Originals files={s.originals} />
                         </details>
                       )}
                     </td>

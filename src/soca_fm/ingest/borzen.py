@@ -35,8 +35,9 @@ import pandas as pd
 
 from . import timeutil
 from .chunks import Chunk, plan_years, run_chunks
-from .common import get_session, write_series_meta
+from .common import write_series_meta
 from .contract import Alias, Connector, Options, Product
+from .http import calm_session
 from .meta import SeriesMeta
 
 NAME = "borzen"
@@ -282,7 +283,7 @@ def plan(product: str, opts: Options) -> list[Chunk]:
 
 
 def run(product: str, opts: Options) -> list[str]:
-    sess = get_session()
+    sess = calm_session()
 
     def fetch_one(c: Chunk):
         method, extra, parser, days = DATASETS[c.item]

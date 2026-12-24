@@ -45,8 +45,9 @@ import pandas as pd
 
 from . import timeutil
 from .chunks import Chunk, todo
-from .common import cached_download, get_session, save_frame, source_dir, write_series_meta
+from .common import cached_download, save_frame, source_dir, write_series_meta
 from .contract import Alias, Connector, Options, Product
+from .http import calm_session
 from .meta import SeriesMeta, period
 from .poller import FeedSpec, Poller
 
@@ -450,9 +451,9 @@ class Snapshot(Poller):
         self.franchises: dict = {}
 
     def fetch(self, feed: str) -> bytes:
-        self.session = self.session or get_session()
-        self.franchises = {f["pk"]: f["name"] for f in self.session.get(f"{API}/franchise/", timeout=60).json()}
-        return json.dumps(fetch_snapshot(self.session), ensure_ascii=False).encode()
+        session = self.session or calm_session()
+        self.franchises = {f["pk"]: f["name"] for f in session.get(f"{API}/franchise/", timeout=60).json()}
+        return json.dumps(fetch_snapshot(session), ensure_ascii=False).encode()
 
     def now(self) -> pd.Timestamp:
         return pd.Timestamp.now(tz="UTC").floor("min")
@@ -570,5 +571,5 @@ def run(product: str, opts: Options) -> list[str] | None:
         return [c.name for c in left]
     if not left:
         return []
-    sess = get_session()
+    sess = calm_session()
     return run_history(sess, _start_year(opts)) if product == "history" else run_wob(sess)

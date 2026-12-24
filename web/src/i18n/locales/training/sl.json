@@ -44,7 +44,7 @@
   },
   "sort": "Vrstni red",
   "sortBy": {
-    "usable": "Najprej najdaljše",
+    "usable": "Najprej z vsemi tremi deli, nato najdaljše",
     "name": "Po imenu",
     "values": "Najprej z največ vrednostmi",
     "share": "Najprej najbolj polne"
@@ -138,7 +138,7 @@
     "validation": "po {{from}}, do {{day}}: na teh izberemo najboljše nastavitve.",
     "test": "po {{from}}, do {{day}}: teh model prej nikoli ne vidi; pokažejo, kako dober je v resnici."
   },
-  "usableYears": "Uporabnih let: {{n}}",
+  "usableYears": "Najdaljši del, v letih: {{n}}",
   "perStep": "{{step}}: {{n}}",
   "terms": {
     "open": "smemo dati naprej",
@@ -157,5 +157,6 @@
   "soon": "Še premlade, {{step}}: {{n}} (večina do {{day}})",
   "withoutWeather": "Brez vremenske napovedi od {{from}} do {{to}}. Število let: {{years}}.",
   "cost": "{{domain}}, {{step}}: vse tri dele ima {{whole}} od {{all}} vrst. Pri izbiri »{{split}}« bi jih imelo {{better}}.",
-  "notYet": "Vrste se še štejejo; kmalu bodo tu."
+  "notYet": "Vrste se še štejejo; kmalu bodo tu.",
+  "ended": "Vrednosti le do leta {{year}}"
 }

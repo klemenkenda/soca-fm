@@ -47,6 +47,10 @@
 .domain[data-head] { padding: 0 10px 0 14px; }
 .what, .facts { display: grid; gap: 1px; min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; }
 .what b { font-size: 14.5px; font-weight: 650; }
+.name { font-size: 13.5px; }
+.name b { display: block; }
+.group label .name { display: inline; }
+.group label .name b { display: inline; }
 .what small, .facts small, small.facts { font-size: 12.5px; color: var(--muted); }
 .facts { font-variant-numeric: tabular-nums; }
 .heights { position: relative; height: 54px; border-bottom: 1px solid var(--line-strong); }
@@ -68,6 +72,7 @@
 .piece[data-level='none'] { background: linear-gradient(var(--rose), var(--rose)) center / 100% 2px no-repeat; }
 .common { position: absolute; top: 0; bottom: 0; border: 2px solid var(--fg); border-radius: 3px; pointer-events: none; }
 .lit { position: absolute; top: 0; bottom: 0; min-width: 2px; background: color-mix(in srgb, var(--fg) 30%, transparent); pointer-events: none; }
+.ended { position: absolute; top: 2px; left: 8px; font-size: 12.5px; line-height: 18px; color: var(--muted); }
 .tip { position: absolute; z-index: 9; top: calc(100% + 5px); padding: 5px 9px; font-size: 13px; color: var(--bg); white-space: nowrap; background: var(--fg); border-radius: 6px; pointer-events: none; }
 
 .count { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: end; justify-content: space-between; margin: 0; font-size: 14px; font-weight: 600; }
@@ -107,5 +112,6 @@
   .select input, .select select { width: 100%; }
   .group { padding: 10px 12px; }
   .strip { height: 26px; }
+  .axis span:has(+ [data-end]) { display: none; }
 }
 @media (forced-colors: active) { .piece, .parts i, .key i, .heights rect { forced-color-adjust: none; } }
