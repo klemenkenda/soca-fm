@@ -216,7 +216,7 @@ test('a failure offers to try again; a refusal says so', async () => {
   stubApi({ ...PUBLIC, 'GET /api/v1/auth/me': { body: ANONYMOUS } });
   const answer = globalThis.fetch;
   vi.stubGlobal('fetch', async (request: Request) =>
-    fail && /\/(sources|ready)$/.test(request.url)
+    fail && /\/(sources|ready)(\?|$)/.test(request.url)
       ? new Response(JSON.stringify({ title: 'Service Unavailable', status: 503 }), { status: 503 })
       : answer(request),
   );

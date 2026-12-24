@@ -21590,7 +21590,10 @@ export interface operations {
     };
     sources_api_v1_sources_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -21637,7 +21640,10 @@ export interface operations {
     };
     source_api_v1_sources__name__get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
             header?: never;
             path: {
                 name: string;

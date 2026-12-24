@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Sources and quantities have Slovenian names on the Slovenian pages (code)
+
+- The API gives the title of a source in the language asked for (`lang` or `Accept-Language`, as for quantities): in Slovenian the name from `registry/plain.csv`, in English the title of the registry as before.
+- Catalogue and page of a source, in Slovenian: a series is listed under the Slovenian name of its quantity, and the registry's own name stands below it in English, since it tells apart two series of one quantity.
+- The strips of a source's variables carry the name of the quantity instead of the provider's code, in both languages; the code is in the tooltip. Where a source has several variables of one quantity the code stays.
+- To deploy: pull; `jobs restart api`; web build. No migration.
+
 ## 2026-12-24: Training data: which series are good enough to learn from, D-207 (code)
 
 - New dashboard "Training data" for people who are logged in. In front the series one can use, by field, with their years and values, in three groups: enough for learning, tuning and testing; shorter; only to learn from. The least length and the years of the test can be chosen, and all counts follow. Below, every series with a strip of its years and the reason if it is left out, and series with what goes beside them on one line of time.
