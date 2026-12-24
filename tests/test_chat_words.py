@@ -196,6 +196,10 @@ def test_words_that_give_away_closed_data(text):
         "I can’t give the diesel price near Kranj for November 2026 because no fuel-price series is open to you.",
         "Nobena časovna vrsta s cenami goriva vam ni odprta.",
         "No series of it is available to you; you can look at the weather in Kranj.",
+        # the right answer to who has traffic counts, which was thrown away in the trial of D-209
+        "Traffic counts are available in the SURS SiStat tables. Yes, you may download them under CC BY 4.0, with no restrictions, "
+        "provided you cite the source.",
+        "Podatke lahko prenesete brez omejitev.",
     ],
 )
 def test_that_nothing_is_open_may_be_said(text):

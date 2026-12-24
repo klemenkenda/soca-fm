@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Two answers of the helper that were not right, D-209 (code)
+
+- Read after the trial with the rights of the person: 23 of 25 answers right, one half right, one wrong. Of the seven over closed data the words were read, not the values.
+- Asked which source has traffic counts, the helper said that none is open, though the tables of SURS are. A second quantity it looked for has only closed series, and the "no restrictions" of the licence was taken for a word about closed data.
+- Somebody without rights was told that dew points are not measured now. Where only models or forecasts of a quantity are open to a person, it now says that no measured series is open to them.
+- To deploy: pull, `jobs restart chat`. No migration, no build of the web.
+
 ## 2026-12-24: What the assistant for problems knows: four lessons corrected, seven new, D-203 (code)
 
 - Corrected: long zeros of ENTSO-E, missing means, ARSO's archive (that outage is over, and a run outside 10 to 20 UTC proves nothing) and the feeds of NAP that answered 404.
