@@ -58,7 +58,7 @@ def _told(desk: Desk, s: Row, run: Row, sl: bool) -> Row:
             continue
         unit = {"km2": "km²", "m2": "m²", "km": "km"}.get(h["unit"], "")
         if h["value"] is None:  # too few people to be told as a number
-            few = f"{'manj kot' if sl else 'fewer than'} {h.get('below')}" if h.get("below") else "–"
+            few = f"{'manj kot' if sl else 'fewer than'} {h.get('below')}" if h.get("below") else "-"
             values[h["indicator"]] = Value(few, form="text")
         else:
             values[h["indicator"]] = Value(h["value"], unit)
