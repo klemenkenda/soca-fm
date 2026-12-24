@@ -432,24 +432,37 @@ def hours(lo: dt.datetime, hi: dt.datetime, lang: str) -> str:
     return f"Ure: od {first} do {last}." if lang == "sl" else f"Hours: from {first} to {last}."
 
 
-def of_rain(title: str, parts: Sequence[tuple[dt.datetime, dt.datetime]], wet: bool, usable: bool, lang: str) -> str:
-    """Of which part of the time the rain is known, where it is not all of it."""
+def of_rain(
+    place: str, gaps: Sequence[tuple[dt.datetime, dt.datetime]], wet: bool, known: bool, usable: bool, lang: str
+) -> str:
+    """For which part of the time the rain is not known. ``known``: for some of it it is."""
     sl = lang == "sl"
     if not usable:
-        return f"{title}: {'vsota postaje v tem času ni pravilna, zato količine ni.' if sl else 'the total of the station is not regular in this time, so there is no amount.'}"
-    if not parts:
-        return f"{title}: {'za ta čas ni vrednosti.' if sl else 'there are no values for this time.'}"
-    told = [tuple(shown(Value(x, form="time"), lang) for x in p) for p in parts[:4]]
-    times = "; ".join(f"od {a} do {b}" if sl else f"from {a} to {b}" for a, b in told)
-    if len(parts) > 4:
-        times += (
-            f"; {'in še deli do' if sl else 'and further parts until'} {shown(Value(parts[-1][1], form='time'), lang)}"
-        )
-    if wet:
-        return f"{title}: {'dež je znan le za čas' if sl else 'the rain is known only'} {times}."
+        return f"{place}: {'vsota postaje v tem času ni pravilna, zato količine ni.' if sl else 'the total of the station is not regular in this time, so there is no amount.'}"
+    if not known:
+        return f"{place}: {'za ta čas ni podatka o dežju.' if sl else 'there are no values of the rain for this time.'}"
+    times = _spans(gaps[:3], lang)
+    if len(gaps) > 3:
+        times += f"; {'in še za' if sl else 'and for'} {len(gaps) - 3} {'krajših ali daljših obdobij' if sl else 'more stretches of time'}"
     if sl:
-        return f"{title}: v delu, za katerega so vrednosti, ni bilo izmerjenega dežja ({times}). Za preostali čas ni podatka."
-    return f"{title}: no rain was measured in the part that has values ({times}). Of the rest nothing is known."
+        rest = "" if wet else " V preostalem času ni bilo izmerjenega dežja."
+        return f"{place}: ni znano, koliko dežja je padlo {times}.{rest}"
+    rest = "" if wet else " In the rest of the time no rain was measured."
+    return f"{place}: it is not known how much rain fell {times}.{rest}"
+
+
+def _spans(spans: Sequence[tuple[dt.datetime, dt.datetime]], lang: str) -> str:
+    """ "from 22 December 2026, 06:50 to 07:00": the day once where both ends are on it."""
+    sl, out = lang == "sl", []
+    for lo, hi in spans:
+        a, b = lo.astimezone(ZONE), hi.astimezone(ZONE)
+        first, last = shown(Value(lo, form="time"), lang), shown(Value(hi, form="time"), lang)
+        if b == a.replace(hour=0, minute=0) + dt.timedelta(days=1):
+            last = "24:00"  # the end of the same day
+        elif a.date() == b.date():
+            last = f"{b:%H:%M}"
+        out.append(f"od {first} do {last}" if sl else f"from {first} to {last}")
+    return "; ".join(out)
 
 
 def says_hours(text: str, key: str, lo: dt.datetime, hi: dt.datetime) -> bool:

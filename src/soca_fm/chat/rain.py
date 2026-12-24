@@ -25,6 +25,7 @@ class Rain:
     amount: float  # mm, in the parts that are known
     parts: tuple[Part, ...]  # the times that are known, one after another
     whole: bool  # they are all of the time asked about, or of its readings nearest to it
+    gaps: tuple[Part, ...] = ()  # the times between and beside them of which nothing is known
     usable: bool = True  # False: the total falls where it must not, so nothing is computed
 
 
@@ -72,4 +73,15 @@ def fallen(total: pd.Series, lo: dt.datetime, hi: dt.datetime) -> Rain:
         else:
             whole = False
         a = b
-    return Rain(amount, tuple(parts), whole and len(parts) == 1)
+    whole = whole and len(parts) == 1
+    return Rain(amount, tuple(parts), whole, () if whole else _gaps(parts, first, end))
+
+
+def _gaps(parts: list[Part], first: pd.Timestamp, end: pd.Timestamp) -> tuple[Part, ...]:
+    if not parts:
+        return ((first, end),)
+    ends = [first, *(b for _, b in parts)]
+    begins = [*(a for a, _ in parts), end]
+    spans = list(zip(ends, begins, strict=True))
+    # a reading that stands for an edge leaves nothing open there
+    return tuple((a, b) for i, (a, b) in enumerate(spans) if a < b and (0 < i < len(spans) - 1 or b - a > NEAR))

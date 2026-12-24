@@ -17,7 +17,7 @@ from test_api import app, twin  # noqa: E402, F401  (fixtures)
 from test_chat import answer, conn, one, shut  # noqa: E402, F401  (fixtures)
 
 from soca_fm.auth.access import Access  # noqa: E402
-from soca_fm.chat import rain  # noqa: E402
+from soca_fm.chat import rain, words  # noqa: E402
 from soca_fm.chat.tools import Desk  # noqa: E402
 
 RUNNING, POLLED, DAILY = 710, 711, 712
@@ -155,12 +155,33 @@ def test_at_least_is_said_once_and_the_known_times_below(station):
     for text in ("It was {r1.at_least} on 2 May 2026.", "It was at least {r1.at_least} on 2 May 2026."):
         turn, model = one(c, call, answer(text))
         assert turn["written_by"] == "model" and turn["text"].startswith("It was at least 23.5 mm on 2 May 2026.")
-        assert (
-            "the rain is known only from 2 May 2026 at 00:00 to 2 May 2026 at 07:30; from 2 May 2026 at 08:00"
-            in turn["text"]
-        )
+        assert "Station 1: it is not known how much rain fell from 2 May 2026 at 07:30 to 08:00." in turn["text"]
     turn, _ = one(c, call, answer("It was {r1.total}."))
     assert turn["written_by"] == "server" and "at least 23.5 mm" in turn["text"]
+
+
+def test_the_times_that_are_not_known():
+    total = readings(0.0, n=96, without=[f"01 {h:02d}:{m:02d}" for h in range(12, 19) for m in (0, 30)])
+    got = fell(total, "2026-05-01T10:00Z", "2026-05-02T04:00Z")
+    assert [(a.hour, a.minute, b.hour) for a, b in got.gaps] == [(11, 30, 18)]
+    open_end = fell(total, "2026-05-01T10:00Z", "2026-05-01T16:00Z")
+    assert open_end.gaps == ((pd.Timestamp("2026-05-01T11:30Z"), pd.Timestamp("2026-05-01T16:00Z")),)
+    assert fell(total[:0], "2026-05-01T10:00Z", "2026-05-01T16:00Z").gaps[0][1].hour == 16
+
+
+def test_the_day_is_named_once_and_ends_at_24():
+    at = [dt.datetime(2026, 5, 1, h, 30, tzinfo=dt.UTC) for h in (4, 6)]
+    assert words.of_rain("Kraj", [(at[0], at[1])], True, True, True, "sl") == (
+        "Kraj: ni znano, koliko dežja je padlo od 1. 5. 2026 ob 06:30 do 08:30."
+    )
+    midnight = dt.datetime(2026, 5, 1, 22, tzinfo=dt.UTC)
+    assert words.of_rain("Kraj", [(at[0], midnight)], True, True, True, "sl").endswith("ob 06:30 do 24:00.")
+    assert "2. 5. 2026" in words.of_rain("Kraj", [(at[0], midnight + dt.timedelta(hours=1))], True, True, True, "sl")
+
+
+def test_of_several_parts_the_outer_ends_are_not_told(station):
+    d = desk(station(readings(0.5, n=150, without=("02 06:00",))))
+    assert set(ask(d, **DAY)["results"][0]["values"]) == {"at_least"}
 
 
 def test_no_zero_where_a_part_is_not_known(station):
@@ -169,7 +190,7 @@ def test_no_zero_where_a_part_is_not_known(station):
     turn, _ = one(c, call, answer("There were 0 mm of rain."))
     assert turn["written_by"] == "server" and "0 mm" not in turn["text"]
     turn, model = one(c, call, answer("No rain was measured in the part that has values."))
-    assert turn["written_by"] == "model" and "Of the rest nothing is known." in turn["text"]
+    assert turn["written_by"] == "model" and "In the rest of the time no rain was measured." in turn["text"]
     assert "never 0 mm" in model.text
 
 

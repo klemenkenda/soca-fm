@@ -28,6 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from soca_fm import admins_only, basin
 from soca_fm.auth.access import Access
+from soca_fm.registry.series_names import slovenian
 from soca_fm.store import read
 from soca_fm.store.existing import existing
 from soca_fm.store.queries import dashboards, events, registry
@@ -440,7 +441,7 @@ class Desk:
         if self.lang == "sl" and row["name"] and quantity and quantity["name_sl"]:
             what = str(quantity["name_sl"])
             if self._several(row):
-                what += f" ({row['name']})"
+                what = slovenian(row["name"]) or f"{what} ({row['name']})"
         return f"{what}, {row['place']}" if row.get("place") else str(what)
 
     def _several(self, row: Row) -> bool:
@@ -1583,14 +1584,17 @@ class Desk:
                 values["total"] = Value(round(fell.amount, 2), one.unit)
             elif fell.amount >= 0.005:
                 values["at_least"] = Value(round(fell.amount, 2), one.unit, form="at_least")
-            for name, at in (("from", fell.parts[0][0]), ("to", fell.parts[-1][1])):
+            # of several parts the outer ends would read as if all between them were known
+            for name, at in (("from", fell.parts[0][0]), ("to", fell.parts[-1][1])) if len(fell.parts) == 1 else ():
                 values[name] = Value(at.to_pydatetime(), form="time")
         key = self._result(one, values)
         if fell and not fell.whole:
             # not when the words take their values from other results only
             other = re.compile(rf"\A(?!.*\{{{key}\.)(?=.*\{{r\d)", re.DOTALL)
-            parts = [(x.to_pydatetime(), y.to_pydatetime()) for x, y in fell.parts]
-            self.notes.append((other, words.of_rain(one.title, parts, fell.amount >= 0.005, fell.usable, self.lang)))
+            gaps = [(x.to_pydatetime(), y.to_pydatetime()) for x, y in fell.gaps]
+            place = str(one.row.get("place") or one.title)
+            wet, known = fell.amount >= 0.005, bool(fell.parts)
+            self.notes.append((other, words.of_rain(place, gaps, wet, known, fell.usable, self.lang)))
 
     def _of_rain(self, one: One) -> Row:
         """How to say what fell, for the model."""
@@ -1602,11 +1606,11 @@ class Desk:
         elif not fell.parts:
             say = "there are no readings for this time: say so, and never 0 or that it did not rain"
         elif fell.amount >= 0.005:
-            say = "part of the time is not known: at_least is what was measured in the rest; our server names the known times below"
+            say = "part of the time is not known: at_least is what was measured in the rest. Our server names the times that are not known below: do not name times yourself, nor how much is missing"
         else:
             say = (
                 "part of the time is not known, and in the rest no rain was measured: say only this, never 0 mm and never that it "
-                "did not rain; our server names the known times below"
+                "did not rain. Our server names the times that are not known below: do not name them yourself"
             )
         return {"series_id": one.number, "how_to_say_it": say}
 
