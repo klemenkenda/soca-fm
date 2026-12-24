@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Maribor's station Tezno: what is wrong is said, marked and not compared (code, D-218)
+
+- The pages of its temperature and of its dust (PM10) say what is wrong with them. The temperature is no longer in the map and list of newest temperatures, nor in the helper's comparisons of places.
+- Nitrogen dioxide and oxides are marked `suspect` in two spans, of September 2022 and of summer 2024. No value changes; the means still hold these hours.
+- All four series are out of the training data.
+- To deploy: pull; web build; `python -c "from soca_fm.ingest import maribor_air as m; print(m.mark_stored())"` (from the files on disk, no request; it prints four tables, `history_tezno_no2_` and `_nox_` of 20220410 and 20240330; a second run prints none); wait for the load: 5,346 values with flag 2, 2,660 of `no2` and 2,686 of `nox`, no value changed; `jobs restart maribor_air`; `jobs restart api`; `jobs restart chat`. No migration. Then the training data are judged and exported again.
+
 ## 2026-12-24: No more alarms from a quarter of an hour that is not complete yet (code, D-216)
 
 - The rules on sudden jumps judge a value when the next one is there (`later` in `rules.csv`). Most of the 155 alerts of the first two days came from the newest value of ELES, which is corrected a little later.

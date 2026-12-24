@@ -14,6 +14,9 @@ stations of ARSO, which we have from ARSO and do not take.
   say for which.
 - **Raw values:** "Podatki so informativne narave in niso dokončno potrjeni", informative and not finally confirmed. So
   each has the flag ``preliminary``, those of past years too.
+- **Wrong at the source** (D-218): nitrogen dioxide and oxides at Tezno in two spans (``ODD``) get the flag ``suspect``; the
+  values stay as they came. ``mark_stored`` gives it to files that are on disk already, without a request. Tezno's temperature
+  is too high; it has a sentence on its pages and is not compared (``registry.doubtful``).
 - **PM10** has two numbers: the value of the hour, which is taken, and a mean over twelve hours for the city's index.
 - **Requests:** live two an hour, and eight once a day for the last three days, for what came late. ``history``: about 110, once,
   by hand, ten seconds apart, the main quantities first. It ends at the first refusal or fault and when an answer takes over
@@ -33,7 +36,7 @@ import pandas as pd
 
 from ._resting import RestingPoller
 from .chunks import NEVER, Chunk, StopRun, plan_days, run_chunks
-from .common import get_session, save_raw, source_dir, write_series_meta
+from .common import get_session, save_frame, save_raw, source_dir, write_series_meta
 from .contract import Connector, Options, Product
 from .http import fetch
 from .meta import SeriesMeta
@@ -120,6 +123,38 @@ STATIONS = {  # positions of the map
     "POHORJE": Station("Pohorje (NLZOH)", 46.515789, 15.579091, dt.date(2018, 1, 1), ("O3",)),
 }
 
+# hours (UTC, both ends in) that are wrong at the source, found against ARSO's two stations in Maribor; they lie between gaps
+ODD = (
+    (pd.Timestamp("2022-09-06T12:00Z"), pd.Timestamp("2022-10-04T08:00Z")),  # two to four times the street with most traffic
+    (pd.Timestamp("2024-05-27T08:00Z"), pd.Timestamp("2024-08-19T08:00Z")),  # near zero
+)
+ODD_SERIES = (f"{NAME}:TEZNO:no2", f"{NAME}:TEZNO:nox")
+
+
+def _flags(df: pd.DataFrame) -> pd.Series:
+    """The flag of each row: ``suspect`` in the spans of ``ODD``, else ``preliminary``."""
+    ts = pd.to_datetime(df["timestamp"], utc=True)
+    odd = pd.Series(False, index=df.index)
+    for first, last in ODD:
+        odd |= ts.between(first, last)
+    return (odd & df["series_id"].isin(ODD_SERIES)).map({True: "suspect", False: "preliminary"}).astype(object)
+
+
+def mark_stored() -> list[str]:
+    """Write the stored tables again whose flags are not those of today; the loader then loads them. Safe to repeat. The names
+    of the tables written:
+
+        python -c "from soca_fm.ingest import maribor_air as m; print(m.mark_stored())"
+    """
+    done = []
+    for path in sorted(source_dir(NAME).glob("history_tezno_no*.parquet")):
+        df = pd.read_parquet(path)
+        flags = _flags(df)
+        if not flags.equals(df["quality_flag"].astype(object)):
+            save_frame(df.assign(quality_flag=flags), NAME, path.stem)
+            done.append(path.stem)
+    return done
+
 
 def hours(items: list[dict[str, Any]], asked: pd.Timestamp) -> pd.DataFrame:
     """[{time, value}] -> (timestamp in UTC, value); what is no whole hour, no single hour or still to come is left out."""
@@ -167,10 +202,13 @@ def parse(answers: list[dict[str, Any]], asked: pd.Timestamp) -> tuple[pd.DataFr
         if df.empty:
             continue
         m = meta(a["station"], a["quantity"])
-        frames.append(df.assign(series_id=m.series_id, quality_flag="preliminary"))
+        frames.append(df.assign(series_id=m.series_id))
         metas.append(m)
     empty = pd.DataFrame(columns=["series_id", "timestamp", "value", "quality_flag"])
-    return (pd.concat(frames, ignore_index=True) if frames else empty)[list(empty.columns)], metas
+    if not frames:
+        return empty, metas
+    out = pd.concat(frames, ignore_index=True)
+    return out.assign(quality_flag=_flags(out))[list(empty.columns)], metas
 
 
 def newest(station: str, layers: list[dict[str, Any]]) -> list[dict[str, Any]]:

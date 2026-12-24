@@ -99,7 +99,8 @@
     "circle": "smer: 359° in 1° sta soseda, prej jo je treba razstaviti",
     "many_alike": "veliko je enakih, dovolj jih je {{n}}",
     "household": "kaže, kako živi gospodinjstvo",
-    "company": "kaže porabo posameznega podjetja"
+    "company": "kaže porabo posameznega podjetja",
+    "doubtful": "v primerjavi z bližnjimi postajami vrednosti niso prave ali med leti niso primerljive"
   },
   "reasonName": {
     "too_short": "Prekratka",
@@ -113,7 +114,8 @@
     "circle": "Smeri",
     "many_alike": "Veliko enakih",
     "household": "Števci gospodinjstev",
-    "company": "Števci posameznih podjetij"
+    "company": "Števci posameznih podjetij",
+    "doubtful": "Dvomljive vrednosti"
   },
   "usable": "Uporabne",
   "stateMeans": {

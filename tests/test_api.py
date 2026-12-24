@@ -17,6 +17,7 @@ pytest.importorskip("psycopg")
 
 from fastapi.testclient import TestClient
 
+from soca_fm.registry.doubtful import NOT_COMPARED
 from soca_fm.api import __main__ as api_main
 from soca_fm.api import cache, deps, limits, models
 from soca_fm.api.access import Access
@@ -1004,6 +1005,14 @@ def test_the_latest_value_of_a_quantity_at_every_entity(client):
     # a value the database cannot take is the caller's mistake, not ours (found by the fuzz run)
     assert client.get(f"{V1}/latest", params={"quantity": "a\x00b"}).status_code == 422
     assert client.get(f"{V1}/series/99999999999").status_code == 404
+
+
+def test_a_doubtful_series_is_not_among_the_newest_values_of_all_places(client, twin):
+    with twin.connect() as c:
+        c.execute("UPDATE series SET key = %s WHERE series_id = 6", [NOT_COMPARED[0]])
+    items = ok(client.get(f"{V1}/latest", params={"quantity": "air_temperature"}))["items"]
+    assert 6 not in [i["series_id"] for i in items] and len(items) >= 5
+    assert ok(client.get(f"{V1}/series/latest", params={"id": 6}))["items"][0]["series_id"] == 6  # its own page has it
 
 
 def test_values_of_the_future_are_not_the_newest_and_a_forecast_gives_way_to_a_measurement(twin):

@@ -3650,3 +3650,23 @@ A process that still runs older code is not held back by this: after a deploy th
 **Not touched.** The page of the power grid leaves the newest quarter out already (D-176). The page of missing data counts whether a value is there, not which. The situation board shows no electricity. The page of a series shows what the source says, the newest value included.
 
 **Price.** A true jump is told a quarter of an hour later, or with the next delivery. When a source sends wrong values for several quarters in a row, the alarm still comes, as it should.
+
+## D-218: Tezno's temperature and dust get a sentence, its wrong nitrogen oxides a mark (2026-12-24)
+
+**Context.** Tezno in Maribor (`maribor_air`, D-213) showed summer temperatures that no other station had. Its hours since October 2020 were compared with ARSO's stations at Vrbanski plato, at the airport and at Titova.
+
+**Found.**
+
+- **Temperature.** Until January 2026 right by night, and at midday in summer about 4 to 5 °C too warm on sunny days. From 29 January 2026 also too warm by night, by several degrees, and more from October on. The cause is not known.
+- **PM10.** Since 29 January 2026 higher than before in comparison with both stations. By how much is open: of ARSO's hours, only ten days of the time before are in the store.
+- **Nitrogen dioxide and oxides.** From 6 September to 4 October 2022 two to four times the street with the most traffic, from 27 May to 19 August 2024 near zero.
+- **Ozone** has no step on that day; nothing is done.
+
+**Decision.**
+
+- **A sentence at the series** of the temperature and of PM10, on their pages and below the answers of the helper. No value is changed or marked: no stretch of the temperature is good enough to be told from the rest hour by hour.
+- **The temperature is not compared with other places** (`registry/doubtful.py`): it is not in the map and list of newest values, nor in the helper's rankings and distributions. The temperature field and the rules on neighbours never used it.
+- **All four series are out of the training data** (`doubtful_keys`). For nitrogen dioxide and oxides that also loses their good years: twelve weeks near zero would teach something worse.
+- **The two spans of nitrogen dioxide and oxides are `suspect`**, in the connector and in the files, as in D-215. Three of their four ends are gaps of several days in the data. The fourth, in May 2024, is a gap of a day and a half; the values had been sinking for two weeks before it.
+
+**Consequences.** The hourly and daily means still hold the marked hours of nitrogen dioxide and oxides, as with D-215.
