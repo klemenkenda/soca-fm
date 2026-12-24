@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Air in Maribor, live (code, D-213)
+
+- New source `maribor_air`, with a login only: hourly dust, ozone, nitrogen oxides and temperature at NLZOH's station Tezno, and ozone at Pohorje. Two requests an hour, eight more once a day.
+- To deploy: pull; start the job `maribor_air` (new); after its first values `jobs restart loader`, wait for the load; `jobs restart registry` once; `jobs restart api`; web build. No migration.
+- After some hours of right live values, once and by hand: `python -m soca_fm.ingest maribor_air history` (about 110 requests, 20 minutes or more). The same command goes on where it stopped.
+
 ## 2026-12-24: What passed the counters of Nova Gorica at night, public (code)
 
 - The published set of Nova Gorica has a count for the dark, when the camera does not tell cars, bicycles and people apart. It is taken over as a series of its own for each counter, so that a visitor sees that the road was not empty. The files of Ljubljana get it only if they have the same column.

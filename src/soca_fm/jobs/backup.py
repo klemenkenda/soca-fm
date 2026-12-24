@@ -56,6 +56,7 @@ PRECIOUS = (
     "raw/ecmwf_opendata",
     "raw/lightning",
     "raw/port_koper",
+    "raw/maribor_air",
     "raw/eimv",
     "raw/bike_share",
     "raw/lpt_parking",
