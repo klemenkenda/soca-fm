@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime as dt
+import math
 import re
 from collections.abc import Callable, Sequence
 from typing import Annotated, Any, Literal
@@ -28,7 +29,7 @@ from soca_fm.store import read
 from soca_fm.store.existing import existing
 from soca_fm.store.queries import dashboards, events, registry
 
-from . import compute
+from . import compute, quantities
 from .pages import PAGES
 from .words import Result, Value, shown, told
 
@@ -36,6 +37,9 @@ Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
 ZONE = ZoneInfo("Europe/Ljubljana")
 EACH = 8  # found of each kind
+LOOKED = 60  # places that a name can mean, before the best are taken
+STATIONS = 10  # around a place
+LIVE = dt.timedelta(days=10)  # a series with a value since then goes on
 SERIES_SHOWN = 30
 POINTS = 500  # of one line in a chart
 ROWS = 60  # of a table
@@ -49,7 +53,7 @@ _WRITTEN = {"Cel": "°C", "deg": "°", "1": ""}
 _HEADS = {
     "what": ("What", "Kaj"), "value": ("Value", "Vrednost"), "unit": ("Unit", "Enota"), "time": ("Time", "Čas"),
     "from": ("From", "Od"), "to": ("To", "Do"), "length": ("Length", "Trajanje"), "type": ("Type", "Vrsta"),
-    "count": ("Number", "Število"),
+    "count": ("Number", "Število"), "series": ("Series", "Niz"),
 }  # fmt: skip
 
 
@@ -94,23 +98,41 @@ class Args(BaseModel):
 
 Number = Annotated[int, Field(ge=1, le=2**31 - 1)]
 Word = Annotated[str, Field(min_length=2, max_length=80)]
+Km = Annotated[float, Field(gt=0, le=50)]
 Code = Annotated[str, Field(pattern=r"^[A-Za-z0-9_]{1,60}$")]
 
 
 class Find(Args):
-    """Pages, dashboards, sources, places and quantities by one word or one name ("Solkan", "PM10", "licence")."""
+    """Pages, dashboards, sources, places and quantities by one word or one name ("Solkan", "PM10", "licence"). Of a place it
+    says what is measured there, of a quantity which sources have it. "dashboards" gives all dashboards."""
 
     text: Word
 
 
 class SeriesOf(Args):
-    """The series of a place, a source or a quantity. With near and quantity: those within km of that place."""
+    """The series of a place, a source or a quantity, those that still get values first. quantity in any words
+    ("temperature", "pretok"). near: a place; gives the nearest stations within km, with their distance. A river given as
+    place or near gives the stations on it. Without a quantity, near says what is measured around."""
 
     place: Number | None = None
     source: Code | None = None
-    quantity: Code | None = None
+    quantity: Word | None = None
     near: Number | None = None
-    km: Annotated[float, Field(gt=0, le=50)] = 15
+    km: Km = 25
+
+
+class Pair(Args):
+    """How one quantity follows another ("does the river rise after the rain, and when"), in one call: finds by itself the two
+    series that fit best at or near two places and computes their correlation and delay. first: the place and quantity that may
+    come first (rain), then the one that may follow (flow). A river can be a place. Without days: the last year they share."""
+
+    first_place: Number
+    first_quantity: Word
+    then_place: Number
+    then_quantity: Word
+    first_day: dt.date | None = None
+    last_day: dt.date | None = None
+    km: Km = 25
 
 
 class Latest(Args):
@@ -126,7 +148,7 @@ class Analyse(Args):
     difference of the first two at the same times. by: the means of each hour, weekday, month (of the calendar), year or
     single month (each_month), and which is highest and lowest. trend: change per year. correlation: how alike two series
     go and by how many hours or days the second follows the first. extremes: the highest (or lowest) days. gaps: where
-    values are missing."""
+    values are missing, of 1 to 6 series in one call."""
 
     kind: Literal["summary", "compare", "by", "trend", "correlation", "extremes", "gaps"]
     series_ids: Annotated[list[Number], Field(min_length=1, max_length=6)]
@@ -150,10 +172,11 @@ TOOLS: dict[str, type[Args]] = {
     "series_of": SeriesOf,
     "latest": Latest,
     "analyse": Analyse,
+    "pair": Pair,
     "events": Events,
 }
 # (kind, how many series at least, how many at most)
-_COUNT = {"by": (1, 1), "trend": (1, 1), "correlation": (2, 2), "extremes": (1, 1), "gaps": (1, 1), "compare": (2, 6)}
+_COUNT = {"by": (1, 1), "trend": (1, 1), "correlation": (2, 2), "extremes": (1, 1), "compare": (2, 6)}
 
 
 @dataclasses.dataclass
@@ -198,6 +221,12 @@ class Desk:
         self.blocks: list[Row] = []
         self.links: dict[str, str] = {}  # path -> title on our page
         self.names: list[str] = []  # what was told: numbers in them may stand in the words
+        self.days: set[dt.date] = {self.now.astimezone(ZONE).date()}  # that were told, and may stand in the words
+        self.counts: set[str] = set()  # numbers of things and distances that were told
+        self.listed: list[int] = []  # series found last that still get values, as the model knows them
+        self.short: dict[str, tuple[dt.date, dt.date]] = {}  # series whose values do not fill the time asked about
+        self.period: tuple[dt.date, dt.date] | None = None  # of the last analysis
+        self.gone: dict[str, dt.date] = {}  # places that have ended, of what was read
         self._stands_for: dict[int, int] = {}  # made-up number -> the closed series
         self._sources = {r["name"]: r for r in registry.sources(conn, self.access) if not admins_only.named(r["name"])}
         self._quantities = {r["code"]: r for r in registry.quantities(conn)}
@@ -209,7 +238,7 @@ class Desk:
             given = TOOLS[name].model_validate(args)
             steps: dict[str, Callable[[Any], Row]] = {
                 "find": self.find, "series_of": self.series_of, "latest": self.latest,
-                "analyse": self.analyse, "events": self.events,
+                "analyse": self.analyse, "pair": self.pair, "events": self.events,
             }  # fmt: skip
             return steps[name](given)
         except KeyError:
@@ -239,6 +268,32 @@ class Desk:
     def _when(self, at: Any) -> str | None:
         return shown(Value(at, form="time"), self.lang) if at is not None else None
 
+    def _day(self, at: Any) -> str | None:
+        """A day for the model, which it may write."""
+        if at is None:
+            return None
+        day = at.astimezone(ZONE).date() if isinstance(at, dt.datetime) else at
+        self.days.add(day)
+        return str(day.isoformat())
+
+    def _count(self, x: float) -> float:
+        """A number of things, or a distance, that may be written without a place holder."""
+        self.counts.add(f"{x:g}")
+        return x
+
+    def _live(self, last: dt.datetime | None) -> bool:
+        return last is not None and last > self.now - LIVE
+
+    def _quantity(self, said: str) -> str:
+        """The code of what the model calls a quantity in its own words."""
+        codes = quantities.match(said, self._quantities)
+        if len(codes) == 1:
+            return codes[0]
+        if not codes:
+            raise Wrong("no such quantity: find it with one word, or ask what is measured around a place with near")
+        names = ", ".join(f"{c} ({self._name(self._quantities[c])})" for c in codes[:EACH])
+        raise Wrong(f"this can mean several quantities, call again with one of these codes: {names}")
+
     def _tell(self, title: str) -> str:
         self.names.append(title)
         return title
@@ -247,16 +302,19 @@ class Desk:
         self.links[path] = title
         return path
 
-    def ended(self, *places: int | None) -> dict[int, str]:
-        """Which of these places have ended (D-194), and the day, as the model may be told: only of public places."""
+    def ended(self, *places: int | None, read: bool = True) -> dict[int, str]:
+        """Which of these places have ended (D-194), and the day, as the model may be told: only of public places.
+        ``read``: the answer is about them, so it has to say it."""
         rows = self.conn.execute(
-            "SELECT e.entity_id, e.valid_to FROM entity e "
+            "SELECT e.entity_id, e.valid_to, e.name FROM entity e "
             f"WHERE e.entity_id = ANY(%s) AND NOT ({existing('e')}) AND {self.nobody.clause('e.access_class')}",
             [[p for p in places if p is not None]],
         ).fetchall()
-        for _, day in rows:
-            self._tell(f"{day} {day.day}. {day.month}. {day.year}")  # it may be written in either way
-        return {int(i): day.isoformat() for i, day in rows}
+        for number, day, name in rows:
+            if read:
+                self.gone[str(name or number)] = day
+            self.days.add(day)
+        return {int(i): day.isoformat() for i, day, _ in rows}
 
     def _with_ended(self, out: Row, ones: Sequence[One]) -> Row:
         """The answer of a tool, with those of its public series whose place has ended."""
@@ -334,94 +392,177 @@ class Desk:
 
     # ------------------------------------------------------------------ find
     def find(self, a: Find) -> Row:
+        """What has the words of the text as they are; of a kind that has none, what has them with other endings."""
         words = [w for w in re.split(r"\W+", a.text.casefold()) if len(w) > 1] or [a.text.casefold()]
+        all_boards = len(words) == 1 and words[0].startswith(("dashboard", "plošč"))
+        codes = quantities.match(a.text, self._quantities)
 
-        def has(*texts: Any) -> bool:
-            text = " ".join(str(t) for t in texts if t).casefold()
-            return all(w in text for w in words)
+        def fits(rows: Sequence[Row], *of: str) -> list[Row]:
+            texts = [" ".join(str(r[k]) for k in of if r.get(k)) for r in rows]
+            exact = [r for r, text in zip(rows, texts, strict=True) if all(w in text.casefold() for w in words)]
+            return exact or [r for r, text in zip(rows, texts, strict=True) if quantities.alike(a.text, text)]
 
+        pages = [
+            {"path": p.path, "title": p.title(self.lang), "about": p.about(self.lang),
+             "all": f"{p.title_en} {p.title_sl} {p.about_en} {p.about_sl} {p.words}"}
+            for p in PAGES if p.least is None or self.access.has_role(p.least)
+        ]  # fmt: skip
+        boards = [
+            {**d, "about": d["spec"].get(f"about_{self.lang}") or d["spec"].get("about_en"),
+             "all": f"{d['spec'].get('about_en') or ''} {d['spec'].get('about_sl') or ''}"}
+            for d in dashboards.dashboards(self.conn, self.nobody)
+        ]  # fmt: skip
         found: dict[str, list[Row]] = {
             "pages": [
-                {"path": self._link(p.path, p.title(self.lang)), "title": p.title(self.lang), "about": p.about(self.lang)}
-                for p in PAGES
-                if (p.least is None or self.access.has_role(p.least))
-                and has(p.title_en, p.title_sl, p.about_en, p.about_sl, p.words)
+                {"path": self._link(p["path"], p["title"]), "title": p["title"], "about": p["about"]}
+                for p in fits(pages, "all")
             ],
             "dashboards": [
-                {"path": self._link(f"/dashboards/{d['slug']}", self._board(d)), "title": self._tell(self._board(d))}
-                for d in dashboards.dashboards(self.conn, self.nobody)
-                if has(d["title_en"], d["title_sl"], d["slug"])
+                {"path": self._link(f"/dashboards/{d['slug']}", self._board(d)), "title": self._tell(self._board(d)),
+                 **({"about": self._tell(str(d["about"])[:200])} if d["about"] else {})}
+                for d in (boards if all_boards else fits(boards, "title_en", "title_sl", "slug", "all"))
             ],
-            "sources": [
-                {"name": s["name"], "title": self._tell(s["title"]), "series": s["n_series"], "licence": s["licence"],
-                 "path": self._source_links(s["name"])}
-                if s["access_class"] == "public"
-                else {"name": s["name"], "not_public": True, "path": self._source_links(s["name"])}
-                for s in self._sources.values()
-                if has(s["name"], s["title"], s["publisher"], s["domain"])
-            ],
-            "quantities": [
-                {"code": q["code"], "name": self._tell(self._name(q))}
-                for q in self._quantities.values()
-                if has(q["code"], q["name_en"], q["name_sl"])
-            ],
-            "places": [
-                {"place": e["entity_id"], "type": e["type"], "name": self._tell(e["name"]),
-                 "path": self._link(f"/entities/{e['entity_id']}", e["name"])}
-                for e in registry.entities(self.conn, self.nobody, q=a.text.strip(), best=True, limit=EACH + 1)
-                if e["name"]
-            ],
+            "sources": [self._source(s) for s in fits(list(self._sources.values()), "name", "title", "publisher", "domain")],
+            "quantities": [self._measured_by(c) for c in codes[: EACH + 1]],
+            "places": self._places(a.text.strip()),
         }  # fmt: skip
-        out: Row = {k: v[:EACH] for k, v in found.items() if v}
-        if more := [k for k, v in found.items() if len(v) > EACH]:
+        most = {"dashboards": 40} if all_boards else {}
+        out: Row = {k: v[: most.get(k, EACH)] for k, v in found.items() if v}
+        if more := [k for k, v in found.items() if len(v) > most.get(k, EACH)]:
             out["more_of"] = more
         return out or {"nothing": "try one shorter word, or the other language"}
+
+    def _source(self, s: Row) -> Row:
+        if s["access_class"] != "public":
+            return {"name": s["name"], "not_public": True, "path": self._source_links(s["name"])}
+        return {"name": s["name"], "title": self._tell(s["title"]), "series": self._count(s["n_series"]),
+                "licence": self._tell(str(s["licence"] or "")), "path": self._source_links(s["name"])}  # fmt: skip
+
+    def _measured_by(self, code: str) -> Row:
+        """A quantity, with the sources that have most series of it."""
+        rows = self.conn.execute(
+            "SELECT so.name, count(*) FROM series s JOIN source so USING (source_id) JOIN quantity q USING (quantity_id) "
+            f"WHERE q.code = %s AND {self.access.clause('s.access_class', 's.source_id')} GROUP BY 1 ORDER BY 2 DESC, 1",
+            [code],
+        ).fetchall()
+        sources = [self._sources[name] for name, _ in rows if name in self._sources][:5]
+        few = [{k: v for k, v in self._source(s).items() if k != "series"} for s in sources]
+        return {"code": code, "name": self._tell(self._name(self._quantities[code])), "sources": few}
+
+    def _places(self, text: str) -> list[Row]:
+        """Places of a name: towns and rivers of just this name, then what has values now, then what had, then the rest."""
+        rows = registry.entities(self.conn, self.nobody, q=text, best=True, limit=LOOKED)
+        apart = re.split(r"\W+", text)
+        if not rows and 1 < len(apart) <= 3 and all(len(w) > 2 and w.isalpha() for w in apart):  # "Soča Solkan"
+            for w in apart:
+                rows += registry.entities(self.conn, self.nobody, q=w, best=True, limit=LOOKED // 3)
+        rows = list({e["entity_id"]: e for e in rows if e["name"]}.values())
+        seen = self._measured([e["entity_id"] for e in rows])
+
+        def order(e: Row) -> int:
+            if e["type"] in ("settlement", "municipality", "watercourse", "water_body"):
+                return 0 if e["name"].casefold() == text.casefold() else 3
+            return 4 if e["entity_id"] not in seen else 1 if self._live(seen[e["entity_id"]][1]) else 2
+
+        out = []
+        for e in sorted(rows, key=order)[: EACH + 1]:
+            row = {"place": e["entity_id"], "type": e["type"], "name": self._tell(e["name"]),
+                   "path": self._link(f"/entities/{e['entity_id']}", e["name"])}  # fmt: skip
+            if e["entity_id"] in seen:
+                codes, last = seen[e["entity_id"]]
+                row |= {"measures": codes[:EACH], "newest_value": self._day(last)}
+            out.append(row)
+        return out
+
+    def _measured(self, places: Sequence[int]) -> dict[int, tuple[list[str], dt.datetime | None]]:
+        """What public series there are at each of these places, and until when."""
+        rows = self.conn.execute(
+            "SELECT s.entity_id, array_agg(DISTINCT q.code ORDER BY q.code), max(s.last_ts) "
+            "FROM series s JOIN quantity q USING (quantity_id) JOIN source so USING (source_id) "
+            f"WHERE s.entity_id = ANY(%s) AND s.kind <> 'forecast' AND {self.nobody.clause('s.access_class', 's.source_id')} "
+            f"AND {self.nobody.clause('so.access_class')} GROUP BY 1",
+            [list(places)],
+        ).fetchall()
+        return {int(i): (list(codes), last) for i, codes, last in rows}
 
     def _board(self, d: Row) -> str:
         return str(d[f"title_{self.lang}"] or d["title_en"] or d["title_sl"] or d["slug"])
 
     # ------------------------------------------------------------------ series
     def series_of(self, a: SeriesOf) -> Row:
-        if a.quantity is not None and a.quantity not in self._quantities:
-            raise Wrong("no such quantity: use a code that find gives")
+        code = self._quantity(a.quantity) if a.quantity is not None else None
         if a.source is not None and a.source not in self._sources:
             raise Wrong("no such source")
-        places: list[int | None] = [a.place]
+        out: Row = {}
+        far: dict[int | None, float | None] = {a.place: None}
         if a.near is not None:
-            if a.quantity is None:
-                raise Wrong("near needs a quantity")
-            places = [*self._near(a.near, a.quantity, a.km)]
+            if code is None:
+                return self._around(a.near, a.km)
+            far = {**self._stations(a.near, code, a.km)}
         elif a.place is None and a.source is None:
             raise Wrong("name a place or a source, or near with a quantity")
+        rows, closed = self._rows(far, a.source, code)
+        if a.place is not None and a.near is None and a.source is None and not rows and not closed:
+            if _middle(self.conn, self.nobody, a.place) is None:
+                return {"nothing": "no series there"}
+            here = self._measured([a.place]).get(a.place)
+            if here:
+                out["this_place_measures_only"] = here[0]
+            if code is None:
+                return self._around(a.place, a.km)
+            out["not_at_this_place"] = "these are the nearest"
+            far = {**self._stations(a.place, code, a.km)}
+            rows, closed = self._rows(far, None, code)
+        listed = [(self._live(r["last_ts"]), r, True) for r in rows] + [
+            (self._live(r["last_ts"]), r, False) for r in closed
+        ]
+        listed.sort(key=lambda x: (not x[0], far.get(x[1]["entity_id"]) or 0.0))
+        shown_ = [
+            {**(self._series(r) if is_open else self._closed(r)), **self._far(far.get(r["entity_id"]))}
+            for _, r, is_open in listed[:SERIES_SHOWN]
+        ]
+        self.listed = [s["series_id"] for (live, *_), s in zip(listed, shown_, strict=False) if live]
+        out["series"] = shown_
+        if len(listed) > SERIES_SHOWN:
+            out["more"] = "not all are shown: name also the quantity"
+        if gone := self.ended(a.place):
+            out["place_ended"] = gone[int(a.place or 0)]
+        if listed:
+            self._count(len({r["entity_id"] for _, r, _ in listed}))
+            return out
+        looked = a.near if a.near is not None else a.place
+        if looked is not None:
+            return {**out, **self._around(looked, a.km), "nothing": f"no {code} within {a.km:g} km"}
+        return {"nothing": "no series there; near with a quantity finds stations around a place"}
+
+    def _far(self, km: float | None) -> Row:
+        return {} if km is None else {"km": self._count(round(km))}
+
+    def _rows(
+        self, places: dict[int | None, float | None], source: str | None, code: str | None
+    ) -> tuple[list[Row], list[Row]]:
+        """(public series, those that only the person sees) of these places; ``None``: of all."""
         rows: list[Row] = []
         closed: list[Row] = []
         for place in places:
             how: dict[str, Any] = {
-                "source": a.source,
-                "quantity": a.quantity,
+                "source": source,
+                "quantity": code,
                 "entity": place,
                 "limit": SERIES_SHOWN + 1,
-                "of_existing": a.place is None,  # asked for by its number, an ended one still has its history
+                "of_existing": place is None,  # asked for by its number, an ended one still has its history
             }
             seen = {r["series_id"]: r for r in registry.series(self.conn, self.nobody, **how) if self._open(r)}
             rows += seen.values()
             mine = registry.series(self.conn, self.access, **how)
             closed += [r for r in mine if r["series_id"] not in seen and r["source"] in self._sources]
-        listed = [self._series(r) for r in rows if r["kind"] != "forecast"]
-        listed += [self._closed(r) for r in closed if r["kind"] != "forecast"]
-        out: Row = {"series": listed[:SERIES_SHOWN]}
-        if len(listed) > SERIES_SHOWN:
-            out["more"] = "not all are shown: name also the quantity"
-        if gone := self.ended(a.place):
-            out["place_ended"] = gone[int(a.place or 0)]
-        return out if listed else {"nothing": "no series there; near with a quantity finds stations around a place"}
+        return [r for r in rows if r["kind"] != "forecast"], [r for r in closed if r["kind"] != "forecast"]
 
     def _series(self, r: Row) -> Row:
         out = {
             "series_id": r["series_id"], "what": self._tell(self._title(r)), "quantity": r["quantity"],
             "unit": unit(r["unit"]), "source": r["source"], "statistic": r["statistic"], "step_s": r["period_s"],
-            "first": r["first_ts"] and r["first_ts"].date().isoformat(),
-            "last": r["last_ts"] and r["last_ts"].date().isoformat(),
+            "first": self._day(r["first_ts"]), "last": self._day(r["last_ts"]),
             "path": self._link(f"/series/{r['series_id']}", self._title(r)),
         }  # fmt: skip
         return {k: v for k, v in out.items() if v not in (None, "")}
@@ -437,17 +578,67 @@ class Desk:
             "path": f"/series/{number}",
         }
 
-    def _near(self, place: int, quantity: str, km: float) -> list[int]:
+    def _near(self, place: int, km: float, quantity: str | None = None) -> list[tuple[float, Row]]:
+        """Existing public places within ``km``, the nearest first."""
         got = _middle(self.conn, self.nobody, place)
         if got is None:
             raise Wrong("this place is not on the map")
         lon, lat = got
         up, side = km / 111.2, km / 77.0  # degrees at 46 N
         box = (lon - side, lat - up, lon + side, lat + up)
-        around = registry.entities(self.conn, self.nobody, bbox=box, has_quantity=quantity, limit=60)
-        around = [e for e in around if e["lon"] is not None]
-        around.sort(key=lambda e: ((e["lon"] - lon) * 77) ** 2 + ((e["lat"] - lat) * 111.2) ** 2)
-        return [int(e["entity_id"]) for e in around[:10]]
+        # all of them before the nearest are taken: they come in the order of their numbers
+        rows = registry.entities(self.conn, self.nobody, bbox=box, has_quantity=quantity, limit=5000)
+        far = [(math.hypot((e["lon"] - lon) * 77, (e["lat"] - lat) * 111.2), e) for e in rows if e["lon"] is not None]
+        return sorted(((d, e) for d, e in far if d <= km), key=lambda x: x[0])
+
+    def _stations(self, place: int, quantity: str, km: float, of: int | None = None) -> dict[int, float | None]:
+        """Where ``quantity`` is measured around a place, with the distance; of a river, the stations on it, those nearest
+        to ``of`` first. Stations with values now come before those without."""
+        river = self.conn.execute(
+            f"SELECT e.name FROM entity e WHERE e.entity_id = %s AND e.type = 'watercourse' AND {self.nobody.clause('e.access_class')}",
+            [place],
+        ).fetchone()
+        if river and river[0]:
+            middle = _middle(self.conn, self.nobody, of or place)
+            rows = self.conn.execute(
+                "SELECT e.entity_id, ST_X(c.p), ST_Y(c.p) FROM entity e CROSS JOIN LATERAL (SELECT ST_PointOnSurface(e.geom) AS p) c "
+                f"WHERE {existing('e')} AND {self.nobody.clause('e.access_class')} AND lower(e.attrs->>'water_body') = lower(%s) "
+                "AND EXISTS (SELECT FROM series s JOIN quantity q USING (quantity_id) WHERE s.entity_id = e.entity_id AND q.code = %s "
+                f"AND {self.nobody.clause('s.access_class', 's.source_id')})",
+                [river[0], quantity],
+            ).fetchall()
+            far: list[tuple[int, float | None]] = [
+                (
+                    int(i),
+                    math.hypot((x - middle[0]) * 77, (y - middle[1]) * 111.2)
+                    if middle and of and x is not None
+                    else None,
+                )
+                for i, x, y in rows
+            ]
+        else:
+            far = [(int(e["entity_id"]), d) for d, e in self._near(place, km, quantity)]
+        seen = self._measured([i for i, _ in far])
+        far.sort(key=lambda x: (x[0] not in seen or not self._live(seen[x[0]][1]), x[1] or 0.0))
+        return dict(far[:STATIONS])
+
+    def _around(self, place: int, km: float) -> Row:
+        """What is measured around a place, with the nearest station of each quantity."""
+        near = self._near(place, km)
+        seen = self._measured([e["entity_id"] for _, e in near])
+        found: dict[str, Row] = {}
+        for live in (True, False):
+            for d, e in near:
+                codes, last = seen.get(e["entity_id"], ([], None))
+                if self._live(last) is not live:
+                    continue
+                for code in codes:
+                    if code not in found:
+                        found[code] = {"quantity": code, "nearest": self._tell(str(e["name"])), "place": e["entity_id"],
+                                       **self._far(d), "newest_value": self._day(last)}  # fmt: skip
+        if not found:
+            return {"nothing": f"nothing is measured within {km:g} km of this place"}
+        return {"measured_around": list(found.values())[:25], "how_to_go_on": "series_of with place and quantity"}
 
     # ------------------------------------------------------------------ values
     def latest(self, a: Latest) -> Row:
@@ -521,11 +712,17 @@ class Desk:
         if not least <= len(ids) <= most:
             raise Wrong(f"{a.kind} takes {least} to {most} different series")
         lo, hi = self._days(a.first_day, a.last_day)
-        ones = [self._one(i) for i in ids]
+        return self._analysis(a, [self._one(i) for i in ids], lo, hi)
+
+    def _analysis(self, a: Analyse, ones: Sequence[One], lo: dt.datetime, hi: dt.datetime) -> Row:
         if a.kind != "gaps" and any(str(o.row["quantity"]).endswith("_direction") for o in ones):
             raise Wrong("a direction has no mean and no highest value: use latest")
         for one in ones:
             self._read(one, lo, hi, finest=a.kind == "gaps" or (a.kind == "by" and a.period == "hour"))
+        ends = (hi - dt.timedelta(microseconds=1)).astimezone(ZONE).date()
+        self.period = (lo.astimezone(ZONE).date(), ends)
+        self.days |= {*self.period}
+        self.counts.add(str((ends - self.period[0]).days + 1))
         hidden = not all(o.open for o in ones)  # one closed series closes a result that is made of two
         before = len(self.results)
         how: str = a.kind
@@ -550,7 +747,7 @@ class Desk:
             block = self._extremes(ones[0], a.lowest)
             how = f"extremes_{'lowest' if a.lowest else 'highest'}"
         else:
-            block = self._gaps(ones[0], lo, hi)
+            block = self._gaps(ones, lo, hi)
         self.blocks.append(block)
         items = []
         for o in ones:
@@ -560,13 +757,74 @@ class Desk:
         self.blocks.append({"type": "method", "items": items, "how": how, "notes": notes})
         keys = list(self.results)[before:]
         out: Row = {"results": [self._told(k) for k in keys], "shown_on_the_page": [block["type"]]}
+        if part := self._not_all(ones, lo, hi):
+            out["values_do_not_fill_the_time"] = part
         empty = [o for o in ones if o.frame.empty and o.open]
         if empty:
             out["no_values_in_this_time"] = [
-                {"series_id": o.id, "has_values_from": str(o.row["first_ts"])[:10], "to": str(o.row["last_ts"])[:10]}
+                {"series_id": o.id, "has_values_from": self._day(o.row["first_ts"]), "to": self._day(o.row["last_ts"])}
                 for o in empty
             ]
         return self._with_ended(out, ones)
+
+    def _not_all(self, ones: Sequence[One], lo: dt.datetime, hi: dt.datetime) -> list[Row]:
+        """The series whose values begin well after the time asked about, or end well before; for the words of the answer."""
+        few = max(dt.timedelta(days=2), (hi - lo) * 0.03)
+        out = []
+        for o in ones:
+            if o.frame.empty:
+                continue
+            first, last = o.frame["ts"].iloc[0].to_pydatetime(), o.frame["ts"].iloc[-1].to_pydatetime()
+            if first - lo <= few and hi - last <= few:
+                continue
+            self.short[o.title] = (first.astimezone(ZONE).date(), last.astimezone(ZONE).date())
+            if o.open:
+                out.append({"series_id": o.id, "values_from": self._day(first), "to": self._day(last)})
+        return out
+
+    def pair(self, a: Pair) -> Row:
+        """The two public series that share most values, are nearest and finest, and how they go together."""
+        one, two = self._quantity(a.first_quantity), self._quantity(a.then_quantity)
+        lo, hi = self._days(a.first_day, a.last_day) if a.first_day or a.last_day else (None, self.now)
+        sides = []
+        for place, code, other in ((a.first_place, one, a.then_place), (a.then_place, two, a.first_place)):
+            far = self._stations(place, code, a.km, of=other)
+            rows, _ = self._rows({**far}, None, code)
+            if not rows:
+                return {"nothing": f"no {code} there", **self._around(place, a.km)}
+            sides.append([(r, far.get(r["entity_id"]) or 0.0) for r in rows if r["first_ts"] and r["last_ts"]])
+        best: tuple[float, Row, Row, dt.datetime, dt.datetime] | None = None
+        for (x, kx), (y, ky) in ((p, q) for p in sides[0] for q in sides[1]):
+            start = max(x["first_ts"], y["first_ts"], lo or x["first_ts"])
+            end = min(x["last_ts"], y["last_ts"], hi)
+            days = (end - start) / dt.timedelta(days=1)
+            if x["series_id"] == y["series_id"] or days < 10:
+                continue
+            full = [self._filled(r) for r in (x, y)]
+            fine = all((r["period_s"] or 3600) <= 3600 for r in (x, y))
+            score = min(days, 365) / 365 * full[0] * full[1] + 0.3 * fine + 0.1 * (x["official"] + y["official"])
+            score += 0.2 * (end > self.now - dt.timedelta(days=730)) - 0.01 * (kx + ky)
+            if best is None or score > best[0]:
+                best = score, x, y, start, end
+        if best is None:
+            have = [[self._series(r) for r, _ in side[:3]] for side in sides]
+            return {"error": "these series share no time", "first": have[0], "then": have[1]}
+        _, x, y, start, end = best
+        start = max(start, end - dt.timedelta(days=365)) if lo is None else start
+        ones = [self._one(r["series_id"]) for r in (x, y)]
+        ask = Analyse(kind="correlation", series_ids=[o.id for o in ones])
+        return {
+            "chosen": [self._series(x), self._series(y)],
+            **self._analysis(ask, ones, start, min(end + dt.timedelta(seconds=1), hi)),
+        }
+
+    @staticmethod
+    def _filled(r: Row) -> float:
+        """The share of its values that a series has, as far as the registry knows."""
+        if not r["n_obs"] or not r["period_s"]:
+            return 0.8
+        due = (r["last_ts"] - r["first_ts"]).total_seconds() / r["period_s"] + 1
+        return float(min(1.0, r["n_obs"] / due))
 
     def _summaries(self, ones: Sequence[One]) -> None:
         for one in ones:
@@ -658,19 +916,25 @@ class Desk:
         rows = [[self._when(x["at"]), x["value"]] for x in found]
         return {"type": "table", "columns": columns, "rows": rows, "more": 0}
 
-    def _gaps(self, one: One, lo: dt.datetime, hi: dt.datetime) -> Row:
-        step = max(self._step(one), pd.Timedelta(hours=1)) if "n" in one.frame else self._step(one)
-        g = compute.gaps(one.frame["ts"], step, pd.Timestamp(lo), pd.Timestamp(hi), 10) if len(one.frame) else {}
-        values = {}
-        if g:
-            values = {"count": Value(g["count"]), "missing_share": Value(g["missing_share"], form="share")}
-            if g["longest"]:
-                values["longest"] = Value(g["longest"][0]["hours"], "h")
-                values["longest_from"] = Value(g["longest"][0]["from"].to_pydatetime(), form="time")
-        self._add(Result(one.title, one.about, values, hidden=not one.open))
-        columns = self._heads("from", "to", "length", units={"length": "h"})
-        rows = [[self._when(h["from"]), self._when(h["to"]), h["hours"]] for h in g.get("longest", [])]
-        return {"type": "table", "columns": columns, "rows": rows, "more": max(0, g.get("count", 0) - len(rows))}
+    def _gaps(self, ones: Sequence[One], lo: dt.datetime, hi: dt.datetime) -> Row:
+        """Of each series; before its first value nothing is missing."""
+        rows, more = [], 0
+        for one in ones:
+            start = max(lo, one.row["first_ts"] or lo).astimezone(dt.UTC)
+            step = max(self._step(one), pd.Timedelta(hours=1)) if "n" in one.frame else self._step(one)
+            g = compute.gaps(one.frame["ts"], step, pd.Timestamp(start), pd.Timestamp(hi), 10) if len(one.frame) else {}
+            values = {}
+            if g:
+                values = {"count": Value(g["count"]), "missing_share": Value(g["missing_share"], form="share")}
+                if g["longest"]:
+                    values["longest"] = Value(g["longest"][0]["hours"], "h")
+                    values["longest_from"] = Value(g["longest"][0]["from"].to_pydatetime(), form="time")
+            self._add(Result(one.title, one.about, values, hidden=not one.open))
+            holes = g.get("longest", [])[: 10 if len(ones) == 1 else 5]
+            rows += [[one.title, self._when(h["from"]), self._when(h["to"]), h["hours"]] for h in holes]
+            more += max(0, g.get("count", 0) - len(holes))
+        columns = self._heads("series", "from", "to", "length", units={"length": "h"})
+        return {"type": "table", "columns": columns, "rows": rows, "more": more}
 
     # ------------------------------------------------------------------ events
     def events(self, a: Events) -> Row:
@@ -699,6 +963,8 @@ class Desk:
         counted = [[self._name(kinds[c], c), n] for c, n in top[:ROWS]]
         columns = self._heads("type", "count")
         self.blocks.append({"type": "table", "columns": columns, "rows": counted, "more": max(0, len(top) - ROWS)})
+        self.period = (lo.astimezone(ZONE).date(), (hi - dt.timedelta(microseconds=1)).astimezone(ZONE).date())
+        self.days |= {*self.period}
         items = [
             {"source": s["name"], "title": s["title"] or s["name"], "publisher": s["publisher"], "licence": s["licence"], "licence_url": s["licence_url"],
              "quantity": None, "unit": None, "from": lo.isoformat(), "to": hi.isoformat(),

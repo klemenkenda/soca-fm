@@ -107,7 +107,7 @@ function With({ assist, items, whole }: { assist: Assist; items: OpenProblem[]; 
 function Stored({ id, onClose }: { id: number; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const query = useAssessment(id);
-  const title = (a: Assessment) => (a.about === 'state' ? t('assist.whole') : (a.covers.map((c) => c.title).join(', ') || a.key));
+  const title = (a: Assessment) => (a.about === 'state' ? t('assist.whole') : (a.covers.map((c) => (i18n.language !== 'en' && c.title_sl) || c.title).join(', ') || a.key));
   return (
     <section className={css.stored} aria-label={t('assist.older')}>
       <button type="button" className={page.button} onClick={onClose}>{t('assist.close')}</button>

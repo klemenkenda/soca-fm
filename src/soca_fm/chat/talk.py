@@ -19,30 +19,38 @@ from soca_fm.config import value
 
 from .tools import TOOLS
 
-ROUNDS = 5  # the last can only answer
+ROUNDS = 8  # the last can only answer
 TOKENS_OUT = 4000  # with what a model thinks before it chooses: about 1,000 to 2,000 in the trials of D-203
 PRICE_MAX = {"prompt": 0.5, "completion": 1.5}  # USD for a million tokens: a dearer provider is not taken
 SECONDS = 30  # for one round
-CALLS = 4  # tools in one round
+CALLS = 6  # tools in one round
 
 RULES = """You help people use the web site of SOCA-DT, a digital twin of Slovenia: measurements of weather, rivers, air, \
 power, roads and more. You find things on the site, look at data and compute small analyses, only with the tools. \
 Our server computes; you choose the tools and write a short answer. End with the tool answer.
 
 How to work
+- You have 8 rounds, the answer included. Call several tools in one round when they do not need each other.
 - A place or a source first: find with one word or one name, in the base form ("Solkan", "PM10"). Then series_of with \
 the place, then latest or analyse with the series_ids. A town often has no series itself: use series_of with near and \
-quantity. Prefer the official series and the one that covers the time asked about.
-- place_ended: the place no longer exists; the day is the first on which its register lacked it. Its old data can be \
-read. Say in the answer that it has ended.
+quantity. Quantities may be given in any words. Prefer the official series and the one that covers the time asked about; \
+for "now" a series whose last day is today or yesterday.
+- How one thing follows another (rain and a river): the tool pair, once.
+- When several series fit, take the best one, or read them all; do not ask the person back and do not stop at a list.
+- place_ended: the day from which the place no longer counts as existing; for a fuel station the day of its last price. \
+Its old data can be read. Say in the answer that it has ended, and when.
 - Only analyse what was asked. Do not call the same tool twice with the same arguments.
 - Every date you need stands in the message (today). Give first_day and last_day as YYYY-MM-DD.
 
 How to write
 - In the language of the question (field lang). One to four short sentences, plain text, no lists and no markup.
 - NEVER write a number that a tool computed. Write a place holder in its place, such as {r1.max} or {r2.min_at}: the id \
-of the result and the name of the value. It is filled in with its unit. Other numbers may only be those of the question.
-- Say what period the answer covers. If values are missing or left out, say so.
+of the result and the name of the value. It is filled in with its unit. Other numbers may only be those of the question, \
+of names, days, and counts or distances that a tool gave.
+- Say what period the answer covers. If values are missing or left out, say so. values_do_not_fill_the_time: say from when \
+to when there are values.
+- What the tools gave is what is known: never say that a check or a search did not finish when its result is there.
+- Of a source, say what it has and name its licence. Of stations around a place, name them with their distance.
 - A correlation never shows a cause. "clear" 0 means the trend is not certain: say that it is not.
 - A result with values_not_shown_to_you: you do not know its values. Say nothing about them, not high, low, rising or \
 falling. Our server writes that answer itself; answer all the same.
@@ -83,6 +91,7 @@ class Said:
     message: dict[str, Any]  # as it goes back in the next round
     calls: list[Call]
     final: Final | None
+    closing: dict[str, Any] | None  # the call of ``answer``, to go back when it cannot be used
     model: str
     tokens_in: int
     tokens_out: int
@@ -129,13 +138,15 @@ def say(limits: Setup, payload: dict[str, Any], transport: httpx.BaseTransport |
     paid = highest_cost(payload) if cost is None else cost
     try:
         name, tokens_in, tokens_out = model.used(got, limits.model)
-        calls, final, back = [], None, []
+        calls, final, back, closing = [], None, [], None
         for c in (got["choices"][0]["message"].get("tool_calls") or [])[: CALLS + 1]:
             f = c["function"]
             args = json.loads(f["arguments"] or "{}")
             call = Call(re.sub(r"[^\w-]", "", str(c["id"]))[:64], str(f["name"])[:40], args)
             if call.name == "answer":
                 final = Final.model_validate(args)
+                own = json.dumps(final.model_dump(), ensure_ascii=False)
+                closing = {"id": call.id, "type": "function", "function": {"name": "answer", "arguments": own}}
                 continue
             calls.append(call)
             text = json.dumps(args, ensure_ascii=False)[:2000]
@@ -145,4 +156,4 @@ def say(limits: Setup, payload: dict[str, Any], transport: httpx.BaseTransport |
     except (ValidationError, ValueError, TypeError, KeyError, AttributeError):
         raise model.Failed("bad_answer", paid) from None
     message = {"role": "assistant", "content": "", "tool_calls": back}  # words beside the calls are not kept
-    return Said(message, calls, final, name, tokens_in, tokens_out, paid)
+    return Said(message, calls, final, closing, name, tokens_in, tokens_out, paid)

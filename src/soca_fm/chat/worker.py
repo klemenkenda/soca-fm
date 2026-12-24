@@ -38,8 +38,16 @@ POLL_S, BEAT_S, SIDE_S = 1.0, 60.0, 3600.0
 TOTAL_S = 75.0  # for one question; after it no new round begins
 LOCK = 2035_0001
 EARLIER = 3
-TOLD_MAX = 9000  # characters of one tool's answer
-STEP = {"find": "find", "series_of": "find", "latest": "read", "analyse": "compute", "events": "compute"}
+AGAIN = 2  # times that an answer which cannot be used goes back to the model
+TOLD_MAX = 12_000  # characters of one tool's answer
+STEP = {
+    "find": "find",
+    "series_of": "find",
+    "latest": "read",
+    "analyse": "compute",
+    "pair": "compute",
+    "events": "compute",
+}
 log = logging.getLogger("soca_fm.chat")
 
 # what we write ourselves
@@ -91,7 +99,7 @@ def _where(desk: Desk, page: str | None) -> Row | None:
         if row is None:
             return None
         out = {"path": desk._link(page, row[0]), "place": int(m[2]), "name": desk._tell(row[0]), "type": row[1]}
-        gone = desk.ended(int(m[2]))
+        gone = desk.ended(int(m[2]), read=False)
         return {**out, "place_ended": gone[int(m[2])]} if gone else out
     m = re.fullmatch(r"/catalogue/sources/([a-z0-9_]{1,60})", page)
     return {"path": page, "source": m[1]} if m and m[1] in desk._sources else None
@@ -134,9 +142,38 @@ def _links(desk: Desk, paths: Any) -> list[Row]:
     return [{"path": p, "title": desk.links[p], "note": None} for p in ours if p in desk.links][:5]
 
 
+def _fill(desk: Desk, text: str, results: dict[str, words.Result], question: str, known: list[str], lang: str) -> str:
+    names = [*desk.names, *known]
+    return words.fill(" ".join(text.split()), results, question, names, lang, desk.days, desk.counts)
+
+
+def not_yet(
+    desk: Desk, final: talk.Final, question: str, known: list[str]
+) -> tuple[str, words.NotFromData | None] | None:
+    """Why the model should answer once more: (what it is told, the fault in its words). None: the answer can be used, or
+    asking would not help, as with a result that it must not see."""
+    if final.outcome == "refused":
+        return None
+    if not desk.results and desk.listed and final.outcome == "nothing":
+        return (
+            "series with values were found and none was read: use latest, analyse or pair with them, then answer",
+            None,
+        )
+    if any(r.hidden for r in desk.results.values()):
+        return None
+    if desk.results and final.outcome == "nothing":
+        return "results were computed: answer with them, outcome answer, and say what is missing", None
+    try:
+        if not _fill(desk, final.text, desk.results, question, known, final.lang):
+            return "the text is empty", None
+    except words.NotFromData as e:
+        return f"{e}: {e.what}. Write it as a place holder of a result, or leave it out; keep the rest", e
+    return None
+
+
 def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Row:
     """The answer for the page: the model's words where they hold, else ours."""
-    lang, blocks, by, why = final.lang, list(desk.blocks), "model", None
+    lang, by, why = final.lang, "model", None
     if final.outcome == "refused":
         why = final.why or "off_topic"
         for path in LINKS[why]:
@@ -146,25 +183,47 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
         return {"outcome": "refused", "written_by": "server", "why": why, "text": SAY[why][lang], "suggestions": [],
                 "blocks": [{"type": "links", "items": links}] if links else []}  # fmt: skip
     outcome = final.outcome if not desk.results else "answer"
-    names = [*desk.names, *known]
     try:
-        text = words.fill(" ".join(final.text.split()), desk.results, question, names, lang)
+        text = _fill(desk, final.text, desk.results, question, known, lang)
         if not text:
             raise words.NotFromData("no words")
+        if final.outcome == "nothing" and (desk.results or desk.listed):
+            raise words.NotFromData("it says nothing was found, and something was")
     except words.NotFromData as e:
         by, why = "server", "hidden" if any(r.hidden for r in desk.results.values()) else "numbers"
         log.info("the words are ours: %s", e)
-        text = words.own(desk.results, lang) or SAY["nothing" if outcome == "nothing" else "links"][lang]
-    more = []
+        if not desk.results and desk.listed:  # what was found can at least be read
+            desk.run("latest", {"series_ids": desk.listed[:3]})
+            why = "hidden" if any(r.hidden for r in desk.results.values()) else why
+            outcome = "answer"
+        nothing = outcome == "nothing" and not desk.links
+        outcome = "nothing" if nothing else "answer"
+        text = words.own(desk.results, lang) or SAY["nothing" if nothing else "links"][lang]
+        more = [words.only_from(name, *days, lang) for name, days in list(desk.short.items())[:5]]
+        more += [words.ended(name, day, lang) for name, day in list(desk.gone.items())[:5]]
+        if desk.period and desk.results:
+            more.append(words.period(*desk.period, lang))
+        text = "\n".join([text, *more])
+    suggestions = []
     for s in final.suggestions if by == "model" else []:
         try:
-            more.append(words.fill(" ".join(s.split())[:150], {}, question, names, lang))
+            suggestions.append(_fill(desk, s[:150], {}, question, known, lang))
         except words.NotFromData:
             continue
     links = _links(desk, final.links)
+    if not links and by == "server" and not desk.results:
+        links = _links(desk, list(desk.links))
+    blocks = list(desk.blocks)
     if links:
         blocks.append({"type": "links", "items": links})
-    return {"outcome": outcome, "written_by": by, "why": why, "text": text, "suggestions": more[:3], "blocks": blocks}
+    return {
+        "outcome": outcome,
+        "written_by": by,
+        "why": why,
+        "text": text,
+        "suggestions": suggestions[:3],
+        "blocks": blocks,
+    }
 
 
 class Stopped(Exception):
@@ -186,7 +245,8 @@ def work(
     transport: Transport = None,
 ) -> Row:
     """One question from beginning to end: what the page shows, with the tools chosen. ``note`` is told how it goes:
-    ``step=...``, and ``sent=...`` before anything leaves. Raises ``Stopped``."""
+    ``step=...``, ``sent=...`` before anything leaves, and ``refused=...`` of an answer that goes back to the model.
+    Raises ``Stopped``."""
     conn, began = desk.conn, time.monotonic()
     question = bundle.clean(asked["question"], names, 500)[0]
     today = dt.datetime.now(ZONE)
@@ -200,6 +260,7 @@ def work(
     messages: list[Row] = [{"role": "user", "content": json.dumps(first, ensure_ascii=False)}]
     known = [str(today.year), *(e["answer"] for e in earlier), *(e["question"] for e in earlier)]
     calls: list[Row] = []
+    again = 0
     for i in range(talk.ROUNDS):
         last = i == talk.ROUNDS - 1 or time.monotonic() - began > TOTAL_S - talk.SECONDS
         payload = talk.body(limits.model, messages, last)
@@ -218,6 +279,15 @@ def work(
             raise Stopped(e.code) from None
         store.settle(conn, use_id, most, said.cost, said.tokens_in, said.tokens_out)
         if said.final is not None and not said.calls:
+            fault = not_yet(desk, said.final, question, known)
+            if fault:
+                note(refused={"why": fault[0], "text": said.final.text})
+            if fault and said.closing and not last and again < AGAIN:
+                again += 1
+                messages.append({"role": "assistant", "content": "", "tool_calls": [said.closing]})
+                told = json.dumps({"error": fault[0]}, ensure_ascii=False)
+                messages.append({"role": "tool", "tool_call_id": said.closing["id"], "content": told})
+                continue
             done = finish(desk, said.final, question, known)
             conn.execute(
                 "UPDATE chat_use SET outcome = %s, seconds = %s WHERE use_id = %s",
@@ -251,7 +321,9 @@ def _answer(conn: Conn, row: Row, transport: Transport) -> None:
     names = ask.account_names(conn)
 
     def note(**what: Any) -> None:
-        _update(conn, turn_id, **what)
+        what.pop("refused", None)  # words that did not hold are kept nowhere
+        if what:
+            _update(conn, turn_id, **what)
 
     desk = Desk(conn, person, row["lang"])
     earlier = _earlier(conn, desk, row, names)

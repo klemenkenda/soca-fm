@@ -894,7 +894,10 @@ def test_a_group_of_alerts_is_one_question_without_places_and_values(app, inside
     op, url = api(app)
     made = ok(op.post(url, json={"about": "alert", "alert_ids": [*ids, ids[0]]}), models.Assessment)
     assert made["alert_ids"] == ids and made["machine"] is None and not made["over"] and not made["outdated"]
-    assert [x["title"] for x in made["covers"]] == ["stale: arso_live (3)", "range: arso_live (1)"]
+    assert [x["title"] for x in made["covers"]] == [
+        "no new values: arso_live (3)",
+        "value outside the valid range: arso_live",
+    ]
     m = Model()
     worker.answer_next(c, m)
     got = ok(op.get(f"{url}/{made['id']}"), models.Assessment)
@@ -967,11 +970,13 @@ def test_past_alerts_of_the_rule_and_source_are_counted_and_judged(app, insider,
     cases.refresh(c)
     kinds = c.execute("SELECT kind, count(*) FROM problem_case WHERE origin = 'alert' GROUP BY 1").fetchall()
     assert dict(kinds) == {"stale": 6, "range": 1}  # the hazards are not among them
-    first = op.post(url, json={"about": "alert", "alert_ids": ids[:3]}).json()["id"]
-    worker.answer_next(c, Model())
-    got = ok(op.get(f"{url}/{first}"), models.Assessment)
+    first, m = op.post(url, json={"about": "alert", "alert_ids": ids[:3]}).json()["id"], Model()
+    worker.answer_next(c, m)
+    got, first_sent = ok(op.get(f"{url}/{first}"), models.Assessment), m.text
     assert got["past"]["of"] == "same_kind_and_source" and got["past"]["job"] == "arso_live"
     assert got["past"]["n"] == got["past"]["over_within_6h"] == 3 and got["past"]["median_min"] == 60
+    assert "no new values" in first_sent and "ni novih vrednosti" in first_sent
+    assert got["covers"][0]["title_sl"] == "ni novih vrednosti: arso_live (3)"
     op.put(f"{url}/{first}/verdict", json={"verdict": "wrong", "really": "it was the firewall"})
     second, m = op.post(url, json={"about": "alert", "alert_ids": ids[:3]}).json()["id"], Model()
     worker.answer_next(c, m)
@@ -980,6 +985,12 @@ def test_past_alerts_of_the_rule_and_source_are_counted_and_judged(app, insider,
     c.execute("UPDATE alert SET state = 'closed', closed_at = now() WHERE alert_id = %s", [ids[0]])
     cases.refresh(c)
     assert c.execute("SELECT closed_at IS NOT NULL FROM problem_case WHERE ref = %s", [str(ids[0])]).fetchone()[0]
+
+
+def test_a_problem_that_lasts_longer_than_usual_is_told_as_such():
+    minutes = lambda n: dt.timedelta(minutes=n)  # noqa: E731
+    assert worker._longer(minutes(52), 0) and worker._longer(minutes(130), 60)
+    assert not worker._longer(minutes(10), 0) and not worker._longer(minutes(100), 60)
 
 
 def test_an_alert_of_the_scheduler_says_what_the_problem_says(app, insider, group, world, on, monkeypatch):  # noqa: F811

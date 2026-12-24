@@ -1,8 +1,9 @@
 """The words of an answer (D-205): the numbers in them are ours.
 
 The model writes ``{r2.max}`` where the highest value of the second result belongs, and ``fill`` puts it in, with its unit
-and in the form of the language. Any other number must stand in the question or in a name that a tool showed; else the
-answer is not used. A result that must not leave the server is told to the model without its values, and then no word of
+and in the form of the language. A number that it writes itself must be one of these: in the question or in a name that a
+tool showed; a value of a result with its unit, rounded; a day or a year that a tool gave; or a count or distance that a
+tool gave, and then not with a unit behind it, as if it had been measured. Else the answer is not used. A result that must not leave the server is told to the model without its values, and then no word of
 the model is used at all: "above" or "rose" would be a guess that reads like a result. ``own`` writes that answer.
 """
 
@@ -12,7 +13,7 @@ import dataclasses
 import datetime as dt
 import math
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -64,21 +65,56 @@ _DAYS = {
 # how the names of numbers are called when we write the answer ourselves; what is not here is left to the table
 _CALLED = {
     "en": {
-        "mean": "mean", "median": "median", "min": "lowest", "max": "highest", "last": "newest",
-        "n": "number of values", "highest": "highest in", "lowest": "lowest in", "per_year": "change per year",
+        "mean": "mean", "min": "lowest", "max": "highest", "last": "newest",
+        "highest": "highest in", "lowest": "lowest in", "per_year": "change per year",
         "r": "correlation", "lag": "delay", "count": "number of gaps", "missing_share": "missing",
+        "longest": "longest gap", "first_minus_second": "the first is higher on average by",
+        "top1": "first in the table", "n": "number",
     },
     "sl": {
-        "mean": "povprečje", "median": "mediana", "min": "najnižja vrednost", "max": "najvišja vrednost",
-        "last": "najnovejša vrednost", "n": "število vrednosti", "highest": "najvišje v obdobju",
+        "mean": "povprečje", "min": "najnižja vrednost", "max": "najvišja vrednost",
+        "last": "najnovejša vrednost", "highest": "najvišje v obdobju",
         "lowest": "najnižje v obdobju", "per_year": "sprememba na leto", "r": "korelacija", "lag": "zamik",
         "count": "število vrzeli", "missing_share": "manjka",
+        "longest": "najdaljša vrzel", "first_minus_second": "prva je v povprečju višja za",
+        "top1": "prva v tabeli", "n": "število",
     },
 }  # fmt: skip
 
 
+# what is told together with a value, in brackets
+_WITH = {"highest": "highest_value", "lowest": "lowest_value", "last": "last_at", "min": "min_at", "max": "max_at",
+         "longest": "longest_from", "top1": "top1_at"}  # fmt: skip
+# a number with one of these behind it reads as measured
+_MEASURED = re.compile(
+    r"\s*(?:°|º|%|µ|ug\b|mg\b|m³|m3|m²|m/s|[mc]m\b|m\b|[kMG]?Wh?\b|hPa\b|V\b|A\b|nSv|EUR|€|cubic|degree|percent|"
+    r"met(?:er|re)|millim|stopinj|odstot|kubičn|metr|milimet)"
+)
+# January, Jan, januar, januarja ...; the number of the month is that of the group
+_MONTH = "|".join(
+    f"(?:{m})"
+    for m in (
+        "jan(?:uar\\w*)?", "feb(?:ruar\\w*)?", "mar(?:ch|ec|ca|cu|cem)?", "apr(?:il\\w*)?", "may|maj\\w*", "jun[ei]?j?\\w*",
+        "jul[yi]?j?\\w*", "a[uv]g(?:ust\\w*)?", "sep(?:t\\w*)?", "okt\\w*|oct\\w*", "nov\\w*", "dec\\w*",
+    )
+)  # fmt: skip
+_STARTS = ("jan", "feb", "mar", "apr", "ma", "jun", "jul", "a", "sep", "o", "nov", "dec")
+_DAY = r"(\d{1,2})(?:st|nd|rd|th)?\.?"
+_TILL = r"(?:\s*(?:\N{EN DASH}|\N{EM DASH}|-|to|do|and|in|until|through)\s*" + _DAY + ")?"
+_DATES = (
+    re.compile(rf"\b{_DAY}{_TILL}\s*(?:of\s+)?(?P<m>{_MONTH})\b(?:,?\s+(?P<y>\d{{4}}))?", re.IGNORECASE),
+    re.compile(rf"\b(?P<m>{_MONTH})\s+{_DAY}(?!\d){_TILL}(?!\d)(?:,?\s+(?P<y>\d{{4}}))?", re.IGNORECASE),
+    re.compile(r"\b(?:(\d{1,2})\.?\s*(?:\N{EN DASH}|-|do)\s*)?(\d{1,2})\.\s?(?P<n>\d{1,2})\.(?:\s?(?P<y>\d{4}))?"),
+    re.compile(r"\b(?P<y>\d{4})-(?P<n>\d\d)-(\d\d)\b"),
+)
+
+
 class NotFromData(ValueError):
-    """The words hold a number, or name a result, that no tool gave."""
+    """The words hold a number, or name a result, that no tool gave. ``what``: which, never for a hidden result."""
+
+    def __init__(self, why: str, what: str = "") -> None:
+        super().__init__(why)
+        self.what = what
 
 
 @dataclasses.dataclass(frozen=True)
@@ -140,8 +176,57 @@ def _figures(texts: Iterable[str]) -> set[str]:
     return {m.replace(",", ".") for t in texts for m in _NUMBER.findall(t)}
 
 
-def fill(text: str, results: Mapping[str, Result], question: str, names: Sequence[str], lang: str) -> str:
-    """The model's words with our numbers. ``names``: of places, series and pages that the tools showed.
+def _without_dates(text: str, days: Collection[dt.date]) -> str:
+    """``text`` without the dates in it that are among ``days``; any other date stays, and with it its numbers."""
+
+    def one(m: re.Match[str]) -> str:
+        word = (m.groupdict().get("m") or "").casefold()
+        month = int(m["n"]) if not word else 5 if word.startswith(("may", "maj")) else next(
+            i for i, s in enumerate(_STARTS, 1) if word.startswith(s)
+        )  # fmt: skip
+        said = [g for i, g in enumerate(m.groups(), 1) if g and i not in {m.re.groupindex[k] for k in m.re.groupindex}]
+        year = int(m["y"]) if m["y"] else None
+        found = [any(d.month == month and d.day == int(g) and year in (None, d.year) for d in days) for g in said]
+        return " " if found and all(found) else m[0]
+
+    for form in _DATES:
+        text = form.sub(one, text)
+    return text
+
+
+def _is_value(figure: str, before: str, after: str, v: Value) -> bool:
+    """Is this the value ``v`` with its unit, rounded as somebody would write it?"""
+    if v.form not in ("number", "share") or isinstance(v.x, bool) or not math.isfinite(float(v.x)):
+        return False
+    x, unit = (100 * float(v.x), "%") if v.form == "share" else (float(v.x), v.unit)
+    if (x < 0) != bool(re.search(rf"[-{MINUS}]\s?$", before)) and x < 0:
+        return False
+    if (unit and not after.lstrip().startswith(unit)) or (not unit and _MEASURED.match(after)):
+        return False
+    ways = []
+    if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", figure):
+        ways.append((float(re.sub(r"[.,]", "", figure)), 0))
+    if re.fullmatch(r"\d+(?:[.,]\d+)?", figure):
+        ways.append(
+            (float(figure.replace(",", ".")), len(re.split(r"[.,]", figure)[1]) if re.search(r"[.,]", figure) else 0)
+        )
+    return any(
+        abs(abs(x) - y) <= 0.5 * 10**-places + 1e-9 and (places > 0 or abs(x) >= 10 or x == int(x))
+        for y, places in ways
+    )
+
+
+def fill(
+    text: str,
+    results: Mapping[str, Result],
+    question: str,
+    names: Sequence[str],
+    lang: str,
+    days: Collection[dt.date] = (),
+    counts: Collection[str] = (),
+) -> str:
+    """The model's words with our numbers. ``names``: of places, series and pages that the tools showed; ``days`` and
+    ``counts``: those that they gave beside the results.
 
     Raises NotFromData for a number that is from nowhere, for a place holder without a result, and whenever a hidden
     result is among ``results``, also when the words do not mention it."""
@@ -150,19 +235,31 @@ def fill(text: str, results: Mapping[str, Result], question: str, names: Sequenc
     known = _figures([question, *names])
     bare = _HOLDER.sub(" ", text)
     if "{" in bare or "}" in bare:
-        raise NotFromData("a place holder that is none")
-    for figure in _figures([bare]):
-        if figure not in known:
-            raise NotFromData("a number that no tool gave")
+        raise NotFromData("a place holder that is none", bare[bare.find("{" if "{" in bare else "}") :][:40])
+    values = [v for r in results.values() for v in r.values.values()]
+    times = [v.x.astimezone(ZONE) for v in values if v.form == "time"]
+    days = {*days, *(t.date() for t in times)}
+    years = {str(d.year) for d in days}
+    clock = {f"{t:%H:%M}" for t in times} | {f"{t.hour}:{t:%M}" for t in times}
+    bare = _without_dates(bare, days)
+    for m in _NUMBER.finditer(bare):
+        before, after = bare[: m.start()], bare[m.end() :]
+        if m[0].replace(",", ".") in known or m[0] in years or m[0] in clock:
+            continue
+        if any(_is_value(m[0], before, after, v) for v in values):
+            continue
+        if m[0] in counts and not _MEASURED.match(after):
+            continue
+        raise NotFromData("a number that no tool gave", (m[0] + after[:12]).strip())
     said = " ".join([question, *names]).casefold()
     for word in _IN_WORDS.findall(bare):
         if word.casefold() not in said:
-            raise NotFromData("a number in words")
+            raise NotFromData("a number in words", word)
 
     def one(m: re.Match[str]) -> str:
         result = results.get(m[1])
         if result is None or m[2] not in result.values:
-            raise NotFromData("a result that is not there")
+            raise NotFromData("a result that is not there", m[0])
         return shown(result.values[m[2]], lang)
 
     return _HOLDER.sub(one, text)
@@ -172,10 +269,43 @@ def own(results: Mapping[str, Result], lang: str) -> str:
     """The answer without the model: one line for each result, only what was computed and no judgement."""
     lines = []
     for r in results.values():
-        told = [f"{_CALLED[lang][k]}: {shown(v, lang)}" for k, v in r.values.items() if k in _CALLED[lang]]
-        nothing = "ni vrednosti" if lang == "sl" else "no values"
-        lines.append(f"{r.title}: {'; '.join(told) or nothing}.")
+        over_a_time = "mean" in r.values  # then the newest value says nothing of it, and the number of values little
+        told = []
+        for k, name in _CALLED[lang].items():
+            if k not in r.values or (over_a_time and k in ("last", "n")):
+                continue
+            beside = r.values.get(_WITH.get(k, ""))
+            told.append(f"{name}: {shown(r.values[k], lang)}{f' ({shown(beside, lang)})' if beside else ''}")
+        if told:
+            lines.append(f"{r.title}: {'; '.join(told)}.")
+        elif not r.values or set(r.values) == {"n"}:
+            lines.append(f"{r.title}: {'ni vrednosti' if lang == 'sl' else 'no values'}.")
+        else:
+            lines.append(f"{r.title}: {'glejte spodaj' if lang == 'sl' else 'see below'}.")
     return "\n".join(lines)
+
+
+def day(d: dt.date, lang: str) -> str:
+    return f"{d.day}. {d.month}. {d.year}" if lang == "sl" else f"{d.day} {_MONTHS['en'][d.month - 1]} {d.year}"
+
+
+def period(first: dt.date, last: dt.date, lang: str) -> str:
+    """The time that an answer of ours is about."""
+    return f"{'Obdobje' if lang == 'sl' else 'Period'}: {day(first, lang)} \N{EN DASH} {day(last, lang)}."
+
+
+def only_from(title: str, first: dt.date, last: dt.date, lang: str) -> str:
+    """That the values do not fill the time that was asked about."""
+    if lang == "sl":
+        return f"{title}: vrednosti so le od {day(first, lang)} do {day(last, lang)}, ne za ves čas."
+    return f"{title}: there are values only from {day(first, lang)} to {day(last, lang)}, not for the whole time."
+
+
+def ended(name: str, since: dt.date, lang: str) -> str:
+    """That a place has ended, for an answer of ours. The day is not always that of the end: see ``store.existing``."""
+    if lang == "sl":
+        return f"{name}: od {day(since, lang)} ne velja več za obstoječe."
+    return f"{name}: no longer counts as existing since {day(since, lang)}."
 
 
 def told(result_id: str, r: Result) -> dict[str, Any]:
@@ -184,6 +314,12 @@ def told(result_id: str, r: Result) -> dict[str, Any]:
         return {"id": result_id, "values_not_shown_to_you": sorted(r.values)}
     out: dict[str, Any] = {}
     for k, v in r.values.items():
-        x = v.x.isoformat() if isinstance(v.x, dt.datetime) else float(f"{v.x:.6g}") if isinstance(v.x, float) else v.x
+        x = (
+            v.x.astimezone(ZONE).isoformat()
+            if isinstance(v.x, dt.datetime)
+            else float(f"{v.x:.6g}")
+            if isinstance(v.x, float)
+            else v.x
+        )
         out[k] = f"{x} {v.unit}" if v.unit else x
     return {"id": result_id, "about": r.about, "values": out}

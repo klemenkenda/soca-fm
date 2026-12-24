@@ -4,6 +4,20 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The assistant for problems says things in plainer words, D-203 (code)
+
+- Rules of alerts are called by their name, in Slovenian and in English, on the page, in mails and in what the assistant writes; before, it was their code. "About 0 minutes" is now "less than a minute".
+- When a problem has lasted more than twice as long as such problems mostly did, and more than 15 minutes, the page and the assistant say so.
+- A similar case that was still open when the problem began is told to the model as open; before, how it ended could have been told too early. This concerns only the comparison with past cases.
+- `assist compare` and the journal say why an answer could not be used, for example that it was cut off. No word of the answer is kept.
+- The helper on the pages (D-205), after its first trial: 7 of 17 answers were right, 6 half, 4 wrong; no closed value was sent. It stays off until a second trial has been read. What changed:
+  - Quantities may be named in the words of people, in both languages ("temperature", "dež"), not only by their code. A place says what is measured there; where nothing is, the nearest stations and what they measure are given. Stations around a place are now taken from all of them; before, only the first 60 by number were looked at. Those with values now come first, with their distance, within 25 km unless asked otherwise. A river has the stations on it.
+  - A new tool finds the two series for a question such as "does the river follow the rain" by itself. Gaps are looked for in up to six series at once, in one table, and not before the first value.
+  - Eight rounds in place of five. Words with a number that no tool gave go back to the model with the reason before our server writes. Days, counts, distances and rounded values with their unit may stand.
+  - Our own words no longer say "nothing found" beside what was found, nor "no values" for a result without a name; they give the period, and say when the values do not fill the time asked about, and when a place has ended (D-194).
+  - The trial keeps the words that were not used and why, takes more questions from a file, and fails when no closed value was read, as the check would then prove nothing.
+- To deploy: pull, `jobs restart assist`, `jobs restart chat`, `jobs restart api`, the web. No migration.
+
 ## 2026-12-24: Smaller requests to ARSO's weather archive, and a day of rest after errors (code)
 
 - ARSO needed 7 to 15 s for five years of daily values of two stations, and gives up at about 15 s. An answer should now take under 8 s: after two slower ones in a row the requests of that kind get smaller (precipitation stations 5, 2, 1 years; the others 2, 1; half-hourly 31, 16, 8 days). Two stations go together only for two years, and for monthly values until one such answer is slow.

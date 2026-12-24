@@ -63,7 +63,7 @@ def test_a_hidden_result_is_told_without_values_and_written_by_us():
     sent = json.dumps(told("r1", HIDDEN["r1"]))
     assert "41" not in sent and "98" not in sent and "MW" not in sent and "Zaprti" not in sent
     assert json.loads(sent)["values_not_shown_to_you"] == ["last", "mean"]
-    assert own(HIDDEN, "en") == "Zaprti vir: mean: 41.7 MW; newest: 98.6 MW."
+    assert own(HIDDEN, "en") == "Zaprti vir: mean: 41.7 MW."
     assert own({"r1": Result("Prazno", "Prazno", {})}, "sl") == "Prazno: ni vrednosti."
 
 
@@ -78,3 +78,44 @@ def test_how_values_read():
         and shown(Value(2026, form="year"), "sl") == "2026"
     )
     assert shown(Value(9, form="hour"), "en") == "09:00"
+
+
+DAYS = [dt.date(2026, 12, 1), dt.date(2026, 12, 18), dt.date(1979, 12, 31)]
+MEAN = {"r1": Result("a", "a", {"mean": Value(36.853, "µg/m³"), "n": Value(410), "low": Value(-5.25, "°C")})}
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "From 1 to 18 December 2026 the mean was 36.9 µg/m³.",
+        "Od 1. do 18. decembra 2026 je bilo povprečje 36,9 µg/m³.",
+        "December 1, 2026; 1.\N{EN DASH}18. 12. 2026; it ended on 31 December 1979.",
+        "410 values from 4 stations within 25 km, at least \N{MINUS SIGN}5.3 °C.",
+    ],
+)
+def test_days_counts_and_rounded_values_may_be_written(text):
+    assert fill(text, MEAN, "?", [], "en", DAYS, {"4", "25"}) == text
+
+
+@pytest.mark.parametrize(
+    ("text", "what"),
+    [
+        ("The mean was 37.9 µg/m³.", "37.9"),
+        ("The mean was 36.9.", "36.9"),  # without its unit it could be anything
+        ("At least 5.3 °C.", "5.3"),  # the sign is lost
+        ("It was 18 °C.", "18"),  # a day is no temperature
+        ("There were 25 mm.", "25"),  # nor is a distance rain
+        ("On 19 December 2026.", "19"),
+        ("On 1 March.", "1 March"),
+    ],
+)
+def test_a_number_in_a_wrong_place_is_refused_and_named(text, what):
+    with pytest.raises(NotFromData) as e:
+        fill(text, MEAN, "?", [], "en", DAYS, {"4", "25"})
+    assert e.value.what.startswith(what)
+
+
+def test_a_result_that_our_words_have_no_name_for_is_not_called_empty():
+    assert own({"r1": Result("a", "a", {"pairs": Value(410)})}, "en") == "a: see below."
+    both = {"r1": Result("a / b", "", {"first_minus_second": Value(5.03, "µg/m³"), "pairs": Value(410)})}
+    assert own(both, "en") == "a / b: the first is higher on average by: 5.03 µg/m³."

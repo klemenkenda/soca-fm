@@ -48,6 +48,8 @@ def _prepare(
             shown.setdefault(x["case_id"], x)
         thing = f.get("source" if alert else "job")
         found = cases.counts(conn, f["kind"], thing, since, now, alert)
+        if found and found["median_min"] is not None and _longer(now - since, found["median_min"]):
+            found["this_one_lasts_longer"] = True
         if found:
             past.append({"kind": f["kind"], "job": thing, **found})
     if alone:
@@ -66,15 +68,22 @@ def _prepare(
     return text, {x["case_id"]: x for x in first}, (past[0] if alone and past else None)
 
 
-def _case(c: dict[str, Any]) -> dict[str, Any]:
+def _longer(open_for: dt.timedelta, median_min: int) -> bool:
+    """Longer than such problems mostly lasted, and by more than a few minutes."""
+    return open_for > max(dt.timedelta(minutes=2 * median_min), dt.timedelta(minutes=15))
+
+
+def _case(c: dict[str, Any], called: dict[str, tuple[str, str]]) -> dict[str, Any]:
     """A case for our own page."""
+    en, sl = called.get(c["kind"], (c["title"], None)) if c["origin"] == "alert" else (c["title"], None)
     decision = re.search(r"\((D-\d+)\)$", c["title"])
     return {
         "id": c["case_id"],
         "origin": c["origin"],
-        "title": c["title"],
+        "title": en,
+        "title_sl": sl,
         "date": f"{c['opened_at']:%Y-%m-%d}",
-        "ended": c["ended"],
+        "ended": "unknown" if c["ended"] == "not_yet" else c["ended"],  # lasted_s says that it was open
         "lasted_s": c["lasted_s"],
         "really": c["note"] or c["really"],
         "decision": decision[1] if decision else None,
@@ -159,7 +168,10 @@ def answer_next(conn: Conn, transport: Transport = None) -> bool:
     except ValueError:
         _fail(conn, row_id, "bad_answer", reply.cost)
         return True
-    used = [_case(shown[i]) for i in dict.fromkeys(reply.answer.cases) if i in shown]  # a case it made up is dropped
+    called = ask.alerts.labels(conn)
+    used = [
+        _case(shown[i], called) for i in dict.fromkeys(reply.answer.cases) if i in shown
+    ]  # a case it made up is dropped
     conn.execute(
         "UPDATE assessment SET state = 'done', made_at = now(), model = %s, tokens_in = %s, tokens_out = %s, cost = %s, "
         "answer = %s, cases = %s WHERE assessment_id = %s",
