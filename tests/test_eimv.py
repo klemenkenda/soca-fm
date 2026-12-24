@@ -2,7 +2,9 @@
 
 import csv
 import datetime as dt
+import http.server
 import json
+import threading
 
 import pandas as pd
 import pytest
@@ -148,9 +150,34 @@ def test_a_fault_of_the_site_does_not_rest_and_early_minutes_wait(site):
     site.status = 503
     p = eimv.Eimv(session=object())
     assert p.run(once=True) == {"air": -1, "weather": -1} and not p.rests()
+    assert len(site.asked) == 2  # one table of each feed, not all 31
     site.status, site.clock, site.asked = 200, pd.Timestamp("2026-07-01T11:05Z"), []
     assert p.poll(list(p.feeds), {"feeds": {}}, due_only=True) == {} and site.asked == []
     assert p._pause(list(p.feeds), {"feeds": {}}) == p.tick
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_the_real_session_does_not_repeat_a_request(status, monkeypatch, tmp_path):
+    asked = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(status)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    with http.server.HTTPServer(("127.0.0.1", 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        monkeypatch.setattr(eimv, "URL", f"http://127.0.0.1:{server.server_port}/")
+        with pytest.raises((RuntimeError, OSError)):
+            eimv.Eimv().fetch("air")
+        server.shutdown()
+    assert len(asked) == 1
 
 
 def test_the_old_encoding_of_one_station_is_read(site):

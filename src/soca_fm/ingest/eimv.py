@@ -11,6 +11,7 @@ table of one station and day, 24 rows of hourly means, under 1 kB compressed.
   in the morning, for what came late. About 540 a day, a second apart, from minute 27 on: an hour appears about 20
   minutes after its end. There is no ETag, and no request that gives more than one table.
 - **A refusal** (401, 403, 429, another 4xx, a redirect) stops the job for 24 hours, a restart does not shorten that.
+- **A fault** (5xx, no answer) ends the round at the first table; the next try is that of the next hour.
 - **Time:** row n of a day is the hour that ends at n o'clock, UTC+1 the whole year. The labels are not to be trusted: on
   the day summer time begins the page has 25 rows (1, 3, 3, 4 ... 24, 1), of which the last is the next day's first, and
   on the day it ends 23. Shown against ``eea_aq`` at Bežigrad (2026) and Zavodnje (2010, 2012).
@@ -301,7 +302,7 @@ class Eimv(Poller):
     def fetch(self, feed: str) -> bytes | None:
         if self.rests():  # the other feed was refused a moment ago
             return None
-        self.session = self.session or get_session()
+        self.session = self.session or get_session(retries=0, retry_429=False)  # one answer, not five more tries
         clock = self.now() + pd.Timedelta(hours=1)  # the page's
         today = (clock - pd.Timedelta(hours=1)).date()  # just after midnight the last hour is still to come
         yesterday = today - dt.timedelta(days=1)
