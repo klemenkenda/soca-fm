@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime as dt
+import json
 import math
 import re
 from collections.abc import Callable, Sequence
@@ -31,7 +32,7 @@ from soca_fm.store import read
 from soca_fm.store.existing import existing
 from soca_fm.store.queries import dashboards, events, registry
 
-from . import accuracy, compute, quantities, registers, states, whatif, words
+from . import accuracy, compute, quantities, registers, running, states, whatif, words
 from .pages import PAGES
 from .words import Result, Value, told
 
@@ -73,6 +74,8 @@ _HEADS = {
     "source": ("Source", "Vir"), "place": ("Place", "Kraj"), "missing": ("Missing", "Manjka"), "reason": ("Reason", "Razlog"),
     "power": ("Power", "Moč"), "distance": ("Distance", "Oddaljenost"),
     "forecast": ("Forecast", "Napoved"), "ahead": ("How far ahead", "Koliko naprej"),
+    "problem": ("Problem", "Težava"), "machine": ("Machine", "Stroj"), "job": ("Job", "Opravilo"),
+    "state": ("State", "Stanje"), "last_ok": ("Last good run", "Zadnjič uspešno"),
     "limits": ("Limits of this result", "Omejitve tega izračuna"),
 }  # fmt: skip
 
@@ -248,6 +251,7 @@ TOOLS: dict[str, type[BaseModel]] = {
     "objects": registers.Objects,
     "scenarios": whatif.Scenarios,
     "accuracy": accuracy.Accuracy,
+    "jobs": running.Jobs,
 }
 # (kind, how many series at least, how many at most)
 _COUNT = {"by": (1, 1), "trend": (1, 1), "correlation": (2, 2), "extremes": (1, 1), "compare": (2, 6), "usual": (1, 1)}
@@ -301,6 +305,9 @@ class Desk:
         self.results: dict[str, Result] = {}
         self.blocks: list[Row] = []
         self.links: dict[str, str] = {}  # path -> title on our page
+        self.own_boards: dict[
+            str, str
+        ] = {}  # the same of dashboards that are not public: our server adds them, the model is told nothing
         self.names: list[str] = []  # what was told: numbers in them may stand in the words
         # that were told, or that anybody knows who knows today: they may stand in the words
         self.days: set[dt.date] = words.days_near(self.now.astimezone(ZONE).date())
@@ -332,7 +339,7 @@ class Desk:
                 "distribution": self.distribution,
                 "alerts": lambda a: states.alerts(self, a), "missing": lambda a: states.missing(self, a),
                 "objects": lambda a: registers.objects(self, a), "scenarios": lambda a: whatif.scenarios(self, a),
-                "accuracy": lambda a: accuracy.accuracy(self, a),
+                "accuracy": lambda a: accuracy.accuracy(self, a), "jobs": lambda a: running.jobs(self, a),
             }  # fmt: skip
             keys, start = set(self.results), len(self.blocks)
             told_ = steps[name](given)
@@ -614,11 +621,17 @@ class Desk:
              "all": f"{p.title_en} {p.title_sl} {p.about_en} {p.about_sl} {p.words}"}
             for p in PAGES if p.least is None or self.access.has_role(p.least)
         ]  # fmt: skip
+        every = dashboards.dashboards(self.conn, self.access)
+        public = {d["slug"] for d in dashboards.dashboards(self.conn, self.nobody)}
         boards = [
             {**d, "about": d["spec"].get(f"about_{self.lang}") or d["spec"].get("about_en"),
              "all": f"{d['spec'].get('about_en') or ''} {d['spec'].get('about_sl') or ''}"}
-            for d in dashboards.dashboards(self.conn, self.nobody)
+            for d in every if not admins_only.named(json.dumps(d, default=str))
         ]  # fmt: skip
+        shut = [d for d in boards if d["slug"] not in public]
+        for d in shut if all_boards else fits(shut, "title_en", "title_sl", "slug")[:3]:
+            self.own_boards[f"/dashboards/{d['slug']}"] = self._board(d)
+        boards = [d for d in boards if d["slug"] in public]
         found: dict[str, list[Row]] = {
             "pages": [
                 {"path": self._link(p["path"], p["title"]), "title": p["title"], "about": p["about"]}

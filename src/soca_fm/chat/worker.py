@@ -54,6 +54,7 @@ STEP = {
     "objects": "find",
     "scenarios": "read",
     "accuracy": "read",
+    "jobs": "read",
 }
 log = logging.getLogger("soca_fm.chat")
 
@@ -85,11 +86,16 @@ SAY = {
         "en": "Some data on this site are not open to everybody; this is said with every such answer, whatever was asked for.",
         "sl": "Nekateri podatki na tej strani niso odprti vsem; to piše ob vsakem takem odgovoru, ne glede na vprašanje.",
     },
+    "own_boards": {
+        "en": "Dashboards that fit and are open to you, though not to everybody, are among the links.",
+        "sl": "Med povezavami so tudi ustrezne nadzorne plošče, ki so odprte vam, ne pa vsem.",
+    },
     "links": {
         "en": "I have no value that answers this. These pages are the nearest that I found.",
         "sl": "Vrednosti, ki bi odgovorila na to, nimam. Najbližje so te strani, ki sem jih našel.",
     },
 }  # fmt: skip
+OWN_BOARDS = 12  # links
 LINKS = {"hazard": ("/alerts", "/situation", "/forecasts"), "only_reads": (), "off_topic": ()}
 
 
@@ -273,6 +279,10 @@ def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Ro
     links = _links(desk, final.links)
     if not links and by == "server" and not desk.results:
         links = _links(desk, list(desk.links))
+    if desk.own_boards:  # the model knows nothing of them, now or in the next question
+        outcome, why = "answer", "hidden"
+        text = f"{text}\n{SAY['own_boards'][lang]}"
+        links += [{"path": p, "title": title, "note": None} for p, title in list(desk.own_boards.items())[:OWN_BOARDS]]
     blocks = desk.shown(words.used(final.text) if by == "model" else set())
     if links:
         blocks.append({"type": "links", "items": links})

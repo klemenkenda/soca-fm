@@ -72,7 +72,8 @@
     "missing": "Koliko podatkov je prišlo in koliko jih običajno pride, pri virih, ki prihajajo redno. Kjer zgodovino vira še prenašamo, še neprenesene vrednosti štejejo kot manjkajoče.",
     "objects": "Objekti iz registrov, ki zdaj obstajajo.",
     "scenario": "Zadnji končani izračun shranjenega scenarija.",
-    "accuracy": "Preizkusi naših napovedi na preteklih podatkih ob preprosti metodi: vrednosti ob istem času en cikel prej."
+    "accuracy": "Preizkusi naših napovedi na preteklih podatkih ob preprosti metodi: vrednosti ob istem času en cikel prej.",
+    "jobs": "Zapisi nadzornikov strojev, kot so na strani Obratovanje."
   },
   "note": {
     "no_cause": "Povezanost ne pokaže vzroka."

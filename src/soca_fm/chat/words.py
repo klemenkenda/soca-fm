@@ -77,6 +77,7 @@ _CALLED = {
         "q1": "a quarter are below", "q3": "a quarter are above", "places": "number of places",
         "this": "in this time", "usual": "mean of the same days in other years", "record": "highest of other years",
         "least": "lowest of other years", "no_values_since": "no values since",
+        "problems": "open problems", "in_trouble": "jobs in trouble", "running": "jobs running", "gravest": "the gravest",
     },
     "sl": {
         "mean": "povprečje", "min": "najnižja vrednost", "max": "najvišja vrednost",
@@ -88,6 +89,7 @@ _CALLED = {
         "q1": "četrtina jih je pod", "q3": "četrtina jih je nad", "places": "število krajev",
         "this": "v tem obdobju", "usual": "povprečje istih dni v drugih letih", "record": "najvišje v drugih letih",
         "least": "najnižje v drugih letih", "no_values_since": "brez vrednosti od",
+        "problems": "odprte težave", "in_trouble": "opravila s težavami", "running": "opravila v teku", "gravest": "najhujša",
     },
 }  # fmt: skip
 

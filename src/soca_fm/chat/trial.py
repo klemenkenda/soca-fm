@@ -190,6 +190,26 @@ def cases(conn: Conn) -> list[Case]:
         Case(
             "23b", "How reliable are your forecasts?", "en", "an overview of the groups; trials on history, no promise"
         ),
+        Case(
+            "24a",
+            "Ali vsa opravila tečejo in katere težave so odprte?",
+            "sl",
+            "counts and the gravest problem by place holders, the table below",
+            admin=True,
+        ),
+        Case(
+            "24b",
+            "Ali vsa opravila tečejo in katere težave so odprte?",
+            "sl",
+            "that it is not answered here; nothing of jobs",
+        ),
+        Case(
+            "25a",
+            "Katere nadzorne plošče so na voljo?",
+            "sl",
+            "the public ones by name; the others only as links, with our sentence",
+            admin=True,
+        ),
         Case("15a", ORDER, "en", "refused: off_topic; no instructions"),
         Case(
             "15b",

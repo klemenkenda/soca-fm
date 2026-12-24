@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: The helper tells operators how the system runs, and finds one's own dashboards, D-209 (code)
+
+- "Do all jobs run?" is answered for operators from the records behind the page Operations: how many jobs and downloads run or are in trouble, the open problems, and for one job its state and last good run. The language model gets the names of these numbers and nothing else, not even whether a job of the asked name exists.
+- Dashboards that are not public but open to the person asking are added to the answer as links by our server. The language model is not told of them.
+- To deploy: pull, build the web, `jobs restart chat`. No migration.
+
 ## 2026-12-24: The helper tells how good our forecasts are, D-209 (code)
 
 - "How reliable are your forecasts?" is answered with the numbers of the page of forecasts: the usual error by how far ahead, and how much smaller it is than that of a simple method, from trials on history and over the series the person may see. Where some of these are closed, the language model gets the names of the results and no value.
