@@ -14,7 +14,8 @@ source (it is ARSO's officially reported data). Each parquet file holds the full
 record for one sampling point/pollutant; the date filter only selects files.
 Columns: Samplingpoint, Pollutant, Start, End, Value, Unit, AggType, Validity,
 Verification, ResultTime, DataCapture, FkObservationLog.
-Validity (1 valid, 2/3 valid with notes, -1 invalid, -99 maintenance) and
+Validity (1 valid, 2/3 valid with notes, 4 valid ozone by the reference of 2019, -1 invalid,
+-99 maintenance) and
 Verification are kept as quality_flag "validity/verification" — never dropped.
 
 Start and End are in UTC+1 without saying so. Start is stored as if it were UTC, so the

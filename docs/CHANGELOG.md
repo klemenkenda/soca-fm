@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: Ozone of the EEA measured by the newer reference is valid (code)
+
+- The EEA marks ozone with validity 4 since 2026: valid, measured by the reference of 2019 (CCQM.O3.2019). The loader did not know the code and gave these values the flag "other". It now reads 4 as valid; preliminary only where the EEA's field for verification says so. All other codes in our files of the EEA are known.
+- No number changes. Means, rules, forecasts and pages leave out only invalid values, and these never were; so nothing has to be computed, trained or judged again.
+- To deploy: pull, `jobs restart loader`. Then the flags already stored, from our own files, with no request to the EEA: `python -m soca_fm.store.loader flags` with `--file raw/eea_aq/<name>.parquet` for each of the 11 tables `E2a_*_00007_*`. Expected on the files of 24 December: 63,949 values; a second run changes 0. About 16 seconds a table in the test. Not beside the backup, the loader's nightly check or `stale_means`.
+- The months of 2026 count as changed for the means by this, though no mean changes: best done before a round of the means that is due anyway. Left alone, the next weekly file (31 December) sets the flags itself.
+- No migration, no web build.
+
 ## 2026-12-24: The page of missing data lists the stations that are silent, D-204 (code)
 
 - New at the top of the page, for operators: "Silent stations", the official live stations without any value for more than a day, with since when and for how long. Also those that are silent for longer than the seven days after which the alerts give up, and those too new for us to know what is usual. A feed that is silent as a whole is one line. After ten lines the rest is folded away.
