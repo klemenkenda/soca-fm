@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-24: MODIS through ORNL: codes for "no value" are not stored (code)
+
+- `modis_ornl` leaves out numbers outside the valid range of a band. They are codes for water, cloud, towns or no data, and one such code had been stored as evapotranspiration.
+- The ranges are from Google Earth Engine's catalogue, GPP from NASA's table as quoted elsewhere. They are to be compared with NASA's own tables before the connector is ever scheduled.
+- The connector is in no schedule (D-019). What is stored already is not touched.
+- To deploy: pull. No restart, no build.
+
 ## 2026-12-24: A sentence on ARSO's daily precipitation (text only)
 
 - The daily precipitation of `arso_meteo` says that its day runs from 7:00 to 7:00 CET: the value of the 5th fell between 7:00 on the 4th and 7:00 on the 5th. No value, time or label changes. The other daily series, snow among them, do not carry it.
