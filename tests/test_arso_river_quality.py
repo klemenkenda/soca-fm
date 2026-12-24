@@ -283,6 +283,17 @@ def test_units_and_stations_are_named_in_one_run(arso, caplog):
     assert "DOC: unit '?' (1x)" in said and "1 stations are not as before: 9999" in said
 
 
+def test_the_corrected_name_of_a_village_is_the_same_station_only_there():
+    def place(name, at=(46.3, 15.1), river="SAVINJA"):
+        return {"river": river, "place": name, "at": at}
+
+    old, new = place("Grušovje"), place("Grušovlje")
+    assert A._changed({"6060": old}, {"6060": new}) == []
+    for code, was, now in (("6061", old, new), ("6060", new, old), ("6060", old, place("Grušovlje", (46.4, 15.1))),
+                           ("6060", old, place("Grušovlje", river="SAVA"))):  # fmt: skip
+        assert len(A._changed({code: was}, {code: now})) == 1
+
+
 def test_a_kept_file_is_loaded_once_it_can_be_read_without_asking_again(arso):
     arso.files[2025] = workbook(Novice=[["Danes"]])
     run = lambda: A.run("archive", default_options(A.SPEC))  # noqa: E731

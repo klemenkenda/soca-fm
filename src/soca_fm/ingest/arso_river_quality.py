@@ -102,6 +102,7 @@ COLUMNS = {
 RIVER, PLACE, CODE, DAY = "vodotok", "ime postaje", "šifra postaje", "datum"
 SAME = {"vodotoki": RIVER, "merilno mesto": PLACE}  # other words in the headings of 2018 and of 2025
 KNOWN_TO = 2024  # the newest year whose stations were compared with those before
+RENAMED = {("6060", "Grušovje", "Grušovlje")}  # 2025 corrects the name of the village; the same place
 MOVED = 0.01  # degrees, about 1 km
 # The older files give places in the former grid (D48/GK), those since 2024 in the present one (D96/TM). The 132 places
 # that are in both and did not move differ by this much, to a few metres.
@@ -363,7 +364,8 @@ def _changed(places: dict[str, dict[str, Any]], found: dict[str, dict[str, Any]]
     out = []
     for code in sorted(places.keys() & found.keys()):
         was, now = places[code], found[code]
-        if any(was[k].lower() != now[k].lower() for k in ("river", "place")):
+        same = was["place"].lower() == now["place"].lower() or (code, was["place"], now["place"]) in RENAMED
+        if was["river"].lower() != now["river"].lower() or not same:
             out.append(f"{code}: {was['river']}, {was['place']} -> {now['river']}, {now['place']}")
         elif was["at"] and now["at"] and max(abs(a - b) for a, b in zip(was["at"], now["at"], strict=True)) > MOVED:
             out.append(f"{code}: {was['at']} -> {now['at']}")
