@@ -35,6 +35,8 @@ PRIVATE = (
     "news_seen",
     "assessment",  # words of operators, and who asked
     "problem_case",
+    "chat_turn",  # what people asked
+    "chat_use",
 )
 # written by the owner alone, on the machine itself: the application cannot send a message to everybody
 OWNERS = ("news",)

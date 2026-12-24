@@ -59,6 +59,7 @@ from .basin import BasinWinter, BasinWinters
 from .battery import Battery, BatteryDays
 from .burja import BurjaCourse, BurjaStorms
 from .chart import SeriesChart
+from .chat import ChatDeleted, ChatQuestion, ChatReady, ChatSent, ChatTurn, ChatTurns
 from .common import (
     Credit,
     Health,
@@ -240,6 +241,12 @@ __all__ = [
     "BurjaCourse",
     "BurjaStorms",
     "Catalogue",
+    "ChatDeleted",
+    "ChatQuestion",
+    "ChatReady",
+    "ChatSent",
+    "ChatTurn",
+    "ChatTurns",
     "Citation",
     "Credit",
     "Dashboard",

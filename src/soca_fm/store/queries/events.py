@@ -198,6 +198,27 @@ def summary(conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime)
     return {"by_hour": by_hour, "cells": cells, "sources": sources}
 
 
+def counts(
+    conn: Conn, access: Access, *, types: list[str] | None, start: dt.datetime, end: dt.datetime, within: int | None
+) -> list[Row]:
+    """How many events began in ``[start, end)``: per type, source and day in Slovenia. ``types``: exactly these.
+    ``within``: only those that touch the geometry of this entity, if the caller sees it."""
+    where = [access.clause("e.access_class", "e.source_id"), "e.t_start >= %(start)s", "e.t_start < %(end)s"]
+    if types is not None:
+        where.append("e.type = ANY(%(types)s)")
+    if within is not None:
+        where.append(
+            "ST_Intersects(e.geom, (SELECT o.geom FROM entity o "
+            f"WHERE o.entity_id = %(within)s AND {access.clause('o.access_class')}))"
+        )
+    return _rows(
+        conn,
+        f"""SELECT e.type, e.source_id, (e.t_start AT TIME ZONE 'Europe/Ljubljana')::date AS day, count(*) AS n
+            FROM event e WHERE {" AND ".join(where)} GROUP BY 1, 2, 3 ORDER BY 3, 1, 2""",
+        {"types": types, "start": start, "end": end, "within": within},
+    )
+
+
 DENSITY_DEG = 0.025  # cells of the map over longer periods: about 2 km by 2.8 km
 AREA = (12.8, 45.0, 17.2, 47.2)  # Slovenia and its surroundings; an earthquake file reaches farther
 

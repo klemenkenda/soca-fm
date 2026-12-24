@@ -13,6 +13,7 @@ import { troubleOf } from '../components/status/trouble';
 import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES, switchLanguage } from '../i18n';
 import type { Page } from '../pages';
+import { HelperButton, HelperPanel } from '../components/chat/Helper';
 import { Icon } from './icons';
 import { BarNews, NewsCount, NewsList, useUnread } from './News';
 import css from './Shell.module.css';
@@ -195,6 +196,7 @@ export function Shell({ pages }: { pages: Page[] }) {
   const { t } = useTranslation();
   const me = useMe();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
   // the menu can be minimized to its icons; the choice is kept in the browser
   const [small, setMini] = useState(() => localStorage.getItem(NAV_KEY) === 'mini');
   useEffect(() => localStorage.setItem(NAV_KEY, small ? 'mini' : 'full'), [small]);
@@ -278,6 +280,7 @@ export function Shell({ pages }: { pages: Page[] }) {
             <Mark />
             <span className={css.name}>{t('app.name')}</span>
           </Link>
+          {narrow && <HelperButton bar on={person?.chat === true} open={asking} setOpen={setAsking} />}
           {narrow && person && <BarNews who={initials(person.login ?? '?')} unread={unread} />}
         </header>
         {person?.pending_role && (
@@ -291,6 +294,8 @@ export function Shell({ pages }: { pages: Page[] }) {
           <Outlet />
         </main>
       </div>
+      {!narrow && <HelperButton on={person?.chat === true} open={asking} setOpen={setAsking} />}
+      <HelperPanel on={person?.chat === true} open={asking} setOpen={setAsking} />
     </div>
   );
 }

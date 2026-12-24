@@ -860,6 +860,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether the helper takes a question now
+         * @description `why` and `opens_at` say what is in the way: switched off, or a limit of the day or month.
+         */
+        get: operations["ready_api_v1_chat_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your questions and their answers
+         * @description All that is kept, the oldest first. Each is deleted 7 days after it was asked.
+         */
+        get: operations["turns_api_v1_chat_questions_get"];
+        put?: never;
+        /**
+         * Ask the helper
+         * @description The question goes to a language model at OpenRouter, with names and results of public data; values of other data
+         *     and who asks do not. Ask again with the `id` until `state` is done or failed.
+         */
+        post: operations["put_api_v1_chat_questions_post"];
+        /**
+         * Delete all your questions and answers
+         * @description Their words are gone at once, also those of a question that is being answered.
+         */
+        delete: operations["delete_api_v1_chat_questions_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/questions/{turn_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One question and its answer
+         * @description While it is worked on, `step` says what is being done.
+         */
+        get: operations["turn_api_v1_chat_questions__turn_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chat/questions/{turn_id}/sent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What left the server
+         * @description The whole text that went to the language model for this question, without its fixed rules.
+         */
+        get: operations["sent_api_v1_chat_questions__turn_id__sent_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboards": {
         parameters: {
             query?: never;
@@ -4422,6 +4511,279 @@ export interface components {
             /** Year */
             year: number;
         };
+        /** ChatChart */
+        ChatChart: {
+            /**
+             * Category
+             * @description Of bars: what they stand for; the first of a point is its name.
+             */
+            category?: ("hour" | "weekday" | "month" | "year" | "each_month") | null;
+            /** From */
+            from?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "line" | "bars";
+            /** Series */
+            series: components["schemas"]["ChatLine"][];
+            /** To */
+            to?: string | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "chart";
+        };
+        /** ChatColumn */
+        ChatColumn: {
+            /**
+             * Title
+             * @description In the language of the page.
+             */
+            title: string;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** ChatDeleted */
+        ChatDeleted: {
+            /**
+             * Deleted
+             * @description Questions with their answers.
+             */
+            deleted: number;
+        };
+        /** ChatLine */
+        ChatLine: {
+            /**
+             * Few Values
+             * @description Bars with too few values to be ranked.
+             */
+            few_values?: string[];
+            /** Name */
+            name: string;
+            /**
+             * Points
+             * @description Time (or name of a bar) and value; null is a gap.
+             */
+            points: [
+                string,
+                number | null
+            ][];
+            /** Series Id */
+            series_id?: number | null;
+            /**
+             * Unit
+             * @description As the registry writes it.
+             */
+            unit?: string | null;
+        };
+        /** ChatLink */
+        ChatLink: {
+            /** Note */
+            note?: string | null;
+            /**
+             * Path
+             * @description A page of this site.
+             * @example /entities/12
+             */
+            path: string;
+            /** Title */
+            title: string;
+        };
+        /** ChatLinks */
+        ChatLinks: {
+            /** Items */
+            items: components["schemas"]["ChatLink"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "links";
+        };
+        /** ChatMethod */
+        ChatMethod: {
+            /**
+             * How
+             * @example latest
+             * @example summary
+             * @example mean_by_month
+             * @example total_by_year
+             * @example correlation_hours
+             * @example events
+             */
+            how: string;
+            /** Items */
+            items: components["schemas"]["ChatOrigin"][];
+            /**
+             * Notes
+             * @description no_cause: a correlation shows no cause.
+             */
+            notes?: "no_cause"[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "method";
+        };
+        /** ChatOrigin */
+        ChatOrigin: {
+            /** From */
+            from?: string | null;
+            /** Licence */
+            licence?: string | null;
+            /** Licence Url */
+            licence_url?: string | null;
+            /**
+             * Missing
+             * @description Share of the expected values; null: not known.
+             */
+            missing?: number | null;
+            /**
+             * N
+             * @description Values used.
+             */
+            n: number;
+            /** Publisher */
+            publisher?: string | null;
+            /** Quantity */
+            quantity?: string | null;
+            /**
+             * Source
+             * @description Its name in the catalogue.
+             */
+            source?: string | null;
+            /** Title */
+            title: string;
+            /** To */
+            to?: string | null;
+            /** Unit */
+            unit?: string | null;
+        };
+        /** ChatQuestion */
+        ChatQuestion: {
+            /**
+             * After
+             * @description The question this one goes on from; null begins anew.
+             */
+            after?: number | null;
+            /**
+             * Lang
+             * @description Of the page.
+             * @enum {string}
+             */
+            lang: "en" | "sl";
+            /**
+             * Page
+             * @description Path of the page.
+             */
+            page?: string | null;
+            /**
+             * Question
+             * @description No personal data: a language model reads it.
+             */
+            question: string;
+        };
+        /** ChatReady */
+        ChatReady: {
+            /**
+             * Left Today
+             * @description Questions this person has left today.
+             */
+            left_today: number;
+            /** Opens At */
+            opens_at?: string | null;
+            /** Ready */
+            ready: boolean;
+            /**
+             * Why
+             * @description Why no question is taken: a limit for all (day, month), or for this person.
+             */
+            why?: ("off" | "no_key" | "day" | "month" | "person") | null;
+        };
+        /** ChatSent */
+        ChatSent: {
+            /**
+             * Text
+             * @description Exactly what left the server for this question; null: nothing did.
+             */
+            text?: string | null;
+        };
+        /** ChatTable */
+        ChatTable: {
+            /** Columns */
+            columns: components["schemas"]["ChatColumn"][];
+            /**
+             * More
+             * @description Rows left out.
+             */
+            more: number;
+            /** Rows */
+            rows: (string | number | null)[][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "table";
+        };
+        /** ChatTurn */
+        ChatTurn: {
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /** Blocks */
+            blocks: (components["schemas"]["ChatLinks"] | components["schemas"]["ChatChart"] | components["schemas"]["ChatTable"] | components["schemas"]["ChatMethod"])[];
+            /**
+             * Error
+             * @example timeout
+             * @example day
+             * @example bad_answer
+             * @example provider
+             * @example withheld
+             */
+            error?: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Lang
+             * @enum {string}
+             */
+            lang: "en" | "sl";
+            /** Made At */
+            made_at?: string | null;
+            /** Outcome */
+            outcome?: ("answer" | "refused" | "nothing") | null;
+            /** Question */
+            question: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "queued" | "working" | "done" | "failed";
+            /** Step */
+            step?: ("find" | "read" | "compute" | "write") | null;
+            /** Suggestions */
+            suggestions: string[];
+            /**
+             * Text
+             * @description Plain text in the language of the question.
+             */
+            text?: string | null;
+            /**
+             * Why
+             * @description Why our server wrote the words, or why the question was refused.
+             */
+            why?: ("hidden" | "numbers" | "hazard" | "only_reads" | "off_topic") | null;
+            /** Written By */
+            written_by?: ("model" | "server") | null;
+        };
+        /** ChatTurns */
+        ChatTurns: {
+            /** Items */
+            items: components["schemas"]["ChatTurn"][];
+        };
         /** Citation */
         Citation: {
             /**
@@ -7648,6 +8010,12 @@ export interface components {
         Me: {
             /** Anonymous */
             anonymous: boolean;
+            /**
+             * Chat
+             * @description The helper on the pages is switched on for this person; whether it takes a question now says `/chat`. False for a visitor or a token.
+             * @default false
+             */
+            chat: boolean;
             /** Login */
             login?: string | null;
             /**
@@ -14738,6 +15106,332 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Catalogue"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    ready_api_v1_chat_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatReady"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    turns_api_v1_chat_questions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatTurns"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    put_api_v1_chat_questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatTurn"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Off, a limit is reached, or one is being answered. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_api_v1_chat_questions_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatDeleted"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    turn_api_v1_chat_questions__turn_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                turn_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatTurn"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sent_api_v1_chat_questions__turn_id__sent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                turn_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSent"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description An argument cannot be used. */

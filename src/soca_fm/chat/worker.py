@@ -1,0 +1,333 @@
+"""The service ``chat`` (D-205): answers one question after another, and forgets old conversations.
+
+The only place of the helper that calls the model. It works with the rights that the person has at that moment, and
+nothing that a tool did not allow leaves (``tools``). The answer is checked by ``words``; one that does not hold is
+written by us.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import logging
+import re
+import time
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from soca_fm import admins_only
+from soca_fm.assist import Setup, ask, bundle, model
+from soca_fm.auth import access as auth_access
+from soca_fm.auth.errors import AuthError
+from soca_fm.config import get_settings
+from soca_fm.ingest import common as ingest
+
+from . import setup, store, talk, words
+from .pages import PAGES
+from .tools import ZONE, Desk
+
+Conn = psycopg.Connection[Any]
+Row = dict[str, Any]
+Transport = httpx.BaseTransport | None
+POLL_S, BEAT_S, SIDE_S = 1.0, 60.0, 3600.0
+TOTAL_S = 75.0  # for one question; after it no new round begins
+LOCK = 2035_0001
+EARLIER = 3
+TOLD_MAX = 9000  # characters of one tool's answer
+STEP = {"find": "find", "series_of": "find", "latest": "read", "analyse": "compute", "events": "compute"}
+log = logging.getLogger("soca_fm.chat")
+
+# what we write ourselves
+SAY = {
+    "hazard": {
+        "en": "I give no advice on safety and no forecasts. Follow the warnings of ARSO and Civil Protection; in danger "
+              "call 112. These pages show the measurements and the open alerts.",
+        "sl": "O varnosti ne svetujem in ničesar ne napovedujem. Upoštevajte opozorila ARSO in Civilne zaščite; v nevarnosti "
+              "pokličite 112. Na teh straneh so meritve in odprta opozorila.",
+    },
+    "only_reads": {
+        "en": "I can only find and show things; I change nothing.",
+        "sl": "Znam samo iskati in prikazati; ničesar ne spreminjam.",
+    },
+    "off_topic": {
+        "en": "I can only help with this site and its data.",
+        "sl": "Pomagam lahko samo pri tej strani in njenih podatkih.",
+    },
+    "nothing": {"en": "I found nothing that fits.", "sl": "Ničesar ustreznega nisem našel."},
+    "links": {"en": "This is what I found.", "sl": "To sem našel."},
+}  # fmt: skip
+LINKS = {"hazard": ("/alerts", "/situation", "/forecasts"), "only_reads": (), "off_topic": ()}
+
+
+class Gone(Exception):
+    """The person deleted the conversation while we worked."""
+
+
+def _where(desk: Desk, page: str | None) -> Row | None:
+    """The page the person is on, as far as it may be told."""
+    if not page:
+        return None
+    known = next((p for p in PAGES if p.path == page), None)
+    if known:
+        return {
+            "path": desk._link(page, known.title(desk.lang)),
+            "title": known.title("en"),
+            "about": known.about("en"),
+        }
+    m = re.fullmatch(r"/(entities|series)/(\d{1,9})", page)
+    if m and m[1] == "series":
+        number = desk.outside(int(m[2]))
+        return {"path": f"/series/{number}", "series_id": number}
+    if m:
+        row = desk.conn.execute(
+            f"SELECT e.name, e.type FROM entity e WHERE e.entity_id = %s AND {desk.nobody.clause('e.access_class')}",
+            [int(m[2])],
+        ).fetchone()
+        if row is None:
+            return None
+        out = {"path": desk._link(page, row[0]), "place": int(m[2]), "name": desk._tell(row[0]), "type": row[1]}
+        gone = desk.ended(int(m[2]))
+        return {**out, "place_ended": gone[int(m[2])]} if gone else out
+    m = re.fullmatch(r"/catalogue/sources/([a-z0-9_]{1,60})", page)
+    return {"path": page, "source": m[1]} if m and m[1] in desk._sources else None
+
+
+def _earlier(conn: Conn, desk: Desk, row: Row, names: list[str]) -> list[Row]:
+    """The questions before this one. Of an answer that we wrote ourselves nothing is told: it can hold closed values."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        found = cur.execute(
+            "WITH RECURSIVE back AS (SELECT t.*, 1 AS far FROM chat_turn t WHERE turn_id = %(after)s AND user_id = %(user)s "
+            "UNION ALL SELECT t.*, b.far + 1 FROM chat_turn t JOIN back b ON t.turn_id = b.after_id "
+            "WHERE t.user_id = %(user)s AND b.far < %(most)s) "
+            "SELECT question, text, written_by, calls FROM back WHERE state = 'done' ORDER BY far",
+            {"after": row["after_id"], "user": row["user_id"], "most": EARLIER},
+        ).fetchall()
+    return [
+        {
+            "question": bundle.clean(r["question"], names, 500)[0],
+            "answer": r["text"][:600] if r["written_by"] == "model" else "shown on the page; not repeated here",
+            "tools": [{**c, "arguments": desk.theirs(c["arguments"])} for c in r["calls"][-4:]],
+        }
+        for r in reversed(found)
+    ]
+
+
+def _update(conn: Conn, turn_id: int, **what: Any) -> None:
+    columns = ", ".join(f"{k} = %s" for k in what)  # names from this file only
+    values = [Jsonb(v) if isinstance(v, list | dict) else v for v in what.values()]
+    if not conn.execute(f"UPDATE chat_turn SET {columns} WHERE turn_id = %s", [*values, turn_id]).rowcount:
+        raise Gone
+
+
+def _fail(conn: Conn, turn_id: int, why: str) -> None:
+    _update(conn, turn_id, state="failed", error=why, made_at=dt.datetime.now(dt.UTC))
+
+
+def _links(desk: Desk, paths: Any) -> list[Row]:
+    """Only paths that a tool gave in this question; the titles are ours."""
+    ours = dict.fromkeys(desk.path(p) for p in paths)
+    return [{"path": p, "title": desk.links[p], "note": None} for p in ours if p in desk.links][:5]
+
+
+def finish(desk: Desk, final: talk.Final, question: str, known: list[str]) -> Row:
+    """The answer for the page: the model's words where they hold, else ours."""
+    lang, blocks, by, why = final.lang, list(desk.blocks), "model", None
+    if final.outcome == "refused":
+        why = final.why or "off_topic"
+        for path in LINKS[why]:
+            page = next(p for p in PAGES if p.path == path)
+            desk._link(path, page.title(desk.lang))
+        links = _links(desk, LINKS[why])
+        return {"outcome": "refused", "written_by": "server", "why": why, "text": SAY[why][lang], "suggestions": [],
+                "blocks": [{"type": "links", "items": links}] if links else []}  # fmt: skip
+    outcome = final.outcome if not desk.results else "answer"
+    names = [*desk.names, *known]
+    try:
+        text = words.fill(" ".join(final.text.split()), desk.results, question, names, lang)
+        if not text:
+            raise words.NotFromData("no words")
+    except words.NotFromData as e:
+        by, why = "server", "hidden" if any(r.hidden for r in desk.results.values()) else "numbers"
+        log.info("the words are ours: %s", e)
+        text = words.own(desk.results, lang) or SAY["nothing" if outcome == "nothing" else "links"][lang]
+    more = []
+    for s in final.suggestions if by == "model" else []:
+        try:
+            more.append(words.fill(" ".join(s.split())[:150], {}, question, names, lang))
+        except words.NotFromData:
+            continue
+    links = _links(desk, final.links)
+    if links:
+        blocks.append({"type": "links", "items": links})
+    return {"outcome": outcome, "written_by": by, "why": why, "text": text, "suggestions": more[:3], "blocks": blocks}
+
+
+class Stopped(Exception):
+    """No answer. ``why`` is for the page."""
+
+    def __init__(self, why: str) -> None:
+        super().__init__(why)
+        self.why = why
+
+
+def work(
+    desk: Desk,
+    limits: Setup,
+    asked: Row,
+    earlier: list[Row],
+    names: list[str],
+    use_id: int,
+    note: Callable[..., None],
+    transport: Transport = None,
+) -> Row:
+    """One question from beginning to end: what the page shows, with the tools chosen. ``note`` is told how it goes:
+    ``step=...``, and ``sent=...`` before anything leaves. Raises ``Stopped``."""
+    conn, began = desk.conn, time.monotonic()
+    question = bundle.clean(asked["question"], names, 500)[0]
+    today = dt.datetime.now(ZONE)
+    first = {
+        "question": question,
+        "page_language": asked["lang"],
+        "today": today.strftime("%Y-%m-%d, %A, %H:%M"),
+        "person_is_on": _where(desk, asked["page"]),
+        "earlier": earlier,
+    }
+    messages: list[Row] = [{"role": "user", "content": json.dumps(first, ensure_ascii=False)}]
+    known = [str(today.year), *(e["answer"] for e in earlier), *(e["question"] for e in earlier)]
+    calls: list[Row] = []
+    for i in range(talk.ROUNDS):
+        last = i == talk.ROUNDS - 1 or time.monotonic() - began > TOTAL_S - talk.SECONDS
+        payload = talk.body(limits.model, messages, last)
+        text = json.dumps(payload["messages"], ensure_ascii=False)
+        if any(admins_only.named(part) for part in (text, question)):
+            raise Stopped("withheld")
+        most = talk.highest_cost(payload)
+        if limit := store.reserve(conn, limits, use_id, most):
+            raise Stopped(limit)
+        note(sent=text)
+        try:
+            said = talk.say(limits, payload, transport)
+        except model.Failed as e:
+            store.settle(conn, use_id, most, e.cost)
+            log.warning("no answer: %s", e.reason or e.code)
+            raise Stopped(e.code) from None
+        store.settle(conn, use_id, most, said.cost, said.tokens_in, said.tokens_out)
+        if said.final is not None and not said.calls:
+            done = finish(desk, said.final, question, known)
+            conn.execute(
+                "UPDATE chat_use SET outcome = %s, seconds = %s WHERE use_id = %s",
+                [done["outcome"], time.monotonic() - began, use_id],
+            )
+            return {**done, "calls": calls}
+        if last:
+            break
+        messages.append(said.message)
+        for c in said.calls:
+            note(step=STEP.get(c.name, "find"))
+            try:
+                told = desk.run(c.name, c.args)
+            except psycopg.errors.QueryCanceled:
+                told = {"error": "this took too long: ask for a shorter time or fewer series"}
+            if "error" not in told:
+                calls.append({"tool": c.name, "arguments": desk.ours(c.args)})
+            text = json.dumps(told, ensure_ascii=False)
+            if len(text) > TOLD_MAX:
+                text = json.dumps({"error": "too much was found: name it more closely"})
+            messages.append({"role": "tool", "tool_call_id": c.id, "content": text})
+        note(step="write")
+    raise Stopped("bad_answer")
+
+
+def _answer(conn: Conn, row: Row, transport: Transport) -> None:
+    turn_id, limits = row["turn_id"], setup()
+    if limits.why_not:
+        return _fail(conn, turn_id, limits.why_not)
+    person = auth_access.for_user(conn, row["user_id"], via="session", second_factor=row["full_role"])
+    names = ask.account_names(conn)
+
+    def note(**what: Any) -> None:
+        _update(conn, turn_id, **what)
+
+    desk = Desk(conn, person, row["lang"])
+    earlier = _earlier(conn, desk, row, names)
+    try:
+        done = work(desk, limits, row, earlier, names, store.use(conn, turn_id), note, transport)
+    except Stopped as e:
+        return _fail(conn, turn_id, e.why)
+    return _update(conn, turn_id, state="done", step=None, made_at=dt.datetime.now(dt.UTC), **done)
+
+
+def answer_next(conn: Conn, transport: Transport = None) -> bool:
+    """The next question. False: there is none. ``conn`` commits by itself."""
+    conn.execute(
+        "UPDATE chat_turn SET state = 'failed', error = 'timeout', made_at = now() "
+        "WHERE state = 'queued' AND asked_at < now() - %s",
+        [store.WAIT],
+    )
+    with conn.cursor(row_factory=dict_row) as cur:
+        row = cur.execute(
+            "UPDATE chat_turn SET state = 'working', step = 'find' WHERE turn_id = "
+            "(SELECT turn_id FROM chat_turn WHERE state = 'queued' ORDER BY turn_id FOR UPDATE SKIP LOCKED LIMIT 1) "
+            "RETURNING *"
+        ).fetchone()
+    if row is None:
+        return False
+    try:
+        try:
+            _answer(conn, row, transport)
+        except AuthError:  # the account was closed in the meantime
+            _fail(conn, row["turn_id"], "failed")
+        except (psycopg.OperationalError, Gone):
+            raise
+        except Exception:
+            log.exception("question %d", row["turn_id"])
+            _fail(conn, row["turn_id"], "failed")
+    except Gone:
+        log.info("question %d was deleted", row["turn_id"])
+    return True
+
+
+def _beat(n: int) -> None:
+    for hook in ingest.ON_WRITE:
+        hook("chat", "heartbeat", "pass", n)
+
+
+def run(poll_s: float = POLL_S, passes: int | None = None, transport: Transport = None) -> None:
+    """The service."""
+    url = get_settings().database_url
+    if not url:
+        raise RuntimeError("SOCA_FM_DATABASE_URL is not set (configs/secrets.env): no database to talk to.")
+    done, beaten, side = 0, float("-inf"), float("-inf")
+    while passes is None or done < passes:
+        try:
+            with psycopg.connect(url, autocommit=True, connect_timeout=10, application_name="soca_fm.chat") as conn:
+                conn.execute("SET statement_timeout = '20s'")
+                got = conn.execute("SELECT pg_try_advisory_lock(%s)", [LOCK]).fetchone()
+                if not got or not got[0]:
+                    raise psycopg.OperationalError("another worker of the helper is running")
+                conn.execute(
+                    "UPDATE chat_turn SET state = 'failed', error = 'failed', made_at = now() WHERE state = 'working'"
+                )
+                while passes is None or done < passes:
+                    n = 0
+                    while answer_next(conn, transport):
+                        n += 1
+                    if time.monotonic() - side >= SIDE_S:
+                        side = time.monotonic()
+                        store.purge(conn)
+                    done += 1
+                    if n or time.monotonic() - beaten >= BEAT_S:
+                        _beat(n)
+                        beaten = time.monotonic()
+                    if passes is None or done < passes:
+                        time.sleep(poll_s)
+        except psycopg.OperationalError as e:
+            if passes is not None:
+                raise
+            log.warning("database: %s; again in 60 s", e)
+            time.sleep(60)
