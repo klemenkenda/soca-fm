@@ -152,7 +152,7 @@ EXPECTED = {
         "mm",
         "sum",
         None,
-        "instant",
+        "period_end",
         "feed",
         "measured",
         True,
@@ -269,6 +269,19 @@ def test_hourly_groundwater_is_the_level_relative_to_the_surface(by_key):
     assert {(n.quantity_code, n.unit) for n in hourly} == {("groundwater_level_rel_surface", "cm")}
     assert {(n.quantity_code, n.unit) for n in daily} == {("groundwater_level", "m")}
     assert all(n.meta["valid_min"] < 0 for n in hourly)  # the range of the quantity it really is
+
+
+def test_a_half_hour_of_arso_ends_at_its_stamp_and_a_momentary_value_does_not():
+    def label(key):
+        return normalise.normalise(
+            "arso_meteo", {"series_id": f"arso:meteo:{key}", "variable": key.split(":")[-1]}
+        ).time_label
+
+    assert {
+        label(f"halfhourly:1828:{v}") for v in ("t2m", "t2mmax", "t2mmin", "padavine", "energija_gl", "veter_hitrost")
+    } == {"period_end"}
+    assert label("halfhourly:1828:t2m_termin") == label("halfhourly:1828:rh_termin") == "instant"
+    assert label("daily:1828:t2m_klima") != "period_end"
 
 
 def test_what_is_flagged_for_review(by_key):

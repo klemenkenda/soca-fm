@@ -759,6 +759,8 @@ def _time_label(source: str, m: dict[str, Any], period: str | None, statistic: s
     said = str(m.get("time_label") or "")
     if said in ingest_meta.TIME_LABELS:
         return said
+    if source == "arso_meteo" and str(m.get("series_id") or "").startswith("arso:meteo:halfhourly:"):
+        return "instant" if statistic == "instant" else "period_end"  # shown by the data, see the connector
     note = " ".join(str(m.get(k) or "") for k in ("time_label", "timestamp_means", "timestamp_note")).lower()
     if "calendar day" in note or "local date" in note or "monday of the reporting week" in note:
         return "local_day"

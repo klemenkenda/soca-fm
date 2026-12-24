@@ -12,6 +12,12 @@ Datasets (station types: 4 automatic, 3 main, 2 climatological, 1 precipitation)
 
 Payload is a JS object literal inside XML CDATA (``AcademaPUJS.set({...})``).
 Time keys = minutes since 1800-01-01 00:00 in FIXED CET (UTC+1, no DST).
+A half-hourly mean, sum, highest or lowest value belongs to the interval that ENDS at its time stamp; the values "termin"
+are of that moment. ARSO's word for it we do not have; what our data show (24 December 2026):
+- means of temperature fit the momentary values before the stamp at every station, in five periods from 2016 to 2026;
+- the middle of the sun's energy on clear days lies 15 minutes after true noon for half hours, and the stamps are those of live;
+- rain against the daily amounts: "end" is nearer in 70 % of 5,715 station days. Open: at Rateče only in 18 %.
+The registry sets the label (``normalise._time_label``).
 The backend times out after ~15 s (HTTP 502): chunk 10-min data by ≤1 month
 and daily data by ≤5 years, requests sequential. Lag ≈ 1 day.
 Politeness: one worker by default and a pause of --pause seconds (default 15, so at
