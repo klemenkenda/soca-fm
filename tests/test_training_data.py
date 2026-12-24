@@ -203,7 +203,7 @@ def world(db_schema, monkeypatch):
             ids[key] = conn.execute(
                 """INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, period, time_label, kind, access_class,
                                        backend, first_ts, last_ts, n_obs)
-                   SELECT %s, s.source_id, %s, q.quantity_id, %s, 'x', %s, '1 hour', 'period_end', 'measured', s.access_class, 'db', %s, %s, %s
+                   SELECT %s, s.source_id, %s, q.quantity_id, %s, q.unit, %s, '1 hour', 'period_end', 'measured', s.access_class, 'db', %s, %s, %s
                      FROM source s, quantity q WHERE s.name = %s AND q.code = %s RETURNING series_id""",
                 [key, place, quantity, statistic, start, now - dt.timedelta(hours=1), hours, source, quantity],
             ).fetchone()[0]  # fmt: skip
@@ -321,6 +321,46 @@ def test_judge_answer_and_export(world, tmp_path):
     manifest = export.export(conn, tmp_path / "inside", Choice(), inside=True)
     dose = pq.read_table(tmp_path / "inside" / "data" / "radiation_1h.parquet").to_pandas()
     assert manifest["stays_here"] and len(dose) == 2399 and dose["value"].max() < 100
+
+
+def test_the_range_is_that_of_the_unit_of_the_series_and_one_without_means_stops_nothing(world):
+    from soca_fm.store import maintenance
+    from soca_fm.training_data import count
+
+    conn, ids, now = world
+    conn.execute(
+        "INSERT INTO quantity (code, name_en, name_sl, unit, valid_min, valid_max) VALUES ('land_surface_temperature', 'x', 'x', 'K', 213.15, 353.15), "
+        "('electric_current', 'x', 'x', 'A', 0, 100) ON CONFLICT (code) DO UPDATE SET unit = excluded.unit, valid_min = excluded.valid_min, "
+        "valid_max = excluded.valid_max"
+    )
+    #          quantity, unit, its own range, what is added to values of about 10, an impossible one, are there means of it
+    rows = {"cel": ("land_surface_temperature", "Cel", -60, 80, 0, 200, True),
+            "kelvin": ("land_surface_temperature", "K", None, None, 273.15, 20, True),
+            "ma": ("electric_current", "mA", 0, 5000, 1000, 9000, True),
+            "norange": ("electric_current", "mA", None, None, 1000, None, True),
+            "nomeans": ("electric_current", "A", None, None, 10, None, False)}  # fmt: skip
+    for key, (quantity, unit, lo, hi, add, wrong, means) in rows.items():
+        meta = {k: v for k, v in (("valid_min", lo), ("valid_max", hi)) if v is not None}
+        ids[key] = conn.execute(
+            """INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, period, time_label, kind, access_class, backend, first_ts, last_ts, n_obs, meta)
+               SELECT %s, r.source_id, r.entity_id, q.quantity_id, 'v', %s, 'mean', r.period, r.time_label, r.kind, 'public', 'db', r.first_ts, r.last_ts, r.n_obs, %s
+                 FROM series r, quantity q WHERE r.series_id = %s AND q.code = %s RETURNING series_id""",
+            [key, unit, json.dumps(meta), ids["rain"], quantity],
+        ).fetchone()[0]
+        values = noise(2400, 7) + add
+        if wrong is not None:
+            values[50] = wrong
+        if means:
+            with conn.cursor() as cur:
+                cur.executemany("INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, %s, %s, 0)",
+                                [(ids[key], now - dt.timedelta(hours=2400 - i), float(v)) for i, v in enumerate(values)])  # fmt: skip
+    maintenance.aggregates(pause_s=0, conn=conn, first_day=(now - dt.timedelta(days=100)).date())
+    count.run(conn, now)
+    got = {k: (why, sum(used)) for k, why, used in conn.execute(
+        "SELECT r.key, t.reason, t.used FROM training_series t JOIN series r USING (series_id)").fetchall()}  # fmt: skip
+    assert got["cel"] == got["kelvin"] == got["ma"] == (None, 2399)  # only the impossible hour is left out
+    assert got["norange"] == (None, 2400)  # nothing is known of its range: nothing is thrown out
+    assert got["nomeans"] == ("gaps", 0) and got["rain"][0] is None
 
 
 def test_a_set_that_is_not_free_stays_out_of_the_clean_export_though_its_source_is_public(world, tmp_path):
