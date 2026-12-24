@@ -1,5 +1,5 @@
 // The choice, the same for all parts of the dashboard: what is shown is also what the files hold.
-import { choose, costOf, DAILY, HOURLY, splitOf, useChosen, type Plan } from './data';
+import { choose, costOf, DAILY, HOURLY, splitOf, turnTo, useChosen, WEEKLY, type Plan } from './data';
 import css from './training.module.css';
 import { useWords } from './words';
 
@@ -12,6 +12,16 @@ export function Buttons<T extends string | number>({ label, value, options, onPi
         <button key={String(v)} type="button" aria-pressed={v === value} onClick={() => onPick(v)}>{name}</button>
       ))}
     </div>
+  );
+}
+
+/** Measured or from satellites, each with its own count; nothing where there is only one of them. */
+export function Origins({ plan }: { plan: Plan }) {
+  const { t, num } = useWords();
+  const c = useChosen();
+  if (plan.origins.length < 2) return null;
+  return (
+    <Buttons label={t('training.originName')} value={c.origin} options={plan.origins.map((o) => [o.code, t('training.withCount', { name: t(`training.origin.${o.code}`), n: num(o.series) })] as const)} onPick={(o) => o && turnTo(o)} />
   );
 }
 
@@ -54,8 +64,14 @@ export function Length({ plan }: { plan: Plan }) {
   const lengths = (floor: number, more: number[]) => [[null, long(floor)] as const, ...more.filter((y) => y > floor).map((y) => [y, long(y)] as const)];
   return (
     <div className={css.length}>
-      <div><h3>{t('training.lengthHourly')}</h3><Buttons label={t('training.lengthHourly')} value={c.min_h} options={lengths(rule.floor_h, HOURLY)} onPick={(min_h) => choose({ min_h })} /></div>
-      <div><h3>{t('training.lengthDaily')}</h3><Buttons label={t('training.lengthDaily')} value={c.min_d} options={lengths(rule.floor_d, DAILY)} onPick={(min_d) => choose({ min_d })} /></div>
+      {c.origin === 'measured' ? (
+        <>
+          <div><h3>{t('training.lengthHourly')}</h3><Buttons label={t('training.lengthHourly')} value={c.min_h} options={lengths(rule.floor_h, HOURLY)} onPick={(min_h) => choose({ min_h })} /></div>
+          <div><h3>{t('training.lengthDaily')}</h3><Buttons label={t('training.lengthDaily')} value={c.min_d} options={lengths(rule.floor_d, DAILY)} onPick={(min_d) => choose({ min_d })} /></div>
+        </>
+      ) : (
+        <div><h3>{t('training.lengthWeekly')}</h3><Buttons label={t('training.lengthWeekly')} value={c.min_w} options={lengths(rule.floor_w, WEEKLY)} onPick={(min_w) => choose({ min_w })} /></div>
+      )}
       {plan.splits.length > 1 && (
         <div><h3>{t('training.split')}</h3><Buttons label={t('training.split')} value={splitOf(plan).id} options={plan.splits.map((s) => [s.id, name(s)] as const)} onPick={(split) => choose({ split })} />
           {cost && (

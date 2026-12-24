@@ -4,7 +4,7 @@ import { useDeferredValue, useState, type CSSProperties } from 'react';
 
 import { colourOf } from '../../components/catalogue/fields';
 import { Answer } from '../../components/states';
-import { Filters, Years } from './Controls';
+import { Filters, Origins, Years } from './Controls';
 import { common, useChosen, useTargets, type Beside, type Plan, type Target } from './data';
 import { Name } from './Single';
 import { Axis, Key, Strip } from './Strip';
@@ -68,6 +68,7 @@ export function Context({ plan }: { plan: Plan }) {
   return (
     <div className={css.root}>
       <p className={css.note}>{t('training.contextLead')}</p>
+      <Origins plan={plan} />
       <div className={css.bar}><Years plan={plan} /></div>
       <Filters plan={plan} />
       <Key />

@@ -8,6 +8,27 @@
   "context": "Od tega s spremljajočimi",
   "left": "Izpuščene",
   "rule": "Uporabna dolžina je najdaljši del brez daljše vrzeli (pri urnih vrednostih {{days}} dni, pri dnevnih {{daysD}} dni), v katerem je vsaj {{share}} % vrednosti. Dovolj za vse tri dele, v letih: za učenje {{hourly}} pri urnih in {{daily}} pri dnevnih vrednostih, za nastavljanje {{validation}}, za preizkus {{test}}.",
+  "ruleWeekly": "Uporabna dolžina je najdaljši del brez vrzeli, daljše od {{days}} dni, v katerem je vrednost vsaj v {{share}} % tednov, saj oblaki pogosto zakrijejo tla. Dovolj za vse tri dele, v letih z vrednostmi: za učenje {{train}}, za nastavljanje {{validation}}, za preizkus {{test}}.",
+  "originName": "Izmerjeno ali iz satelitov",
+  "origin": {
+    "measured": "Izmerjeno",
+    "satellite": "Iz satelitov"
+  },
+  "originMeans": {
+    "measured": "Postaje, števci in drugi merilniki, po urah in dnevih.",
+    "satellite": "Tedenska povprečja iz posnetkov, za kraje, območja in točke na morju."
+  },
+  "allInside": "Vse te vrste so samo za naše učenje in ne gredo naprej.",
+  "elsewhere": {
+    "measured_one": "Med izmerjenimi je {{n}} vrsta",
+    "measured_two": "Med izmerjenimi sta {{n}} vrsti",
+    "measured_few": "Med izmerjenimi so {{n}} vrste",
+    "measured_other": "Med izmerjenimi je {{n}} vrst",
+    "satellite_one": "Iz satelitov je {{n}} vrsta",
+    "satellite_two": "Iz satelitov sta {{n}} vrsti",
+    "satellite_few": "Iz satelitov so {{n}} vrste",
+    "satellite_other": "Iz satelitov je {{n}} vrst"
+  },
   "nValues": "Vrednosti: {{n}}",
   "filled": "polna {{n}} %",
   "heights": "{{name}}: število vrst z vrednostmi v posameznem letu, največ {{n}}",
@@ -21,7 +42,9 @@
     "values": "Vse vrste, ki jih smemo dati naprej, imajo skupaj {{values}} vrednosti, približno {{size}}. To je za brskalnik preveč. Datoteke na strežniku zapiše ta ukaz:",
     "copy": "Kopiraj",
     "copied": "Kopirano",
-    "inside": "Tudi tiste samo za naše učenje: {{n}}. Teh datotek ne dajajte naprej."
+    "inside": "Tudi tiste samo za naše učenje: {{n}}. Teh datotek ne dajajte naprej.",
+    "leadInside": "Datoteki vsebujeta vrste, izbrane na tej strani. Vse so samo za naše učenje: teh datotek ne dajajte naprej. Opis podatkov pove, od kod je kateri del in kako je razdeljen čas.",
+    "valuesInside": "Vse te vrste imajo skupaj {{values}} vrednosti. Datoteke na strežniku zapiše ta ukaz:"
   },
   "search": "Ime ali kraj",
   "source": "Vir",
@@ -43,6 +66,7 @@
   "step": {
     "hour": "urne",
     "day": "dnevne",
+    "week": "tedenske",
     "minutes": "na {{n}} min"
   },
   "sort": "Vrstni red",
@@ -103,7 +127,12 @@
     "many_alike": "veliko je enakih, dovolj jih je {{n}}",
     "household": "kaže, kako živi gospodinjstvo",
     "company": "kaže porabo posameznega podjetja",
-    "doubtful": "v primerjavi z bližnjimi postajami vrednosti niso prave ali med leti niso primerljive"
+    "doubtful": "v primerjavi z bližnjimi postajami vrednosti niso prave ali med leti niso primerljive",
+    "modelled": "izračuna jo model iz posnetkov in vremena, ni izmerjena",
+    "mixed_orbits": "ena vrsta meša prelete iz različnih smeri",
+    "pixels": "pove, koliko se je videlo, ne kaj",
+    "beside_mean": "razpršenost ali percentil, povprečje istega je vzeto",
+    "mirror": "isto kot druga količina, le obrnjeno na glavo"
   },
   "reasonName": {
     "too_short": "Prekratka",
@@ -118,7 +147,12 @@
     "many_alike": "Veliko enakih",
     "household": "Števci gospodinjstev",
     "company": "Števci posameznih podjetij",
-    "doubtful": "Dvomljive vrednosti"
+    "doubtful": "Dvomljive vrednosti",
+    "modelled": "Izračun modela",
+    "mixed_orbits": "Pomešani preleti",
+    "pixels": "Število slikovnih točk",
+    "beside_mean": "Povprečje je že vzeto",
+    "mirror": "Zrcalna slika druge"
   },
   "usable": "Uporabne",
   "stateMeans": {
@@ -128,6 +162,7 @@
   },
   "lengthHourly": "Urne vrednosti: vsaj",
   "lengthDaily": "Dnevne vrednosti: vsaj",
+  "lengthWeekly": "Tedenske vrednosti: vsaj",
   "months_one": "{{n}} mesec",
   "months_two": "{{n}} meseca",
   "months_few": "{{n}} mesece",
