@@ -53,6 +53,7 @@ const Snow = lazy(() => import('./snow/Snow'));
 const RiverBed = lazy(() => import('./bed/Bed'));
 const Market = lazy(() => import('./market/Market'));
 const RiverTown = lazy(() => import('./river/River'));
+const Training = lazy(() => import('./training/Training'));
 const Arrivals = lazy(() => import('./arrivals/Arrivals'));
 
 /** `numbers`: the series of all the numbers on the dashboard, which are asked for together. */
@@ -236,6 +237,16 @@ export function Widget({ widget: w, filters, numbers }: {
         <Frame widget={w} title={t(`arrivals.view.${view}`)}>
           <Suspense fallback={<Loading />}>
             <Arrivals view={view} />
+          </Suspense>
+        </Frame>
+      );
+    }
+    case 'training_data': {
+      const view = w.view ?? 'proposal';
+      return (
+        <Frame widget={w} title={t(`training.view.${view}`)}>
+          <Suspense fallback={<Loading />}>
+            <Training view={view} />
           </Suspense>
         </Frame>
       );

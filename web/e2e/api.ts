@@ -1148,6 +1148,52 @@ export function arrivals(table: Record<string, Answer>, now = Date.now()) {
   table['GET /api/v1/arrivals'] = { body: { items: items.reverse() } };
 }
 
+/** The data for training: made-up series of every group, on a division of time that the server would give. */
+export function training(table: Record<string, Answer>) {
+  const [first, last] = [1961, 2026];
+  const years = (from: number, to: number, holes: Record<number, number> = {}) => Array.from({ length: last - first + 1 }, (_, i) => (first + i < from || first + i > to ? null : (holes[first + i] ?? 99)));
+  const row = (id: number, name: string, domain: string, quantity: string, from: number, to: number, more: object = {}) => ({
+    id: `s${id}`, series_id: id, name, place: 'Lepi Kraj', quantity, unit: 'm³/s', step_s: 3600, domain, source: 'made_up', source_title: 'Made up', licence: 'open', licence_title: 'CC BY 4.0', export: true, stretches: [[`${from}-01-01`, `${to}-12-20`]],
+    state: 'whole', reason: null, first: `${from}-01-01`, last: `${to}-12-20`, usable_years: to - from + 1, usable_first: `${from}-01-01`, usable_last: `${to}-12-20`,
+    parts: { train: Math.max(0, Math.min(2024, to + 1) - from), validation: to === last ? 1 : 0, test: to === last ? 2 : 0 }, values: 8766 * (to - from + 1), share: 99, context: 0, years: years(from, to), ...more,
+  });
+  const river = row(1, 'Flow at Lepi Kraj', 'water', 'discharge', 1961, 2026, { step_s: 86400, values: 24_000, context: 3, stretches: [['1961-01-01', '1990-12-31'], ['1992-06-01', '2026-12-20']], usable_years: 34.6, usable_first: '1992-06-01', years: years(1961, 2026, { 1983: 60, 1991: 0, 1992: 20, 2014: 80 }) });
+  const items = [
+    river,
+    row(2, 'Temperature at Lepi Kraj', 'weather', 'air_temperature', 1995, 2026),
+    row(3, 'PM10 at Novo Mestece', 'air', 'pm10', 2012, 2019, { state: 'train' }),
+    row(4, 'Load of the grid', 'energy', 'electricity_load', 2015, 2026, { export: false, licence: 'inside', licence_title: 'Terms of the operator' }),
+    row(5, 'Cars at Mali Most', 'mobility', 'traffic_count', 2026, 2026, { state: 'short', usable_years: 0.6, parts: { train: 0, validation: 0, test: 0.6 }, share: 91 }),
+    row(6, 'Level at Stari Mlin', 'water', 'water_level', 2026, 2026, { state: 'left', reason: { code: 'too_short', n: 0.1, of: 0.25 }, usable_years: 0.1, parts: { train: 0, validation: 0, test: 0.1 } }),
+  ];
+  const domain = (code: string, whole: number, short: number, train: number, more: object = {}) => ({
+    domain: code, whole, short, train, left: 20, context: whole, values: (whole + short + train) * 90_000, first: '1961-01-01', last: '2026-12-20', soon: [],
+    steps: [{ step_s: 3600, series: whole, values: whole * 80_000, whole: { 2024: Math.round(whole * 0.9), 2025: whole } }, { step_s: 86400, series: short + train, values: (short + train) * 9000, whole: { 2024: 0, 2025: 0 } }],
+    licences: [{ code: 'open', series: whole + short + train }],
+    years: Array.from({ length: last - first + 1 }, (_, i) => Math.round(((whole + short + train) * (i + 4)) / (last - first + 4))), ...more,
+  });
+  const domains = [domain('water', 420, 150, 80), domain('weather', 610, 90, 40), domain('air', 60, 25, 70), domain('energy', 24, 8, 5, { licences: [{ code: 'inside', series: 37 }] }), domain('mobility', 0, 900, 0, { soon: [{ step_s: 86400, series: 310, by: '2027-03-31' }] })];
+  const sum = (of: 'whole' | 'short' | 'train' | 'left' | 'context' | 'values') => domains.reduce((all, d) => all + d[of], 0);
+  table['GET /api/v1/training-data'] = {
+    body: {
+      computed_at: '2026-12-24T03:00:00Z', first_year: first, last_year: last, split: '2024',
+      splits: [{ id: '2024', train_until: '2023-12-31', validation_until: '2024-12-31', test_until: '2026-12-20' }, { id: '2025', train_until: '2024-12-31', validation_until: '2025-12-31', test_until: '2026-12-20' }],
+      rule: { floor_h: 0.25, floor_d: 1, share: 80, max_gap_days: 7, max_gap_days_d: 31, enough: { train_h: 1, train_d: 3, validation: 1, test: 1 } },
+      totals: { whole: sum('whole'), short: sum('short'), train: sum('train'), left: sum('left'), context: sum('context'), values: sum('values') }, domains,
+      reasons: [{ code: 'too_short', series: 70 }, { code: 'stuck', series: 22 }, { code: 'duplicate', series: 8 }],
+      quantities: ['discharge', 'air_temperature', 'pm10', 'electricity_load', 'traffic_count'].map((code) => ({ code, series: 100 })),
+      export: { values: sum('values'), bytes: 1_400_000_000, command: 'python -m soca_fm.training_data write --out FOLDER', inside_series: 37, inside_command: 'python -m soca_fm.training_data write --inside --out FOLDER' }, attribution: [CREDIT],
+    },
+  };
+  table['GET /api/v1/training-data/series'] = { body: { total: items.length, next_cursor: null, items } };
+  const beside = [
+    { ...row(7, 'Rain above Lepi Kraj', 'weather', 'precipitation', 1980, 2026), known: 'past', why: 'catchment_rain' },
+    { ...row(8, 'Forecast of rain', 'weather', 'precipitation', 2024, 2026), known: 'ahead', why: 'weather_issued' },
+    { ...row(9, 'Calendar', 'society', 'calendar', 1961, 2026, { series_id: null, place: null, source: null, source_title: 'Computed' }), known: 'ahead', why: 'calendar' },
+  ];
+  table['GET /api/v1/training-data/context'] = { body: { total: 1, next_cursor: null, items: [{ target: river, beside }] } };
+}
+
 export function fromFile(table: Record<string, Answer>, slug: string): Record<string, Answer> {
   const file = JSON.parse(readFileSync(new URL(`../dashboards/${slug}.json`, import.meta.url), 'utf8')) as {
     title_en: string;
@@ -1165,6 +1211,7 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'kredarica') snow(table);
   if (slug === 'mura') mura(table);
   if (slug === 'new-sources') arrivals(table);
+  if (slug === 'training-data') training(table);
   if (slug === 'kostanjevica') krka(table);
   if (slug === 'property') property(table);
   if (slug === 'radioactivity') radiation(table);

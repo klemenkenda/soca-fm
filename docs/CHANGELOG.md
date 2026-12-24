@@ -10,11 +10,24 @@ Times are local (CET) unless marked UTC.
 - Seven new quantities, among them toluene, xylenes and PM1.
 - To deploy: pull; the supervisor starts the job `eimv` (do not start it by hand); `jobs restart loader`, wait for the first load of `eimv`, then `jobs restart registry` once and `jobs restart api`; web build for the names. No migration.
 
+## 2026-12-24: Training data: which series are good enough to learn from, D-207 (code)
+
+- New dashboard "Training data" for people who are logged in. In front the series one can use, by field, with their years and values, in three groups: enough for learning, tuning and testing; shorter; only to learn from. The least length and the years of the test can be chosen, and all counts follow. Below, every series with a strip of its years and the reason if it is left out, and series with what goes beside them on one line of time.
+- What can be taken: the list and a data card for the choice made, and the command that writes the values on the server. Only what may be passed on, unless asked for by those who may see the rest.
+- New tables (migration 0037), new job `training_data`, once a week at 05:00, which reads the hourly and daily means and judges every series by `configs/corpus/v1.yaml`. Until its first run the dashboard says that there is nothing to show.
+- To deploy: pull; `alembic upgrade head`; `jobs restart api`; start the job `training_data`; web build; load the dashboards. Then the first judgement once by hand.
+
 ## 2026-12-24: River quality from ARSO: the corrected files, and links only to what we got, D-206 (code)
 
 - The first fetch ended at once: ARSO has replaced the file of 2015, and the old address is gone. The addresses are now those on ARSO's pages of 2026, where 2015 to 2019 are corrected files. Where one is gone, the page of that year is read for the present one, a year without a file is left out, and a run makes at most 12 requests.
 - The page of the source linked to files we did not have. It now links only to those we got, with the day.
 - To deploy: pull; `jobs restart api`; web build; `python -m soca_fm.registry sync`. No migration. Then once by hand on sentinel, when it is agreed: `python -m soca_fm.ingest arso_river_quality archive`, and after it `python -m soca_fm.registry sync`, which brings the links.
+
+## 2026-12-24: Road weather readings that cannot be right are marked invalid, D-210 (code)
+
+- Asked by the owner. In the three road weather feeds of NAP an air temperature outside -50 to 50 °C and a dew point outside -60 to 35 °C are marked `invalid` when they arrive. Marked values stay in the store and are not shown as the newest value, in charts or in means.
+- A separate rule marks a relative humidity that has been exactly 0 % at every reading for seven days. 0 % for some hours or days stays valid, and so does the first other reading after a long spell.
+- To deploy: pull; `jobs restart nap`; `python -m soca_fm.ingest._nap_checks --dry`, then without `--dry` (not around midnight UTC): it marks the impossible temperatures of the finished days, and the loader takes the changed tables by itself. Run it once more from 26 December on, when our archive of these feeds is more than a week long: only then can it hold a full spell. No migration, no build of the web.
 
 ## 2026-12-24: Water quality of rivers from ARSO's own files, 2015 to 2024, D-206 (code)
 

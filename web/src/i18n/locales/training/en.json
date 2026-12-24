@@ -1,0 +1,151 @@
+{
+  "all": "All",
+  "allYears": "All years",
+  "since": "Since {{year}}",
+  "years": "Years shown",
+  "taken": "Usable series",
+  "values": "Values in them",
+  "context": "Of them with context",
+  "left": "Left out",
+  "rule": "The usable length is the longest stretch without a gap of more than {{days}} days for hourly and {{daysD}} days for daily values, with at least {{share}} % of the values there. Enough for all three parts means: {{hourly}} years to learn from for hourly and {{daily}} for daily values, {{validation}} to tune and {{test}} to test.",
+  "nValues": "{{n}} values",
+  "filled": "{{n}} % filled",
+  "heights": "{{name}}: series with values in each year, at most {{n}}",
+  "heightsNote": "The height of a column says how many series have values in that year. Each field has its own scale. Choose a field to see only its series below.",
+  "whyLeft": "Why the others are not in it",
+  "files": {
+    "title": "Take the data",
+    "lead": "Both files hold the series chosen on this page that may be passed on. The data card says where each part comes from, under which licence, and how the time is divided.",
+    "list": "List of the series (CSV)",
+    "card": "Data card (Markdown)",
+    "values": "All series that may be passed on have {{values}} values together, about {{size}}. That is too much for a browser. This command writes the files on the server:",
+    "copy": "Copy",
+    "copied": "Copied",
+    "inside": "Also those only for our own use: {{n}}. Do not pass these files on."
+  },
+  "search": "Name or place",
+  "domain": "Field",
+  "quantity": "What is measured",
+  "stepName": "How often",
+  "licence": "What the licence allows",
+  "reason": "Reason",
+  "clear": "Clear the choice",
+  "stateName": "Taken or not",
+  "state": {
+    "whole": "All three parts",
+    "short": "Shorter",
+    "train": "Only to learn from",
+    "left": "Left out"
+  },
+  "step": {
+    "hour": "hourly",
+    "day": "daily",
+    "minutes": "every {{n}} min"
+  },
+  "sort": "Order",
+  "sortBy": {
+    "usable": "Longest first",
+    "name": "By name",
+    "values": "Most values first",
+    "share": "Fullest first"
+  },
+  "nFound_one": "{{n}} series",
+  "nFound_other": "{{n}} series",
+  "nTargets_one": "{{n}} series with others beside it",
+  "nTargets_other": "{{n}} series with others beside them",
+  "nBeside_one": "{{n}} series goes with it",
+  "nBeside_other": "{{n}} series go with it",
+  "more": "Show more ({{n}} left)",
+  "stripOf": "Years of {{name}}",
+  "noYear": "outside this series",
+  "emptyYear": "no values",
+  "yearFull": "{{n}} % filled",
+  "level": {
+    "full": "full year (95 % or more)",
+    "most": "75 to 95 %",
+    "some": "40 to 75 %",
+    "few": "less than 40 %",
+    "none": "nothing"
+  },
+  "part": {
+    "train": "Learning",
+    "validation": "Tuning",
+    "test": "Test"
+  },
+  "contextLead": "A model forecasts the first series better when it also sees others. Only the time that all of them have can be used, shown by the frame. Untick one to see what changes.",
+  "known": {
+    "past": "Known only up to now",
+    "ahead": "Known in advance (calendar, weather forecast)"
+  },
+  "together": "All together from {{from}} to {{to}}: {{years}} years.",
+  "never": "There is no time that all of them have.",
+  "lateOne": "The last to begin is {{name}}.",
+  "earlyOne": "The first to end is {{name}}.",
+  "why": {
+    "too_short": "{{n}} of {{of}} years",
+    "gaps": "{{n}} % filled, {{of}} % is needed",
+    "stuck": "{{n}} % of the values are the same",
+    "licence": "the licence does not allow it",
+    "duplicate": "the same as another series",
+    "samples": "only {{n}} values a year",
+    "constant": "only {{n}} different values",
+    "register": "a number of a register, not a measurement",
+    "circle": "a direction: 359° and 1° are neighbours, it has to be split first",
+    "many_alike": "many are alike, {{n}} of them are enough",
+    "household": "it shows how a household lives",
+    "company": "it shows what a single company uses"
+  },
+  "reasonName": {
+    "too_short": "Too short",
+    "gaps": "Too many gaps",
+    "stuck": "Values do not change",
+    "licence": "Licence",
+    "duplicate": "Twice the same",
+    "samples": "Too few values a year",
+    "constant": "Always the same",
+    "register": "Not a measurement",
+    "circle": "Directions",
+    "many_alike": "Many alike",
+    "household": "Meters of households",
+    "company": "Meters of single companies"
+  },
+  "usable": "Usable",
+  "stateMeans": {
+    "whole": "Enough values to learn from, to tune and to test.",
+    "short": "Good values, but not enough for all three parts.",
+    "train": "Long, but ended before the test begins."
+  },
+  "lengthHourly": "Hourly values: at least",
+  "lengthDaily": "Daily values: at least",
+  "months_one": "{{n}} month",
+  "months_other": "{{n}} months",
+  "nYears_one": "{{n}} year",
+  "nYears_other": "{{n}} years",
+  "split": "Which years for tuning and test",
+  "splitName": "tuning {{a}}, test {{b}}",
+  "means": {
+    "train": "to {{day}}: from these years the model learns.",
+    "validation": "after {{from}}, to {{day}}: on these we choose the best settings.",
+    "test": "after {{from}}, to {{day}}: these the model never sees before; they show how good it really is."
+  },
+  "usableYears": "{{n}} usable years",
+  "perStep": "{{step}}: {{n}}",
+  "terms": {
+    "open": "may be passed on",
+    "inside": "only for our own use",
+    "no": "not allowed"
+  },
+  "beside": {
+    "upstream": "upstream",
+    "same_place": "at the same place",
+    "near": "nearby",
+    "catchment_rain": "rain over the catchment",
+    "calendar": "calendar",
+    "weather_issued": "weather forecast as it was issued",
+    "day_ahead": "known a day ahead"
+  },
+  "soon": "Still too young, {{step}}: {{n}} (most ready by {{day}})",
+  "withoutWeather": "Without the weather forecast from {{from}} to {{to}}: {{years}} years.",
+  "cost": "{{domain}}, {{step}}: {{whole}} of {{all}} series have all three parts. With {{split}} it would be {{better}}.",
+  "notYet": "The series are being counted; they will be here soon."
+}

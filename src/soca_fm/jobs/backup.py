@@ -2,7 +2,7 @@
 
 Three copies, none of which ever deletes anything at its target:
 
-  mirror    data/ -> <backup>/data, without what can be rebuilt (series store, lake, tiles, caches)
+  mirror    data/ -> <backup>/data, without what can be rebuilt (series store, lake, tiles, caches, the training data)
             configs/secrets.env -> <backup>/secrets/
   weekly    the parts that cannot be downloaded again -> <backup>/weekly/<year>-W<week>/, 8 weeks kept;
             protects against a file that was overwritten with something wrong
@@ -38,7 +38,7 @@ from . import common as C
 
 # relative to data/: never copied (rebuilt from the rest, or scratch)
 # and what is for admins only: it must be possible to delete all of it (registry/removal.py)
-SKIP = ("dashboard/series_store", "dashboard/tiles", "_cache", "lake", *(f"raw/{n}" for n in sorted(admins_only.NAMES)))
+SKIP = ("dashboard/series_store", "dashboard/tiles", "_cache", "lake", "corpus", *(f"raw/{n}" for n in sorted(admins_only.NAMES)))
 # relative to data/: live feeds and short-lived provider archives, plus our own records
 PRECIOUS = (
     "raw/nap",

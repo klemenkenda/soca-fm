@@ -3471,6 +3471,40 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **Consequences.** Places are given to a few metres: the older files use the former national grid, and one shift for the whole country stands in for the exact conversion. Lakes, groundwater and the sea have such files too, on the same pages; each would be a source of its own.
 
+## D-207: The data set for training: every measured series is judged by its values, and length sorts instead of throwing out (2026-12-24)
+
+**Context.** The owner wants a dashboard of the series that are good enough for fine-tuning the foundation model (Chronos-2, plan 19), alone and with context, and to get exactly these out as data. The registry's counts cannot tell: a series from 1960 to 1965 and from 2010 to 2015 looks 55 years long, and the half-hourly weather of ARSO states no period.
+
+**Decision.** One definition, `configs/corpus/v1.yaml`, for the weekly judgement, the page and the export. Every threshold stands there with its reason.
+
+- **Judged from the hourly and daily means**, not from the registry: by the hour what is measured at least hourly, else by the day. Values outside the possible range and readings of a sensor that stands still (48 hours, 45 days) are taken out first.
+- **A gap longer than a week (hourly) or a month (daily) ends a stretch;** all stretches above the floor are used. Smaller gaps stay gaps, nothing is filled in: the model takes them as such. The floor is one example, context and horizon: 13 weeks by the hour, a year by the day.
+- **Length sorts.** `whole` has enough in training, validation and test; `train` ended before the validation; `short` is the rest. All three are the data set, as one model learns from all series together. The reader can ask for more years.
+- **Left out**, each with its reason: too short, mostly gaps, stuck, constant, single samples, numbers of a register, directions (359 and 1 degree are neighbours), copies, licence, meters of single households and of single companies in the project data. So all of SUNSEED is out: the meters of homes, and the loads, which by its description are industrial consumers and nodes calculated along the grid. Copies are found by equal values, also between sources; the one with the open licence stays. Of the fuel prices ten stations for each fuel are taken, as they are much alike.
+- **One split by date for all series**, or neighbours and context would tell the test to the training: training to 2023, validation 2024, test from 2025. This differs from plan 19 (2022, 2023, 2024), under which nothing could be trained with weather forecasts as issued, held since 18 January 2023. The price: ARSO's checked daily archive of rivers ends with 2024, so most rivers have no test until the next years are published; 193 of 1,758 daily water series have all three parts, with the split of plan 19 it would be 723. Training to 2024 would leave the rivers without validation too. The page shows all three.
+- **Context by rules, not by hand.** Known up to the forecast only: gauges next upstream, other quantities at the place, weather nearby, if they share half of the target's months and are in the set themselves. Known in advance: calendar, day-ahead price, ECMWF's forecasts as issued. Never measured weather or a reanalysis in place of a forecast (D-005). With forecasts there are 11 months to train on, on the coarser grid.
+- **Licences.** `open`: may be passed on; the export's default. `inside`: not stated or restricted; shown to those with the grant, exported only when asked for, and then the data and any weights that saw them stay here. Not in the file: not used. This is our reading, not legal advice.
+- **Decided by the user on 24 December 2026:** the model may learn from the `inside` sources as long as the data and the weights that saw them stay in-house; SUNSEED's meters of homes stay out; its loads of what are probably single companies stay out too.
+- **The export** writes what the page lists: values with the END of their hour or day as time, so that nothing is known too early; series with position, height and licence; what stands beside each target; the calendar; the forecasts with their issue time; the split; a data card; SHA-256 of every file. It is kept in `data/corpus/`, which git and the backup leave out, as it can be written again; it stops, and leaves nothing half done, when the API gets slow or less than 50 GB are free.
+
+**Consequences.** First judgement, 24 December 2026: 5,051 series with 118 million values, 4,111 of them open with 89 million. Hourly 2,141, daily 2,910; 1,932 whole, 1,088 shorter, 2,031 for training only. Many live feeds are days old and will join in spring 2027 by themselves. The archived forecasts of Open-Meteo are files only and non-commercial, and are not used.
+
+## D-210: Impossible temperatures and dead humidity sensors of road weather stations (2026-12-24)
+
+**Context.** Some road weather stations of NAP send an air temperature or a dew point that cannot be, and some a relative humidity of 0 % and nothing else. The feed does not mark such readings. They stood on the pages as the newest value, with an open alert beside them.
+
+**Decision.**
+
+- **Two rules, kept apart**, by the owner's decision of 24 December 2026: 0 % for a while can happen and is not to be hidden.
+- **Impossible:** an air temperature outside -50 to 50 °C, a dew point outside -60 to 35 °C, the ranges the alerts use. Each reading is judged by itself.
+- **Dead humidity:** exactly 0 % at every reading for seven days. Stations that had other readings before and after have been at 0 % for some days, so a week keeps clear of them. The first other reading is valid at once and the count begins again. A silence of more than a day, of the station or of us, does not count and does not end the spell.
+- **Marked `invalid` in the raw tables, never dropped or changed.** A mark set only in the database would be lost when the table of the day is loaded again.
+- The poller marks from the day the week is full. The command `python -m soca_fm.ingest._nap_checks` marks the whole spell in the stored tables, from its first reading.
+
+**Alternatives.** Marking single values by hand; hiding every 0 %; a limit just above 0 %, which would hide true dry spells.
+
+**Consequences.** A sensor that dies is seen after a week, not at once. A station that goes back and forth between 0 % and other readings is not judged. A dew point that a station works out from a wrong humidity stays, as long as it lies within its range.
+
 ## D-208: EIMV's stations, live, with a login only (2026-12-24)
 
 **Context.** The Elektroinštitut Milan Vidmar (EIMV) measures the air for power plants, cities and factories and shows the hourly values at okolje.info: ten stations round the Šoštanj power plant, two in Ljubljana, and one each in Celje, Medvode, Kidričevo and near Brestanica. At fifteen of them there is weather too. The Paka at Šoštanj has temperature, level, turbidity and pH. We have none of these live from another source.

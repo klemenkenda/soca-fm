@@ -238,6 +238,14 @@ class SourceArrivalsWidget(Widget):
     view: Literal["timeline", "table"] = "timeline"
 
 
+class TrainingDataWidget(Widget):
+    """The series good enough to train a forecasting model with: the proposal by field, each series, or a series with
+    what goes beside it."""
+
+    type: Literal["training_data"]
+    view: Literal["proposal", "single", "context"] = "proposal"
+
+
 class TextWidget(Widget):
     """Words: paragraphs, headings, lists, bold and links in Markdown; never HTML."""
 
@@ -275,6 +283,7 @@ AnyWidget = Annotated[
     | NetworkChargeWidget
     | BatteryWidget
     | SourceArrivalsWidget
+    | TrainingDataWidget
     | TextWidget,
     Field(discriminator="type"),
 ]
