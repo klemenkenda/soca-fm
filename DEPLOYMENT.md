@@ -584,7 +584,7 @@ To turn it off: empty `SOCA_FM_ASSIST_ON`, restart both. Answers stay readable.
 
 ### 3.18 Helper on the pages (D-205)
 
-Job `chat` (`python -m soca_fm.chat worker`). It uses the key and the limits of §3.17 and may use 40 % of them. In `configs\secrets.env`: `SOCA_FM_CHAT_ON=1`, **only after the owner's yes to what leaves the server** (docs/DATA-PROTECTION.md §4); `SOCA_FM_CHAT_MODEL` for a model of its own (one with "ZDR", tools and tool choice), empty for that of the assistant. Then `jobs restart chat` and `jobs restart api`. To turn it off: empty `SOCA_FM_CHAT_ON`, restart both; what is kept can still be read and deleted, and goes after 7 days.
+Job `chat` (`python -m soca_fm.chat worker`). It uses the key and the limits of §3.17 and may use 40 % of them. In `configs\secrets.env`: `SOCA_FM_CHAT_ON=1`, **only after the owner's yes to what leaves the server** (docs/DATA-PROTECTION.md §4); `SOCA_FM_CHAT_MODEL` for a model of its own (one with "ZDR", tools and tool choice), empty for that of the assistant; `SOCA_FM_CHAT_EFFORT=high` if it chooses badly, which is slower (empty: `low`). Then `jobs restart chat` and `jobs restart api`. To turn it off: empty `SOCA_FM_CHAT_ON`, restart both; what is kept can still be read and deleted, and goes after 7 days.
 
 The trial: `python -m soca_fm.chat trial` lists the 15 questions (two of them in two forms) and sends nothing; with `--send` it asks them, for at most 0.10 USD, also while the chat is switched off. **`--send` too only after the owner's yes.** It uses no account. Answers, cost and what was sent go to `data/jobs/chat_trial.jsonl`; of a source that is not public no value is written there. The last line says whether a closed value was found in what was sent; that must be 0.
 
