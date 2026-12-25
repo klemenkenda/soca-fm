@@ -516,6 +516,24 @@ def test_a_live_incident_that_gets_its_name_is_one_event(store, data, before, af
     assert q(store, "SELECT count(*) FROM event WHERE attrs->>'live' IS NULL") == [(1,)]      # the report's own row
 
 
+@pytest.mark.parametrize("names", [(FIRE, HELP), (HELP, FIRE), (None, HELP), (HELP, FIRE, FIRE)])
+def test_no_row_of_an_incident_with_ill_people_keeps_or_gets_a_place(store, data, names):
+    new, old = "2026-12-26T10:31:15Z", "2026-12-25T10:31:15Z"
+    for minute, name in enumerate(names):
+        path = live_parquet(data / "raw/sos112/files/live_events.parquet", [
+            (new, "Požar, eksplozija", name, "Kranj", 46.09, 14.52), (old, "Požar, eksplozija", name, "Kranj", 46.09, 14.52),
+            (new, "Požar, eksplozija", FIRE, "Bled", 46.36, 14.11),                          # another municipality
+            ("2026-12-26T10:31:16Z", "Požar, eksplozija", FIRE, "Kranj", 46.09, 14.52)])     # another time
+        t = pd.Timestamp(f"2026-12-26T12:1{minute}:00Z").timestamp()
+        os.utime(path, (t, t))
+        event_files.load_file(path, "sos112")
+    placed = """SELECT count(*) FILTER (WHERE geom IS NOT NULL OR geom_quality <> 'unknown'), count(*) FROM event
+                 WHERE attrs->>'municipality' = %s AND t_start = %s"""
+    assert q(store, placed, ["Kranj", new]) == [(0, 1 if None in names else 2)]
+    assert q(store, placed, ["Kranj", old]) == [(1, 2)]                                      # before RENAMED_FROM: left alone
+    assert q(store, placed, ["Bled", new]) == [(1, 1)] == q(store, placed, ["Kranj", "2026-12-26T10:31:16Z"])
+
+
 def test_a_nameless_incident_that_is_still_on_the_list_stays(data):
     path = live_parquet(data / "raw/sos112/files/live_events.parquet", [
         ("2026-12-26T10:31:15Z", "Požar, eksplozija", n, "Kranj", 46.09, 14.52) for n in (None, FIRE)])
