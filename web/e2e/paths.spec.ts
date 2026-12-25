@@ -991,6 +991,56 @@ test('a battery at the grid: a range, never one number, and the parts answer for
   await expect(money.getByRole('combobox', { name: 'Connection and network charge' })).toHaveValue('lv_line');
 });
 
+test('a battery with a solar plant: the answer first, the steps, the map and the sliders', async ({ page }) => {
+  await serveApi(page, fromFile(board(answers(ANALYST)), 'battery'));
+  await page.goto('/dashboards/battery');
+  const parts = page.locator('section[data-type="battery"]');
+  const money = parts.first();
+  await expect(money).toContainText('a battery of 500 kWh');
+  await money.getByRole('button', { name: 'Battery with a solar plant' }).click();
+  await expect(money).toContainText('Pays back soonest: Battery alone, in 5.8 years. Leaves most: Both on one connection, 851,000 € in 25 years.');
+  await expect(money).toContainText('With 200 kW of panels beside the battery 334,000 € more is left, but the money is back 0.8 years later.');
+  await expect(money.getByRole('listitem').filter({ hasText: 'Solar plant alone' })).toContainText('11.6 years');
+
+  // the map says when another mix is better, and a field of it is a choice
+  await expect(money).toContainText('For the same money, 389,000 €, another mix leaves more: 2,660 kWh of battery without panels.');
+  const field = money.getByRole('button', { name: /^1,500 kWh of battery with 200 kW of panels: pays back in 6.6 years, left 851,000 €/ });
+  await expect(field).toHaveAttribute('aria-pressed', 'true');
+  await expect(field).toHaveText('6.6');
+  await money.getByRole('button', { name: 'What is left in 25 years' }).click();
+  await expect(field).toHaveText('851');
+  await field.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(money.getByRole('spinbutton', { name: 'Size of the battery' })).toHaveValue('2000');
+
+  // the other parts are about the same plant
+  await money.getByRole('slider', { name: 'Size of the solar plant' }).fill('100');
+  await parts.nth(2).scrollIntoViewIfNeeded();
+  await expect(parts.nth(2)).toContainText('for 100 kW of panels');
+  await expect(parts.nth(1)).toContainText('the battery alone, without the panels');
+  await parts.nth(3).scrollIntoViewIfNeeded();
+  await expect(parts.nth(3)).toContainText('What the rules leave open');
+  await expect(parts.nth(3)).toContainText('0.4 % apart');
+
+  // without panels there is one step, and the page without them is as it was
+  await money.getByRole('slider', { name: 'Size of the solar plant' }).fill('0');
+  await expect(money).toContainText('Without panels only the battery is reckoned.');
+  await money.getByRole('button', { name: 'Battery only' }).click();
+  await expect(money).toContainText('a battery of 500 kWh');
+});
+
+test('a solar plant that is not worked out yet leaves the rest of the page as it is', async ({ page }) => {
+  const table = fromFile(board(answers(ANALYST)), 'battery');
+  table['GET /api/v1/battery/solar'] = { status: 404, body: { title: 'Not found', status: 404 } };
+  await serveApi(page, table);
+  await page.goto('/dashboards/battery');
+  const parts = page.locator('section[data-type="battery"]');
+  await parts.first().getByRole('button', { name: 'Battery with a solar plant' }).click();
+  await expect(parts.first()).toContainText('is not worked out yet');
+  await expect(parts.nth(2)).toContainText('for 500 kWh');
+});
+
 test('a battery that is not worked out yet says so', async ({ page }) => {
   const table = fromFile(board(answers(ANALYST)), 'battery');
   for (const path of ['', '/days']) table[`GET /api/v1/battery${path}`] = { status: 404, body: { title: 'Not found', status: 404 } };

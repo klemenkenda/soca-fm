@@ -10,6 +10,7 @@ import css from './battery.module.css';
 import { levels, settings, useBatteryDays, useChoice, type Battery, type Day } from './data';
 import { Known } from './Known';
 import { steps } from './Results';
+import { solarSettings, useSun } from './solar';
 import { Station } from './Station';
 
 export function DayOf() {
@@ -33,7 +34,8 @@ function Days({ battery, days, hours, chosen, setChosen, player }: {
 }) {
   const { t, num, date } = useWords();
   const choice = useChoice();
-  const { size } = settings(battery.defaults, choice);
+  const sun = useSun();
+  const { size } = sun ? solarSettings(sun.defaults, choice.sun) : settings(battery.defaults, choice);
   const last = days.length - 1;
   // a day without prices is not in the list: the one before it stands
   const i = chosen === null ? last : Math.max(0, days.findLastIndex((d) => d.day <= chosen));
@@ -49,6 +51,7 @@ function Days({ battery, days, hours, chosen, setChosen, player }: {
   const at = date(Date.parse(`${day.day}T12:00:00Z`));
   return (
     <>
+      {sun && <p className={css.note}>{t('gridBattery.solar.dayNote')}</p>}
       <div className={css.days}>
         <button type="button" disabled={i === 0} onClick={() => setChosen(days[i - 1]!.day)}>{t('gridBattery.before')}</button>
         <input type="date" aria-label={t('gridBattery.day')} min={days[0]!.day} max={days[last]!.day} value={day.day} onChange={(e) => e.target.value && setChosen(e.target.value)} />

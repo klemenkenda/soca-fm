@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 
 import { api, unwrap, type Schemas } from '../../api/client';
+import type { SolarInputs } from './solar';
 
 export type Battery = Schemas['Battery'];
 export type Case = Schemas['BatteryCase'];
@@ -10,6 +11,8 @@ export type Day = Schemas['BatteryDay'];
 export type Grid = Case['grid'];
 
 const HOUR = 3_600_000;
+/** The act on the network charge. */
+export const RULES = 'https://www.agen-rs.si/documents/10926/554036/Sprejeti-akt_20251006/893bdb24-a92b-4596-a044-df93eb81b186';
 export const useBattery = () => useQuery({ queryKey: ['battery'], queryFn: () => unwrap(api.GET('/api/v1/battery')), staleTime: HOUR });
 export const useBatteryDays = (hours: number, grid: Grid) =>
   useQuery({
@@ -39,8 +42,11 @@ export interface Choice {
   grid: Grid;
   own: Partial<Inputs>;
   quote: Quote;
+  /** With solar panels, which have starting values of their own (D-230). */
+  solar: boolean;
+  sun: Partial<SolarInputs>;
 }
-export const START: Choice = { hours: 2, grid: 'lv', own: {}, quote: {} };
+export const START: Choice = { hours: 2, grid: 'lv', own: {}, quote: {}, solar: false, sun: {} };
 
 let choice = START;
 const readers = new Set<() => void>();

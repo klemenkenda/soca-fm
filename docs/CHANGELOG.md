@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-27: The page of the battery also with a solar plant (code, D-230)
+
+- A switch on the page of the battery: battery only, or battery with a solar plant. It starts with 200 kW of panels, 1,500 kWh of battery and 130 EUR/kWh. Without the plant the page is as before.
+- First the answer, then four steps side by side (panels alone, battery alone, both on two connections, both on one), a table of sizes that says when another mix is better for the same money, the sliders, and what is open.
+- Until `python -m soca_fm.battery --solar` has run on the server, the page says that this is not worked out yet.
+- To deploy: pull, then build the web. No restart, no migration. Saved dashboards need no change.
+
 ## 2026-12-26: Temperature and humidity of the station in Idrija are shown (code, D-220)
 
 - `sensware`: the station at the car park in Idrija agreed with ARSO's, 1 km away, in two looks. Its temperature and humidity were in the raw files only and are now stored as series. Access stays as it is: with a login only.
