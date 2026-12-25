@@ -13,6 +13,9 @@ An *incident* (a distinct start time, type and municipality) is one event. The u
 cost of the report are summed over its rows (one row per unit); the cost, in euros, is the
 magnitude. The live list and the report describe the same incidents under ids that cannot be
 matched: events of the live list carry ``attrs.live = true``, and counts must take one or the other.
+
+The live list often names what happened only some polls after the incident came. The name is part of our id,
+so the row without a name then goes (``_renamed``). Two rows with different names both stay.
 """
 
 from __future__ import annotations
@@ -34,6 +37,8 @@ MEDICAL = 20600  # dogodekPodskupinaId: help with ill people
 LIVE_COLUMNS = ["start", "reported", "type", "event", "municipality", "lat", "lon"]
 # SPIN groups without a type of ours
 OTHER = {"untyped", "retired"}
+# incidents that began before this keep their doubled rows until these are cleaned up by hand
+RENAMED_FROM = pd.Timestamp("2026-12-26", tz="UTC")
 
 
 def _type(group: str) -> str:
@@ -104,6 +109,21 @@ def parse_archive(path: Path) -> Parsed:
     return Parsed(out, rows_read=len(d))
 
 
+def _live_id(start: pd.Timestamp, municipality: Any, name: str) -> str:
+    return "live:" + hashlib.sha1(f"{start.isoformat()}|{municipality}|{name}".encode()).hexdigest()[:20]
+
+
+def _renamed(d: pd.DataFrame, names: pd.Series, ids: list[str]) -> list[tuple[str, str]]:
+    """(id without a name, id with it) of the incidents that have a name, unless the list still has both."""
+    have = set(ids)
+    pairs = [
+        (_live_id(s, m, ""), i)
+        for s, m, n, i in zip(d["start"], d["municipality"], names, ids, strict=True)
+        if n and s >= RENAMED_FROM
+    ]
+    return [(old, new) for old, new in pairs if old not in have]
+
+
 def parse_live(path: Path) -> Parsed:
     """``raw/sos112/files/live_events.parquet``: what the connector keeps of the list behind the
     public map."""
@@ -117,10 +137,7 @@ def parse_live(path: Path) -> Parsed:
     kind = d["type"].map(lambda t: _type(sos112.LIVE_TYPES[t][0]) if t in sos112.LIVE_TYPES else "intervention_other")
     kind = kind.where(~ill, "intervention_medical")
     placed = d["lat"].notna() & d["lon"].notna() & ~ill
-    ids = [
-        "live:" + hashlib.sha1(f"{s.isoformat()}|{m}|{e}".encode()).hexdigest()[:20]
-        for s, m, e in zip(d["start"], d["municipality"], name, strict=True)
-    ]
+    ids = [_live_id(s, m, e) for s, m, e in zip(d["start"], d["municipality"], name, strict=True)]
     attrs: list[dict[str, Any]] = [
         {"live": True, "municipality": m, "subtype_name": e or None, "reported": r}
         for m, e, r in zip(d["municipality"], name, d["reported"], strict=True)
@@ -141,7 +158,7 @@ def parse_live(path: Path) -> Parsed:
             "attrs": attrs,
         }
     )
-    return Parsed(out, rows_read=len(d))
+    return Parsed(out, renamed=_renamed(d, name, ids), rows_read=len(d))
 
 
 __all__ = ["LIVE_COLUMNS", "parse_archive", "parse_live"]

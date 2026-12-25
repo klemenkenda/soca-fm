@@ -52,6 +52,8 @@ class Parsed:
 
     rows: pd.DataFrame  # the columns of COLUMNS, as many of them as the importer knows
     gone: list[str] = dataclasses.field(default_factory=list)  # ext_ids the provider withdrew
+    # (old, new) ext_ids of one event whose id changed: the old one goes, unless the two have different places
+    renamed: list[tuple[str, str]] = dataclasses.field(default_factory=list)
     touch: bool = False  # only say "seen again": a second feed that repeats events with less detail
     whole: bool = False  # the rows are everything the source has of these types: the rest is deleted
     rows_read: int = 0  # rows of the file, where that differs from the events (one row per person, per unit)
@@ -166,6 +168,11 @@ WITH new AS (
    WHERE EXCLUDED.last_seen > e.last_seen
   RETURNING (xmax = 0) AS new)
 SELECT count(*) FILTER (WHERE new), count(*) FILTER (WHERE NOT new) FROM new
+"""
+_RENAMED = """
+DELETE FROM event e USING event n, unnest(%(old)s::text[], %(new)s::text[]) AS r (old, new)
+ WHERE e.source_id = %(source_id)s AND e.ext_id = r.old AND n.source_id = %(source_id)s AND n.ext_id = r.new
+   AND (e.geom IS NULL OR n.geom IS NULL OR ST_Equals(e.geom, n.geom))
 """
 _FIRST_SEEN = """
 UPDATE event e SET first_seen = %(seen)s FROM _event i
@@ -309,6 +316,9 @@ def upsert(conn: Conn, source: str, parsed: Parsed, seen: dt.datetime, again: bo
                     "AND NOT EXISTS (SELECT FROM _event i WHERE i.ext_id = e.ext_id)",
                     [source_id, sorted(set(parsed.rows["type"]))],
                 ).rowcount
+        if parsed.renamed:
+            old, new = zip(*parsed.renamed, strict=True)
+            out.deleted += conn.execute(_RENAMED, {"source_id": source_id, "old": list(old), "new": list(new)}).rowcount
         if parsed.gone:
             out.deleted += conn.execute(
                 "DELETE FROM event WHERE source_id = %s AND ext_id = ANY(%s)", [source_id, parsed.gone]
