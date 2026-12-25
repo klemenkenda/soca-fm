@@ -16,7 +16,8 @@ arso_hydro,rivers,once,,arso:hydro:surface:,arso_live brings the hours; the hour
 arso_hydro,cerknica,,,soca:cerknica:,the lake every ten minutes
 sos112,live,,,spin:live:,the list behind the map
 sos112,report,,,spin:si: spin:reco: spin:obcina: events:,the report leaves out the last two days
-entsoe,daily,,,entsoe:si:sched_ entsoe:si:imbalance_ entsoe:si:ntc_ entsoe:si:net_position_da entsoe:si:afrr_price entsoe:si:mfrr_price entsoe:si:wind_solar_forecast_id entsoe:si:wind_solar_forecast_current,the evening run brings the day before
+entsoe,daily,,,entsoe:si:sched_ entsoe:si:imbalance_price entsoe:si:ntc_ entsoe:si:net_position_da entsoe:si:afrr_price entsoe:si:wind_solar_forecast_id entsoe:si:wind_solar_forecast_current,the evening run brings the day before
+entsoe,balancing,hours,,entsoe:si:imbalance_volume: entsoe:si:mfrr_price,an imbalance is either up or down in a quarter of an hour; an mFRR price is absent in some for both directions: probably none was published (assumed; not confirmed)
 entsoe,reserves,,,entsoe:si:reserve_afrr_daily entsoe:si:reserve_fcr_daily entsoe:si:reserve_mfrr_daily,the evening run brings the same day
 entsoe,units,,,entsoe:si:gen_units:,published about five days later
 entsoe,reservoir,,,entsoe:si:hydro_reservoir,weekly

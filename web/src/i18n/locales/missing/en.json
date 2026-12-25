@@ -131,6 +131,7 @@
       "hu": "ENTSO-E, Hungary",
       "it_nord": "ENTSO-E, Northern Italy",
       "daily": "ENTSO-E, Slovenia, by day",
+      "balancing": "ENTSO-E, imbalances and mFRR prices",
       "reserves": "ENTSO-E, reserves by day",
       "units": "ENTSO-E, generation by unit",
       "reservoir": "ENTSO-E, water in reservoirs",

@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: Missing data: imbalances of ENTSO-E are not missing in the other direction (code)
+
+- An imbalance is either up or down in a quarter of an hour, so half of its values looked missing. mFRR prices are absent in some quarters for both directions, probably because none was published (assumed). The two are a feed of their own, judged by the hours in which any value came (`entsoe`, `balancing`). If only the mFRR prices stop, this does not show.
+- Lists of complete sources on the page are separated by semicolons, as the names hold commas.
+- The mobile station of EIMV in Šoštanj has a Slovenian name.
+- To deploy: pull, build the web, restart the API and the job of `eimv`; the registry job then takes over the name. Once, outside the backup: `python -m soca_fm.completeness night --source entsoe --days 400 --again`.
+
 ## 2026-12-25: Missing data: what comes once a day is no longer missing by the hour (code)
 
 - `arso_hydro`, `sos112` and `entsoe` are split into feeds by when their values come (`feeds.csv`, new column `keys`; D-204). In the last 24 hours `arso_hydro` showed 99 % missing, `sos112` 67 % and ENTSO-E 50 to 60 %, all of it not due yet.

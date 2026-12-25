@@ -143,6 +143,7 @@
       "hu": "ENTSO-E, Madžarska",
       "it_nord": "ENTSO-E, Severna Italija",
       "daily": "ENTSO-E, Slovenija, po dnevih",
+      "balancing": "ENTSO-E, odstopanja in cene mFRR",
       "reserves": "ENTSO-E, rezerve po dnevih",
       "units": "ENTSO-E, proizvodnja po blokih",
       "reservoir": "ENTSO-E, voda v akumulacijah",
