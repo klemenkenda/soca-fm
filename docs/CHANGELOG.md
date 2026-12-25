@@ -4,6 +4,17 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: Doubled 112 rows of the first days and an empty evaporation series go (migrations 0039, 0040)
+
+Both removals are permanent and were approved by the user.
+
+- **0039** deletes the 71 live 112 rows without a name that were listed on 25 December and whose incident is also there with its name. It takes the place off two rows whose incident was also listed as help to ill people. It names the rows by their number and stops without any change if not all 71 and 2 are as listed.
+- The importer no longer gives a place to a row of an incident with ill people, whenever it began. Before, it kept the rule to incidents from 26 December on, and would have written one of the two places back.
+- Rows doubled after the list was made, until the rule against doubled rows starts with incidents of 26 December (UTC), are not touched.
+- **0040** removes the series `modis:MOD16A2GF:ljubljana:ET_500m`. All its 830 numbers were NASA's code for "no value". It stops if the series has values in `obs`. The source, its connector and the record of the download stay.
+- To deploy, in this order: pull; see that last night's dump is there; stop the loader; while the job `lake` is not running, delete `data\raw\modis_ornl\MOD16A2GF_ljubljana_partial.parquet` and the four files under `data\lake\modis_ornl` (a copy of the raw file, with the same checksum, is in `E:\Backup\soca-fm\data\raw\modis_ornl`); `alembic upgrade head`; start the loader.
+- Way back: DEPLOYMENT.md 3.8 for the 112 rows. For the series put the raw file back; the job `lake` registers it again, under a new number.
+
 ## 2026-12-25: Notices to the loader keep their order within one tick of the clock (code)
 
 - On Windows the clock moves about every 15 ms. Notices written by one process in the same tick were sorted by their number as text, so number 10 came before 9. The number now has six digits. A test failed now and then because of it.
