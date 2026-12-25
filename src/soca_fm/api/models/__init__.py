@@ -56,7 +56,7 @@ from .auth import (
     UserList,
 )
 from .basin import BasinWinter, BasinWinters
-from .battery import Battery, BatteryDays
+from .battery import Battery, BatteryDays, BatterySolar
 from .burja import BurjaCourse, BurjaStorms
 from .chart import SeriesChart
 from .chat import ChatDeleted, ChatQuestion, ChatReady, ChatSent, ChatTurn, ChatTurns
@@ -238,6 +238,7 @@ __all__ = [
     "BasinWinters",
     "Battery",
     "BatteryDays",
+    "BatterySolar",
     "BreakEffect",
     "BreakSettlement",
     "BurjaCourse",

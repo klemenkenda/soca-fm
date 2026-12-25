@@ -197,6 +197,18 @@ SYSTEM = [
         late=2880,
         at="20:45",
     ),
+    # the same with solar panels (D-230): looks every evening, reckons about once a month, for half an hour at low priority;
+    # at an hour that ends before the backup and the archives of the night
+    Service(
+        "battery_solar",
+        "soca_fm.battery --solar",
+        1440,
+        title="Battery at the grid with solar panels: what the two earn together",
+        group="system",
+        timeout=180,
+        late=2880,
+        at="22:30",
+    ),
     # the rules (plan 11): alerts from the values the loader brought. --quiet until somebody reads the queue "notify"
     Service(
         "rules",

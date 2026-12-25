@@ -79,6 +79,84 @@ class Battery(Model):
     attribution: list[Credit] = []
 
 
+class SolarStation(Model):
+    name: str
+    lat: float
+    lon: float
+
+
+class SolarAssumed(BatteryAssumed):
+    tilt: float = Field(description="Of the panels, in degrees, facing south.")
+    kept: float = Field(description="Share of what an ideal panel gives, after heat, dirt, wiring and inverter.")
+
+
+class SolarMonth(Model):
+    month: int = Field(ge=1, le=12)
+    kwh: float = Field(description="Sold.")
+    income: float
+
+
+class SolarAlone(Model):
+    """A year of the panels by themselves, for each kW. They stand still when the price is below zero."""
+
+    yield_kwh: float = Field(description="What they could give.")
+    cut_kwh: float = Field(description="Of that, not given because the price was below zero.")
+    sold: float = Field(description="EUR.")
+    mean_price: float = Field(description="EUR/MWh over all hours of these days, to compare.")
+    months: list[SolarMonth]
+
+
+class SolarCase(Model):
+    solar: float = Field(description="kW of panels for each kWh of battery; 0: the battery alone.")
+    hours: int = Field(description="As in `/battery`.")
+    grid: Grid = Field(description="As in `/battery`.")
+    bought: float
+    sold: float = Field(description="From the battery and straight from the panels.")
+    network_energy: float = Field(description="Network charge for the energy bought.")
+    network_power: float = Field(description="Network charge for the agreed power.")
+    charged_kwh: float = Field(description="Into the battery from the grid.")
+    stored_kwh: float = Field(description="Into the battery from the panels.")
+    direct_kwh: float = Field(description="From the panels straight to the grid.")
+    cycles: float
+    limits: list[float] | None = Field(description="As in `/battery`.")
+
+
+class SolarProof(Model):
+    """One ratio between two of the cases, reckoned directly: what is left in a year, EUR for each kWh of battery."""
+
+    hours: int
+    grid: Grid
+    solar: float
+    direct: float
+    between: float = Field(description="By the straight line between its neighbours.")
+
+
+class OpenPoint(Model):
+    code: str = Field(description="Fixed.", examples=["levies"])
+    en: str
+    sl: str
+
+
+class BatterySolar(Model):
+    first_day: dt.date
+    last_day: dt.date = Field(description="The last with both prices and measured radiation.")
+    days: int = Field(description="Days with both.")
+    missing: list[dt.date] = Field(description="Days in between without one of them, left out on all sides.")
+    whole_year: bool
+    computed_at: dt.datetime
+    rules: Literal["before", "2024", "2027"] = Field(description="As in `/battery`.")
+    rules_since: dt.date
+    prices_of: int = Field(description="As in `/battery`.")
+    station: SolarStation = Field(description="Where the radiation was measured.")
+    assumed: SolarAssumed
+    panels: SolarAlone
+    cases: list[SolarCase]
+    proof: SolarProof
+    defaults: list[BatteryDefault]
+    open: list[OpenPoint] = Field(description="What the rules leave open, or what was not checked.")
+    attribution: list[Credit] = []
+
+
 class BatteryDay(Model):
     day: dt.date
     income: float = Field(description="Sold less bought, EUR for a kWh of battery.")

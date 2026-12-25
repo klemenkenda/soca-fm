@@ -2857,6 +2857,128 @@
         "title": "BatteryMonth",
         "type": "object"
       },
+      "BatterySolar": {
+        "additionalProperties": false,
+        "properties": {
+          "assumed": {
+            "$ref": "#/components/schemas/SolarAssumed"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/SolarCase"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "days": {
+            "description": "Days with both.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "defaults": {
+            "items": {
+              "$ref": "#/components/schemas/BatteryDefault"
+            },
+            "title": "Defaults",
+            "type": "array"
+          },
+          "first_day": {
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "last_day": {
+            "description": "The last with both prices and measured radiation.",
+            "format": "date",
+            "title": "Last Day",
+            "type": "string"
+          },
+          "missing": {
+            "description": "Days in between without one of them, left out on all sides.",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "open": {
+            "description": "What the rules leave open, or what was not checked.",
+            "items": {
+              "$ref": "#/components/schemas/OpenPoint"
+            },
+            "title": "Open",
+            "type": "array"
+          },
+          "panels": {
+            "$ref": "#/components/schemas/SolarAlone"
+          },
+          "prices_of": {
+            "description": "As in `/battery`.",
+            "title": "Prices Of",
+            "type": "integer"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/SolarProof"
+          },
+          "rules": {
+            "description": "As in `/battery`.",
+            "enum": [
+              "before",
+              "2024",
+              "2027"
+            ],
+            "title": "Rules",
+            "type": "string"
+          },
+          "rules_since": {
+            "format": "date",
+            "title": "Rules Since",
+            "type": "string"
+          },
+          "station": {
+            "$ref": "#/components/schemas/SolarStation",
+            "description": "Where the radiation was measured."
+          },
+          "whole_year": {
+            "title": "Whole Year",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "first_day",
+          "last_day",
+          "days",
+          "missing",
+          "whole_year",
+          "computed_at",
+          "rules",
+          "rules_since",
+          "prices_of",
+          "station",
+          "assumed",
+          "panels",
+          "cases",
+          "proof",
+          "defaults",
+          "open"
+        ],
+        "title": "BatterySolar",
+        "type": "object"
+      },
       "BatteryWidget": {
         "additionalProperties": false,
         "description": "What a battery at the grid earns: a calculator, one day of it, the income by month, or what it stands on.",
@@ -13909,6 +14031,34 @@
         "title": "OpenInvitation",
         "type": "object"
       },
+      "OpenPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "Fixed.",
+            "examples": [
+              "levies"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "en": {
+            "title": "En",
+            "type": "string"
+          },
+          "sl": {
+            "title": "Sl",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "en",
+          "sl"
+        ],
+        "title": "OpenPoint",
+        "type": "object"
+      },
       "OpsAlerts": {
         "additionalProperties": false,
         "properties": {
@@ -20301,6 +20451,287 @@
           "type"
         ],
         "title": "SnowWidget",
+        "type": "object"
+      },
+      "SolarAlone": {
+        "additionalProperties": false,
+        "description": "A year of the panels by themselves, for each kW. They stand still when the price is below zero.",
+        "properties": {
+          "cut_kwh": {
+            "description": "Of that, not given because the price was below zero.",
+            "title": "Cut Kwh",
+            "type": "number"
+          },
+          "mean_price": {
+            "description": "EUR/MWh over all hours of these days, to compare.",
+            "title": "Mean Price",
+            "type": "number"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/SolarMonth"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "sold": {
+            "description": "EUR.",
+            "title": "Sold",
+            "type": "number"
+          },
+          "yield_kwh": {
+            "description": "What they could give.",
+            "title": "Yield Kwh",
+            "type": "number"
+          }
+        },
+        "required": [
+          "yield_kwh",
+          "cut_kwh",
+          "sold",
+          "mean_price",
+          "months"
+        ],
+        "title": "SolarAlone",
+        "type": "object"
+      },
+      "SolarAssumed": {
+        "additionalProperties": false,
+        "properties": {
+          "cycles_a_day": {
+            "description": "At most.",
+            "title": "Cycles A Day",
+            "type": "number"
+          },
+          "fee": {
+            "description": "EUR/MWh bought that the plans reckon with.",
+            "title": "Fee",
+            "type": "number"
+          },
+          "kept": {
+            "description": "Share of what an ideal panel gives, after heat, dirt, wiring and inverter.",
+            "title": "Kept",
+            "type": "number"
+          },
+          "round_trip": {
+            "description": "Share of the energy that comes out again.",
+            "title": "Round Trip",
+            "type": "number"
+          },
+          "smallest_kw": {
+            "description": "And never less than this. Smaller batteries do not scale.",
+            "title": "Smallest Kw",
+            "type": "number"
+          },
+          "smallest_power": {
+            "description": "Least agreed power in block 1, as a share of the connection above 43 kW.",
+            "title": "Smallest Power",
+            "type": "number"
+          },
+          "tilt": {
+            "description": "Of the panels, in degrees, facing south.",
+            "title": "Tilt",
+            "type": "number"
+          }
+        },
+        "required": [
+          "round_trip",
+          "cycles_a_day",
+          "smallest_power",
+          "smallest_kw",
+          "fee",
+          "tilt",
+          "kept"
+        ],
+        "title": "SolarAssumed",
+        "type": "object"
+      },
+      "SolarCase": {
+        "additionalProperties": false,
+        "properties": {
+          "bought": {
+            "title": "Bought",
+            "type": "number"
+          },
+          "charged_kwh": {
+            "description": "Into the battery from the grid.",
+            "title": "Charged Kwh",
+            "type": "number"
+          },
+          "cycles": {
+            "title": "Cycles",
+            "type": "number"
+          },
+          "direct_kwh": {
+            "description": "From the panels straight to the grid.",
+            "title": "Direct Kwh",
+            "type": "number"
+          },
+          "grid": {
+            "description": "As in `/battery`.",
+            "enum": [
+              "lv_line",
+              "lv",
+              "mv",
+              "mv_free"
+            ],
+            "title": "Grid",
+            "type": "string"
+          },
+          "hours": {
+            "description": "As in `/battery`.",
+            "title": "Hours",
+            "type": "integer"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As in `/battery`.",
+            "title": "Limits"
+          },
+          "network_energy": {
+            "description": "Network charge for the energy bought.",
+            "title": "Network Energy",
+            "type": "number"
+          },
+          "network_power": {
+            "description": "Network charge for the agreed power.",
+            "title": "Network Power",
+            "type": "number"
+          },
+          "solar": {
+            "description": "kW of panels for each kWh of battery; 0: the battery alone.",
+            "title": "Solar",
+            "type": "number"
+          },
+          "sold": {
+            "description": "From the battery and straight from the panels.",
+            "title": "Sold",
+            "type": "number"
+          },
+          "stored_kwh": {
+            "description": "Into the battery from the panels.",
+            "title": "Stored Kwh",
+            "type": "number"
+          }
+        },
+        "required": [
+          "solar",
+          "hours",
+          "grid",
+          "bought",
+          "sold",
+          "network_energy",
+          "network_power",
+          "charged_kwh",
+          "stored_kwh",
+          "direct_kwh",
+          "cycles",
+          "limits"
+        ],
+        "title": "SolarCase",
+        "type": "object"
+      },
+      "SolarMonth": {
+        "additionalProperties": false,
+        "properties": {
+          "income": {
+            "title": "Income",
+            "type": "number"
+          },
+          "kwh": {
+            "description": "Sold.",
+            "title": "Kwh",
+            "type": "number"
+          },
+          "month": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Month",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "kwh",
+          "income"
+        ],
+        "title": "SolarMonth",
+        "type": "object"
+      },
+      "SolarProof": {
+        "additionalProperties": false,
+        "description": "One ratio between two of the cases, reckoned directly: what is left in a year, EUR for each kWh of battery.",
+        "properties": {
+          "between": {
+            "description": "By the straight line between its neighbours.",
+            "title": "Between",
+            "type": "number"
+          },
+          "direct": {
+            "title": "Direct",
+            "type": "number"
+          },
+          "grid": {
+            "enum": [
+              "lv_line",
+              "lv",
+              "mv",
+              "mv_free"
+            ],
+            "title": "Grid",
+            "type": "string"
+          },
+          "hours": {
+            "title": "Hours",
+            "type": "integer"
+          },
+          "solar": {
+            "title": "Solar",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hours",
+          "grid",
+          "solar",
+          "direct",
+          "between"
+        ],
+        "title": "SolarProof",
+        "type": "object"
+      },
+      "SolarStation": {
+        "additionalProperties": false,
+        "properties": {
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "lat",
+          "lon"
+        ],
+        "title": "SolarStation",
         "type": "object"
       },
       "Source": {
@@ -28194,6 +28625,58 @@
           }
         },
         "summary": "The plan of every day, by the hour",
+        "tags": [
+          "battery"
+        ]
+      }
+    },
+    "/api/v1/battery/solar": {
+      "get": {
+        "description": "Sums of a year for each kWh of battery, by the ratio of the panels to it; between two ratios take the straight line.\n\nA case with `solar` 0 is the battery alone; `panels` are the panels alone, for each kW. The two added are both on their\nown connections; what a case has more than that sum is gained by sharing one. Not financial advice.",
+        "operationId": "with_panels_api_v1_battery_solar_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatterySolar"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "A battery and solar panels, alone and together",
         "tags": [
           "battery"
         ]

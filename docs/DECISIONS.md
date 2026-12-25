@@ -3868,3 +3868,39 @@ A process that still runs older code is not held back by this: after a deploy th
 - **Time zone:** the interface names none. The times are read as UTC+1 all year, as Austrian hydrographic services have it, and winter cannot show whether that is right. To be checked after 28 March 2027. Were it summer time, the newest values would lie ahead of us; such are left out and reported.
 - **Water temperatures** of the wells and of the Mura are in other files of the interface. Not taken yet: not shown live.
 - **History:** none is taken.
+
+## D-230: A battery with solar panels goes by the ratio of the two, and each step is told apart (2026-12-25)
+
+**Context.** The owner wants the page of the battery (D-200) also with a solar plant: 200 kW of panels, 1,500 kWh of battery, 130 EUR/kWh, "to see what works". Nobody mentioned own consumption, so all is sold.
+
+**Decision.** A second job of the package `battery` (`--solar`), a part of its own in `battery_result`, and `GET /battery/solar`. The figures without panels come from the same program as before and did not change by a digit.
+
+- **Only the ratio counts,** kW of panels for each kWh of battery. Eight ratios from 0 to 4 for each duration and connection, 96 cases; between them the straight line. Above 4 the further panels only sell by themselves. One ratio in between (0.35) is reckoned directly each time, and the answer has both numbers (`proof`): 80.72 against 80.41 EUR, 0.4 %.
+- **The output of the panels is made from measured radiation,** ARSO's half-hourly archive at the airport of Ljubljana (CC BY 4.0), whole and from the sky. The direct part is turned to a roof of 25 degrees to the south, and 84 % of what an ideal panel gives is kept: our assumptions. It gives 1,250 kWh for a kW. By the same way Maribor has 1,240, Novo mesto 1,258, Murska Sobota 1,319, Bilje 1,381 and Portorož 1,470.
+- **The 365 days end with the last that has both prices and radiation.** The archive ends some days back. The live values cannot go on from there: single ten minutes with gaps, and nothing of the sky. The battery alone is reckoned again for the same days, so its figures differ a little from those of `/battery`. A day without one of them is named and left out on all sides.
+- **Four steps apart:** panels alone (`panels`), battery alone (ratio 0), both on their own connections (the sum of these), both on one (the case). So what sharing brings is not mixed with having two things.
+- **What goes from the panels into the battery pays no network charge** (act on the method for the network charge, article 6, paragraphs 3 and 4). The connection is as large as the larger of the two; the panels stand still below zero.
+- **Open, and said so on the page** (`open`): which connection counts for the least agreed power, whether excise and contributions are due on energy from the own panels (not checked), whether article 56.c also holds with a solar plant behind the same connection, and the small cost of the plant's own use.
+- **Once in 28 days, and when a rule or the year of the tariffs changes,** at 22:30 with low priority. It takes half an hour, nearly all of it for the agreed power. A run that fails leaves the last results.
+- **The least agreed power has its year** (`SMALLEST_FROM`), so that a change of the act is one figure. An amendment of 2026 seems to raise it for 2027; it is not in until somebody has read the article.
+
+**The money is worked out in the browser, by these rules:**
+
+- The years are those of the panels (25). A battery that ends before is bought again at the same price per kWh, without the connection. What is left of its life at the end is counted at its share of the price.
+- In each year the battery holds less (from new again after a replacement) and the panels give less, so the ratio changes with them.
+- Income of the panels alone, `solar` × `panels.sold`, goes with `solar_future_income`; the rest of sold less bought with `future_income`.
+- Fixed costs are paid once on one connection and twice on two.
+- Both measures are shown, the payback and what is left after all years, because they point to different mixes.
+
+**What comes out** with the starting values, 2 hours, directly at the transformer station, rules of 2026:
+
+| | Investment | Payback | Left after 25 years | Rate |
+|---|---|---|---|---|
+| Panels alone | 170,000 EUR | 11.6 years | 182,000 EUR | 6.8 % |
+| Battery alone | 219,000 EUR | 5.8 years | 517,000 EUR | 14.6 % |
+| Both, two connections | 389,000 EUR | 7.5 years | 699,000 EUR | 11.1 % |
+| Both, one connection | 389,000 EUR | 6.6 years | 851,000 EUR | 13.1 % |
+
+The battery alone pays back soonest; every kW of panels adds to what is left and makes the payback longer. Sharing brings about 5,200 EUR in the first year, and the fixed costs of the second connection.
+
+**Consequences.** One year at one station stands behind it. The panels sold at 96 EUR/MWh on average when the mean price was 151, and 12 % of their energy fell in hours below zero. With more panels in the country noon may become cheaper still: if the panels earn only half of today's income, they do not pay themselves back alone. The price of 850 EUR/kW is an assumption after one undated example.

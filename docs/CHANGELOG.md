@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: A battery with solar panels: calculation, job and API (code, D-230)
+
+- New job `battery_solar`, every evening at 22:30. It reckons about once a month and when a rule changes, half an hour at low priority; else it ends at once. It uses the prices of Energy-Charts and ARSO's radiation that we hold, and asks nobody for anything.
+- New `GET /battery/solar`: a year of the panels alone, the battery alone and both on one connection, by the ratio of the two. The page is to follow; nothing on the site changes yet.
+- `/battery` gives the same figures as before.
+- To deploy: pull, `jobs restart api`, restart the supervisor for the new job, then once `python -m soca_fm.battery --solar`, not between 19:30 and 21:15 nor beside the backup at night. No migration, no new package.
+
 ## 2026-12-25: Groundwater of 21 wells across the border Mura, live (code, D-226)
 
 - New source `styria_hydro`: levels of 21 wells in Austrian Styria, opposite Apače and Gornja Radgona. Public.
