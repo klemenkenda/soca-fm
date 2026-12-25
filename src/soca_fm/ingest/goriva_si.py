@@ -65,7 +65,7 @@ PROVENANCE = dict(
         "https://raw.githubusercontent.com/stefanb/goriva-data/master/history",
         "https://energy.ec.europa.eu/document/download/906e60ca-8b6a-44e7-8589-652854d2fd3f_en",
     ],
-    licence="goriva.si: not stated; goriva-data repository: no licence file; Weekly Oil Bulletin: CC BY 4.0 "
+    licence="stated per dataset: none by goriva.si and the goriva-data repository, CC BY 4.0 for the Weekly Oil Bulletin "
     "(Commission re-use policy)",
     licence_short="not stated (prices); CC BY 4.0 (Oil Bulletin)",
     licence_url="https://commission.europa.eu/legal-notice_en",

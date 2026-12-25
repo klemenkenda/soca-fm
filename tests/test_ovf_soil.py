@@ -2,6 +2,7 @@
 
 import csv
 import json
+import re
 
 import pandas as pd
 import pytest
@@ -152,7 +153,9 @@ def test_every_series_has_its_words_and_the_place_is_closed():
     assert known == {q.variable: q.label for q in ovf_soil.FEEDS.values()} and len(known) == 12
     assert all(slovenian(n) for n in known.values())
     assert ACCESS[ovf_soil.NAME][0] == "restricted" and f"raw/{ovf_soil.NAME}" in backup.PRECIOUS
-    assert "CC" not in ovf_soil.PROVENANCE["licence"]
+    # the site shows a licence only up to the first of these signs: "own terms" must be what is left (D-225)
+    assert re.split(r"[;:(]|\. |, ", ovf_soil.PROVENANCE["licence"])[0] == "own terms"
+    assert ";" not in ovf_soil.PROVENANCE["licence"] and "CC" not in ovf_soil.PROVENANCE["licence"]
     for q in ovf_soil.FEEDS.values():
         m = ovf_soil.described(q)
         n = normalise.normalise(ovf_soil.NAME, {"source": ovf_soil.NAME, **m.record()}, semantics.rows())
