@@ -40,6 +40,7 @@ _BY_SOURCE: dict[str, dict[str, int]] = {
     "borzen": {"bo1": PROVISIONAL, "1": PROVISIONAL, "bo2": OK, "2": OK},
     "nova_gorica_traffic": {"dark": OTHER},  # kinds are not told apart in the dark
     "bike_share": {"closed": OTHER},  # the station does not rent; the counts hold
+    "gorenjska_bike": {"malfunction": SUSPECT},  # the station is out of order and mostly shows no bikes at all
     # "<2" is kept as 2 and ">100" as 100, each with its flag: neither is a measured number
     "drinking_water": {"below_detection": BELOW_DETECTION, "above_range": ABOVE_RANGE, "fewer_than": FEWER_THAN},
     "airport_reports": {"above_range": ABOVE_RANGE},  # visibility "9999" and CAVOK: 10 km or more

@@ -589,6 +589,9 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
     if source == "bike_share" and code:
         return at("bike_station", "bike_share", code, system=m.get("system"), docks=m.get("docks_total"),
                   country=m.get("country") if m.get("country") != "SI" else None)  # fmt: skip
+    if source == "gorenjska_bike" and code:  # nothing without a login (D-229)
+        return at("bike_station", "gorenjska_bike", code, system="GORENJSKA.BIKE", docks=m.get("docks_total"),
+                  access="restricted")  # fmt: skip
     if source == "eimv" and code:
         water = "Paka" if code == "YY" else None  # nothing of EIMV without a login (D-208)
         return at("monitoring_station", "eimv", code, kind="hydro" if water else "air_quality", access="restricted",
