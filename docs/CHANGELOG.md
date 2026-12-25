@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: The nightly check of the loader no longer takes repeated files for lost ones (code)
+
+- `loader_reconcile` ended with exit 1 ("the notice path is broken") for 23 to 44 files. Their notices had come. The files were written again with the same content, and the loader skipped them without noting their new time. Now it notes the time, if the content is really the same.
+- No value was missing. The limit of 10 lost files stays.
+- To deploy: pull and restart the loader. Files repeated before that are counted once more.
+
 ## 2026-12-25: Airport reports: old visibility in whole miles (code)
 
 - Reports that Iowa rebuilt from climate archives give visibility in whole miles: 10 km came as 6 miles and would have been stored as a measured 9.66 km. From 6 miles on it is now "10 km or more", as in the original reports.
