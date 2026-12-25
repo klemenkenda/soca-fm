@@ -17,6 +17,7 @@ import datetime as dt
 import itertools
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 from functools import cache
 from pathlib import Path
 from statistics import median
@@ -46,15 +47,19 @@ class Feed:
 
 
 @cache
-def _table() -> tuple[dict[tuple[str, str], Feed], dict[str, int]]:
+def _table() -> tuple[dict[tuple[str, str], Feed], dict[str, int], dict[str, dict[str, str]]]:
     with (Path(__file__).parent / "feeds.csv").open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
     feeds = {
-        (r["source"], r["feed"]): Feed(r["how"], float(r["delay_h"]) if r["delay_h"] else None)
+        (r["source"], r["feed"]): Feed(r["how"] or "time", float(r["delay_h"]) if r["delay_h"] else None)
         for r in rows
         if not r["how"].startswith("split")
     }
-    return feeds, {r["source"]: int(r["how"][5:] or 2) for r in rows if r["how"].startswith("split")}
+    parts: dict[str, dict[str, str]] = {}
+    for r in rows:
+        for start in (r["keys"] or "").split():
+            parts.setdefault(r["source"], {})[start] = r["feed"]
+    return feeds, {r["source"]: int(r["how"][5:] or 2) for r in rows if r["how"].startswith("split")}, parts
 
 
 def split_sources() -> dict[str, int]:
@@ -62,7 +67,23 @@ def split_sources() -> dict[str, int]:
     return _table()[1]
 
 
+def parts() -> dict[str, dict[str, str]]:
+    """{source: {how the keys of some series begin: their feed}}: series that come at another time than the rest of the
+    source. How late a feed is follows from its newest value, so slow series must not share one with quick ones.
+    ``*`` stands for a part that differs; the longest beginning counts."""
+    return _table()[2]
+
+
+def several(source: str) -> bool:
+    """Whether a source has more than one feed."""
+    return source in split_sources() or source in parts()
+
+
 def feed_of(source: str, key: str) -> str:
+    starts = parts().get(source, {})
+    for start in sorted(starts, key=len, reverse=True):
+        if fnmatchcase(key, start + "*"):
+            return starts[start]
     word = split_sources().get(source)
     return "".join(key.split(":")[word - 1 : word]) if word else ""
 
@@ -219,5 +240,5 @@ def by_month(
 
 __all__ = [
     "COMPLETE", "GONE", "LEARN", "ZONE", "Feed", "Unit", "by_day", "by_month", "feed_of", "month_number", "month_start",
-    "pace", "rule_of", "split_sources", "upper", "usual_day",
+    "pace", "parts", "rule_of", "several", "split_sources", "upper", "usual_day",
 ]  # fmt: skip

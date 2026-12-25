@@ -1,32 +1,44 @@
-source,feed,how,delay_h,why
-arso_live,,split,,weather; waters and air come from different files
-eimv,,split,,air and water every hour; weather every three
-airport_reports,,split,,one request for the four airports every half hour
-maribor_air,,split,,the newest hour every hour; the last three days once a day
-siwn,,split,,one page for twelve stations; they stop one by one
-posocje,overview,split,,one page for eight stations; they stop one by one
-posocje,tolmin,,,two texts of one station
-posocje,days,once,,the days of Tolmin come a month at a time
-sensware,,split,,one request per station every three hours; stations and their sensors stop one by one
-port_koper,,split,,noise and dust have clocks of their own
-entsoe,,split,,a country or zone each
-gie,,split,,storage and LNG are published apart
-nap,,split,,each file of NAP is a feed
-arso_meteo,,split3,,daily; half-hourly and monthly values are downloaded apart
-atena,,split,,collections that ended on different days
-sunseed,,split,,meters and weather come from different files
-traffic,,split,,counters by 5 minutes; bicycles by day and the averages of a year
-arso_meteo,,once,,the archive reads an open year once per station: the files end on different days
-nap,fcd,hours,,travel times: the road sections change all the time
-nap,ev,hours,,charging points by status: a status is written only where it is above 0
-nap,road_event,irregular,,counts of events per municipality
-nap,roadworks,irregular,,counts of events per municipality
-arso_potresi,,irregular,,earthquakes
-seismic,,irregular,,earthquakes
-calendar,,irregular,,computed here; not measured
-pis_permits,,irregular,,published when the register is
-drinking_water,,irregular,,samples taken now and then
-arso_river_quality,,irregular,,samples taken now and then
-river_quality,,irregular,,samples taken now and then
-gurs_etn,,irregular,,sales of a month: none in a small municipality is no gap
-police_accidents,,irregular,,published some times a year
+source,feed,how,delay_h,keys,why
+arso_live,,split,,,weather; waters and air come from different files
+eimv,,split,,,air and water every hour; weather every three
+airport_reports,,split,,,one request for the four airports every half hour
+maribor_air,,split,,,the newest hour every hour; the last three days once a day
+siwn,,split,,,one page for twelve stations; they stop one by one
+posocje,overview,split,,,one page for eight stations; they stop one by one
+posocje,tolmin,,,,two texts of one station
+posocje,days,once,,,the days of Tolmin come a month at a time
+sensware,,split,,,one request per station every three hours; stations and their sensors stop one by one
+port_koper,,split,,,noise and dust have clocks of their own
+entsoe,,split,,,a country or zone each
+arso_hydro,wells,,34,arso:hydro:ground:,asked once a morning for the day before; half of them bring its last hours only a day later
+arso_hydro,wells_copy,irregular,,arso:hydro:ground:*:gw_level_m_asl:hourly,the same values under a wrong name until 17 December 2026; gw_level_rel_surface_cm has them
+arso_hydro,rivers,once,,arso:hydro:surface:,arso_live brings the hours; the hourly pages are asked only for what it lacks
+arso_hydro,cerknica,,,soca:cerknica:,the lake every ten minutes
+sos112,live,,,spin:live:,the list behind the map
+sos112,report,,,spin:si: spin:reco: spin:obcina: events:,the report leaves out the last two days
+entsoe,daily,,,entsoe:si:sched_ entsoe:si:imbalance_ entsoe:si:ntc_ entsoe:si:net_position_da entsoe:si:afrr_price entsoe:si:mfrr_price entsoe:si:wind_solar_forecast_id entsoe:si:wind_solar_forecast_current,the evening run brings the day before
+entsoe,reserves,,,entsoe:si:reserve_afrr_daily entsoe:si:reserve_fcr_daily entsoe:si:reserve_mfrr_daily,the evening run brings the same day
+entsoe,units,,,entsoe:si:gen_units:,published about five days later
+entsoe,reservoir,,,entsoe:si:hydro_reservoir,weekly
+entsoe,neighbours,,,entsoe:at:load_actual entsoe:hr:load_actual entsoe:hu:load_actual entsoe:it_nord:load_actual,the evening run; their prices come a day ahead
+entsoe,outages,once,,entsoe:si:outage_,made from events: a unit or line without any in a year has no values in it
+gie,,split,,,storage and LNG are published apart
+nap,,split,,,each file of NAP is a feed
+arso_meteo,,split3,,,daily; half-hourly and monthly values are downloaded apart
+atena,,split,,,collections that ended on different days
+sunseed,,split,,,meters and weather come from different files
+traffic,,split,,,counters by 5 minutes; bicycles by day and the averages of a year
+arso_meteo,,once,,,the archive reads an open year once per station: the files end on different days
+nap,fcd,hours,,,travel times: the road sections change all the time
+nap,ev,hours,,,charging points by status: a status is written only where it is above 0
+nap,road_event,irregular,,,counts of events per municipality
+nap,roadworks,irregular,,,counts of events per municipality
+arso_potresi,,irregular,,,earthquakes
+seismic,,irregular,,,earthquakes
+calendar,,irregular,,,computed here; not measured
+pis_permits,,irregular,,,published when the register is
+drinking_water,,irregular,,,samples taken now and then
+arso_river_quality,,irregular,,,samples taken now and then
+river_quality,,irregular,,,samples taken now and then
+gurs_etn,,irregular,,,sales of a month: none in a small municipality is no gap
+police_accidents,,irregular,,,published some times a year

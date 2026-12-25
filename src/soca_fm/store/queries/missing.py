@@ -22,8 +22,11 @@ PLACES = 200  # of a source, those with the most missing
 
 # what a cell shows, and which counts it is the sum of
 OF = {"day": "day", "week": "day", "month": "month", "year": "month"}
-# the word of a key that names its feed; empty where a source has only one
-_FEED = "coalesce(split_part(s.key, ':', (%(split)s::jsonb ->> so.name)::int), '')"
+# as ``completeness.feed_of``: by how the key begins, else the word of it that names the feed; empty where a source has only one
+_FEED = """coalesce(CASE WHEN jsonb_exists(%(parts)s::jsonb, so.name) THEN
+                       (SELECT p.value FROM jsonb_each_text(%(parts)s::jsonb -> so.name) p
+                         WHERE s.key LIKE replace(replace(p.key, '_', '\\_'), '*', '%%') || '%%' ORDER BY length(p.key) DESC LIMIT 1) END,
+                    split_part(s.key, ':', (%(split)s::jsonb ->> so.name)::int), '')"""
 _SUMS = "sum(c.came)::bigint AS came, sum(c.due)::bigint AS due, sum(c.missing)::bigint AS missing"
 
 
@@ -89,10 +92,11 @@ def first_month(conn: Conn, access: Access) -> dt.date | None:
     return first
 
 
-def _split() -> str:
+def _split() -> dict[str, str]:
+    """What ``_FEED`` needs."""
     from soca_fm import completeness
 
-    return json.dumps(completeness.split_sources())
+    return {"split": json.dumps(completeness.split_sources()), "parts": json.dumps(completeness.parts())}
 
 
 def feeds(conn: Conn, access: Access, source: str | None = None) -> list[Row]:
@@ -107,7 +111,7 @@ def feeds(conn: Conn, access: Access, source: str | None = None) -> list[Row]:
          WHERE %(source)s::text IS NULL OR so.name = %(source)s
          ORDER BY 1, 3
     """
-    return _rows(conn, query, {"split": _split(), "source": source})
+    return _rows(conn, query, {"source": source, **_split()})
 
 
 def delays(conn: Conn, access: Access) -> list[Row]:
@@ -155,8 +159,8 @@ def places(conn: Conn, access: Access, source: str | None, unit: str, since: dt.
         "since": since,
         "until": until,
         "feed": feed,
-        "split": _split(),
         "entity": entity,
+        **_split(),
     }
     return _rows(conn, query, args)
 
@@ -193,7 +197,7 @@ def newest(conn: Conn, access: Access, sources: list[str]) -> list[Row]:
            AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
          GROUP BY 1, 2, 3, 4
     """
-    return _rows(conn, query, {"sources": sources, "split": _split()})
+    return _rows(conn, query, {"sources": sources, **_split()})
 
 
 def lookups(conn: Conn, access: Access, since: dt.date, until: dt.date, source: str | None = None) -> list[Row]:
@@ -214,7 +218,7 @@ def lookups(conn: Conn, access: Access, since: dt.date, until: dt.date, source: 
            AND (%(source)s::text IS NULL OR so.name = %(source)s)
          GROUP BY 1, 2, 3, 4
     """
-    args = {"since": since, "until": until, "source": source, "split": _split()}
+    args = {"since": since, "until": until, "source": source, **_split()}
     return _rows(conn, query, args)
 
 
