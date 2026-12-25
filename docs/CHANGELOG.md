@@ -17,6 +17,12 @@ Times are local (CET) unless marked UTC.
 - `/ops/missing` and `/ops/missing-hours` say `place_name` where all series of a row are at one place that the caller may see.
 - To deploy: pull, restart the API, build the web. No job, no migration.
 
+## 2026-12-25: No row of a 112 incident with ill people has a place (code)
+
+- Help to ill people never gets a position. The live list can name an incident otherwise first, or later, and the row under the other name had one. Now no live row of the same start and municipality keeps or gets a place once one of them is help to ill people.
+- Only for incidents that began on 26 December 2026 or later.
+- To deploy: pull and restart the loader.
+
 ## 2026-12-25: An incident of the 112 live list that gets its name later is one event (code)
 
 - The live list often names what happened only some polls after the incident came. The name is part of our id, so the first row stayed beside the new one. Now the row without a name goes when a row with one has the same start and municipality, and the same place if both have one. Rows with two different names both stay, and the yearly report is not touched.

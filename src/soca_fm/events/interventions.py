@@ -5,7 +5,8 @@ Privacy, the rules of D-025 and of plan 10:
 - The live list has a text per incident that can be about identifiable people. The connector does
   not store it, and this importer reads the columns it names and no others: a text that turned up
   in the file would still not reach the database.
-- Help with ill people never gets a position, whatever the file says.
+- Help with ill people never gets a position, whatever the file says. The list can name an incident
+  otherwise before or after; then no live row of its start and municipality has one (``no_place``).
 - Positions of the live list are rounded to about 1 km by the connector and stay ``approximate``.
 - The report names only the municipality: no geometry.
 
@@ -27,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+import psycopg
 
 from soca_fm.ingest import sos112, textutil
 
@@ -37,8 +39,16 @@ MEDICAL = 20600  # dogodekPodskupinaId: help with ill people
 LIVE_COLUMNS = ["start", "reported", "type", "event", "municipality", "lat", "lon"]
 # SPIN groups without a type of ours
 OTHER = {"untyped", "retired"}
-# incidents that began before this keep their doubled rows until these are cleaned up by hand
+# incidents that began before this keep their doubled rows, and the places of these, until they are cleaned up by hand
 RENAMED_FROM = pd.Timestamp("2026-12-26", tz="UTC")
+_NO_PLACE = """
+UPDATE event e SET geom = NULL, geom_quality = 'unknown'
+  FROM event ill, source s
+ WHERE s.name = 'sos112' AND e.source_id = s.source_id AND ill.source_id = s.source_id
+   AND ill.type = 'intervention_medical' AND ill.t_start >= %s
+   AND e.t_start = ill.t_start AND e.attrs->>'municipality' IS NOT DISTINCT FROM ill.attrs->>'municipality'
+   AND starts_with(e.ext_id, 'live:') AND starts_with(ill.ext_id, 'live:') AND e.geom IS NOT NULL
+"""
 
 
 def _type(group: str) -> str:
@@ -161,4 +171,9 @@ def parse_live(path: Path) -> Parsed:
     return Parsed(out, renamed=_renamed(d, name, ids), rows_read=len(d))
 
 
-__all__ = ["LIVE_COLUMNS", "parse_archive", "parse_live"]
+def no_place(conn: psycopg.Connection[Any], _path: Path) -> int:
+    """After the events of the live list: the rows of an incident that is, or was, help with ill people lose their place."""
+    return conn.execute(_NO_PLACE, [RENAMED_FROM.to_pydatetime()]).rowcount
+
+
+__all__ = ["LIVE_COLUMNS", "no_place", "parse_archive", "parse_live"]
