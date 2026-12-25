@@ -82,7 +82,7 @@ def test_the_limits_it_chooses_keep_the_act():
     days = rows(dt.date(2026, 1, 5), dt.date(2026, 1, 11))
     prices, _ = battery.whole_days(days, dt.date(2026, 1, 5), dt.date(2026, 1, 11))
     share = battery.agreed(prices, 2, 1, dt.date(2026, 12, 23)) * 2 / plan.KWH
-    assert share[0] == pytest.approx(battery.SMALLEST) and (np.diff(share) >= 0).all() and share[-1] <= 1
+    assert share[0] == pytest.approx(battery.smallest(dt.date(2026, 12, 23))) and (np.diff(share) >= 0).all() and share[-1] <= 1
 
 
 # ------------------------------------------------------------------ days

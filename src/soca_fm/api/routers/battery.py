@@ -8,7 +8,8 @@ from fastapi import APIRouter, Query, Request
 from starlette.responses import Response
 
 from soca_fm import battery
-from soca_fm.battery.defaults import DEFAULTS
+from soca_fm.battery import solar
+from soca_fm.battery.defaults import DEFAULTS, OPEN, SOLAR_DEFAULTS
 
 from .. import cache, models
 from ..deps import Caller, Database, credits
@@ -30,6 +31,29 @@ def earnings(request: Request, db: Database, access: Caller) -> Response:
             raise Problem(404, NOT_YET)
         body, sources = found
         return {**body, "defaults": DEFAULTS, "attribution": credits(request, db, sources)}, sources
+
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+
+
+@router.get("/solar", response_model=models.BatterySolar, summary="A battery and solar panels, alone and together")
+def with_panels(request: Request, db: Database, access: Caller) -> Response:
+    """Sums of a year for each kWh of battery, by the ratio of the panels to it; between two ratios take the straight line.
+
+    A case with `solar` 0 is the battery alone; `panels` are the panels alone, for each kW. The two added are both on their
+    own connections; what a case has more than that sum is gained by sharing one. Not financial advice."""
+
+    def build() -> tuple[Any, set[int]]:
+        found = solar.answer(db.conn, access)
+        if found is None:
+            raise Problem(404, NOT_YET)
+        body, sources = found
+        of = {d["code"]: d for d in (*DEFAULTS, *SOLAR_DEFAULTS)}
+        return {
+            **body,
+            "defaults": list(of.values()),
+            "open": OPEN,
+            "attribution": credits(request, db, sources),
+        }, sources
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
 

@@ -42,7 +42,7 @@ COMPONENTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "forecast": ("compute", ("forecast",)),
     "events": ("compute", ("event_counts",)),
     "cerknica": ("compute", ("cerknica",)),
-    "battery": ("compute", ("battery",)),
+    "battery": ("compute", ("battery", "battery_solar")),
     "scenarios": ("compute", ("scenarios", "road_breaks")),
     "missing": ("compute", ("completeness", "completeness_night")),
     "assist": ("compute", ("assist",)),

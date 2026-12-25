@@ -777,6 +777,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/battery/solar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A battery and solar panels, alone and together
+         * @description Sums of a year for each kWh of battery, by the ratio of the panels to it; between two ratios take the straight line.
+         *
+         *     A case with `solar` 0 is the battery alone; `panels` are the panels alone, for each kW. The two added are both on their
+         *     own connections; what a case has more than that sum is gained by sharing one. Not financial advice.
+         */
+        get: operations["with_panels_api_v1_battery_solar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/burja/storm": {
         parameters: {
             query?: never;
@@ -4195,6 +4218,72 @@ export interface components {
              * @description A month begun in one year and ended in the next is one.
              */
             month: number;
+        };
+        /** BatterySolar */
+        BatterySolar: {
+            assumed: components["schemas"]["SolarAssumed"];
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Cases */
+            cases: components["schemas"]["SolarCase"][];
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /**
+             * Days
+             * @description Days with both.
+             */
+            days: number;
+            /** Defaults */
+            defaults: components["schemas"]["BatteryDefault"][];
+            /**
+             * First Day
+             * Format: date
+             */
+            first_day: string;
+            /**
+             * Last Day
+             * Format: date
+             * @description The last with both prices and measured radiation.
+             */
+            last_day: string;
+            /**
+             * Missing
+             * @description Days in between without one of them, left out on all sides.
+             */
+            missing: string[];
+            /**
+             * Open
+             * @description What the rules leave open, or what was not checked.
+             */
+            open: components["schemas"]["OpenPoint"][];
+            panels: components["schemas"]["SolarAlone"];
+            /**
+             * Prices Of
+             * @description As in `/battery`.
+             */
+            prices_of: number;
+            proof: components["schemas"]["SolarProof"];
+            /**
+             * Rules
+             * @description As in `/battery`.
+             * @enum {string}
+             */
+            rules: "before" | "2024" | "2027";
+            /**
+             * Rules Since
+             * Format: date
+             */
+            rules_since: string;
+            /** @description Where the radiation was measured. */
+            station: components["schemas"]["SolarStation"];
+            /** Whole Year */
+            whole_year: boolean;
         };
         /**
          * BatteryWidget
@@ -8766,6 +8855,19 @@ export interface components {
             /** Usable */
             usable: boolean;
         };
+        /** OpenPoint */
+        OpenPoint: {
+            /**
+             * Code
+             * @description Fixed.
+             * @example levies
+             */
+            code: string;
+            /** En */
+            en: string;
+            /** Sl */
+            sl: string;
+        };
         /** OpsAlerts */
         OpsAlerts: {
             /** Mail Error */
@@ -11437,6 +11539,173 @@ export interface components {
              * @enum {string}
              */
             view: "scene" | "winter" | "winters" | "sameday" | "years";
+        };
+        /**
+         * SolarAlone
+         * @description A year of the panels by themselves, for each kW. They stand still when the price is below zero.
+         */
+        SolarAlone: {
+            /**
+             * Cut Kwh
+             * @description Of that, not given because the price was below zero.
+             */
+            cut_kwh: number;
+            /**
+             * Mean Price
+             * @description EUR/MWh over all hours of these days, to compare.
+             */
+            mean_price: number;
+            /** Months */
+            months: components["schemas"]["SolarMonth"][];
+            /**
+             * Sold
+             * @description EUR.
+             */
+            sold: number;
+            /**
+             * Yield Kwh
+             * @description What they could give.
+             */
+            yield_kwh: number;
+        };
+        /** SolarAssumed */
+        SolarAssumed: {
+            /**
+             * Cycles A Day
+             * @description At most.
+             */
+            cycles_a_day: number;
+            /**
+             * Fee
+             * @description EUR/MWh bought that the plans reckon with.
+             */
+            fee: number;
+            /**
+             * Kept
+             * @description Share of what an ideal panel gives, after heat, dirt, wiring and inverter.
+             */
+            kept: number;
+            /**
+             * Round Trip
+             * @description Share of the energy that comes out again.
+             */
+            round_trip: number;
+            /**
+             * Smallest Kw
+             * @description And never less than this. Smaller batteries do not scale.
+             */
+            smallest_kw: number;
+            /**
+             * Smallest Power
+             * @description Least agreed power in block 1, as a share of the connection above 43 kW.
+             */
+            smallest_power: number;
+            /**
+             * Tilt
+             * @description Of the panels, in degrees, facing south.
+             */
+            tilt: number;
+        };
+        /** SolarCase */
+        SolarCase: {
+            /** Bought */
+            bought: number;
+            /**
+             * Charged Kwh
+             * @description Into the battery from the grid.
+             */
+            charged_kwh: number;
+            /** Cycles */
+            cycles: number;
+            /**
+             * Direct Kwh
+             * @description From the panels straight to the grid.
+             */
+            direct_kwh: number;
+            /**
+             * Grid
+             * @description As in `/battery`.
+             * @enum {string}
+             */
+            grid: "lv_line" | "lv" | "mv" | "mv_free";
+            /**
+             * Hours
+             * @description As in `/battery`.
+             */
+            hours: number;
+            /**
+             * Limits
+             * @description As in `/battery`.
+             */
+            limits: number[] | null;
+            /**
+             * Network Energy
+             * @description Network charge for the energy bought.
+             */
+            network_energy: number;
+            /**
+             * Network Power
+             * @description Network charge for the agreed power.
+             */
+            network_power: number;
+            /**
+             * Solar
+             * @description kW of panels for each kWh of battery; 0: the battery alone.
+             */
+            solar: number;
+            /**
+             * Sold
+             * @description From the battery and straight from the panels.
+             */
+            sold: number;
+            /**
+             * Stored Kwh
+             * @description Into the battery from the panels.
+             */
+            stored_kwh: number;
+        };
+        /** SolarMonth */
+        SolarMonth: {
+            /** Income */
+            income: number;
+            /**
+             * Kwh
+             * @description Sold.
+             */
+            kwh: number;
+            /** Month */
+            month: number;
+        };
+        /**
+         * SolarProof
+         * @description One ratio between two of the cases, reckoned directly: what is left in a year, EUR for each kWh of battery.
+         */
+        SolarProof: {
+            /**
+             * Between
+             * @description By the straight line between its neighbours.
+             */
+            between: number;
+            /** Direct */
+            direct: number;
+            /**
+             * Grid
+             * @enum {string}
+             */
+            grid: "lv_line" | "lv" | "mv" | "mv_free";
+            /** Hours */
+            hours: number;
+            /** Solar */
+            solar: number;
+        };
+        /** SolarStation */
+        SolarStation: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
         };
         /** Source */
         Source: {
@@ -15784,6 +16053,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BatteryDays"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    with_panels_api_v1_battery_solar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatterySolar"];
                 };
             };
             /** @description An argument cannot be used. */

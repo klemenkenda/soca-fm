@@ -17,10 +17,14 @@ def part(conn: Conn, name: str) -> dict[str, Any] | None:
         return cur.execute("SELECT body, computed_at FROM battery_result WHERE part = %s", [name]).fetchone()
 
 
-def replace(conn: Conn, parts: dict[str, Any]) -> None:
-    """All parts or none, whatever the connection: a reader never meets old and new together. The others go."""
+def replace(conn: Conn, parts: dict[str, Any], solar: bool = False) -> None:
+    """All parts or none, whatever the connection: a reader never meets old and new together. The others go.
+    What is reckoned with solar panels (``solar``) is another job's, and neither touches the other's."""
     with conn.transaction():
-        conn.execute("DELETE FROM battery_result WHERE part <> ALL (%s)", [list(parts)])
+        conn.execute(
+            "DELETE FROM battery_result WHERE part <> ALL (%s) AND starts_with(part, 'solar') = %s",
+            [list(parts), solar],
+        )
         for name, body in parts.items():
             conn.execute(
                 "INSERT INTO battery_result (part, body) VALUES (%s, %s) "

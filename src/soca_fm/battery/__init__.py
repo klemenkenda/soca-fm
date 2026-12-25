@@ -2,6 +2,7 @@
 
     python -m soca_fm.battery                    the last 365 days, made again when a price or a rule is new
     python -m soca_fm.battery --force            also when nothing is new
+    python -m soca_fm.battery --solar            the same with solar panels behind the connection (``solar``, D-230)
 
 A job makes the plans and stores what comes out, for each kWh of battery; the page only scales it. Only one series is
 used, the public one of Energy-Charts. **The rules and prices of the network charge are those of today for all the days**,
@@ -30,10 +31,17 @@ MISSING = 5  # with more days without a price there is no figure for a year
 HOURS = (1, 2, 4)  # in which the battery is empty at full power
 GRIDS: dict[str, int | None] = {"lv_line": 0, "lv": 1, "mv": 2, "mv_free": None}  # the group of the network charge
 FEE = 11.0  # EUR/MWh bought: what the plans reckon with
-SMALLEST = 0.15  # of the connection, in block 1, above 43 kW: the act on the network charge, article 12, paragraph 4
+# of the connection, in block 1, above 43 kW: the act on the network charge, article 12, paragraph 4. By the year from
+# which it holds, so that a change of the act is one more figure here
+SMALLEST_FROM = {2026: 0.15}
 SMALLEST_KW = 8.6
 
 type Quarters = pd.Series  # EUR/MWh by quarter-hour, whole days only, index in local time
+
+
+def smallest(today: dt.date) -> float:
+    """The least agreed power in block 1 that holds in the year of ``today``, as a share of the connection."""
+    return SMALLEST_FROM[max(y for y in SMALLEST_FROM if y <= max(today.year, min(SMALLEST_FROM)))]
 
 
 def whole_days(rows: pd.DataFrame, first: dt.date, last: dt.date) -> tuple[Quarters, list[dt.date]]:
@@ -70,14 +78,14 @@ def network(times: pd.DatetimeIndex, group: int, today: dt.date) -> plan.Charge:
     return plan.Charge(block, energy, power)
 
 
-def agreed(before: Quarters, hours: int, group: int, today: dt.date) -> plan.Array:
+def agreed(before: Quarters, hours: int, group: int, today: dt.date, sun: plan.Sun | None = None) -> plan.Array:
     """The power to agree on for each block, by what was best in the year before: nobody knows the prices to come."""
-    kw = plan.KWH / hours
+    kw, least = plan.KWH / hours, smallest(today)
     found = plan.solve(
         before.to_numpy() / 1000, _number(before), kw, FEE / 1000,
-        network(pd.DatetimeIndex(before.index), group, today), smallest=SMALLEST,
+        network(pd.DatetimeIndex(before.index), group, today), smallest=least, sun=sun,
     )  # fmt: skip
-    share = np.clip(np.round(cast(plan.Array, found.limits) / kw, 2), SMALLEST, 1)
+    share = np.clip(np.round(cast(plan.Array, found.limits) / kw, 2), least, 1)
     return np.maximum.accumulate(share) * kw
 
 
@@ -142,7 +150,7 @@ def compute(rows: pd.DataFrame, last: dt.date, today: dt.date) -> dict[str, Any]
         "missing": [d.isoformat() for d in missing], "whole_year": len(missing) <= MISSING,
         "rules": rules, "rules_since": cast(dt.date, charge.VALID[rules][0]).isoformat(), "prices_of": min(today.year, max(charge.BILLED)),
         "battery": {
-            "round_trip": plan.ROUND_TRIP, "cycles_a_day": plan.CYCLES, "smallest_power": SMALLEST,
+            "round_trip": plan.ROUND_TRIP, "cycles_a_day": plan.CYCLES, "smallest_power": smallest(today),
             "smallest_kw": SMALLEST_KW, "fee": FEE,
         },
     }  # fmt: skip
@@ -159,7 +167,7 @@ def compute(rows: pd.DataFrame, last: dt.date, today: dt.date) -> dict[str, Any]
             made = plan.by_day(price, number, kw, FEE / 1000, net, limits)
             cases.append(case(prices, made, hours, grid, "published", net))
             parts[f"days:{grid}:{hours}"] = days_of(prices, made, hours)
-            most = plan.solve(price, number, kw, FEE / 1000, net, smallest=SMALLEST, overnight=True)
+            most = plan.solve(price, number, kw, FEE / 1000, net, smallest=smallest(today), overnight=True)
             cases.append(case(prices, most, hours, grid, "max", net))
     return {"about": {**about, "cases": cases}, **parts}
 
@@ -206,7 +214,7 @@ def compute_key(rows: pd.DataFrame, last: dt.date, today: dt.date) -> str:
     used = rows[["ts", "value"]].sort_values("ts")
     text = (
         used.to_csv(index=False)
-        + f"|{last}|{today.year}|{charge.rules_on(today)}|{charge.LISTS}{charge.DIRECT}|{FEE}|{SMALLEST}|2"
+        + f"|{last}|{today.year}|{charge.rules_on(today)}|{charge.LISTS}{charge.DIRECT}|{FEE}|{smallest(today)}|2"
     )
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
