@@ -19,8 +19,10 @@ past years from the Iowa Environmental Mesonet; neither needs a key.
 - **Base of clouds:** of the lowest layer, in metres above the airport. No cloud, no value.
 - **Gusts** are reported only when they are well over the mean wind; else no value. Direction "VRB" and calm: no value.
 - **Weather codes** (fog, rain, snow...) are in the raw files only.
-- **Past years:** reports whose text ends in ``IEM_GHCNH`` or ``IEM_DS3505`` were written by Iowa from climate archives, with
-  whole miles; their visibility is taken from the column ``vsby`` instead. There 6.21 miles is 10 km, so "10 km or more". One request a year for all airports, by hand.
+- **Past years:** reports whose text ends in ``IEM_GHCNH`` or ``IEM_DS3505`` were written by Iowa from climate archives. Their
+  visibility is taken from the column ``vsby``. Iowa's code (pyiem, ncei/ghcnh.py and ds3505.py) rounds it to whole miles
+  above 2.9 and about 2.6 miles, so 10 km (6.21) comes as 6 and cannot be told from 9 km. From 6 miles on it is
+  "10 km or more", as in the airports' own reports, which end there. One request a year for all airports, by hand.
 """
 
 from __future__ import annotations
@@ -121,7 +123,7 @@ UNITS = {  # variable -> (unit, period, statistic)
 ABOVE = "above_range"
 SPEED = {"KT": 0.514444, "MPS": 1.0, "KMH": 1 / 3.6}
 FOOT, MILE, INCH = 0.3048, 1.609344, 33.8639
-TEN_KM = "6.21"  # miles, as Iowa writes it
+TEN_KM = 6.0  # miles: 10 km is 6.21, which Iowa rounds to whole miles
 COVER = {"SKC": 0.0, "CLR": 0.0, "FEW": 19.0, "SCT": 44.0, "BKN": 75.0, "OVC": 100.0}
 
 HEAD = re.compile(r"^(?:METAR |SPECI )?(?:COR )?([A-Z]{4}) (\d{2})(\d{2})(\d{2})Z ")
@@ -136,6 +138,10 @@ CLOUD = re.compile(r"^(FEW|SCT|BKN|OVC)(\d{3})?")
 
 def _celsius(text: str) -> float:
     return -float(text[1:]) if text[0] == "M" else float(text)
+
+
+def _from_miles(miles: float) -> tuple[float, str]:
+    return (10.0, ABOVE) if miles >= TEN_KM else (round(miles * MILE, 2), "")
 
 
 def read(report: str) -> dict[str, tuple[float, str]]:
@@ -159,7 +165,7 @@ def read(report: str) -> dict[str, tuple[float, str]]:
                 limit = word == "CAVOK" or m[1] == "9999"
                 out["visibility_km"] = (10.0, ABOVE) if limit else (int(m[1]) / 1000, "")
         elif m := MILES.match(word):
-            out["visibility_km"] = (round(int(m[1]) * MILE, 2), "")
+            out["visibility_km"] = _from_miles(int(m[1]))
         elif m := TEMPS.match(word):
             out["air_temp_c"] = (_celsius(m[1]) + 0.0, "")
             if m[2]:
@@ -260,8 +266,7 @@ def parse_past(text: str) -> tuple[pd.DataFrame, list[SeriesMeta]]:
         if "IEM_" in row["metar"]:  # written from an archive, with whole miles
             values.pop("visibility_km", None)
             if row["vsby"]:
-                limit = row["vsby"] == TEN_KM
-                values["visibility_km"] = (10.0, ABOVE) if limit else (round(float(row["vsby"]) * MILE, 2), "")
+                values["visibility_km"] = _from_miles(float(row["vsby"]))
         out.append((row["station"], pd.Timestamp(row["valid"], tz="UTC"), values))
     return tidy(out)
 

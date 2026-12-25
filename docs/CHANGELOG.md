@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: Airport reports: old visibility in whole miles (code)
+
+- Reports that Iowa rebuilt from climate archives give visibility in whole miles: 10 km came as 6 miles and would have been stored as a measured 9.66 km. From 6 miles on it is now "10 km or more", as in the original reports.
+- Nothing stored had 9.66 km. One value of 49.89 km (Ljubljana, 2018) becomes 10 km or more when the file of 2018, which is on the server, is read again. No request is needed.
+- To deploy: pull, restart the job of `airport_reports`, build the web.
+
 ## 2026-12-25: Missing data: imbalances of ENTSO-E are not missing in the other direction (code)
 
 - An imbalance is either up or down in a quarter of an hour, so half of its values looked missing. mFRR prices are absent in some quarters for both directions, probably because none was published (assumed). The two are a feed of their own, judged by the hours in which any value came (`entsoe`, `balancing`). If only the mFRR prices stop, this does not show.

@@ -78,6 +78,32 @@ def test_reports_written_from_an_archive():
         ar.parse_past("#ERROR: too many requests")
 
 
+@pytest.mark.parametrize("mark", ["IEM_GHCNH", "IEM_DS3505"])
+@pytest.mark.parametrize(
+    ("miles", "said"),
+    [
+        ("0.62", (1.0, "")),
+        ("5.00", (8.05, "")),
+        ("6.00", (10, "above_range")),  # 10 km, rounded to whole miles by Iowa
+        ("6.21", (10, "above_range")),
+        ("7.00", (10, "above_range")),
+        ("31.00", (10, "above_range")),  # 50 km, from another kind of report
+    ],
+)
+def test_visibility_in_whole_miles_ends_at_ten_kilometres(mark, miles, said):
+    text = f"station,valid,vsby,metar\nLJLJ,1980-07-02 23:30,{miles},LJLJ 022330Z AUTO 30002KT 9SM 09/09 A2992 RMK {mark}\n"
+    df, _ = ar.parse_past(text)
+    (row,) = df[df["series_id"] == "airport_reports:LJLJ:visibility_km"].itertuples()
+    assert (row.value, row.quality_flag) == said
+
+
+def test_an_original_report_is_read_from_its_text():
+    text = "station,valid,vsby,metar\nLJLJ,2004-07-02 23:30,5.59,LJLJ 022330Z 30002KT 9000 09/09 Q1013\n"
+    df, _ = ar.parse_past(text)
+    (row,) = df[df["series_id"] == "airport_reports:LJLJ:visibility_km"].itertuples()
+    assert (row.value, row.quality_flag) == (9.0, "")
+
+
 def test_every_series_has_its_words_and_belongs_to_the_station_that_is_there():
     with semantics.TABLE.open(encoding="utf-8", newline="") as f:
         assert {r["variable"] for r in csv.DictReader(f) if r["source"] == ar.NAME} == set(ar.UNITS)
