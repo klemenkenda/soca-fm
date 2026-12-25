@@ -70,7 +70,7 @@
   "doubtful": "{{n}} values marked doubtful",
   "hidden": "{{n}} values marked wrong and not shown",
   "delay": {
-    "published": "Its data come about {{time}} after the end of a day, as the provider says.",
+    "published": "Its data come about {{time}} after the end of a day.",
     "learned": "Its data usually come about {{time}} after the end of a day.",
     "guess": "How late its data usually come is not known yet; until then we wait {{time}} after the end of a day.",
     "once": "This archive is fetched once, so it is judged only up to the last values fetched at each place. What is newer, or a year not fetched yet, stays white."
@@ -92,7 +92,12 @@
       "hydro": "ARSO live: rivers and groundwater",
       "obs": "ARSO live: weather"
     },
-    "arso_hydro": "ARSO, rivers and groundwater",
+    "arso_hydro": {
+      "wells": "Groundwater, hourly record (ARSO)",
+      "wells_copy": "Groundwater, older copy (ARSO)",
+      "rivers": "Rivers, hourly record and archive (ARSO)",
+      "cerknica": "Lake Cerknica"
+    },
     "arso_meteo": {
       "daily": "ARSO, weather archive: daily values",
       "halfhourly": "ARSO, weather archive: half-hourly values",
@@ -124,7 +129,13 @@
       "at": "ENTSO-E, Austria",
       "hr": "ENTSO-E, Croatia",
       "hu": "ENTSO-E, Hungary",
-      "it_nord": "ENTSO-E, Northern Italy"
+      "it_nord": "ENTSO-E, Northern Italy",
+      "daily": "ENTSO-E, Slovenia, by day",
+      "reserves": "ENTSO-E, reserves by day",
+      "units": "ENTSO-E, generation by unit",
+      "reservoir": "ENTSO-E, water in reservoirs",
+      "neighbours": "ENTSO-E, load of the neighbours",
+      "outages": "ENTSO-E, outages"
     },
     "entsog": "Gas flows (ENTSOG)",
     "gie": {
@@ -167,7 +178,10 @@
     "police_accidents": "Road accidents (police)",
     "radioaktivnost": "Radiation network (URSJV)",
     "sensor_community": "Sensor.Community",
-    "sos112": "112 interventions",
+    "sos112": {
+      "live": "112 interventions, live list",
+      "report": "112 interventions, report"
+    },
     "sunseed": {
       "meter": "Elektro Primorska, meters (SUNSEED)",
       "history": "Elektro Primorska, older readings (SUNSEED)",

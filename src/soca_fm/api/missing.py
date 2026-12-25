@@ -91,7 +91,7 @@ def _fetching(downloads: Sequence[dict[str, Any]], now: dt.datetime) -> dict[tup
         if not (parts := d["parts"]):
             continue
         feed = ""
-        if d["source"] in completeness.split_sources():
+        if completeness.several(d["source"]):
             if not (said := re.search(r"--dataset[ =](\w+)", d["command"])):
                 continue
             feed = said[1]
@@ -183,7 +183,7 @@ def detail(
         return None
     starts = axis(since, until, unit)
     whole = queries.cells(conn, access, unit, starts[0], until, source)
-    split, once = source in completeness.split_sources(), completeness.rule_of(source, feed).how == "once"
+    split, once = completeness.several(source), completeness.rule_of(source, feed).how == "once"
     gaps = queries.places(conn, access, source, unit, starts[0], until, feed=feed if split else None)
     by_day: dict[Any, list[dict[str, Any]]] = defaultdict(list)
     ran: dict[Any, tuple[int, int, int]] = {}

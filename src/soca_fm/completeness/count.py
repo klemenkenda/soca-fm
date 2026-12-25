@@ -33,6 +33,7 @@ from soca_fm.store.flags import INVALID, SUSPECT
 
 from . import (
     COMPLETE,
+    GONE,
     LEARN,
     ZONE,
     Feed,
@@ -250,7 +251,8 @@ def _delay(
     ]
     if len(seen) >= TAUGHT:
         return upper(seen) + SPARE, "learned"
-    lags = [max(0.0, s.lag_s) for s in own if s.lag_s is not None]
+    fresh = [s for s in own if (now.date() - s.last).days <= GONE]  # one that ended long ago does not say how late
+    lags = [max(0.0, s.lag_s) for s in fresh or own if s.lag_s is not None]
     return (median(lags) if lags else 0.0) + every_s + SPARE, "guess"
 
 
@@ -265,6 +267,8 @@ def delays(conn: Conn, source: str, own: list[Series], every_s: float, now: dt.d
                ON CONFLICT (source_id, feed) DO UPDATE SET delay_s = excluded.delay_s, delay_from = excluded.delay_from""",
             [some[0].source_id, feed, min(2_000_000_000, round(delay)), how],
         )
+    # a feed the source was divided into since has no say any more in how long its gaps wait for a reason
+    conn.execute("DELETE FROM completeness_feed WHERE source_id = %s AND feed <> ALL(%s)", [own[0].source_id, list(out)])
     return out
 
 

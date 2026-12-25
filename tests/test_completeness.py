@@ -100,6 +100,7 @@ def test_feeds_and_what_is_not_judged():
     assert rule_of("arso_meteo", "monthly").how == "once"
     assert rule_of("nap", "fcd").how == rule_of("nap", "ev").how == "hours" and rule_of("nap", "wind").how == "time"
     assert rule_of("seismic", "").how == "irregular"
+    assert rule_of("posocje", "tolmin").how == "time"  # nothing said of it: by its values
     names = set(count.cadence())
     assert {"nap", "eea_aq", "arso_live"} <= names  # the jobs are found by their commands
 
@@ -239,6 +240,139 @@ def test_the_delay_is_a_long_guess_until_it_is_learned(db, store):
     )
     count.run(db, "night", NOW)
     assert db.execute(delay).fetchone() == (31 * 3600, "learned")
+
+
+def test_series_that_ended_long_ago_do_not_say_how_late_a_feed_is(db, store):
+    store("vzorec", "vzorec:a", days=range(1, 60))
+    for name in "bcd":  # an archive read today for the first time
+        sid = store("vzorec", f"vzorec:{name}", days=range(700, 760))
+        db.execute("UPDATE series_latest SET updated_at = %s WHERE series_id = %s", [NOW, sid])
+    count.run(db, "night", NOW)
+    assert db.execute("SELECT delay_s FROM completeness_feed").fetchone() == (2 * 3600,)
+
+
+PARTS = {  # a series of each part: its key, and the feed it is in
+    ("arso_hydro", "soca:cerknica:level:live"): "cerknica",
+    ("arso_hydro", "arso:hydro:ground:10061:gw_level_rel_surface_cm:hourly"): "wells",
+    ("arso_hydro", "arso:hydro:ground:10061:gw_level_m_asl:daily"): "wells",
+    ("arso_hydro", "arso:hydro:ground:10061:gw_level_m_asl:hourly"): "wells_copy",
+    ("arso_hydro", "arso:hydro:surface:3850:water_level_cm:hourly"): "rivers",
+    ("sos112", "spin:live:total:live_incidents_1h"): "live",
+    ("sos112", "spin:si:fire:incidents"): "report",
+    ("sos112", "events:intervention_fire:obcina:3:per_day"): "report",
+    ("entsoe", "entsoe:si:load_actual"): "si",
+    ("entsoe", "entsoe:si:reserve_afrr_monthly:up:price"): "si",
+    ("entsoe", "entsoe:si:reserve_afrr_daily:up:price"): "reserves",
+    ("entsoe", "entsoe:si:sched_AT_to_si"): "daily",
+    ("entsoe", "entsoe:si:wind_solar_forecast_da:solar"): "si",
+    ("entsoe", "entsoe:si:wind_solar_forecast_id:solar"): "daily",
+    ("entsoe", "entsoe:si:gen_units:28W-G-0000000130"): "units",
+    ("entsoe", "entsoe:si:hydro_reservoir"): "reservoir",
+    ("entsoe", "entsoe:at:load_actual"): "neighbours",
+    ("entsoe", "entsoe:at:price_day_ahead"): "at",
+    ("entsoe", "entsoe:si:outage_line:10T-AT-SI-00001T:planned"): "outages",
+    ("nap", "nap:fcd:1:travelTime"): "fcd",
+    ("vzorec", "vzorec:a"): "",
+}
+
+
+def test_slow_and_quick_series_of_a_source_are_feeds_of_their_own_also_in_the_database(db, store):
+    import json
+
+    from psycopg.rows import dict_row
+
+    from soca_fm import completeness
+    from soca_fm.store.queries import missing as queries
+
+    assert {k: feed_of(*k) for k in PARTS} == PARTS
+    for source, key in PARTS:
+        store(source, key, days=[1])
+    with db.cursor(row_factory=dict_row) as cur:
+        got = cur.execute(
+            f"SELECT so.name, s.key, {queries._FEED} AS feed FROM series s JOIN source so USING (source_id)",
+            {"split": json.dumps(completeness.split_sources()), "parts": json.dumps(completeness.parts())},
+        ).fetchall()
+    assert {(r["name"], r["key"]): r["feed"] for r in got} == PARTS
+    names = {k: rule_of(k[0], f).how for k, f in PARTS.items()}
+    assert {f for k, f in PARTS.items() if names[k] == "once"} == {"rivers", "outages"}
+
+
+def test_a_daily_part_waits_until_it_usually_comes_and_then_a_gap_shows(db, store):
+    """The evening run brings the day before at about 20:00, the report two days later."""
+    from soca_fm.api import missing
+    from soca_fm.auth import Access
+    from soca_fm.completeness import hours
+
+    quick, daily = "entsoe:si:load_actual", "entsoe:si:sched_AT_to_si"
+    live, report = "spin:live:total:live_incidents_1h", "spin:si:fire:incidents"
+    river = "arso:hydro:surface:3850:water_level_cm:hourly"
+    ids = {
+        quick: store("entsoe", quick, days=range(1, 40)),
+        daily: store("entsoe", daily, days=range(2, 40)),
+        live: store("sos112", live, days=range(1, 40)),
+        report: store("sos112", report, days=range(2, 40), per_day=1, period="1 day"),
+        river: store("arso_hydro", river, days=range(4, 40)),  # the pages are not asked any more
+    }
+    noon = NOW.replace(hour=12)
+    db.execute(
+        "INSERT INTO completeness_feed SELECT source_id, '', 99999999, 'guess' FROM source WHERE name = 'arso_hydro'"
+    )  # as it was before the source was divided
+    count.run(db, "night", noon)
+    assert db.execute("SELECT count(*) FROM completeness_feed WHERE feed = ''").fetchone() == (0,)
+    usual = {"si": 1, "daily": 20, "live": 1, "report": 27, "rivers": 1}
+
+    def night(now):
+        """A night's count when it is known how late each feed is."""
+        db.execute("DELETE FROM completeness_behind")
+        db.execute(
+            """UPDATE completeness SET seen_at = start::timestamptz,
+                      done_at = CASE WHEN start < %s THEN ((start + 1)::timestamp AT TIME ZONE 'Europe/Ljubljana')
+                                     + make_interval(hours => (%s::jsonb ->> feed)::int) END""",
+            [ago(4), json.dumps(usual)],
+        )
+        assert count.run(db, "night", now)["failed"] == []
+        return {(k[1], k[3]): r["missing"] for k, r in rows(db).items() if r["missing"]}
+
+    assert night(noon) == {}  # what is not here is not due yet
+    assert dict(db.execute("SELECT DISTINCT feed, delay_from FROM completeness_feed").fetchall())["daily"] == "learned"
+
+    # the evening run fails: before its usual time nothing is said, after it the day before is missing
+    evening = NOW.replace(hour=19)
+    assert ("daily", ago(1)) not in night(evening)
+    late = night(evening + dt.timedelta(hours=4))
+    assert late[("daily", ago(1))] == 24 and ("report", ago(1)) not in late
+    # the report of yesterday should be here by tomorrow noon; the rivers owe nothing
+    tomorrow = night(noon + dt.timedelta(days=1))
+    assert tomorrow[("report", ago(1))] == 1 and not [k for k in tomorrow if k[0] == "rivers"]
+
+    # by the hour: a gap in the quick series shows, the slow ones only wait
+    source = dict(db.execute("SELECT name, source_id FROM source").fetchall())
+    to = NOW.replace(minute=0, second=0, microsecond=0)
+    for key in (quick, live):
+        store.put(
+            ids[key],
+            [to - dt.timedelta(hours=h) for h in range(1, 40) if to - dt.timedelta(hours=h) >= _midnight() and h != 5],
+        )
+    db.execute("DELETE FROM completeness_behind")
+    for name, feed, behind in (
+        ("entsoe", "si", 1),
+        ("entsoe", "daily", 40),
+        ("sos112", "live", 1),
+        ("sos112", "report", 50),
+    ):
+        for h in range(1, hours.RUNS + 1):
+            db.execute(
+                "INSERT INTO completeness_behind VALUES (%s, %s, %s, %s)",
+                [source[name], feed, NOW - dt.timedelta(hours=h), behind * 3600],
+            )
+    assert count.run(db, "hour", NOW)["failed"] == []
+    body = missing.last_day(db, Access.system(), NOW)
+    short = {(r["source"], r["feed"]): [c["start"] for c in r["cells"] if c["missing"]] for r in body["rows"]}
+    assert short == {("entsoe", "si"): [to - dt.timedelta(hours=5)], ("sos112", "live"): [to - dt.timedelta(hours=5)]}
+
+
+def _midnight():
+    return dt.datetime.combine(NOW.astimezone(ZONE).date(), dt.time(), ZONE)
 
 
 def test_a_feed_of_passing_series_is_judged_by_its_hours(db, store):
