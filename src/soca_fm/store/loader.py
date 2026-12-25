@@ -510,6 +510,14 @@ def _supersede(conn: Conn, source: str, source_id: int, path: str, sha256: str, 
         )
 
 
+def _same_again(conn: Conn, path: str, sha256: str, size: int, mtime: dt.datetime) -> None:
+    """A file written again with the same content: note its new time, or the night takes it for one without a notice."""
+    conn.execute(
+        "UPDATE ingest_file SET bytes = %s, mtime = %s WHERE path = %s AND sha256 = %s AND mtime IS DISTINCT FROM %s",
+        [size, mtime, path, sha256, mtime],
+    )
+
+
 def _newer_loaded(conn: Conn, source_id: int, mtime: dt.datetime, lo: Any, hi: Any) -> bool:
     """Has a younger file of this source been loaded for an overlapping span of time?"""
     row = conn.execute(
@@ -565,6 +573,10 @@ def load_file(
     with db.use(conn) as c, c.transaction():
         if known_sha and c.execute(seen, [rel, known_sha, list(_OK)]).fetchone():
             res.reason, res.sha256 = "loaded before", known_sha
+            with contextlib.suppress(OSError):  # gone or replaced meanwhile: nothing to note
+                st = full.stat()
+                if hashlib.sha256(full.read_bytes()).hexdigest() == known_sha:
+                    _same_again(c, rel, known_sha, st.st_size, _mtime(st.st_mtime))
             return res
     try:
         st = full.stat()
@@ -583,11 +595,7 @@ def load_file(
     with db.use(conn) as c, c.transaction():
         if c.execute(seen, [rel, res.sha256, list(_OK)]).fetchone():
             res.reason = "loaded before"
-            # written again with the same content: note its new time, or the night finds it "missing" for ever
-            c.execute(
-                "UPDATE ingest_file SET bytes = %s, mtime = %s WHERE path = %s AND sha256 = %s AND mtime IS DISTINCT FROM %s",
-                [st.st_size, mtime, rel, res.sha256, mtime],
-            )
+            _same_again(c, rel, res.sha256, st.st_size, mtime)
             return res
         source_id = registry_sources.ensure(c, source)
         ids, new = series_ids(c, source, parsed.keys) if parsed.keys else ({}, 0)

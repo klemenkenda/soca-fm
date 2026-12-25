@@ -588,6 +588,31 @@ def test_a_file_written_again_with_the_same_content_is_not_missing(store, data):
     assert q(store, "SELECT status, rows_loaded FROM ingest_file") == [("loaded", 1)] and len(obs(store)) == 1
 
 
+def test_a_notice_of_the_same_content_tells_the_ledger_the_new_time_of_the_file(store, data):
+    from soca_fm.store import loader
+
+    def again(df, later):
+        path = write("goriva", "prices", df)
+        t = path.stat().st_mtime + later
+        os.utime(path, (t, t))
+        return path
+
+    first = frame([("goriva:a:nmb95", 0, 1.5)])
+    path = again(first, -7200)
+    sha = common.sha256_file(path)
+    assert loader.backfill("goriva")["loaded"] == 1
+    again(first, -3600)
+    common.write_notice("goriva", "raw/goriva/prices.parquet", sha, 1, "table")
+    assert loader.run(once=True) == 0 and notices(data) == []
+    assert loader.missing("goriva") == ([], set())                # nothing is left for the night
+    # another content came in between and its own notice was lost: the night must still find it
+    again(frame([("goriva:a:nmb95", 0, 2.5)]), -1800)
+    common.write_notice("goriva", "raw/goriva/prices.parquet", sha, 1, "table")
+    assert loader.run(once=True) == 0 and [v for _, _, v, _ in obs(store)] == [1.5]
+    res = loader.reconcile(min_free_gb=0)["sources"]["goriva"]
+    assert (res["missing"], res["lost"], res["loaded"]) == (1, 1, 1) and [v for _, _, v, _ in obs(store)] == [2.5]
+
+
 def test_the_night_leaves_a_source_alone_until_its_history_is_loaded(store, data, monkeypatch):
     """The service loads new files of every source from the first day. That must not make the
     nightly reconcile load the history (arso_meteo: two hundred million rows) by itself."""
