@@ -154,6 +154,7 @@ class OpsMissingCell(Model):
 class OpsMissingFeed(Model):
     source: str
     feed: str = Field(description="Where a source has several feeds that are published apart; else empty.")
+    place_name: str | None = Field(None, description="Where the feed is one place.")
     title: str
     first: dt.datetime | None = Field(None, description="null: nothing of it has come yet.")
     last: dt.datetime | None = None
@@ -269,6 +270,7 @@ class OpsMissingHour(OpsMissingHourPart):
 class OpsMissingHoursRow(Model):
     source: str
     feed: str
+    place_name: str | None = Field(None, description="Where the feed is one place.")
     due: int
     missing: int
     complete: bool

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: The page of missing data names the stations of the new sources (code)
+
+- Rows of a source that is counted by station were told by a code ("sensware: portoroz cacao"). They now have the name of the source and of the place, in both languages. Without a name the code stays.
+- `/ops/missing` and `/ops/missing-hours` say `place_name` where all series of a row are at one place that the caller may see.
+- To deploy: pull, restart the API, build the web. No job, no migration.
+
 ## 2026-12-25: An incident of the 112 live list that gets its name later is one event (code)
 
 - The live list often names what happened only some polls after the incident came. The name is part of our id, so the first row stayed beside the new one. Now the row without a name goes when a row with one has the same start and municipality, and the same place if both have one. Rows with two different names both stay, and the yearly report is not touched.

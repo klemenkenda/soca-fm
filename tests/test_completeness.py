@@ -730,6 +730,39 @@ def test_a_place_tells_what_is_missing_of_its_series(db, store):
     assert missing.at_place(db, Access.anonymous(), place, NOW) is None
 
 
+def test_a_feed_that_is_one_place_has_its_name(db, store, monkeypatch):
+    from soca_fm import completeness
+    from soca_fm.api import missing, models
+    from soca_fm.auth import Access
+
+    monkeypatch.setattr(completeness, "split_sources", lambda: {"vzorec": 2})
+    db.execute(
+        "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('t', 't', 't', 'point') ON CONFLICT DO NOTHING"
+    )
+    place = {
+        name: db.execute(
+            "INSERT INTO entity (type, name, access_class) VALUES ('t', %s, %s) RETURNING entity_id", [name, access]
+        ).fetchone()[0]
+        for name, access in (("Prvi", "public"), ("Drugi", "public"), ("Zaprti", "restricted"))
+    }
+    at = {"one:a": "Prvi", "one:b": "Prvi", "two:a": "Prvi", "two:b": "Drugi", "half:a": "Prvi", "half:b": None}
+    at |= {"none:a": None, "closed:a": "Zaprti"}
+    for key, name in at.items():
+        series = store("vzorec", f"vzorec:{key}", days=range(1, 40))
+        db.execute("UPDATE series SET entity_id = %s WHERE series_id = %s", [place.get(name), series])
+    store("cel", "cel:a", days=range(1, 40))
+    assert count.run(db, "night", NOW)["failed"] == []
+
+    def names(who):
+        body = missing.overview(db, who, "month", NOW)
+        models.OpsMissing.model_validate(body)
+        return {r["feed"] or r["source"]: r["place_name"] for r in body["rows"]}
+
+    nameless = {"two": None, "half": None, "none": None, "cel": None}
+    assert names(Access.system()) == {**nameless, "one": "Prvi", "closed": "Zaprti"}
+    assert names(Access.anonymous()) == {**nameless, "one": "Prvi", "closed": None}  # the series is public, its place is not
+
+
 # ------------------------------------------------------------------ the last 24 hours
 def test_the_last_hours_are_judged_by_the_same_hours_of_the_week_before(db, store):
     from soca_fm.api import missing, models
