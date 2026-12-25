@@ -32,8 +32,20 @@ export function endOf(start: string, unit: MissingUnit): string {
 export function useSourceName() {
   const { t } = useTranslation();
   // one that has no name yet is told by its code: the titles of the registry are long and in one language
-  return (r: { source: string; feed: string }) =>
-    t(`opsMissing.source.${r.source}${r.feed && `.${r.feed}`}`, { defaultValue: plainCode(r.feed ? `${r.source}: ${r.feed}` : r.source) });
+  const said = (key: string) => {
+    const text: unknown = t(`opsMissing.${key}`, { defaultValue: '', returnObjects: true });
+    return typeof text === 'string' ? text : ''; // the names of the feeds of a source, not its own
+  };
+  return (r: { source: string; feed: string; place_name?: string | null }) => {
+    const own = said(`source.${r.source}${r.feed && `.${r.feed}`}`);
+    if (own) return own;
+    const source = r.feed && r.place_name ? said(`source.${r.source}`) : '';
+    if (!source || !r.place_name) return plainCode(r.feed ? `${r.source}: ${r.feed}` : r.source);
+    const end = / \([^)]*\)$/.exec(r.place_name)?.[0]; // "(NLZOH)" is said once
+    const place = end && source.endsWith(end) ? r.place_name.slice(0, -end.length) : r.place_name;
+    const part = said(`part.${r.source}.${r.feed}`); // two feeds of one place
+    return `${source}: ${place}${part && ` (${part})`}`;
+  };
 }
 
 export function Axis({ starts, unit }: { starts: string[]; unit: CellUnit }) {

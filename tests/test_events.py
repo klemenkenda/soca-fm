@@ -484,6 +484,44 @@ def test_a_road_event_ends_when_the_polls_no_longer_list_it(store, data):
     assert q(store, "SELECT DISTINCT e.access_class FROM event e JOIN source s USING (source_id) WHERE s.name = 'nap'") == [("restricted",)]
 
 
+FIRE, HELP = "Požari v naravi", "Pomoč obolelim osebam"
+
+
+@pytest.mark.parametrize("before, after, left", [
+    ((None, 46.09), (FIRE, 46.09), [FIRE]),                          # the name came: the row without one goes
+    ((None, 46.09), (HELP, 46.09), [HELP]),                          # and with it the place, for the ill
+    ((None, None), (FIRE, 46.09), [FIRE]),
+    ((None, 46.09), (FIRE, 46.11), [None, FIRE]),                    # another place: perhaps another incident
+    (("Požari v objektih", 46.09), (FIRE, 46.09), ["Požari v objektih", FIRE]),  # two names: both stay
+])
+def test_a_live_incident_that_gets_its_name_is_one_event(store, data, before, after, left):
+    def poll(minute, *rows):
+        path = live_parquet(data / "raw/sos112/files/live_events.parquet",
+                            [(start, "Požar, eksplozija", name, place, lat, lat and 14.52) for start, name, place, lat in rows])
+        t = pd.Timestamp(f"2026-12-26T12:{minute}:00Z").timestamp()
+        os.utime(path, (t, t))
+        return event_files.load_file(path, "sos112")
+
+    start, old = "2026-12-26T10:31:15Z", "2026-12-25T10:31:15Z"
+    beside = [("2026-12-26T10:31:16Z", None, "Kranj", 46.09), (start, None, "Bled", 46.09)]   # another time, another municipality
+    year = put(data, "raw/sos112/files/interventions_2026.json.gz", spin_year([spin_row("2026-12-26T11:31:15", 40000, 40300, 40305, 1, "Kranj")]))
+    event_files.load_file(year, "sos112")
+    poll("10", (start, before[0], "Kranj", before[1]), (old, None, "Kranj", 46.09), *beside)
+    poll("20", (start, after[0], "Kranj", after[1]), (old, FIRE, "Kranj", 46.09), *beside)
+    names = """SELECT attrs->>'subtype_name' FROM event WHERE attrs->>'live' = 'true' AND attrs->>'municipality' = %s AND t_start = %s
+                ORDER BY first_seen, event_id"""
+    assert [n for (n,) in q(store, names, ["Kranj", start])] == left
+    assert [n for (n,) in q(store, names, ["Kranj", old])] == [None, FIRE]                    # before RENAMED_FROM: left alone
+    assert [n for (n,) in q(store, names, ["Kranj", beside[0][0]])] == [None] == [n for (n,) in q(store, names, ["Bled", start])]
+    assert q(store, "SELECT count(*) FROM event WHERE attrs->>'live' IS NULL") == [(1,)]      # the report's own row
+
+
+def test_a_nameless_incident_that_is_still_on_the_list_stays(data):
+    path = live_parquet(data / "raw/sos112/files/live_events.parquet", [
+        ("2026-12-26T10:31:15Z", "Požar, eksplozija", n, "Kranj", 46.09, 14.52) for n in (None, FIRE)])
+    assert interventions.parse_live(path).renamed == []
+
+
 def test_no_place_for_the_ill_and_no_text_anywhere(store, data):
     live = live_parquet(data / "raw/sos112/files/live_events.parquet", [
         ("2026-12-20T11:31:15Z", "Požar, eksplozija", "Požari v stanovanjskih stavbah", "Ljubljana", 46.09, 14.52),

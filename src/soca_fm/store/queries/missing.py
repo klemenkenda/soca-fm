@@ -114,6 +114,21 @@ def feeds(conn: Conn, access: Access, source: str | None = None) -> list[Row]:
     return _rows(conn, query, {"source": source, **_split()})
 
 
+def feed_places(conn: Conn, access: Access) -> dict[tuple[str, str], str]:
+    """{(source, feed): the name of its place}, of the feeds that are one place each. A feed of several places, with a
+    series that has none, or at a place the caller may not see, is not in it."""
+    query = f"""
+        SELECT so.name AS source, {_FEED} AS feed, min(e.name) AS place
+          FROM source so JOIN series s ON s.source_id = so.source_id LEFT JOIN entity e ON e.entity_id = s.entity_id
+         WHERE so.name = ANY(%(sources)s) AND s.backend = 'db' AND {access.clause("s.access_class", "s.source_id")}
+         GROUP BY 1, 2
+        HAVING count(DISTINCT s.entity_id) = 1 AND count(*) = count(e.name) FILTER (WHERE {access.clause("e.access_class")})
+    """
+    split = _split()
+    rows = _rows(conn, query, {"split": split, "sources": list(json.loads(split))})
+    return {(r["source"], r["feed"]): r["place"] for r in rows}
+
+
 def delays(conn: Conn, access: Access) -> list[Row]:
     query = f"""
         SELECT so.name AS source, f.feed, f.delay_s, f.delay_from FROM completeness_feed f JOIN source so ON so.source_id = f.source_id
@@ -241,6 +256,7 @@ __all__ = [
     "cells",
     "counted_at",
     "delays",
+    "feed_places",
     "feeds",
     "first_month",
     "judged_at",

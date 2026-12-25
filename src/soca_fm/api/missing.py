@@ -123,7 +123,7 @@ def overview(
         for r in queries.lookups(conn, access, starts[0], until):
             looked[r["source"], r["feed"], r["start"]].append(r)
     rows, irregular = [], []
-    known = queries.feeds(conn, access)
+    known, places = queries.feeds(conn, access), queries.feed_places(conn, access)
     fetching, titles = _fetching(downloads, now), {f["source"]: f["title"] for f in known}
     here = {(f["source"], f["feed"]) for f in known}
     known += [
@@ -135,7 +135,10 @@ def overview(
         source, feed = f["source"], f["feed"]
         if source in hidden:
             continue
-        name = {"source": source, "feed": feed, "title": f["title"], "first": f["first_ts"], "last": f["last_ts"]}
+        name = {
+            "source": source, "feed": feed, "place_name": places.get((source, feed)), "title": f["title"],
+            "first": f["first_ts"], "last": f["last_ts"],
+        }  # fmt: skip
         if completeness.rule_of(source, feed).how == "irregular":
             irregular.append(name)
             continue
@@ -299,7 +302,7 @@ def last_day(conn: Conn, access: Access, now: dt.datetime) -> dict[str, Any]:
     for r in queries.hours(conn, access, starts[0]):
         if r["source"] not in hidden:
             by[r["source"], r["feed"]].append(r)
-    rows = []
+    rows, places = [], queries.feed_places(conn, access)
     for (source, feed), mine in by.items():
         due, missing = sum(r["due"] for r in mine), sum(r["missing"] for r in mine)
         if due == 0:  # it comes once a day or later: its days are judged, not its hours
@@ -309,6 +312,7 @@ def last_day(conn: Conn, access: Access, now: dt.datetime) -> dict[str, Any]:
             {
                 "source": source,
                 "feed": feed,
+                "place_name": places.get((source, feed)),
                 "due": due,
                 "missing": missing,
                 "complete": complete,
