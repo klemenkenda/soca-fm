@@ -5,6 +5,8 @@ airport_reports,,split,,,one request for the four airports every half hour
 maribor_air,,split,,,the newest hour every hour; the last three days once a day
 ovf_soil,,split,,,"one request per depth and quantity, 15 minutes apart, every six hours"
 dhmz,,split,,,one file for all stations; they stop one by one
+styria_hydro,,split,,,one file for all wells; they stop one by one
+styria_hydro,,,36,,many wells bring every third hour at first and the rest only a day later
 siwn,,split,,,one page for twelve stations; they stop one by one
 posocje,overview,split,,,one page for eight stations; they stop one by one
 posocje,tolmin,,,,two texts of one station

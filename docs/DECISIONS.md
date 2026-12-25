@@ -3847,3 +3847,24 @@ A process that still runs older code is not held back by this: after a deploy th
 **Live:** counts moved at three stations between 20:09 and 20:28 UTC on 25 December 2026.
 
 **Known limits.** No history. In the cold months the operators may take bikes away or close the system. A new station is taken over without a change here.
+
+## D-226: Groundwater of 21 wells across the border Mura, live (2026-12-25)
+
+**Context.** Between Ceršak and Gornja Radgona the Mura is the border, and the gravel plain with its groundwater lies on both sides. We have ARSO's wells on ours. The Hydrographic Service of Styria gives the levels of its wells by the hour through an open interface.
+
+**Decision.**
+
+- **Public.** CC BY 4.0 is stated for the interface and in every record. The attribution is the one the records ask for.
+- **21 wells, those within about 5 km of the border Mura.** Of the 80 with values up to about 20 km from Slovenia, the other 59 are left out: they are not beside the border river, so they say less of the groundwater on our side.
+- **The whole file every three hours, and only what is new or changed is stored.** The file has the last 36 hours. Many wells bring only every third hour at first, and the hours between about a day later, so asking for the newest value would lose them.
+- **Completeness is judged after 36 hours, for each well by itself.** Before that, missing hours are normal.
+- **Heights are Austrian** (metres above the Adriatic). They are not brought to one scale with ARSO's, and the note says so.
+- **Raw data:** marked as not checked, as with the other two sources of that kind.
+
+**Live:** looks on 25 December at 17:15, 18:23 and 20:44 UTC. By the third, 95 wells of the network had newer values, 14 of our 21 among them, and no value had changed. Six of ours send less often. Untervogau, Bl 38353, had nothing since the morning of 24 December and is kept in case it comes back.
+
+**Open.**
+
+- **Time zone:** the interface names none. The times are read as UTC+1 all year, as Austrian hydrographic services have it, and winter cannot show whether that is right. To be checked after 28 March 2027. Were it summer time, the newest values would lie ahead of us; such are left out and reported.
+- **Water temperatures** of the wells and of the Mura are in other files of the interface. Not taken yet: not shown live.
+- **History:** none is taken.

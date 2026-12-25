@@ -39,7 +39,7 @@ export function licenceOf(t: TFunction, licence: string | null | undefined): str
 }
 
 /** Sources whose publisher does not check the readings: said beside the name wherever the data is shown. */
-const UNVALIDATED = new Set(['pc_fvg', 'ehyd']);
+const UNVALIDATED = new Set(['pc_fvg', 'ehyd', 'styria_hydro']);
 
 /**
  * Which series the notes are about; the helper reads the same file (src/soca_fm/chat/notes.py). ``before``: the note is only about
