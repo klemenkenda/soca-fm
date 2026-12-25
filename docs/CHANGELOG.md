@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: Shared bikes of GORENJSKA.BIKE, live, with a login only (code, D-229)
+
+- New source `gorenjska_bike`: free bikes and free docks at 72 stations in Škofja Loka, Kranj, Domžale, Radovljica, Naklo, Cerklje and Preddvor. Restricted.
+- One page every 15 minutes. The single bikes in it are dropped before anything is saved.
+- To deploy: pull, restart the loader **and** the API, only then start the job `gorenjska_bike`, then the job `registry`, then build the web.
+
 ## 2026-12-25: Weather at ten places across the Croatian border, live (code, D-224)
 
 - New source `dhmz`: temperature, humidity, air pressure and wind by the hour at Parg, Crni Lug, Bosiljevo, Ogulin, Karlovac, Krapina, Varaždin, Štrigova, Rijeka and Opatija. Public.

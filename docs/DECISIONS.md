@@ -3830,3 +3830,20 @@ A process that still runs older code is not held back by this: after a deploy th
 **Live:** on 24 December the file went from the hour 20 to 21 and the values moved; on 25 December it held the hour 20 of that day, written at 19:46 UTC.
 
 **Known limits.** DHMZ does not say whether a value is of the moment or a mean. Positions are given to three decimals, about 100 m. Not yet seen: what the file says as date and hour at midnight. A file that would be more than six hours old is not stored and reported as an error, so a wrong date there cannot give wrong values.
+
+## D-229: Shared bikes of GORENJSKA.BIKE, live, with a login only (2026-12-25)
+
+**Context.** The bikes of Ljubljana, Maribor and the systems of Nomago are here (D-139), those of Gorenjska and Domžale are not. Ten municipalities run one system, GORENJSKA.BIKE, among them Škofja Loka (eKOLOka). It has no open feed that we know of; its public page of stations holds the counts of all stations in one list.
+
+**Decision.**
+
+- **Restricted.** The general terms (22 April 2025), read to the end in Slovenian and English, are about hiring a bike and say nothing on the use of the data. The imprint reserves all rights. The places are closed too. The robots.txt of the site leaves the page open. The operator's own site and app are not used.
+- **Counts of stations only.** The page also lists the single bikes at each station. They are dropped before anything is saved, and the page is not kept.
+- **All stations of the page but one:** "Za servis CTM" is a workshop.
+- **The time is that of our look,** every 15 minutes, as the page gives none. When all counts have been the same for a day, nothing is stored until one changes: a page that stands still would otherwise look like a quiet system.
+- **Stations out of order are marked as suspect.** With the status MALFUNCTION most show no bikes and all docks free, which is no count.
+- **The same type of place and the same two quantities as the other systems,** so they are seen on the map, on the page of the station and in the catalogue without new code for the web.
+
+**Live:** counts moved at three stations between 20:09 and 20:28 UTC on 25 December 2026.
+
+**Known limits.** No history. In the cold months the operators may take bikes away or close the system. A new station is taken over without a change here.

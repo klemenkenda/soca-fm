@@ -450,6 +450,8 @@ geosphere,global_radiation_wm2,Global solar radiation,irradiance,solar_irradianc
 geosphere,snow_depth_cm,Snow depth,snow depth,snow_depth,cm,snow,yes,measured,-5,1000,live values can show a few cm of false snow
 bike_share,bikes_available,Bikes available at a sharing station,count,bikes_available,count,traffic,yes,measured,0,100,BicikeLJ; MBajk; Nomago Bikes; ordinary and electric bikes together
 bike_share,docks_free,Free docks at a bike-sharing station,count,docks_free,count,traffic,yes,measured,0,100,BicikeLJ; MBajk; Nomago Bikes
+gorenjska_bike,bikes_available,Bikes available at a sharing station,count,bikes_available,count,traffic,yes,measured,0,100,GORENJSKA.BIKE; all kinds of bikes together
+gorenjska_bike,docks_free,Free docks at a bike-sharing station,count,docks_free,count,traffic,yes,measured,0,100,GORENJSKA.BIKE
 lpt_parking,free_spaces,Free car-park spaces for visitors (LPT Ljubljana),count,vacant_spaces,count,traffic,yes,measured,0,10000,spaces let by the month are not counted
 ehyd,discharge_m3s,River discharge,discharge,discharge,m3/s,surface water,yes,measured,0,6000,Drava and Mura basins in Austria; raw data; regulated by power plants
 ehyd,water_level_cm,Water level above gauge zero,water level,water_level,cm,surface water,yes,measured,-1000,3000,lakes in Carinthia; each gauge has its own zero; raw data

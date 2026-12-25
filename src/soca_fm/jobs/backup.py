@@ -59,6 +59,7 @@ PRECIOUS = (
     "raw/maribor_air",
     "raw/ovf_soil",
     "raw/siwn",
+    "raw/gorenjska_bike",
     "raw/posocje",
     "raw/sensware",
     "raw/eimv",
