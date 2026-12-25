@@ -45,6 +45,7 @@ MAY = {
     ),
     "chat/registers.py:untold": "which places that a search has found are not told, by their numbers",
     "chat/registers.py:_shape": "the outline of a place by its number, to look for others in it",
+    "store/queries/missing.py:feed_places": "the name of a row of the page of missing data, also after its place has ended",
     "store/queries/missing.py:places": "names the place of a series with a gap; after its end nothing is due",
     "store/queries/missing.py:places_by_hour": "names the place of a series with a gap; after its end nothing is due",
     "store/queries/missing.py:judged_at": "the page of a place by its number",

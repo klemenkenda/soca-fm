@@ -9167,6 +9167,11 @@ export interface components {
             first?: string | null;
             /** Last */
             last?: string | null;
+            /**
+             * Place Name
+             * @description Where the feed is one place.
+             */
+            place_name?: string | null;
             /** Source */
             source: string;
             /** Title */
@@ -9298,6 +9303,11 @@ export interface components {
             feed: string;
             /** Missing */
             missing: number;
+            /**
+             * Place Name
+             * @description Where the feed is one place.
+             */
+            place_name?: string | null;
             /** Source */
             source: string;
         };
@@ -9388,6 +9398,11 @@ export interface components {
             live: boolean;
             /** Missing */
             missing: number;
+            /**
+             * Place Name
+             * @description Where the feed is one place.
+             */
+            place_name?: string | null;
             /** Source */
             source: string;
             /** Title */

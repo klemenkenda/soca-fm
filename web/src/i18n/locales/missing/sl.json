@@ -97,6 +97,7 @@
   "noPlaces": "Tu pri nobenem posameznem kraju nič ne manjka.",
   "back": "Nazaj",
   "noGap": "nič ne manjka",
+  "part": { "posocje": { "days": "po dnevih" } },
   "source": {
     "arso_live": {
       "aq": "ARSO v živo: kakovost zraka",

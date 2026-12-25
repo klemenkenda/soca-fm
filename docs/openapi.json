@@ -14852,6 +14852,18 @@
             ],
             "title": "Last"
           },
+          "place_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the feed is one place.",
+            "title": "Place Name"
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -15125,6 +15137,18 @@
             "title": "Missing",
             "type": "integer"
           },
+          "place_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the feed is one place.",
+            "title": "Place Name"
+          },
           "source": {
             "title": "Source",
             "type": "string"
@@ -15332,6 +15356,18 @@
           "missing": {
             "title": "Missing",
             "type": "integer"
+          },
+          "place_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the feed is one place.",
+            "title": "Place Name"
           },
           "source": {
             "title": "Source",

@@ -165,6 +165,40 @@ test('an archive still being fetched says so, before its first value too, and is
   expect(screen.queryByText('Too new to tell')).not.toBeInTheDocument();
 });
 
+test('a feed that is one place is told by its source and place, else by its code', async () => {
+  const feed = (source: string, feed: string, place: string | null) => row(source, '', [cell(starts[0]!, 50, 100)], { feed, place_name: place });
+  const hour = '2026-12-23T08:00:00Z';
+  stubApi({
+    ...BASE,
+    'GET /api/v1/auth/me': { body: person('operator') },
+    'GET /api/v1/ops/missing': {
+      body: {
+        span: 'month', unit: 'day', starts, counted_at: '2026-12-23T10:00:00Z', irregular: [],
+        rows: [
+          feed('sensware', 'test_square', 'Test Square'), feed('sensware', 'test_nameless', null), feed('maribor_air', 'TEST', 'Test Hill (NLZOH)'),
+          feed('siwn', 'test_brackets', 'Test (hill)'), feed('posocje', 'tolmin', 'Test Valley'), feed('posocje', 'days', 'Test Valley'),
+          feed('nap', 'parking', 'Test Garage'), feed('nap', 'test_new', 'Test Road'), feed('test_unknown', 'a_b', 'Test Place'),
+        ],
+      },
+    },
+    'GET /api/v1/ops/missing-hours': {
+      body: {
+        starts: [hour],
+        rows: [{ source: 'sensware', feed: 'test_square', place_name: 'Test Square', due: 2, missing: 1, complete: false, cells: [{ start: hour, due: 2, came: 1, missing: 1, series: 1, short: 1, silent: 0 }] }],
+      },
+    },
+  });
+  await renderApp('/ops/missing');
+  const live = await screen.findByRole('region', { name: 'Live sources with something missing' });
+  expect(within(live).getAllByRole('button').map((b) => b.textContent)).toEqual([
+    'Stations of towns (SensWare): Test Square', 'sensware: test nameless', `${en.source.maribor_air}: Test Hill`,
+    `${en.source.siwn}: Test (hill)`, `${en.source.posocje}: Test Valley`, `${en.source.posocje}: Test Valley (by day)`,
+    en.source.nap.parking, 'nap: test new', 'test unknown: a b',
+  ]);
+  await userEvent.click(screen.getByRole('button', { name: '24 hours' }));
+  expect(await screen.findByRole('button', { name: 'Stations of towns (SensWare): Test Square' })).toBeInTheDocument();
+});
+
 test('before the first count the page says so', async () => {
   stubApi({
     ...BASE,

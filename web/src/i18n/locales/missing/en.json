@@ -85,6 +85,7 @@
   "noPlaces": "No single place has something missing here.",
   "back": "Back",
   "noGap": "nothing missing",
+  "part": { "posocje": { "days": "by day" } },
   "source": {
     "arso_live": {
       "aq": "ARSO live: air quality",
