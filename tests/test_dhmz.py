@@ -131,6 +131,7 @@ def test_every_series_has_a_meaning_and_a_public_place():
         n = normalise.normalise("dhmz", {"source": "dhmz", **m.record()}, semantics.rows())
         assert not n.needs_review, n.review
         assert (n.place.kind, dict(n.place.attrs)["country"]) == ("meteo", "HR")
-        assert slovenian(dhmz.QUANTITIES[m.variable].label)
+    unnamed = {v for v, q in dhmz.QUANTITIES.items() if not slovenian(q.label)}
+    assert unnamed == {"air_temp_c", "wind_dir_deg"}  # these have the name of their quantity
     assert ACCESS["dhmz"][0] == "public"
     assert completeness.feed_of("dhmz", metas[0].series_id) == "parg"
