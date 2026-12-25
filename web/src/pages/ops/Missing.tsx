@@ -84,13 +84,13 @@ export function OpsMissingPage() {
                   {complete.length > 0 && (
                     <details className={`${css.card} ${css.fold}`}>
                       <summary>{t('opsMissing.complete', { count: complete.length })}</summary>
-                      <p>{complete.map(nameOf).join(', ')}</p>
+                      <p>{complete.map(nameOf).join('; ')}</p>
                     </details>
                   )}
                   {fresh.length > 0 && (
                     <details className={`${css.card} ${css.fold}`}>
                       <summary>{t('opsMissing.tooNew')}</summary>
-                      <p>{fresh.map((r) => `${nameOf(r)} (${t('opsMissing.since', { day: r.first ? formatLocalDay(r.first, lang) : '' })})`).join(', ')}</p>
+                      <p>{fresh.map((r) => `${nameOf(r)} (${t('opsMissing.since', { day: r.first ? formatLocalDay(r.first, lang) : '' })})`).join('; ')}</p>
                     </details>
                   )}
                   {data.irregular.length > 0 && (

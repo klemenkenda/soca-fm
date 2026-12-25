@@ -58,7 +58,7 @@ export function MissingHours() {
             {complete.length > 0 && (
               <details className={`${css.card} ${css.fold}`}>
                 <summary>{t('opsMissing.complete', { count: complete.length })}</summary>
-                <p>{complete.map(nameOf).join(', ')}</p>
+                <p>{complete.map(nameOf).join('; ')}</p>
               </details>
             )}
           </>

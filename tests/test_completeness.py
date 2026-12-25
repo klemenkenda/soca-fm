@@ -266,6 +266,9 @@ PARTS = {  # a series of each part: its key, and the feed it is in
     ("entsoe", "entsoe:si:sched_AT_to_si"): "daily",
     ("entsoe", "entsoe:si:wind_solar_forecast_da:solar"): "si",
     ("entsoe", "entsoe:si:wind_solar_forecast_id:solar"): "daily",
+    ("entsoe", "entsoe:si:imbalance_volume:up"): "balancing",
+    ("entsoe", "entsoe:si:imbalance_price:up"): "daily",
+    ("entsoe", "entsoe:si:mfrr_price:down"): "balancing",
     ("entsoe", "entsoe:si:gen_units:28W-G-0000000130"): "units",
     ("entsoe", "entsoe:si:hydro_reservoir"): "reservoir",
     ("entsoe", "entsoe:at:load_actual"): "neighbours",
@@ -384,6 +387,23 @@ def test_a_feed_of_passing_series_is_judged_by_its_hours(db, store):
     assert {k[1] for k in got} == {"fcd"}  # counts of events are not judged by time
     day = got["nap", "fcd", "restricted", ago(2)]
     assert (day["series"], day["due"], day["came"]) == (1, 24, 24)
+
+
+def test_an_imbalance_is_either_up_or_down_and_a_run_that_brings_neither_is_a_gap(db, store):
+    ids = [store("entsoe", f"entsoe:si:{k}", days=[]) for k in ("imbalance_volume:up", "imbalance_volume:down")]
+    price = store("entsoe", "entsoe:si:mfrr_price:up", days=[])
+    for d in range(1, 40):
+        if d == 5:  # the evening run brought nothing
+            continue
+        day = dt.datetime.combine(ago(d), dt.time(), ZONE).astimezone(dt.UTC)
+        quarters = [day + n * dt.timedelta(minutes=15) for n in range(96)]
+        up = quarters[: 7 * (d % 5)]  # another share each day
+        store.put(ids[0], up)
+        store.put(ids[1], quarters[len(up) :])
+        store.put(price, quarters[: 96 - 11 * (d % 3)])
+    count.run(db, "night", NOW)
+    got = {k[3]: (k[1], r["missing"]) for k, r in rows(db).items() if r["missing"]}
+    assert got == {ago(5): ("balancing", 24)}
 
 
 def test_history_is_counted_once_and_again_only_when_files_changed(db, store):

@@ -104,7 +104,7 @@ STATIONS = {
     "YF": Station("Lokovica, Veliki vrh", 46.35121, 15.04121, 555),
     "YG": Station("Pesje", 46.36631, 15.07984, 391),
     "YH": Station("Škale", 46.38425, 15.09473, 391),
-    "YP": Station("Šoštanj, mobile station", 46.37454, 15.04787, 359),
+    "YP": Station("Šoštanj, mobilna postaja", 46.37454, 15.04787, 359),
     "YY": Station("Paka, Šoštanj", tables=("-hidro",)),
     "UM": Station("Sveti Mohor", 45.98883, 15.47650, 390),
     "ZC": Station("Ljubljana, Zadobrova", 46.07140, 14.58329, 280),
