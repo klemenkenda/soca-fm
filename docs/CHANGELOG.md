@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: Notices to the loader keep their order within one tick of the clock (code)
+
+- On Windows the clock moves about every 15 ms. Notices written by one process in the same tick were sorted by their number as text, so number 10 came before 9. The number now has six digits. A test failed now and then because of it.
+- No data was affected: among the 37,580 notices on sentinel since the loader started, one pair shared a tick, and it was in the right order.
+- To deploy: pull. Running jobs take it over at their next start; there is no hurry.
+
 ## 2026-12-25: The short licence under the charts no longer sounds freer than the terms (code)
 
 - Under the charts a licence is cut at the first ";", ":", "(" or comma. For `ovf_soil`, `open_meteo`, `traffic`, `calendar`, `airport_reports` and `elektro_ljubljana` the condition was lost and the free half stayed; `plants_live`, `power_cuts` and `goriva` showed only a name. The condition now comes first. The terms themselves, and who may see what, are unchanged.
