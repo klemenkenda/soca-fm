@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: Notices to the loader keep their order within one tick of the clock (code)
+
+- On Windows the clock moves about every 15 ms. Notices written by one process in the same tick were sorted by their number as text, so number 10 came before 9. The number now has six digits. A test failed now and then because of it.
+- No data was affected: among the 37,580 notices on sentinel since the loader started, one pair shared a tick, and it was in the right order.
+- To deploy: pull. Running jobs take it over at their next start; there is no hurry.
+
 ## 2026-12-25: Soil moisture and temperature across the Hungarian border, with a login only (code, D-225)
 
 - New source `ovf_soil`: Vasszentmihály, 14 km from Slovenia, soil moisture and temperature at 10, 20, 30, 45, 60 and 75 cm, hourly. The station renews about every 6 hours, so values are up to half a day old.

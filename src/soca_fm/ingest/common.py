@@ -362,7 +362,8 @@ def write_notice(source: str, file: str, sha256: str | None, rows: int | None, k
 
     ``file`` is relative to the data directory, with forward slashes. The notice is written under
     another name and renamed, so the loader never reads half of one; names sort by the time of
-    writing. Nothing is written where ``SOCA_FM_NO_OUTBOX`` is set (a machine without a loader).
+    writing, and by their number where the clock has not moved. Nothing is written where
+    ``SOCA_FM_NO_OUTBOX`` is set (a machine without a loader).
     A notice that cannot be written is logged and forgotten (the loader's nightly comparison of
     files and ledger finds the table): it must never fail a download. Standard library only."""
     global _notice_n
@@ -373,7 +374,7 @@ def write_notice(source: str, file: str, sha256: str | None, rows: int | None, k
             _notice_n += 1
             n = _notice_n
         now = dt.datetime.now(dt.timezone.utc)
-        name = f"{now:%Y%m%dT%H%M%S%f}-{socket.gethostname()}-{os.getpid()}-{n}.json"
+        name = f"{now:%Y%m%dT%H%M%S%f}-{socket.gethostname()}-{os.getpid()}-{n:06d}.json"  # Windows: many in one tick
         OUTBOX_DIR.mkdir(parents=True, exist_ok=True)
         tmp = OUTBOX_DIR / (name + ".part")
         tmp.write_text(

@@ -86,6 +86,19 @@ def test_a_saved_table_leaves_a_notice(data):
     assert sorted(f.name for f in (data / "outbox").iterdir())[0] == names[0]     # names sort by time of writing
 
 
+def test_notices_of_one_tick_of_the_clock_sort_in_the_order_of_writing(data, monkeypatch):
+    class Still(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 20, 10, tzinfo=tz)
+
+    monkeypatch.setattr(common.dt, "datetime", Still)             # on Windows the clock moves about every 15 ms
+    monkeypatch.setattr(common, "_notice_n", 7)
+    for i in range(4):                                            # numbers 8 to 11
+        common.write_notice("x", f"raw/x/{i}.parquet", None, 1, "derived")
+    assert [n["path"] for n in notices(data)] == [f"raw/x/{i}.parquet" for i in range(4)]
+
+
 def test_no_notice_where_no_loader_runs_and_never_an_error(data, monkeypatch, caplog):
     monkeypatch.setenv("SOCA_FM_NO_OUTBOX", "1")
     assert common.save_frame(frame([("x:a", 0, 1.0)]), "x", "a") and not (data / "outbox").exists()
@@ -315,7 +328,7 @@ def test_polls_go_in_together_and_a_bad_file_fails_alone(store, data, caplog):
     assert [v for _, _, v, _ in obs(store, "nap:fcd:71:speed")] == [50.0, 52.0]
     assert q(store, "SELECT path, status, error LIKE 'LoadError: not readable as parquet%%' FROM ingest_file WHERE status <> 'loaded'") == [
         ("raw/nap/_polls/20261220/fcd_101500.parquet", "failed", True)]
-    assert [f.name for f in (data / "outbox" / "failed").iterdir()] == [sorted(f.name for f in (data / "outbox" / "done").glob("*/*"))[0].replace("-1.json", "-2.json")] or len(list((data / "outbox" / "failed").iterdir())) == 1
+    assert len(list((data / "outbox" / "failed").iterdir())) == 1
     assert notices(data) == [] and "fcd_101500.parquet not loaded" in caplog.text
     assert q(store, "SELECT count(*) FROM series WHERE key LIKE 'eobs%%'") == [(0,)]
     assert q(store, "SELECT ts, value, prev_value FROM series_latest l JOIN series s USING (series_id) WHERE key = 'nap:fcd:72:speed'") == [
