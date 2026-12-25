@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: Soil moisture and temperature across the Hungarian border, with a login only (code, D-225)
+
+- New source `ovf_soil`: Vasszentmihály, 14 km from Slovenia, soil moisture and temperature at 10, 20, 30, 45, 60 and 75 cm, hourly. The station renews about every 6 hours, so values are up to half a day old.
+- One request in 15 minutes at most. After the first start it takes three hours until all twelve series are there.
+- The terms can be read in two ways, therefore restricted. No history yet.
+- To deploy: pull, restart the loader **and** the API, only then start the job `ovf_soil`, then the job `registry`, then build the web.
+
 ## 2026-12-25: The nightly check of the loader no longer takes repeated files for lost ones (code)
 
 - `loader_reconcile` ended with exit 1 ("the notice path is broken") for 23 to 44 files. Their notices had come. The files were written again with the same content, and the loader skipped them without noting their new time. Now it notes the time, if the content is really the same.

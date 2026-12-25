@@ -3788,3 +3788,28 @@ A process that still runs older code is not held back by this: after a deploy th
 **First look at quality,** one wet day beside ARSO's nearest stations. At Fusine (2 km from Rateče) the day's rain was within 10 %, and temperature 0.5 °C lower. At Muggia temperature was 0.5 °C lower than at Koper. At other stations ARSO's day in our archive was too thin to judge.
 
 **Known limits.** Values are not validated. The provider does not say how a value of temperature or humidity is made; at part of the stations it is a mean of fifteen readings. Some altitudes are given as 0 and left out. The comparison should be made again after some weeks.
+
+## D-225: Soil moisture and temperature at Vasszentmihály, Hungary, live, with a login only (2026-12-25)
+
+**Context.** Near the Slovenian border in the north-east we have no live measurements in the soil. The drought network of the Hungarian water directorate (OVF, aszalymonitoring.vizugy.hu) measures soil moisture and soil temperature at six depths. Of its 137 stations one, Vasszentmihály, is within 20 km of Slovenia (14 km). The next are about 25 and 30 km away.
+
+**The terms say two things.** The page of the terms (https://aszalymonitoring.vizugy.hu/index.php?view=usercond), read to the end on 25 December 2026:
+
+- For: "A honlapon elérhető és onnan letöltött meteorológiai mérési adatok, illetve számított értékek korlátozás nélkül, a forrás […] feltüntetése mellett szabadon, ingyenesen felhasználhatók" (the measurements may be used freely, without restriction and free of charge, with the source named), and "A Weboldalon és az Alkalmazásban közzétett mérési adatok regisztráció nélkül felhasználhatóak" (the published measurements may be used without registration). The description of the API (makings/api.docx) says that the data are available to anyone free of charge and without any restriction.
+- Against: "A Weboldalt és az Alkalmazást kizárólag nem kereskedelmi, nem kizárólagos, korlátozott személyes használatra biztosítja a Főigazgatóság, és a Főigazgatóság előzetes írásbeli hozzájárulása nélkül semmilyen más célra nem használható" (the site and the app are for non-commercial, limited personal use only, and for no other purpose without prior written consent), and "Ön nem jogosult az Alkalmazásból származó tartalom felhasználására, kivéve, ha arra engedélyt kapott a Főigazgatóságtól" (content from the app may not be used without permission).
+
+**Decision.**
+
+- **We read it so** that the first group holds for the measurements, as the more special one, and the second for the site and the app. This is our reading; OVF has not confirmed it. A letter to OVF is prepared. If OVF objects, the job stops and the source goes.
+- **Restricted**, the place too, until OVF answers. Not for sale, source named.
+- **Twelve quantities at one station:** moisture and temperature at 10, 20, 30, 45, 60 and 75 cm. Air temperature, humidity and rain are left out, as GeoSphere's station of Güssing has them 12 km away, and so are computed values (drought index, water deficit).
+- **Slowly:** the API gives one quantity at a time. At most one request in 15 minutes, so a round takes three hours, and one round every 6 hours, as the station was seen to renew. Only from the day of the newest value that we have. A refusal stops everything for 24 hours. The 15 minutes are what OVF asks for its data service data.vizugy.hu; for this API nothing is stated.
+- **Moisture as a fraction of the volume.** The API gives the unit "V/V %".
+
+**Live:** a look at 12:10 UTC on 25 December ended at 07:00 local time, looks from 13:25 UTC on at 13:00. Moisture at 10 cm was asked at both ends, at 12:10 and 15:58 UTC, and had moved on by those six hours.
+
+**First look at quality,** one week of hourly values: no gap, no value out of range. The deeper the sensor, the smoother its temperature. Moisture at 10 cm rose in the hours after rain at Güssing on 25 December; below it hardly changed. Whether it follows a drought has to be seen later.
+
+**Time.** Local time with summer time, as the API's description says. Air temperature of the station went along with that of Güssing one hour after UTC in winter and two in summer, in the days round both clock changes of 2026. The hour that does not exist in March is missing. The one that comes twice in October is there once, without saying which of the two it is: left out. Whether a value is of the moment or the mean of the hour is not stated, and the comparison does not settle it.
+
+**Known limits.** Part of the values is unprocessed, by the provider's own words. No other soil station is near enough to compare with. No history yet: the API has values of March 2026 and none of 2015 to 2018; where between them the station begins is not known. OVF should first answer how much may be asked for.

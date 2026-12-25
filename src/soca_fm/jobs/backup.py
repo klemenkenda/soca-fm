@@ -57,6 +57,7 @@ PRECIOUS = (
     "raw/lightning",
     "raw/port_koper",
     "raw/maribor_air",
+    "raw/ovf_soil",
     "raw/siwn",
     "raw/posocje",
     "raw/sensware",

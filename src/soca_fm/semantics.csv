@@ -563,6 +563,18 @@ maribor_air,pm25,PM2.5 particulate matter,mass concentration,pm2_5,µg/m3,air,ye
 maribor_air,nox,Nitrogen oxides (NOx),mass concentration,nox,µg/m3,air,yes,measured,-5,5000,"informative, not finally confirmed"
 maribor_air,air_temp_c,Air temperature,air temperature,air_temperature,°C,air,yes,measured,-40,60,"informative, not finally confirmed"
 maribor_air,pm1,PM1 particulate matter,mass concentration,pm1,µg/m3,air,yes,measured,-5,2000,"informative, not finally confirmed"
+ovf_soil,soil_moisture_10cm,Soil moisture at 10 cm,soil moisture,soil_moisture,m3/m3,soil,yes,measured,0,0.7,Vasszentmihály in Hungary; partly unprocessed; share of the volume of the soil
+ovf_soil,soil_moisture_20cm,Soil moisture at 20 cm,soil moisture,soil_moisture,m3/m3,soil,yes,measured,0,0.7,Vasszentmihály in Hungary; partly unprocessed; share of the volume of the soil
+ovf_soil,soil_moisture_30cm,Soil moisture at 30 cm,soil moisture,soil_moisture,m3/m3,soil,yes,measured,0,0.7,Vasszentmihály in Hungary; partly unprocessed; share of the volume of the soil
+ovf_soil,soil_moisture_45cm,Soil moisture at 45 cm,soil moisture,soil_moisture,m3/m3,soil,yes,measured,0,0.7,Vasszentmihály in Hungary; partly unprocessed; share of the volume of the soil
+ovf_soil,soil_moisture_60cm,Soil moisture at 60 cm,soil moisture,soil_moisture,m3/m3,soil,yes,measured,0,0.7,Vasszentmihály in Hungary; partly unprocessed; share of the volume of the soil
+ovf_soil,soil_moisture_75cm,Soil moisture at 75 cm,soil moisture,soil_moisture,m3/m3,soil,yes,measured,0,0.7,Vasszentmihály in Hungary; partly unprocessed; share of the volume of the soil
+ovf_soil,soil_temp_10cm_c,Soil temperature at 10 cm,soil temperature,soil_temperature,°C,soil,yes,measured,-30,60,Vasszentmihály in Hungary; partly unprocessed
+ovf_soil,soil_temp_20cm_c,Soil temperature at 20 cm,soil temperature,soil_temperature,°C,soil,yes,measured,-30,60,Vasszentmihály in Hungary; partly unprocessed
+ovf_soil,soil_temp_30cm_c,Soil temperature at 30 cm,soil temperature,soil_temperature,°C,soil,yes,measured,-30,60,Vasszentmihály in Hungary; partly unprocessed
+ovf_soil,soil_temp_45cm_c,Soil temperature at 45 cm,soil temperature,soil_temperature,°C,soil,yes,measured,-30,60,Vasszentmihály in Hungary; partly unprocessed
+ovf_soil,soil_temp_60cm_c,Soil temperature at 60 cm,soil temperature,soil_temperature,°C,soil,yes,measured,-30,60,Vasszentmihály in Hungary; partly unprocessed
+ovf_soil,soil_temp_75cm_c,Soil temperature at 75 cm,soil temperature,soil_temperature,°C,soil,yes,measured,-30,60,Vasszentmihály in Hungary; partly unprocessed
 siwn,air_temp_c,Air temperature,air temperature,air_temperature,°C,air,yes,measured,-40,60,"indicative: amateur station, not the official network"
 siwn,dew_point_c,Dew point,dew point,dew_point,°C,air,yes,measured,-60,35,"indicative: amateur station, not the official network"
 siwn,humidity_pct,Relative humidity,relative humidity,relative_humidity,%,air,yes,measured,0,102,"indicative: amateur station, not the official network"
