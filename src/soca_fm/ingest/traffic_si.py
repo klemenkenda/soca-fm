@@ -52,7 +52,8 @@ PROVENANCE = dict(
         "https://b2b.nap.si/uc/user/token",
         "https://b2b.nap.si/data/b2b.counters.geojson.sl_SI",
     ],
-    licence="CC BY 4.0 (PLDP and bicycle counts, OPSI); NAP live counters: terms accepted at NAP B2B registration",
+    licence="stated per dataset: CC BY 4.0 for PLDP and bicycle counts (OPSI), terms accepted at NAP B2B registration for the "
+    "live counters",
     licence_url="https://podatki.gov.si/dataset/pldp-karte-prometnih-obremenitev",
     attribution="Vir: DRSI, Prometne obremenitve / Štetje kolesarjev (OPSI, CC BY 4.0); live counters: NAP, "
     "https://www.nap.si",

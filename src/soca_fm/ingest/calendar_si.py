@@ -49,7 +49,7 @@ PROVENANCE = dict(
         "https://podatki.gov.si/dataset/ada88e06-14a2-49c4-8748-3311822e3585/resource/",
         "https://openholidaysapi.org/SchoolHolidays",
     ],
-    licence="CC BY 4.0 (holiday list, OPSI); ODbL 1.0 (OpenHolidays data, share-alike for databases)",
+    licence="stated per dataset: CC BY 4.0 (holiday list, OPSI), ODbL 1.0 (OpenHolidays data, share-alike for databases)",
     licence_url="https://podatki.gov.si/dataset/seznam-praznikov-in-dela-prostih-dni-v-republiki-sloveniji",
     attribution="Seznam praznikov in dela prostih dni v Republiki Sloveniji, OPSI (CC BY 4.0); "
     "school holidays: OpenHolidays API, https://www.openholidaysapi.org (ODbL 1.0, "

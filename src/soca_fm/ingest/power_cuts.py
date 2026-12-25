@@ -50,7 +50,7 @@ PROVENANCE = dict(
         "https://www.elektro-gorenjska.si/sl/_ajax",
         "https://elektro-primorska.si/wp-admin/admin-ajax.php",
     ],
-    licence="Gorenjska and Primorska: non-commercial use only. Maribor: use within the law, with the source named",
+    licence="non-commercial use only: Gorenjska and Primorska. Maribor: use within the law, with the source named",
     licence_short="non-commercial use only",
     licence_url="https://www.elektro-gorenjska.si/pravna-obvestila",
     attribution="Vir: Elektro Maribor d.d., Elektro Gorenjska d.d., Elektro Primorska d.d.",

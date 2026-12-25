@@ -10,6 +10,11 @@ Times are local (CET) unless marked UTC.
 - No data was affected: among the 37,580 notices on sentinel since the loader started, one pair shared a tick, and it was in the right order.
 - To deploy: pull. Running jobs take it over at their next start; there is no hurry.
 
+## 2026-12-25: The short licence under the charts no longer sounds freer than the terms (code)
+
+- Under the charts a licence is cut at the first ";", ":", "(" or comma. For `ovf_soil`, `open_meteo`, `traffic`, `calendar`, `airport_reports` and `elektro_ljubljana` the condition was lost and the free half stayed; `plants_live`, `power_cuts` and `goriva` showed only a name. The condition now comes first. The terms themselves, and who may see what, are unchanged.
+- To deploy: pull, then the job `registry` once. No restart of the jobs, no web build.
+
 ## 2026-12-25: Soil moisture and temperature across the Hungarian border, with a login only (code, D-225)
 
 - New source `ovf_soil`: Vasszentmihály, 14 km from Slovenia, soil moisture and temperature at 10, 20, 30, 45, 60 and 75 cm, hourly. The station renews about every 6 hours, so values are up to half a day old.

@@ -49,7 +49,8 @@ PROVENANCE = dict(
     landing="https://aszalymonitoring.vizugy.hu/",
     endpoints=[API],
     docs="https://aszalymonitoring.vizugy.hu/makings/api.docx",
-    licence="measurements free to use with the source named; the general terms of the site and the app are stricter",
+    licence="own terms: measurements free to use with the source named, but the general terms of the site and the app are "
+    "stricter, not yet confirmed by OVF",
     licence_short="own terms",
     licence_url=TERMS,
     attribution="Országos Vízügyi Főigazgatóság (aszalymonitoring.vizugy.hu)",

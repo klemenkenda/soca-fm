@@ -48,7 +48,7 @@ PROVENANCE = dict(
         "https://historical-forecast-api.open-meteo.com/v1/forecast",
     ],
     docs="https://open-meteo.com/en/docs",
-    licence="data CC BY 4.0; the free API is for non-commercial use only (D-009)",
+    licence="non-commercial use only for the free API: the data themselves are CC BY 4.0 (D-009)",
     licence_short="CC BY 4.0 data; free API non-commercial",
     licence_url="https://open-meteo.com/en/terms",
     attribution="Weather data by Open-Meteo.com (CC BY 4.0)",

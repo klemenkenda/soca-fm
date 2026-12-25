@@ -159,3 +159,11 @@ def test_the_sources_come_with_their_citations(db, tmp_path):
     sources.sync(db, {n: sources.modules()[n] for n in ("cmems", "gurs_kn")}, tmp_path)
     got = {r["name"]: r["citations"] for r in registry.sources(db, Access.system())}
     assert [c["doi"] for c in got["cmems"]] == ["10.48670/mds-00376"] and got["gurs_kn"] == []
+
+
+def test_a_closed_source_does_not_show_an_open_licence_alone():
+    """Under the charts the site shows a licence up to the first of these signs (``shortLicence`` in Attribution.tsx)."""
+    free = r"(data )?CC(0|[ -]BY(?!-N))|public domain|published as open data|measurements free|ODbL"
+    closed = [r for r in licences.register() if r["access_class"] != "public"]
+    alone = {r["name"]: re.split(r"[;:(]|\. |, ", r["licence"] or "")[0] for r in closed}
+    assert len(alone) > 30 and not {n: x for n, x in alone.items() if re.match(free, x, re.IGNORECASE)}
