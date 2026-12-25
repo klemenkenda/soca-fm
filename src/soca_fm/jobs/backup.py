@@ -65,6 +65,7 @@ PRECIOUS = (
     "raw/bike_share",
     "raw/lpt_parking",
     "raw/ehyd",
+    "raw/dhmz",
     "raw/pc_fvg",
     "raw/icon_eu",
     "raw/nova_gorica_traffic",

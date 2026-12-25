@@ -153,6 +153,7 @@ licence:
   arso_river_quality: inside  # the same samples newer; CC BY-ND, so weights that saw it would be a question
   bike_share: open
   ehyd: open
+  dhmz: open
   lightning: open
   seismic: open
   pc_fvg: open
