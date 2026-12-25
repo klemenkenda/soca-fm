@@ -530,7 +530,7 @@ def test_no_row_of_an_incident_with_ill_people_keeps_or_gets_a_place(store, data
     placed = """SELECT count(*) FILTER (WHERE geom IS NOT NULL OR geom_quality <> 'unknown'), count(*) FROM event
                  WHERE attrs->>'municipality' = %s AND t_start = %s"""
     assert q(store, placed, ["Kranj", new]) == [(0, 1 if None in names else 2)]
-    assert q(store, placed, ["Kranj", old]) == [(1, 2)]                                      # before RENAMED_FROM: left alone
+    assert q(store, placed, ["Kranj", old]) == [(0, 2)]                                      # both rows stay, without a place
     assert q(store, placed, ["Bled", new]) == [(1, 1)] == q(store, placed, ["Kranj", "2026-12-26T10:31:16Z"])
 
 
