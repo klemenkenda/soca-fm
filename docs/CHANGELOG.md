@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: Weather at ten places across the Croatian border, live (code, D-224)
+
+- New source `dhmz`: temperature, humidity, air pressure and wind by the hour at Parg, Crni Lug, Bosiljevo, Ogulin, Karlovac, Krapina, Varaždin, Štrigova, Rijeka and Opatija. Public.
+- One file every half hour, only if it has changed. No history.
+- To deploy: pull, restart the loader **and** the API, only then start the job `dhmz`, then the job `registry`, then build the web.
+
 ## 2026-12-25: Notices to the loader keep their order within one tick of the clock (code)
 
 - On Windows the clock moves about every 15 ms. Notices written by one process in the same tick were sorted by their number as text, so number 10 came before 9. The number now has six digits. A test failed now and then because of it.

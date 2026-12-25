@@ -3813,3 +3813,20 @@ A process that still runs older code is not held back by this: after a deploy th
 **Time.** Local time with summer time, as the API's description says. Air temperature of the station went along with that of Güssing one hour after UTC in winter and two in summer, in the days round both clock changes of 2026. The hour that does not exist in March is missing. The one that comes twice in October is there once, without saying which of the two it is: left out. Whether a value is of the moment or the mean of the hour is not stated, and the comparison does not settle it.
 
 **Known limits.** Part of the values is unprocessed, by the provider's own words. No other soil station is near enough to compare with. No history yet: the API has values of March 2026 and none of 2015 to 2018; where between them the station begins is not known. OVF should first answer how much may be asked for.
+
+## D-224: Weather at ten places across the Croatian border, live (2026-12-25)
+
+**Context.** We have the weather across the Italian and the Austrian border, and none in Croatia. The Croatian weather service DHMZ gives the state of its stations, hour by hour, in one open file (vrijeme.hr/hrvatska_n.xml). It names the file on its page "XML za korisnike", under the Open Licence of the Republic of Croatia.
+
+**Decision.**
+
+- **Public.** The licence allows any use. It asks for the source as DHMZ gives it ("Izvor: DHMZ"), the date of the last update, a link to the data set, and that changes are said. The date is that of the values shown. Neither vrijeme.hr nor meteo.hr has a robots.txt. The special terms of DHMZ for hydrological data are about hidro.dhz.hr, which we do not ask.
+- **Ten stations within about 20 km of the border:** Parg, Crni Lug, Bosiljevo, Ogulin, Karlovac, Krapina, Varaždin, Štrigova, Rijeka and Opatija. None of our stations with these quantities stands within 3 km. The airport of Rijeka on Krk is left out.
+- **Every half hour, with the ETag.** DHMZ writes the file of an hour several times: at one look it held 63 stations, less than an hour later 73. The same value is stored once; a corrected one replaces it.
+- **Local time with summer time.** Old public copies of the file in the Internet Archive say so: the hour 20 was last written at 18:36 UTC on 13 September 2026, and the hour 18 at 16:09 UTC on 26 September 2023; in winter the hour 20 at 19:46 UTC. The hour 2 that comes twice in October is left out.
+- **What stands for no value is left out:** `-`, and humidity 0, which Bosiljevo gives all the time. Air pressure with a `*` is that at the station (Parg), as its value says too: 918 hPa when the others had about 1020.
+- **Wind direction in degrees,** from the eight directions of the file; none in a calm.
+
+**Live:** on 24 December the file went from the hour 20 to 21 and the values moved; on 25 December it held the hour 20 of that day, written at 19:46 UTC.
+
+**Known limits.** DHMZ does not say whether a value is of the moment or a mean. Positions are given to three decimals, about 100 m. Not yet seen: what the file says as date and hour at midnight. A file that would be more than six hours old is not stored and reported as an error, so a wrong date there cannot give wrong values.

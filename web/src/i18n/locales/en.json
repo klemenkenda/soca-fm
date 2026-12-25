@@ -539,6 +539,7 @@
     "port_koper": "The port's own raw values. The noise is measured inside the port, not at the houses, and the port calls it informative. Which particles the dust value counts is not stated: it is not PM10.",
     "lpt_parking": "Free spaces for visitors every 10 minutes, from the page of the city's company LPT. Only car parks that give a number are here: not the P+R sites, nor those for tenants only.",
     "ehyd": "Raw readings of gauges in Austria that the publisher has not checked. About one value an hour arrives, normally 45 to 90 minutes old. Each lake counts its level from its own zero, so levels of two lakes cannot be compared. Power plants regulate the Drava, the Möll and the Mura. No Slovenian high-water levels hold for these gauges, so they raise no warnings.",
+    "dhmz": "Weather stations in Croatia, not in Slovenia. DHMZ gives the state of one hour and does not say whether a value is of the moment or a mean. The wind direction is one of eight, given here in degrees. Humidity 0 stands for a dead sensor and is left out. At Parg the air pressure is that at the station, elsewhere it is reduced to sea level.",
     "geosphere": "Weather stations in Austria, not in Slovenia: the main map has them all, the maps of one quantity only those within 10 km of the border, and rankings none; no Slovenian warning thresholds hold for them. The newest values are not checked by the publisher; 14 days after the end of a month they are replaced by the checked archive. Precipitation is the sum of 10 minutes.",
     "pc_fvg": "Automatic readings that the publisher does not validate. Each river gauge counts its level from its own zero, so levels of two gauges cannot be compared. Sea level is above the Italian height datum (IGM) and not comparable with Koper. No high-water levels are known for these gauges, so they raise no warnings. Waves can be hours late. The weather is read once an hour at stations in Italy up to 20 km from the border; air pressure is that of the station's height."
   },
@@ -1790,6 +1791,7 @@
       "pc_fvg": "Rivers and sea across the border (Friuli)",
       "pc_fvg_meteo": "Weather across the border (Friuli)",
       "ehyd": "Rivers in southern Austria (eHYD)",
+      "dhmz": "Weather in Croatia near the border (DHMZ)",
       "arso_meteo": "Weather stations (ARSO)",
       "geosphere": "Weather stations in southern Austria (GeoSphere)",
       "eobs": "Daily weather grid (E-OBS)",
