@@ -3,6 +3,7 @@ arso_live,,split,,,weather; waters and air come from different files
 eimv,,split,,,air and water every hour; weather every three
 airport_reports,,split,,,one request for the four airports every half hour
 maribor_air,,split,,,the newest hour every hour; the last three days once a day
+ovf_soil,,split,,,"one request per depth and quantity, 15 minutes apart, every six hours"
 siwn,,split,,,one page for twelve stations; they stop one by one
 posocje,overview,split,,,one page for eight stations; they stop one by one
 posocje,tolmin,,,,two texts of one station

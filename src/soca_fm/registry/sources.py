@@ -103,6 +103,7 @@ ACCESS: dict[str, tuple[str, str]] = {
         "public domain by the US sites; reuse of reports from Slovenia not settled (D-217)",
     ),
     "maribor_air": ("restricted", "licence not stated by the publisher: with a login only (D-213)"),
+    "ovf_soil": ("restricted", "terms of its own, not yet confirmed by the publisher: with a login only (D-225)"),
     "siwn": ("restricted", "licence not stated by the publisher: with a login only (D-222)"),
     "posocje": (
         "restricted",
