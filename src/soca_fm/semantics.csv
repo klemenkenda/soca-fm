@@ -461,6 +461,7 @@ dhmz,pressure_msl_hpa,Air pressure reduced to sea level,air pressure,air_pressur
 dhmz,pressure_hpa,Air pressure at station level,air pressure,air_pressure,hPa,air,yes,measured,700,1060,"DHMZ, Croatia; at the height of the station (Parg)"
 dhmz,wind_speed_ms,Wind speed,wind speed,wind_speed,m/s,air,yes,measured,0,75,"DHMZ, Croatia; over which time it is measured is not stated"
 dhmz,wind_dir_deg,Wind direction,wind direction,wind_direction,°,air,yes,measured,0,360,"DHMZ, Croatia; one of eight directions; no value in a calm"
+styria_hydro,gw_level_m_asl,Groundwater level (height above sea level),groundwater level,groundwater_level,m a.s.l.,ground water,yes,measured,0,1500,wells in Styria along the border Mura; Austrian heights (m above the Adriatic); raw data
 gurs_etn,flat_sales,Used flats sold in the month,count,property_sales,sales,market,,statistic,0,5000,whole single flats on the free market; the country only
 gurs_etn,flat_sales_12m,Used flats sold in the last 12 months,count,property_sales,sales,market,,statistic,0,50000,whole single flats on the free market; December only: the calendar year; no value for 1 to 4
 gurs_etn,flat_price_m2,"Price of used flats, median of the month",price,flat_price,EUR/m2,market,,statistic,200,20000,the country only; from at least 5 sales; per m2 of usable area; rounded to 10

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: Groundwater of 21 wells across the border Mura, live (code, D-226)
+
+- New source `styria_hydro`: levels of 21 wells in Austrian Styria, opposite Apače and Gornja Radgona. Public.
+- One file of 0.85 MB every three hours (about 7 MB a day); the raw answer is kept, and only new or changed values are stored.
+- To deploy: pull, restart the loader **and** the API, only then start the job `styria_hydro`, then the job `registry`, then build the web.
+
 ## 2026-12-25: Shared bikes of GORENJSKA.BIKE, live, with a login only (code, D-229)
 
 - New source `gorenjska_bike`: free bikes and free docks at 72 stations in Škofja Loka, Kranj, Domžale, Radovljica, Naklo, Cerklje and Preddvor. Restricted.

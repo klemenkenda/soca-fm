@@ -553,6 +553,7 @@
     "lpt_parking": "Prosta mesta za dnevne uporabnike vsakih 10 minut, s strani podjetja LPT. Tu so samo parkirišča, ki objavijo število: ni parkirišč P+R in tistih samo za abonente.",
     "ehyd": "Surove meritve postaj v Avstriji, ki jih izdajatelj ni preveril. Pride približno ena vrednost na uro, običajno stara od 45 do 90 minut. Vsako jezero meri gladino od svoje ničle, zato gladin dveh jezer ni mogoče primerjati. Pretok Drave, Möll in Mure uravnavajo elektrarne. Slovenske visokovodne vrednosti za te postaje ne veljajo, zato opozoril iz njih ni.",
     "dhmz": "Vremenske postaje na Hrvaškem, ne v Sloveniji. DHMZ objavi stanje za vsako uro in ne pove, ali je vrednost trenutna ali povprečje. Smer vetra je ena od osmih, tu zapisana v stopinjah. Vlaga 0 pomeni nedelujoče tipalo, zato je izpuščena. Na Pargu je zračni tlak izmerjen na višini postaje, drugod je preračunan na morsko gladino.",
+    "styria_hydro": "Surove meritve vodnjakov v Avstriji, ki jih izdajatelj ni preveril. Veliko vodnjakov sprva pošlje le vsako tretjo uro, ure vmes pridejo približno dan pozneje. Gladina je nadmorska višina v avstrijskem višinskem sistemu, zato je ne primerjajte na centimeter z višinami vodnjakov v Sloveniji. Izdajatelj časovnega pasu ne navaja; čase beremo kot zimski čas vse leto.",
     "geosphere": "Vremenske postaje v Avstriji, ne v Sloveniji: glavni zemljevid ima vse, zemljevidi posamezne količine le tiste do 10 km od meje, lestvice nobene; slovenski pragovi za opozorila zanje ne veljajo. Najnovejših vrednosti izdajatelj še ni preveril; 14 dni po koncu meseca jih nadomesti preverjeni arhiv. Padavine so vsota 10 minut.",
     "pc_fvg": "Samodejne meritve, ki jih izdajatelj ne preverja. Vsak vodomer meri vodostaj od svoje ničle, zato vodostajev dveh postaj ni mogoče primerjati. Višina morja je nad italijanskim višinskim izhodiščem (IGM) in ni primerljiva s Koprom. Visokovodne vrednosti za te postaje niso znane, zato opozoril iz njih ni. Podatki o valovih lahko zamujajo več ur. Vreme preberemo enkrat na uro, na postajah v Italiji do 20 km od meje; zračni tlak je tisti na višini postaje."
   },
@@ -1864,6 +1865,7 @@
       "pc_fvg_meteo": "Vreme čez mejo (Furlanija)",
       "ehyd": "Reke na jugu Avstrije (eHYD)",
       "dhmz": "Vreme na Hrvaškem ob meji (DHMZ)",
+      "styria_hydro": "Podzemna voda onkraj mejne Mure (Avstrija)",
       "arso_meteo": "Vremenske postaje (ARSO)",
       "geosphere": "Vremenske postaje na jugu Avstrije (GeoSphere)",
       "eobs": "Dnevna vremenska mreža (E-OBS)",
