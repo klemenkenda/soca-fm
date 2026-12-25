@@ -267,6 +267,8 @@ def delays(conn: Conn, source: str, own: list[Series], every_s: float, now: dt.d
                ON CONFLICT (source_id, feed) DO UPDATE SET delay_s = excluded.delay_s, delay_from = excluded.delay_from""",
             [some[0].source_id, feed, min(2_000_000_000, round(delay)), how],
         )
+    # a feed the source was divided into since has no say any more in how long its gaps wait for a reason
+    conn.execute("DELETE FROM completeness_feed WHERE source_id = %s AND feed <> ALL(%s)", [own[0].source_id, list(out)])
     return out
 
 

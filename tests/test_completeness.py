@@ -314,7 +314,11 @@ def test_a_daily_part_waits_until_it_usually_comes_and_then_a_gap_shows(db, stor
         river: store("arso_hydro", river, days=range(4, 40)),  # the pages are not asked any more
     }
     noon = NOW.replace(hour=12)
+    db.execute(
+        "INSERT INTO completeness_feed SELECT source_id, '', 99999999, 'guess' FROM source WHERE name = 'arso_hydro'"
+    )  # as it was before the source was divided
     count.run(db, "night", noon)
+    assert db.execute("SELECT count(*) FROM completeness_feed WHERE feed = ''").fetchone() == (0,)
     usual = {"si": 1, "daily": 20, "live": 1, "report": 27, "rivers": 1}
 
     def night(now):
