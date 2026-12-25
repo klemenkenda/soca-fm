@@ -80,7 +80,7 @@
   "doubtful": "dvomljive vrednosti: {{n}}",
   "hidden": "napačne vrednosti, ki jih ne kažemo: {{n}}",
   "delay": {
-    "published": "Podatki pridejo približno {{time}} po koncu dneva, kot navaja ponudnik.",
+    "published": "Podatki pridejo približno {{time}} po koncu dneva.",
     "learned": "Podatki običajno pridejo približno {{time}} po koncu dneva.",
     "guess": "Kako pozno podatki običajno pridejo, še ni znano; do takrat čakamo {{time}} po koncu dneva.",
     "once": "Ta arhiv se prenese enkrat, zato ga presojamo samo do zadnjih prenesenih vrednosti na vsakem mestu. Novejši podatki in leta, ki še niso prenesena, ostanejo bela."
@@ -104,7 +104,12 @@
       "hydro": "ARSO v živo: reke in podzemna voda",
       "obs": "ARSO v živo: vreme"
     },
-    "arso_hydro": "ARSO, reke in podzemna voda",
+    "arso_hydro": {
+      "wells": "Podzemna voda, urni zapis (ARSO)",
+      "wells_copy": "Podzemna voda, starejša kopija (ARSO)",
+      "rivers": "Reke, urni zapis in arhiv (ARSO)",
+      "cerknica": "Cerkniško jezero"
+    },
     "arso_meteo": {
       "daily": "ARSO, arhiv vremena: dnevni podatki",
       "halfhourly": "ARSO, arhiv vremena: polurni podatki",
@@ -136,7 +141,13 @@
       "at": "ENTSO-E, Avstrija",
       "hr": "ENTSO-E, Hrvaška",
       "hu": "ENTSO-E, Madžarska",
-      "it_nord": "ENTSO-E, Severna Italija"
+      "it_nord": "ENTSO-E, Severna Italija",
+      "daily": "ENTSO-E, Slovenija, po dnevih",
+      "reserves": "ENTSO-E, rezerve po dnevih",
+      "units": "ENTSO-E, proizvodnja po blokih",
+      "reservoir": "ENTSO-E, voda v akumulacijah",
+      "neighbours": "ENTSO-E, poraba sosednjih držav",
+      "outages": "ENTSO-E, izpadi"
     },
     "entsog": "Pretoki plina (ENTSOG)",
     "gie": {
@@ -179,7 +190,10 @@
     "police_accidents": "Prometne nesreče (policija)",
     "radioaktivnost": "Mreža za merjenje sevanja (URSJV)",
     "sensor_community": "Sensor.Community",
-    "sos112": "Intervencije 112",
+    "sos112": {
+      "live": "Intervencije 112, sprotni seznam",
+      "report": "Intervencije 112, poročilo"
+    },
     "sunseed": {
       "meter": "Elektro Primorska, števci (SUNSEED)",
       "history": "Elektro Primorska, starejši odčitki (SUNSEED)",

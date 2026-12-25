@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-25: Missing data: what comes once a day is no longer missing by the hour (code)
+
+- `arso_hydro`, `sos112` and `entsoe` are split into feeds by when their values come (`feeds.csv`, new column `keys`; D-204). In the last 24 hours `arso_hydro` showed 99 % missing, `sos112` 67 % and ENTSO-E 50 to 60 %, all of it not due yet.
+- By day the opposite: archives had made the guessed delay years long, so of these sources, `eles` and `eea_aq` no gap could show. Now it can.
+- About 120 hourly series of wells that ended on 17 December are copies under a wrong name (`gw_level_m_asl`); they are not judged.
+- To deploy: pull, build the web, restart the API. Then once, outside the backup: `python -m soca_fm.completeness night --source <source> --days 400 --again` for `arso_hydro`, `sos112` and `entsoe`. Until then these three have no rows by hour or for the last two days, and the last 24 hours take about a day to learn.
+
 ## 2026-12-25: The page of missing data names the stations of the new sources (code)
 
 - Rows of a source that is counted by station were told by a code ("sensware: portoroz cacao"). They now have the name of the source and of the place, in both languages. Without a name the code stays.

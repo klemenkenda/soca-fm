@@ -124,8 +124,8 @@ def feed_places(conn: Conn, access: Access) -> dict[tuple[str, str], str]:
          GROUP BY 1, 2
         HAVING count(DISTINCT s.entity_id) = 1 AND count(*) = count(e.name) FILTER (WHERE {access.clause("e.access_class")})
     """
-    split = _split()
-    rows = _rows(conn, query, {"split": split, "sources": list(json.loads(split))})
+    words = _split()
+    rows = _rows(conn, query, {"sources": list(json.loads(words["split"])), **words})
     return {(r["source"], r["feed"]): r["place"] for r in rows}
 
 
