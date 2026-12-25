@@ -39,13 +39,13 @@ MEDICAL = 20600  # dogodekPodskupinaId: help with ill people
 LIVE_COLUMNS = ["start", "reported", "type", "event", "municipality", "lat", "lon"]
 # SPIN groups without a type of ours
 OTHER = {"untyped", "retired"}
-# incidents that began before this keep their doubled rows, and the places of these, until they are cleaned up by hand
+# incidents that began before this keep their doubled rows; those listed on 25 December 2026 went by migration 0039
 RENAMED_FROM = pd.Timestamp("2026-12-26", tz="UTC")
 _NO_PLACE = """
 UPDATE event e SET geom = NULL, geom_quality = 'unknown'
   FROM event ill, source s
  WHERE s.name = 'sos112' AND e.source_id = s.source_id AND ill.source_id = s.source_id
-   AND ill.type = 'intervention_medical' AND ill.t_start >= %s
+   AND ill.type = 'intervention_medical'
    AND e.t_start = ill.t_start AND e.attrs->>'municipality' IS NOT DISTINCT FROM ill.attrs->>'municipality'
    AND starts_with(e.ext_id, 'live:') AND starts_with(ill.ext_id, 'live:') AND e.geom IS NOT NULL
 """
@@ -173,7 +173,7 @@ def parse_live(path: Path) -> Parsed:
 
 def no_place(conn: psycopg.Connection[Any], _path: Path) -> int:
     """After the events of the live list: the rows of an incident that is, or was, help with ill people lose their place."""
-    return conn.execute(_NO_PLACE, [RENAMED_FROM.to_pydatetime()]).rowcount
+    return conn.execute(_NO_PLACE).rowcount
 
 
 __all__ = ["LIVE_COLUMNS", "no_place", "parse_archive", "parse_live"]

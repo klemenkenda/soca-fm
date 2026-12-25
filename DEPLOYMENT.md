@@ -270,6 +270,14 @@ docker exec $c psql -U postgres -d twin_restored -c "SELECT timescaledb_post_res
 
 Compare a few counts with the original, then either point the three addresses in `configs\secrets.env` at the new database or rename it into place (`ALTER DATABASE … RENAME`, with nothing connected). If the whole container was lost, set it up from nothing first; `bootstrap` gives the roles the passwords of `configs\secrets.env`, which is itself in the backup.
 
+**Single rows back from a dump,** e.g. the 112 rows that migration 0039 deleted. Restore the last dump from before the migration into `twin_restored` as above (14 nights are kept here, one a week for four weeks on the backup machine), then copy the rows by their numbers, which are in the migration:
+
+```powershell
+cmd /c "docker exec $c psql -U postgres -d twin_restored -c ""COPY (SELECT * FROM event WHERE event_id IN (<numbers>)) TO STDOUT"" | docker exec -i $c psql -U postgres -d twin -c ""COPY event FROM STDIN"""
+```
+
+This works while the table `event` has the same columns in both. Rows that are still in `twin`, such as the two that only lost their place, are refused as doubled; leave them out. Drop `twin_restored` afterwards.
+
 ### 3.9 Lake
 
 The large research sources (`copernicus_cds`, `open_meteo`, `cmems`, `published`, `eobs`, `nasa_power`, `eo_sites`, `sistat`, `gee`, `eurostat`, `cdse_stats`, `modis_ornl`: about a billion rows) are not loaded into the database. The job `lake` rewrites each into a few Parquet files sorted by series and time under `data\lake\<source>\` (plan 07, D-032), and `soca_fm.store.read.read_series` reads them through DuckDB. Nothing under `data\raw` is changed.
