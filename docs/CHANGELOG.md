@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-26: Temperature and humidity of the station in Idrija are shown (code, D-220)
+
+- `sensware`: the station at the car park in Idrija agreed with ARSO's, 1 km away, in two looks. Its temperature and humidity were in the raw files only and are now stored as series. Access stays as it is: with a login only.
+- To deploy: pull, restart the job `sensware` and the API; after the next round of `sensware` run the job `registry`; build the web. The values come with the round after that.
+
 ## 2026-12-26: Rain of an amateur station that has nothing else to say is marked invalid (code, a command for one time)
 
 - `python -m soca_fm.ingest._posocje_rain` marks the rain that `posocje` stored from readings in which rain was the only value: a station whose instruments are lost went on sending a rain of 0 and looked dry. It reads the pages we kept and asks the site for nothing. Values and pages stay; a marked value is not shown as the newest value, in charts or in means.

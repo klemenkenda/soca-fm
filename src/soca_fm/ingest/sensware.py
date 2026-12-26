@@ -11,7 +11,8 @@ login, no other periods and no addresses that the page does not use.
 
   - dust went well with ARSO where a station of ARSO is near; at the bus station of Škofja Loka it was far too low;
   - nitrogen dioxide and ozone did not go with ARSO at all;
-  - temperature went well with ARSO at twelve stations in Kranj; many others were some degrees too warm.
+  - temperature went well with ARSO at twelve stations in Kranj; many others were some degrees too warm;
+  - a second look on 26 December added Idrija, where ARSO measures 1 km away: temperature and humidity agreed both times.
 
   What did not agree is **kept raw only**, and so is the humidity where the temperature is. It is in ``files/`` if it is explained
   one day. The platform's own index of air quality rests on those gases and is not taken.
@@ -178,7 +179,7 @@ STATIONS = {  # as on the platform's map
     "kranj_zdravstveni_dom": Station("Kranj, Zdravstveni dom", "e83099db-f3c5-4803-9236-b0d200b4c09a", 46.247673, 14.353247, temperature=True),
     "petrovce": Station("Petrovče", "dce2ce8e-2e01-45e3-9e16-b0d200b1cd36", 46.243347, 15.189275),
     "zalec": Station("Žalec, Rista Savina", "0e3fc988-08b8-4e11-bcfc-b0d200b20242", 46.250806, 15.157503),
-    "idrija": Station("Idrija, parkirišče Špar", "bfa03cea-4fe7-40b5-89fb-b0d900d4eab0", 46.000861, 14.024437),
+    "idrija": Station("Idrija, parkirišče Špar", "bfa03cea-4fe7-40b5-89fb-b0d900d4eab0", 46.000861, 14.024437, temperature=True),
     "zrece": Station("Zreče, Unior", "401c434f-bc59-4a37-6636-08dddfb87acf", 46.375058, 15.388809),
 }  # fmt: skip
 

@@ -55,9 +55,10 @@ def test_only_what_went_well_with_the_official_stations_is_shown(caplog):
     at = [("2026-12-24T10:00:00", 5.0)]
     all_ = ["PM10", "T", "RH", "NO2", "O3", "EAQI-PM10", "BAT"]
     assert {v for v, _ in read("kranj_planina", *[series("kranj_planina", c, at) for c in all_])[0]} == {"pm10", "air_temp_c", "humidity_pct"}
+    assert {v for v, _ in read("idrija", *[series("idrija", c, at) for c in all_])[0]} == {"pm10", "air_temp_c", "humidity_pct"}
     assert {v for v, _ in read("krsko_os", *[series("krsko_os", c, at) for c in all_])[0]} == {"pm10"}
     assert read("skofja_loka_avtobusna", *[series("skofja_loka_avtobusna", c, at) for c in all_])[0] == {}
-    assert sum(s.temperature for s in sw.STATIONS.values()) == 12 and not caplog.text
+    assert sum(s.temperature for s in sw.STATIONS.values()) == 13 and not caplog.text
     # but it is in the raw file
     kept = sw.slim(json.dumps([series("krsko_os", "NO2", at)]).encode(), "krsko_os")
     assert kept == [{"code": "NO2", "unit": "μg/m3", "step": sw.HOUR, "values": [["2026-12-24T10:00:00", 5.0]]}]
