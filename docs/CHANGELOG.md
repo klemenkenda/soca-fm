@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-26: Rain of an amateur station that has nothing else to say is marked invalid (code, a command for one time)
+
+- `python -m soca_fm.ingest._posocje_rain` marks the rain that `posocje` stored from readings in which rain was the only value: a station whose instruments are lost went on sending a rain of 0 and looked dry. It reads the pages we kept and asks the site for nothing. Values and pages stay; a marked value is not shown as the newest value, in charts or in means.
+- Nothing runs by itself. By hand, once: after the parser that leaves such rain out is live and the next midnight UTC has passed, first with `--dry`, then without, not around midnight UTC. The loader takes the changed tables by itself.
+- To deploy: a pull. No migration, no build of the web, no restart.
+
 ## 2026-12-26: No rain from a reading that is empty otherwise (code)
 
 - `posocje`: Vodil vrh went on sending the time of its reading and rain 0, with every other value empty, so that a dead station looked dry. Such a reading gives no rain any more, and the sum remembered from before stays; what the job on the server remembers of Vodil vrh is dropped once by the code. A station with one broken instrument keeps its rain. The same rule in `siwn`, where it has not been seen; `sensware` does not need it.
