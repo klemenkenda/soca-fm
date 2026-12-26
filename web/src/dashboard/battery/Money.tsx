@@ -1,9 +1,9 @@
 // The reader's battery on the left, what it brings on the right: always a range, since nobody knows the prices to come.
 import { useWords } from '../radiation/words';
 import css from './battery.module.css';
+import { Connection } from './Connection';
 import { choose, CODES, dearest, FIELD, QUOTE, result, settings, SPEAKS_FOR, START, useChoice, without, type Battery, type Code, type Quote, type Result } from './data';
 import { Field } from './Field';
-import { Connection } from './Connection';
 import { Known } from './Known';
 import { Cash, First } from './Results';
 import { Switch, Together } from './Together';

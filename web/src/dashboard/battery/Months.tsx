@@ -5,9 +5,9 @@ import { Bars } from './Bars';
 import css from './battery.module.css';
 import { caseOf, choose, reached, result, settings, useChoice, type Battery } from './data';
 import { Known } from './Known';
-import { tenths } from './tenths';
 import { PanelMonths } from './Panels';
 import { useSun } from './solar';
+import { tenths } from './tenths';
 
 export function Months() {
   const sun = useSun();
