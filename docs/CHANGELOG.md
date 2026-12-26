@@ -9,6 +9,18 @@ Times are local (CET) unless marked UTC.
 - `sensware`: the station at the car park in Idrija agreed with ARSO's, 1 km away, in two looks. Its temperature and humidity were in the raw files only and are now stored as series. Access stays as it is: with a login only.
 - To deploy: pull, restart the job `sensware` and the API; after the next round of `sensware` run the job `registry`; build the web. The values come with the round after that.
 
+## 2026-12-26: Rain of an amateur station that has nothing else to say is marked invalid (code, a command for one time)
+
+- `python -m soca_fm.ingest._posocje_rain` marks the rain that `posocje` stored from readings in which rain was the only value: a station whose instruments are lost went on sending a rain of 0 and looked dry. It reads the pages we kept and asks the site for nothing. Values and pages stay; a marked value is not shown as the newest value, in charts or in means.
+- Nothing runs by itself. By hand, once: after the parser that leaves such rain out is live and the next midnight UTC has passed, first with `--dry`, then without, not around midnight UTC. The loader takes the changed tables by itself.
+- To deploy: a pull. No migration, no build of the web, no restart.
+
+## 2026-12-26: No rain from a reading that is empty otherwise (code)
+
+- `posocje`: Vodil vrh went on sending the time of its reading and rain 0, with every other value empty, so that a dead station looked dry. Such a reading gives no rain any more, and the sum remembered from before stays; what the job on the server remembers of Vodil vrh is dropped once by the code. A station with one broken instrument keeps its rain. The same rule in `siwn`, where it has not been seen; `sensware` does not need it.
+- The false zeros stored before are not removed by this change.
+- To deploy: pull, restart the jobs `posocje` and `siwn`.
+
 ## 2026-12-26: Missing data: the daily mean of Lake Cerknica is judged by days only (code)
 
 - The mean level of a day (`soca:cerknica:level:daily`) is written when the day is over but carries its first hour. It shared a feed with the values of every ten minutes, so the last 24 hours showed one value missing for most of each day. It now has a feed of its own, `cerknica_daily` (`feeds.csv`, D-204).
