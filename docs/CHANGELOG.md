@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-26: No rain from a reading that is empty otherwise (code)
+
+- `posocje`: Vodil vrh went on sending the time of its reading and rain 0, with every other value empty, so that a dead station looked dry. Such a reading gives no rain any more, and the sum remembered from before stays; what the job on the server remembers of Vodil vrh is dropped once by the code. A station with one broken instrument keeps its rain. The same rule in `siwn`, where it has not been seen; `sensware` does not need it.
+- The false zeros stored before are not removed by this change.
+- To deploy: pull, restart the jobs `posocje` and `siwn`.
+
 ## 2026-12-26: Missing data: the daily mean of Lake Cerknica is judged by days only (code)
 
 - The mean level of a day (`soca:cerknica:level:daily`) is written when the day is over but carries its first hour. It shared a feed with the values of every ten minutes, so the last 24 hours showed one value missing for most of each day. It now has a feed of its own, `cerknica_daily` (`feeds.csv`, D-204).

@@ -93,6 +93,16 @@ def test_rain_is_what_fell_between_two_readings():
     assert fell(["2026-12-24T12:00:00+00:00", 1], 9) is None  # hours ago
 
 
+def test_rain_of_a_reading_that_is_empty_otherwise_is_none():
+    before = {"vodil_vrh": ["2026-12-24T18:00:00+00:00", 0.0]}
+    empty = dict(t="", dew="", speed="", gust="", way="", p="")
+    assert read([row("vodil vrh", **empty)], before) == {}
+    # one broken instrument, or one that is left, does not stop the rain
+    assert read([row("vodil vrh", t="", rain="0.4")], before)["vodil_vrh", "rain_mm"] == ("12-24 18:00", 0.4)
+    for left in ({"t": "1"}, {"speed": "0"}, {"p": "900"}):
+        assert read([row("vodil vrh", **empty | left)], before)["vodil_vrh", "rain_mm"][1] == 0
+
+
 def day(*readings, before=None):
     """What fell at each of the (time, sum)."""
     out = []
@@ -207,6 +217,7 @@ def site(monkeypatch, tmp_path):
         asked: list = []  # noqa: RUF012
         now = ASKED
         rain = "1.0"
+        cells: dict = {}  # noqa: RUF012
 
     s = Site()
     s.asked = []
@@ -218,7 +229,7 @@ def site(monkeypatch, tmp_path):
         class Answer:
             status_code = s.status
             content = {
-                po.OVERVIEW: page(row("kobarid (pgd)", at=f"{s.now.tz_convert(po.ZONE):%Y%m%d%H%M}", rain=s.rain)),
+                po.OVERVIEW: page(row("kobarid (pgd)", at=f"{s.now.tz_convert(po.ZONE):%Y%m%d%H%M}", rain=s.rain, **s.cells)),
                 po.TEXTS["minutes"]: minutes("2026-12-24T17:30", 40),
                 po.TEXTS["tower"]: tower("2026-12-24T17:30", 40),
             }[url].encode()
@@ -244,6 +255,43 @@ def test_rain_goes_on_over_a_restart(site):
     got = df[df["series_id"] == "posocje:kobarid:rain_mm"]
     assert got["value"].tolist() == [0.4] and got["timestamp"].tolist() == [ASKED]
     assert len(df) == 7
+
+
+def test_an_empty_reading_does_not_move_the_sum_that_is_remembered(site):
+    v = po.Valley(session=object())
+    v.fetch("overview")
+    before = v.sums()
+    site.now, site.rain = ASKED + pd.Timedelta(minutes=10), "0"
+    site.cells = dict(t="", dew="", speed="", gust="", way="", p="")
+    v.fetch("overview")
+    assert before["kobarid"][1] == 1 and v.sums() == before
+
+
+def test_the_first_good_reading_after_an_outage_brings_no_rain_of_the_gap(site):
+    v = po.Valley(session=object())
+
+    def fell(minutes, rain, **cells):
+        site.now, site.rain, site.cells = ASKED + pd.Timedelta(minutes=minutes), rain, cells
+        df, _ = v.parse("overview", v.fetch("overview"), site.now)
+        return df.loc[df["series_id"] == "posocje:kobarid:rain_mm", "value"].tolist()
+
+    v.fetch("overview")
+    v.parse("overview", v.fetch("overview"), site.now)  # the series are described
+    assert fell(10, "1.2") == [0.2]
+    empty = dict(t="", dew="", speed="", gust="", way="", p="")
+    assert [fell(m, "0", **empty) for m in range(20, 210, 10)] == [[]] * 19
+    assert fell(210, "6") == [] and fell(220, "6.4") == [0.4]
+
+
+def test_what_was_noted_of_vodil_vrh_before_the_mend_is_not_trusted(site):
+    v = po.Valley(session=object())
+    v._note(rain={"vodil_vrh": [ASKED.isoformat(), 0.0], "kobarid": [ASKED.isoformat(), 1.0]})
+    assert set(v.sums()) == {"kobarid"}
+    site.now, site.rain = ASKED + pd.Timedelta(minutes=10), "1.4"
+    df, _ = v.parse("overview", v.fetch("overview"), site.now)
+    assert df.loc[df["series_id"] == "posocje:kobarid:rain_mm", "value"].tolist() == [0.4]  # the others lose nothing
+    v._note(sums=v.sums() | {"vodil_vrh": [ASKED.isoformat(), 0.2]})
+    assert "vodil_vrh" in v.sums()  # only once
 
 
 def test_every_series_is_described_from_the_first_round_on(site):

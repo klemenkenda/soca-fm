@@ -115,6 +115,15 @@ def test_a_sum_of_rain_that_midnight_does_not_change_adds_nothing():
     assert siwn.since_midnight(kept, early + pd.Timedelta(minutes=10), 5.0)[1] == 0
 
 
+def test_rain_of_a_reading_that_is_empty_otherwise_is_none():
+    before = {"rakitna": ["2026-12-24T18:00:00+00:00", 0.0]}
+    empty = dict(t="---", dew="", rh="", way="NULL", speed="0", gust="", p="")
+    assert ("rakitna", "rain_mm") not in read([row("Rakitna", **empty)], before)
+    assert read([row("Rakitna", t="---", rain="0.4")], before)["rakitna", "rain_mm"] == ("12-24 18:00", 0.4)
+    for left in ({"rh": "90"}, {"way": "V", "speed": "3"}, {"p": "1000.0"}):
+        assert read([row("Rakitna", **empty | left)], before)["rakitna", "rain_mm"][1] == 0
+
+
 def test_every_series_has_its_words_and_every_place_is_closed():
     with semantics.TABLE.open(encoding="utf-8", newline="") as f:
         known = {r["variable"]: r["long_name"] for r in csv.DictReader(f) if r["source"] == siwn.NAME}
@@ -143,6 +152,7 @@ def site(monkeypatch, tmp_path):
     class Site:
         def __init__(self):
             self.status, self.asked, self.now, self.rain = 200, [], ASKED, "1.0"
+            self.cells = {}
 
     s = Site()
 
@@ -152,9 +162,8 @@ def site(monkeypatch, tmp_path):
 
         class Answer:
             status_code = s.status
-            content = page(row("Rakitna", clock=f"{s.now.tz_convert(siwn.ZONE):%H:%M:%S}", rain=s.rain)).encode(
-                "iso-8859-2"
-            )
+            clock = f"{s.now.tz_convert(siwn.ZONE):%H:%M:%S}"
+            content = page(row("Rakitna", clock=clock, rain=s.rain, **s.cells)).encode("iso-8859-2")
 
             def raise_for_status(self):
                 if self.status_code >= 400:
@@ -177,6 +186,16 @@ def test_rain_goes_on_over_a_restart_and_all_is_described_at_once(site):
     assert got["value"].tolist() == [0.4] and got["timestamp"].tolist() == [ASKED] and len(df) == 8
     assert "siwn:senovo:rain_mm" in {m.series_id for m in metas}
     assert json.loads(kept)["rows"]["rakitna"][siwn.PRESSURE] == "1000.0"  # the raw file has it as it came
+
+
+def test_an_empty_reading_does_not_move_the_sum_that_is_remembered(site):
+    n = siwn.Network(session=object())
+    n.fetch("page")
+    before = n._notes()["rain"]
+    site.now, site.rain = ASKED + pd.Timedelta(minutes=10), "0.0"
+    site.cells = dict(t="", dew="", rh="", way="NULL", speed="0", gust="", p="")
+    n.fetch("page")
+    assert before["rakitna"][1] == 1 and n._notes()["rain"] == before
 
 
 @pytest.mark.parametrize("status", [302, 401, 403, 404, 429])
