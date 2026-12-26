@@ -6,7 +6,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-26: No rain from a reading that is empty otherwise (code)
 
-- `posocje`: Vodil vrh went on sending the time of its reading and rain 0, with every other value empty, so that a dead station looked dry. Such a reading gives no rain any more, and the sum remembered from before stays. A station with one broken instrument keeps its rain. The same rule in `siwn`, where it has not been seen; `sensware` does not need it.
+- `posocje`: Vodil vrh went on sending the time of its reading and rain 0, with every other value empty, so that a dead station looked dry. Such a reading gives no rain any more, and the sum remembered from before stays; what the job on the server remembers of Vodil vrh is dropped once by the code. A station with one broken instrument keeps its rain. The same rule in `siwn`, where it has not been seen; `sensware` does not need it.
 - The false zeros stored before are not removed by this change.
 - To deploy: pull, restart the jobs `posocje` and `siwn`.
 

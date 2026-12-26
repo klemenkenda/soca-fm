@@ -411,19 +411,27 @@ class Valley(RestingPoller):
         r = fetch(self.session, url, attempts=1, timeout=60, allow_redirects=False)
         return self.answer(r).content.decode("utf-8")
 
+    def sums(self) -> dict[str, list[Any]]:
+        """The last good sum of rain of each station. Until 26 December 2026 they were noted as ``rain``, and there the entry
+        of Vodil vrh is of an empty reading: it is not taken over."""
+        notes = self._notes()
+        if "sums" in notes:
+            return notes["sums"]
+        return {k: v for k, v in (notes.get("rain") or {}).items() if k != "vodil_vrh"}
+
     def fetch(self, feed: str) -> bytes | None:
         if feed == "tolmin":
             minutes = self.ask(TEXTS["minutes"])
             time.sleep(PAUSE_S)
             return json.dumps({"minutes": minutes, "tower": self.ask(TEXTS["tower"])}).encode()
-        rows, before = table(self.ask(OVERVIEW)), self._notes().get("rain") or {}
+        rows, before = table(self.ask(OVERVIEW)), self.sums()
         now = self.now()
         after = dict(before)
         for station, cells in rows.items():
             at, total = moment(cells[11], now), number(cells[4])
             if at is not None and total is not None and measures(cells):
                 after[station] = rain(before.get(station), at, total)[0]
-        self._note(rain=after)
+        self._note(sums=after)
         return json.dumps({"rows": rows, "before": before}, ensure_ascii=False).encode()
 
     def parse(self, feed: str, payload: bytes, fetched_at: pd.Timestamp) -> tuple[pd.DataFrame, list[SeriesMeta]]:

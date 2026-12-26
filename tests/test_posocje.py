@@ -260,11 +260,38 @@ def test_rain_goes_on_over_a_restart(site):
 def test_an_empty_reading_does_not_move_the_sum_that_is_remembered(site):
     v = po.Valley(session=object())
     v.fetch("overview")
-    before = v._notes()["rain"]
+    before = v.sums()
     site.now, site.rain = ASKED + pd.Timedelta(minutes=10), "0"
     site.cells = dict(t="", dew="", speed="", gust="", way="", p="")
     v.fetch("overview")
-    assert before["kobarid"][1] == 1 and v._notes()["rain"] == before
+    assert before["kobarid"][1] == 1 and v.sums() == before
+
+
+def test_the_first_good_reading_after_an_outage_brings_no_rain_of_the_gap(site):
+    v = po.Valley(session=object())
+
+    def fell(minutes, rain, **cells):
+        site.now, site.rain, site.cells = ASKED + pd.Timedelta(minutes=minutes), rain, cells
+        df, _ = v.parse("overview", v.fetch("overview"), site.now)
+        return df.loc[df["series_id"] == "posocje:kobarid:rain_mm", "value"].tolist()
+
+    v.fetch("overview")
+    v.parse("overview", v.fetch("overview"), site.now)  # the series are described
+    assert fell(10, "1.2") == [0.2]
+    empty = dict(t="", dew="", speed="", gust="", way="", p="")
+    assert [fell(m, "0", **empty) for m in range(20, 210, 10)] == [[]] * 19
+    assert fell(210, "6") == [] and fell(220, "6.4") == [0.4]
+
+
+def test_what_was_noted_of_vodil_vrh_before_the_mend_is_not_trusted(site):
+    v = po.Valley(session=object())
+    v._note(rain={"vodil_vrh": [ASKED.isoformat(), 0.0], "kobarid": [ASKED.isoformat(), 1.0]})
+    assert set(v.sums()) == {"kobarid"}
+    site.now, site.rain = ASKED + pd.Timedelta(minutes=10), "1.4"
+    df, _ = v.parse("overview", v.fetch("overview"), site.now)
+    assert df.loc[df["series_id"] == "posocje:kobarid:rain_mm", "value"].tolist() == [0.4]  # the others lose nothing
+    v._note(sums=v.sums() | {"vodil_vrh": [ASKED.isoformat(), 0.2]})
+    assert "vodil_vrh" in v.sums()  # only once
 
 
 def test_every_series_is_described_from_the_first_round_on(site):
