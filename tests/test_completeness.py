@@ -253,6 +253,7 @@ def test_series_that_ended_long_ago_do_not_say_how_late_a_feed_is(db, store):
 
 PARTS = {  # a series of each part: its key, and the feed it is in
     ("arso_hydro", "soca:cerknica:level:live"): "cerknica",
+    ("arso_hydro", "soca:cerknica:level:daily"): "cerknica_daily",
     ("arso_hydro", "arso:hydro:ground:10061:gw_level_rel_surface_cm:hourly"): "wells",
     ("arso_hydro", "arso:hydro:ground:10061:gw_level_m_asl:daily"): "wells",
     ("arso_hydro", "arso:hydro:ground:10061:gw_level_m_asl:hourly"): "wells_copy",
@@ -372,6 +373,40 @@ def test_a_daily_part_waits_until_it_usually_comes_and_then_a_gap_shows(db, stor
     body = missing.last_day(db, Access.system(), NOW)
     short = {(r["source"], r["feed"]): [c["start"] for c in r["cells"] if c["missing"]] for r in body["rows"]}
     assert short == {("entsoe", "si"): [to - dt.timedelta(hours=5)], ("sos112", "live"): [to - dt.timedelta(hours=5)]}
+
+
+def test_the_daily_mean_of_the_lake_is_judged_by_days_only(db, store):
+    """It carries the first hour of its day and is written when the day is over."""
+    from soca_fm.api import missing
+    from soca_fm.auth import Access
+    from soca_fm.completeness import hours
+
+    live, mean = "soca:cerknica:area:live", "soca:cerknica:level:daily"
+    store("arso_hydro", live, days=range(0, 40))
+    # yesterday's is here, that of the day before is not
+    daily = store("arso_hydro", mean, days=[1, *range(3, 40)], per_day=1, period="1 day")
+    source = db.execute("SELECT source_id FROM source WHERE name = 'arso_hydro'").fetchone()[0]
+
+    def last_day():
+        assert count.run(db, "hour", NOW)["failed"] == []
+        return {r["feed"]: r["cells"] for r in missing.last_day(db, Access.system(), NOW)["rows"]}
+
+    for feed, behind in (("cerknica", 1), ("cerknica_daily", 40)):
+        for h in range(1, hours.RUNS + 1):
+            db.execute(
+                "INSERT INTO completeness_behind VALUES (%s, %s, %s, %s)",
+                [source, feed, NOW - dt.timedelta(hours=h), behind * 3600],
+            )
+    shown = last_day()
+    assert any(c["due"] for c in shown["cerknica"])
+    assert not any(c["due"] or c["missing"] for cells in shown.values() for c in cells if cells is not shown["cerknica"])
+    assert not any(c["missing"] for c in shown["cerknica"])
+
+    count.run(db, "night", NOW)
+    short = db.execute(
+        "SELECT start, due, came FROM completeness_gap WHERE series_id = %s AND unit = 'day' ORDER BY start", [daily]
+    ).fetchall()
+    assert short == [(NOW.date() - dt.timedelta(days=2), 1, 0)]
 
 
 def _midnight():

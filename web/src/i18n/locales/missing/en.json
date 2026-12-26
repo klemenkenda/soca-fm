@@ -96,7 +96,8 @@
       "wells": "Groundwater, hourly record (ARSO)",
       "wells_copy": "Groundwater, older copy (ARSO)",
       "rivers": "Rivers, hourly record and archive (ARSO)",
-      "cerknica": "Lake Cerknica"
+      "cerknica": "Lake Cerknica",
+      "cerknica_daily": "Lake Cerknica, by day"
     },
     "arso_meteo": {
       "daily": "ARSO, weather archive: daily values",
