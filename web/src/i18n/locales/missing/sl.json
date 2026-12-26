@@ -108,7 +108,8 @@
       "wells": "Podzemna voda, urni zapis (ARSO)",
       "wells_copy": "Podzemna voda, starejša kopija (ARSO)",
       "rivers": "Reke, urni zapis in arhiv (ARSO)",
-      "cerknica": "Cerkniško jezero"
+      "cerknica": "Cerkniško jezero",
+      "cerknica_daily": "Cerkniško jezero, po dnevih"
     },
     "arso_meteo": {
       "daily": "ARSO, arhiv vremena: dnevni podatki",

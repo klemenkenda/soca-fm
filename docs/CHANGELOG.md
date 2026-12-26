@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-26: Missing data: the daily mean of Lake Cerknica is judged by days only (code)
+
+- The mean level of a day (`soca:cerknica:level:daily`) is written when the day is over but carries its first hour. It shared a feed with the values of every ten minutes, so the last 24 hours showed one value missing for most of each day. It now has a feed of its own, `cerknica_daily` (`feeds.csv`, D-204).
+- To deploy: pull, build the web, restart the API. Then once, outside the backup: `python -m soca_fm.completeness night --source arso_hydro --days 400 --again`.
+
 ## 2026-12-25: A battery with solar panels: calculation, job and API (code, D-230)
 
 - New job `battery_solar`, every evening at 22:30. It reckons about once a month and when a rule changes, half an hour at low priority; else it ends at once. It uses the prices of Energy-Charts and ARSO's radiation that we hold, and asks nobody for anything.
