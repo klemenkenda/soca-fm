@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-26: Temperature and humidity of the station in Idrija are shown (code, D-220)
+
+- `sensware`: the station at the car park in Idrija agreed with ARSO's, 1 km away, in two looks. Its temperature and humidity were in the raw files only and are now stored as series. Access stays as it is: with a login only.
+- To deploy: pull, restart the job `sensware` and the API; after the next round of `sensware` run the job `registry`; build the web. The values come with the round after that.
+
 ## 2026-12-26: Missing data: the daily mean of Lake Cerknica is judged by days only (code)
 
 - The mean level of a day (`soca:cerknica:level:daily`) is written when the day is over but carries its first hour. It shared a feed with the values of every ten minutes, so the last 24 hours showed one value missing for most of each day. It now has a feed of its own, `cerknica_daily` (`feeds.csv`, D-204).

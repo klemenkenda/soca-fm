@@ -3731,6 +3731,8 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **Known limits.** The comparison should be made again after some weeks. After 28 March 2027 it has to be seen whether the platform's clock changes to summer time. Dust of these stations also counts as a neighbour in the rule `neighbour_pm`, and is judged by it.
 
+**Added on 26 December 2026:** temperature and humidity of Idrija are shown too. ARSO's station is 1 km away. In both looks, of 24 and 26 December, about two days each, the mean temperature differed from ARSO's by about 0.1 °C and the humidity by less than 1 %, and both went along with it. Other stations wait for a look in January 2027: their nearest station of ARSO is farther away.
+
 ## D-221: Amateur stations of the Soča valley, live, with a login only (2026-12-24)
 
 **Context.** The owners of twelve amateur weather stations in the Soča valley and Goriška show them together as "Vreme v Posočju". We compared their places with our own live stations. Nine add something: we had no weather station within 8 km of Veternik, no wind near Kobarid and Dolenja Trebuša, and no soil or dust measurements near Tolmin. Between two looks on 24 December 2026, at 18:09 and 18:14 UTC, the time of every station moved on.
