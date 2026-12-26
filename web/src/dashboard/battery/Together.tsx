@@ -81,6 +81,11 @@ function Steps({ answer, money, s }: { answer: Solar; money: Reckoned; s: SolarI
           ? `${t(added >= 0 ? 'gridBattery.solar.addsMore' : 'gridBattery.solar.addsLess', { kw: num(s.solar_size), v: eur(Math.abs(added)) })}${t(`gridBattery.solar.pace.${pace}`, { v: tenths(Math.abs(later ?? 0), lang) })}`
           : t('gridBattery.solar.noPanels')}
       </p>
+      <p className={css.note}>
+        {t('gridBattery.solar.rests')}{' '}
+        {s.solar_size > 0 && choice.sun.solar_price === undefined && `${t('gridBattery.solar.ourPrice', { v: num(s.solar_price) })} `}
+        <b>{t('gridBattery.noAdvice')}</b>
+      </p>
       <h3>{t('gridBattery.solar.steps', { kwh: num(s.size), kw: num(s.solar_size) })}</h3>
       <ol className={css.four}>
         {shown.map((k) => (
@@ -106,7 +111,7 @@ function Steps({ answer, money, s }: { answer: Solar; money: Reckoned; s: SolarI
         {again && t('gridBattery.solar.again')}
       </p>
       <p className={css.note}>
-        {t('gridBattery.solar.range', { a: battery.low, b: battery.high, c: sun.low, d: sun.high, best: back(high), worst: back(low), most: eur(high.left), least: eur(low.left) })} <b>{t('gridBattery.noAdvice')}</b>
+        {t('gridBattery.solar.range', { a: battery.low, b: battery.high, c: sun.low, d: sun.high, best: back(high), worst: back(low), most: eur(high.left), least: eur(low.left) })}
       </p>
     </>
   ); // prettier-ignore

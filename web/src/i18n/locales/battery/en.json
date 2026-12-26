@@ -166,6 +166,8 @@
       "unknown": "."
     },
     "noPanels": "Without panels only the battery is reckoned.",
+    "rests": "This rests on one year of prices and of sunshine at one station, and on all the power being sold.",
+    "ourPrice": "The price of the plant, {{v}} EUR/kW, is our assumption, not an offer.",
     "steps": "Step by step: {{kwh}} kWh of battery, {{kw}} kW of panels",
     "soonest": "back soonest",
     "most": "leaves most",
