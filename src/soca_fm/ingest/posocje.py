@@ -17,7 +17,8 @@ The station owners show their data together. These are the pages and texts that 
   is dropped, as the station has changed its setting.
 - **Rain** is given as the sum since midnight. We store what came between two readings, about 10 minutes, so that it can be
   added up; ``fetch`` keeps the reading before beside the new one. What falls between the last reading of a day and midnight is lost.
-  A sum that falls within the day is believed only when it stays low for half an hour (``rain``).
+  A sum that falls within the day is believed only when it stays low for half an hour (``rain``). A sum beside which every
+  other value of the reading is empty is no measurement (``measures``): Vodil vrh showed 0 so on 26 December 2026.
 - **Time:** the overview gives each station's own local time. In the hour that comes twice in October the request tells which
   one it is. The minutes of Tolmin are local too, those of the tower are UTC. They become means of 10 minutes, each only when
   the text holds all of it. **To be looked at after 28 March 2027:** whether the clocks change to summer time.
@@ -257,6 +258,11 @@ def rain(before: list[Any] | None, at: pd.Timestamp, total: float) -> tuple[list
     return [at.isoformat(), max(total, had)], fell
 
 
+def measures(cells: list[str]) -> bool:
+    """Whether a reading has any value but rain. The day's highest and lowest temperature do not count: they may be older."""
+    return any(number(c) is not None for c in (*cells[2:4], *cells[5:9]))
+
+
 def overview(rows: dict[str, list[str]], before: dict[str, list[Any]], asked: pd.Timestamp) -> list[tuple]:
     out: list[tuple] = []
     for station, cells in rows.items():
@@ -274,7 +280,7 @@ def overview(rows: dict[str, list[str]], before: dict[str, list[Any]], asked: pd
             found[variable] = values[8] if values[8] is not None and low <= values[8] <= high else None
         out += [(station, v, at, round(x, 2)) for v, x in found.items() if x is not None]
         had = before.get(station)
-        if values[4] is not None and had and (fell := rain(had, at, values[4])[1]) is not None:
+        if measures(cells) and values[4] is not None and had and (fell := rain(had, at, values[4])[1]) is not None:
             out.append((station, "rain_mm", pd.Timestamp(had[0]), fell))
     return out
 
@@ -415,7 +421,7 @@ class Valley(RestingPoller):
         after = dict(before)
         for station, cells in rows.items():
             at, total = moment(cells[11], now), number(cells[4])
-            if at is not None and total is not None:
+            if at is not None and total is not None and measures(cells):
                 after[station] = rain(before.get(station), at, total)[0]
         self._note(rain=after)
         return json.dumps({"rows": rows, "before": before}, ensure_ascii=False).encode()

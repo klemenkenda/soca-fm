@@ -15,7 +15,8 @@ Owners of amateur stations show their data together there. We read the table tha
 - **Frozen stations:** the page can show old values with a new time, as it did for Vojsko, which is left out. A station whose
   values are all the same for three hours gives nothing until one of them changes.
 - **Rain** is given as a sum that we take to be since midnight; seen on dry days only. It is stored as what fell between two
-  readings, by the same rule as in ``posocje``. A sum that midnight does not change adds nothing.
+  readings, by the same rule as in ``posocje``. A sum that midnight does not change adds nothing, nor does one
+  beside which every other value is empty (``measures``).
 - **Wind** in whole km/h and 16 directions. The page does not say whether the speed is a mean, nor over what time the gust is.
 - **Positions** from the network's map. That of Žiri lies on a mountain 13 km away, so the middle of the town is used.
 - **Not taken:** Tolmin, which ``posocje`` has; Vojsko; Bezina pri Konjicah, 1.6 km from ARSO's station and near Dobrava;
@@ -198,6 +199,13 @@ def since_midnight(before: list[Any] | None, at: pd.Timestamp, total: float) -> 
     return after, fell
 
 
+def measures(cells: list[str]) -> bool:
+    """Whether a reading has any value but rain. A wind of 0 without a direction may be a calm or nothing: it does not count."""
+    way, _, speed = cells[WIND].rpartition(" ")
+    said = [cells[TEMP], cells[DEW], cells[HUMIDITY], cells[GUST], cells[PRESSURE], speed if way in WAYS else ""]
+    return any(number(c) is not None for c in said)
+
+
 def readings(d: dict[str, Any], asked: pd.Timestamp) -> list[tuple]:
     out: list[tuple] = []
     for station, cells in d["rows"].items():
@@ -220,7 +228,7 @@ def readings(d: dict[str, Any], asked: pd.Timestamp) -> list[tuple]:
         }
         out += [(station, v, at, round(x, 2)) for v, x in found.items() if x is not None]
         had = d["before"].get(station)
-        if s.rain and total is not None and had and (fell := since_midnight(had, at, total)[1]) is not None:
+        if s.rain and measures(cells) and total is not None and had and (fell := since_midnight(had, at, total)[1]) is not None:
             out.append((station, "rain_mm", pd.Timestamp(had[0]), fell))
     return out
 
@@ -275,7 +283,7 @@ class Network(RestingPoller):
         for station, cells in rows.items():
             seen[station] = look(cells, seen.get(station), now)
             at, total = when(seen[station], now), number(cells[RAIN])
-            if at is not None and total is not None:
+            if at is not None and total is not None and measures(cells):
                 after[station] = since_midnight(before.get(station), at, total)[0]
         self._note(seen=seen, rain=after)
         return json.dumps({"rows": rows, "seen": seen, "before": before}, ensure_ascii=False).encode()

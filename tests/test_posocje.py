@@ -93,6 +93,16 @@ def test_rain_is_what_fell_between_two_readings():
     assert fell(["2026-12-24T12:00:00+00:00", 1], 9) is None  # hours ago
 
 
+def test_rain_of_a_reading_that_is_empty_otherwise_is_none():
+    before = {"vodil_vrh": ["2026-12-24T18:00:00+00:00", 0.0]}
+    empty = dict(t="", dew="", speed="", gust="", way="", p="")
+    assert read([row("vodil vrh", **empty)], before) == {}
+    # one broken instrument, or one that is left, does not stop the rain
+    assert read([row("vodil vrh", t="", rain="0.4")], before)["vodil_vrh", "rain_mm"] == ("12-24 18:00", 0.4)
+    for left in ({"t": "1"}, {"speed": "0"}, {"p": "900"}):
+        assert read([row("vodil vrh", **empty | left)], before)["vodil_vrh", "rain_mm"][1] == 0
+
+
 def day(*readings, before=None):
     """What fell at each of the (time, sum)."""
     out = []
@@ -207,6 +217,7 @@ def site(monkeypatch, tmp_path):
         asked: list = []  # noqa: RUF012
         now = ASKED
         rain = "1.0"
+        cells: dict = {}  # noqa: RUF012
 
     s = Site()
     s.asked = []
@@ -218,7 +229,7 @@ def site(monkeypatch, tmp_path):
         class Answer:
             status_code = s.status
             content = {
-                po.OVERVIEW: page(row("kobarid (pgd)", at=f"{s.now.tz_convert(po.ZONE):%Y%m%d%H%M}", rain=s.rain)),
+                po.OVERVIEW: page(row("kobarid (pgd)", at=f"{s.now.tz_convert(po.ZONE):%Y%m%d%H%M}", rain=s.rain, **s.cells)),
                 po.TEXTS["minutes"]: minutes("2026-12-24T17:30", 40),
                 po.TEXTS["tower"]: tower("2026-12-24T17:30", 40),
             }[url].encode()
@@ -244,6 +255,16 @@ def test_rain_goes_on_over_a_restart(site):
     got = df[df["series_id"] == "posocje:kobarid:rain_mm"]
     assert got["value"].tolist() == [0.4] and got["timestamp"].tolist() == [ASKED]
     assert len(df) == 7
+
+
+def test_an_empty_reading_does_not_move_the_sum_that_is_remembered(site):
+    v = po.Valley(session=object())
+    v.fetch("overview")
+    before = v._notes()["rain"]
+    site.now, site.rain = ASKED + pd.Timedelta(minutes=10), "0"
+    site.cells = dict(t="", dew="", speed="", gust="", way="", p="")
+    v.fetch("overview")
+    assert before["kobarid"][1] == 1 and v._notes()["rain"] == before
 
 
 def test_every_series_is_described_from_the_first_round_on(site):
