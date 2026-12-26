@@ -166,6 +166,7 @@
       "unknown": "."
     },
     "noPanels": "Brez panelov je izračunana samo baterija.",
+    "corner": "kW \\ kWh",
     "rests": "Izračun sloni na enem letu cen in sonca z ene postaje in na tem, da se vsa elektrika proda.",
     "ourPrice": "Cena elektrarne, {{v}} EUR/kW, je naša predpostavka, ne ponudba.",
     "steps": "Korak za korakom: {{kwh}} kWh baterije, {{kw}} kW panelov",

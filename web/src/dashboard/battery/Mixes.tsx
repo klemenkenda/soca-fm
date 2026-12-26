@@ -50,7 +50,7 @@ export function Mixes({ money, s }: { money: Reckoned; s: SolarInputs }) {
         <caption>{t(`gridBattery.solar.caption.${by}`)}</caption>
         <thead>
           <tr>
-            <th scope="col">kW \ kWh</th>
+            <th scope="col">{t('gridBattery.solar.corner')}</th>
             {across.map((kwh) => <th key={kwh} scope="col" data-on={kwh === s.size || undefined}>{num(kwh)}</th>)}
           </tr>
         </thead>
