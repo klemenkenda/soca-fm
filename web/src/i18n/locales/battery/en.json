@@ -202,7 +202,7 @@
       "payback": "Does not pay itself back",
       "left": "A loss"
     },
-    "better": "For the same money, {{money}}, another mix leaves more: {{mix}}. It leaves {{more}} more and {{back}}.",
+    "better": "For the same money, {{money}}, another mix leaves more: {{mix}}. It leaves {{more}} more, {{back}}.",
     "noBetter": "For the same money, {{money}}, no other mix leaves clearly more.",
     "bigger": "That battery has {{kw}} kW of power, so it needs a larger connection.",
     "quickest": "Shortest payback in the table: {{mix}}, {{back}}.",

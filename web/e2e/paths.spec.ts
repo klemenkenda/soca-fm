@@ -1004,7 +1004,7 @@ test('a battery with a solar plant: the answer first, the steps, the map and the
 
   // the map says when another mix is better, and a field of it is a choice
   await expect(money).toContainText('For the same money, 389,000 €, another mix leaves more: 2,660 kWh of battery without panels.');
-  const field = money.getByRole('button', { name: /^1,500 kWh of battery with 200 kW of panels: pays back in 6.6 years, left 851,000 €/ });
+  const field = money.getByRole('button', { name: /^1,500 kWh of battery with 200 kW of panels: back in 6.6 years, left 851,000 €/ });
   await expect(field).toHaveAttribute('aria-pressed', 'true');
   await expect(field).toHaveText('6.6');
   await money.getByRole('button', { name: 'What is left in 25 years' }).click();
