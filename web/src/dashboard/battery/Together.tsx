@@ -60,7 +60,8 @@ function Steps({ answer, money, s }: { answer: Solar; money: Reckoned; s: SolarI
   const one = all[BOTH];
 
   const added = one.left - all.battery.left;
-  const later = one.payback === null || all.battery.payback === null ? null : one.payback - all.battery.payback;
+  // the difference of the two numbers as they are written, so that a reader who subtracts gets the same
+  const later = one.payback === null || all.battery.payback === null ? null : (Math.round(one.payback * 10) - Math.round(all.battery.payback * 10)) / 10;
   const pace = later === null ? 'unknown' : Math.abs(later) < 0.05 ? 'same' : later > 0 ? 'later' : 'sooner';
   const gain = one.nets[0]! - all.own.nets[0]!;
   const life = Math.max(1, Math.round(s.lifetime));

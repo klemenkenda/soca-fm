@@ -1038,6 +1038,7 @@ test('a solar plant that is not worked out yet leaves the rest of the page as it
   const parts = page.locator('section[data-type="battery"]');
   await parts.first().getByRole('button', { name: 'Battery with a solar plant' }).click();
   await expect(parts.first()).toContainText('is not worked out yet');
+  await parts.nth(2).scrollIntoViewIfNeeded();
   await expect(parts.nth(2)).toContainText('for 500 kWh');
 });
 
