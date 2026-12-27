@@ -153,6 +153,14 @@ jobs:
         run: npm run budget
       - name: Browser for the end-to-end paths
         run: npx playwright install --with-deps chromium
+      - name: Pictures of the battery page (temporary)
+        run: npx playwright test e2e/pictures.spec.ts --project=chromium --reporter=list
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: battery-pictures
+          path: web/pictures
+          retention-days: 1
       - name: End-to-end paths (plan 15)
         run: npm run e2e
 
