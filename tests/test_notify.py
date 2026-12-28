@@ -220,6 +220,19 @@ def test_render_without_a_place_or_a_value():
     assert "Poskusno" not in body  # only hazards carry the word of test operation
 
 
+@pytest.mark.parametrize("name", ["expected", "expected_values"])  # as stored until 28 December 2026, and since
+def test_a_message_about_a_gap_is_not_one_about_a_forecast(name):
+    a = {
+        "alert_id": 9, "class": "data", "level": "warning", "title": "Station: PM10: more than half missing", "text": None,
+        "opened_at": T0, "closed_at": None, "evidence": {"values": 9, name: 24.0}, "place": "Station",
+        "quantity_en": "PM10", "quantity_sl": "delci PM10", "label_en": "gap", "label_sl": "vrzel", "basis": None,
+    }  # fmt: skip
+    assert notify.title(a, "en") == a["title"] and notify.title(a, "sl") == "Station: delci PM10: vrzel"
+    assert "Station: delci PM10: vrzel" in notify.render(a, "opened", "sl")[0]
+    ahead = {**a, "evidence": {"expected": {"label_sl": "dnevna meja"}}}
+    assert notify.title(ahead, "sl") == "Station: delci PM10: napovedano nad pragom (dnevna meja)"
+
+
 # ------------------------------------------------------------------ the assistant's assessment (D-203)
 ANSWER = {
     "what": {"en": "Sensors are silent.", "sl": "Senzorji molčijo."}, "cause": None, "sure": "unknown", "urgency": "watch",

@@ -119,6 +119,7 @@ def notices(answer: bytes) -> list[Cut]:
     if channel is None or "izklopih" not in (channel.findtext("title") or ""):
         raise ValueError(f"[{NAME}] the answer is not the list of notices")
     items, cuts, strange = channel.findall("item"), [], 0
+    without = {"number": 0, "title": 0, "time": 0}
     for item in items:
         number = re.search(r"/(\d+)-[^/]*$", item.findtext("link") or "")
         title, text = _TITLE.match(item.findtext("title") or ""), _text(item.findtext("description") or "")
@@ -129,6 +130,8 @@ def notices(answer: bytes) -> list[Cut]:
             spans = []
         if not (number and title and spans):
             strange += 1
+            for part, found in zip(without, (number, title, spans), strict=True):
+                without[part] += not found
             continue
         for start, end in spans:
             cuts.append(
@@ -138,7 +141,8 @@ def notices(answer: bytes) -> list[Cut]:
                  "end": end, "reason": USUAL if USUAL in text else None}
             )  # fmt: skip
     if strange:  # how many, never which words: they can name a house
-        log.warning("[%s] %d of %d notices have another form and are left out", NAME, strange, len(items))
+        log.warning("[%s] %d of %d notices have another form and are left out (without number %d, title %d, time %d)",
+                    NAME, strange, len(items), *without.values())  # fmt: skip
     if items and not cuts:
         raise ValueError(f"[{NAME}] none of {len(items)} notices could be read: their form has changed")
     return cuts

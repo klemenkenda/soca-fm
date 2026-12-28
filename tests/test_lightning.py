@@ -1,4 +1,5 @@
 import datetime as dt
+import logging
 
 import pandas as pd
 import pytest
@@ -52,3 +53,59 @@ def test_second_run_fetches_only_what_is_missing(monkeypatch, tmp_path):
     ev, slots = L.load_month("2025-07")
     assert len(ev) == 2 and sorted(slots) == have and not any(slots.values())
     assert L.run_month(None, day, L.START, 2) == 0
+
+
+class _Answers:
+    """A session that gives the same status and content to every request."""
+
+    def __init__(self, status, content=b""):
+        self.status, self.content, self.asked = status, content, 0
+
+    def request(self, method, url, **kw):
+        self.asked += 1
+        return type("R", (), {"status_code": self.status, "content": self.content})()
+
+
+def test_only_a_file_that_came_counts_as_unreadable(monkeypatch):
+    def parse(content, slot):
+        raise ValueError("not a flash file")
+
+    monkeypatch.setattr(L, "parse", parse)
+    monkeypatch.setattr(L, "_headers", dict)
+    real = L.http_fetch
+    monkeypatch.setattr(L, "http_fetch", lambda *a, **kw: real(*a, sleep=lambda s: None, **kw))
+    assert L.fetch(_Answers(200, b"broken"), T0, "http://x/u") == L.UNREADABLE
+    assert L.fetch(_Answers(503), T0, "http://x/u") is None
+    assert L.fetch(_Answers(404), T0, "http://x/u") is None
+
+    def refused(*a, **kw):
+        raise L.FetchError("no connection")
+
+    monkeypatch.setattr(L, "http_fetch", refused)
+    assert L.fetch(None, T0, "http://x/u") is None
+
+
+def test_an_unreadable_file_is_given_up_and_stays_a_gap(monkeypatch, tmp_path, caplog):
+    from soca_fm.ingest import common
+
+    if not common.HAS_PARQUET:
+        monkeypatch.setattr(L.pd, "read_parquet", None)
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    day, bad, down = T0.date(), T0 + L.STEP, T0 + 2 * L.STEP
+    urls = {T0: "a", bad: "b", down: "c"}
+    answers = {"a": (T0, flashes(), False), "b": L.UNREADABLE, "c": None, "b2": (bad, flashes(), False)}
+    asked = []
+    monkeypatch.setattr(L, "list_day", lambda s, d: urls if d == day else {})
+    monkeypatch.setattr(L, "fetch", lambda s, t, u: asked.append(u) or answers[u])
+    caplog.set_level(logging.WARNING, logger=L.log.name)
+    for _ in range(L.GIVE_UP - 1):
+        assert L._month(None, day.replace(day=1), L.START, 2)[2] == 2
+    assert "stays missing" not in caplog.text
+    for _ in range(3):  # given up in the first of these; the one that could not be had is asked for on and on
+        assert L._month(None, day.replace(day=1), L.START, 2)[2] == 1
+    assert (asked.count("a"), asked.count("b"), asked.count("c")) == (1, L.GIVE_UP, L.GIVE_UP + 2)
+    assert caplog.text.count("stays missing") == 1
+    assert sorted(L.load_month("2025-07")[1]) == [T0]  # a gap, not a zero
+    urls[bad] = "b2"  # a newer file of the same interval
+    assert L.run_month(None, day.replace(day=1), L.START, 2) == 1
+    assert sorted(L.load_month("2025-07")[1]) == [T0, bad] and L.load_unreadable("2025-07") == {}

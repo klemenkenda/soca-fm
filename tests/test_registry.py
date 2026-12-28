@@ -510,6 +510,29 @@ def test_overrides_split_and_merge():
     assert len(entities.clusters([live, main, far], [merge])) == 1
 
 
+def _two_gauges():
+    """ARSO's river gauges of one name on two waters: (the one that keeps the place, the other) of each pair."""
+    return [
+        tuple(
+            Place(
+                "monitoring_station", "arso_hydro", code, name, "hydro", lat, lon, "exact", attrs={"water_body": water}
+            )
+            for code, water, lat, lon in pair
+        )
+        for name, *pair in (
+            ("Mlino", ("3350", "Blejsko jezero", 46.35999, 14.09926), ("3370", "Natega", 46.35697, 14.0999)),
+            ("Mala Zaka", ("3342", "Mišca", 46.36813, 14.08642), ("3343", "Krivica", 46.36763, 14.08581)),
+            ("Podroteja", ("8351", "Idrijca-kanal", 45.98696, 14.03022), ("8453", "Podroteja", 45.98598, 14.02972)),
+        )
+    ]
+
+
+def test_two_gauges_of_one_name_on_two_waters_are_two_places():
+    for pair in _two_gauges():
+        assert len(entities.clusters(pair)) == 1  # what the rule of the same name makes of them
+        assert len(entities.clusters(pair, entities.overrides())) == 2
+
+
 def test_the_overrides_file_is_readable():
     rows = entities.overrides()
     assert entities.Override("nib_buoy", "vida", "merge", ("arso_hydro", "9400"), rows[0].note) in rows
@@ -797,6 +820,29 @@ def test_a_split_in_overrides_undoes_a_merge_and_the_series_follow(db, synced, m
     assert entity_of(db, "eea_station", "SI0003A") == merged
     assert rows(db, "SELECT (attrs->>'merged_into')::bigint FROM entity WHERE entity_id = %s", [apart]) == [(merged,)]
     assert rows(db, "SELECT count(*) FROM series WHERE entity_id = %s", [apart]) == [(0,)]
+
+
+def test_gauges_joined_before_come_apart_and_the_first_keeps_its_address(db):
+    entities.sync_types(db)
+    pairs = _two_gauges()
+    places = [p for pair in pairs for p in pair]
+    entities.apply(db, entities.clusters(places), whole=True)
+    was = {a.code: entity_of(db, *a.xref) for a, _ in pairs}
+    assert [entity_of(db, *b.xref) for _, b in pairs] == list(was.values())
+    count = rows(db, "SELECT count(*) FROM entity")[0][0]
+    res = entities.apply(db, entities.clusters(places, entities.overrides()), whole=True)
+    assert res["created"] == 3 and rows(db, "SELECT count(*) FROM entity") == [(count + 3,)]  # none is removed
+    for a, b in pairs:
+        old, new = was[a.code], entity_of(db, *b.xref)
+        assert entity_of(db, *a.xref) == old != new
+        said = rows(
+            db,
+            "SELECT entity_id, attrs->>'water_body', attrs ? 'merged_from' FROM entity WHERE entity_id = ANY(%s) ORDER BY 1",
+            [[old, new]],
+        )
+        assert said == [(old, a.attrs["water_body"], False), (new, b.attrs["water_body"], False)]
+    again = entities.apply(db, entities.clusters(places, entities.overrides()), whole=True)
+    assert (again["created"], again["updated"], again["xrefs"]) == (0, 0, 0)
 
 
 @pytest.mark.parametrize("order", [(0, 1), (1, 0)])

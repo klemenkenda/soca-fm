@@ -4,12 +4,50 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-27: The page of the battery also with a solar plant (code, D-230)
+## 2026-12-28: The page of the battery also with a solar plant (code, D-230)
 
 - A switch on the page of the battery: battery only, or battery with a solar plant. It starts with 200 kW of panels, 1,500 kWh of battery and 130 EUR/kWh. Without the plant the page is as before.
 - First the answer, then four steps side by side (panels alone, battery alone, both on two connections, both on one), a table of sizes that says when another mix is better for the same money, the sliders, and what is open.
 - Until `python -m soca_fm.battery --solar` has run on the server, the page says that this is not worked out yet.
 - To deploy: pull, then build the web. No restart, no migration. Saved dashboards need no change.
+
+## 2026-12-28: The log of the cuts for admins says which part of a notice was not found (code, D-202)
+
+- `celje_cuts`: every round left one notice out, and the log did not say why. It now counts how many were without a number, a title of the known form or a time. No word of a notice is written, as before. What is kept does not change.
+- To deploy: a pull and a restart of the job `celje_cuts`. No migration, no build of the web.
+
+## 2026-12-28: A lightning file that cannot be read is given up after a day (code)
+
+- `lightning`: a file that came but could not be read in 24 runs is not asked for again. The one of 14 December 02:20 UTC was downloaded three times in every hourly run and would have been until the end of January. Its ten minutes stay missing, never 0; the log says it once. Errors of the connection or the server do not count.
+- The runs are counted in `raw/lightning/files/unreadable_<month>.json`. A newer file of the same ten minutes is asked for; to try an old one again, remove its entry there.
+- To deploy: a pull and a restart of the job `lightning`. No migration, no build of the web.
+
+## 2026-12-28: Three pairs of river gauges of one name are two places each (registry)
+
+- ARSO has two gauges of one name on two waters in Mlino (3350 Lake Bled, 3370 Natega), Mala Zaka (3342 Mišca, 3343 Krivica) and Podroteja (8351 canal of the Idrijca, 8453 Podroteja). The registry joined each pair, as stations of one name within 500 m are one. The forecast then found two histories for the levels in Mlino and used neither. Three `split` rows in `registry/overrides.csv` part them.
+- 3350, 3342 and 8351 keep the entity and its address. 3370, 3343 and 8453 get a new one, and their series move there with all values. Counted on the files of the server: these three places come, no other changes. No entity, series or value is removed.
+- To deploy: pull, run the job `registry` once. No migration, no restart, no build of the web.
+
+## 2026-12-28: The page of missing data opens again for operators (code)
+
+- `/alerts/missing` and `/alerts` failed for operators from 25 December, as soon as an alert of rule `gap` was open: it kept the usual number of values under `expected`, where a warning from a forecast keeps what it expects. The API and the Slovenian title of a message now take `expected` only when it is a forecast's, so the alerts already stored work as they are. New `gap` alerts name the number `expected_values`.
+- To deploy: a pull, restart `api`, `rules` and `notify`. No migration, no build of the web.
+
+## 2026-12-28: Port of Koper: dust below what the instrument can tell is kept (code, a command for one time)
+
+- `port_koper`: "<" and a number is stored as that number with the flag `below_detection` (D-199, D-211). It was left out as text since 26 December, so the clean hours were missing and the means were too high. Any other text is still left out and logged.
+- `python -m soca_fm.ingest._port_koper_limits` adds the values left out to the tables of the finished days, from the pages we kept. It asks the site for nothing and changes no value that is there.
+- To deploy: pull, restart the jobs `loader` (it must know the flag first) and `port_koper`. After the next midnight UTC, by hand, once: the command with `--dry` (no day under `days_not_finished` but the running one), then without, not around midnight UTC. The loader takes the changed tables by itself. No migration, no build of the web.
+
+## 2026-12-28: Ten wrong values in ARSO's archive are marked invalid (code, a command for one time)
+
+- `python -m soca_fm.ingest._arso_wrong` marks ten values that came from ARSO like this and cannot be right: six monthly means of the daily maximum in Bled (1948 to 1950, -10.7 to -25.0 °C), two daily cloud covers above 100 % (stations 2214 and 1735) and ARSO's monthly means that contain them. Station, date and value must match; the values stay in the tables, and readers no longer see them. It asks ARSO for nothing.
+- Nothing runs by itself. After a pull, by hand, once: first with `--dry` (ten values, none under `not_found`), then without. The loader takes the seven changed tables by itself, and the job `stale_means` makes the hourly and daily means of their months again at night. No migration, no build of the web, no restart.
+
+## 2026-12-28: The daily values of the main weather stations are asked for early in the morning (code)
+
+- The job `arso_meteo_main` asks ARSO between 03:30 and 06:00 UTC instead of 10:00 and 20:00. Around 11:00 local time ARSO's archive answered 502 on four of five days, and the values stood at 22 and 23 December. The number of requests, the pauses and the rules for stopping stay as they are. The first round brings the missing days (D-151).
+- To deploy: a pull; the supervisor takes the new hour by itself. A day already asked is not asked again, so the first early round is the next morning.
 
 ## 2026-12-26: Temperature and humidity of the station in Idrija are shown (code, D-220)
 

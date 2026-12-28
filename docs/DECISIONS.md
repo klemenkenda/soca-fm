@@ -414,7 +414,7 @@ The default is: repeated hour → no time, skipped hour → moved forward. `gie`
   2. an EEA station is the nearest ARSO air-quality station within 300 m, or within 500 m when the names agree (20 merged, the farthest at 428 m; Murska Sobota-Rakičan at 418 m with another name stays apart, as do the old stations 600 m and more away);
   3. two stations of one kind and one name within 500 m are one (33 cases: the classic and the automatic station of one place, a station that was moved);
   4. road-weather stations of DARS and DRSI are never merged;
-  5. `registry/overrides.csv` merges or splits by hand (the buoy Vida is ARSO station 9400).
+  5. `registry/overrides.csv` merges or splits by hand (the buoy Vida is ARSO station 9400; the gauges 3370, 3343 and 8453 stand on another water than their neighbours of the same name).
   A weather station and an air-quality station at one address stay two entities. Every merge is written to `attrs.merged_from` with its rule and distance, listed by `registry review`, and undone by a `split` row. Stations whose position is a settlement centre are never merged by distance.
 - **A sync never deletes and never renumbers.** An entity keeps its id through merges and splits; one that loses all its codes stays, with `attrs.merged_into`. A series that leaves the metadata keeps its row. A row with `meta.locked` is not touched (`registry lock KEY`).
 - **Quantities.** `semantics.csv` has a new column `quantity_code`; `registry/quantities.csv` (132 rows) is written from it by `registry quantities` and carries the unit, the setting and the widest valid range. A range narrower than the quantity's is kept on the series (`meta.valid_min/max`). `sistat` and `eurostat` have no quantity: their 25,283 series are statistical tables with a unit per table, and get one when a dashboard needs them.
@@ -2378,11 +2378,13 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **A job of its own, `arso_meteo_main`, for a fixed list of 13 stations.** It is a list and not "every station with a daily file", since the archive will bring files of more than a thousand others.
 - **One request per station and day.** The day is noted before the station is asked, so neither a failure nor a restart asks twice. The next day brings what was lost.
 - **From the first day that is not whole, not from the newest value.** ARSO has precipitation and snow of a day before its temperature: on 18 December 7 of the 13 stations had 17 December only in part. A variable silent for a week has ended and holds nothing back.
-- **Between 10:00 and 20:00 UTC**, away from the wells and their forecast (06:30 to 08:20). It waits only for its turn between two units of the archive, not for the end of the archive, and keeps the 1,500 requests a day.
+- **Between 10:00 and 20:00 UTC** (since 28 December 2026 between 03:30 and 06:00, see below), away from the wells and their forecast (06:30 to 08:20). It waits only for its turn between two units of the archive, not for the end of the archive, and keeps the 1,500 requests a day.
 - **The archive's own completion in February stays.** It catches corrections of the last week of the year; earlier corrections are not looked for.
 - **A silent ARSO shows.** After two days without a new value from any station the job reports failure, and Operations warns two days later.
 
 **Not known yet:** at what hour ARSO adds a day. The newest value is expected to be one or two days old.
+
+**Changed on 28 December 2026: between 03:30 and 06:00 UTC.** The round at about 11:00 local time met HTTP 502 on 23, 25, 26 and 27 December and brought data only on the 24th. Our download on another computer had no 502 in some 1,600 requests between 02:00 and 11:00 local time on 24 and 27 December, but five times three in a row between 11:20 and 16:33 on the 27th. Two nights are an indication, no proof. The early round loses no day: at 11:00 on 24 December ARSO had no temperature of the day before for any of the 13 stations and its precipitation for 7, and in the night of 18 December, too, 7 had the day before in part. What is not whole is asked for again the next day, as before.
 
 ## D-153: The wind feed of NAP is stored as it comes, in m/s (2026-12-22)
 
@@ -3571,6 +3573,8 @@ A process that still runs older code is not held back by this: after a deploy th
 - **No positions**: none are published, so the instruments are not on the map.
 
 **Consequences.** There is no history: our archive starts with the job. A unit that is not known is an error in the log, and the value is left out.
+
+**Added on 28 December 2026: less than the instrument can tell.** In clean air the page says "<" and a number. Until now that was left out as text, so the clean hours were missing and the means came out too high. It is stored as D-199 says: the number with the flag `below_detection`, never 0, and drawn as a limit. The means of an hour or a day have the limit mixed in, so they are still a little too high. Any other text is left out and logged as before. What was left out since 26 December is filled in once from the kept pages (`_port_koper_limits`), without a request.
 
 ## D-212: Traffic in Nova Gorica by the hour, to 20 December 2026, with a login only (2026-12-24)
 

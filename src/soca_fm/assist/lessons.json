@@ -54,7 +54,7 @@
     "signs": "HTTPError 502 Bad Gateway",
     "cause": "ARSO's archive service was down, while its live files stayed fresh.",
     "cause_known": "likely",
-    "recognised_by": "All stations fail alike and the live source of ARSO delivers. The job asks once a day, between 10 and 20 UTC; its other runs end well without asking and prove nothing.",
+    "recognised_by": "All stations fail alike and the live source of ARSO delivers. The job asks once a day, between 03:30 and 06:00 UTC; its other runs end well without asking and prove nothing.",
     "helped": "Waiting. Within a day daily values were answered again. The job asks for all missing days the next day, so nothing is lost. Half-hourly values then failed with a 500, which is another fault, at ARSO.",
     "passes_by_itself": "yes",
     "written_in": "D-151"

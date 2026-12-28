@@ -8,9 +8,11 @@ import pandas as pd
 import pytest
 
 from soca_fm import semantics
+from soca_fm.ingest import _port_koper_limits as limits
 from soca_fm.ingest import _resting, common, port_koper
 from soca_fm.registry import normalise
 from soca_fm.registry.sources import ACCESS
+from soca_fm.store import flags
 
 ASKED = pd.Timestamp("2026-07-01T10:12:00Z")  # 12:12 there
 NOISE = {"ankaran": "11.1 dB(A)", "koper": "22.2 dB(A)", "bertoki": "33.3 dB(A)"}
@@ -43,13 +45,13 @@ def page(noise="12:10", sea="12:00", dust="11:55", day="1. 7. 2026", **changed):
     return (
         "<html><h5>Hrup</h5>" + clock(day, noise) + points(NOISE | changed.get("n", {}))
         + "<h5>Morje</h5>" + clock(day, sea) + f"<table><tbody>{rows}</tbody></table>"
-        + "<h5>Prah</h5>" + clock(day, dust) + points(DUST) + "</html>"
+        + "<h5>Prah</h5>" + clock(day, dust) + points(DUST | changed.get("d", {})) + "</html>"
     )  # fmt: skip
 
 
 def values(html, asked=ASKED):
     df, _ = port_koper.parse(port_koper.read(html), asked)
-    return {k.removeprefix("port_koper:"): (f"{t:%H:%M}", v) for k, t, v in df.itertuples(index=False)}
+    return {k.removeprefix("port_koper:"): (f"{t:%H:%M}", v) for k, t, v, _ in df.itertuples(index=False)}
 
 
 def test_each_block_has_its_own_time_and_an_empty_value_is_left_out():
@@ -68,6 +70,22 @@ def test_what_is_not_understood_is_an_error_and_costs_only_itself(caplog):
     assert values(page(noise="14:10")).keys() == {"dust_koper:dust"} and "ahead of ours" in caplog.text
     with pytest.raises(ValueError, match="none of the blocks"):
         port_koper.read("<html>Stran je v prenovi</html>")
+
+
+@pytest.mark.parametrize("text", ["&lt;7,5 &#xB5;g/m&#xB3;", "<7,5 &#xB5;g/m&#xB3;", "&lt; 7.5 &#xB5;g/m&#xB3;"])
+def test_less_than_the_instrument_can_tell_is_the_limit_with_its_flag(text, caplog):
+    df, metas = port_koper.parse(port_koper.read(page(d={"koper_air": text})), ASKED)
+    got = {k: (v, f) for k, _, v, f in df.itertuples(index=False)}
+    assert got["port_koper:dust_koper:dust"] == (7.5, "below_detection") and len(metas) == 4
+    assert {f for k, (_, f) in got.items() if ":noise" in k} == {""} and not caplog.records
+    assert flags.flag_of("port_koper", "below_detection") == (flags.BELOW_DETECTION, True)
+    assert flags.BELOW_DETECTION in flags.NOT_EXACT and flags.BELOW_DETECTION not in flags.MASKING
+
+
+@pytest.mark.parametrize("text", ["okvara", "<", "< -- µg/m³", "<0 µg/m³", ">7,5 µg/m³", "~7,5 µg/m³", "<-7,5 µg/m³", "<7,5 mg/m³"])
+def test_any_other_text_is_left_out_and_logged(text, caplog):
+    df, _ = port_koper.parse({"dust": ("2026-07-01 11:55", {"koper_air": text})}, ASKED)
+    assert df.empty and len(caplog.records) == 1 and repr(text) in caplog.text
 
 
 def test_the_hour_that_comes_twice_is_the_last_one_that_has_been():
@@ -158,3 +176,42 @@ def test_a_fault_of_the_site_does_not_rest(site):
     with pytest.raises(OSError):
         port_koper.Port(site).fetch("page")
     assert not port_koper.Port(site).rests()
+
+
+def koper(day):
+    df = pd.read_parquet(common.out_path(port_koper.NAME, f"page_{day}"))
+    df = df[df.series_id == "port_koper:dust_koper:dust"]
+    flag = df["quality_flag"].fillna("") if "quality_flag" in df else [""] * len(df)
+    return [(f"{t:%H:%M}", v, f) for t, v, f in zip(df.timestamp, df.value, flag, strict=True)]
+
+
+def test_what_the_old_parser_left_out_is_filled_from_the_kept_pages(site, monkeypatch):
+    now = port_koper.parse
+
+    def old(blocks, asked):  # as it was: no value for "<", and no flag
+        df, metas = now(blocks, asked)
+        return df[df["quality_flag"].eq("")].drop(columns="quality_flag"), metas
+
+    monkeypatch.setattr(port_koper, "parse", old)
+    poller = port_koper.Port(site)
+    looks = [("11:55", "1,5"), ("12:10", "&lt;7,5"), ("12:10", "&lt;7,5"), ("12:40", "&lt;7,5"), ("12:40", "8,5"), ("13:10", "9")]
+    for dust, value in looks:
+        site.clock += port_koper.EVERY
+        site.body = page(dust=dust, d={"koper_air": f"{value} &#xB5;g/m&#xB3;"})
+        poller.run(once=True)
+    monkeypatch.setattr(port_koper, "parse", now)
+    assert limits.fill() == ({}, ["20260701"])  # the day is not finished: nothing is written
+    site.clock += pd.Timedelta(days=1)
+    poller.compact()
+    path = common.out_path(port_koper.NAME, "page_20260701")
+    before, table = path.read_bytes(), pd.read_parquet(path)
+    want = {"port_koper:dust_koper:dust": 1}
+    assert limits.fill(dry=True) == (want, []) and path.read_bytes() == before
+    assert limits.fill() == (want, [])
+    # read twice, 12:10 is one value; at 12:40 the later reading, a measured one, counts
+    assert koper("20260701") == [("09:55", 1.5, ""), ("10:10", 7.5, "below_detection"), ("10:40", 8.5, ""), ("11:10", 9.0, "")]
+    after = pd.read_parquet(path)
+    left = after[after["quality_flag"].fillna("").ne("below_detection")][table.columns]
+    pd.testing.assert_frame_equal(left.reset_index(drop=True), table)
+    before = path.read_bytes()
+    assert limits.fill() == ({}, []) and path.read_bytes() == before  # a second run finds nothing

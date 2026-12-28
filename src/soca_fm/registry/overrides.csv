@@ -1,2 +1,5 @@
 scheme,code,action,target,note
 nib_buoy,vida,merge,arso_hydro:9400,"the oceanographic buoy Vida of NIB is ARSO's station 9400 OB Piran (NIB)"
+arso_hydro,3370,split,,"Mlino has two gauges: 3370 stands in the Natega, 3350 in Lake Bled, 340 m away (ARSO's names of the waters)"
+arso_hydro,3343,split,,"Mala Zaka has two gauges: 3343 stands in the Krivica, 3342 in the Mišca, 73 m away (ARSO's names of the waters)"
+arso_hydro,8453,split,,"Podroteja has two gauges: 8453 stands at Podroteja, 8351 in the canal of the Idrijca, 116 m away (ARSO's names of the waters)"
