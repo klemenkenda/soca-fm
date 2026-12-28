@@ -8,13 +8,16 @@ import pandas as pd
 import pytest
 
 from soca_fm import completeness, semantics
+from soca_fm.chat import notes
 from soca_fm.ingest import common
 from soca_fm.ingest import posocje as po
 from soca_fm.ingest.contract import default_options
 from soca_fm.jobs import backup
 from soca_fm.registry import entities, normalise
+from soca_fm.registry.doubtful import NOT_COMPARED
 from soca_fm.registry.series_names import slovenian
 from soca_fm.registry.sources import ACCESS
+from soca_fm.training_data import sets
 
 ASKED = pd.Timestamp("2026-12-24T18:14:00Z")  # 19:14 at home
 
@@ -434,3 +437,12 @@ def test_many_empty_reports_mark_nothing(reports):
     assert po.run("days", opts) == [] and len(reports.asked) == po.MISSING
     reports.empty = set()
     assert len(po.run("days", opts)) == 23
+
+
+def test_ponikve_is_not_compared_nor_learned_from_and_its_page_says_why():
+    ponikve = {m.series_id for m in po.described("overview") if ":ponikve:" in m.series_id}
+    assert len(ponikve) == 7
+    assert ponikve == {k for k in NOT_COMPARED if k.startswith(po.NAME)}
+    assert ponikve == {k for k in sets.config()["doubtful_keys"] if k.startswith(po.NAME)}
+    assert {notes.code_of(po.NAME, k) for k in ponikve} == {"posocje_ponikve"}
+    assert notes.code_of(po.NAME, "posocje:veternik:rain_mm") == po.NAME

@@ -11,6 +11,13 @@ Times are local (CET) unless marked UTC.
 - Until `python -m soca_fm.battery --solar` has run on the server, the page says that this is not worked out yet.
 - To deploy: pull, then build the web. No restart, no migration. Saved dashboards need no change.
 
+## 2026-12-28: Amateur stations of the Soča valley: Ponikve out of analyses, ARSO first in the training data (D-221)
+
+- The owner allowed the use of Tolmin, Veternik, Dolenja Trebuša and Vodil vrh; for the others there is no answer yet. Access does not change: with a login only.
+- Ponikve is out of the maps and lists of newest values, of comparisons between places and of the training data. This is our own choice: we do not know how it is set up, and its rain sensor is of a kind whose sums can differ from those of a usual rain gauge. Its pages say so. Values stay.
+- Training data: series of `posocje` stand beside a target only after all other sources within reach. It shows after the next weekly run of `training_data judge`.
+- To deploy: pull, restart the API, `posocje` and the worker of the helper; then the job `registry` and the web build. No migration.
+
 ## 2026-12-28: The log of the cuts for admins says which part of a notice was not found (code, D-202)
 
 - `celje_cuts`: every round left one notice out, and the log did not say why. It now counts how many were without a number, a title of the known form or a time. No word of a notice is written, as before. What is kept does not change.

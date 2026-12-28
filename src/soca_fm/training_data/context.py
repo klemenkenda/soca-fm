@@ -6,7 +6,8 @@
            weather forecasts **as issued**. Never weather that was measured or computed afterwards (D-005).
 
 A companion must share half of the target's months, so that it does not cost more examples than it helps; only the
-weather forecasts may be shorter, as nothing longer exists.
+weather forecasts may be shorter, as nothing longer exists. Of what is nearby the nearest comes first, but the sources
+of ``beside_last`` (amateur stations) come after all others.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from typing import Any
 
 import numpy as np
 
-from .sets import SATELLITE, Series, month
+from .sets import SATELLITE, Series, config, month
 
 WEATHER_FROM = dt.date(2023, 1, 18)  # the first run of ECMWF's open data that we hold
 SCHOOL_FROM = dt.date(2019, 1, 1)
@@ -132,6 +133,7 @@ def choose(
         at[s.entity, s.step].append(s)
         of[s.quantity, s.step].append(s)
     nowhere = Place(None, None)
+    last_of_all = set(config()["beside_last"])
 
     def where(s: Series) -> Place:
         return places.get(s.entity, nowhere) if s.entity is not None else nowhere
@@ -171,9 +173,9 @@ def choose(
         near = [*NEARBY.get(k, []), *([(s.quantity, 2, 40.0)] if k == "weather" else [])]
         for quantity, most, within in near:
             n = 0
-            far = sorted(((km(where(s), where(o)), o) for o in of[quantity, s.step]), key=lambda x: (x[0], x[1].id))
-            for d, o in far:
-                if n >= most or d > within:
+            reach = [(d, o) for o in of[quantity, s.step] if (d := km(where(s), where(o))) <= within]
+            for d, o in sorted(reach, key=lambda x: (x[1].source in last_of_all, x[0], x[1].id)):
+                if n >= most:
                     break
                 if o.statistic in ("max", "min") and quantity != s.quantity:
                     continue

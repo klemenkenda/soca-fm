@@ -110,7 +110,7 @@ ACCESS: dict[str, tuple[str, str]] = {
     "gorenjska_bike": ("restricted", "licence not stated by the publisher: with a login only (D-229)"),
     "posocje": (
         "restricted",
-        "reuse allowed for two of nine stations, not stated for the others: with a login only (D-221)",
+        "use allowed by the owner for four of nine stations, public display not answered: with a login only (D-221)",
     ),
     "sensware": ("restricted", "licence not stated by the publisher: with a login only (D-220)"),
     "port_koper": ("restricted", "licence not stated by the publisher: with a login only (D-211)"),

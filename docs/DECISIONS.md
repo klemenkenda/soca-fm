@@ -3757,6 +3757,12 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **Added the same day: Tolmin by day since February 2015.** The site keeps a monthly report of the station with a line for each day, in a folder that robots.txt leaves open. We take the mean, highest and lowest temperature and the rain, as series of their own: they are values of a day, not of 10 minutes. The day is the local calendar day, as a comparison with the half-hourly rain of ARSO at Tolmin-Volče showed (July 2023, November 2026). Months of 2016 and 2020 were compared with ARSO's daily values around. January 2015 is left out, because the station then showed heavy rain on a day that was dry at seven stations of ARSO around. The wind of the reports is not used, for the reason above. About 140 reports are asked for once, at least 20 seconds apart, and then one a month.
 
+**Added on 28 December 2026: the owner's answer.**
+
+- **Allowed:** the use of the data of Tolmin, Veternik, Dolenja Trebuša and Vodil vrh. For Kobarid, Srpenica, Čadrg and Šentviška Gora there is no answer yet; collecting goes on. Whether anything may be shown in public was not answered, so all stay restricted.
+- **We leave Ponikve out of analyses.** This is our own choice: we do not know how it is set up, and its rain sensor is of a kind whose sums can differ from those of a usual rain gauge. All seven series are out of the maps and lists of newest values, of the helper's comparisons (`registry/doubtful.py`) and of the training data. Its pages say why; the values stay, and nothing is deleted.
+- **ARSO before the amateur station:** in the training data `posocje` stands beside a target only after all other sources within reach (`beside_last`), however near it is. The daily rain of Tolmin was chosen for seven series of ARSO by distance alone.
+
 **Rain that falls back.** When the sum since midnight falls within the day and comes back, it adds nothing. A lower sum is taken as a new beginning only after half an hour.
 
 ## D-222: Amateur stations of the Slovenia Weather Network, live, with a login only (2026-12-24)
