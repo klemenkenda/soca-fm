@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-29: No warnings of ARSO at places abroad (code)
+
+- The page of a place shows ARSO's official warnings whose area it lies in. The areas are drawn roughly and reach over the border, so a well in Austria showed one. A place whose `attrs.country` is another country than `SI` shows none now, nor do its series. A place without a country is as before.
+- To deploy: pull, build the web. No migration, no restart.
+
 ## 2026-12-28: The log says why a connection failed (code)
 
 - When a source gave no answer at all, the log said only `ConnectionError`, for a reset, a closed port and a failed name lookup alike. `fetch` now adds the class of the error at the root, as `ConnectionError (ConnectionResetError)`. Names only, never the text of an error, as that can hold the address with its query.

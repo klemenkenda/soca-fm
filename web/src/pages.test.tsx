@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ahead, placed } from './components/SeriesChart';
@@ -1034,4 +1034,66 @@ test('an alert on a sensor says what is wrong with it, never a threshold or a nu
   expect(screen.getByText('Last measurement')).toBeInTheDocument();
   expect(screen.queryByText('Highest')).not.toBeInTheDocument(); // hours of silence are no measurement
   expect(document.body).not.toHaveTextContent(/NaN|threshold/);
+});
+
+// one warning, and a place inside its area
+const WARNED = {
+  ...BASE,
+  'GET /api/v1/events': {
+    body: {
+      items: [],
+      features: [
+        {
+          id: 1,
+          geometry: { type: 'Polygon', coordinates: [[[15, 46], [16, 46], [16, 47], [15, 47], [15, 46]]] },
+          properties: {
+            type: 'warning_wind', severity: 1, t_start: '2026-12-01T00:00:00Z', t_end: '2099-12-31T00:00:00Z', lon: 15.5, lat: 46.5,
+            first_seen: '2026-12-01T00:00:00Z', attrs: { area: 'X', office: 'x' },
+          },
+        },
+      ],
+      attribution: [],
+    },
+  },
+  'GET /api/v1/series/2': { body: { ...SERIES, latest: LATEST, attribution: [CREDIT], meta: {} } },
+  'GET /api/v1/series/2/data': { body: DATA },
+  'GET /api/v1/series/2/rules': { body: { series_id: 2, items: [] } },
+};
+const warnedPlace = (attrs: object) => ({
+  ...WARNED,
+  'GET /api/v1/entities/1049': {
+    body: {
+      entity_id: 1049, name: 'Test place', type: 'monitoring_station', lon: 15.5, lat: 46.5, geom_quality: 'exact', access_class: 'public',
+      attrs, xrefs: [], relations: [], series: [], attribution: [],
+    },
+  },
+});
+const HERE = 'Official warnings of ARSO for this place';
+
+const openAt = async (path: string, attrs: object) => {
+  const calls = stubApi(warnedPlace(attrs));
+  const page = await renderApp(path);
+  return { calls, page };
+};
+const boxShown = async (path: string, attrs: object) => {
+  const { page } = await openAt(path, attrs);
+  expect(await screen.findByRole('heading', { name: HERE })).toBeInTheDocument();
+  page.unmount();
+};
+/** No box, once the warnings and the place have been asked for and answered. */
+const noBox = async (path: string, attrs: object) => {
+  const { calls, page } = await openAt(path, attrs);
+  await waitFor(() => {
+    expect(calls.some((c) => c.url.includes('/api/v1/events?') && c.url.includes('official_warning'))).toBe(true);
+    expect(calls.some((c) => c.url.includes('/api/v1/entities/1049'))).toBe(true);
+  });
+  await act(() => new Promise((done) => setTimeout(done, 100)));
+  expect(screen.queryByRole('heading', { name: HERE })).not.toBeInTheDocument();
+  page.unmount();
+};
+
+test.each(['/entities/1049', '/series/2'])('%s shows no warnings of ARSO abroad, and does in Slovenia or where no country is given', async (path) => {
+  await boxShown(path, { country: 'SI' });
+  await boxShown(path, {});
+  await noBox(path, { country: 'AT' });
 });
