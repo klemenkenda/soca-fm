@@ -386,6 +386,35 @@ def test_a_silent_station_is_one_line_with_its_measurements(app, silence):  # no
     assert len(lines["Station 0", "silent"].alerts) == 2
 
 
+@pytest.mark.parametrize("lang", ["en", "sl"])
+@pytest.mark.parametrize("name", ["expected", "expected_values"])  # as stored until 28 December 2026, and since
+def test_a_gap_is_shown_to_operators_and_is_no_forecast(app, alerts, insider, twin, name, lang):  # noqa: F811
+    """The number of values that are usual once stood where a forecast's expectation stands, and every list failed."""
+    with twin.connect() as conn:
+        gap = conn.execute(
+            "INSERT INTO alert (rule_id, class, level, series_id, entity_id, subject, state, opened_at, last_value, evidence, title) "
+            "VALUES ((SELECT rule_id FROM rule WHERE code = 'gap'), 'data', 'warning', %s, 1, %s, 'open', now(), 0.62, %s, 'Gap') "
+            "RETURNING alert_id",
+            [PUBLIC_PM10, f"series:{PUBLIC_PM10}", json.dumps({"values": 9, name: 24.0})],
+        ).fetchone()[0]
+    operator = TestClient(app, headers={"Authorization": "Bearer ops"})
+
+    def get(path):
+        r = operator.get(V1 + path, params={"lang": lang})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    page = models.AlertsMissing.model_validate(get("/alerts/missing"))
+    inside = [a for p in page.places for a in p.alerts if a.alert_id == gap]
+    listed = [a for a in models.AlertPage.model_validate(get("/alerts")).items if a.alert_id == gap]
+    one = models.AlertDetail.model_validate(get(f"/alerts/{gap}"))
+    assert len(inside) == len(listed) == 1
+    for a in (*inside, *listed, one):
+        assert a.expected is None and a.evidence == {"values": 9, name: 24.0}
+        assert a.title == "Gap" if lang == "en" else a.title.endswith(f": {a.label}")
+    assert operator.get(V1 + f"/cap/{gap}").status_code == 404  # CAP is for hazards only
+
+
 def test_the_own_name_of_a_series_is_in_the_callers_language(app, silence):  # noqa: F811
     twin, stations, _latest, _stop = silence  # noqa: F811
     first, *_ = stations

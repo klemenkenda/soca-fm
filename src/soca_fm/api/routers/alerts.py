@@ -74,8 +74,7 @@ def _item(row: dict[str, Any], lang: str) -> dict[str, Any]:
     out["acknowledged_at"] = row["ack_at"]
     evidence = row["evidence"] or {}
     out["threshold"] = evidence.get("threshold")
-    coming = evidence.get("expected")
-    if coming:
+    if coming := notify.coming(row):
         out["expected"] = {
             k: coming.get(k) for k in ("from", "peak", "peak_ts", "probability", "issued", "model", "group")
         }

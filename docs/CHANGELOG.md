@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: The page of missing data opens again for operators (code)
+
+- `/alerts/missing` and `/alerts` failed for operators from 25 December, as soon as an alert of rule `gap` was open: it kept the usual number of values under `expected`, where a warning from a forecast keeps what it expects. The API and the Slovenian title of a message now take `expected` only when it is a forecast's, so the alerts already stored work as they are. New `gap` alerts name the number `expected_values`.
+- To deploy: a pull, restart `api`, `rules` and `notify`. No migration, no build of the web.
+
 ## 2026-12-28: Ten wrong values in ARSO's archive are marked invalid (code, a command for one time)
 
 - `python -m soca_fm.ingest._arso_wrong` marks ten values that came from ARSO like this and cannot be right: six monthly means of the daily maximum in Bled (1948 to 1950, -10.7 to -25.0 °C), two daily cloud covers above 100 % (stations 2214 and 1735) and ARSO's monthly means that contain them. Station, date and value must match; the values stay in the tables, and readers no longer see them. It asks ARSO for nothing.

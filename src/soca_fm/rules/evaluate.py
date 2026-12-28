@@ -687,7 +687,9 @@ def gap(n: int, expected: float, last: pd.Timestamp, rule: Rule) -> Samples:
     missing = max(0.0, 1 - n / expected) if expected > 0 else 0.0
     fire = missing > rule.value
     s = Samples(last_t=last, fresh_for=pd.Timedelta(rule.max_age))
-    s.add(last, round(missing, 4), fire, not fire, {"values": n, "expected": round(expected, 1)} if fire else None)
+    # not "expected": under that name stands what a forecast expects (notify.coming)
+    note = {"values": n, "expected_values": round(expected, 1)} if fire else None
+    s.add(last, round(missing, 4), fire, not fire, note)
     return s
 
 

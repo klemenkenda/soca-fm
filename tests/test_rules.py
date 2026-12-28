@@ -475,7 +475,7 @@ def test_a_gap_is_counted_against_what_the_series_usually_delivers():
     assert not evaluate.gap(30, 48, NOW, rule).fire[0]
     got = evaluate.gap(20, 48, NOW, rule)
     assert got.fire[0] and got.x[0] == pytest.approx(1 - 20 / 48, abs=1e-3)
-    assert got.notes[NOW] == {"values": 20, "expected": 48.0}
+    assert got.notes[NOW] == {"values": 20, "expected_values": 48.0}
 
 
 def test_a_station_far_from_its_neighbours():

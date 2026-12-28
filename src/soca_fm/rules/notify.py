@@ -222,12 +222,19 @@ def _num(x: Any) -> str:
     return "" if x is None else f"{x:.4g}"
 
 
+def coming(a: dict[str, Any]) -> dict[str, Any] | None:
+    """What a forecast expects, of a warning from a forecast; None for any other alert. Alerts of rule ``gap``
+    stored before 28 December 2026 hold a plain number under the same name: how many values were usual."""
+    said = (a.get("evidence") or {}).get("expected")
+    return said if isinstance(said, dict) and said else None
+
+
 def title(a: dict[str, Any], lang: str) -> str:
     # the stored title is English; Slovenian is put together from the place, the quantity and the label
     if lang == "sl" and a.get("place") and a.get("quantity_en") and a.get("label_sl"):
         what = a["label_sl"]
-        if coming := (a.get("evidence") or {}).get("expected"):
-            what = f"napovedano nad pragom ({coming['label_sl']})"
+        if ahead := coming(a):
+            what = f"napovedano nad pragom ({ahead['label_sl']})"
         return f"{slovenian(a['place'])}: {a.get('quantity_sl') or a['quantity_en']}: {what}"
     return str(a["title"])
 
