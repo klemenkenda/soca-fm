@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: The log of the cuts for admins says which part of a notice was not found (code, D-202)
+
+- `celje_cuts`: every round left one notice out, and the log did not say why. It now counts how many were without a number, a title of the known form or a time. No word of a notice is written, as before. What is kept does not change.
+- To deploy: a pull and a restart of the job `celje_cuts`. No migration, no build of the web.
+
 ## 2026-12-28: A lightning file that cannot be read is given up after a day (code)
 
 - `lightning`: a file that came but could not be read in 24 runs is not asked for again. The one of 14 December 02:20 UTC was downloaded three times in every hourly run and would have been until the end of January. Its ten minutes stay missing, never 0; the log says it once. Errors of the connection or the server do not count.
