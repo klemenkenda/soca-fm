@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: Three pairs of river gauges of one name are two places each (registry)
+
+- ARSO has two gauges of one name on two waters in Mlino (3350 Lake Bled, 3370 Natega), Mala Zaka (3342 Mišca, 3343 Krivica) and Podroteja (8351 canal of the Idrijca, 8453 Podroteja). The registry joined each pair, as stations of one name within 500 m are one. The forecast then found two histories for the levels in Mlino and used neither. Three `split` rows in `registry/overrides.csv` part them.
+- 3350, 3342 and 8351 keep the entity and its address. 3370, 3343 and 8453 get a new one, and their series move there with all values. Counted on the files of the server: these three places come, no other changes. No entity, series or value is removed.
+- To deploy: pull, run the job `registry` once. No migration, no restart, no build of the web.
+
 ## 2026-12-28: The page of missing data opens again for operators (code)
 
 - `/alerts/missing` and `/alerts` failed for operators from 25 December, as soon as an alert of rule `gap` was open: it kept the usual number of values under `expected`, where a warning from a forecast keeps what it expects. The API and the Slovenian title of a message now take `expected` only when it is a forecast's, so the alerts already stored work as they are. New `gap` alerts name the number `expected_values`.
