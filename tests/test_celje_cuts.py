@@ -4,6 +4,7 @@ import gzip
 import html
 import json
 import logging
+import re
 
 import pytest
 from test_events import data, put, q, store  # noqa: F401  (fixtures)
@@ -72,12 +73,23 @@ def test_a_strange_notice_is_counted_and_a_strange_answer_is_an_error(caplog):
             == 1
         )
     assert "2 of 3 notices" in caplog.text and "Izmišljen" not in caplog.text
+    assert "(without number 0, title 0, time 2)" in caplog.text
     assert C.notices(rss()) == []
     for bad in (b"<html><p>Napaka", b"<rss><channel><title>Novice</title></channel></rss>", rss(notice(when="kmalu"))):
         with pytest.raises(ValueError, match="celje_cuts"):
             C.notices(bad)
     (off,) = C.notices(rss(notice(why="Izklop je odpovedan")))
     assert off["state"] == "cancelled" and off["reason"] is None
+
+
+def test_the_log_counts_the_part_that_is_missing(caplog):
+    other_title = notice(2).replace("Nadzorništvo", "Izmišljeno")
+    no_number = re.sub(r"<link>.*?</link>", "<link>https://x/izmisljeno</link>", notice(3))
+    assert other_title != notice(2) and no_number != notice(3)
+    with caplog.at_level(logging.WARNING):
+        assert len(C.notices(rss(notice(), other_title, no_number))) == 1
+    assert "2 of 3 notices" in caplog.text and "(without number 1, title 1, time 0)" in caplog.text
+    assert "zmi" not in caplog.text
 
 
 def test_one_request_and_a_file_only_when_the_list_changed(monkeypatch, tmp_path):
