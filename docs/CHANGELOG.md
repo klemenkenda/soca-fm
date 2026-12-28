@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: Cuts for admins: titles with a long dash are read too (code, D-202)
+
+- A title of a notice with an en dash in place of the hyphen did not fit, and the notice was left out. Both are read now.
+- To deploy: pull, restart the job `celje_cuts`. No migration, no build of the web. After its next round the log no longer names a missing title.
+
 ## 2026-12-28: The page of the battery also with a solar plant (code, D-230)
 
 - A switch on the page of the battery: battery only, or battery with a solar plant. It starts with 200 kW of panels, 1,500 kWh of battery and 130 EUR/kWh. Without the plant the page is as before.
