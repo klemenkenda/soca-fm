@@ -14,16 +14,21 @@ import own from './OfficialWarnings.module.css';
 import { gather, useOfficial } from './useOfficial';
 
 interface Props {
-  /** Only those whose area this place lies in. */
-  at?: { lon?: number | null; lat?: number | null };
+  /** Only those whose area this place lies in; none at a place abroad. */
+  at?: { lon?: number | null; lat?: number | null; attrs?: { [key: string]: unknown } };
   /** Only these kinds. */
   hazards?: OfficialHazard[];
 }
+
+/** Said to lie in another country. ARSO warns for Slovenia only, but its areas are drawn roughly and reach over the
+ * border. A place that names no country keeps its warnings. */
+const abroad = (at: Props['at']) => typeof at?.attrs?.country === 'string' && at.attrs.country !== 'SI';
 
 /** Nothing at all when there is none. */
 export function OfficialWarnings({ at, hazards }: Props) {
   const { t } = useTranslation();
   const { query, items } = useOfficial();
+  if (abroad(at)) return null;
   if (query.isError) return <p className={css.quiet}>{t('official.failed')}</p>;
   const groups = gather(
     items.filter(
