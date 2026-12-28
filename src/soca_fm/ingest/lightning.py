@@ -7,9 +7,12 @@ every flash on the Earth disc; we keep those in BOX.
 
 Output
   files/flashes_YYYY-MM.csv   one row per flash in BOX: time, position, duration, size
+  files/unreadable_YYYY-MM.json  files that came but could not be read, and in how many runs
   lfl_YYYY-MM                 flashes per 10 minutes: lightning:<SI|NUTS3 id>:flash_count
 A row exists for each 10 minutes the satellite delivered, so 0 = no lightning seen and a
 missing row = no data. The time stamp is the start of the interval (UTC).
+A file that came but could not be read in GIVE_UP runs is not asked for again: its interval stays
+missing. A newer file of the interval, or its line removed from unreadable_YYYY-MM.json, starts anew.
 
 Needs a EUMETSAT login (see _eumetsat_auth.py). Each run completes the current and the
 previous month, then goes back month by month.
@@ -19,6 +22,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import json
 import logging
 import threading
 import zipfile
@@ -85,6 +89,8 @@ SPEC = Connector(
     ],
     options=[Opt("--workers", type=int, default=4, help="parallel downloads (EUMETSAT allows 15)")],
 )
+GIVE_UP = 24  # runs (hourly) in which a file came but could not be read
+UNREADABLE = "unreadable"
 RECENT_MONTHS = 2  # the current and the previous month are completed at every run
 
 
@@ -149,7 +155,7 @@ def parse(content: bytes, slot: pd.Timestamp) -> tuple[pd.DataFrame, bool]:
 
 
 def fetch(sess, slot: pd.Timestamp, url: str):
-    """(slot, flashes, warning), or None if the file cannot be had now; the next run asks again.
+    """(slot, flashes, warning), UNREADABLE if the file came but cannot be read, or None if it cannot be had now.
     Three tries, 5 and 10 s apart: a bad status (not 404) and a file that cannot be read are tried again."""
     got: dict = {}
 
@@ -174,7 +180,7 @@ def fetch(sess, slot: pd.Timestamp, url: str):
     if "res" in got:
         return got["res"]
     log.warning("[%s] %s: no usable answer (HTTP %d)", NAME, slot, r.status_code)
-    return None
+    return UNREADABLE if r.status_code == 200 else None
 
 
 def regions_of(lat, lon) -> np.ndarray:
@@ -248,10 +254,32 @@ def save_month(month: str, flashes: pd.DataFrame, slots: dict[pd.Timestamp, bool
     save_frame(counts(flashes, slots), NAME, f"lfl_{month}")
 
 
+def load_unreadable(month: str) -> dict[str, dict]:
+    """{interval start: {"url", "runs"}} of the files that came but could not be read."""
+    p = source_dir(NAME) / "files" / f"unreadable_{month}.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def _given_up(bad: dict[str, dict], slot: pd.Timestamp, url: str) -> bool:
+    b = bad.get(slot.isoformat())
+    return b is not None and b["url"] == url and b["runs"] >= GIVE_UP
+
+
+def _count_unreadable(bad: dict[str, dict], slot: pd.Timestamp, url: str) -> None:
+    """One more run in which this file could not be read; says it once when it was the last."""
+    b = bad.get(slot.isoformat())
+    runs = b["runs"] + 1 if b is not None and b["url"] == url else 1
+    bad[slot.isoformat()] = {"url": url, "runs": runs}
+    if runs == GIVE_UP:
+        log.warning("[%s] %s: could not be read in %d runs, not asked for again: stays missing", NAME, slot, runs)
+
+
 def _month(sess, first: dt.date, start: dt.date, workers: int, end: dt.date | None = None) -> tuple[int, int, int]:
     """Fetch what is missing of one month: (new files, files listed by the provider, listed but not fetched)."""
     month = f"{first:%Y-%m}"
     flashes, slots = load_month(month)
+    bad = load_unreadable(month)
+    before = dict(bad)
     last = end or dt.datetime.now(dt.timezone.utc).date()
     day, stop = max(first, start), min((first + dt.timedelta(days=32)).replace(day=1), last + dt.timedelta(days=1))
     parts, new, listed, failed = [flashes] if len(flashes) else [], 0, 0, 0
@@ -261,11 +289,15 @@ def _month(sess, first: dt.date, start: dt.date, workers: int, end: dt.date | No
             if any(t not in slots for t in expected):
                 everything = list_day(sess, day)
                 listed += len(everything)
-                todo = {t: u for t, u in everything.items() if t not in slots}
-                for res in pool.map(lambda kv: fetch(sess, *kv), todo.items()):
-                    if res:
+                todo = {t: u for t, u in everything.items() if t not in slots and not _given_up(bad, t, u)}
+                for (t, u), res in zip(todo.items(), pool.map(lambda kv: fetch(sess, *kv), todo.items())):
+                    if res == UNREADABLE:
+                        _count_unreadable(bad, t, u)
+                        failed += not _given_up(bad, t, u)
+                    elif res:
                         slot, df, warn = res
                         slots[slot] = warn
+                        bad.pop(slot.isoformat(), None)
                         new += 1
                         if len(df):
                             parts.append(df)
@@ -274,6 +306,8 @@ def _month(sess, first: dt.date, start: dt.date, workers: int, end: dt.date | No
             day += dt.timedelta(days=1)
     if new:
         save_month(month, pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=COLS), slots)
+    if bad != before:
+        save_raw(json.dumps(bad, indent=1, sort_keys=True), NAME, f"unreadable_{month}.json")
     log.info("[%s] %s: %d new files, %d intervals", NAME, month, new, len(slots))
     return new, listed, failed
 

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: A lightning file that cannot be read is given up after a day (code)
+
+- `lightning`: a file that came but could not be read in 24 runs is not asked for again. The one of 14 December 02:20 UTC was downloaded three times in every hourly run and would have been until the end of January. Its ten minutes stay missing, never 0; the log says it once. Errors of the connection or the server do not count.
+- The runs are counted in `raw/lightning/files/unreadable_<month>.json`. A newer file of the same ten minutes is asked for; to try an old one again, remove its entry there.
+- To deploy: a pull and a restart of the job `lightning`. No migration, no build of the web.
+
 ## 2026-12-28: Three pairs of river gauges of one name are two places each (registry)
 
 - ARSO has two gauges of one name on two waters in Mlino (3350 Lake Bled, 3370 Natega), Mala Zaka (3342 Mišca, 3343 Krivica) and Podroteja (8351 canal of the Idrijca, 8453 Podroteja). The registry joined each pair, as stations of one name within 500 m are one. The forecast then found two histories for the levels in Mlino and used neither. Three `split` rows in `registry/overrides.csv` part them.
