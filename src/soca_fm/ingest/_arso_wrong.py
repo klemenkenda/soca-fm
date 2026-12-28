@@ -45,7 +45,9 @@ def mark_stored(dry: bool = False) -> tuple[list[str], list[str]]:
     found, missing = [], []
     files: dict[str, list[tuple[str, str, float]]] = {}
     for dataset, station, var, day, value in WRONG:
-        files.setdefault(f"{dataset}_{station}_{day[:4]}", []).append((f"arso:meteo:{dataset}:{station}:{var}", day, value))
+        files.setdefault(f"{dataset}_{station}_{day[:4]}", []).append(
+            (f"arso:meteo:{dataset}:{station}:{var}", day, value)
+        )
     for name, wrong in files.items():
         path = out_path(NAME, name)
         if not path.exists():
