@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: The daily values of the main weather stations are asked for early in the morning (code)
+
+- The job `arso_meteo_main` asks ARSO between 03:30 and 06:00 UTC instead of 10:00 and 20:00. Around 11:00 local time ARSO's archive answered 502 on four of five days, and the values stood at 22 and 23 December. The number of requests, the pauses and the rules for stopping stay as they are. The first round brings the missing days (D-151).
+- To deploy: a pull; the supervisor takes the new hour by itself. A day already asked is not asked again, so the first early round is the next morning.
+
 ## 2026-12-26: Temperature and humidity of the station in Idrija are shown (code, D-220)
 
 - `sensware`: the station at the car park in Idrija agreed with ARSO's, 1 km away, in two looks. Its temperature and humidity were in the raw files only and are now stored as series. Access stays as it is: with a login only.

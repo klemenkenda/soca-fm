@@ -328,7 +328,8 @@ SPEC = Connector(
             mode="periodic",
             every=dt.timedelta(minutes=30),  # looks whether a station was not yet asked today
             job="arso_meteo_main",
-            args="--dataset main --between 10:00-20:00",
+            # early: ARSO's archive often gives up between 11:00 and 17:00 local time (D-151, changed 28 December 2026)
+            args="--dataset main --between 03:30-06:00",
             title="ARSO main weather stations: daily values",
             timeout=dt.timedelta(hours=10),  # each request waits for a unit of the archive that is running
             late=dt.timedelta(days=2),  # after MAIN_QUIET
@@ -349,7 +350,7 @@ SPEC = Connector(
         ),
         Opt("--pause", type=float, default=15.0, help="seconds to wait after each response"),
         Opt("--list-stations", action="store_true"),
-        Opt("--between", help="main: ask only between these times of the day (UTC), 10:00-20:00"),
+        Opt("--between", help="main: ask only between these times of the day (UTC), 03:30-06:00"),
     ],
     aliases=[Alias("--dataset", to="product")],
     # the commands of the scheduler's download queue, in this order: half-hourly needs by far the most requests
@@ -482,7 +483,7 @@ MAIN_QUIET = dt.timedelta(days=2)  # without a new value from any station: from 
 
 
 def _within(span: str | None, now: dt.datetime | None = None) -> bool:
-    """Whether it is between two times of the day in UTC, "10:00-20:00"."""
+    """Whether it is between two times of the day in UTC, "03:30-06:00"."""
     if not span:
         return True
     a, b = span.split("-")
