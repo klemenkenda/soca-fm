@@ -67,7 +67,8 @@ _DAY = re.compile(
     rf"(?:(?P<name>{'|'.join(DAYS)}),?\s+)?(?P<d>\d{{1,2}})\.\s*(?P<m>{'|'.join(MONTHS)})\s+(?P<y>\d{{4}})", re.I
 )
 _HOURS = re.compile(r"med\s+(\d{1,2})[:.](\d{2})\s+in\s+(\d{1,2})[:.](\d{2})")
-_TITLE = re.compile(r"^\s*(?:\d+\.\s*)?Nadzorništvo\s+(?P<office>.+?)\s+-\s+Območje\s+(?P<area>.+)$", re.I)
+# typed by hand: the dash is a hyphen in most titles, an en dash (U+2013) in some
+_TITLE = re.compile(r"^\s*(?:\d+\.\s*)?Nadzorništvo\s+(?P<office>.+?)\s+[-\u2013]\s+Območje\s+(?P<area>.+)$", re.I)
 log = logging.getLogger(__name__)
 Cut = dict[str, Any]
 

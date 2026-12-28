@@ -82,6 +82,13 @@ def test_a_strange_notice_is_counted_and_a_strange_answer_is_an_error(caplog):
     assert off["state"] == "cancelled" and off["reason"] is None
 
 
+def test_a_title_with_a_long_dash_is_read_the_same(caplog):
+    long_dash = notice(2).replace("Mestinje - Območje", "Mestinje \u2013 Območje")
+    assert "\u2013" in long_dash
+    one, two = C.notices(rss(notice(1), long_dash))
+    assert {**one, "code": two["code"]} == two and "another form" not in caplog.text
+
+
 def test_the_log_counts_the_part_that_is_missing(caplog):
     other_title = notice(2).replace("Nadzorništvo", "Izmišljeno")
     no_number = re.sub(r"<link>.*?</link>", "<link>https://x/izmisljeno</link>", notice(3))
