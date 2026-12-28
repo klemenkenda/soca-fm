@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: The battery with a solar plant: one sentence put right (code)
+
+- The sentence about a better mix for the same money had the wrong order of words in Slovenian. Words only, no number changes.
+- To deploy: pull, build the web.
+
 ## 2026-12-28: The page of a source names its variables (code, D-058)
 
 - Where a source has two variables of one quantity, as air pressure at the station and reduced to sea level, "Variables over time" showed the publisher's codes (`pressure_msl_hpa`). It shows their names now, in both languages. The code stays where the names do not tell two variables apart, or where there is no Slovenian for one.

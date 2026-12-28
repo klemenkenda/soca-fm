@@ -26,6 +26,8 @@ export function Mixes({ money, s }: { money: Reckoned; s: SolarInputs }) {
 
   const eur = (v: number) => t('gridBattery.eur', { v: num(near(v)) });
   const back = ({ sum }: Mix) => (sum.payback === null ? t('gridBattery.eachNever') : t('gridBattery.eachBack', { v: t('gridBattery.years', { v: tenths(sum.payback, lang) }) }));
+  // the same inside a sentence, after its subject
+  const pays = ({ sum }: Mix) => (sum.payback === null ? t('gridBattery.solar.paysNever') : t('gridBattery.solar.pays', { v: t('gridBattery.years', { v: tenths(sum.payback, lang) }) }));
   const named = ({ kwh, kw }: Mix) => t(kw < 5 ? 'gridBattery.solar.onlyKwh' : kwh < 5 ? 'gridBattery.solar.onlyKw' : 'gridBattery.solar.mix', { kwh: num(near(kwh, 10)), kw: num(near(kw, 10)) });
   const chosen = all.find((m) => m.kwh === s.size && m.kw === s.solar_size)!;
   const other = sameMoney(money, s);
@@ -82,7 +84,7 @@ export function Mixes({ money, s }: { money: Reckoned; s: SolarInputs }) {
       </ul>
       <p className={css.other} aria-live="polite">
         {better
-          ? t('gridBattery.solar.better', { money: eur(chosen.sum.investment), mix: named(better), more: eur(better.sum.left - chosen.sum.left), back: back(better) })
+          ? t('gridBattery.solar.better', { money: eur(chosen.sum.investment), mix: named(better), more: eur(better.sum.left - chosen.sum.left), pays: pays(better) })
           : t('gridBattery.solar.noBetter', { money: eur(chosen.sum.investment) })}
         {better && better.kwh > s.size * 1.02 && ` ${t('gridBattery.solar.bigger', { kw: num(near(better.kwh / hours, 10)) })}`}
       </p>
