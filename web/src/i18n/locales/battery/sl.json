@@ -196,13 +196,15 @@
     "onlyKwh": "{{kwh}} kWh baterije brez panelov",
     "onlyKw": "{{kw}} kW panelov brez baterije",
     "leaves": "ostane {{v}}",
-    "darker": "Temneje je bolje",
+    "stronger": "Močnejša barva pomeni boljši izid",
     "here": "Vaša izbira",
     "lossKey": {
       "payback": "Se ne povrne",
       "left": "Izguba"
     },
-    "better": "Za isti denar, {{money}}, ostane več z drugačno mešanico: {{mix}}. Ostane {{more}} več, naložba pa {{back}}.",
+    "better": "Za isti denar, {{money}}, ostane več z drugačno mešanico: {{mix}}. Ostane {{more}} več, naložba pa {{pays}}.",
+    "pays": "se povrne v {{v}}",
+    "paysNever": "se ne povrne",
     "noBetter": "Za isti denar, {{money}}, z nobeno drugo mešanico ne ostane občutno več.",
     "bigger": "Taka baterija ima {{kw}} kW moči, zato potrebuje večji priključek.",
     "quickest": "Najkrajše povračilo v tabeli: {{mix}}, {{back}}.",

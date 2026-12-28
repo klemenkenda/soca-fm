@@ -18,7 +18,7 @@ export function Mixes({ money, s }: { money: Reckoned; s: SolarInputs }) {
   const [across, up] = [axis(KWH, s.size), axis(KW, s.solar_size).reverse()];
   const cells = up.map((kw) => across.map((kwh): Mix => ({ kwh, kw, sum: money.one(kwh, kw) })));
   const all = cells.flat();
-  // darker is better in both; what is left differs so much with the size that its root is shown
+  // the stronger the colour, the better, in both; what is left differs so much with the size that its root is shown
   const worth = ({ sum }: Mix) => (by === 'payback' ? (sum.payback === null ? null : -sum.payback) : sum.left < 0 ? null : Math.sqrt(sum.left));
   const known = all.map(worth).filter((v) => v !== null);
   const [least, most] = [Math.min(...known), Math.max(...known)];
@@ -26,6 +26,8 @@ export function Mixes({ money, s }: { money: Reckoned; s: SolarInputs }) {
 
   const eur = (v: number) => t('gridBattery.eur', { v: num(near(v)) });
   const back = ({ sum }: Mix) => (sum.payback === null ? t('gridBattery.eachNever') : t('gridBattery.eachBack', { v: t('gridBattery.years', { v: tenths(sum.payback, lang) }) }));
+  // the same inside a sentence, after its subject
+  const pays = ({ sum }: Mix) => (sum.payback === null ? t('gridBattery.solar.paysNever') : t('gridBattery.solar.pays', { v: t('gridBattery.years', { v: tenths(sum.payback, lang) }) }));
   const named = ({ kwh, kw }: Mix) => t(kw < 5 ? 'gridBattery.solar.onlyKwh' : kwh < 5 ? 'gridBattery.solar.onlyKw' : 'gridBattery.solar.mix', { kwh: num(near(kwh, 10)), kw: num(near(kw, 10)) });
   const chosen = all.find((m) => m.kwh === s.size && m.kw === s.solar_size)!;
   const other = sameMoney(money, s);
@@ -76,13 +78,13 @@ export function Mixes({ money, s }: { money: Reckoned; s: SolarInputs }) {
         </tbody>
       </table>
       <ul className={css.key}>
-        <li><i className={css.scale} />{t('gridBattery.solar.darker')}</li>
+        <li><i className={css.scale} />{t('gridBattery.solar.stronger')}</li>
         <li><i className={css.here} />{t('gridBattery.solar.here')}</li>
         {all.some((m) => worth(m) === null) && <li><i className={css.lossKey} />{t(`gridBattery.solar.lossKey.${by}`)}</li>}
       </ul>
       <p className={css.other} aria-live="polite">
         {better
-          ? t('gridBattery.solar.better', { money: eur(chosen.sum.investment), mix: named(better), more: eur(better.sum.left - chosen.sum.left), back: back(better) })
+          ? t('gridBattery.solar.better', { money: eur(chosen.sum.investment), mix: named(better), more: eur(better.sum.left - chosen.sum.left), pays: pays(better) })
           : t('gridBattery.solar.noBetter', { money: eur(chosen.sum.investment) })}
         {better && better.kwh > s.size * 1.02 && ` ${t('gridBattery.solar.bigger', { kw: num(near(better.kwh / hours, 10)) })}`}
       </p>
