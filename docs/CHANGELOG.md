@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: The log says why a connection failed (code)
+
+- When a source gave no answer at all, the log said only `ConnectionError`, for a reset, a closed port and a failed name lookup alike. `fetch` now adds the class of the error at the root, as `ConnectionError (ConnectionResetError)`. Names only, never the text of an error, as that can hold the address with its query.
+- To deploy: pull. A job shows it after its next restart; no restart is needed for this alone. No migration, no build of the web.
+
 ## 2026-12-28: The battery with a solar plant: two texts put right (code)
 
 - The sentence about a better mix for the same money had the wrong order of words in Slovenian. The key of the table said "darker is better", which is not so in the dark theme; it now speaks of a stronger colour. Words only, no number changes.

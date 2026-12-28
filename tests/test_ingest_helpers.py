@@ -3,11 +3,13 @@ import datetime as dt
 import json
 import logging
 import os
+import socket
 import time
 
 import pandas as pd
 import pytest
 import requests
+from urllib3.exceptions import MaxRetryError, ProtocolError
 
 from soca_fm.ingest import chunks, common, http, meta, textutil, timeutil
 from soca_fm.ingest.chunks import SAVED, Chunk, StopRun
@@ -135,6 +137,27 @@ def test_fetch_retries_transient_and_returns_the_rest():
     with pytest.raises(http.FetchError) as e:
         http.fetch(s, "https://a/b?token=SECRET", attempts=2, sleep=lambda x: None)
     assert "SECRET" not in str(e.value) and "a/b" in str(e.value)
+
+
+def test_fetch_names_the_error_at_the_root_but_no_text():
+    reset = ConnectionResetError(104, "reset at /b?token=SECRET")
+    lost = MaxRetryError(None, "/b?token=SECRET", ProtocolError("aborted", reset))
+    with pytest.raises(http.FetchError) as e:
+        try:
+            raise KeyError("what the caller was busy with")          # no reason of ours
+        except KeyError:
+            http.fetch(_Sess([requests.ConnectionError(lost)]), "https://a/b?token=SECRET", attempts=1)
+    assert str(e.value) == "a/b: ConnectionError (ConnectionResetError) after 1 tries"
+    with pytest.raises(http.FetchError, match=r": Timeout after 1 tries$"):
+        http.fetch(_Sess([requests.Timeout("t")]), "https://a/b", attempts=1)
+
+
+def test_fetch_names_a_refused_port():
+    """With the real session: requests and urllib3 wrap the error in their own way."""
+    with socket.create_server(("127.0.0.1", 0)) as s:
+        port = s.getsockname()[1]
+    with pytest.raises(http.FetchError, match=r": ConnectionError \(ConnectionRefusedError\) after 1 tries$"):
+        http.fetch(http.get_session(retries=0), f"http://127.0.0.1:{port}/x?token=SECRET", attempts=1, timeout=10)
 
 
 def test_fetch_retry_if_and_quota():

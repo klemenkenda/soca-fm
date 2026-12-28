@@ -34,7 +34,10 @@ def stretch(y: Any, p10: Any, p50: Any, p90: Any) -> np.ndarray[Any, np.dtype[np
     half = np.where(below, p50 - p10, p90 - p50)
     away = np.abs(y - p50)
     with np.errstate(divide="ignore", invalid="ignore"):
-        return np.where(away == 0, 0.0, np.where(half > 0, away / half, np.inf))
+        widths: np.ndarray[Any, np.dtype[np.float64]] = np.where(
+            away == 0, 0.0, np.where(half > 0, away / half, np.inf)
+        )
+    return widths
 
 
 def factors(cells: pd.DataFrame, target: float = TARGET) -> dict[str, dict[int, float]]:

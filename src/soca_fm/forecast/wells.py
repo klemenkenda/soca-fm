@@ -374,10 +374,11 @@ def loaded(net: Net, conn: psycopg.Connection[Any] | None, first: pd.Timestamp, 
 
 
 def _distance(net: Net, lat: Any, lon: Any) -> Array:
-    return np.hypot(
+    km: Array = np.hypot(
         (net.w["lat"][:, None] - np.asarray(lat, dtype="float64")) * 111,
         (net.w["lon"][:, None] - np.asarray(lon, dtype="float64")) * 77,
     )
+    return km
 
 
 def station_rain(net: Net, s: Store, days: pd.DatetimeIndex) -> tuple[Array, Array]:
@@ -420,7 +421,8 @@ class _Provider:
         g = np.isfinite(z)
         total = w[:, g].sum(axis=1)
         full = w.sum(axis=1)
-        return np.where(total > 0.05 * full, w[:, g] @ z[g] / np.maximum(total, 1e-12), np.nan)
+        mean: Array = np.where(total > 0.05 * full, w[:, g] @ z[g] / np.maximum(total, 1e-12), np.nan)
+        return mean
 
     def day(self, start: pd.Timestamp) -> tuple[Array, Array] | None:
         """Rain (mm) and temperature (deg C) of the day that starts at ``start``; None: no run has it."""

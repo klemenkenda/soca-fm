@@ -194,6 +194,22 @@ class FetchError(RuntimeError):
     """No usable response after all attempts. The message has no query string."""
 
 
+def _error_name(e: BaseException) -> str:
+    """The class of an error and of the one at its root: ``ConnectionError (ConnectionResetError)``. requests says
+    ConnectionError for a reset, a closed port and a failed name lookup alike. Names only: the texts hold the address with
+    its query. ``__context__`` is not followed, as it can be an error the caller was handling, not a reason."""
+    root, seen = e, {id(e)}
+    while True:
+        inner = (root.__cause__, getattr(root, "reason", None), *root.args)
+        deeper = next((x for x in inner if isinstance(x, BaseException) and id(x) not in seen), None)
+        if deeper is None:
+            break
+        root = deeper
+        seen.add(id(root))
+    first, last = type(e).__name__, type(root).__name__
+    return first if first == last else f"{first} ({last})"
+
+
 def fetch(
     session: requests.Session,
     url: str,
@@ -236,7 +252,7 @@ def fetch(
             else:
                 r = session.request(method, url, **kw)
         except requests.RequestException as e:
-            err = type(e).__name__
+            err = _error_name(e)
         if r is not None and quota_wait is not None:
             pause = quota_wait(r)
             if pause:

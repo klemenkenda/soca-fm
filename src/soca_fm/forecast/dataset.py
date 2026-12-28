@@ -175,7 +175,7 @@ def stitched(
     known_at: pd.Timestamp | None = None,
     lags: Lags | None = None,
     least: int | None = None,
-) -> tuple[Array, Array]:
+) -> tuple[Array, np.ndarray[Any, np.dtype[np.bool_]]]:
     """The targets on the grid, gaps filled from their history series; and which cells were filled."""
     y = to_grid(rows, series, step, ends, known_at=known_at, lags=lags, least=least)
     filled = np.zeros(y.shape, dtype=bool)
