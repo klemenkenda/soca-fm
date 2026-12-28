@@ -136,6 +136,20 @@ def test_a_river_gets_the_gauges_above_the_rain_nearby_and_only_issued_weather()
     assert all(b.known == "past" for b in got[1] if b.series)  # what is measured is never known in advance
 
 
+def test_an_amateur_station_stands_beside_only_after_all_others_within_reach():
+    river = series(1, entity=1)
+    near = series(2, "posocje", "precipitation", entity=2)
+    official = [series(i, "arso_meteo", "precipitation", entity=i) for i in (3, 4, 5)]
+    places = {1: context.Place(46.0, 14.0), 2: context.Place(46.0, 14.01), 3: context.Place(46.0, 14.1),
+              4: context.Place(46.0, 14.2), 5: context.Place(46.0, 14.3)}  # fmt: skip
+
+    def beside(*others):
+        return [b.series for b in context.choose([river, near, *others], places, {}, {})[1] if b.series]
+
+    assert beside(*official) == [3, 4, 5]
+    assert beside(*official[:2]) == [3, 4, 2] and beside() == [2]
+
+
 def test_no_weather_forecast_beside_what_ended_before_there_was_one():
     old = series(1, last=2010)
     got = context.choose([old], {}, {}, {})
