@@ -3574,6 +3574,8 @@ A process that still runs older code is not held back by this: after a deploy th
 
 **Consequences.** There is no history: our archive starts with the job. A unit that is not known is an error in the log, and the value is left out.
 
+**Added on 28 December 2026: less than the instrument can tell.** In clean air the page says "<" and a number. Until now that was left out as text, so the clean hours were missing and the means came out too high. It is stored as D-199 says: the number with the flag `below_detection`, never 0, and drawn as a limit. The means of an hour or a day have the limit mixed in, so they are still a little too high. Any other text is left out and logged as before. What was left out since 26 December is filled in once from the kept pages (`_port_koper_limits`), without a request.
+
 ## D-212: Traffic in Nova Gorica by the hour, to 20 December 2026, with a login only (2026-12-24)
 
 **Context.** We hold the counts of 26 Telraam counters in Nova Gorica by 15 minutes, May 2025 to 1 April 2026, from Zenodo. The page of the same project (EnCLOD) gives the hours of 24 of them to 20 December 2026. On that day GitHub switched off the job that renews the page, as nothing had changed in its repository for 60 days.

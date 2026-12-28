@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: Port of Koper: dust below what the instrument can tell is kept (code, a command for one time)
+
+- `port_koper`: "<" and a number is stored as that number with the flag `below_detection` (D-199, D-211). It was left out as text since 26 December, so the clean hours were missing and the means were too high. Any other text is still left out and logged.
+- `python -m soca_fm.ingest._port_koper_limits` adds the values left out to the tables of the finished days, from the pages we kept. It asks the site for nothing and changes no value that is there.
+- To deploy: pull, restart the jobs `loader` (it must know the flag first) and `port_koper`. After the next midnight UTC, by hand, once: the command with `--dry` (no day under `days_not_finished` but the running one), then without, not around midnight UTC. The loader takes the changed tables by itself. No migration, no build of the web.
+
 ## 2026-12-28: Ten wrong values in ARSO's archive are marked invalid (code, a command for one time)
 
 - `python -m soca_fm.ingest._arso_wrong` marks ten values that came from ARSO like this and cannot be right: six monthly means of the daily maximum in Bled (1948 to 1950, -10.7 to -25.0 °C), two daily cloud covers above 100 % (stations 2214 and 1735) and ARSO's monthly means that contain them. Station, date and value must match; the values stay in the tables, and readers no longer see them. It asks ARSO for nothing.
