@@ -18,7 +18,7 @@ export function Mixes({ money, s }: { money: Reckoned; s: SolarInputs }) {
   const [across, up] = [axis(KWH, s.size), axis(KW, s.solar_size).reverse()];
   const cells = up.map((kw) => across.map((kwh): Mix => ({ kwh, kw, sum: money.one(kwh, kw) })));
   const all = cells.flat();
-  // darker is better in both; what is left differs so much with the size that its root is shown
+  // the stronger the colour, the better, in both; what is left differs so much with the size that its root is shown
   const worth = ({ sum }: Mix) => (by === 'payback' ? (sum.payback === null ? null : -sum.payback) : sum.left < 0 ? null : Math.sqrt(sum.left));
   const known = all.map(worth).filter((v) => v !== null);
   const [least, most] = [Math.min(...known), Math.max(...known)];
@@ -78,7 +78,7 @@ export function Mixes({ money, s }: { money: Reckoned; s: SolarInputs }) {
         </tbody>
       </table>
       <ul className={css.key}>
-        <li><i className={css.scale} />{t('gridBattery.solar.darker')}</li>
+        <li><i className={css.scale} />{t('gridBattery.solar.stronger')}</li>
         <li><i className={css.here} />{t('gridBattery.solar.here')}</li>
         {all.some((m) => worth(m) === null) && <li><i className={css.lossKey} />{t(`gridBattery.solar.lossKey.${by}`)}</li>}
       </ul>

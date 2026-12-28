@@ -196,7 +196,7 @@
     "onlyKwh": "{{kwh}} kWh baterije brez panelov",
     "onlyKw": "{{kw}} kW panelov brez baterije",
     "leaves": "ostane {{v}}",
-    "darker": "Temneje je bolje",
+    "stronger": "Močnejša barva pomeni boljši izid",
     "here": "Vaša izbira",
     "lossKey": {
       "payback": "Se ne povrne",

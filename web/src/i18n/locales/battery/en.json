@@ -196,7 +196,7 @@
     "onlyKwh": "{{kwh}} kWh of battery without panels",
     "onlyKw": "{{kw}} kW of panels without a battery",
     "leaves": "left {{v}}",
-    "darker": "Darker is better",
+    "stronger": "A stronger colour is better",
     "here": "Your choice",
     "lossKey": {
       "payback": "Does not pay itself back",

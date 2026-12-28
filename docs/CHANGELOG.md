@@ -4,9 +4,9 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
-## 2026-12-28: The battery with a solar plant: one sentence put right (code)
+## 2026-12-28: The battery with a solar plant: two texts put right (code)
 
-- The sentence about a better mix for the same money had the wrong order of words in Slovenian. Words only, no number changes.
+- The sentence about a better mix for the same money had the wrong order of words in Slovenian. The key of the table said "darker is better", which is not so in the dark theme; it now speaks of a stronger colour. Words only, no number changes.
 - To deploy: pull, build the web.
 
 ## 2026-12-28: The page of a source names its variables (code, D-058)
