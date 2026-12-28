@@ -12,6 +12,9 @@ It shows the last value of each instrument, in three blocks that have a date and
 - **Dust** in µg/m³ at Koper; Ankaran and Markovec showed "--". Which particles is not said, so this is not PM10. It
   changes abruptly, and why is not known.
 
+In clean air the page says "<" and a number: less than the instrument can tell. That is kept as the number with the flag
+``below_detection`` (D-199), never as 0 and never without the flag. Any other text is left out and logged.
+
 A value has the time of its block, so an old value never looks new. The same time read twice is one value: the poller
 keeps the last reading for each series and time. All values are raw. The port publishes neither positions nor a history:
 there are no points on the map, and our archive starts with the job.
@@ -103,8 +106,9 @@ BLOCKS: dict[str, dict[str, Sensor]] = {
     },
 }
 SEA = "sea"  # kept raw only
+BELOW = "below_detection"
 _CLOCK = re.compile(r"(\d{1,2})\. ?(\d{1,2})\. ?(\d{4}) (\d{1,2}):(\d{2})")
-_VALUE = re.compile(r"(-?\d+(?:[.,]\d+)?) ?(.*)")
+_VALUE = re.compile(r"(-?|< ?)(\d+(?:[.,]\d+)?) ?(.*)")
 _POINT = re.compile(r'<div id="(\w+)"[^>]*>(.*?)</span>', re.S)
 _ROW = re.compile(r"<tr>\s*<th>(.*?)</th>\s*<td[^>]*>(.*?)</td>\s*</tr>", re.S)
 
@@ -157,11 +161,15 @@ def parse(blocks: dict[str, Any], asked: pd.Timestamp) -> tuple[pd.DataFrame, li
                 if not text.startswith("--"):
                     log.error("[%s] not a value: %s = %r", NAME, name, text)
                 continue
-            if m[2] not in s.units:
+            sign, number, unit = m[1].strip(), float(m[2].replace(",", ".")), m[3]
+            if sign == "<" and number == 0:  # says nothing, and would read as a measured 0
+                log.error("[%s] not a value: %s = %r", NAME, name, text)
+                continue
+            if unit not in s.units:
                 log.error("[%s] a unit that is not known: %s = %r", NAME, name, text)
                 continue
             key = f"{NAME}:{s.station}:{s.variable}"
-            rows.append((key, at, float(m[1].replace(",", "."))))
+            rows.append((key, at, -number if sign == "-" else number, BELOW if sign == "<" else ""))
             extra = {
                 "label": s.label,
                 "covariate_type": "past",
@@ -176,13 +184,13 @@ def parse(blocks: dict[str, Any], asked: pd.Timestamp) -> tuple[pd.DataFrame, li
                     station_id=s.station,
                     station_name=s.name,
                     variable=s.variable,
-                    unit=s.units[m[2]],
+                    unit=s.units[unit],
                     time_label="instant",
                     time_source="feed",
                     extra=extra,
                 )
             )
-    return pd.DataFrame(rows, columns=["series_id", "timestamp", "value"]), metas
+    return pd.DataFrame(rows, columns=["series_id", "timestamp", "value", "quality_flag"]), metas
 
 
 class Port(RestingPoller):
