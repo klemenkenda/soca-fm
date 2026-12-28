@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: Ten wrong values in ARSO's archive are marked invalid (code, a command for one time)
+
+- `python -m soca_fm.ingest._arso_wrong` marks ten values that came from ARSO like this and cannot be right: six monthly means of the daily maximum in Bled (1948 to 1950, -10.7 to -25.0 °C), two daily cloud covers above 100 % (stations 2214 and 1735) and ARSO's monthly means that contain them. Station, date and value must match; the values stay in the tables, and readers no longer see them. It asks ARSO for nothing.
+- Nothing runs by itself. After a pull, by hand, once: first with `--dry` (ten values, none under `not_found`), then without. The loader takes the seven changed tables by itself, and the job `stale_means` makes the hourly and daily means of their months again at night. No migration, no build of the web, no restart.
+
 ## 2026-12-28: The daily values of the main weather stations are asked for early in the morning (code)
 
 - The job `arso_meteo_main` asks ARSO between 03:30 and 06:00 UTC instead of 10:00 and 20:00. Around 11:00 local time ARSO's archive answered 502 on four of five days, and the values stood at 22 and 23 December. The number of requests, the pauses and the rules for stopping stay as they are. The first round brings the missing days (D-151).
