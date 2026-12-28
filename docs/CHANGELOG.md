@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: The page of missing data opens again for operators (code)
+
+- `/alerts/missing` and `/alerts` failed for operators from 25 December, as soon as an alert of rule `gap` was open: it kept the usual number of values under `expected`, where a warning from a forecast keeps what it expects. The API and the Slovenian title of a message now take `expected` only when it is a forecast's, so the alerts already stored work as they are. New `gap` alerts name the number `expected_values`.
+- To deploy: a pull, restart `api`, `rules` and `notify`. No migration, no build of the web.
+
 ## 2026-12-28: Port of Koper: dust below what the instrument can tell is kept (code, a command for one time)
 
 - `port_koper`: "<" and a number is stored as that number with the flag `below_detection` (D-199, D-211). It was left out as text since 26 December, so the clean hours were missing and the means were too high. Any other text is still left out and logged.
