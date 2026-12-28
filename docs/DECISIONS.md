@@ -2378,11 +2378,13 @@ Test: fitted to 2022, asked on 708 days of 2023 and 2024 with the forecasts of t
 - **A job of its own, `arso_meteo_main`, for a fixed list of 13 stations.** It is a list and not "every station with a daily file", since the archive will bring files of more than a thousand others.
 - **One request per station and day.** The day is noted before the station is asked, so neither a failure nor a restart asks twice. The next day brings what was lost.
 - **From the first day that is not whole, not from the newest value.** ARSO has precipitation and snow of a day before its temperature: on 18 December 7 of the 13 stations had 17 December only in part. A variable silent for a week has ended and holds nothing back.
-- **Between 10:00 and 20:00 UTC**, away from the wells and their forecast (06:30 to 08:20). It waits only for its turn between two units of the archive, not for the end of the archive, and keeps the 1,500 requests a day.
+- **Between 10:00 and 20:00 UTC** (since 28 December 2026 between 03:30 and 06:00, see below), away from the wells and their forecast (06:30 to 08:20). It waits only for its turn between two units of the archive, not for the end of the archive, and keeps the 1,500 requests a day.
 - **The archive's own completion in February stays.** It catches corrections of the last week of the year; earlier corrections are not looked for.
 - **A silent ARSO shows.** After two days without a new value from any station the job reports failure, and Operations warns two days later.
 
 **Not known yet:** at what hour ARSO adds a day. The newest value is expected to be one or two days old.
+
+**Changed on 28 December 2026: between 03:30 and 06:00 UTC.** The round at about 11:00 local time met HTTP 502 on 23, 25, 26 and 27 December and brought data only on the 24th. Our download on another computer had no 502 in some 1,600 requests between 02:00 and 11:00 local time on 24 and 27 December, but five times three in a row between 11:20 and 16:33 on the 27th. Two nights are an indication, no proof. The early round loses no day: at 11:00 on 24 December ARSO had no temperature of the day before for any of the 13 stations and its precipitation for 7, and in the night of 18 December, too, 7 had the day before in part. What is not whole is asked for again the next day, as before.
 
 ## D-153: The wind feed of NAP is stored as it comes, in m/s (2026-12-22)
 
