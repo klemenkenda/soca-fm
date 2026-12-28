@@ -15,7 +15,7 @@ from starlette.responses import Response, StreamingResponse
 from soca_fm.store import read
 from soca_fm.store.queries import registry
 
-from .. import cache, models
+from .. import cache, models, shape
 from ..deps import Caller, Database, Viewer, credits, utc
 from ..errors import Problem
 from ..models.common import ERRORS
@@ -54,7 +54,7 @@ def catalogue(
         if source is not None:
             rows = registry.variables(db.conn, access, source, quantity=quantity, q=q)
             body["n_variables"] = int(rows[0]["n_variables"]) if rows else 0
-            body["variables"] = [{k: v for k, v in r.items() if k != "n_variables"} for r in rows]
+            body["variables"] = [shape.variable(r) for r in rows]
         return body, []
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)

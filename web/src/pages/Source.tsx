@@ -141,9 +141,11 @@ export function Source() {
                           more={(c.n_variables ?? 0) - (c.variables?.length ?? 0)}
                           label={(v) => {
                             if (v.quantity === '-') return v.variable === '-' ? t('catalogue.noVariable') : v.variable;
-                            // two variables of one quantity are told apart by what the publisher calls them
-                            const several = (c.variables ?? []).filter((o) => o.quantity === v.quantity).length > 1;
-                            if (several && v.variable !== '-') return v.variable;
+                            // two variables of one quantity are told apart by their own names, or by the publisher's codes
+                            const same = (c.variables ?? []).filter((o) => o.quantity === v.quantity);
+                            const called = (o: typeof v) => (lang === 'sl' ? o.name_sl : o.name);
+                            const alone = same.filter((o) => called(o)?.slice(0, 29) === called(v)?.slice(0, 29)).length === 1;
+                            if (same.length > 1 && v.variable !== '-') return (alone && called(v)) || v.variable;
                             return quantities.data?.get(v.quantity)?.name ?? plainCode(v.quantity);
                           }}
                         />

@@ -412,6 +412,11 @@ def test_the_catalogue_counts_the_paths_and_lists_a_sources_variables(insider):
     one = ok(insider.get(f"{V1}/catalogue", params={"source": "arso_live"}), models.Catalogue)
     assert one["n_variables"] == len(one["variables"]) >= 1
     assert sum(v["n_series"] for v in one["variables"]) == 12
+    listed = insider.get(f"{V1}/series", params={"source": "arso_live", "limit": 100}).json()["items"]
+    for v in one["variables"]:  # a variable is called what all its series are called
+        names = {(s["name"], s["name_sl"]) for s in listed if s["variable"] == v["variable"]}
+        assert (v["name"], v["name_sl"]) == (names.pop() if len(names) == 1 else (None, None))
+    assert any(v["name"] for v in one["variables"])
     none = ok(insider.get(f"{V1}/catalogue", params={"q": "zzzz-nothing"}), models.Catalogue)
     assert none["groups"] == []
 

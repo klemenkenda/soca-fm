@@ -137,6 +137,8 @@ class CatalogueGroup(Model):
 
 class CatalogueVariable(Model):
     variable: str = Field(description="The provider's variable; `-` where it has none.", examples=["Q"])
+    name: str | None = Field(None, description="What it is, in English; null where its series have different names.")
+    name_sl: str | None = Field(None, description="The same in Slovenian; null where we have no Slovenian for it.")
     quantity: str = Field(examples=["discharge"])
     unit: str | None = None
     n_series: int

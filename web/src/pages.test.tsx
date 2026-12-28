@@ -220,6 +220,31 @@ test('on the Slovenian page of a source quantities have Slovenian names, with th
   expect(calls.some((c) => c.url.includes('/sources/arso_hydro?lang=sl'))).toBe(true);
 });
 
+test('two variables of one quantity are told apart by their names, by the code only where the names do not do it', async () => {
+  const one = { quantity: 'discharge', first_ts: '1940-01-01T00:00:00Z', last_ts: '2024-12-31T00:00:00Z', n_series: 1, n_obs: 9 };
+  const variables = [
+    { ...one, variable: 'q_mean', name: 'Mean daily discharge', name_sl: 'Srednji dnevni pretok' },
+    { ...one, variable: 'q_high', name: 'Highest discharge', name_sl: null },
+    { ...one, variable: 'q_a', name: 'River discharge', name_sl: 'Pretok reke' },
+    { ...one, variable: 'q_b', name: 'River discharge', name_sl: 'Pretok reke' },
+  ];
+  stubApi({
+    ...READER,
+    'GET /api/v1/sources/arso_hydro': { body: SOURCE },
+    'GET /api/v1/quantities': { body: { items: [{ code: 'discharge', name: 'Discharge', unit: 'm3/s' }] } },
+    'GET /api/v1/catalogue': { body: { groups: [], n_variables: 4, variables } },
+    'GET /api/v1/series': { body: { items: [SERIES], next: null, attribution: [CREDIT] } },
+  });
+  await renderApp('/catalogue/sources/arso_hydro');
+  const strips = await screen.findByRole('img', { name: /4/ });
+  const said = () => [...strips.querySelectorAll('g > text:first-of-type')].map((x) => x.textContent);
+  expect(said()).toEqual(expect.arrayContaining(['Mean daily discharge', 'Highest discharge', 'q_a', 'q_b']));
+  await userEvent.click(screen.getByRole('button', { name: /^Menu of/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Slovensko' }));
+  expect(await screen.findByText('Srednji dnevni pretok')).toBeInTheDocument();
+  expect(screen.getByText('q_high')).toBeInTheDocument();
+});
+
 test('on Slovenian pages a series has a Slovenian name; an English one stands beside it only where there is no other', async () => {
   const one = { ...SERIES, name: 'Mean daily discharge', latest: LATEST };
   const two = { ...one, series_id: 3, key: 'k3', name: 'River discharge', name_sl: 'Pretok reke' };

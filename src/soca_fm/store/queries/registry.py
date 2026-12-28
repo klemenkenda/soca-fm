@@ -376,7 +376,8 @@ def variables(
     conn: Conn, access: Access, source: str, *, quantity: str | None = None, q: str | None = None, limit: int = 200
 ) -> list[Row]:
     """A source's variables the caller sees, with their series, values and the time they cover;
-    the most series first. The window function counts what ``limit`` leaves out."""
+    the most series first. ``name`` is what the registry calls them, where all of a variable's series
+    have the same name. The window function counts what ``limit`` leaves out."""
     more, params = _browse_where({"source": source, "quantity": quantity}, q)
     where = " AND ".join([access.clause("s.access_class", "s.source_id"), _IS_SERIES, *more])
     params["limit"] = limit
@@ -384,6 +385,8 @@ def variables(
         conn,
         f"""
         SELECT coalesce(s.variable, '-') AS variable, coalesce(qn.code, '-') AS quantity, min(s.unit) AS unit,
+               CASE WHEN count(s.meta ->> 'name') = count(*) AND min(s.meta ->> 'name') = max(s.meta ->> 'name')
+                    THEN NULLIF(min(s.meta ->> 'name'), min(s.variable)) END AS name,
                count(*) AS n_series, sum(coalesce(s.n_obs, 0))::bigint AS n_obs,
                min(s.first_ts) AS first_ts, max(s.last_ts) AS last_ts, count(*) OVER () AS n_variables
         FROM series s JOIN source so ON so.source_id = s.source_id
