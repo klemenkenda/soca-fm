@@ -9,7 +9,10 @@ The station owners show their data together. These are the pages and texts that 
 
 - **Terms:** www.vremetolmin.si allows further use if it is named as the source (its words are in ``PROVENANCE``), which
   holds for Tolmin and Veternik, the stations on that site. The others are of other owners or on another host, where nothing
-  is stated but that the data are unofficial and for information. The source is closed as a whole.
+  is stated but that the data are unofficial and for information. On 28 December 2026 the owner allowed the use of Tolmin,
+  Veternik, Dolenja Trebuša and Vodil vrh; whether they may be shown in public was not answered. The source is closed as a whole.
+- **Ponikve** we leave out of analyses: we do not know how it is set up, and its rain sensor is of a kind whose sums can differ from
+  those of a usual rain gauge. It is not compared (``registry.doubtful``) and is out of the training data. Its values and pages stay.
 - **Indicative:** hobby instruments, not calibrated regularly. They were compared with ARSO's nearest stations over one or two
   days in December 2026: a first look and no judgement. The air pressure of Dolenja Trebuša was some 5 hPa lower than at all
   others and is **kept raw only**.
@@ -75,18 +78,23 @@ PROVENANCE = dict(
     landing=SITE,
     endpoints=[OVERVIEW, *TEXTS.values(), REPORTS],
     docs="https://www.vremetolmin.si/i.html",
-    # begins with "not stated", which the site shows in both languages: no permission is to be read into the other seven
-    licence="not stated for seven of the nine stations; for Tolmin and Veternik only, further use is allowed when "
-    "www.vremetolmin.si is named",
-    licence_short="not stated for seven of nine stations",
+    # begins with "not stated", which the site shows in both languages: no permission is to be read into the other five
+    licence="not stated for five of the nine stations; the owner allowed the use of the data of Tolmin, Veternik, Dolenja Trebuša "
+    "and Vodil vrh (28 December 2026), www.vremetolmin.si is to be named",
+    licence_short="not stated for five of nine stations",
     licence_url="https://www.vremetolmin.si/i.html",
     attribution="www.vremetolmin.si",
     conditions=["with a login only (D-221)", "indicative: amateur stations, not the official network"],
     notes='https://www.vremetolmin.si/i.html, "Uporaba podatkov": "Podatki, predstavljeni na tem spletnem mestu, so ponujeni '
     'brezplačno. Nadaljnja uporaba je dovoljena, vendar mora biti ob tem naveden vir: "www.vremetolmin.si"." This holds for '
-    "Tolmin and Veternik. The other stations are of other owners or on another host and state no terms. The overview on "
+    "Tolmin and Veternik. The other stations are of other owners or on another host and state no terms. On 28 December 2026 the "
+    "owner allowed the use of the data of Tolmin, Veternik, Dolenja Trebuša and Vodil vrh; whether they may be shown in public was "
+    "not answered. The overview on "
     'tolmin.zevs.si is signed "© 2026 vremetolmin.si"; the society ZEVS is named as a supporter only. All read on 2026-12-24.',
-    watch=["the owners of the stations outside www.vremetolmin.si have not been asked yet"],
+    watch=[
+        "use of Kobarid, Srpenica, Čadrg and Šentviška Gora is not answered yet",
+        "we leave Ponikve out of analyses, as we do not know how it is set up",
+    ],
     checked="2026-12-24",
 )
 SPEC = Connector(

@@ -121,6 +121,16 @@ doubtful_keys:
   - "airport_reports:LJPZ:cloud_base_m"
   - "airport_reports:LJCE:cloud_cover_pct"
   - "airport_reports:LJCE:cloud_base_m"
+  # Our choice: we do not know how this station is set up, and its kind of rain sensor can give other sums than a usual gauge (D-221)
+  - "posocje:ponikve:air_temp_c"
+  - "posocje:ponikve:dew_point_c"
+  - "posocje:ponikve:pressure_msl_hpa"
+  - "posocje:ponikve:rain_mm"
+  - "posocje:ponikve:wind_dir_deg"
+  - "posocje:ponikve:wind_gust_ms"
+  - "posocje:ponikve:wind_speed_ms"
+# What is measured nearby comes from these sources only where no other has it within reach, however near they are (D-221)
+beside_last: [posocje]
 household_keys: ["published:household_load:"]  # one home, given away by its owner; the same rule for all
 
 # Prices of fuel at 600 stations are few signals many times: so many of one fuel are taken, the longest first
