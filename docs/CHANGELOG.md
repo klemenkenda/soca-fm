@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: The page of a source names its variables (code, D-058)
+
+- Where a source has two variables of one quantity, as air pressure at the station and reduced to sea level, "Variables over time" showed the publisher's codes (`pressure_msl_hpa`). It shows their names now, in both languages. The code stays where the names do not tell two variables apart, or where there is no Slovenian for one.
+- `/catalogue?source=` gives `name` and `name_sl` of each variable.
+- To deploy: pull, restart the API, then build the web. No migration.
+
 ## 2026-12-28: Cuts for admins: titles with a long dash are read too (code, D-202)
 
 - A title of a notice with an en dash in place of the hyphen did not fit, and the notice was left out. Both are read now.

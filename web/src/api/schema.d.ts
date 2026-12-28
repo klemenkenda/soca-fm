@@ -4596,6 +4596,16 @@ export interface components {
             /** N Series */
             n_series: number;
             /**
+             * Name
+             * @description What it is, in English; null where its series have different names.
+             */
+            name?: string | null;
+            /**
+             * Name Sl
+             * @description The same in Slovenian; null where we have no Slovenian for it.
+             */
+            name_sl?: string | null;
+            /**
              * Quantity
              * @example discharge
              */

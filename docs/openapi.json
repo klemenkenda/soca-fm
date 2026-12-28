@@ -3665,6 +3665,30 @@
             "title": "N Series",
             "type": "integer"
           },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is, in English; null where its series have different names.",
+            "title": "Name"
+          },
+          "name_sl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same in Slovenian; null where we have no Slovenian for it.",
+            "title": "Name Sl"
+          },
           "quantity": {
             "examples": [
               "discharge"

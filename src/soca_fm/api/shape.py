@@ -31,6 +31,12 @@ def series(row: Row, *, latest: bool = False) -> Row:
     return out
 
 
+def variable(row: Row) -> Row:
+    """A source's variable as the catalogue shows it."""
+    out = {k: v for k, v in row.items() if k != "n_variables"}
+    return out | {"name_sl": slovenian(row["name"]) if row["name"] else None}
+
+
 def meta(row: Row) -> Row:
     """What the registry kept beside a series, for public series only and never the provider's raw
     record: for restricted sources that can name a person (plan 08, pitfalls)."""
