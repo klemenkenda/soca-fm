@@ -1,13 +1,23 @@
 // The reader's battery on the left, what it brings on the right: always a range, since nobody knows the prices to come.
 import { useWords } from '../radiation/words';
 import css from './battery.module.css';
+import { Connection } from './Connection';
 import { choose, CODES, dearest, FIELD, QUOTE, result, settings, SPEAKS_FOR, START, useChoice, without, type Battery, type Code, type Quote, type Result } from './data';
 import { Field } from './Field';
 import { Known } from './Known';
 import { Cash, First } from './Results';
+import { Switch, Together } from './Together';
 import { tenths } from './tenths';
 
-export const Money = () => <Known>{(b) => <Calculator battery={b} />}</Known>;
+export function Money() {
+  const { solar } = useChoice();
+  return (
+    <>
+      <Switch />
+      {solar ? <Together /> : <Known>{(b) => <Calculator battery={b} />}</Known>}
+    </>
+  );
+}
 
 const FIRST: readonly Code[] = ['size', 'battery_price', 'connection', 'future_income'];
 const STEP: Record<Code, number> = { size: 10, battery_price: 1, connection: 1, subsidy: 5, lifetime: 1, maintenance: 0.5, fixed_costs: 100, fees: 1, capacity_loss: 0.5, future_income: 5 };
@@ -46,26 +56,12 @@ function Calculator({ battery }: { battery: Battery }) {
       />
     ); // prettier-ignore
   };
-  const hoursOf = [...new Set(battery.cases.map((c) => c.hours))].sort((a, b) => a - b);
-  const grids = [...new Set(battery.cases.map((c) => c.grid))];
   const changed = Object.keys(own).length + Object.keys(quote).length > 0 || hours !== START.hours || grid !== START.grid;
   return (
     <div className={css.money}>
       <form className={css.form} onSubmit={(e) => e.preventDefault()}>
         {FIRST.map(field)}
-        <label className={css.select}>
-          {t('gridBattery.power')}
-          <select value={hours} onChange={(e) => choose({ hours: Number(e.target.value) })}>
-            {hoursOf.map((h) => <option key={h} value={h}>{t('gridBattery.powerOf', { h, kw: num(s.size / h) })}</option>)}
-          </select>
-        </label>
-        <label className={css.select}>
-          {t('gridBattery.grid')}
-          <select value={grid} onChange={(e) => choose({ grid: grids.find((g) => g === e.target.value)! })}>
-            {grids.map((g) => <option key={g} value={g}>{t(`gridBattery.grids.${g}`)}</option>)}
-          </select>
-          <small>{t(`gridBattery.gridNote.${grid}`)}{s.size > 1000 && ` ${t('gridBattery.operator')}`}</small>
-        </label>
+        <Connection cases={battery.cases} size={s.size} />
         <details>
           <summary>{t('gridBattery.more')}</summary>
           {CODES.filter((c) => !FIRST.includes(c)).map(field)}
@@ -75,7 +71,7 @@ function Calculator({ battery }: { battery: Battery }) {
           <p className={css.note}>{t('gridBattery.quoteNote', { kwh: num(s.size) })}</p>
           {QUOTE.map((key) => <QuoteField key={key} name={key} label={t(`gridBattery.quoted.${key}`)} quote={quote} />)}
         </details>
-        <button type="button" className={css.reset} disabled={!changed} onClick={() => choose(START)}>{t('gridBattery.reset')}</button>
+        <button type="button" className={css.reset} disabled={!changed} onClick={() => choose({ hours: START.hours, grid: START.grid, own: {}, quote: {} })}>{t('gridBattery.reset')}</button>
       </form>
       <div>
         <p className={css.verdict} aria-live="polite">

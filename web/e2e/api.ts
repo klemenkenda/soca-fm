@@ -983,6 +983,13 @@ export function battery(table: Record<string, Answer>) {
   table['GET /api/v1/battery/days'] = { body: { computed_at: '2026-12-22T19:45:00Z', days: [day('2026-06-20', 0.31, 110), day('2026-12-21', 0.14, 30), day('2026-12-22', 0.16, 35)], attribution: [CREDIT] } };
 }
 
+/** With a solar plant: public prices and radiation of a year, stored. */
+export function batterySolar(table: Record<string, Answer>) {
+  const { about, columns, rows } = JSON.parse(readFileSync('e2e/battery-solar.json', 'utf-8')) as { about: object; columns: string[]; rows: unknown[][] };
+  const cases = rows.map((r) => ({ limits: null, ...Object.fromEntries(columns.map((c, i) => [c, r[i]])) }));
+  table['GET /api/v1/battery/solar'] = { body: { ...about, cases, attribution: [CREDIT] } };
+}
+
 /** The burja, invented: three storms, and the course of whichever is asked for. */
 export function burja(table: Record<string, Answer>) {
   const storm = (start: string, hours: number, gust: number) => ({ start, end: new Date(Date.parse(start) + hours * 3_600_000).toISOString(), hours, readings: 12, gust, gust_at: new Date(Date.parse(start) + 3_600_000).toISOString() });
@@ -1229,7 +1236,10 @@ export function fromFile(table: Record<string, Answer>, slug: string): Record<st
   if (slug === 'power-grid') power(table);
   if (slug === 'sun-price') sunPrice(table);
   if (slug === 'network-charge') networkCharge(table);
-  if (slug === 'battery') battery(table);
+  if (slug === 'battery') {
+    battery(table);
+    batterySolar(table);
+  }
   if (slug === 'kredarica') snow(table);
   if (slug === 'mura') mura(table);
   if (slug === 'new-sources') arrivals(table);

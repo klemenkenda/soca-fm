@@ -141,5 +141,117 @@
     "money": "Taxes, a loan, inflation and the replacement of parts are not counted.",
     "market": "Trading is day-ahead only: no services to the grid and no use of one's own.",
     "place": "Whether a connection is possible at a place, and what it costs, is for the operator of the network to say."
+  },
+  "solar": {
+    "switch": "What stands at the place",
+    "without": "Battery only",
+    "with": "Battery with a solar plant",
+    "notYet": "The battery with a solar plant is not worked out yet. It is made in the evening, about once a month. The battery alone is ready under “Battery only”.",
+    "noYear": "Prices or solar radiation are missing for {{n}} days of the year, so there is no result with a solar plant.",
+    "step": {
+      "solar": "Solar plant alone",
+      "battery": "Battery alone",
+      "own": "Both, each on its own connection",
+      "one": "Both on one connection"
+    },
+    "best": "Pays back soonest: {{soonest}}, in {{v}}. Leaves most: {{most}}, {{left}} in {{n}} years.",
+    "sameBest": "Pays back soonest and leaves most: {{most}}, in {{v}}, with {{left}} left in {{n}} years.",
+    "noneBack": "None of these pays itself back within {{n}} years.",
+    "addsMore": "With {{kw}} kW of panels beside the battery {{v}} more is left",
+    "addsLess": "With {{kw}} kW of panels beside the battery {{v}} less is left",
+    "pace": {
+      "later": ", but the money is back {{v}} years later.",
+      "sooner": ", and the money is back {{v}} years sooner.",
+      "same": ", and the payback stays about the same.",
+      "unknown": "."
+    },
+    "noPanels": "Without panels only the battery is reckoned.",
+    "corner": "kW \\ kWh",
+    "rests": "This rests on one year of prices and of sunshine at one station, and on all the power being sold.",
+    "ourPrice": "The price of the plant, {{v}} EUR/kW, is our assumption, not an offer.",
+    "steps": "Step by step: {{kwh}} kWh of battery, {{kw}} kW of panels",
+    "soonest": "back soonest",
+    "most": "leaves most",
+    "row": {
+      "payback": "Pays back in",
+      "left": "Left in {{n}} years",
+      "investment": "Investment",
+      "rate": "Yearly return"
+    },
+    "gain": "One connection instead of two brings {{v}} in the first year: the battery charges from the sun without a network charge, and the fixed costs are paid once.",
+    "second": "The battery lasts {{life}} years, then a new one is bought for {{v}}; what it is still worth at the end is counted.",
+    "again": "After that purchase the sum is below zero again for a while.",
+    "range": "Nobody knows the income to come. If the battery earns {{a}} to {{b}} % and the panels {{c}} to {{d}} % of the measured year, both on one connection pay back in: {{best}} at best, {{worst}} at worst. Left are {{most}} or {{least}}.",
+    "works": "What works",
+    "show": "Show in the table",
+    "by": {
+      "payback": "Payback",
+      "left": "What is left in {{n}} years"
+    },
+    "caption": {
+      "payback": "Years until the money is back, both on one connection. Across: battery, kWh. Down: panels, kW. Press a field to choose it.",
+      "left": "What is left, in thousands of EUR, both on one connection. Across: battery, kWh. Down: panels, kW. Press a field to choose it."
+    },
+    "mix": "{{kwh}} kWh of battery with {{kw}} kW of panels",
+    "onlyKwh": "{{kwh}} kWh of battery without panels",
+    "onlyKw": "{{kw}} kW of panels without a battery",
+    "leaves": "left {{v}}",
+    "darker": "Darker is better",
+    "here": "Your choice",
+    "lossKey": {
+      "payback": "Does not pay itself back",
+      "left": "A loss"
+    },
+    "better": "For the same money, {{money}}, another mix leaves more: {{mix}}. It leaves {{more}} more, {{back}}.",
+    "noBetter": "For the same money, {{money}}, no other mix leaves clearly more.",
+    "bigger": "That battery has {{kw}} kW of power, so it needs a larger connection.",
+    "quickest": "Shortest payback in the table: {{mix}}, {{back}}.",
+    "grows": "What is left grows with the size, because more money is put in. So compare mixes of the same price.",
+    "sliders": "Change the numbers",
+    "more": "Connection, power and other inputs",
+    "input": {
+      "solar_size": "Size of the solar plant",
+      "solar_price": "Price of the solar plant with installation",
+      "solar_connection": "Connection of the panels, if on their own",
+      "solar_maintenance": "Upkeep and insurance of the panels",
+      "solar_lifetime": "Lifetime of the panels",
+      "solar_loss": "Loss of output of the panels",
+      "solar_future_income": "Future income of the panels",
+      "future_income": "Future income of the battery",
+      "lifetime": "Lifetime of the battery",
+      "maintenance": "Upkeep and insurance of the battery",
+      "connection": "Connection of the battery"
+    },
+    "unit": {
+      "solar_size": "kW",
+      "solar_price": "EUR/kW",
+      "solar_connection": "EUR/kW",
+      "solar_maintenance": "% of the investment a year",
+      "solar_lifetime": "years",
+      "solar_loss": "% a year",
+      "solar_future_income": "% of the measured year",
+      "future_income": "% of the measured year"
+    },
+    "dayNote": "The day shows the battery alone, without the panels.",
+    "monthsLabel": "Income of the panels by month",
+    "whole": "The measured year: {{v}} for {{kw}} kW of panels",
+    "sold": "Income of the panels",
+    "monthsNote": "The panels alone, before all costs. The income of the battery by month is under “Battery only”.",
+    "price": "The panels sold at {{sold}} EUR/MWh on average, while the mean price of all hours was {{mean}}. At noon there is much sun everywhere, so the price is low. {{cut}} % of their energy fell in hours with a price below zero, when they stand still.",
+    "how": {
+      "year": "Slovenian day-ahead prices and measured solar radiation from {{a}} to {{b}}: {{n}} days. That is one year at one station: {{station}}.",
+      "missing": "Without prices or radiation, and so left out: {{days}}.",
+      "panels": "The panels are tilted by {{tilt}} degrees to the south and give {{kept}} % of what an ideal panel would. Both are our assumptions. That makes {{kwh}} kWh a year for each kW.",
+      "sun": "A plan is made for each day on its own, once its prices are published. It also knows the sun of that day, which in reality only a forecast tells, so the result is a little too good.",
+      "shared": "One connection is as large as the larger of the two. What goes from the panels into the battery pays no network charge. All electricity is sold.",
+      "line": "Eight ratios of panels to battery are worked out, and between them a straight line is taken. A test at one ratio: {{between}} instead of {{direct}} EUR for each kWh of battery, {{off}} % apart."
+    },
+    "open": "What the rules leave open or we have not checked",
+    "not": {
+      "noon": "How cheap noon will become. The more panels in the country, the less they earn.",
+      "years": "What the prices of the next years will be. More batteries make the differences between the hours smaller.",
+      "own": "Use of your own: a company that uses the electricity itself may save more than by selling it.",
+      "money": "Taxes, a loan and inflation are not in it. A new battery after the first is, at the same price."
+    }
   }
 }

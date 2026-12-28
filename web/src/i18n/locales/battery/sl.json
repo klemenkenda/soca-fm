@@ -141,5 +141,117 @@
     "money": "Davkov, posojila, inflacije in zamenjave delov izračun ne upošteva.",
     "market": "Trgovanje je samo za dan vnaprej: brez sistemskih storitev in brez lastne porabe.",
     "place": "Ali je priključek na kraju mogoč in koliko stane, pove operater omrežja."
+  },
+  "solar": {
+    "switch": "Kaj stoji na kraju",
+    "without": "Samo baterija",
+    "with": "Baterija s sončno elektrarno",
+    "notYet": "Izračun za baterijo s sončno elektrarno še ni narejen. Nastane zvečer, približno enkrat na mesec. Izračun za samo baterijo je že pripravljen pod »Samo baterija«.",
+    "noYear": "V letu manjkajo cene ali sončno sevanje za {{n}} dni, zato izračuna s sončno elektrarno ni.",
+    "step": {
+      "solar": "sama elektrarna",
+      "battery": "sama baterija",
+      "own": "oboje, vsak na svojem priključku",
+      "one": "oboje na enem priključku"
+    },
+    "best": "Najhitreje se povrne: {{soonest}}, v {{v}}. Največ ostane: {{most}}, {{left}} v {{n}} letih.",
+    "sameBest": "Najhitreje se povrne in največ ostane: {{most}}, v {{v}}, v {{n}} letih ostane {{left}}.",
+    "noneBack": "Nič od tega se v {{n}} letih ne povrne.",
+    "addsMore": "S {{kw}} kW panelov ob bateriji ostane {{v}} več",
+    "addsLess": "S {{kw}} kW panelov ob bateriji ostane {{v}} manj",
+    "pace": {
+      "later": ", denar pa se vrne {{v}} leta pozneje.",
+      "sooner": ", denar pa se vrne {{v}} leta prej.",
+      "same": ", povrne pa se približno enako hitro.",
+      "unknown": "."
+    },
+    "noPanels": "Brez panelov je izračunana samo baterija.",
+    "corner": "kW \\ kWh",
+    "rests": "Izračun sloni na enem letu cen in sonca z ene postaje in na tem, da se vsa elektrika proda.",
+    "ourPrice": "Cena elektrarne, {{v}} EUR/kW, je naša predpostavka, ne ponudba.",
+    "steps": "Korak za korakom: {{kwh}} kWh baterije, {{kw}} kW panelov",
+    "soonest": "najhitreje nazaj",
+    "most": "največ ostane",
+    "row": {
+      "payback": "Povrne se v",
+      "left": "Ostane v {{n}} letih",
+      "investment": "Naložba",
+      "rate": "Letni donos"
+    },
+    "gain": "En priključek namesto dveh v prvem letu prinese {{v}}: baterija se s soncem polni brez omrežnine, stalni stroški pa se plačajo enkrat.",
+    "second": "Življenjska doba baterije v letih: {{life}}. Potem se kupi nova za {{v}}; kar je ob koncu še vredna, je všteto.",
+    "again": "Po tem nakupu je vsota nekaj časa spet pod ničlo.",
+    "range": "Prihodnjega prihodka ne pozna nihče. Če baterija zasluži od {{a}} do {{b}} %, paneli pa od {{c}} do {{d}} % merjenega leta, je povračilo za oboje na enem priključku v najboljšem primeru {{best}}, v najslabšem {{worst}}. Ostane {{most}} ali {{least}}.",
+    "works": "Kaj se izide",
+    "show": "Prikaži v tabeli",
+    "by": {
+      "payback": "Povračilo",
+      "left": "Koliko ostane v {{n}} letih"
+    },
+    "caption": {
+      "payback": "Leta, dokler se denar ne vrne, oboje na enem priključku. Vodoravno: baterija, kWh. Navpično: paneli, kW. Polje izberete s pritiskom.",
+      "left": "Koliko ostane, v tisoč EUR, oboje na enem priključku. Vodoravno: baterija, kWh. Navpično: paneli, kW. Polje izberete s pritiskom."
+    },
+    "mix": "{{kwh}} kWh baterije in {{kw}} kW panelov",
+    "onlyKwh": "{{kwh}} kWh baterije brez panelov",
+    "onlyKw": "{{kw}} kW panelov brez baterije",
+    "leaves": "ostane {{v}}",
+    "darker": "Temneje je bolje",
+    "here": "Vaša izbira",
+    "lossKey": {
+      "payback": "Se ne povrne",
+      "left": "Izguba"
+    },
+    "better": "Za isti denar, {{money}}, ostane več z drugačno mešanico: {{mix}}. Ostane {{more}} več, naložba pa {{back}}.",
+    "noBetter": "Za isti denar, {{money}}, z nobeno drugo mešanico ne ostane občutno več.",
+    "bigger": "Taka baterija ima {{kw}} kW moči, zato potrebuje večji priključek.",
+    "quickest": "Najkrajše povračilo v tabeli: {{mix}}, {{back}}.",
+    "grows": "Kar ostane, raste z velikostjo, ker je vloženega več denarja. Zato primerjajte mešanice z enako ceno.",
+    "sliders": "Spremenite številke",
+    "more": "Priključek, moč in drugi vnosi",
+    "input": {
+      "solar_size": "Velikost sončne elektrarne",
+      "solar_price": "Cena sončne elektrarne z montažo",
+      "solar_connection": "Priključitev panelov, če so na svojem priključku",
+      "solar_maintenance": "Vzdrževanje in zavarovanje panelov",
+      "solar_lifetime": "Življenjska doba panelov",
+      "solar_loss": "Izguba moči panelov",
+      "solar_future_income": "Prihodnji prihodek panelov",
+      "future_income": "Prihodnji prihodek baterije",
+      "lifetime": "Življenjska doba baterije",
+      "maintenance": "Vzdrževanje in zavarovanje baterije",
+      "connection": "Priključitev baterije"
+    },
+    "unit": {
+      "solar_size": "kW",
+      "solar_price": "EUR/kW",
+      "solar_connection": "EUR/kW",
+      "solar_maintenance": "% naložbe na leto",
+      "solar_lifetime": "let",
+      "solar_loss": "% na leto",
+      "solar_future_income": "% merjenega leta",
+      "future_income": "% merjenega leta"
+    },
+    "dayNote": "Dan prikazuje samo baterijo, brez panelov.",
+    "monthsLabel": "Prihodek panelov po mesecih",
+    "whole": "Merjeno leto: {{v}} za {{kw}} kW panelov",
+    "sold": "Prihodek panelov",
+    "monthsNote": "Samo paneli, pred vsemi stroški. Prihodek baterije po mesecih je pod »Samo baterija«.",
+    "price": "Paneli so prodajali po povprečno {{sold}} EUR/MWh, povprečna cena vseh ur pa je bila {{mean}}. Opoldne je sonca povsod veliko, zato je cena nizka. {{cut}} % njihove energije je padlo v ure s ceno pod ničlo, ko stojijo.",
+    "how": {
+      "year": "Slovenske cene elektrike za dan vnaprej in izmerjeno sončno sevanje od {{a}} do {{b}}: {{n}} dni. To je eno leto na eni postaji: {{station}}.",
+      "missing": "Brez cen ali sevanja in zato izpuščeno: {{days}}.",
+      "panels": "Paneli so nagnjeni za {{tilt}} stopinj proti jugu in dajo {{kept}} % tega, kar bi dal idealen panel. Oboje je naša predpostavka. Tako da vsak kW {{kwh}} kWh na leto.",
+      "sun": "Načrt nastane za vsak dan posebej, ko so njegove cene objavljene. Pozna tudi sonce tega dne, ki ga v resnici pove le napoved, zato je izračun malo predober.",
+      "shared": "Skupni priključek je tolikšen kot večji od obeh. Kar gre iz panelov v baterijo, ne plača omrežnine. Vsa elektrika se proda.",
+      "line": "Izračunanih je osem razmerij med paneli in baterijo, med njimi velja ravna črta. Preizkus pri enem razmerju: {{between}} namesto {{direct}} EUR na kWh baterije, razlika je {{off}} %."
+    },
+    "open": "Česa pravila ne povedo ali nismo preverili",
+    "not": {
+      "noon": "Kako poceni bo opoldne. Več ko je panelov v državi, manj zaslužijo.",
+      "years": "Kakšne bodo cene v naslednjih letih. Več baterij zmanjša razlike med urami.",
+      "own": "Lastna poraba: podjetje, ki elektriko porabi samo, lahko prihrani več, kot bi zaslužilo s prodajo.",
+      "money": "Davkov, posojila in inflacije izračun ne upošteva. Novo baterijo po prvi upošteva, po isti ceni."
+    }
   }
 }

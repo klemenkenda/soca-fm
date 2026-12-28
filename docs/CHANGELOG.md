@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-28: The page of the battery also with a solar plant (code, D-230)
+
+- A switch on the page of the battery: battery only, or battery with a solar plant. It starts with 200 kW of panels, 1,500 kWh of battery and 130 EUR/kWh. Without the plant the page is as before.
+- First the answer, then four steps side by side (panels alone, battery alone, both on two connections, both on one), a table of sizes that says when another mix is better for the same money, the sliders, and what is open.
+- Until `python -m soca_fm.battery --solar` has run on the server, the page says that this is not worked out yet.
+- To deploy: pull, then build the web. No restart, no migration. Saved dashboards need no change.
+
 ## 2026-12-28: Amateur stations of the Soča valley: Ponikve out of analyses, ARSO first in the training data (D-221)
 
 - The owner allowed the use of Tolmin, Veternik, Dolenja Trebuša and Vodil vrh; for the others there is no answer yet. Access does not change: with a login only.

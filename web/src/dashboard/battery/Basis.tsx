@@ -3,12 +3,15 @@ import { Attribution } from '../../components/Attribution';
 import { locale } from '../../format';
 import { useWords } from '../radiation/words';
 import css from './battery.module.css';
-import { caseOf, settings, useChoice, type Battery } from './data';
+import { caseOf, RULES, settings, useChoice, type Battery } from './data';
 import { Known } from './Known';
+import { SolarBasis } from './Panels';
+import { useSun } from './solar';
 
-export const Basis = () => <Known>{(b) => <How battery={b} />}</Known>;
-
-const RULES = 'https://www.agen-rs.si/documents/10926/554036/Sprejeti-akt_20251006/893bdb24-a92b-4596-a044-df93eb81b186';
+export function Basis() {
+  const sun = useSun();
+  return sun ? <SolarBasis answer={sun} /> : <Known>{(b) => <How battery={b} />}</Known>;
+}
 
 function How({ battery: b }: { battery: Battery }) {
   const { t, num, lang } = useWords();
