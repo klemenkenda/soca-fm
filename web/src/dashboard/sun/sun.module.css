@@ -39,6 +39,7 @@
 .result { max-width: 780px; margin: 0 0 6px; font-size: 16.5px; font-weight: 650; line-height: 1.4; }
 .credit { max-width: 780px; margin: 6px 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 .near { margin-top: 26px; }
+.title { margin: 0; font-size: 12px; font-weight: 650; line-height: 1.4; }
 
 .course { margin-top: 8px; }
 .course svg { display: block; touch-action: pan-y; cursor: ew-resize; border-radius: 6px; }

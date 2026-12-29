@@ -47,18 +47,16 @@ function Bars({ rows, title, names, digits }: { rows: Change[]; title: string; n
   const left = width < 560 ? 104 : 150;
   const [low, high] = [Math.min(...rows.map((r) => r.low)) * 1.05, Math.max(0, ...rows.map((r) => r.high)) * 1.05];
   const x = (v: number) => left + ((v - low) / (high - low)) * (width - left - 64);
-  const y = (i: number) => 34 + i * 38;
+  const y = (i: number) => 14 + i * 38;
   const foot = y(rows.length) - 4;
   return (
     <div ref={ref}>
+      <p className={css.title}>{title}</p>
       {width > 0 && (
         <svg width={width} height={foot + 22} className={css.chart} role="img" aria-label={`${title}: ${rows.map((r) => `${t(`sunPrice.${names}.${r.place}`)} ${num(r.change, digits)}`).join(', ')}`}>
-          <text x={0} y={13} className={css.panel}>
-            {title}
-          </text>
           {steps(low, high, width < 560 ? 4 : 6).map((v) => (
             <g key={v}>
-              <path d={`M${x(v)} 24V${foot}`} className={css.rule} data-zero={v === 0 || undefined} />
+              <path d={`M${x(v)} 4V${foot}`} className={css.rule} data-zero={v === 0 || undefined} />
               <text x={x(v)} y={foot + 16} textAnchor="middle">
                 {num(v, digits)}
               </text>
