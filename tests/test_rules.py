@@ -365,7 +365,7 @@ def test_new_kinds_are_checked_in_the_table(tmp_path):
             read(code, **change)
     rule = read("neighbour_pm")  # what the table keeps comes back
     back = table._loaded(1, rule.code, rule.cls, rule.kind, rule.level, rule.selector(), rule.params(), "", "", "", "")
-    assert (back.near_km, back.least, back.persist) == (30, 20, 3)
+    assert (back.near_km, back.least, back.persist) == (30, 20, 24)
 
 
 def calm(n, end, minutes=10, base=2.0, seed=1):
@@ -479,8 +479,9 @@ def test_a_gap_is_counted_against_what_the_series_usually_delivers():
 
 
 def test_a_station_far_from_its_neighbours():
-    rule = BY_CODE["neighbour_pm"]  # 4 robust deviations, at least 20 ug/m3, 3 hours, within 30 km
-    hours = [NOW.floor("h") - H * i for i in range(5)][::-1]
+    rule = BY_CODE["neighbour_pm"]  # 4 robust deviations, at least 20 ug/m3, 24 hours, within 30 km
+    assert rule.persist == 24
+    hours = [NOW.floor("h") - H * i for i in range(27)][::-1]
     places = pd.DataFrame(
         [(i, i, "pm10", 14.5 + 0.02 * i, 46.05) for i in range(1, 7)]  # six stations a few km apart
         + [(7, 6, "pm10", 14.62, 46.05), (8, 8, "pm2_5", 14.5, 46.05), (9, 9, "pm10", 16.0, 46.05)],
@@ -492,15 +493,21 @@ def test_a_station_far_from_its_neighbours():
             v = 20 + i % 3
             if i == 1 and h >= 1:
                 v = 95  # stands apart from the second hour on
+            if i == 1 and h == 10:
+                continue  # an hour without a value: passed over, the row goes on
+            if i == 3 and h != 12:
+                v = 95  # apart too, but for one hour back among the others: its row begins anew
             if i == 8:
                 v = 5  # another quantity: not a neighbour of anybody here
             rows.append((i, t, float(v)))
     means = pd.DataFrame(rows, columns=["series_id", "hour", "value"])
     got = evaluate.neighbour(means, places, rule)
-    assert got[1].fire == [False, False, False, True, True] and got[1].below == [True, False, False, False, False]
-    assert got[1].notes[hours[3]] == {
+    assert got[1].fire == [False] * 24 + [True] * 2 and got[1].below == [True] + [False] * 25
+    assert got[1].t[24] == hours[25]  # the 24th hour with a value, an hour later for the one that is missing
+    assert not any(got[3].fire)
+    assert got[1].notes[hours[25]] == {
         "value": 95.0,
-        "median": 21.0,
+        "median": 21.5,
         "neighbours": 6,
     }  # 7 shares a station with 6, not with 1
     assert not any(got[2].fire)  # its neighbour's fault is not its own
@@ -1228,12 +1235,12 @@ def test_a_citizen_sensor_far_above_the_others_near_it(store):
         store.conn.execute(
             "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(%s, 46.05), 4326) "
             "WHERE entity_id = (SELECT entity_id FROM series WHERE key = %s)", [14.5 + 0.02 * i, f"pm:{i}"])  # fmt: skip
-        store.put(f"pm:{i}", [(m, (95.0 if i == 0 and m > -4 * 60 else 15.0 + i)) for m in range(-6 * 60, 1, 10)])
+        store.put(f"pm:{i}", [(m, (95.0 if i == 0 and m > -25 * 60 else 15.0 + i)) for m in range(-27 * 60, 1, 10)])
     store.series("pm:official", "arso_live", "pm2_5", official=True)  # far above too: a street, not a fault
     store.conn.execute(
         "UPDATE entity SET geom = ST_SetSRID(ST_MakePoint(14.53, 46.06), 4326) "
         "WHERE entity_id = (SELECT entity_id FROM series WHERE key = 'pm:official')")  # fmt: skip
-    store.put("pm:official", [(m, 90.0 if m > -4 * 60 else 16.0) for m in range(-6 * 60, 1, 60)])
+    store.put("pm:official", [(m, 90.0 if m > -25 * 60 else 16.0) for m in range(-27 * 60, 1, 60)])
     store.run(0)
     (a,) = store.alerts("r.code = 'neighbour_pm'")
     assert a["subject"] == f"series:{store.ids['pm:0']}" and a["evidence"]["neighbours"] == 6
@@ -1523,9 +1530,9 @@ def test_a_citizen_sensor_far_from_its_neighbours_is_judged_when_its_day_comes_l
     )
     store.run(24 * 60)  # the day passes, nothing from the citizen yet
     assert not store.alerts("r.code = 'neighbour_pm'")
-    store.put(cit, [(m, 650) for m in range(0, 24 * 60 + 1, 15)])  # the archive brings the whole day the day after
-    store.run(30 * 60)
+    store.put(cit, [(m, 650) for m in range(0, 24 * 60 + 1, 15)])  # the whole day, a day and a half late
+    store.run(60 * 60)
     got = store.alerts("r.code = 'neighbour_pm'")
     assert len(got) == 1 and got[0]["opened_at"] < T0 + 24 * 60 * MIN
-    store.run(31 * 60)
+    store.run(61 * 60)
     assert len(store.alerts("r.code = 'neighbour_pm'")) == 1  # judged once, not again

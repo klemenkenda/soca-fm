@@ -1094,7 +1094,7 @@ Over a year the bands hold 73 to 79 % of the observations, inside the plan's 70 
 
 - **A spike is one value out of line with both sides of it:** a step away of at least `least` and back again with the next value, each step larger than k robust standard deviations of the steps of the trailing day, and at least the series' resolution (its smallest step). A level that changes and stays is no spike; a value is judged when the next one has come. The first version (any jump beyond k deviations) fired on integer-degree road-weather sensors whose usual step is zero, and on a morning rise that partly stayed. Rules for air temperature (least 5 °C) and air pressure (3 hPa), official series only; never on hazard quantities, where a sudden rise is the news.
 - **A gap is counted against what the series usually delivers:** the values of the last day (ending an hour ago) against the daily count of the week before, because the live readings declare no period. Only series that usually deliver at least 24 values a day and still deliver; a silent series is the `stale` rule's. Threshold: more than half missing.
-- **Neighbours only for PM10 and PM2.5, and only citizens' sensors are judged:** hourly means against the median of at least three stations of the same quantity within 30 km (official ones included), at another station, beyond 4 robust deviations and 20 µg/m³ for three hours. Judging the official stations too gave 57 alerts in ten days at Kranj, Celje, Ptuj and Maribor: a street or chimneys near a station, not a fault. Temperature and pressure are left out: altitude and the winter inversions of the basins make a neighbour's value no expectation.
+- **Neighbours only for PM10 and PM2.5, and only citizens' sensors are judged:** hourly means against the median of at least three stations of the same quantity within 30 km (official ones included), at another station, beyond 4 robust deviations and 20 µg/m³ for three hours (24 hours since 29 December 2026, D-231). Judging the official stations too gave 57 alerts in ten days at Kranj, Celje, Ptuj and Maribor: a street or chimneys near a station, not a fault. Temperature and pressure are left out: altitude and the winter inversions of the basins make a neighbour's value no expectation.
 - **The replay of 12 to 21 December 2026** (every 30 minutes): `spike_temperature` 6 alerts on road-weather sensors (one value of 15, 22, 15 °C at night), `spike_pressure` none, `gap` none, `neighbour_pm` 4 alerts on three citizens' sensors, one to two hours each.
 - The heavier `gap` and `neighbour` run every 15 minutes, not at every pass. Two new columns of `rules.csv`: `near` (km) and `least` (in the quantity's unit).
 - **A hazard alert is also an event** of plan 10's type `threshold_exceedance`, of the engine's own source `soca_rules`: written when the alert opens, its end when it closes, one row per alert. The event keeps its series' access class; one that is not public is visible only to who sees everything, since a grant on the series' source does not reach the engine's source. The replay writes its events into a temporary table.
@@ -1868,7 +1868,7 @@ archive brings a day at once, the day after, and the rule `neighbour_pm` judged 
 - `sensor_community` flags PM `invalid` (hidden from readers and alerts, kept in the raw files) in a quarter hour
   in which the humidity sensor of the same place reads 95 % or more, and at 999.9 ug/m3 or above, the top of the
   SDS011's range. Water droplets in fog are counted as particles; at the top the sensor no longer measures.
-- `neighbour_pm` looks back two days (`NEIGHBOUR_BACK`). An hour judged before is not judged again: an alert opens
+- `neighbour_pm` looks back two days (`NEIGHBOUR_BACK`; since D-231 the 24 hours in a row and two days). An hour judged before is not judged again: an alert opens
   only after the last one of the series ended.
 
 **Next**: the live values of Sensor.Community (plan 11, C), so that citizen sensors are minutes behind, not a day.
@@ -3916,3 +3916,23 @@ A process that still runs older code is not held back by this: after a deploy th
 The battery alone pays back soonest; every kW of panels adds to what is left and makes the payback longer. Sharing brings about 5,200 EUR in the first year, and the fixed costs of the second connection.
 
 **Consequences.** One year at one station stands behind it. The panels sold at 96 EUR/MWh on average when the mean price was 151, and 12 % of their energy fell in hours below zero. With more panels in the country noon may become cheaper still: if the panels earn only half of today's income, they do not pay themselves back alone. The price of 850 EUR/kW is an assumption after one undated example.
+
+## D-231: A dust sensor stands apart for 24 hours before the rule on neighbours warns (2026-12-29)
+
+**Context.** `neighbour_pm` (D-069) is meant to find faulty sensors: it warned when one that is not official stood far from the stations near it for three hours in a row. Since 24 December dust is judged at 29 more places (D-220), and warnings came every day. Most began in the evening or at night (54 of 76 in December) and ended by themselves, which fits smoke or traffic near the sensor better than a fault. That is likely, not proven.
+
+**Decision.** 24 hours in a row. A fault stays through the day; smoke and traffic seldom do. The distance (4 robust deviations and 20 µg/m³) and the neighbours are as before.
+
+- **An hour without a value is passed over:** it does not count, and it does not end the row. The same holds for an hour in which fewer than three neighbours have a value. One hour back among the others ends the row.
+- **The rule looks back 24 hours and two days more.** So the 24 hours must lie within three days, and values that come up to two days late are still judged.
+
+**The replay** went over all values in the database: one source since October 2020, the others since 1 December 2026, 29 December being the last day.
+
+| Hours in a row | 3 (before) | 6 | 12 | 18 | 24 (now) |
+|---|---|---|---|---|---|
+| Warnings, source since 2020 | 30 | 9 | 0 | 0 | 0 |
+| Warnings, all others in December | 76 | 24 | 9 | 2 | 2 |
+
+- **The known fault is still found.** The sensor of D-119 read about a thousand for weeks, in fog. Its values are marked invalid by now, so neither version sees them any more. With the marks taken away it stood apart in all 571 hours that could be judged, and the rule warns with the 24th.
+- **What is lost.** Rows of 12 to 23 hours give no warning any more. There were seven in December, from six sensors; all ended by themselves, and none is a known fault. A sensor that fails for half a day at a time is not found by this rule.
+- A fault is told about a day later than before.
