@@ -71,7 +71,7 @@ _NOT_PLACEHOLDER = (
 )
 SOURCE_SHARE = 0.2  # of a source's live series silent together: the source is silent, not they
 SOURCE_LEAST = 10
-NEIGHBOUR_BACK = pd.Timedelta(days=2)  # the rule neighbour looks back its hours in a row and this, for data that comes late
+NEIGHBOUR_BACK = pd.Timedelta(days=2)  # the rule neighbour looks back its hours in a row and this, for late data
 SLOW_EVERY = pd.Timedelta(minutes=15)  # gap and neighbour read a day of values: not at every pass
 
 Conn = psycopg.Connection[Any]

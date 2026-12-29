@@ -1530,7 +1530,7 @@ def test_a_citizen_sensor_far_from_its_neighbours_is_judged_when_its_day_comes_l
     )
     store.run(24 * 60)  # the day passes, nothing from the citizen yet
     assert not store.alerts("r.code = 'neighbour_pm'")
-    store.put(cit, [(m, 650) for m in range(0, 24 * 60 + 1, 15)])  # the archive brings the whole day, a day and a half late
+    store.put(cit, [(m, 650) for m in range(0, 24 * 60 + 1, 15)])  # the whole day, a day and a half late
     store.run(60 * 60)
     got = store.alerts("r.code = 'neighbour_pm'")
     assert len(got) == 1 and got[0]["opened_at"] < T0 + 24 * 60 * MIN
