@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-29: A dust sensor must stand apart for a whole day before a warning (code, D-231)
+
+- `neighbour_pm` warned after three hours in a row in which a sensor stood far from the stations near it. With 29 more places that was several warnings a day, mostly in the evening and at night, and nearly all ended by themselves. Now it takes 24 hours in a row. An hour without a value is passed over; one hour back among the others begins the count anew.
+- The rule looks back three days instead of two, so that data which come a day or two late are still judged.
+- Replay over all values in the database: 106 warnings before, 2 after. The sensor of 20 December that read far too much for weeks would still have been found, 24 hours after it began.
+- To deploy: pull, `python -m soca_fm.rules sync`, `jobs restart rules`. No migration, no build of the web. Warnings that are open then stay until the sensor is back among the others.
+
 ## 2026-12-29: Groundwater in Styria: one repeat when the server hangs up (code, D-226)
 
 - The publisher's server now and then closes the connection without an answer: known of the round of 05:46 on 29 December, likely of 17:46 and 20:46 the day before. `styria_hydro` asks once more after 10 seconds then, and after a 5xx. Not after a timeout, a refusal or a page instead of data. The rhythm of 3 hours and the rest of 24 hours after a refusal stay.

@@ -710,7 +710,8 @@ def neighbour(
 
     ``means``: series_id, hour (its end), value. ``places``: series_id, entity_id, quantity, lon, lat. A series
     stands apart in an hour when it is further from the median than ``value`` robust standard
-    deviations of the neighbours and at least ``least``; it fires after ``persist`` such hours in a row.
+    deviations of the neighbours and at least ``least``; it fires after ``persist`` such hours in a row. An hour
+    without a value, or with too few neighbours, is passed over: it does not count, and the row goes on (D-231).
     Neighbours are of the same quantity; those at the same station do not count (they are the same
     instrument, or its twin). ``judged``: only these series are judged (None: all); every series is a
     neighbour."""

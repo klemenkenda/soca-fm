@@ -29,7 +29,8 @@ One row per rule:
                   series' own metadata) or ``entity_attr:<name>`` (an attribute of its entity)
   persist         threshold: consecutive periods that must all be above the value.
                   flatline: equal consecutive values. spike, jump: the least number of earlier jumps in the
-                  window. neighbour: consecutive periods that must all stand apart
+                  window. neighbour: consecutive periods that must all stand apart; one without a value is
+                  passed over
   hold            threshold on readings: the value must stay above for this long (a time span); empty:
                   one reading is enough. A short test of a probe or a spike of a second then opens nothing
   together        threshold: at least this many series of the rule must be above at the same time
