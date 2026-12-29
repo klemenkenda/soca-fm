@@ -75,7 +75,7 @@
     "HU": "Hungary",
     "IT": "Italy"
   },
-  "near": "When it is sunnier here, the price is lower, and about as much in the neighbouring countries.",
+  "near": "When it is sunnier here, the price is lower, both here and in the neighbouring countries.",
   "nearMore": "The likely reason is that the sun then shines on the whole region, which trades in one market. Our own sun alone does not explain the price.",
   "pricesTitle": "Change of the price with {{mw}} MW more sun in Slovenia, EUR/MWh",
   "zone": {

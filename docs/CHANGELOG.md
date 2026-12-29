@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-29: The sun and the price: a title that wraps, a sentence without "about as much" (code)
+
+- On a phone the title of the chart of prices was cut off in its unit. The titles of both charts stand above the drawing as text now, and wrap.
+- The numbers of that chart are reckoned again from the store, while its sentence was fixed and said that the price falls "about as much" in the neighbouring countries. It says only that it is lower, here and there.
+- To deploy: pull, build the web. No migration, no restart.
+
 ## 2026-12-29: No warnings of ARSO at places abroad (code)
 
 - The page of a place shows ARSO's official warnings whose area it lies in. The areas are drawn roughly and reach over the border, so a well in Austria showed one. A place whose `attrs.country` is another country than `SI` shows none now, nor do its series. A place without a country is as before.

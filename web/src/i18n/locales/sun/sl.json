@@ -75,7 +75,7 @@
     "HU": "Madžarska",
     "IT": "Italija"
   },
-  "near": "Ko je pri nas več sonca, je cena nižja, približno enako tudi v sosednjih državah.",
+  "near": "Ko je pri nas več sonca, je cena nižja, pri nas in v sosednjih državah.",
   "nearMore": "Verjeten razlog je, da takrat sije na vso regijo, ki trguje na skupnem trgu. Samo naše sonce cene ne pojasni.",
   "pricesTitle": "Sprememba cene pri {{mw}} MW več sonca v Sloveniji, EUR/MWh",
   "zone": {
