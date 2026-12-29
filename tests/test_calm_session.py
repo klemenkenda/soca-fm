@@ -3,15 +3,16 @@
 import ast
 import http.server
 import threading
+import time
 from pathlib import Path
 
 import pytest
 
-from soca_fm.ingest import common, http as net, lpt_parking
+from soca_fm.ingest import common, http as net, lpt_parking, styria_hydro
 
 INGEST = Path(net.__file__).parent
 CALM = ("borzen celje_cuts eles eles_slovenija goriva_si lpt_parking nib_buoy plants_live police_accidents power_cuts "
-        "radioaktivnost sos112 zzzs_rizddz").split()  # fmt: skip
+        "radioaktivnost sos112 styria_hydro zzzs_rizddz").split()  # fmt: skip
 
 
 @pytest.fixture
@@ -22,6 +23,12 @@ def site(monkeypatch):
         def do_GET(self):
             server.asked.append(self.command)
             status = server.answers.pop(0) if server.answers else 200
+            if status == "closed":  # the connection ends without an answer
+                self.close_connection = True
+                return
+            if status == "slow":
+                time.sleep(1)
+                status = 200
             self.send_response(status)
             self.send_header("Retry-After", "60")  # not waited for
             self.send_header("Content-Length", "2")
@@ -78,6 +85,35 @@ def test_the_car_parks_ask_twice_at_most_and_again_in_the_next_round(site, monke
         with pytest.raises(OSError, match=str(status)):
             p.fetch("parks")
         assert len(site.asked) == requests
+
+
+def test_the_wells_of_styria_ask_again_only_after_a_broken_connection_or_a_fault(site, monkeypatch, tmp_path):
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)  # where a refusal is noted
+    monkeypatch.setattr(styria_hydro, "API", site.url)
+    p = styria_hydro.Wells()
+    for first in ("closed", 503):
+        site.asked.clear()
+        site.answers = [first]
+        assert p.fetch("level") == b"ok" and len(site.asked) == 2
+    site.asked.clear()
+    site.answers = ["closed"] * 5
+    with pytest.raises(net.FetchError, match="RemoteDisconnected"):
+        p.fetch("level")
+    assert len(site.asked) == 2 and not p.rests()  # no refusal: the next round is in three hours
+    for status in (302, 403, 429):
+        (p.root / "notes.json").unlink(missing_ok=True)
+        site.asked.clear()
+        site.answers = [status] * 5
+        with pytest.raises(RuntimeError, match=f"HTTP {status}"):
+            p.fetch("level")
+        assert len(site.asked) == 1 and p.rests()
+
+
+def test_a_timeout_is_repeated_unless_only_a_broken_connection_is(site):
+    site.answers = ["slow"]
+    with pytest.raises(net.FetchError, match="ReadTimeoutError|TimeoutError"):
+        net.fetch(net.calm_session(only_dropped=True), site.url, attempts=1, timeout=0.3)
+    assert len(site.asked) == 1
 
 
 def test_requests_are_still_recorded(site):

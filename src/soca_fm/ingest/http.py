@@ -19,6 +19,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import requests
 from requests.adapters import HTTPAdapter
+from urllib3.exceptions import MaxRetryError, ProtocolError
 from urllib3.util.retry import Retry
 
 USER_AGENT = "soca-fm-ingest/0.1 (research time-series downloader)"
@@ -154,6 +155,15 @@ class _Once(Retry):
         return CALM_PAUSE_S if self.history else 0.0
 
 
+class _OnceIfDropped(_Once):
+    """``_Once``, but of the errors only a connection that broke off is repeated: no timeout, no bad certificate."""
+
+    def increment(self, method=None, url=None, response=None, error=None, _pool=None, _stacktrace=None):  # type: ignore[no-untyped-def]
+        if error is not None and not isinstance(error, ProtocolError):
+            raise MaxRetryError(_pool, url, error) from error  # requests knows this one
+        return super().increment(method, url, response, error, _pool, _stacktrace)
+
+
 class Refused(requests.RequestException):
     """The host has answered 429 in this run: it is not asked again."""
 
@@ -173,13 +183,13 @@ class _CalmSession(requests.Session):
         return r
 
 
-def calm_session() -> requests.Session:
+def calm_session(*, only_dropped: bool = False) -> requests.Session:
     """For web pages and feeds whose owner promises nothing: one repeat after some seconds on a 5xx or a lost
     connection, none on a 429, after which this session asks that host for nothing more. A loop that runs for ever makes a
-    new one for each round."""
+    new one for each round. With ``only_dropped`` a timeout, a closed port or a bad certificate is not repeated either."""
     return _with_retry(
         _CalmSession(),
-        _Once(
+        (_OnceIfDropped if only_dropped else _Once)(
             total=1,
             status_forcelist=(500, 502, 503, 504),
             respect_retry_after_header=False,

@@ -8,7 +8,9 @@ border, opposite Apače and Gornja Radgona: the same gravel plain as ours, so th
 
 - **Late values:** hours older than a day are there nearly all; of the last 24 hours many wells have every third one only.
   The rest comes later. So the whole file is read each time, and only what is new or changed is stored.
-- **Every three hours.** The 36 hours in the file cover ten missed rounds. After a refusal nothing is asked for 24 hours.
+- **Every three hours.** The 36 hours in the file cover ten missed rounds for what comes at once, and two or three for the
+  hours that come a day late. After a refusal nothing is asked for 24 hours.
+  The server now and then closes the connection without an answer: then, and after a 5xx, it is asked once more after 10 s.
 - **Height:** metres above the Adriatic, in the Austrian system (m ü. A.). Not to be compared to the centimetre with ARSO's.
 - **Time:** the interface gives no zone. It is read as Central European Time without summer time, as Austrian hydrographic
   services have it. Were it summer time, values would lie an hour ahead of us from 28 March 2027 on: such are left out and
@@ -26,9 +28,8 @@ from typing import Any, ClassVar
 import pandas as pd
 
 from ._resting import RestingPoller
-from .common import get_session
 from .contract import Connector, Options, Product
-from .http import fetch
+from .http import calm_session, fetch
 from .meta import SeriesMeta
 from .poller import FeedSpec
 from .updates import _save_state
@@ -134,8 +135,8 @@ class Wells(RestingPoller):
         self.held: dict[str, dict[str, float]] | None = None  # {series: {time: value}} as of the last answer
 
     def fetch(self, feed: str) -> bytes | None:
-        self.session = self.session or get_session(retries=0, retry_429=False)
-        r = fetch(self.session, API + "grundwasserstand", attempts=1, timeout=120, allow_redirects=False)
+        session = self.session or calm_session(only_dropped=True)  # a new one each round: three hours are long
+        r = fetch(session, API + "grundwasserstand", attempts=1, timeout=120, allow_redirects=False)
         return self.answer(r).content
 
     def _held(self) -> dict[str, dict[str, float]]:

@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-29: Groundwater in Styria: one repeat when the server hangs up (code, D-226)
+
+- The publisher's server now and then closes the connection without an answer: known of the round of 05:46 on 29 December, likely of 17:46 and 20:46 the day before. `styria_hydro` asks once more after 10 seconds then, and after a 5xx. Not after a timeout, a refusal or a page instead of data. The rhythm of 3 hours and the rest of 24 hours after a refusal stay.
+- One or two missed rounds lose nothing: the file reaches back 36 hours, and the late hours came after about a day when we looked.
+- To deploy: pull, restart the job `styria_hydro`. No migration, no build of the web.
+
 ## 2026-12-29: The sun and the price: a title that wraps, a sentence without "about as much" (code)
 
 - On a phone the title of the chart of prices was cut off in its unit. The titles of both charts stand above the drawing as text now, and wrap.
