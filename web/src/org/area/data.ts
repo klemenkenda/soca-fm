@@ -160,7 +160,7 @@ export function useWaters(places: Place[]): Map<number, Water> {
   const curves = useQueries({
     queries: series.map((v) => ({
       queryKey: ['last-hours', v.series_id, start],
-      queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/data', { params: { path: { series_id: v.series_id }, query: { start } } })),
+      queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/data', { params: { path: { series_id: v.series_id }, query: { start } } })) as Promise<Schemas['SeriesData']>,
       refetchInterval: 600_000,
     })),
     combine: (all) => all.map((q) => q.data),
