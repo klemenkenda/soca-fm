@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The board of a portal: only the water and what happens have words on the map (code)
+
+- With real data the cards still covered the municipality. Air, weather and roads of its own now stand in a list at the side, "In the municipality now". A power cut planned for later than the next day is not shown as the state of now. The sentence no longer repeats the warnings beside it.
+- To deploy: build the web.
+
 ## 2026-12-30: The board of a portal: the municipality's own values first (code)
 
 - With 184 real places the first version left the municipality's own gauges without words and wrote old and foreign values instead. Now every gauge and water sensor of its own has its card, further off with a line where its place is crowded; a card may cover the small dots of others.
