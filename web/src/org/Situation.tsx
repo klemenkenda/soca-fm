@@ -21,6 +21,7 @@ import { usePlaces, useWaters, waterColour, type Place, type Water } from './are
 import { Besides, Sign, useItems } from './area/items';
 import { areaAt, nearby, useOrg, type Org } from './context';
 import { searchPath } from './eventPath';
+import { useCutsGap } from './useCutsGap';
 import './words';
 
 const HOUR = 3_600_000;
@@ -223,7 +224,9 @@ function Around() {
 function LastDays({ since, events, pending, failed }: { since: string; events: EventItem[]; pending: boolean; failed: boolean }) {
   const { t, i18n } = useTranslation();
   const { nameOf } = useEventNames(i18n.language);
-  const around = useOrg().neighbours.length > 0; // counted with them
+  const org = useOrg();
+  const around = org.neighbours.length > 0; // counted with them
+  const gap = useCutsGap(org.ids).text;
   const by = new Map<string, EventItem[]>();
   for (const e of events) {
     const group = groupOfImportant(e.type) ?? e.type;
@@ -252,6 +255,7 @@ function LastDays({ since, events, pending, failed }: { since: string; events: E
         ))}
       </ul>
       {pending ? <p>{t('state.loading')}</p> : rows.length === 0 && !failed && <p>{t('org.board.nothing')}</p>}
+      {gap && <small>{gap}</small>}
     </section>
   );
 }

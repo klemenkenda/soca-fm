@@ -90,6 +90,15 @@ test('the overview shows what lies there, the neighbours only when they are adde
   asked('1,2');
 });
 
+test('the first page says whose power cuts are not there, also of a neighbour once it is added', async () => {
+  const of = (company: string, municipality: number, covered: boolean) => ({ company, covered, municipalities: [municipality], part: [] });
+  stubApi({ ...TABLE, 'GET /api/v1/org/example': { body: { ...ANSWER, distributors: [of('Elektro Here', 1, true), of('Elektro There', 2, false)] } } });
+  await renderApp('/org/example');
+  expect(await screen.findByRole('region', { name: 'Now and ahead' })).not.toHaveTextContent('power cuts of Elektro');
+  await userEvent.click(screen.getByRole('checkbox', { name: 'With the neighbouring municipalities' }));
+  await waitFor(() => expect(screen.getByRole('region', { name: 'Now and ahead' })).toHaveTextContent('We do not have the power cuts of Elektro There here: Next.'));
+});
+
 test('a long list of sensors is read page by page, and no station twice', async () => {
   const page = (next: string | null, ...stations: object[]) => ({ at: NOW, area: 'around', totals: {}, alerts_shown: false, attribution: [], stations, next });
   const calls = stubApi({

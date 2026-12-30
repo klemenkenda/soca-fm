@@ -13,6 +13,7 @@ import { IMPORTANT, inWeek } from '../important';
 import { useOrg } from './context';
 import { eventPath } from './eventPath';
 import css from './org.module.css';
+import { useCutsGap } from './useCutsGap';
 import { signOf } from './signs';
 
 const HOUR = 3_600_000;
@@ -47,12 +48,14 @@ export function Happening(point: Point) {
     if (over.hasNextPage) void over.fetchNextPage();
     else setDays(Math.min(FARTHEST, days * 3));
   };
+  const gap = useCutsGap(org.ids).text; // else no cut in the list would look like no cut
   const credits = [now, coming, over].flatMap((q) => q.data?.pages.flatMap((p) => p.attribution) ?? []);
   return (
     <>
       <section aria-labelledby="org-ahead">
         <h2 id="org-ahead">{t('org.happening.ahead')}</h2>
         <Lines lines={ahead} pending={now.isPending || coming.isPending} failed={now.isError || coming.isError} none={t('org.happening.noAhead')} {...point} />
+        {gap && <p className={css.quiet}>{gap}</p>}
       </section>
       <section aria-labelledby="org-before">
         <h2 id="org-before">{t('org.happening.before')}</h2>

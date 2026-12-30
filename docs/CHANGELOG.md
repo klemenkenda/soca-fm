@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The first page and the board of a portal say whose power cuts are missing (web)
+
+- Under "Now and ahead" and under the last 7 days of the board stands which distributor's power cuts are not here (`useCutsGap`), as on the dashboard of safety: a list without a cut is else read as no cut.
+- To deploy: build the web.
+
 ## 2026-12-30: Events of a portal lead to their page (code)
 
 - On the first page, the board, the maps and the dashboards of a portal an event leads to `/org/<slug>/events/<id>`; several at one place, or a count, lead to the search that finds them. `?around=1` adds the neighbouring municipalities to the search.
