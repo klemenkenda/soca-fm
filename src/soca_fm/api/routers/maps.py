@@ -18,7 +18,7 @@ from soca_fm.store.queries import fields as stations
 
 from .. import cache, models
 from ..access import Access
-from ..deps import Caller, Database, Viewer, credits, get_db
+from ..deps import Caller, Database, Towns, Viewer, credits, get_db
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND
 
@@ -87,12 +87,12 @@ def map_grid(request: Request, db: Database, access: Caller) -> Response:
 
 
 @router.get("/map/sites", response_model=models.MapSites, summary="Every place with series, for the map")
-def map_sites(request: Request, db: Database, access: Caller) -> Response:
+def map_sites(request: Request, db: Database, access: Caller, municipalities: Towns = None) -> Response:
     """The places the caller may see series of, with their position and their series counted by
     kind and source: what the map's tree of layers and its markers need in one answer."""
 
     def build() -> tuple[Any, list[int]]:
-        return registry.map_sites(db.conn, access), []
+        return registry.map_sites(db.conn, access, municipalities=municipalities), []
 
     return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
 

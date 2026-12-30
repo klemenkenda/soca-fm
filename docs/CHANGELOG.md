@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: A portal for an organisation: who may open it, and its data (code, D-233)
+
+- New: `/org/{slug}`, `/org/{slug}/emblem` and `/org/{slug}/sensors` in the API. Admins and the members of the portal's group get an answer, everybody else the 404 of a name that does not exist. `/auth/me` lists the portals of the caller. The pages follow in other pull requests.
+- `municipality=` (may be repeated) on `/events`, `/alerts`, `/alerts/areas`, `/entities`, `/entities/types`, `/series`, `/latest`, `/map/sites`, `/forecasts/warnings` and the series and curves of a forecast. `/exposure` had it for one and takes several now.
+- A portal is written with `python -m soca_fm.auth org set FILE.json`, listed with `org list` and taken away with `org remove SLUG`. The file is not in the repository. The command makes the group when it is missing and gives no rights on sources.
+- To deploy: pull, `alembic upgrade head` (0041, a new table), then `jobs restart api`. Build the web when its pages come. The portal itself is set later, by an admin who has its file.
+
 ## 2026-12-30: Energy-Charts: a server error counts as no answer (code)
 
 - On 30 December from 15:23 to 15:25 the API answered all six requests of the job with 503. Only no answer, 403 and 429 were noted for the rest of one try a day, so the job would have sent six requests again at every start. Now the first 5xx ends the asking in that run and is noted like the others: the next try is 24 hours later.
