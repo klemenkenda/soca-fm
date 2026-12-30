@@ -50,9 +50,10 @@ export function AreaMap({ items, label }: { items: Item[]; label: string }) {
       setView((v) => ({ w, h, em, turn: v.turn + 1 }));
     };
     const away = () => setMoving(true);
-    look();
+    const first = requestAnimationFrame(look);
     map.on('movestart zoomstart', away).on('moveend zoomend resize', look);
     return () => {
+      cancelAnimationFrame(first);
       map.off('movestart zoomstart', away).off('moveend zoomend resize', look);
     };
   }, [map]);
