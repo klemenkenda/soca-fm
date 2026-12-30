@@ -2260,8 +2260,9 @@ export interface paths {
         };
         /**
          * Whether the sensors of a municipality work
-         * @description Every station there with its measurements, of the sources the caller may see: the last value, how often values
-         *     usually come, since when there are none, and how much of the last 30 days came.
+         * @description The stations there with their measurements, of the sources the caller may see: the last value, how often values
+         *     usually come, since when there are none, and how much of the last 30 days came. Silent ones come first, then late,
+         *     partly working, working and those that are off.
          */
         get: operations["org_sensors_api_v1_org__slug__sensors_get"];
         put?: never;
@@ -9765,6 +9766,11 @@ export interface components {
              * @default []
              */
             attribution: components["schemas"]["Credit"][];
+            /**
+             * Next
+             * @description `cursor` of the next page; null on the last one.
+             */
+            next?: string | null;
             /** Stations */
             stations: components["schemas"]["SensorStation"][];
             totals: components["schemas"]["SensorTotals"];
@@ -11329,7 +11335,10 @@ export interface components {
             /** Type */
             type: string;
         };
-        /** SensorTotals */
+        /**
+         * SensorTotals
+         * @description Of the whole area, whatever part of it the answer holds.
+         */
         SensorTotals: {
             /** Late */
             late: number;
@@ -20907,6 +20916,12 @@ export interface operations {
             query?: {
                 /** @description `around`: also in the neighbours. */
                 area?: "own" | "around";
+                /** @description Only stations in this state; may be repeated. `totals` count all of them all the same. */
+                state?: ("silent" | "late" | "partly" | "works" | "off")[] | null;
+                /** @description Stations per page. */
+                limit?: number;
+                /** @description `next` of the page before; leave out for the first. */
+                cursor?: string | null;
                 /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
                 lang?: ("en" | "sl") | null;
             };

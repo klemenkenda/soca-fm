@@ -5,6 +5,7 @@ by what the caller may see, and membership is not a part of that."""
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import json
 from typing import Annotated, Any, Literal
@@ -21,7 +22,7 @@ from soca_fm.store.queries import orgs as queries
 from .. import PREFIX, cache, models, sensors
 from ..access import Access
 from ..deps import Caller, Database, Db, Lang, credits
-from ..errors import not_found
+from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND
 
 router = APIRouter(prefix="/org", tags=["org"], responses={**ERRORS, **NOT_FOUND})
@@ -95,6 +96,22 @@ def emblem(slug: Named, db: Database, access: Caller) -> Response:
     return Response(found[0], media_type=found[1], headers=STILL)
 
 
+def _cursor(place: tuple[int, str, int]) -> str:
+    return base64.urlsafe_b64encode(json.dumps(place).encode()).decode().rstrip("=")
+
+
+def _place(cursor: str | None) -> tuple[int, str, int] | None:
+    if cursor is None:
+        return None
+    try:
+        rank, name, entity = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)))
+        if type(rank) is int and type(name) is str and type(entity) is int:
+            return rank, name, entity
+    except (ValueError, TypeError):  # no base64, no text, no list of three
+        pass
+    raise Problem(400, "The cursor is not one this API gave out.")
+
+
 @router.get("/{slug}/sensors", response_model=models.OrgSensors, summary="Whether the sensors of a municipality work")
 def org_sensors(
     slug: Named,
@@ -103,10 +120,18 @@ def org_sensors(
     access: Caller,
     lang: Lang,
     area: Annotated[Literal["own", "around"], Query(description="`around`: also in the neighbours.")] = "own",
+    state: Annotated[
+        list[Literal["silent", "late", "partly", "works", "off"]] | None,
+        Query(description="Only stations in this state; may be repeated. `totals` count all of them all the same."),
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=1000, description="Stations per page.")] = 1000,
+    cursor: Annotated[str | None, Query(description="`next` of the page before; leave out for the first.")] = None,
 ) -> Response:
-    """Every station there with its measurements, of the sources the caller may see: the last value, how often values
-    usually come, since when there are none, and how much of the last 30 days came."""
+    """The stations there with their measurements, of the sources the caller may see: the last value, how often values
+    usually come, since when there are none, and how much of the last 30 days came. Silent ones come first, then late,
+    partly working, working and those that are off."""
     row = _found(db, access, slug)
+    after = _place(cursor)
     towns = [row["municipality_id"], *(row["neighbour_ids"] if area == "around" else [])]
     now = dt.datetime.now(dt.UTC)
     today = now.astimezone(ZONE).date()
@@ -127,6 +152,7 @@ def org_sensors(
         )
     found = sensors.stations(rows, queries.delays(db.conn, sources, now), alerts, now, today, lang)
     states = [s["state"] for s in found]
+    shown, last = sensors.page(found, list(state or []), limit, after)
     return _send(
         {
             "at": now,
@@ -136,7 +162,8 @@ def org_sensors(
                 **{s: states.count(s) for s in ("works", "partly", "late", "silent", "off")},
             },
             "alerts_shown": True,
-            "stations": found,
+            "stations": shown,
+            "next": _cursor(last) if last else None,
             "attribution": credits(request, db, sources),
         }
     )

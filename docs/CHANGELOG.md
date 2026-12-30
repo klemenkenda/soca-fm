@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The sensors of a portal: by state, and in pages (code, D-233)
+
+- `/org/{slug}/sensors` takes `state` (may be repeated), `limit` (at most 1,000 stations, which is also the default) and `cursor`; `next` in the answer leads to the next page. What needs a look comes first: silent, late, partly working. `totals` count the whole area, whatever is asked for.
+- An area with up to 1,000 stations gets one answer as before, in the new order.
+- To deploy: pull, `jobs restart api`. No migration, no build of the web.
+
 ## 2026-12-30: A portal opens sources in its own area only (code, D-236)
 
 - New key `grants` in the definition of a portal: sources that are not public, open to its members at places and events in its municipality and the neighbours, on every page. A grant on a source, as before, holds for the whole country and is another thing.

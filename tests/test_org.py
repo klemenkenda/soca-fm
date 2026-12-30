@@ -330,6 +330,22 @@ def test_the_state_of_a_measurement():
         "works", "partly", "late", "silent", "off"]  # fmt: skip
 
 
+def test_pages_of_stations_what_needs_a_look_first():
+    states = ("works", "off", "silent", "partly", "late", "works", "silent")
+    found = [{"state": s, "name": n, "entity_id": i} for i, (s, n) in enumerate(zip(states, "gfedcba", strict=True))]
+    whole = [6, 2, 4, 3, 5, 0, 1]
+    for limit in range(1, 9):
+        seen, after = [], None
+        while True:
+            part, after = sensors.page(found, None, limit, after)
+            seen += [s["entity_id"] for s in part]
+            if after is None:
+                break
+            assert len(part) == limit
+        assert seen == whole
+    assert [s["entity_id"] for s in sensors.page(found, ["works", "late"], 9, None)[0]] == [4, 5, 0]
+
+
 def test_the_share_of_the_last_30_days():
     today = NOW.date()
     assert sensors.share(series(), today) == 1.0
@@ -384,7 +400,19 @@ def test_the_sensors_of_the_municipality(portal):
         return got, {s.name: s for s in got.stations}
 
     got, at = ask("member")
-    assert {n: s.state for n, s in at.items()} == {"Station 3": "partly", "Station 4": "silent"}
+    assert [(s.name, s.state) for s in got.stations] == [
+        ("Station 4", "silent"),
+        ("Station 3", "partly"),
+    ] and got.next is None
+    first, _ = ask("member", limit=1)
+    second, _ = ask("member", limit=1, cursor=first.next)
+    assert [s.name for s in (*first.stations, *second.stations)] == ["Station 4", "Station 3"] and second.next is None
+    some, at_some = ask("member", state=["partly", "off"])
+    assert set(at_some) == {"Station 3"} and some.totals == first.totals == got.totals  # counted over all
+    for bad in ("x", "bnVsbA", "WzEsMiwzXQ", "é"):
+        assert who["member"].get(V1 + "/org/example/sensors", params={"cursor": bad}).status_code == 400, bad
+    assert who["nobody"].get(V1 + "/org/example/sensors", params={"cursor": "x"}).status_code == 404  # nothing is told
+    assert who["member"].get(V1 + "/org/example/sensors", params={"state": "broken"}).status_code == 422
     assert got.totals.model_dump() == {"stations": 2, "works": 0, "partly": 1, "late": 0, "silent": 1, "off": 0}
     assert at["Station 4"].silent_since == at["Station 4"].last_ts and at["Station 3"].silent_since is None
     one = {s.series_id: s for s in at["Station 3"].series}
