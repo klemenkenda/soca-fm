@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: The board of a portal tells the gauges nearest to high water (web)
+
+- Under "What is coming" there is room for three gauges: those whose forecast comes nearest to their first high-water mark, no longer the first by name.
+- To deploy: build the web.
+
 ## 2026-12-31: A long laboratory value on a phone (web)
 
 - First page of a portal on a phone: a sample below what the laboratory can find is written over two lines; it reached out of its card.

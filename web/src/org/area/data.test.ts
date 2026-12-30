@@ -1,5 +1,5 @@
 import type { OrgStation } from '../api';
-import { riversNow } from '../Situation';
+import { nearestFirst, riversNow } from '../Situation';
 import { valuesOf, type Place, type Water } from './data';
 import { besideSaid } from './items';
 
@@ -30,4 +30,9 @@ test('of the gauges beside the municipality three have words: high water first, 
   const above = { above: {}, own: false };
   const places = [gauge(1, 500), gauge(2, 5, above), gauge(3, 60, above), gauge(4, 9, above), gauge(5, 7, above), gauge(6, 1, { own: false }), gauge(7, 800, { own: false })];
   expect([...besideSaid(places, new Map([water(6, 'up', 1, 1)]))]).toEqual([6, 3, 4]);
+});
+
+test('what comes nearest to its first mark of high water is told first, and what has no mark last', () => {
+  const items = [{ series_id: 1, highest: 0.7 }, { series_id: 2, highest: 900 }, { series_id: 3, highest: 32 }, { series_id: 4, highest: 578 }];
+  expect(nearestFirst(items, new Map([[1, 20], [3, 80], [4, 930]])).map((s) => s.series_id)).toEqual([4, 3, 1, 2]);
 });
