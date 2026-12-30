@@ -38,7 +38,7 @@ export function useNow(): Now {
       staleTime: 3_600_000,
     })),
   });
-  const ahead = useQuery({ ...forecastSeriesQuery('rivers', [own]), enabled: flows.length > 0 });
+  const ahead = useQuery({ ...forecastSeriesQuery('rivers', lang, [own]), enabled: flows.length > 0 });
 
   if (travel.isPending) return { state: 'loading' };
   if (travel.isError) return { state: 'failed' };

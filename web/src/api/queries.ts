@@ -10,6 +10,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 
 import { api, ApiError, unwrap, type Schemas } from './client';
 import { retry, retryDelay } from './refused';
@@ -118,16 +119,19 @@ export function useForecastCurves(group: string, municipality?: Within) {
 }
 
 /** Apart from its hook, for a page that asks for several groups at once. */
-export const forecastSeriesQuery = (group: string, municipality?: Within) =>
+export const forecastSeriesQuery = (group: string, lang: string, municipality?: Within) =>
   queryOptions({
-    queryKey: ['forecast-series', group, municipality],
-    queryFn: () => unwrap(api.GET('/api/v1/forecasts/{group}/series', { params: { path: { group }, query: { municipality } } })),
+    queryKey: ['forecast-series', group, lang, municipality],
+    queryFn: () =>
+      unwrap(
+        api.GET('/api/v1/forecasts/{group}/series', { params: { path: { group }, query: { municipality, lang: lang === 'sl' ? 'sl' : 'en' } } }),
+      ),
     staleTime: 300_000,
     refetchInterval: 600_000,
   });
 
 export function useForecastSeries(group: string, municipality?: Within) {
-  return useQuery(forecastSeriesQuery(group, municipality));
+  return useQuery(forecastSeriesQuery(group, useTranslation().i18n.language, municipality));
 }
 
 export function useSources(lang: string) {

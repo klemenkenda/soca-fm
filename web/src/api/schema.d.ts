@@ -7258,7 +7258,7 @@ export interface components {
             measured_at?: string | null;
             /**
              * Name
-             * @description What the series is, in English.
+             * @description What the series is, in the caller's language.
              */
             name?: string | null;
             /** Place */
@@ -19255,6 +19255,8 @@ export interface operations {
             query?: {
                 /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
                 municipality?: number[] | null;
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
             };
             header?: never;
             path: {

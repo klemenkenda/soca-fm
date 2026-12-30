@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The forecasts of a portal say what they mean for high water (code)
+
+- Under the forecast of a gauge: whether its highest value goes above ARSO's first, second or third high-water level, with that level. The places of the municipality come first, those of the neighbours after them with the name of theirs.
+- `/forecasts/{group}/series` gives the names of the series in the language asked for (`lang`); they were always English, also on the Slovenian pages.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: A portal has a page of its warnings (code)
 
 - `/org/<slug>/alerts`, second in the menu of every portal: ARSO's official warnings for it, what the forecasts expect, our open warnings with those of the neighbours under their names, and the past ones. Links to the alerts from within a portal lead there and no longer to the page of the whole country.

@@ -2853,6 +2853,8 @@ for (const width of [1280, 390])
     await expect(page.getByRole('region', { name: 'Rivers and streams now' })).toHaveCount(0); // the overview is gone
     await expect(page.getByRole('link', { name: 'A gauge at the upper bridge' })).toBeVisible();
     await expect(page.getByText('A gauge far away')).toHaveCount(0);
+    await expect(page.getByText(/above ARSO's (first|second|third) high-water level/)).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`portal-forecasts-${width}.png`), fullPage: true });
     await fits();
     await go('Dashboards');
     await expect(page.getByText('Dashboards chosen for this municipality.')).toBeVisible();
