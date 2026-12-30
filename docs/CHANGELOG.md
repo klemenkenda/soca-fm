@@ -24,6 +24,12 @@ Times are local (CET) unless marked UTC.
 - Migration 0044: the table `river_travel`, with counts and hours only.
 - To deploy: pull; `alembic upgrade head`; restart the scheduler, so that it knows the new job; `python -m soca_fm.infra travel-times` once; `jobs restart api`; web build.
 
+## 2026-12-30: The sensors of a portal: by state, and in pages (code, D-233)
+
+- `/org/{slug}/sensors` takes `state` (may be repeated), `limit` (at most 1,000 stations, which is also the default) and `cursor`; `next` in the answer leads to the next page. What needs a look comes first: silent, late, partly working. `totals` count the whole area, whatever is asked for.
+- An area with up to 1,000 stations gets one answer as before, in the new order.
+- To deploy: pull, `jobs restart api`. No migration, no build of the web.
+
 ## 2026-12-30: A portal shows the last laboratory samples of the rivers (code)
 
 - A card of its own on the first page: for each place the date of the last sample, five measurements, and the others behind one line. They are no longer missing only because they are not of today, and they do not stand among the values of now.
