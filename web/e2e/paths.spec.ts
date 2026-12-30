@@ -1,9 +1,9 @@
 // The paths of plan 15's acceptance: open the situation, click a station, see its chart with the
 // thresholds; search the catalogue and download a CSV; acknowledge an alert; switch the language.
 // (Running a saved scenario waits for plan 14.)
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, city, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, riverWater, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, city, cityAir, cityWater, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, riverWater, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
 import { area } from './area';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
@@ -2811,11 +2811,15 @@ for (const width of [1280, 390])
     const last_ts = new Date().toISOString();
     const level = { series_id: 60, source: 'example', quantity: 'water_level', quantity_name: 'Water level', variable: null, name: null, unit: 'cm', state: 'works', reason: null, last_ts, last_value: 131, flag: null, interval_s: 1800, late_after_s: 5400, silent_after_s: 23400, silent_since: null, share_30d: 1, alerts: [] };
     known.push({ ...known[0], entity_id: 6, name: 'A gauge at the upper bridge', municipality_id: own, state: 'works', silent_since: null, series: [level] });
+    // a value in words, longer than a phone is wide
+    const sample = { ...level, series_id: 61, quantity: 'water_bod5', quantity_name: 'Oxygen used in 5 days', unit: 'mg/L', state: 'off', last_value: 0.5, flag: 'below_detection' };
+    known.push({ ...known[0], entity_id: 7, name: 'The river below the town', kind: 'water_quality', municipality_id: own, state: 'off', silent_since: null, series: [sample] });
     await serveApi(page, table);
     await page.goto('/org/example');
     await expect(page.getByRole('heading', { level: 1, name: 'Municipality of Example' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Rivers and streams now' })).toContainText('A gauge at the upper bridge');
     await expect(page.getByRole('region', { name: 'Stations that have gone silent' })).toContainText('A gauge at the lower bridge');
+    await expect(page.getByRole('region', { name: 'Laboratory samples of the rivers' })).toContainText('The river below the town');
     // the normal map comes first, with its border and the two fires there as one mark; the layers wait to be asked for
     const first = page.getByRole('region', { name: 'Map: Municipality of Example' });
     await expect(first).toBeInViewport({ ratio: 0.5 });
@@ -3070,6 +3074,8 @@ for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['low',
     await expect(list.getByRole('link', { name: /11\.6 m³\/s/ }).first()).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: calm ? 'Rivers calm.' : 'Rivers calm, 1 power cut.' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'What is coming' })).toContainText('188 m³/s');
+    await expect(page.getByRole('region', { name: 'What is coming' })).not.toContainText('A brook');
+    await expect(page.getByRole('link', { name: '1 more in the forecasts' })).toHaveAttribute('href', '/org/example/forecasts');
     // bicycles, parking and fuel are one line and no marks
     await expect(page.getByRole('region', { name: 'In the municipality now' })).toContainText('free bicycles: 22 · free parking: 140 · diesel: €1.68/l');
     await expect(list.getByRole('link', { name: /Bicycles 1|Garage|Pumps/ })).toHaveCount(0);
@@ -3118,6 +3124,23 @@ for (const width of [1280, 390])
       await page.screenshot({ path: info.outputPath(`river-water-${width}${dark ? '-dark' : ''}.png`), fullPage: true });
     });
 
+/** The municipality fills a good part of a map in a page, and still does after the page was scrolled with the wheel over it. */
+async function staysOnMunicipality(page: Page, map: Locator) {
+  const share = () =>
+    map.evaluate((el) => {
+      const [all, own] = [el.getBoundingClientRect(), [...el.querySelectorAll('.leaflet-focus-pane path')].at(-1)?.getBoundingClientRect()];
+      return own ? Math.max(own.width / all.width, own.height / all.height) : 0;
+    });
+  await map.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect.poll(share).toBeGreaterThan(0.6);
+  const before = await page.evaluate(() => scrollY);
+  await map.hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
+  await page.waitForTimeout(400); // a zoom would have begun by now
+  expect(await share()).toBeGreaterThan(0.6);
+}
+
 for (const width of [1280, 390])
   test(`getting around a city at ${width} pixels: full car parks, empty stations, and the slowest counters`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
@@ -3135,7 +3158,52 @@ for (const width of [1280, 390])
     await expect(roads).toContainText('The 8 slowest of 15 counters');
     await expect(roads.getByRole('listitem').first()).toContainText('Counter 7');
     await expect(roads.locator('.leaflet-container')).toBeVisible();
+    await staysOnMunicipality(page, map.locator('.leaflet-container'));
+    await staysOnMunicipality(page, roads.locator('.leaflet-container'));
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(api.unexpected).toEqual([]);
     await page.screenshot({ path: info.outputPath(`city-traffic-${width}.png`), fullPage: true });
   });
+
+for (const width of [1280, 390])
+  test(`the air of a city at ${width} pixels: nitrogen dioxide on workdays and days off, and ozone`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const api = await serveApi(page, cityAir(answers(READER)));
+    await page.goto('/org/example/dashboards/air-noise');
+    await expect(page.getByText(/^Little dust.*Nitrogen dioxide is above WHO's value/)).toBeVisible();
+    const gases = page.getByRole('region', { name: 'Gases' });
+    await expect(gases.getByText('28 µg/m³ in 24 hours')).toBeVisible();
+    await expect(gases.getByText('not a station of the state network, not public').first()).toBeVisible();
+    await expect(gases).toContainText('highest mean of eight hours in the last 24: 96 µg/m³');
+    const hour = gases.getByRole('list', { name: /^Crossroads/ }).getByRole('listitem').nth(7);
+    await expect(hour).toContainText('7–8 h: workday 50 µg/m³, day off 23 µg/m³');
+    await hour.hover();
+    await expect(gases.getByText('7–8 h: workday 50 µg/m³, day off 23 µg/m³').last()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(api.unexpected).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`city-air-${width}.png`), fullPage: true });
+  });
+
+for (const width of [1280, 390])
+  for (const dark of [false, true])
+    test(`the water under a city at ${width} pixels${dark ? ', dark' : ''}: the wells, the year, the rivers and the rain`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+      const api = await serveApi(page, cityWater(answers(READER)));
+      await page.goto('/org/example/dashboards/city-water');
+      await expect(page.getByRole('heading', { level: 1, name: 'Water under the city' })).toBeVisible();
+      const wells = page.getByRole('region', { name: 'The wells now' });
+      await expect(wells).toContainText('4.80 m below the surface');
+      await expect(wells).toContainText('The height of the surface at this well is not known');
+      await expect(wells.locator('.leaflet-container')).toBeVisible();
+      await staysOnMunicipality(page, wells.locator('.leaflet-container'));
+      const year = page.getByRole('region', { name: 'Through the year' });
+      const said = await year.getByText(/usually .* m below the surface/).textContent();
+      await year.getByRole('slider').press('Home');
+      await expect(year.getByText(/^1 Jan: usually/)).toBeVisible();
+      expect(said).toBeTruthy();
+      await expect(page.getByRole('region', { name: 'Rivers and rain, the last 30 days' }).getByRole('img')).toHaveCount(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      expect(api.unexpected).toEqual([]);
+      await page.screenshot({ path: info.outputPath(`city-water-${width}${dark ? '-dark' : ''}.png`), fullPage: true });
+    });

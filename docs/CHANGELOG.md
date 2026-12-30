@@ -4,6 +4,20 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: The board of a portal tells the gauges nearest to high water (web)
+
+- Under "What is coming" there is room for three gauges: those whose forecast comes nearest to their first high-water mark, no longer the first by name. How many more of the municipality there are stands beside the heading, with a link to the forecasts.
+
+## 2026-12-31: The wheel over a map in a dashboard scrolls the page (code)
+
+- A map in the middle of a page took the wheel: whoever scrolled past it zoomed it out to the whole country, and the page stood still. In the dashboards of a portal, on the page of one event and on the page of sensors the wheel now scrolls the page; the map is zoomed with its buttons, a double click or two fingers.
+- To deploy: build the web.
+
+## 2026-12-31: A long laboratory value on a phone (web)
+
+- First page of a portal on a phone: a sample below what the laboratory can find is written over two lines; it reached out of its card.
+- To deploy: build the web.
+
 ## 2026-12-30: A portal of a large municipality: a calm board and first page (web)
 
 - Board: the map opens on the municipality itself. Words have its own gauges, at most three beside it (high water first, then those upstream that bring the most) and at most three events of the last 6 hours; of the traffic counters the 12 busiest are drawn.
@@ -13,6 +27,21 @@ Times are local (CET) unless marked UTC.
 - Maps of a portal: bicycle stations, fuel and car parks are layers to switch on.
 - Everywhere: a citizen sensor is called so in Slovenian too, without its number.
 - To deploy: build the web.
+
+## 2026-12-30: Nitrogen dioxide and ozone in "Air and noise" of a portal (code, D-237)
+
+- New section "Gases" (`gases` in `GET /org/{slug}/boards/air-noise`), only where a station in the municipality itself measures one. Nitrogen dioxide: the last hour, the mean of 24 hours beside WHO's 25 µg/m³, the EU limits in force (200 in an hour, 40 as the mean of a year; a limit for a day, 50, only from 2030) and the usual workday beside the usual day off, which shows the traffic. Ozone from April to September: the last hour against 180, and the highest eight hours against 120; else one line.
+- The hours of now and the archive of the same station are one line: over 10 to 24 December they differed by 0.2 to 0.4 µg/m³ on average at all stations that have both, and by 0.9 for ozone at one.
+- Stations that are not public are there by the reader's rights and are named as not public.
+- The sentence at the top tells of a gas above its value.
+- Corrected: the hours of dust at the official stations stood one hour too late on this page. Their values are stamped with the end of the hour, and the code looked for another word for that.
+- To deploy: pull, `jobs restart api`, build the web.
+
+## 2026-12-30: Water under the city, a dashboard of a portal (code, D-237)
+
+- New board `city-water` (`GET /org/{slug}/boards/city-water`): the wells beside the years of their archive at this time of the year, the usual level through the year with the last days on it, and the rivers and the rain of 30 days. Levels only, nothing on drinking water.
+- The live levels are in cm from the surface, the archive in metres above the sea. They meet through the heights of the surface that the groundwater forecast uses (D-121, `data/forecast/groundwater_mix.npz`). A well without such a height is shown without a usual level, and says so. Every year counts the same; below ten years there is no usual level.
+- To deploy: pull, `jobs restart api`, build the web. No portal names the new board yet.
 
 ## 2026-12-30: The dashboards of a portal name their sources once, at the end (code, D-233)
 
@@ -38,6 +67,13 @@ Times are local (CET) unless marked UTC.
 - Flood zones say how much of the municipality's buildings the official map has; below a tenth there are no numbers.
 - `GET /latest?municipality=` takes some hundredths of a second in place of about one for 15 municipalities: what measures is found first, and only of that is it asked where it lies.
 - To deploy: pull, `jobs restart api`, build the web.
+
+## 2026-12-30: Levels of wells at 0 m above the sea are marked as wrong (code and a repair of marks)
+
+- ARSO's archive has a 0 where nothing was measured: 8,351 daily levels in 87 wells, 1950 to 2016. Two wells, Medno (0841) and Gomilsko (0370), have nothing above 0 at all: 184 values below it. All 8,535 get the mark `invalid`, so charts, means and the training data leave them out. No value changes, none is deleted.
+- The rule (`arso_hydro.mark_levels`) holds for every table fetched from now on: 0 and below is wrong, unless the well's other levels lie below 10 m. That spares the wells by the coast (Brestovica, Klariči), which have no 0.
+- `python -m soca_fm.store.well_level_marks` counts and writes nothing; `--apply` marks the store day by day and then the files.
+- To deploy, in this order: pull; `python -m soca_fm.store.well_level_marks` (must say 8535 `to_mark`, 88 `wells`); not beside the backup, the loader's check or the job of the means: `python -m soca_fm.store.well_level_marks --apply` (must end with `written_by_loader` 0 and `left` 0); then `python -m soca_fm.store.stale --minutes 180 --rows 1000000000`, once for this and for the days of the river samples if that is still to be done. Without it the job of the night makes the means of these 421 months again, over some nights.
 
 ## 2026-12-30: Events of a portal lead to their page (code)
 

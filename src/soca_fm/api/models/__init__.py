@@ -139,7 +139,7 @@ from .ops import (
     OpsSilent,
     VerdictRequest,
 )
-from .org_boards import AirNoise, CityTraffic, RoadsBikes, Safety
+from .org_boards import AirNoise, CityTraffic, CityWater, RoadsBikes, Safety
 from .orgs import Org, OrgSensors, OrgSources
 from .power_grid import PowerDay, PowerLines
 from .radiation import RadiationNights, RadiationRain, RadiationRules, RadiationSnow, RadiationStations
@@ -256,6 +256,7 @@ __all__ = [
     "ChatTurns",
     "Citation",
     "CityTraffic",
+    "CityWater",
     "Credit",
     "Dashboard",
     "DashboardCard",

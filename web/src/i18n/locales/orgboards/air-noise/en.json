@@ -7,7 +7,13 @@
       "trapped": "It is warmer higher up now, so the air in the valleys mixes badly: a likely cause.",
       "sensor": "This is a small sensor, not an official measurement.",
       "few": "Too few values of dust came in the last 24 hours to say how the air is now.",
-      "noise": "No dust is measured in the municipality. The last night at {{place}} had {{value}} of noise."
+      "noise": "No dust is measured in the municipality. The last night at {{place}} had {{value}} of noise.",
+      "no2Above": "Nitrogen dioxide is above WHO's value for a day too: {{place}} had {{value}} over the last 24 hours, WHO's value is {{limit}}.",
+      "no2Below": "Nitrogen dioxide is below WHO's value for a day, {{limit}}: over the last 24 hours the most was at {{place}}, {{value}}.",
+      "ozone": {
+        "hour": "Ozone is high: {{place}} had {{value}} in the last hour, above the {{limit}} from which people are told.",
+        "eight_hours": "Ozone was high: {{place}} had {{value}} over eight hours, above the EU's target value of {{limit}}."
+      }
     },
     "which": "Dust",
     "pm2_5": "PM2.5, fine dust",
@@ -82,6 +88,31 @@
       "night": "Night",
       "last": "Last: {{day}}",
       "range": "{{low}} to {{high}} in {{n}} days"
+    },
+    "gases": {
+      "title": "Gases",
+      "closed": "The values marked as not public are shown to you by your rights. Please do not pass them on.",
+      "other": "not a station of the state network",
+      "notPublic": "not public",
+      "no2": "Nitrogen dioxide (NO₂)",
+      "no2Lead": "It comes mostly from vehicles and from heating. Shown is the mean of the last 24 hours.",
+      "day": "{{value}} in 24 hours",
+      "noHour": "no value of the last hours",
+      "year": "mean of {{year}}: {{value}}",
+      "eu": {
+        "hour": "EU limits in force: {{value}} in an hour, which may be exceeded in {{n}} hours a year,",
+        "year": "and {{value}} as the mean of a year.",
+        "yearLater": "From {{year}} the mean of a year may be {{value}}."
+      },
+      "course": "Workdays and days off",
+      "courseLead": "The usual course of a day over the last 28 days. Where workdays have more in the morning and in the afternoon than days off, the difference is mostly traffic.",
+      "work": "workday",
+      "off": "day off",
+      "top": "Scale from 0 to {{value}} µg/m³",
+      "o3": "Ozone (O₃)",
+      "o3Lead": "The sun makes it from other gases, so it is highest in the afternoon. The EU's target value is {{eight}} as a mean of eight hours, which may be exceeded on {{n}} days a year. From {{one}} in an hour people are told.",
+      "eight": "highest mean of eight hours in the last 24: {{value}}",
+      "winter": "Ozone is measured here too ({{places}}). In the cold half of the year it stays low, so it is shown from April to September."
     }
   }
 }

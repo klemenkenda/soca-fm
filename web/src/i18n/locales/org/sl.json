@@ -90,6 +90,7 @@
     "full": "Čez ves zaslon",
     "map": "Zemljevid stanja: {{name}}",
     "ahead": "Kaj prihaja",
+    "more": "še {{n}} v napovedih",
     "here": "V občini zdaj",
     "week": "Zadnjih 7 dni",
     "nothing": "V zadnjih 7 dneh ni bilo dogodkov.",

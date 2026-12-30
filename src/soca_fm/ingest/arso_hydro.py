@@ -111,6 +111,7 @@ VARS = {
 # (negative: below it); only the validated archive gives metres above sea level. Same name as in the
 # 2020 crawl of these pages (atena).
 RECENT_GROUND = {"gw_level_m_asl": "gw_level_rel_surface_cm"}
+NEAR_SEA = 10.0  # metres: the two wells by the coast stand at about 2, all others above 13
 UNITS = {
     "water_level_cm": "cm",
     "discharge_m3s": "m3/s",
@@ -191,7 +192,23 @@ def fetch_archive(sess, kind: str, sifra: str, y0: int, y1: int) -> pd.DataFrame
     long = df.melt(id_vars="timestamp", value_vars=[c for c in df.columns if c not in ("Datum", "timestamp")])
     long["series_id"] = f"arso:hydro:{kind}:{sifra}:" + long["variable"].map(_var) + ":daily"
     long["value"] = pd.to_numeric(long["value"].astype("string").str.replace(",", "."), errors="coerce")
-    return long.dropna(subset=["value"])[["series_id", "timestamp", "value"]]
+    return mark_levels(long.dropna(subset=["value"])[["series_id", "timestamp", "value"]])
+
+
+def mark_levels(df: pd.DataFrame) -> pd.DataFrame:
+    """The daily levels of wells that cannot be metres above the sea, marked ``invalid``: 0 and below, as ARSO's archive has
+    them where nothing was measured (and in two wells for all days, which look like depths below the ground). In a well
+    whose other levels lie below ``NEAR_SEA`` they can be real and stay as they are."""
+    level = df["series_id"].str.fullmatch(r"arso:hydro:ground:[^:]+:gw_level_m_asl:daily") & df["value"].notna()
+    low = level & df["value"].le(0)
+    if not low.any():
+        return df
+    usual = df[level & df["value"].gt(0)].groupby("series_id")["value"].median()
+    wrong = low & ~df["series_id"].map(usual).lt(NEAR_SEA)
+    if not wrong.any():
+        return df
+    flags = df["quality_flag"] if "quality_flag" in df else pd.Series(None, index=df.index, dtype=object)
+    return df.assign(quality_flag=flags.astype(object).mask(wrong, "invalid"))
 
 
 def fetch_recent(sess, kind: str, sifra: str) -> pd.DataFrame:

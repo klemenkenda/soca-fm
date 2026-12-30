@@ -21,7 +21,7 @@ export function PlacesMap({ dots, label, legend }: { dots: Dot[]; label: string;
     <>
       <div className={css.map}>
         <Suspense fallback={<Loading />}>
-          <LeafletMap base={base.data} dots={dots} cells={[]} cellDeg={0.05} selected={null} basemap="muted" dark={theme === 'dark'} onPick={(id) => void go(`/entities/${id}`)} label={label} focus={focus} />
+          <LeafletMap inPage base={base.data} dots={dots} cells={[]} cellDeg={0.05} selected={null} basemap="muted" dark={theme === 'dark'} onPick={(id) => void go(`/entities/${id}`)} label={label} focus={focus} />
         </Suspense>
       </div>
       <ul className={css.legend}>

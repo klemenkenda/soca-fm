@@ -298,6 +298,7 @@ function Places({ data }: { data: Found }) {
         </section>
         <div className={css.map}>
           <LeafletMap
+            inPage
             base={base.data}
             dots={dots}
             cells={NONE}

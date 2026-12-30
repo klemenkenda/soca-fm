@@ -180,6 +180,12 @@ function Warning({ o }: { o: Official }) {
   );
 }
 
+/** Those that come nearest to their first mark of high water come first, for there is room for a few; then those without a mark, the most water first. */
+export function nearestFirst<T extends { series_id: number; highest?: number | null }>(items: T[], marks: Map<number, number>): T[] {
+  const share = (s: T) => (marks.has(s.series_id) ? (s.highest ?? 0) / marks.get(s.series_id)! : -1);
+  return [...items].sort((a, b) => share(b) - share(a) || (b.highest ?? 0) - (a.highest ?? 0));
+}
+
 /** The highest flow that is forecast at each gauge, beside its first mark of high water; and what is expected to be passed. */
 function Ahead({ waters, expected }: { waters: Map<number, Water>; expected: { id: number; title: string; from: string }[] }) {
   const { t, i18n } = useTranslation();
@@ -188,10 +194,19 @@ function Ahead({ waters, expected }: { waters: Map<number, Water>; expected: { i
   const query = useForecastSeries('rivers', org.ids);
   const marks = new Map([...waters.values()].flatMap((w) => (w.first ? [[w.first.series_id, w.first.value] as const] : [])));
   // its own first, then as many of the neighbours as there is room for
-  const rows = nearby(org, (query.data?.items ?? []).filter((s) => s.quantity === 'discharge' && s.highest != null && s.highest_at)).slice(0, MOST);
+  const all = nearby(org, nearestFirst((query.data?.items ?? []).filter((s) => s.quantity === 'discharge' && s.highest != null && s.highest_at), marks));
+  const rows = all.slice(0, MOST);
+  const more = all.slice(MOST).filter((x) => x.area === org.municipality).length; // of its own; the neighbours have dozens
   return (
     <section className={css.part} aria-label={t('org.board.ahead')}>
-      <h2>{t('org.board.ahead')}</h2>
+      <h2>
+        {t('org.board.ahead')}{' '}
+        {more > 0 && (
+          <small>
+            <Link to="/forecasts">{t('org.board.more', { n: more })}</Link>
+          </small>
+        )}
+      </h2>
       <ul className={css.rows}>
         {expected.map((e) => (
           <li key={e.id}>
