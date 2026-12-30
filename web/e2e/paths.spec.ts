@@ -2975,7 +2975,11 @@ for (const width of [1280, 390])
       const api = await serveApi(page, rivers(answers(READER)));
       await page.route(/arcgisonline\.com|tile\.openstreetmap\.org/, (route) => route.abort());
       await page.route('**/api/v1/tiles/floods/**', (route) => route.fulfill({ contentType: 'application/vnd.mapbox-vector-tile', body: floodTile() }));
-      await page.goto('/org/example/dashboards/floods');
+      await page.goto('/org/example/dashboards');
+      const card = page.getByRole('main').getByRole('listitem').first();
+      await expect(card).toContainText('No high water');
+      await card.getByRole('link', { name: 'Rivers and floods' }).click();
+      await expect(page).toHaveURL(/\/org\/example\/dashboards\/floods$/);
       await expect(page.getByRole('heading', { level: 1, name: 'Rivers and floods' })).toBeVisible();
       await expect(page.getByText(/^No high water: .* expects a rise at Lowest, to about .* above ARSO's first high-water level\./)).toBeVisible();
       const scheme = page.getByRole('region', { name: 'The rivers now' });
@@ -2991,6 +2995,7 @@ for (const width of [1280, 390])
       await expect(zones.getByText('150', { exact: true })).toBeVisible();
       await zones.getByRole('button', { name: '500-year' }).click();
       await expect(zones.getByText('330', { exact: true })).toBeVisible();
+      await expect(zones.getByText('Fire station')).toBeVisible();
       await expect(zones.getByText('Reservoir')).toHaveCount(0); // the water supply is for admins
       await expect(page.getByRole('region', { name: 'The highest waters on record' }).getByRole('listitem')).toHaveCount(8);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
