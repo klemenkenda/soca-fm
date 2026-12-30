@@ -5,6 +5,7 @@ import { AccountPage } from '../pages/AccountPage';
 import { OrgOverview } from './Overview';
 
 const OrgSituation = lazy(() => import('./Situation').then((m) => ({ default: m.OrgSituation })));
+const OrgWarnings = lazy(() => import('./Warnings').then((m) => ({ default: m.OrgWarnings })));
 const OrgForecasts = lazy(() => import('./Forecasts').then((m) => ({ default: m.OrgForecasts })));
 const OrgDashboards = lazy(() => import('./Dashboards').then((m) => ({ default: m.OrgDashboards })));
 const BoardPage = lazy(() => import('./boards/BoardPage').then((m) => ({ default: m.BoardPage })));
@@ -30,14 +31,17 @@ export interface OrgPage {
   /** Shows the municipality alone, until the reader adds the neighbours with the switch of the frame. The page needs to
    * do nothing for it: `useOrg` gives it no neighbours. */
   reach?: boolean;
+  /** Every portal has it, and it stands before the modules, not after them. */
+  early?: boolean;
   /** Fills the window: no menu and no heading, only its own way back. */
   bare?: boolean;
   Page: ComponentType;
 }
 
-/** A new page is a line here. Those without a module every portal has: the first page before the modules, the rest after. */
+/** A new page is a line here. Those without a module every portal has: the first page and the `early` ones before the modules, the rest after. */
 export const ORG_PAGES: OrgPage[] = [
-  { path: '', label: 'org.nav.overview', icon: 'org', reach: true, Page: OrgOverview },
+  { path: '', label: 'org.nav.overview', icon: 'org', reach: true, early: true, Page: OrgOverview },
+  { path: 'alerts', label: 'org.nav.warnings', icon: 'alert', reach: true, early: true, Page: OrgWarnings },
   { path: 'situation', module: 'situation', label: 'org.nav.situation', icon: 'board', bare: true, Page: OrgSituation },
   { path: 'forecasts', module: 'forecasts', label: 'org.nav.forecasts', icon: 'forecast', reach: true, Page: OrgForecasts },
   { path: 'dashboards', module: 'dashboards', label: 'org.nav.dashboards', icon: 'dashboards', Page: OrgDashboards },

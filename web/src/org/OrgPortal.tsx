@@ -25,10 +25,10 @@ import { ORG_PAGES, type OrgPage } from './pages';
 
 for (const [lang, words] of [['en', en], ['sl', sl]] as const) i18n.addResourceBundle(lang, 'translation', { org: words }, true, false);
 
-/** The pages of an organisation: the first, those of its modules that there are, in its order, and those that all have. */
+/** The pages of an organisation: the first and the warnings, those of its modules that there are, in its order, and those that all have. */
 export const pagesOf = (modules: string[]): OrgPage[] => {
-  const [first, ...all] = ORG_PAGES.filter((p) => !p.module);
-  return [first!, ...modules.flatMap((m) => ORG_PAGES.filter((p) => p.module === m)), ...all];
+  const all = ORG_PAGES.filter((p) => !p.module);
+  return [...all.filter((p) => p.early), ...modules.flatMap((m) => ORG_PAGES.filter((p) => p.module === m)), ...all.filter((p) => !p.early)];
 };
 
 /** The answer as the pages are given it. */

@@ -631,6 +631,8 @@ export type AlertFilter = {
   state: 'open' | 'closed' | 'all';
   classes: AlertClass[];
   min_level?: 'warning' | 'alarm';
+  /** entity ids: only what lies there */
+  municipality?: number[];
 };
 
 /** Alerts by state, class and level, the newest first, a page at a time. */
@@ -646,6 +648,7 @@ export function useAlertList(filter: AlertFilter, lang: string, enabled = true) 
               state: filter.state,
               class: filter.classes,
               min_level: filter.min_level,
+              municipality: filter.municipality,
               limit: 100,
               cursor: pageParam,
               lang: lang === 'sl' ? 'sl' : 'en',

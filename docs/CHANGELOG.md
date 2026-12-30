@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: A portal has a page of its warnings (code)
+
+- `/org/<slug>/alerts`, second in the menu of every portal: ARSO's official warnings for it, what the forecasts expect, our open warnings with those of the neighbours under their names, and the past ones. Links to the alerts from within a portal lead there and no longer to the page of the whole country.
+- To deploy: build the web.
+
 ## 2026-12-30: Traffic and bicycles, a dashboard of a portal (code, D-237)
 
 - New: `GET /org/{slug}/boards/traffic` and the page `web/src/org/boards/traffic`: the road counters in and around the municipality by direction, the newest whole hour against the same hour of such days, the speed against the usual one in free traffic, today beside the usual workday and day off, the free bicycles and docks of every station, roadworks, and the weather on the roads.
