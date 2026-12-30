@@ -257,4 +257,5 @@ def test_the_pages_and_their_roles_are_those_of_the_site():
         least = re.search(r"least: '(\w+)'", entry)
         found.setdefault(path, least[1] if least else "viewer")
     assert news.PAGES.items() <= found.items()
-    assert set(found) - set(news.PAGES) <= {"now", "login", "*", "invite", "accept", "second-factor", "live"}
+    # a portal is for the members of one organisation: no piece of news leads there
+    assert set(found) - set(news.PAGES) <= {"now", "login", "*", "invite", "accept", "second-factor", "live", "org"}
