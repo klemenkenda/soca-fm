@@ -16,6 +16,8 @@ import { placeName } from '../../../placeName';
 import { useOrg } from '../../context';
 import { useFocus } from '../../maps/focusOf';
 import org from '../../org.module.css';
+import { HARDLY, useCover, WHOLE } from '../../useCover';
+import '../../words';
 import { newestOf, type Gauge, type Place } from './data';
 import { flowOf } from './useNow';
 import css from './floods.module.css';
@@ -32,6 +34,8 @@ export function Zones({ gauges, places }: { gauges: Gauge[]; places: Map<number,
   const { municipality } = useOrg();
   const [size, setSize] = useState<Size>('Q100');
   const exposure = useExposure('flood', size, 'category', municipality.entity_id);
+  const { cover: coverAt, waitFor } = useCover('flood');
+  const cover = coverAt(municipality.entity_id);
   return (
     <section className={org.card} aria-label={t('floods.zones.title')}>
       <h2>{t('floods.zones.title')}</h2>
@@ -50,14 +54,16 @@ export function Zones({ gauges, places }: { gauges: Gauge[]; places: Map<number,
             <ZoneMap size={size} gauges={gauges} places={places} />
           </Suspense>
         </div>
-        <Answer query={exposure}>
+        <Answer query={waitFor ?? exposure}>
           {(d) => {
             const buildings = d.items.filter((x) => x.subject === 'building');
             const sum = (of: 'n' | 'n_all' | 'people') => buildings.reduce((a, x) => a + (x[of] ?? 0), 0);
             const things = d.items.filter((x) => x.subject === 'entity' && x.n > 0 && !WATER_SUPPLY.has(x.category ?? ''));
-            if (sum('n_all') === 0) return <p className={org.quiet}>{t('exposure.unmappedLong')}</p>;
+            if (cover === 0 || sum('n_all') === 0) return <p className={org.quiet}>{t('exposure.unmappedLong')}</p>;
+            if (cover < HARDLY) return <p className={org.quiet}>{t('orgWhatIf.hardly', { share: formatNumber(100 * cover, lang, 1) })}</p>;
             return (
               <div>
+                {cover < WHOLE && <p>{t('orgWhatIf.part', { share: formatNumber(100 * cover, lang, 0) })}</p>}
                 <dl className={css.counts}>
                   <dt>{t('floods.zones.buildings')}</dt>
                   <dd><b>{formatCount(sum('n'), lang)}</b> <small>{t('floods.zones.ofAll', { n: formatCount(sum('n_all'), lang) })}</small></dd>

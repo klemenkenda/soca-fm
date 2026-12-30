@@ -15,7 +15,7 @@ from soca_fm.registry.doubtful import NOT_COMPARED
 from soca_fm.store.existing import existing
 
 from .access import Access
-from .registry import _POINT, RECENT, Box, places_in_towns
+from .registry import _POINT, RECENT, Box, measuring_in_towns
 
 LEVELS = ("info", "warning", "alarm")  # alert levels, the mildest first
 LATEST_MAX = 20_000  # entities in one answer
@@ -72,11 +72,13 @@ def latest(
     if type is not None:
         where.append("e.type = %(type)s")
         params["type"] = type
+    towns = ""
     if municipalities is not None:
-        where += [places_in_towns("e", access), f"l.ts >= {RECENT}"]
+        towns = f", {measuring_in_towns('mine', access)}"
+        where += ["e.entity_id IN (SELECT entity_id FROM inside)", f"l.ts >= {RECENT}"]
         params["towns"] = municipalities
     query = f"""
-        WITH mine AS MATERIALIZED ({_SERIES.format(where=" AND ".join(of_quantity))})
+        WITH mine AS MATERIALIZED ({_SERIES.format(where=" AND ".join(of_quantity))}){towns}
         SELECT t.*, (%(levels)s::text[])[(SELECT max(array_position(%(levels)s::text[], a.level)) FROM alert a
                                          WHERE a.series_id = t.series_id AND a.state <> 'closed')] AS alert_level
         FROM (

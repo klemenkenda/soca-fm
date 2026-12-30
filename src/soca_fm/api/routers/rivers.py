@@ -47,11 +47,14 @@ def rivers_now(
 def travel_times(request: Request, db: Database, access: Caller, municipalities: Towns = None) -> Response:
     """For pairs of gauges on the Sora rivers, from the upper to the lower one: the median over the flood waves on record
     and the middle half of them. **No promise of warning time:** in some waves the lower gauge rises first.
-    With `municipality`: the pairs whose lower gauge lies there, so `from_gauge` is what stands above it."""
+    With `municipality`: the pairs whose lower gauge lies there, so `from_gauge` is what stands above it,
+    and in `gauges` all that measure there: on most rivers no travel time is known."""
 
     def build() -> tuple[Any, list[int]]:
         rows = queries.travel_times(db.conn, access, municipalities)
-        now = queries.newest(db.conn, access, sorted({i for r in rows for i in (r["from_id"], r["to_id"])}))
+        there = queries.gauges(db.conn, access, municipalities) if municipalities is not None else []
+        ids = {i for r in rows for i in (r["from_id"], r["to_id"])} | {g["entity_id"] for g in there}
+        now = queries.newest(db.conn, access, sorted(ids))
         sources = queries.source_ids(db.conn, access)
         items = [
             {
@@ -71,6 +74,7 @@ def travel_times(request: Request, db: Database, access: Caller, municipalities:
             "step_minutes": 30,
             "reckoned_at": max((r["reckoned_at"] for r in rows), default=None),
             "items": items,
+            "gauges": [{**g, "newest": now.get(g["entity_id"], [])} for g in there],
             "attribution": credits(request, db, sources),
         }, sources
 

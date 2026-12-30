@@ -874,10 +874,13 @@ export function rivers(table: Record<string, Answer>): Record<string, Answer> {
   const days = Array.from({ length: 9000 }, (_, i) => 12 + 6 * Math.sin(i / 58) + (i % 1130 === 700 ? 150 + (i % 7) * 20 : 0));
   table['GET /api/v1/series/days'] = { body: { first: '2000-01-01', series: [{ key: 'days-4', series_id: 234, entity_id: 205, unit: 'm3/s', values: days }], attribution: [credit] } };
   const exposure = table['GET /api/v1/exposure']!.body as object;
+  const own = (table['GET /api/v1/org/example']!.body as { municipality: { entity_id: number } }).municipality.entity_id;
   const [of, size] = [{ people: 0, people_all: 0 }, { Q10: 0.1, Q100: 1, Q500: 2.2 } as Record<string, number>];
   table['GET /api/v1/exposure'] = {
     body: (_: unknown, url: URL) => {
       const scenario = url.searchParams.get('scenario')!;
+      // the map has all buildings of the municipality
+      if (scenario === 'valid') return { ...exposure, scenario, items: [{ municipality_id: own, municipality: 'Example', n: 4300, n_all: 4300 }] };
       const n = (x: number) => Math.round(x * size[scenario]!);
       return {
         ...exposure, scenario,
