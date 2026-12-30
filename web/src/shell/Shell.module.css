@@ -128,8 +128,9 @@
     display: flex; align-items: center; gap: 14px; height: 56px; padding: 0 14px;
     background: var(--bar); border-bottom: 1px solid var(--line);
   }
-  .barBrand { display: flex; align-items: center; gap: 10px; color: var(--fg); }
+  .barBrand { min-width: 0; display: flex; align-items: center; gap: 10px; color: var(--fg); }
   .barBrand .mark { width: 26px; height: 26px; }
+  .barBrand .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .menuButton {
     display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; font: inherit; font-size: 13.5px;
     color: var(--fg); background: transparent; border: 1px solid var(--line-strong); border-radius: var(--radius-s); cursor: pointer;

@@ -1,8 +1,8 @@
 {
   "for": "An internal page for this municipality. Only its group and the administrators see it.",
   "reach": "With the neighbouring municipalities",
+  "whole": "The whole of SOCA-DT",
   "nav": {
-    "label": "Pages: {{name}}",
     "overview": "Overview",
     "situation": "Situation board",
     "forecasts": "Forecasts",

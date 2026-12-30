@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: A portal is the whole of SOCA-DT, cut to its municipality (code)
+
+- `/org/<slug>` has the usual menu with its own pages and the name and emblem of the organisation beside "SOCA-DT", and no longer the menu of the whole site. The first page begins with the situation board.
+- Who has not logged in gets the login on the page itself, the same for every address. The members of an organisation, other than operators and admins, come to their portal from `/` as well.
+- The menu of the whole site names no portal, to nobody; "/" is "Slovenia now".
+- To deploy: build the web.
+
 ## 2026-12-30: A portal shows the last laboratory samples of the rivers (code)
 
 - A card of its own on the first page: for each place the date of the last sample, five measurements, and the others behind one line. They are no longer missing only because they are not of today, and they do not stand among the values of now.

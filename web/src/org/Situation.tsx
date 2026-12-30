@@ -41,6 +41,17 @@ export function cutTo(data: BoardData, org: Org): BoardData {
 }
 
 export function OrgSituation() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p className={own.lead}>{t('org.situation.lead')}</p>
+      <Now />
+    </>
+  );
+}
+
+/** The board alone, which the first page has too. */
+export function Now() {
   const { t, i18n } = useTranslation();
   const org = useOrg();
   const narrow = useNarrow();
@@ -53,20 +64,14 @@ export function OrgSituation() {
     [org, narrow],
   );
   const calm = data.alerts.length + data.expected.length + data.events.length + data.official.length + data.nowAtRisk.length + (data.power?.cuts.length ?? 0) + (data.road?.length ?? 0) === 0;
+  if (live.loading) return <Loading />;
   return (
     <>
-      <p className={own.lead}>{t('org.situation.lead')}</p>
-      {live.loading ? (
-        <Loading />
-      ) : (
-        <>
-          {calm && !live.failed && <p className={own.lead}>{t('org.situation.calm')}</p>}
-          <div className={css.around}>
-            <BoardPicture data={data} line={live.failed || roads.isError ? t('board.incomplete') : null} linked part={part} />
-          </div>
-          <Attribution credits={live.credits} />
-        </>
-      )}
+      {calm && !live.failed && <p className={own.lead}>{t('org.situation.calm')}</p>}
+      <div className={css.around}>
+        <BoardPicture data={data} line={live.failed || roads.isError ? t('board.incomplete') : null} linked part={part} />
+      </div>
+      <Attribution credits={live.credits} />
     </>
   );
 }
