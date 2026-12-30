@@ -70,6 +70,7 @@ def test_the_dashboard_of_a_portal(portal):  # noqa: F811
         put("police_accidents", "traffic_accident", "2024-06-01T10:00Z", own, 1, severity=4)
         put("police_accidents", "traffic_accident", "2025-06-30T10:00Z", own, 1, severity=2)
         put("seismic", "earthquake", "2020-06-30T10:00Z", None, magnitude=1.8, point=True)
+        put("seismic", "earthquake", "2019-06-30T10:00Z", None, 6, magnitude=0.7, point=True)
 
     def ask(area="own"):
         r = who["member"].get(V1 + "/org/example/boards/safety", params={"area": area})
@@ -81,7 +82,8 @@ def test_the_dashboard_of_a_portal(portal):  # noqa: F811
     assert closed.accidents.years == [2024, 2025] and closed.accidents.rate_years == [2024, 2024]
     (crash,) = closed.accidents.towns
     assert (crash.all, crash.injured, crash.dead) == ([3, 1], [0, 1], [1, 0])
-    assert closed.earthquakes.count == 1 and closed.earthquakes.strongest[0].magnitude == 1.8
+    assert closed.earthquakes.count == 7 and len(closed.earthquakes.strongest) == 5 and closed.earthquakes.strongest[0].magnitude == 1.8
+    assert closed.earthquakes.first.year == 2019  # of all, not only of the strongest
     with twin.connect() as conn:
         group = conn.execute("SELECT group_id FROM user_group").fetchone()[0]
         auth.users.grant(conn, SYSTEM, "sos112", group_id=group)

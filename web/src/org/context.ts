@@ -1,6 +1,7 @@
 // What every page of an organisation's portal is given (`/org/:slug`): whose it is, and where it lies.
 import { createContext, useContext } from 'react';
 
+import type { Schemas } from '../api/client';
 import { inside } from '../components/overview/geo';
 
 export type Geometry = { [key: string]: unknown };
@@ -30,6 +31,8 @@ export interface Org {
   dashboards: string[];
   /** Those made for portals that it has, in their order (`boards/index.ts`). */
   boards: string[];
+  /** Who distributes electricity in them, and whether its power cuts are here (`useCutsGap`); null for who may not see cuts. */
+  distributors?: Schemas['OrgDistributor'][] | null;
   /** All of it, when this is the municipality alone: for what a reader always needs from beside it. */
   whole?: Org;
 }

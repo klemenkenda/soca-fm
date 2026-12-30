@@ -45,6 +45,7 @@ export function orgOf(answer: OrgAnswer): Org {
     modules: answer.modules,
     dashboards: answer.dashboards,
     boards: answer.boards ?? [], // an API of before has none
+    distributors: answer.distributors,
   };
 }
 

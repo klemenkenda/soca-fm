@@ -155,6 +155,27 @@ def registered(conn: Conn, access: Access, ids: list[int]) -> dict[str, int]:
     return {str(name): int(n) for name, n in rows if name}
 
 
+def codes(conn: Conn, access: Access, ids: list[int]) -> dict[int, int]:
+    """{municipality: its code in the register of spatial units}; one without a code is not in it."""
+    rows = conn.execute(
+        f"""SELECT e.entity_id, (e.attrs->'register'->>'code')::int FROM entity e WHERE e.entity_id = ANY(%s) AND {existing("e")}
+               AND e.type = 'municipality' AND e.attrs->'register' ? 'code' AND {access.clause("e.access_class", place="e.entity_id")}""",
+        [ids],
+    ).fetchall()
+    return {int(i): int(code) for i, code in rows}
+
+
+def seen(conn: Conn, access: Access, names: list[str]) -> set[str]:
+    """Those of these sources that the caller sees, or that a portal opens to them in its area."""
+    opened = sorted({n for a in access.areas for n in a.sources})
+    rows = conn.execute(
+        f"""SELECT so.name FROM source so WHERE so.name = ANY(%(names)s)
+               AND ({access.clause("so.access_class", "so.source_id")} OR so.source_id = ANY(%(opened)s))""",
+        {"names": names, "opened": opened},
+    ).fetchall()
+    return {str(r[0]) for r in rows}
+
+
 def terms(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
     """Whose these sources are and on what terms: those of them that the caller sees, or that a portal opens in its
     area; the caller of this names one of the latter only for what it has there."""
@@ -194,4 +215,4 @@ def delays(conn: Conn, sources: dict[int, str], now: dt.datetime) -> dict[tuple[
     return out
 
 
-__all__ = ["delays", "emblem", "measured", "org", "orgs", "registered", "sensors", "terms", "towns"]
+__all__ = ["codes", "delays", "emblem", "measured", "org", "orgs", "registered", "seen", "sensors", "terms", "towns"]

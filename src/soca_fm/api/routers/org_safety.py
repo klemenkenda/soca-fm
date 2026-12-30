@@ -8,7 +8,6 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query, Request
 from starlette.responses import Response
 
-from soca_fm.store.queries import events
 from soca_fm.store.queries import safety as queries
 
 from .. import models, safety
@@ -95,15 +94,14 @@ def safety_and_outages(
             ],
         }  # fmt: skip
 
-    quakes = events.events(conn, access, types=["earthquake"], source="seismic", municipalities=ids, limit=1000)
+    quakes = queries.earthquakes(conn, access, ids, STRONGEST)
     shakes = None
     if quakes:
         used |= {q["source_id"] for q in quakes}
-        strong = sorted(quakes, key=lambda q: (-(q["magnitude"] or 0), -q["t_start"].timestamp()))[:STRONGEST]
         shakes = {
-            "count": len(quakes),
-            "first": min(q["t_start"] for q in quakes),
-            "strongest": [{"event_id": q["event_id"], "ts": q["t_start"], "magnitude": q["magnitude"]} for q in strong],
+            "count": quakes[0]["n"],
+            "first": quakes[0]["first"],
+            "strongest": [{"event_id": q["event_id"], "ts": q["t_start"], "magnitude": q["magnitude"]} for q in quakes],
         }
     return _send(
         {

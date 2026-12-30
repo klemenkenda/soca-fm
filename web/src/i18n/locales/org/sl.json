@@ -138,6 +138,12 @@
     "hours_few": "Dogodki po urah, zadnji {{count}} dnevi",
     "hours_other": "Dogodki po urah, zadnjih {{count}} dni"
   },
+  "cutsGap": {
+    "all": "Izklopov Elektra {{company}} tu nimamo.",
+    "part": "Izklopov Elektra {{company}}, ki oskrbuje del občine, tu nimamo.",
+    "places": "Izklopov Elektra {{company}} tu nimamo: {{places}}.",
+    "inPart": "delno"
+  },
   "upstream": {
     "title": "Gorvodno",
     "hours": "visoka voda od tu do {{to}} običajno potuje približno {{n}} h",

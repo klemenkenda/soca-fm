@@ -1,0 +1,213 @@
+code,municipality,companies
+1,Ajdovščina,Elektro Primorska
+2,Beltinci,Elektro Maribor
+3,Bled,Elektro Gorenjska
+4,Bohinj,Elektro Gorenjska
+5,Borovnica,Elektro Ljubljana
+6,Bovec,Elektro Primorska
+7,Brda,Elektro Primorska
+8,Brezovica,Elektro Ljubljana
+9,Brežice,Elektro Celje
+10,Tišina,Elektro Maribor
+11,Celje,Elektro Celje
+12,Cerklje na Gorenjskem,Elektro Gorenjska;Elektro Ljubljana
+13,Cerknica,Elektro Ljubljana
+14,Cerkno,Elektro Primorska
+15,Črenšovci,Elektro Maribor
+16,Črna na Koroškem,Elektro Celje
+17,Črnomelj,Elektro Ljubljana
+18,Destrnik,Elektro Maribor
+19,Divača,Elektro Primorska
+20,Dobrepolje,Elektro Ljubljana
+21,Dobrova-Polhov Gradec,Elektro Ljubljana
+22,Dol pri Ljubljani,Elektro Ljubljana
+23,Domžale,Elektro Ljubljana
+24,Dornava,Elektro Maribor
+25,Dravograd,Elektro Celje
+26,Duplek,Elektro Maribor
+27,Gorenja vas-Poljane,Elektro Ljubljana;Elektro Primorska
+28,Gorišnica,Elektro Maribor
+29,Gornja Radgona,Elektro Maribor
+30,Gornji Grad,Elektro Celje;Elektro Ljubljana
+31,Gornji Petrovci,Elektro Maribor
+32,Grosuplje,Elektro Ljubljana
+33,Šalovci,Elektro Maribor
+34,Hrastnik,Elektro Ljubljana
+35,Hrpelje-Kozina,Elektro Primorska
+36,Idrija,Elektro Ljubljana;Elektro Primorska
+37,Ig,Elektro Ljubljana
+38,Ilirska Bistrica,Elektro Primorska
+39,Ivančna Gorica,Elektro Ljubljana
+40,Izola,Elektro Primorska
+41,Jesenice,Elektro Gorenjska
+42,Juršinci,Elektro Maribor
+43,Kamnik,Elektro Ljubljana
+44,Kanal,Elektro Primorska
+45,Kidričevo,Elektro Maribor
+46,Kobarid,Elektro Primorska
+47,Kobilje,Elektro Maribor
+48,Kočevje,Elektro Ljubljana
+49,Komen,Elektro Primorska
+50,Koper,Elektro Primorska
+51,Kozje,Elektro Celje
+52,Kranj,Elektro Gorenjska
+53,Kranjska Gora,Elektro Gorenjska
+54,Krško,Elektro Celje
+55,Kungota,Elektro Maribor
+56,Kuzma,Elektro Maribor
+57,Laško,Elektro Celje;Elektro Ljubljana
+58,Lenart,Elektro Maribor
+59,Lendava,Elektro Maribor
+60,Litija,Elektro Ljubljana
+61,Ljubljana,Elektro Ljubljana
+62,Ljubno,Elektro Celje
+63,Ljutomer,Elektro Maribor
+64,Logatec,Elektro Ljubljana
+65,Loška dolina,Elektro Ljubljana
+66,Loški Potok,Elektro Ljubljana
+67,Luče,Elektro Celje;Elektro Ljubljana
+68,Lukovica,Elektro Ljubljana
+69,Majšperk,Elektro Maribor
+70,Maribor,Elektro Maribor
+71,Medvode,Elektro Gorenjska;Elektro Ljubljana
+72,Mengeš,Elektro Ljubljana
+73,Metlika,Elektro Ljubljana
+74,Mežica,Elektro Celje
+75,Miren-Kostanjevica,Elektro Primorska
+76,Mislinja,Elektro Celje
+77,Moravče,Elektro Ljubljana
+78,Moravske Toplice,Elektro Maribor
+79,Mozirje,Elektro Celje
+80,Murska Sobota,Elektro Maribor
+81,Muta,Elektro Celje
+82,Naklo,Elektro Gorenjska
+83,Nazarje,Elektro Celje
+84,Nova Gorica,Elektro Primorska
+85,Novo mesto,Elektro Ljubljana
+86,Odranci,Elektro Maribor
+87,Ormož,Elektro Maribor
+88,Osilnica,Elektro Ljubljana
+89,Pesnica,Elektro Maribor
+90,Piran,Elektro Primorska
+91,Pivka,Elektro Primorska
+92,Podčetrtek,Elektro Celje
+93,Podvelka,Elektro Maribor
+94,Postojna,Elektro Primorska
+95,Preddvor,Elektro Gorenjska
+96,Ptuj,Elektro Maribor
+97,Puconci,Elektro Maribor
+98,Rače-Fram,Elektro Maribor
+99,Radeče,Elektro Ljubljana
+100,Radenci,Elektro Maribor
+101,Radlje ob Dravi,Elektro Celje;Elektro Maribor
+102,Radovljica,Elektro Gorenjska
+103,Ravne na Koroškem,Elektro Celje
+104,Ribnica,Elektro Ljubljana
+105,Rogašovci,Elektro Maribor
+106,Rogaška Slatina,Elektro Celje
+107,Rogatec,Elektro Celje;Elektro Maribor
+108,Ruše,Elektro Maribor
+109,Semič,Elektro Ljubljana
+110,Sevnica,Elektro Celje;Elektro Ljubljana
+111,Sežana,Elektro Primorska
+112,Slovenj Gradec,Elektro Celje
+113,Slovenska Bistrica,Elektro Maribor
+114,Slovenske Konjice,Elektro Maribor
+115,Starše,Elektro Maribor
+116,Sveti Jurij ob Ščavnici,Elektro Maribor
+117,Šenčur,Elektro Gorenjska
+118,Šentilj,Elektro Maribor
+119,Šentjernej,Elektro Ljubljana
+120,Šentjur,Elektro Celje
+121,Škocjan,Elektro Ljubljana
+122,Škofja Loka,Elektro Gorenjska;Elektro Ljubljana
+123,Škofljica,Elektro Ljubljana
+124,Šmarje pri Jelšah,Elektro Celje
+125,Šmartno ob Paki,Elektro Celje
+126,Šoštanj,Elektro Celje
+127,Štore,Elektro Celje
+128,Tolmin,Elektro Primorska
+129,Trbovlje,Elektro Ljubljana
+130,Trebnje,Elektro Ljubljana
+131,Tržič,Elektro Gorenjska
+132,Turnišče,Elektro Maribor
+133,Velenje,Elektro Celje
+134,Velike Lašče,Elektro Ljubljana
+135,Videm,Elektro Maribor
+136,Vipava,Elektro Primorska
+137,Vitanje,Elektro Maribor
+138,Vodice,Elektro Ljubljana
+139,Vojnik,Elektro Celje
+140,Vrhnika,Elektro Ljubljana
+141,Vuzenica,Elektro Celje
+142,Zagorje ob Savi,Elektro Ljubljana
+143,Zavrč,Elektro Maribor
+144,Zreče,Elektro Maribor
+146,Železniki,Elektro Gorenjska;Elektro Primorska
+147,Žiri,Elektro Ljubljana
+148,Benedikt,Elektro Maribor
+149,Bistrica ob Sotli,Elektro Celje
+150,Bloke,Elektro Ljubljana
+151,Braslovče,Elektro Celje
+152,Cankova,Elektro Maribor
+153,Cerkvenjak,Elektro Maribor
+154,Dobje,Elektro Celje
+155,Dobrna,Elektro Celje
+156,Dobrovnik,Elektro Maribor
+157,Dolenjske Toplice,Elektro Ljubljana
+158,Grad,Elektro Maribor
+159,Hajdina,Elektro Maribor
+160,Hoče-Slivnica,Elektro Maribor
+161,Hodoš,Elektro Maribor
+162,Horjul,Elektro Ljubljana
+163,Jezersko,Elektro Gorenjska
+164,Komenda,Elektro Ljubljana
+165,Kostel,Elektro Ljubljana
+166,Križevci,Elektro Maribor
+167,Lovrenc na Pohorju,Elektro Maribor
+168,Markovci,Elektro Maribor
+169,Miklavž na Dravskem polju,Elektro Maribor
+170,Mirna Peč,Elektro Ljubljana
+171,Oplotnica,Elektro Maribor
+172,Podlehnik,Elektro Maribor
+173,Polzela,Elektro Celje
+174,Prebold,Elektro Celje;Elektro Ljubljana
+175,Prevalje,Elektro Celje
+176,Razkrižje,Elektro Maribor
+177,Ribnica na Pohorju,Elektro Maribor
+178,Selnica ob Dravi,Elektro Maribor
+179,Sodražica,Elektro Ljubljana
+180,Solčava,Elektro Celje
+181,Sveta Ana,Elektro Maribor
+182,Sveti Andraž v Slov. goricah,Elektro Maribor
+183,Šempeter-Vrtojba,Elektro Primorska
+184,Tabor,Elektro Celje;Elektro Ljubljana
+185,Trnovska vas,Elektro Maribor
+186,Trzin,Elektro Ljubljana
+187,Velika Polana,Elektro Maribor
+188,Veržej,Elektro Maribor
+189,Vransko,Elektro Celje;Elektro Ljubljana
+190,Žalec,Elektro Celje;Elektro Ljubljana
+191,Žetale,Elektro Maribor
+192,Žirovnica,Elektro Gorenjska
+193,Žužemberk,Elektro Ljubljana
+194,Šmartno pri Litiji,Elektro Ljubljana
+195,Apače,Elektro Maribor
+196,Cirkulane,Elektro Maribor
+197,Kostanjevica na Krki,Elektro Celje;Elektro Ljubljana
+198,Makole,Elektro Maribor
+199,Mokronog-Trebelno,Elektro Celje;Elektro Ljubljana
+200,Poljčane,Elektro Maribor
+201,Renče-Vogrsko,Elektro Primorska
+202,Središče ob Dravi,Elektro Maribor
+203,Straža,Elektro Ljubljana
+204,Sveta Trojica v Slovenskih goricah,Elektro Maribor
+205,Sveti Tomaž,Elektro Maribor
+206,Šmarješke Toplice,Elektro Ljubljana
+207,Gorje,Elektro Gorenjska
+208,Log-Dragomer,Elektro Ljubljana
+209,Rečica ob Savinji,Elektro Celje
+210,Sveti Jurij v Slovenskih goricah,Elektro Maribor
+211,Šentrupert,Elektro Celje;Elektro Ljubljana
+212,Mirna,Elektro Celje;Elektro Ljubljana
+213,Ankaran,Elektro Primorska

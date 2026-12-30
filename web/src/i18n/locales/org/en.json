@@ -124,6 +124,12 @@
     "hours_one": "Events by hour, last day",
     "hours_other": "Events by hour, last {{count}} days"
   },
+  "cutsGap": {
+    "all": "We do not have the power cuts of Elektro {{company}} here.",
+    "part": "We do not have the power cuts of Elektro {{company}}, which supplies a part of the municipality, here.",
+    "places": "We do not have the power cuts of Elektro {{company}} here: {{places}}.",
+    "inPart": "in part"
+  },
   "upstream": {
     "title": "Upstream",
     "hours": "high water usually takes about {{n}} h from here to {{to}}",

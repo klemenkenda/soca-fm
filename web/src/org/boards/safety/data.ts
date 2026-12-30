@@ -28,7 +28,7 @@ export const PAST = ['intervention', 'traffic_accident', 'reported_accident', 'p
 
 export function useWatched(phase: 'now' | 'coming' | 'over', municipality: number[], start?: string) {
   const query = useEventPhase(phase, { type: phase === 'over' ? PAST : WATCHED, municipality, ...(start ? { start } : {}) });
-  return { items: query.data?.pages.flatMap((p) => p.items as EventItem[]).filter((e) => e.type !== PRIVATE), credits: query.data?.pages.flatMap((p) => p.attribution) ?? [], isError: query.isError };
+  return { items: query.data?.pages.flatMap((p) => p.items as EventItem[]).filter((e) => e.type !== PRIVATE), credits: query.data?.pages.flatMap((p) => p.attribution) ?? [], more: query.hasNextPage, isError: query.isError };
 }
 
 /** All kinds together in each year, or one of them. */

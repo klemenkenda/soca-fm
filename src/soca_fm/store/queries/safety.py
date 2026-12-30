@@ -11,6 +11,8 @@ from psycopg.rows import dict_row
 
 from soca_fm.auth.access import Access
 
+from .registry import in_towns
+
 Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
 TZ = "Europe/Ljubljana"
@@ -64,6 +66,18 @@ def accidents(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
     )
 
 
+def earthquakes(conn: Conn, access: Access, ids: list[int], strongest: int) -> list[Row]:
+    """The strongest with their epicentre in these municipalities; each with the number of all and the time of the first."""
+    return _rows(
+        conn,
+        f"""SELECT e.event_id, e.source_id, e.t_start, e.magnitude, count(*) OVER ()::int AS n, min(e.t_start) OVER () AS first
+              FROM event e JOIN source so ON so.source_id = e.source_id AND so.name = 'seismic'
+             WHERE e.type = 'earthquake' AND {access.clause("e.access_class", "e.source_id", event="e")} AND {in_towns("e.geom", access)}
+             ORDER BY e.magnitude DESC NULLS LAST, e.t_start DESC LIMIT %(strongest)s""",
+        {"towns": ids, "strongest": strongest},
+    )
+
+
 def covers(conn: Conn, access: Access, source: str) -> tuple[dt.date, dt.date] | None:
     """The first and the last day of a report in the whole country: a quiet month in one municipality is no gap in it."""
     row = conn.execute(
@@ -85,4 +99,4 @@ def begun(conn: Conn, access: Access, sources: list[str]) -> dict[str, Any]:
     return {str(name): first for name, first in rows}
 
 
-__all__ = ["KINDS", "accidents", "begun", "covers", "interventions", "towns"]
+__all__ = ["KINDS", "accidents", "begun", "covers", "earthquakes", "interventions", "towns"]

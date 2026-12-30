@@ -15,6 +15,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from soca_fm.completeness import ZONE
+from soca_fm.infra import distributors
 from soca_fm.registry.plain import words
 from soca_fm.rules import notify
 from soca_fm.store.queries import alerts as alert_queries
@@ -81,8 +82,27 @@ def org(slug: Named, db: Database, access: Caller, lang: Lang) -> Response:
             "boards": row["boards"],
             "modules": row["modules"],
             "emblem": emblem,
+            "distributors": _distributors(db, access, [t["entity_id"] for t in towns]),
         }
     )
+
+
+def _distributors(db: Db, access: Access, ids: list[int]) -> list[dict[str, Any]] | None:
+    """The companies in these municipalities, and whether the caller has their power cuts here."""
+    seen = queries.seen(db.conn, access, sorted(set(distributors.CUTS.values())))
+    if "power_cuts" not in seen:
+        return None
+    codes = queries.codes(db.conn, access, ids)
+    of = {i: distributors.companies().get(codes[i], ()) for i in ids if i in codes}
+    return [
+        {
+            "company": company,
+            "municipalities": (its := [i for i in ids if company in of.get(i, ())]),
+            "part": [i for i in its if len(of[i]) > 1],
+            "covered": distributors.CUTS.get(company) in seen,
+        }
+        for company in sorted({c for found in of.values() for c in found})
+    ]
 
 
 @router.get(

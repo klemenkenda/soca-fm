@@ -10183,6 +10183,11 @@ export interface components {
              * @description Slugs in the order to show; those the caller may open.
              */
             dashboards: string[];
+            /**
+             * Distributors
+             * @description Null: power cuts are not for the caller.
+             */
+            distributors?: components["schemas"]["OrgDistributor"][] | null;
             emblem?: components["schemas"]["OrgEmblem"] | null;
             /** Modules */
             modules: ("situation" | "forecasts" | "dashboards" | "sensors" | "map" | "objects" | "scenarios")[];
@@ -10193,6 +10198,32 @@ export interface components {
             slug: string;
             /** Title */
             title: string;
+        };
+        /**
+         * OrgDistributor
+         * @description A company that distributes electricity in the municipality or in a neighbouring one.
+         */
+        OrgDistributor: {
+            /**
+             * Company
+             * @example Elektro Primorska
+             */
+            company: string;
+            /**
+             * Covered
+             * @description False: its power cuts are not among the events here. That none is shown then says nothing.
+             */
+            covered: boolean;
+            /**
+             * Municipalities
+             * @description Those it supplies, whole or in part.
+             */
+            municipalities: number[];
+            /**
+             * Part
+             * @description Of these, those where it is not the only one.
+             */
+            part: number[];
         };
         /** OrgEmblem */
         OrgEmblem: {
