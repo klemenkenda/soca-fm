@@ -3229,6 +3229,23 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Accidents
+         * @description Of the police; the last year may not be whole (`until`).
+         */
+        Accidents: {
+            /** Rate Years */
+            rate_years?: number[] | null;
+            /** Towns */
+            towns: components["schemas"]["TownAccidents"][];
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
+            /** Years */
+            years: number[];
+        };
         /** AcknowledgeMany */
         AcknowledgeMany: {
             /** Alert Ids */
@@ -14843,23 +14860,6 @@ export interface components {
              * @enum {string}
              */
             scenario: "Q10" | "Q100" | "Q500";
-        };
-        /**
-         * Accidents
-         * @description Of the police; the last year may not be whole (`until`).
-         */
-        Accidents: {
-            /** Rate Years */
-            rate_years?: number[] | null;
-            /** Towns */
-            towns: components["schemas"]["TownAccidents"][];
-            /**
-             * Until
-             * Format: date
-             */
-            until: string;
-            /** Years */
-            years: number[];
         };
     };
     responses: never;
