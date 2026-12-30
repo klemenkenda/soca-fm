@@ -28,11 +28,16 @@ export interface Org {
   modules: string[];
   /** The dashboards chosen for it, in their order. */
   dashboards: string[];
+  /** Those made for portals that it has, in their order (`boards/index.ts`). */
+  boards: string[];
   /** All of it, when this is the municipality alone: for what a reader always needs from beside it. */
   whole?: Org;
 }
 
 export const OrgContext = createContext<Org | null>(null);
+
+/** Whether the neighbours are added, for the switch in the heading; null where there are none. */
+export const ReachContext = createContext<{ wide: boolean; setWide: (wide: boolean) => void } | null>(null);
 
 /** Of an organisation, the municipality alone: what a page shows until somebody adds the neighbours. */
 export const alone = (org: Org): Org => ({ ...org, neighbours: [], ids: [org.municipality.entity_id], around: org.box, whole: org });

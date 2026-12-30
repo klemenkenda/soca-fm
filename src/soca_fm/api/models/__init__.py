@@ -139,6 +139,7 @@ from .ops import (
     OpsSilent,
     VerdictRequest,
 )
+from .org_boards import AirNoise
 from .orgs import Org, OrgSensors, OrgSources
 from .power_grid import PowerDay, PowerLines
 from .radiation import RadiationNights, RadiationRain, RadiationRules, RadiationSnow, RadiationStations
@@ -221,6 +222,7 @@ __all__ = [
     "AcknowledgeMany",
     "Acknowledged",
     "Acknowledgement",
+    "AirNoise",
     "Alert",
     "AlertArea",
     "AlertAreas",

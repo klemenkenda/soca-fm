@@ -4029,3 +4029,17 @@ The battery alone pays back soonest; every kW of panels adds to what is left and
 **What the triggers cost**, measured on a PC with two portals of 7,000 border points each: 100,000 new points spread over the country take 1.9 s instead of 1.1 s, all of them inside both areas 6.6 s instead of 1.1 s. Without a portal there is nothing to do. Changes that move nothing cost next to nothing.
 
 **Consequences.** Who is a member sees more on the public pages too, not only under `/org`. The grants are written to the audit log with the municipalities. Taking a source off the list closes it at once.
+
+## D-237: A portal has dashboards of its own, made in the code for any municipality (2026-12-30)
+
+**Context.** The user found the dashboards of a portal too general: they should be made for the municipality. The code is public and the next portal must work from its definition alone.
+
+**Decision.** Dashboards for portals are pages in the code (`web/src/org/boards/<name>`), and the definition of a portal names those it shows, in the order (`boards`; the names are in `BOARDS` of `soca_fm/auth/orgs.py`). The general dashboards appear only where the definition names them (`dashboards`).
+
+- **By the municipality, not by its name.** A dashboard asks for data by the numbers of the municipality and its neighbours. Nothing in it knows whose portal it is in.
+- **Only where its data are.** Each says first, in a sentence, how it is now in the municipality; the same sentence stands on its card. Without such data there is no card.
+- **Neighbours on demand:** the switch of the frame adds them to what stands below the sentence.
+- **Rights as everywhere:** a dashboard shows what the reader may see (D-236), and says nothing of what is left out for want of a right.
+- **Address:** `/org/<slug>/dashboards/<name>`, the same as for the general ones, so a definition may not name one of each with the same name.
+
+**Consequences.** A new dashboard is a folder, a line in the list and its name in `BOARDS`. Migration 0045 adds the column `boards`.

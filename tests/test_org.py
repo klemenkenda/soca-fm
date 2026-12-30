@@ -26,7 +26,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
 EXAMPLE = {
     "slug": "example", "title_en": "Example", "title_sl": "Primer", "group": "Example people",
     "municipality": OWN, "neighbours": [NEXT], "modules": ["situation", "sensors"],
-    "dashboards": ["closed", "open"],
+    "dashboards": ["closed", "open"], "boards": ["traffic", "air-noise"],
     "emblem": {"file": "example.svg", "alt_en": "A white triangle", "alt_sl": "Bel trikotnik"},
 }  # fmt: skip
 
@@ -110,6 +110,7 @@ def test_the_definition(portal):
     assert en.municipality.entity_id == town(twin, OWN) and en.modules == ["situation", "sensors"]
     assert en.bbox == (14.25, 46.10, 14.65, 46.35) and en.bbox_around == (14.05, 45.95, 14.65, 46.35)
     assert en.border["type"] == en.neighbours[0].border["type"] == "Polygon" and en.dashboards == ["closed", "open"]
+    assert en.boards == ["traffic", "air-noise"]
     sl = who["member"].get(V1 + "/org/example", params={"lang": "sl"}).json()
     assert sl["title"] == "Primer" and sl["emblem"]["alt"] == "Bel trikotnik"
     assert sl["dashboards"] == ["open"]  # the other is not for a member's class: its name is not told
@@ -150,7 +151,7 @@ def test_what_is_taken_as_an_emblem():
 def test_a_definition_that_does_not_fit_changes_nothing(portal, tmp_path, capsys):
     twin, _who, _ = portal  # noqa: F811
     for wrong in (
-        {"slug": "Not A Slug"}, {"modules": ["weather"]}, {"municipality": "Nowhere"}, {"dashboards": ["none"]},
+        {"slug": "Not A Slug"}, {"modules": ["weather"]}, {"boards": ["weather"]}, {"boards": ["open"]}, {"municipality": "Nowhere"}, {"dashboards": ["none"]},
         {"neighbours": [OWN]}, {"neighbours": [NEXT, NEXT]}, {"title_sl": ""}, {"password": "x"}, {"emblem": {"file": "gone.svg"}},
         {"emblem": {"file": "example.svg", "alt_en": "x"}},
     ):  # fmt: skip

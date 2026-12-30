@@ -1,0 +1,49 @@
+/* Air and noise in a municipality. The dust is one measure and has one colour; what is above WHO's value is orange. */
+.page { display: grid; gap: 20px; min-width: 0; }
+.page > * { min-width: 0; }
+.lead { max-width: 76ch; margin: 0 0 14px; font-size: 14.5px; }
+.limits { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.limits span::before { content: ''; display: inline-block; width: 16px; margin-right: 6px; border-top: 2px dashed var(--muted); vertical-align: 4px; }
+.name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.name a { color: inherit; font-weight: 600; text-decoration: none; }
+.name a:hover { text-decoration: underline; }
+.page small { color: var(--muted); font-size: 12.5px; }
+
+.rows, .two, .noise, .columns { margin: 0; padding: 0; list-style: none; }
+.rows li { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) minmax(0, 260px); gap: 6px 18px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+.rows li:first-child { border-top: 0; }
+.track { position: relative; display: block; height: 14px; background: var(--panel-2); border-radius: 0 4px 4px 0; }
+.track b { display: block; height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
+.track b[data-above], .columns li[data-above] b { background: var(--state-warning); }
+.track i { position: absolute; top: -4px; bottom: -4px; z-index: 1; border-left: 2px dashed var(--muted); }
+.value { display: flex; flex-direction: column; }
+
+.each, .pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 22px 28px; }
+.pairs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); }
+.each figure, .pairs figure { min-width: 0; margin: 0; }
+.each figcaption, .pairs figcaption { margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.plot { position: relative; height: 96px; border-bottom: 1px solid var(--line-strong); }
+.line { position: absolute; left: 0; right: 0; z-index: 1; border-top: 1px dashed var(--muted); pointer-events: none; }
+.columns { display: flex; gap: 2px; height: 100%; }
+/* the whole height answers the pointer, not only the column */
+.columns li { flex: 1 1 0; display: flex; align-items: flex-end; min-width: 0; }
+.columns li:hover { background: var(--chip); }
+.columns b { width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ends { display: flex; justify-content: space-between; margin: 3px 0 4px; font-size: 12px; color: var(--muted); }
+/* each name under its column */
+.week span { flex: 1 1 0; text-align: center; }
+
+.two { display: grid; gap: 8px; font-size: 13.5px; }
+.two li { display: grid; grid-template-columns: minmax(0, 130px) minmax(0, 1fr) 92px; gap: 10px; align-items: center; }
+.says { margin: 8px 0 0; font-size: 13.5px; }
+
+.noise li { display: flex; flex-wrap: wrap; gap: 8px 34px; padding: 10px 0; border-top: 1px solid var(--line); }
+.noise li:first-child { border-top: 0; }
+.noise .name { flex: 1 1 200px; }
+.level { display: flex; flex: 0 1 190px; flex-direction: column; font-size: 13.5px; }
+.level b { font-size: 19px; }
+
+@media (max-width: 640px) {
+  .rows li { grid-template-columns: minmax(0, 1fr); }
+}
