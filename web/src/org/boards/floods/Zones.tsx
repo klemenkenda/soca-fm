@@ -128,5 +128,5 @@ function ZoneMap({ size, gauges, places }: { size: Size; gauges: Gauge[]; places
       }),
     [gauges, places, t, i18n.language],
   );
-  return <LeafletMap base={base.data} dots={dots} cells={[]} cellDeg={0.05} selected={null} basemap="muted" dark={dark} onPick={() => undefined} onMap={setMap} label={t('floods.zones.mapOf')} focus={focus} />;
+  return <LeafletMap inPage base={base.data} dots={dots} cells={[]} cellDeg={0.05} selected={null} basemap="muted" dark={dark} onPick={() => undefined} onMap={setMap} label={t('floods.zones.mapOf')} focus={focus} />;
 }

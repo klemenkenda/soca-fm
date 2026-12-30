@@ -175,6 +175,8 @@ interface Props {
   selected: number | null;
   basemap: Basemap;
   dark: boolean;
+  /** It stands in the middle of a page that is scrolled: the wheel scrolls the page and does not zoom the map. */
+  inPage?: boolean;
   onPick: (id: number) => void;
   /** the map itself, for a page that adds layers of its own; null when it is taken down */
   onMap?: (map: L.Map | null) => void;
@@ -200,6 +202,7 @@ export function LeafletMap({
   selected,
   basemap,
   dark,
+  inPage = false,
   onPick,
   onMap,
   label,
@@ -219,6 +222,7 @@ export function LeafletMap({
   const pick = useRef(onPick);
   const tell = useRef(onMap);
   const pickArea = useRef(onPickArea);
+  const wheel = useRef(!inPage);
   const home = useRef(focus ? L.latLngBounds(cornersOf(focus.box)) : SI);
   useEffect(() => {
     pick.current = onPick;
@@ -231,6 +235,7 @@ export function LeafletMap({
     const m = L.map(box.current, {
       zoomSnap: 0.25,
       preferCanvas: true,
+      scrollWheelZoom: wheel.current,
       maxBounds: SI.pad(0.6),
       attributionControl: true,
     });
@@ -271,7 +276,7 @@ export function LeafletMap({
     const mark = () => (userMoving = true);
     const unmark = () => (userMoving = false);
     el.addEventListener('pointerdown', mark);
-    el.addEventListener('wheel', mark, { passive: true });
+    if (wheel.current) el.addEventListener('wheel', mark, { passive: true });
     el.addEventListener('keydown', mark);
     m.on('moveend zoomend', unmark);
     const seen =

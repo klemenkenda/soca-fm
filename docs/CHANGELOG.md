@@ -7,6 +7,10 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-31: The board of a portal tells the gauges nearest to high water (web)
 
 - Under "What is coming" there is room for three gauges: those whose forecast comes nearest to their first high-water mark, no longer the first by name.
+
+## 2026-12-31: The wheel over a map in a dashboard scrolls the page (code)
+
+- A map in the middle of a page took the wheel: whoever scrolled past it zoomed it out to the whole country, and the page stood still. In the dashboards of a portal, on the page of one event and on the page of sensors the wheel now scrolls the page; the map is zoomed with its buttons, a double click or two fingers.
 - To deploy: build the web.
 
 ## 2026-12-31: A long laboratory value on a phone (web)
