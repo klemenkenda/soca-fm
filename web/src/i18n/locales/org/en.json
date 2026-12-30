@@ -5,6 +5,7 @@
   "nav": {
     "overview": "Overview",
     "warnings": "Warnings",
+    "events": "Events",
     "situation": "Situation board",
     "forecasts": "Forecasts",
     "dashboards": "Dashboards",
@@ -108,7 +109,8 @@
     "before": "Previous events",
     "noBefore_one": "There were no events in the last {{count}} day.",
     "noBefore_other": "There were no events in the last {{count}} days.",
-    "older": "Show older"
+    "older": "Show older",
+    "search": "Search all events"
   },
   "now": {
     "hours_one": "Events by hour, last day",
