@@ -13,7 +13,7 @@ from starlette.responses import Response
 from soca_fm.store.queries import events as queries
 
 from .. import cache, models, shape
-from ..deps import Caller, Database, Lang, box, credits, named, utc
+from ..deps import Caller, Database, Lang, Towns, box, credits, named, utc
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND, inlined
 
@@ -84,6 +84,7 @@ def events(
     ] = None,
     source: Annotated[str | None, Query(description="Name of a source.", examples=["police_accidents"])] = None,
     entity: Annotated[int | None, Query(description="Id of the entity the events are tied to.")] = None,
+    municipalities: Towns = None,
     min_severity: Annotated[int | None, Query(ge=0, le=4, description="At least this severity.")] = None,
     open: Annotated[
         bool | None, Query(description="Road events only: still listed by the road operators (or no longer).")
@@ -126,6 +127,7 @@ def events(
             bbox=area,
             source=source,
             entity=entity,
+            municipalities=municipalities,
             min_severity=min_severity,
             open=open,
             phase=phase,

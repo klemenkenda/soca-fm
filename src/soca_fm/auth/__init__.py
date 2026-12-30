@@ -17,7 +17,7 @@ thin layer over these functions.
 Command line: ``python -m soca_fm.auth --help``.
 """
 
-from . import audit, groups, invitations, login, passwords, providers, sessions, tokens, totp, users
+from . import audit, groups, invitations, login, orgs, passwords, providers, sessions, tokens, totp, users
 from .access import CLASSES, ROLES, SCOPES, Access, for_user
 from .errors import AuthError, Forbidden, LoginRefused, WeakPassword
 from .request import (
@@ -58,6 +58,7 @@ __all__ = [
     "invitations",
     "login",
     "login_limiter",
+    "orgs",
     "passwords",
     "providers",
     "resolve",

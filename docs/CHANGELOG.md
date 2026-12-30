@@ -11,6 +11,20 @@ Times are local (CET) unless marked UTC.
 - The address of the page is a setting, `SOCA_FM_SORA_QUALITY_URL` in `configs/secrets.env`, and is written nowhere in the repository. Without it the job stops with a message that names the setting.
 - To deploy: pull, set `SOCA_FM_SORA_QUALITY_URL`, restart the loader **and** the API, only then start the job `sora_quality`, then the job `registry`, then build the web. No migration.
 
+## 2026-12-30: A portal for an organisation: who may open it, and its data (code, D-233)
+
+- New: `/org/{slug}`, `/org/{slug}/emblem` and `/org/{slug}/sensors` in the API. Admins and the members of the portal's group get an answer, everybody else the 404 of a name that does not exist. `/auth/me` lists the portals of the caller. The pages follow in other pull requests.
+- `municipality=` (may be repeated) on `/events`, `/alerts`, `/alerts/areas`, `/entities`, `/entities/types`, `/series`, `/latest`, `/map/sites`, `/forecasts/warnings` and the series and curves of a forecast. `/exposure` had it for one and takes several now.
+- A portal is written with `python -m soca_fm.auth org set FILE.json`, listed with `org list` and taken away with `org remove SLUG`. The file is not in the repository. The command makes the group when it is missing and gives no rights on sources.
+- To deploy: pull, `alembic upgrade head` (0041, a new table), then `jobs restart api`. Build the web when its pages come. The portal itself is set later, by an admin who has its file.
+
+## 2026-12-30: Temperature of the Sora rivers over four days, an early trial (code, D-234)
+
+- New group of forecasts, `water_temperature`: the daily means of today and the next three days at ARSO's gauges Zminec, Vešter and Suha I. Every day at 08:20 UTC, from the last two daily means and ECMWF's air temperature.
+- Weather inputs can now be the mean over a step (`how: mean`); a temperature read between two values gave that of midnight.
+- `readings_every` says how often a reading comes where the registry does not: without it one reading would have passed for a day.
+- To deploy: pull; restart the worker that makes the forecasts; `jobs restart api`; `jobs restart chat`; web build. No migration, nothing to download.
+
 ## 2026-12-30: Energy-Charts: a server error counts as no answer (code)
 
 - On 30 December from 15:23 to 15:25 the API answered all six requests of the job with 503. Only no answer, 403 and 429 were noted for the rest of one try a day, so the job would have sent six requests again at every start. Now the first 5xx ends the asking in that run and is noted like the others: the next try is 24 hours later.

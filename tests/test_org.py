@@ -1,0 +1,364 @@
+"""The portal of an organisation (D-233): who may open it, what is in it, and whether its sensors work.
+The municipality and everybody in it are invented."""
+
+import datetime as dt
+import json
+
+import pytest
+
+pytest.importorskip("fastapi")
+pytest.importorskip("psycopg")
+
+from fastapi.testclient import TestClient  # noqa: E402
+from test_api import V1, app, twin  # noqa: E402, F401  (fixtures)
+
+from soca_fm import auth  # noqa: E402
+from soca_fm.api import deps, models, sensors  # noqa: E402
+from soca_fm.auth import cli, orgs  # noqa: E402
+
+SYSTEM = auth.Access.system()
+OWN, NEXT = "Velika Občina", "Example Next Door"
+SVG = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 9 9">'
+    b'<defs><path id="a" d="M0 0h9v9z"/></defs><use xlink:href="#a" fill="url(#g)"/></svg>'
+)
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 20
+EXAMPLE = {
+    "slug": "example", "title_en": "Example", "title_sl": "Primer", "group": "Example people",
+    "municipality": OWN, "neighbours": [NEXT], "modules": ["situation", "sensors"],
+    "dashboards": ["closed", "open"],
+    "emblem": {"file": "example.svg", "alt_en": "A white triangle", "alt_sl": "Bel trikotnik"},
+}  # fmt: skip
+
+
+@pytest.fixture
+def portal(twin, app, monkeypatch, tmp_path):  # noqa: F811
+    """The twin with a second municipality, two dashboards and the portal; clients by who asks."""
+    app.state.anonymous_per_minute = app.state.authenticated_per_minute = 100_000
+    with twin.connect() as conn:
+        conn.execute(
+            "INSERT INTO entity (type, name, geom) VALUES ('municipality', %s, ST_MakeEnvelope(14.05, 45.95, 14.25, 46.12, 4326))",
+            [NEXT],
+        )
+        for slug, cls in (("open", "public"), ("closed", "internal")):
+            conn.execute(
+                "INSERT INTO dashboard (slug, title_en, title_sl, access_class, spec) VALUES (%s, 'x', 'x', %s, %s)",
+                [slug, cls, json.dumps({"layout": [], "filters": {}, "widgets": {}})],
+            )
+        people = {
+            "member": auth.users.create(conn, SYSTEM, "member", "M", "Elsewhere"),
+            "outsider": auth.users.create(conn, SYSTEM, "outsider", "O", "Elsewhere", role="operator", data_class="internal"),
+            "admin": auth.users.create(conn, SYSTEM, "admin", "A", "Here", role="admin"),
+            "duty": auth.users.create(conn, SYSTEM, "duty", "D", "Elsewhere", role="operator"),
+        }  # fmt: skip
+        (tmp_path / "example.svg").write_bytes(SVG)
+        (tmp_path / "example.json").write_text(json.dumps(EXAMPLE), encoding="utf-8")
+        assert orgs.put_file(conn, SYSTEM, tmp_path / "example.json") == "example"
+        group = conn.execute("SELECT group_id FROM user_group WHERE name = 'Example people'").fetchone()[0]
+        for who in ("member", "duty"):
+            auth.groups.add(conn, SYSTEM, group, people[who])
+
+    def resolve(conn, session_cookie=None, bearer=None, ip=None):
+        name, _, narrow = bearer.partition(":")
+        scopes = frozenset({"read"}) if narrow else None
+        return auth.for_user(conn, people[name], via="token" if narrow else "session", scopes=scopes)
+
+    monkeypatch.setattr(deps, "resolve", resolve)
+    who = {n: TestClient(app, headers={"Authorization": f"Bearer {n}"}) for n in (*people, "member:read")}
+    return twin, {**who, "nobody": TestClient(app)}, group
+
+
+def ids(twin, query, *args):  # noqa: F811
+    with twin.connect() as conn:
+        return [r[0] for r in conn.execute(query, args).fetchall()]
+
+
+def town(twin, name):  # noqa: F811
+    return ids(twin, "SELECT entity_id FROM entity WHERE type = 'municipality' AND name = %s", name)[0]
+
+
+# ------------------------------------------------------------------ who may open it
+def test_only_members_and_admins_open_it_and_to_others_it_does_not_exist(portal):
+    twin, who, group = portal  # noqa: F811
+    for tail in ("", "/sensors", "/emblem"):
+        for name in ("member", "admin", "duty"):
+            r = who[name].get(f"{V1}/org/example{tail}")
+            assert r.status_code == 200 and "no-store" in r.headers["cache-control"], (name, tail)
+        for name in ("nobody", "outsider", "member:read"):  # an operator of ours is no member; a token for public data
+            r, none = (who[name].get(f"{V1}/org/{slug}{tail}") for slug in ("example", "no-such"))
+            assert r.status_code == none.status_code == 404
+            assert r.json() | {"instance": ""} == none.json() | {"instance": ""}
+    names = {n: [o["slug"] for o in who[n].get(V1 + "/auth/me").json()["orgs"]] for n in who}
+    assert {n for n, slugs in names.items() if slugs == ["example"]} == {"member", "admin", "duty"}
+    assert all(names[n] == [] for n in ("nobody", "outsider", "member:read"))
+    assert "example" not in who["outsider"].get(V1 + "/auth/me").text
+
+    with twin.connect() as conn:  # who leaves the group is out at once; without a group only admins are left
+        member = conn.execute("SELECT user_id FROM app_user WHERE login = 'member'").fetchone()[0]
+        auth.groups.remove(conn, SYSTEM, group, member)
+    assert who["member"].get(V1 + "/org/example").status_code == 404
+    with twin.connect() as conn:
+        auth.groups.delete(conn, SYSTEM, group)
+    assert who["duty"].get(V1 + "/org/example").status_code == 404
+    assert who["admin"].get(V1 + "/org/example").status_code == 200
+
+
+def test_the_definition(portal):
+    twin, who, _ = portal  # noqa: F811
+    en = models.Org.model_validate(who["admin"].get(V1 + "/org/example").json())
+    assert (en.title, en.municipality.name, [n.name for n in en.neighbours]) == ("Example", OWN, [NEXT])
+    assert en.municipality.entity_id == town(twin, OWN) and en.modules == ["situation", "sensors"]
+    assert en.bbox == (14.25, 46.10, 14.65, 46.35) and en.bbox_around == (14.05, 45.95, 14.65, 46.35)
+    assert en.border["type"] == "Polygon" and en.dashboards == ["closed", "open"]
+    sl = who["member"].get(V1 + "/org/example", params={"lang": "sl"}).json()
+    assert sl["title"] == "Primer" and sl["emblem"]["alt"] == "Bel trikotnik"
+    assert sl["dashboards"] == ["open"]  # the other is not for a member's class: its name is not told
+
+
+def test_nothing_in_the_emblem_can_run(portal):
+    twin, who, _ = portal  # noqa: F811
+    r = who["member"].get(who["member"].get(V1 + "/org/example").json()["emblem"]["url"])
+    assert r.content == SVG and r.headers["content-type"].startswith("image/svg+xml")
+    policy = r.headers["content-security-policy"]
+    assert "default-src 'none'" in policy and "sandbox" in policy and "script" not in policy
+    assert r.headers["x-content-type-options"] == "nosniff"
+    with twin.connect() as conn:  # the file is the whole definition: without an emblem in it there is none
+        orgs.put(conn, SYSTEM, {k: v for k, v in EXAMPLE.items() if k != "emblem"})
+    assert who["member"].get(V1 + "/org/example").json()["emblem"] is None
+    assert who["member"].get(V1 + "/org/example/emblem").status_code == 404
+
+
+def test_what_is_taken_as_an_emblem():
+    assert orgs.picture(SVG) == "image/svg+xml" and orgs.picture(PNG) == "image/png"
+    head = b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">'
+    for bad in (
+        b"", b"GIF89a", b"<html/>", PNG + b"0" * orgs.EMBLEM_MOST,
+        head + b"<script>1</script></svg>",
+        head + b"<foreignObject/></svg>",
+        head + b"<image xlink:href='https://example.org/x.png'/></svg>",
+        head + b"<use xlink:href='https://example.org/x.svg#a'/></svg>",
+        head + b"<path onclick='x()'/></svg>",
+        head + b"<path fill='url(https://example.org/#a)'/></svg>",
+        head + b"<style>@import 'https://example.org/x.css';</style></svg>",
+        head + b"<animate attributeName='href'/></svg>",
+        b'<!DOCTYPE svg [<!ENTITY a "b">]>' + head + b"&a;</svg>",
+    ):  # fmt: skip
+        with pytest.raises(ValueError):
+            orgs.picture(bad)
+
+
+def test_a_definition_that_does_not_fit_changes_nothing(portal, tmp_path, capsys):
+    twin, _who, _ = portal  # noqa: F811
+    for wrong in (
+        {"slug": "Not A Slug"}, {"modules": ["weather"]}, {"municipality": "Nowhere"}, {"dashboards": ["none"]},
+        {"neighbours": [OWN]}, {"neighbours": [NEXT, NEXT]}, {"title_sl": ""}, {"password": "x"}, {"emblem": {"file": "gone.svg"}},
+        {"emblem": {"file": "example.svg", "alt_en": "x"}},
+    ):  # fmt: skip
+        path = tmp_path / "example.json"
+        path.write_text(json.dumps({**EXAMPLE, "title_en": "Changed", **wrong}), encoding="utf-8")
+        with pytest.raises(SystemExit, match="Nothing was changed"):
+            cli.main(["org", "set", str(path)])
+    assert ids(twin, "SELECT title_en FROM org") == ["Example"]
+    assert cli.main(["org", "list"]) == 0 and "with 2 members, an emblem" in capsys.readouterr().out
+    with twin.connect() as conn, pytest.raises(auth.Forbidden):
+        orgs.put(conn, auth.Access(user_id=1, role="operator", via="session"), EXAMPLE)
+    assert cli.main(["org", "remove", "example"]) == 0 and ids(twin, "SELECT slug FROM org") == []
+    assert ids(twin, "SELECT action FROM audit_log WHERE action LIKE 'org.%%' ORDER BY at") == ["org.set", "org.remove"]
+    assert ids(twin, "SELECT name FROM user_group") == ["Example people"]
+
+
+def test_the_command_grants_nothing(portal):
+    twin, _who, _ = portal  # noqa: F811
+    assert ids(twin, "SELECT source_id FROM source_grant") == []
+
+
+# ------------------------------------------------------------------ what lies in a municipality
+def test_answers_are_cut_to_the_municipalities(portal):
+    twin, who, _ = portal  # noqa: F811
+    own, near = town(twin, OWN), town(twin, NEXT)
+    client = who["admin"]
+
+    def get(path, *towns, **more):
+        r = client.get(V1 + path, params={"municipality": list(towns), **more})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    stations = {n: {f"Station {i}" for i in some} for n, some in ((own, (3, 4, 5, 6)), (near, (1, 2)))}
+    for towns in ((own,), (near,), (own, near)):
+        want = set().union(*(stations[t] for t in towns))
+        assert {e["name"] for e in get("/entities", *towns, type="station")["items"]} == want
+        sites = get("/map/sites", *towns)
+        assert {s["name"] for s in sites["sites"] if s["type"] == "station"} == want and sites["unplaced"] == []
+        assert {e["name"] for e in get("/latest", *towns, quantity="air_temperature")["items"]} <= want
+        counted = {t["code"]: t["n"] for t in get("/entities/types", *towns)["items"]}
+        assert counted["station"] == len(want) and counted["municipality"] == len(towns)  # not the one next door
+        places = {s["entity_id"] for s in get("/series", *towns, limit=1000)["items"]}
+        inside = {e["entity_id"] for e in get("/entities", *towns, limit=1000)["items"]}
+        assert places and places <= inside
+    assert get("/entities", 10**9)["items"] == [] and get("/entities", 2**63 - 1)["items"] == []
+    assert client.get(V1 + "/entities", params={"municipality": 2**63}).status_code == 422
+    assert client.get(V1 + "/entities", params={"municipality": [own] * 31}).status_code == 422
+
+
+def test_events_of_a_municipality(portal):
+    twin, who, _ = portal  # noqa: F811
+    own, near = town(twin, OWN), town(twin, NEXT)
+    station = ids(twin, "SELECT entity_id FROM entity WHERE name = 'Station 4'")[0]
+    box = "ST_MakeEnvelope({}, 4326)".format
+    rows = {
+        "point inside": ("ST_SetSRID(ST_MakePoint(14.3, 46.2), 4326)", None),
+        "point next door": ("ST_SetSRID(ST_MakePoint(14.1, 46.0), 4326)", None),
+        "only the municipality known": ("NULL", own),
+        "only the one next door known": ("NULL", near),
+        "tied to a station": ("NULL", station),
+        "warning for the region": (box("14.0, 45.9, 15.0, 46.5"), None),
+        "warning for the region beyond": (box("14.65, 46.0, 15.0, 46.5"), None),  # shares the border
+        "nowhere": ("NULL", None),
+    }
+    with twin.connect() as conn:
+        conn.execute("INSERT INTO event_type (code, name_en) VALUES ('test_kind', 'Test')")
+        for name, (geom, entity) in rows.items():
+            conn.execute(
+                "INSERT INTO event (type, source_id, ext_id, t_start, geom, entity_id, access_class, attrs) "
+                f"VALUES ('test_kind', 1, %s, '2026-01-01T10:00Z', {geom}, %s, 'public', '{{}}')",
+                [name, entity],
+            )
+    r = who["nobody"].get(V1 + "/events", params={"municipality": own, "type": "test_kind"}).json()["items"]
+    assert {e["ext_id"] for e in r} == {
+        "point inside", "only the municipality known", "tied to a station", "warning for the region"
+    }  # fmt: skip
+    alone = next(e for e in r if e["ext_id"] == "only the municipality known")
+    assert alone["lon"] is None and alone["lat"] is None  # found, and still without a position
+
+
+def test_exposure_and_alerts_of_municipalities(portal):
+    twin, who, _ = portal  # noqa: F811
+    own, near = town(twin, OWN), town(twin, NEXT)
+    with twin.connect() as conn:
+        for place, n in ((own, 3), (near, 5)):
+            conn.execute(
+                "INSERT INTO exposure_static (hazard, scenario, municipality_id, subject, category, n, n_all, people, people_all, "
+                "area_m2, area_all_m2) VALUES ('flood', 'Q100', %s, 'building', 'residential', %s, 9, 1, 2, 3, 4)",
+                [place, n],
+            )
+        conn.execute(
+            "INSERT INTO rule (code, class, kind, level, selector, params) VALUES ('test_high', 'hazard', 'threshold', 'warning', '{}', '{}')"
+        )
+        for i in (1, 4):
+            conn.execute(
+                "INSERT INTO alert (rule_id, class, level, entity_id, subject, opened_at, title) SELECT rule_id, 'hazard', 'warning', "
+                "(SELECT entity_id FROM entity WHERE name = %s), %s, now(), %s FROM rule WHERE code = 'test_high'",
+                [f"Station {i}", f"test:{i}", f"High at {i}"],
+            )
+    ask = who["nobody"].get
+    for towns, n, highs in (
+        ([own], 3, {"High at 4"}),
+        ([near], 5, {"High at 1"}),
+        ([own, near], 8, {"High at 1", "High at 4"}),
+    ):
+        got = ask(V1 + "/exposure", params={"municipality": towns}).json()
+        assert got["items"][0]["n"] == n and got["municipality_id"] == (towns[0] if len(towns) == 1 else None)
+        titles = {
+            a["title"] for a in ask(V1 + "/alerts", params={"municipality": towns, "rule": "test_high"}).json()["items"]
+        }
+        areas = ask(V1 + "/alerts/areas", params={"municipality": towns}).json()["items"]
+        assert titles == highs == {a["title"] for i in areas for a in i["alerts"] if a["rule"] == "test_high"}  # fmt: skip
+
+
+# ------------------------------------------------------------------ the sensors
+NOW = dt.datetime(2026, 12, 30, 12, tzinfo=dt.UTC)
+
+
+def series(**more):
+    return {
+        "source": "arso_live", "feed": "obs", "step": 1, "usual": 48, "period_s": 600.0, "own_h": None, "season": False,
+        "last_ts": NOW, "first_ts": NOW - dt.timedelta(days=400), "missing": 0, **more,
+    }  # fmt: skip
+
+
+def test_the_state_of_a_measurement():
+    def state(hours, delay=1800.0, **more):
+        got = sensors.judged(series(last_ts=NOW - dt.timedelta(hours=hours), **more), delay, NOW, NOW.date())
+        return got["state"], got["reason"]
+
+    assert state(1) == ("works", None)  # comes every 30 minutes, and is half an hour behind
+    assert state(2) == ("late", None) and state(7) == ("silent", None)
+    assert state(7, own_h=12) == ("late", None)  # is given longer
+    assert state(7, delay=None) == ("works", None)  # of a feed nothing is known of nobody is blamed early
+    assert state(60, step=3, delay=86400.0) == ("works", None)  # every third day
+    assert state(24 * 40, season=True) == ("off", "season")
+    assert state(24 * 91) == ("off", "ended")
+    assert state(7, source="drinking_water", feed="") == ("off", "irregular")
+    assert [sensors.of_station(s) for s in (["works", "off"], ["works", "silent"], ["late", "silent"], ["silent"], ["off"])] == [
+        "works", "partly", "late", "silent", "off"]  # fmt: skip
+
+
+def test_the_share_of_the_last_30_days():
+    today = NOW.date()
+    assert sensors.share(series(), today) == 1.0
+    assert sensors.share(series(missing=48 * 3), today) == 0.9
+    assert sensors.share(series(first_ts=NOW - dt.timedelta(days=10), missing=48), today) == 0.9  # of the days it had
+    assert sensors.share(series(usual=None), today) is None
+    assert sensors.share(series(last_ts=NOW - dt.timedelta(days=50)), today) == 0.0
+    assert sensors.share(series(usual=1, step=3, missing=1), today) == 0.9
+
+
+def test_the_sensors_of_the_municipality(portal):
+    twin, who, _ = portal  # noqa: F811
+    with twin.connect() as conn:
+        conn.execute("DELETE FROM series_latest")
+        place = {r[1]: r[0] for r in conn.execute("SELECT entity_id, name FROM entity").fetchall()}
+        table = {}
+        # station, source, class, hours since the last value
+        for key, station, source, cls, hours in (
+            ("a1", "Station 3", 1, "public", 0), ("a2", "Station 3", 1, "public", 60),
+            ("b1", "Station 4", 1, "public", 60),
+            ("c1", "Station 5", 3, "restricted", 0),
+            ("d1", "Station 1", 1, "public", 0),
+        ):  # fmt: skip
+            table[key] = conn.execute(
+                "INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, period, kind, access_class) "
+                "VALUES (%s, %s, %s, 1, %s, 'Cel', '10 min', 'measured', %s) RETURNING series_id",
+                [f"test:{key}", source, place[station], key, cls],
+            ).fetchone()[0]
+            conn.execute(
+                "INSERT INTO series_latest (series_id, ts, value) VALUES (%s, now() - make_interval(hours => %s), 1.5)",
+                [table[key], hours],
+            )
+        conn.execute(
+            "INSERT INTO rule (code, class, kind, level, selector, params) VALUES ('test_stale', 'data', 'stale', 'warning', '{}', '{}')"
+        )
+        conn.execute(
+            "INSERT INTO alert (rule_id, class, level, series_id, entity_id, subject, opened_at, title) "
+            "SELECT rule_id, 'data', 'warning', %s, %s, 'series:x', now(), 'No new values' FROM rule WHERE code = 'test_stale'",
+            [table["a2"], place["Station 3"]],
+        )
+
+    def ask(name, **more):
+        r = who[name].get(V1 + "/org/example/sensors", params=more)
+        assert r.status_code == 200, r.text
+        got = models.OrgSensors.model_validate(r.json())
+        return got, {s.name: s for s in got.stations}
+
+    got, at = ask("member")
+    assert {n: s.state for n, s in at.items()} == {"Station 3": "partly", "Station 4": "silent"}
+    assert got.totals.model_dump() == {"stations": 2, "works": 0, "partly": 1, "late": 0, "silent": 1, "off": 0}
+    assert at["Station 4"].silent_since == at["Station 4"].last_ts and at["Station 3"].silent_since is None
+    one = {s.series_id: s for s in at["Station 3"].series}
+    assert (one[table["a1"]].state, one[table["a2"]].state) == ("works", "silent")
+    assert one[table["a1"]].interval_s == 600 and one[table["a1"]].last_value == 1.5
+    assert at["Station 3"].municipality_id == town(twin, OWN)
+    # alerts on data are the operators', here as everywhere; a member sees the state
+    assert not got.alerts_shown and all(not s.alerts for p in got.stations for s in p.series)
+    got, at = ask("duty")
+    assert got.alerts_shown
+    assert [a.title for s in at["Station 3"].series for a in s.alerts] == ["No new values"]
+    # a source that is not public: only after its grant, and marked
+    assert "Station 5" not in at and "Smart meters" not in who["member"].get(V1 + "/org/example/sensors").text
+    with twin.connect() as conn:
+        name = conn.execute("SELECT group_id FROM user_group").fetchone()[0]
+        auth.users.grant(conn, SYSTEM, "sunseed", group_id=name)
+    _, at = ask("member")
+    assert at["Station 5"].sources[0].restricted and not at["Station 3"].sources[0].restricted
+    # the neighbours only when they are asked for
+    assert set(ask("member", area="around")[1]) == {"Station 1", "Station 3", "Station 4", "Station 5"}

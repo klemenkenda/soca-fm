@@ -15,7 +15,7 @@ from soca_fm.registry.doubtful import NOT_COMPARED
 from soca_fm.store.existing import existing
 
 from .access import Access
-from .registry import _POINT, Box
+from .registry import _POINT, Box, in_towns
 
 LEVELS = ("info", "warning", "alarm")  # alert levels, the mildest first
 LATEST_MAX = 20_000  # entities in one answer
@@ -38,6 +38,7 @@ def latest(
     *,
     bbox: Box | None = None,
     type: str | None = None,
+    municipalities: list[int] | None = None,
     limit: int = LATEST_MAX,
 ) -> list[dict[str, Any]]:
     """One row per entity: its newest value of the quantity, from an official series if it has one,
@@ -65,6 +66,9 @@ def latest(
     if type is not None:
         where.append("e.type = %(type)s")
         params["type"] = type
+    if municipalities is not None:
+        where.append(in_towns("e.geom", access))
+        params["towns"] = municipalities
     query = f"""
         SELECT t.*, (%(levels)s::text[])[(SELECT max(array_position(%(levels)s::text[], a.level)) FROM alert a
                                          WHERE a.series_id = t.series_id AND a.state <> 'closed')] AS alert_level
