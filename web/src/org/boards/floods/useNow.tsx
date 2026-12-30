@@ -1,23 +1,15 @@
 // How the rivers are now, in a sentence: for the card of this dashboard and for the head of its page.
 import { useQueries, useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { api, unwrap, type Schemas } from '../../../api/client';
+import { api, unwrap } from '../../../api/client';
 import { forecastSeriesQuery } from '../../../api/queries';
 import { formatNumber, formatSoon, formatUnit } from '../../../format';
 import { useNow as useClock } from '../../../hooks';
 import { useOrg } from '../../context';
+import type { Now } from '../board';
 import { isOld, newestOf, reached, useTravel, type Gauge } from './data';
 import './words';
-
-export interface Now {
-  state: 'loading' | 'none' | 'failed' | 'ok';
-  text?: ReactNode;
-  tone?: 'ok' | 'warning' | 'critical';
-  at?: string;
-  credits?: Schemas['Credit'][];
-}
 
 /** A flow as one says it: whole from 20 m³/s on, one digit below. */
 export const flowOf = (value: number, lang: string) => `${formatNumber(value, lang, value >= 20 ? 0 : 1)} ${formatUnit('m3/s')}`;

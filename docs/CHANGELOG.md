@@ -4,10 +4,16 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The frame for a portal's own dashboards (code, D-237)
+
+- The definition of a portal takes `boards`, the names of dashboards made for portals: `air-noise`, `traffic`, `safety`, `floods`, `river-water`. `/org/<slug>/dashboards` shows each as a card with a sentence that says how it is now, before the general ones. The dashboards themselves come one by one; a name whose dashboard is not there yet is passed over.
+- Migration 0045: the column `boards` of `org`.
+- To deploy: pull, `alembic upgrade head`, `jobs restart api`, build the web. An admin adds `boards` to the definition and runs `org set`.
+
 ## 2026-12-30: The rivers and floods of a municipality, a dashboard of its portal (code)
 
 - `web/src/org/boards/floods`: the gauges from the upper reaches to the lowest one in the municipality as a scheme, with flow, level, ARSO's high-water levels and the usual travel times; the flow of the last seven days and our forecast at every gauge on one axis of time; rain and groundwater; what a 10-, 100- or 500-year flood would reach; the highest daily means on record.
-- It reads what the API already has. Its card stands first among the portal's dashboards where a municipality has gauges with known travel times. No restricted source is read.
+- It reads what the API already has. A portal shows it when its definition names `floods` among its `boards`, where a municipality has gauges with known travel times. No restricted source is read.
 - To deploy: build the web.
 
 ## 2026-12-30: The board of a portal fills the window, on the normal map (code)

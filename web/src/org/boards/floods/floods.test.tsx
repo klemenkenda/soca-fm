@@ -32,7 +32,7 @@ const chart = (values: number[], ahead: number[] = []) =>
     forecast: ahead.length ? { issue_time: iso(-2), values: ahead.map((v, i) => ({ ts: iso(i + 1), p10: v / 2, p50: v, p90: v * 1.5 })) } : null,
   }) as unknown as Parameters<typeof peakAhead>[0];
 
-const ORG: Org = { slug: 'example', name: 'Example', emblem: null, municipality: { entity_id: 9, name: 'Example', geometry: { type: 'Polygon', coordinates: [] } }, neighbours: [], ids: [9], box: [14, 46, 14.2, 46.2], around: [14, 46, 14.2, 46.2], modules: [], dashboards: [] };
+const ORG: Org = { slug: 'example', name: 'Example', emblem: null, municipality: { entity_id: 9, name: 'Example', geometry: { type: 'Polygon', coordinates: [] } }, neighbours: [], ids: [9], box: [14, 46, 14.2, 46.2], around: [14, 46, 14.2, 46.2], modules: [], dashboards: [], boards: [] };
 const show = (what: React.ReactNode) =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

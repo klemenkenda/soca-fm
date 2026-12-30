@@ -1,0 +1,19 @@
+/* The dashboards made for a portal: their cards, and the sentence at the head of a page. */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 20px; margin: 0 0 32px; padding: 0; list-style: none; }
+.card { position: relative; min-width: 0; padding: 18px 20px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line-strong); border-radius: var(--radius); }
+.card:hover, .card:focus-within { border-color: var(--accent); }
+.card h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 17px; font-weight: 650; }
+.card h2 svg { flex: none; width: 20px; height: 20px; color: var(--muted); }
+.card h2 a { color: inherit; text-decoration: none; }
+/* the whole card leads there */
+.card h2 a::after { content: ''; position: absolute; inset: 0; }
+.card h2 a:focus-visible { outline: none; }
+.card:has(a:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card p { margin: 0; font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.card small, .now small { color: var(--muted); font-size: 12.5px; }
+.now { max-width: 86ch; margin: 0 0 24px; padding: 14px 18px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--line-strong); border-radius: var(--radius); }
+.now p { margin: 0 0 4px; }
+.now > p:first-child { font-size: 17px; line-height: 1.5; }
+.card[data-tone='ok'], .now[data-tone='ok'] { border-left-color: var(--emerald); }
+.card[data-tone='warning'], .now[data-tone='warning'] { border-left-color: var(--amber); }
+.card[data-tone='critical'], .now[data-tone='critical'] { border-left-color: var(--rose); }

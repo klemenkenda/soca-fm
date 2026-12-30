@@ -42,6 +42,7 @@ class Org(Model):
     bbox_around: Box = Field(description="With the neighbours.")
     border: dict[str, Any] = Field(description="Of the municipality, as a GeoJSON geometry, about 2 m exact.")
     dashboards: list[str] = Field(description="Slugs in the order to show; those the caller may open.")
+    boards: list[str] = Field([], description="Names of the dashboards made for portals, in the order to show.")
     modules: list[Literal["situation", "forecasts", "dashboards", "sensors", "map", "objects", "scenarios"]]
     emblem: OrgEmblem | None = None
 

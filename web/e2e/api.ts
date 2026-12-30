@@ -810,7 +810,7 @@ export function org(table: Record<string, Answer>): Record<string, Answer> {
   table['GET /api/v1/org/example'] = {
     body: {
       slug: 'example', title: 'Municipality of Example', municipality: id(own!), neighbours: [first!, third!].map((m) => ({ ...id(m), border: m.geometry })), bbox: [14.45, 45.65, 14.95, 45.95], bbox_around: [13.9, 45.65, 15.5, 45.95],
-      border: own!.geometry, dashboards: ['rivers'], modules: ['situation', 'forecasts', 'dashboards'], emblem: null,
+      border: own!.geometry, dashboards: ['rivers'], boards: [], modules: ['situation', 'forecasts', 'dashboards'], emblem: null,
     },
   }; // prettier-ignore
   table['GET /api/v1/org/example/sensors'] = {
@@ -832,6 +832,7 @@ export function org(table: Record<string, Answer>): Record<string, Answer> {
 /** Two rivers with a gauge each above the municipality and one in it, and the gauge below their confluence. All invented. */
 export function rivers(table: Record<string, Answer>): Record<string, Answer> {
   org(table);
+  (table['GET /api/v1/org/example']!.body as { boards: string[] }).boards = ['floods'];
   const HOUR = 3_600_000;
   const now = Math.floor(Date.now() / (HOUR / 2)) * (HOUR / 2);
   const iso = (hours: number) => new Date(now + hours * HOUR).toISOString();
