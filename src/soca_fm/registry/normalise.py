@@ -140,6 +140,7 @@ _PLAIN = [
     "V",
     "A",
     "mA",
+    "mV",
     "varh",
     "kvarh",
     "kvar",
@@ -598,6 +599,9 @@ def place_of(source: str, m: dict[str, Any]) -> tuple[Place | None, str | None]:
         water = "Paka" if code == "YY" else None  # nothing of EIMV without a login (D-208)
         return at("monitoring_station", "eimv", code, kind="hydro" if water else "air_quality", access="restricted",
                   operator="EIMV", water_body=water)  # fmt: skip
+    if source == "sora_quality" and code:  # beside ARSO's gauge Zminec, not with it; nothing without a login (D-232)
+        return at("monitoring_station", "sora_quality", code, kind="hydro", access="restricted",
+                  water_body=m.get("river"))  # fmt: skip
     if (
         source == "nova_gorica_traffic" and code
     ):  # the counters of published:telraam_nova_gorica: one place, public if that set has it

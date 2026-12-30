@@ -47,6 +47,7 @@ AUTH = None
 log = logging.getLogger(__name__)
 
 REQUIRED = ("publisher", "landing", "endpoints", "licence", "licence_url", "attribution", "checked")
+ADDRESSES = ("landing", "endpoints", "licence_url")  # may be empty only where "unnamed" says why
 SKIP_DIRS = {"_quarantine"}
 
 
@@ -95,7 +96,7 @@ def registry_problems() -> list[str]:
             out.append(f"{name}: no PROVENANCE dict")
             continue
         for k in REQUIRED:
-            if not reg.get(k):
+            if not reg.get(k) and not (k in ADDRESSES and reg.get("unnamed")):
                 out.append(f"{name}: PROVENANCE[{k!r}] missing")
         try:
             dt.date.fromisoformat(str(reg.get("checked")))
@@ -473,12 +474,14 @@ def report() -> str:
             f"{m.DESCRIPTION}",
             "",
             f"- **Publisher:** {reg.get('publisher', '–')}",
-            f"- **Landing page:** {reg.get('landing', '–')}",
+            f"- **Landing page:** {reg.get('landing') or '–'}",
         ]
+        if reg.get("unnamed"):
+            L.append(f"- **Address not given:** {reg['unnamed']}")
         if reg.get("docs"):
             L.append(f"- **Documentation:** {reg['docs']}")
         L.append("- **Endpoints used by the downloader:** " + ", ".join(f"`{e}`" for e in reg.get("endpoints", [])))
-        L.append(f"- **Licence:** {reg.get('licence', '–')} ({reg.get('licence_url', '–')})")
+        L.append(f"- **Licence:** {reg.get('licence', '–')} ({reg.get('licence_url') or '–'})")
         L.append(f"- **Attribution:** {credits.filled(reg, None).get('attribution', '–')}")
         for c in reg.get("citations", []):
             L.append(f"- **Cite:** {c}")

@@ -17,6 +17,13 @@ Times are local (CET) unless marked UTC.
 - For its members and admins only, as the API says; everybody else is told that there is no such page. Which municipality it is, its neighbours, pages and dashboards are in the database, not in the code.
 - To deploy: with the API of the organisations; build the web.
 
+## 2026-12-30: Water of the Poljanska Sora from local sensors (code, D-232)
+
+- New source `sora_quality`: oxygen, water temperature, pH and redox potential of two probes at Zminec, every 10 minutes, and their history from 10 December. Restricted: with a login only.
+- New quantity `water_redox` and unit mV.
+- The address of the page is a setting, `SOCA_FM_SORA_QUALITY_URL` in `configs/secrets.env`, and is written nowhere in the repository. Without it the job stops with a message that names the setting.
+- To deploy: pull, set `SOCA_FM_SORA_QUALITY_URL`, restart the loader **and** the API, only then start the job `sora_quality`, then the job `registry`, then build the web. No migration.
+
 ## 2026-12-30: A portal for an organisation: who may open it, and its data (code, D-233)
 
 - New: `/org/{slug}`, `/org/{slug}/emblem` and `/org/{slug}/sensors` in the API. Admins and the members of the portal's group get an answer, everybody else the 404 of a name that does not exist. `/auth/me` lists the portals of the caller. The pages follow in other pull requests.
