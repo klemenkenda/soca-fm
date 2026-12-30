@@ -14,11 +14,12 @@ import { Answer } from '../components/states';
 import { formatAge, formatNumber, formatTime, formatUnit } from '../format';
 import { placeName } from '../placeName';
 import { useLatestIn, useOrgSensors } from './api';
-import { nearby, OrgContext, useOrg, type Area } from './context';
+import { besideOf, nearby, OrgContext, useOrg, type Area } from './context';
 import { LabSamples } from './LabSamples';
 import { LocalSensors } from './LocalSensors';
 import { Now } from './Now';
 import css from './org.module.css';
+import { Rows } from './Rows';
 
 /** Rows of a card before it says how many more there are. */
 const MOST = 8;
@@ -57,9 +58,9 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** Where something lies: said only of a neighbour, for the rest is the municipality's own. */
-function Beside({ area }: { area: Area }) {
-  const org = useOrg();
-  return area === org.municipality ? null : <small className={css.beside}>{area.name}</small>;
+function Beside({ area, name }: { area: Area; name: string }) {
+  const beside = besideOf(useOrg(), area, name);
+  return beside && <small className={css.beside}>{beside}</small>;
 }
 
 function Warnings() {
@@ -117,11 +118,11 @@ function Values({ title, quantities, none }: { title: string; quantities: [strin
       ) : (
         <>
           {shown.length > 0 && (
-            <ul className={css.places}>
+            <Rows>
               {shown.map(([id, { area, values }]) => (
                 <li key={id}>
                   <span>
-                    <Link to={`/entities/${id}`}>{placeName(values[0]!.item.name, t)}</Link> <Beside area={area} />
+                    <Link to={`/entities/${id}`}>{placeName(values[0]!.item.name, t)}</Link> <Beside area={area} name={values[0]!.item.name} />
                   </span>
                   <span className={css.values}>
                     {values.map(({ quantity, item }) => (
@@ -134,7 +135,7 @@ function Values({ title, quantities, none }: { title: string; quantities: [strin
                   </span>
                 </li>
               ))}
-            </ul>
+            </Rows>
           )}
           {both.some((q) => q.isError) ? <p className={css.quiet}>{t('org.overview.partMissing')}</p> : shown.length === 0 && <p className={css.quiet}>{none}</p>}
           <Attribution credits={shown.length > 0 ? both.flatMap((q) => q.data?.attribution ?? []) : []} />
@@ -161,7 +162,7 @@ function Silent() {
                 {silent.slice(0, MOST).map(({ s, area }) => (
                   <li key={s.entity_id}>
                     <span>
-                      <Link to={`/entities/${s.entity_id}`}>{placeName(s.name, t)}</Link> <Beside area={area} />
+                      <Link to={`/entities/${s.entity_id}`}>{placeName(s.name, t)}</Link> <Beside area={area} name={s.name} />
                     </span>
                     {s.silent_since && <small>{t('org.overview.since', { time: formatTime(s.silent_since, i18n.language) })}</small>}
                   </li>

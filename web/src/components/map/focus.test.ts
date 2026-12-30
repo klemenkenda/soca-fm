@@ -1,4 +1,4 @@
-import { cornersOf, lies, partsOf, reaches, type Focus } from './focus';
+import { cornersOf, lies, partsOf, warned, type Focus } from './focus';
 
 const square = (w: number, s: number, e: number, n: number) => ({
   type: 'Polygon',
@@ -17,12 +17,12 @@ test('a place belongs to the area, or to a neighbour when those are asked for to
   expect(lies(focus, { lon: null, lat: 46.1 }, true)).toBe(false);
 });
 
-test('a larger area reaches into it whether it covers it, lies in it or only cuts it', () => {
-  expect(reaches(focus, square(13, 45, 16, 47))).toBe(true);
-  expect(reaches(focus, square(14.05, 46.05, 14.1, 46.1))).toBe(true);
-  expect(reaches(focus, square(14.1, 46.1, 15, 47))).toBe(true);
-  expect(reaches(focus, square(15, 46, 16, 47))).toBe(false);
-  expect(reaches(focus, null)).toBe(false);
+test('a warning for a region is one for the area whose middle lies in it, not for one that it touches', () => {
+  expect(warned(focus, square(13, 45, 16, 47))).toBe(true);
+  expect(warned(focus, square(14.05, 46, 15, 47))).toBe(true);
+  expect(warned(focus, square(14.15, 46, 15, 47))).toBe(false);
+  expect(warned({ ...focus, wide: true }, square(14.15, 46, 15, 47))).toBe(true); // the neighbour's middle
+  expect(warned(focus, null)).toBe(false);
 });
 
 test('a box becomes the corners that Leaflet takes', () => {

@@ -361,6 +361,20 @@ def test_events_of_a_municipality(portal):
     assert {e["ext_id"] for e in r} == {
         "point inside", "only the municipality known", "tied to a station", "warning for the region"
     }  # fmt: skip
+    # an official warning is for a region: for the municipality whose middle it holds, not for one that it only cuts
+    with twin.connect() as conn:
+        conn.execute("INSERT INTO event_type (code, name_en) VALUES ('warning_wind', 'Wind') ON CONFLICT DO NOTHING")
+        lon, lat = conn.execute(
+            "SELECT ST_X(ST_Centroid(geom)), ST_Y(ST_Centroid(geom)) FROM entity WHERE entity_id = %s", [own]
+        ).fetchone()
+        for name, west in (("holds the middle", lon - 0.01), ("cuts it", lon + 0.01)):
+            conn.execute(
+                "INSERT INTO event (type, source_id, ext_id, t_start, geom, access_class, attrs) VALUES "
+                "('warning_wind', 1, %s, '2026-01-01T10:00Z', ST_MakeEnvelope(%s, %s, %s, %s, 4326), 'public', '{}')",
+                [name, west, lat - 1, lon + 2, lat + 1],
+            )
+    told = who["nobody"].get(V1 + "/events", params={"municipality": own, "type": "warning_wind"}).json()["items"]
+    assert [e["ext_id"] for e in told] == ["holds the middle"]
     alone = next(e for e in r if e["ext_id"] == "only the municipality known")
     assert alone["lon"] is None and alone["lat"] is None  # found, and still without a position
 
