@@ -1,0 +1,90 @@
+// The portal of an organisation: who sees it, what of the country is shown on it, and in which order.
+import { screen, within } from '@testing-library/react';
+
+import { person, renderApp, stubApi } from '../test/app';
+import { areaAt, nearby, type Org } from './context';
+import { pagesOf } from './OrgPortal';
+
+const square = (x: number, y: number) => ({ type: 'Polygon', coordinates: [[[x, y], [x + 0.2, y], [x + 0.2, y + 0.2], [x, y + 0.2], [x, y]]] });
+const ANSWER = {
+  slug: 'example', title: 'Example', municipality: { entity_id: 1, name: 'Example' }, neighbours: [{ entity_id: 2, name: 'Next' }, { entity_id: 9, name: 'Not on the map' }],
+  bbox: [14, 46, 14.2, 46.2], bbox_around: [14, 46, 14.4, 46.2], border: square(14, 46), dashboards: ['second', 'first', 'hidden'], modules: ['dashboards', 'unknown', 'forecasts'],
+  emblem: { url: '/api/v1/org/example/emblem', alt: 'The emblem of Example' },
+}; // prettier-ignore
+const NOW = new Date().toISOString();
+const latest = (id: number, name: string, lon: number, value: number) => ({ entity_id: id, name, type: 'gauge', lon, lat: 46.1, series_id: id * 10, unit: 'cm', official: true, ts: NOW, value, alert_level: null, age_s: 300 });
+const alert = (id: number, title: string, lon: number) => ({
+  alert_id: id, class: 'hazard', kind: 'threshold', level: 'warning', state: 'open', title, label: title, rule: 'r', subject: 's', opened_at: NOW, evidence: {}, lon, lat: 46.1, quantity: 'water_level', place: title,
+}); // prettier-ignore
+const event = (id: number, type: string, at: object) => ({ event_id: id, type, source: 'x', ext_id: String(id), t_start: NOW, first_seen: NOW, last_seen: NOW, severity: 1, attrs: {}, ...at });
+const station = (id: number, name: string, municipality_id: number, state: string) => ({ entity_id: id, name, type: 'gauge', kind: null, lon: 14.1, lat: 46.1, municipality_id, state, last_ts: NOW, silent_since: state === 'silent' ? NOW : null, sources: [], series: [] });
+const empty = { items: [], next: null, attribution: [] };
+const card = (slug: string) => ({ slug, title: `Board ${slug}`, about: null, category: 'other', draft: false, quantities: [] });
+
+const TABLE = {
+  'GET /api/v1/auth/me': { body: person('viewer', { orgs: [{ slug: 'example', title: 'Example' }] }) },
+  'GET /api/v1/news': { body: { unread: 0, items: [] } },
+  'GET /api/v1/org/example': { body: ANSWER },
+  'GET /api/v1/org/example/sensors': { body: { at: NOW, area: 'around', totals: {}, alerts_shown: false, attribution: [], stations: [station(5, 'Silent beside', 2, 'silent'), station(6, 'Silent here', 1, 'silent'), station(7, 'Well', 1, 'works')] } },
+  'GET /api/v1/map/base': { body: { country: null, municipalities: [{ entity_id: 2, name: 'Next', geometry: square(14.2, 46) }], rivers: [] } },
+  'GET /api/v1/quantities': { body: { items: [] } },
+  'GET /api/v1/alerts': { body: { ...empty, items: [alert(1, 'Far away', 15.5), alert(2, 'High water beside', 14.3), alert(3, 'High water here', 14.1)] } },
+  'GET /api/v1/forecasts/warnings': { body: empty },
+  // ARSO's warnings are asked for at the same address, with their outlines
+  'GET /api/v1/events': { body: (r: Request) => new URL(r.url).searchParams.get('format') === 'geojson' ? { type: 'FeatureCollection', features: [], attribution: [] } : { ...empty, items: [event(1, 'intervention_fire', { entity_id: 1 }), event(2, 'intervention_fire', { lon: 15.5, lat: 46.1 })] } },
+  'GET /api/v1/latest': { body: (r: Request) => ({ truncated: false, attribution: [], items: new URL(r.url).searchParams.get('quantity') === 'water_level' ? [latest(3, 'Gauge beside', 14.3, 120), latest(4, 'Gauge here', 14.1, 80)] : [] }) },
+  'GET /api/v1/dashboards': { body: { may_create: false, items: [card('first'), card('other'), card('second')] } },
+}; // prettier-ignore
+
+test('the overview shows what lies there, the own before the neighbours, and nothing of elsewhere', async () => {
+  const calls = stubApi(TABLE);
+  await renderApp('/org/example');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Example' })).toBeVisible();
+  expect(screen.getByRole('img', { name: 'The emblem of Example' })).toHaveAttribute('src', '/api/v1/org/example/emblem');
+  const rivers = await screen.findByRole('region', { name: 'Rivers and streams now' });
+  const gauges = await within(rivers).findAllByRole('link', { name: /^Gauge/ });
+  expect(gauges.map((g) => g.textContent)).toEqual(['Gauge here', 'Gauge beside']);
+  const asked = calls.map((c) => new URL(c.url)).find((u) => u.pathname === '/api/v1/latest')!;
+  expect(asked.searchParams.getAll('municipality')).toEqual(['1', '2']);
+  const warnings = screen.getByRole('region', { name: 'Warnings' });
+  expect(await within(warnings).findByText(/High water here/)).toBeInTheDocument();
+  expect(within(warnings).queryByText(/Far away/)).toBeNull();
+  const incidents = screen.getByRole('region', { name: 'Incidents of the last 24 hours' });
+  expect(await within(incidents).findAllByRole('listitem')).toHaveLength(1); // known by its municipality only
+  const silent = screen.getByRole('region', { name: 'Stations that have gone silent' });
+  expect((await within(silent).findAllByRole('link')).map((l) => l.textContent)).toEqual(['Silent here', 'Silent beside']);
+});
+
+test('its dashboards come in its own order, and one that the reader may not see is left out', async () => {
+  stubApi(TABLE);
+  await renderApp('/org/example/dashboards');
+  const links = await screen.findAllByRole('link', { name: /^Board / });
+  expect(links.map((l) => l.textContent)).toEqual(['Board second', 'Board first']);
+});
+
+test('somebody else is told that there is no such page', async () => {
+  stubApi({ ...TABLE, 'GET /api/v1/org/example': { status: 404, body: { title: 'Not found', status: 404 } } });
+  await renderApp('/org/example');
+  expect(await screen.findByText('There is no such page.')).toBeVisible();
+  expect(screen.queryByRole('heading', { name: 'Example' })).toBeNull();
+});
+
+test('the menu leads to the portals of the reader', async () => {
+  stubApi(TABLE);
+  await renderApp('/org/example');
+  const menu = await screen.findByRole('navigation', { name: 'Main menu' });
+  expect(within(menu).getByRole('link', { name: 'Example' })).toHaveAttribute('href', '/org/example');
+});
+
+test('the pages are those of its modules, in its order, and one unknown here is passed over', () => {
+  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'dashboards', 'forecasts']);
+});
+
+test('what lies in the municipality comes before what lies in a neighbour', () => {
+  const [own, next] = [{ entity_id: 1, name: 'Own', geometry: square(14, 46) }, { entity_id: 2, name: 'Next', geometry: square(14.2, 46) }];
+  const org = { municipality: own, neighbours: [next] } as unknown as Org;
+  expect(areaAt(org, { lon: 14.3, lat: 46.1 })).toBe(next);
+  expect(areaAt(org, { lon: null, lat: 46.1 })).toBeNull();
+  const at = [{ lon: 14.3, lat: 46.1 }, { lon: 15, lat: 46.1 }, { lon: 14.1, lat: 46.1 }];
+  expect(nearby(org, at).map((x) => x.item)).toEqual([at[2], at[0]]);
+});

@@ -3,6 +3,7 @@ import {
   MutationCache,
   QueryCache,
   QueryClient,
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQueries,
@@ -112,13 +113,17 @@ export function useForecastCurves(group: string) {
   });
 }
 
-export function useForecastSeries(group: string) {
-  return useQuery({
+/** Apart from its hook, for a page that asks for several groups at once. */
+export const forecastSeriesQuery = (group: string) =>
+  queryOptions({
     queryKey: ['forecast-series', group],
     queryFn: () => unwrap(api.GET('/api/v1/forecasts/{group}/series', { params: { path: { group } } })),
     staleTime: 300_000,
     refetchInterval: 600_000,
   });
+
+export function useForecastSeries(group: string) {
+  return useQuery(forecastSeriesQuery(group));
 }
 
 export function useSources(lang: string) {

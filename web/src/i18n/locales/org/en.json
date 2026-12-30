@@ -1,0 +1,46 @@
+{
+  "for": "An internal page for this municipality. Only its group and the administrators see it.",
+  "nav": {
+    "label": "Pages: {{name}}",
+    "overview": "Overview",
+    "forecasts": "Forecasts",
+    "dashboards": "Dashboards"
+  },
+  "quantity": {
+    "water_level": "level",
+    "discharge": "flow",
+    "pm10": "PM10",
+    "pm2_5": "PM2.5"
+  },
+  "overview": {
+    "lead_zero": "What is going on now in the municipality.",
+    "lead_one": "What is going on now in the municipality and in the one beside it: {{neighbours}}.",
+    "lead_other": "What is going on now in the municipality and in those beside it: {{neighbours}}.",
+    "warnings": "Warnings",
+    "noWarnings": "No warnings here now, and the forecasts expect none.",
+    "allWarnings": "All warnings in the country",
+    "partMissing": "Not everything could be loaded, so something may be missing here.",
+    "rivers": "Rivers and streams now",
+    "noRivers": "No gauge has reported here.",
+    "air": "Dust in the air now",
+    "noAir": "No station has reported dust here.",
+    "events": "Incidents of the last 24 hours",
+    "noEvents": "None known here.",
+    "silent": "Stations that have gone silent",
+    "noSilent": "None. Every station here that we follow is reporting.",
+    "noStations": "We follow no station here yet.",
+    "since": "since {{time}}",
+    "more_one": "And {{count}} more.",
+    "more_other": "And {{count}} more."
+  },
+  "forecasts": {
+    "lead": "Forecasts for places in the municipality and beside it. The lines ahead are worked out by a model, not measured; the band shows how far off it may be.",
+    "none": "There is no forecast for a place here yet.",
+    "about": "About this model",
+    "everywhere": "These numbers are for all the places the model forecasts, not only for those here."
+  },
+  "dashboards": {
+    "lead": "Dashboards chosen for this municipality.",
+    "none": "No dashboard has been chosen yet."
+  }
+}

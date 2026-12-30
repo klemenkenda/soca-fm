@@ -132,7 +132,8 @@ function Way({ from, to }: { from: number; to: number }) {
   );
 }
 
-function GroupSeries({ group, daily }: { group: string; daily: boolean }) {
+/** `keep`: only these series, on a page about one part of the country. */
+export function GroupSeries({ group, daily, keep }: { group: string; daily: boolean; keep?: (s: ForecastSeriesItem) => boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const series = useForecastSeries(group);
@@ -148,13 +149,14 @@ function GroupSeries({ group, daily }: { group: string; daily: boolean }) {
   return (
     <Answer query={series}>
       {(data) => {
-        const codes = [...new Set(data.items.map((s) => s.quantity ?? ''))].filter(Boolean).sort();
-        const found = data.items.filter(
+        const items = keep ? data.items.filter(keep) : data.items;
+        const codes = [...new Set(items.map((s) => s.quantity ?? ''))].filter(Boolean).sort();
+        const found = items.filter(
           (s) =>
             (!quantity || s.quantity === quantity) &&
             `${s.place ?? ''} ${s.name ?? ''}`.toLocaleLowerCase(lang).includes(search.trim().toLocaleLowerCase(lang)),
         );
-        const wells = data.items.filter(isDepth);
+        const wells = items.filter(isDepth);
         const sorted = order === 'place' ? found : inOrder(found, order);
         const rows = all ? sorted : sorted.slice(0, SHOWN);
         return (
