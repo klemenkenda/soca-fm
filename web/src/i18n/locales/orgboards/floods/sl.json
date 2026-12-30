@@ -87,6 +87,7 @@
       "title": "Najvišje vode doslej",
       "gauge": "Postaja:",
       "note": "Povprečja celih dni, od {{from}} do {{to}}. Nekaj ur je bila reka višja. Novejših visokih voda na seznamu še ni."
-    }
+    },
+    "ends": "Tam se napoved konča; reka lahko narašča še naprej."
   }
 }

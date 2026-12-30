@@ -71,14 +71,18 @@ export interface Ahead {
   value: number;
   high: number;
   at: string;
+  /** The forecast ends there: the river may rise on. */
+  ends: boolean;
 }
+/** So near to its end a highest value is not a peak that has passed. */
+export const atEnd = (at: string, end: string) => Date.parse(end) - Date.parse(at) <= 3 * HOUR;
 /** Where the middle course of the forecast is highest after the last reading, with the upper edge of its band there. */
 export function peakAhead(chart: Chart, now: number): Ahead | null {
   const run = chart.forecast;
   const last = chart.data.ts.at(-1);
   if (!run || !last || now - Date.parse(run.issue_time) > DAY) return null;
   let top: Ahead | null = null;
-  for (const v of run.values) if (Date.parse(v.ts) > Math.max(now, Date.parse(last)) && v.p50 != null && (!top || v.p50 > top.value)) top = { value: v.p50, high: v.p90 ?? v.p50, at: v.ts };
+  for (const v of run.values) if (Date.parse(v.ts) > Math.max(now, Date.parse(last)) && v.p50 != null && (!top || v.p50 > top.value)) top = { value: v.p50, high: v.p90 ?? v.p50, at: v.ts, ends: atEnd(v.ts, run.values.at(-1)!.ts) };
   return top;
 }
 

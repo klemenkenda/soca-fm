@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, riverWater, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
 import { area } from './area';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
@@ -3040,3 +3040,30 @@ for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['dark'
     if (name === 'phone') expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     else for (const part of ['What is coming', 'In the municipality now', 'Last 7 days', 'Sensors']) await expect(page.getByRole('region', { name: part })).toBeInViewport({ ratio: 0.95 });
   });
+
+for (const width of [1280, 390])
+  for (const dark of [false, true])
+    test(`the water of a river at ${width} pixels${dark ? ', dark' : ''}: what the sensors measure, a usual day, the samples of the years`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+      const api = await serveApi(page, riverWater(answers(READER)));
+      await page.goto('/org/example/dashboards');
+      await page.getByRole('main').getByRole('link', { name: 'Water of the river' }).click();
+      await expect(page).toHaveURL(/\/org\/example\/dashboards\/river-water$/);
+      await expect(page.getByText(/^Left river, sensors at the lower bridge: the water has .* of what water this warm can hold\.$/)).toBeVisible();
+      const oxygen = page.getByRole('region', { name: 'Oxygen', exact: true });
+      await expect(oxygen.getByText(/On average lowest at .* and highest at .* From \d+ days\./)).toBeVisible();
+      const course = page.getByRole('region', { name: 'The last days' });
+      await expect(course.getByRole('img')).toHaveCount(7);
+      await expect(course.getByText('Lower left with a long name')).toBeVisible(); // the gauge on the same river
+      await course.getByRole('slider').press('ArrowLeft');
+      await course.getByRole('button', { name: 'Now' }).click();
+      await expect(page.getByRole('region', { name: 'Water temperature elsewhere' }).getByRole('listitem')).toHaveCount(6);
+      const samples = page.getByRole('region', { name: 'Samples over the years' });
+      await expect(samples.getByRole('combobox', { name: 'Place:' })).toHaveValue('303'); // the same river first
+      await samples.getByRole('combobox', { name: 'Looked for:' }).selectOption({ label: 'Ammonium' });
+      await expect(samples.getByText(/less than 0\.01 mg\/L/)).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      expect(api.unexpected).toEqual([]);
+      await page.screenshot({ path: info.outputPath(`river-water-${width}${dark ? '-dark' : ''}.png`), fullPage: true });
+    });

@@ -8,7 +8,7 @@ import { formatNumber, formatSoon, formatUnit } from '../../../format';
 import { useNow as useClock } from '../../../hooks';
 import { useOrg } from '../../context';
 import type { Now } from '../board';
-import { isOld, newestOf, reached, useTravel, type Gauge } from './data';
+import { atEnd, isOld, newestOf, reached, useTravel, type Gauge } from './data';
 import './words';
 
 /** A flow as one says it: whole from 20 m³/s on, one digit below. */
@@ -59,10 +59,11 @@ export function useNow(): Now {
   const rises = course?.highest != null && course.highest_at && Date.parse(course.highest_at) > now && course.highest > RISE * lowest.flow.value && course.highest - lowest.flow.value >= 1;
   const reaches = rises ? reached(course.highest!, lowest.rules!) : null;
   const then = rises && t(reaches ? 'floods.now.risesAbove' : 'floods.now.rises', { place: lowest.gauge.name, flow: flowOf(course.highest!, lang), time: formatSoon(course.highest_at!, lang) });
+  const ends = then && course?.last_at && atEnd(course.highest_at!, course.last_at);
   return {
     state: 'ok',
     tone: level >= 3 ? 'critical' : level > 0 || reaches ? 'warning' : 'ok',
-    text: then ? `${first} ${then}` : first,
+    text: [first, then, ends && t('floods.ends')].filter(Boolean).join(' '),
     at: lowest.flow.ts,
     credits,
   };

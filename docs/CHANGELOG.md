@@ -22,6 +22,12 @@ Times are local (CET) unless marked UTC.
 - Restricted sources come only by the rights of who asks, and the answers are not kept in the shared cache.
 - To deploy: pull, `jobs restart api`, build the web. An admin adds `traffic` to `boards` in the definition and runs `org set`.
 
+## 2026-12-30: The water of a river, a dashboard of a portal (code)
+
+- `web/src/org/boards/riverWater`: what sensors in a river measure (temperature, oxygen, saturation, pH, redox), what each means, its usual day from the last 14 days, its course beside flow and air temperature, the water temperature at the gauges, and ARSO's laboratory samples over the years. No judgement of the water.
+- Shown where the definition of a portal names `river-water` among its `boards` and oxygen is measured in the municipality. What a reader may not see is left out by the API, as everywhere.
+- To deploy: build the web; an admin adds `river-water` to `boards` and runs `org set`.
+
 ## 2026-12-30: The board of a portal: only the water and what happens have words on the map (code)
 
 - With real data the cards still covered the municipality. Air, weather and roads of its own now stand in a list at the side, "In the municipality now". A power cut planned for later than the next day is not shown as the state of now. The sentence no longer repeats the warnings beside it.
