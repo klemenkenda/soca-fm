@@ -311,7 +311,7 @@ def test_series_places_and_words(arso):
     A.fetch()
     df, meta = A.build()
     assert len(meta) == len(A.COLUMNS) + 1 and len(df) == len(A.COLUMNS) + len(A.FILES)
-    assert str(df["timestamp"].iloc[0]) == "2015-07-01 22:00:00+00:00"
+    assert str(df["timestamp"].iloc[0]) == "2015-07-02 00:00:00+00:00"
     n = {m.series_id: normalise.normalise(A.NAME, m.record()) for m in meta}
     assert {k: v.review for k, v in n.items() if v.needs_review} == {}
     p, q = n[f"{A.NAME}:9999:nitrate"].place, n[f"{A.NAME}:8012:nitrate"].place

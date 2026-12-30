@@ -35,6 +35,14 @@ Times are local (CET) unless marked UTC.
 - A card of its own on the first page: for each place the date of the last sample, five measurements, and the others behind one line. They are no longer missing only because they are not of today, and they do not stand among the values of now.
 - To deploy: build the web.
 
+## 2026-12-30: Samples of river quality stand on the day they were taken (code and a repair of stored values)
+
+- `arso_river_quality` and `river_quality` wrote the day of a sample as midnight in Slovenia, which is 22:00 or 23:00 UTC of the day before. Every other value of a day stands at 00:00 UTC of its day (D-004), and pages and daily means go by that: they showed these samples a day too early. Both connectors now use `local_day_label`. The files hold no hour that could be lost: ARSO gives dates only, and in the EEA's tables the hour is 00:00:00 in every row.
+- All stored values are affected: 132,270 of 7,102 series and 17,557 of 162 series. Values and flags stay, only the time changes, by one or two hours. No other source of daily values does this. `gie` and `entsog` stand at 05:00 UTC in winter, the true begin of a gas day, and stay.
+- `python -m soca_fm.store.river_day_repair`: `check` writes nothing and compares every stored sample with the files; `apply` moves the rows day by day, with the newest values and the span of each series, and then writes both `samples.parquet` anew from the files on disk; `back` undoes it from the copy that `apply` leaves in `data/repair/river-days`. No provider is asked. Loading the new files without the repair would leave every sample twice; the repair refuses to start then.
+- To deploy, in this order: pull; `python -m soca_fm.store.river_day_repair check` (must say 132270 and 17557 `to_move`); a backup of the last night must exist; the same with `apply`, not beside the backup, the loader's nightly check or the job of the means; then `python -m soca_fm.store.stale --minutes 180 --rows 1000000000` for the hourly and daily means (what is left the nights do); at the end, when the means are done and a page has been looked at, the news (text in the PR). The copy in `data/repair/river-days` stays until somebody says otherwise. Neither connector is to be run between the pull and `apply`. No migration, no build of the web, no restart.
+- The training archive leaves these series out as samples; its first and last days are right after the next weekly judgement.
+
 ## 2026-12-30: A portal shows what has sent a value in the last two years (code)
 
 - `/org/{slug}/sensors`, and `/map/sites` and `/latest` with `municipality=`, leave out series whose newest value is more than two years old, and places with no other. The totals and the numbers on the map follow. What has been silent for less stays: finding it is what the page is for.
