@@ -10,6 +10,12 @@ Times are local (CET) unless marked UTC.
 - Answers cut with `municipality=` leave out water sources, water treatment and reservoirs for all but admins.
 - To deploy: with the portal (0041), `jobs restart api`. No migration of its own.
 
+## 2026-12-30: A portal for an organisation, first part (code)
+
+- `/org/<slug>`: pages for a municipality, with its name, its emblem and a navigation of its own. The first part has an overview (warnings, rivers, dust, incidents, silent stations), the forecasts for places there, and its dashboards. Only what lies in the municipality or beside it is shown.
+- For its members and admins only, as the API says; everybody else is told that there is no such page. Which municipality it is, its neighbours, pages and dashboards are in the database, not in the code.
+- To deploy: with the API of the organisations; build the web.
+
 ## 2026-12-30: Water of the Poljanska Sora from local sensors (code, D-232)
 
 - New source `sora_quality`: oxygen, water temperature, pH and redox potential of two probes at Zminec, every 10 minutes, and their history from 10 December. Restricted: with a login only.

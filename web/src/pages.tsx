@@ -45,6 +45,9 @@ const ScenarioComparePage = lazy(() =>
   import('./pages/ScenarioComparePage').then((m) => ({ default: m.ScenarioComparePage })),
 );
 
+// the portal of an organisation is for its members
+const OrgPortal = lazy(() => import('./org/OrgPortal').then((m) => ({ default: m.OrgPortal })));
+
 // the dashboards bring their widgets and the editor along
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 
@@ -146,6 +149,15 @@ export const PAGES: Page[] = [
     element: (
       <Suspense fallback={<Loading />}>
         <DashboardPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: 'org/:slug/*',
+    least: 'viewer',
+    element: (
+      <Suspense fallback={<Loading />}>
+        <OrgPortal />
       </Suspense>
     ),
   },

@@ -799,6 +799,30 @@ export function board(table: Record<string, Answer>): Record<string, Answer> {
   return table;
 }
 
+/** The portal of a made-up organisation: the second municipality of `board` with the first and the third beside it. */
+export function org(table: Record<string, Answer>): Record<string, Answer> {
+  board(table);
+  const { municipalities } = table['GET /api/v1/map/base']!.body as { municipalities: { entity_id: number; name: string; geometry: object }[] };
+  const [first, own, third] = municipalities.map((m, i) => ({ ...m, name: ['Upper Example', 'Example', 'Lower Example with a longer name'][i] ?? m.name }));
+  const id = ({ entity_id, name }: { entity_id: number; name: string }) => ({ entity_id, name });
+  const at = { lon: 14.7, lat: 45.8 };
+  const now = new Date().toISOString();
+  table['GET /api/v1/org/example'] = {
+    body: {
+      slug: 'example', title: 'Municipality of Example', municipality: id(own!), neighbours: [id(first!), id(third!)], bbox: [14.45, 45.65, 14.95, 45.95], bbox_around: [13.9, 45.65, 15.5, 45.95],
+      border: own!.geometry, dashboards: ['rivers'], modules: ['forecasts', 'dashboards'], emblem: null,
+    },
+  }; // prettier-ignore
+  table['GET /api/v1/org/example/sensors'] = {
+    body: { at: now, area: 'around', totals: {}, alerts_shown: false, attribution: [CREDIT], stations: [{ entity_id: 5, name: 'A gauge at the lower bridge', type: 'gauge', kind: null, ...at, municipality_id: 2, state: 'silent', last_ts: now, silent_since: now, sources: [], series: [] }] },
+  };
+  const page = table['GET /api/v1/latest']!.body as { items: object[] };
+  page.items = [{ ...page.items[0], entity_id: 6, name: 'A gauge at the upper bridge', ...at, value: 131, unit: 'cm' }];
+  const list = table['GET /api/v1/forecasts/rivers/series']!.body as { items: object[] };
+  list.items = [{ ...list.items[0], ...at, place: 'A gauge at the upper bridge' }, { ...list.items[0], series_id: 3, lon: 13.4, lat: 46.4, place: 'A gauge far away' }];
+  return table;
+}
+
 /** An official warning of ARSO over some of the municipalities of `board`, `from` and `to` in hours from now. */
 export function officialWarning(
   id: number,
