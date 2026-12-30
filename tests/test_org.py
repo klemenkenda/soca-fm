@@ -427,6 +427,25 @@ def test_the_state_of_a_measurement():
         "works", "partly", "late", "silent", "off"]  # fmt: skip
 
 
+def test_an_archive_that_is_behind_is_no_lack_while_the_live_feed_comes():
+    def states(*what):
+        rows = [{"source": "arso", "feed": f, "quantity": q} for f, q, _ in what]
+        found = [{"state": s, "reason": None, "silent_since": NOW if s == "silent" else None} for *_, s in what]
+        sensors.not_missed(rows, found)
+        return [(j["state"], j["reason"], j["silent_since"]) for j in found]
+
+    works, gone = ("works", None, None), ("off", "elsewhere", None)
+    assert states(("live", "discharge", "works"), ("hourly", "discharge", "silent")) == [works, gone]
+    # of the same feed, of another quantity, of no known quantity, or when the other does not come either: it is missed
+    assert states(("live", "wind", "works"), ("live", "wind", "late"))[1] == ("late", None, None)
+    assert states(("live", "discharge", "works"), ("hourly", "level", "silent"))[1][0] == "silent"
+    assert states(("live", None, "works"), ("hourly", None, "silent"))[1][0] == "silent"
+    assert states(("live", "level", "late"), ("hourly", "level", "silent")) == [
+        ("late", None, None),
+        ("silent", None, NOW),
+    ]
+
+
 def test_pages_of_stations_what_needs_a_look_first():
     states = ("works", "off", "silent", "partly", "late", "works", "silent")
     found = [{"state": s, "name": n, "entity_id": i} for i, (s, n) in enumerate(zip(states, "gfedcba", strict=True))]
@@ -468,8 +487,8 @@ def test_the_sensors_of_the_municipality(portal):
         ):  # fmt: skip
             table[key] = conn.execute(
                 "INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, period, kind, access_class) "
-                "VALUES (%s, %s, %s, 1, %s, 'Cel', '10 min', 'measured', %s) RETURNING series_id",
-                [f"test:{key}", source, place[station], key, cls],
+                "VALUES (%s, %s, %s, %s, %s, 'Cel', '10 min', 'measured', %s) RETURNING series_id",
+                [f"test:{key}", source, place[station], 2 if key == "a2" else 1, key, cls],
             ).fetchone()[0]
             conn.execute(
                 "INSERT INTO series_latest (series_id, ts, value) VALUES (%s, now() - make_interval(hours => %s), 1.5)",

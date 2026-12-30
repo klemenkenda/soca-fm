@@ -21,7 +21,7 @@ import page from '../../pages/page.module.css';
 import { useOrgSensors } from '../api';
 import { useOrg } from '../context';
 import { useFocus } from '../maps/focusOf';
-import { COLOUR, inOrder, lacking, MARK, STATES, toLookAt, type Measurement, type Sensors as Found, type State, type Station } from './data';
+import { COLOUR, inOrder, lacking, MARK, shortOwner, STATES, toLookAt, type Measurement, type Sensors as Found, type State, type Station } from './data';
 import css from './sensors.module.css';
 
 const NONE: never[] = [];
@@ -96,7 +96,7 @@ function Card({ station, chosen, alertsShown, now }: { station: Station; chosen:
             count: lack.length,
             n: formatNumber(lack.length, lang),
             of: formatNumber(count, lang),
-            names: lack.map(nameOf).join(', '),
+            names: [...new Set(lack.map(nameOf))].join(', '),
           })}
         </p>
       )}
@@ -110,39 +110,84 @@ function Card({ station, chosen, alertsShown, now }: { station: Station; chosen:
           </ul>
         </>
       )}
-      <p className={css.line}>
-        <TypeWord type={station.type} />. {t('orgSensors.owner')}:{' '}
-        {station.sources.map((s, i) => (
-          <span key={s.name}>
-            {i > 0 && ', '}
-            {s.publisher ?? s.title}
-            {s.restricted && <span className={css.closed}>{t('orgSensors.restricted')}</span>}
-          </span>
-        ))}
-      </p>
+      <Owners station={station} />
       <details className={css.more}>
         <summary>{t('orgSensors.details', { count, n: formatNumber(count, lang) })}</summary>
-        <div className={css.scroll}>
-          <table>
-            <thead>
-              <tr>
-                {['what', 'value', 'when', 'how', 'share'].map((c) => (
-                  <th key={c} scope="col">
-                    {t(`orgSensors.${c}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {station.series.map((s) => (
-                <Row key={s.series_id} s={s} now={now} />
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <p className={css.hint}>{t('orgSensors.shareHint')}</p>
+        <Table station={station} now={now} />
       </details>
     </li>
+  );
+}
+
+/** One that works or rests: a line, which opens to the same as the card of one that needs a look. */
+function Slim({ station, chosen, now }: { station: Station; chosen: boolean; now: number }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <li id={`station-${station.entity_id}`} className={css.slim} data-chosen={chosen || undefined}>
+      <details>
+        <summary>
+          <StateIcon state={MARK[station.state]} size={18} />
+          <h3>
+            <Link to={`/entities/${station.entity_id}`}>{placeName(station.name, t)}</Link>
+          </h3>
+          <small>
+            <TypeWord type={station.type} />
+          </small>
+          <small>{station.last_ts ? formatAge(ageSeconds(station.last_ts, now), i18n.language) : t('orgSensors.never')}</small>
+        </summary>
+        <Owners station={station} />
+        <Table station={station} now={now} />
+      </details>
+    </li>
+  );
+}
+
+/** Whose the measurements are; each owner once, however many feeds it has. */
+function Owners({ station }: { station: Station }) {
+  const { t } = useTranslation();
+  const owners = new Map<string, boolean>();
+  for (const s of station.sources) {
+    const name = shortOwner(s.publisher ?? s.title ?? s.name);
+    owners.set(name, (owners.get(name) ?? false) || s.restricted);
+  }
+  return (
+    <p className={css.line}>
+      <TypeWord type={station.type} />. {t('orgSensors.owner')}:{' '}
+      {[...owners].map(([name, restricted], i) => (
+        <span key={name}>
+          {i > 0 && ', '}
+          {name}
+          {restricted && <span className={css.closed}>{t('orgSensors.restricted')}</span>}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+function Table({ station, now }: { station: Station; now: number }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <div className={css.scroll}>
+        <table>
+          <thead>
+            <tr>
+              {['what', 'value', 'when', 'how', 'share'].map((c) => (
+                <th key={c} scope="col">
+                  {t(`orgSensors.${c}`)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {station.series.map((s) => (
+              <Row key={s.series_id} s={s} now={now} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={css.hint}>{t('orgSensors.shareHint')}</p>
+    </>
   );
 }
 
@@ -205,9 +250,13 @@ function Places({ data }: { data: Found }) {
         <section aria-label={t('orgSensors.list')}>
           {shown.length === 0 && <p className={css.hint}>{t('orgSensors.nobody')}</p>}
           <ul className={css.list}>
-            {shown.map((s) => (
-              <Card key={s.entity_id} station={s} chosen={s.entity_id === chosen} alertsShown={data.alerts_shown} now={now} />
-            ))}
+            {shown.map((s) =>
+              (s.state === 'works' || s.state === 'off') && !(data.alerts_shown && s.series.some((x) => x.alerts.length > 0)) ? (
+                <Slim key={s.entity_id} station={s} chosen={s.entity_id === chosen} now={now} />
+              ) : (
+                <Card key={s.entity_id} station={s} chosen={s.entity_id === chosen} alertsShown={data.alerts_shown} now={now} />
+              ),
+            )}
           </ul>
         </section>
         <div className={css.map}>
@@ -238,7 +287,6 @@ export function Sensors() {
   const sensors = useOrgSensors(org.slug, area);
   return (
     <>
-      <h2 className={css.title}>{t('orgSensors.title')}</h2>
       <p className={page.lead}>{t('orgSensors.lead')}</p>
       {org.neighbours.length > 0 && (
         <div className={css.bar}>
