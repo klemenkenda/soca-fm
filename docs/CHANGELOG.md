@@ -6,7 +6,7 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-31: The board of a portal tells the gauges nearest to high water (web)
 
-- Under "What is coming" there is room for three gauges: those whose forecast comes nearest to their first high-water mark, no longer the first by name.
+- Under "What is coming" there is room for three gauges: those whose forecast comes nearest to their first high-water mark, no longer the first by name. How many more of the municipality there are stands beside the heading, with a link to the forecasts.
 
 ## 2026-12-31: The wheel over a map in a dashboard scrolls the page (code)
 

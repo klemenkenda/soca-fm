@@ -3074,6 +3074,8 @@ for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['low',
     await expect(list.getByRole('link', { name: /11\.6 m³\/s/ }).first()).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: calm ? 'Rivers calm.' : 'Rivers calm, 1 power cut.' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'What is coming' })).toContainText('188 m³/s');
+    await expect(page.getByRole('region', { name: 'What is coming' })).not.toContainText('A brook');
+    await expect(page.getByRole('link', { name: '1 more in the forecasts' })).toHaveAttribute('href', '/org/example/forecasts');
     // bicycles, parking and fuel are one line and no marks
     await expect(page.getByRole('region', { name: 'In the municipality now' })).toContainText('free bicycles: 22 · free parking: 140 · diesel: €1.68/l');
     await expect(list.getByRole('link', { name: /Bicycles 1|Garage|Pumps/ })).toHaveCount(0);

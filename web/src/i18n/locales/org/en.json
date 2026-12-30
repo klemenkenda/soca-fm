@@ -84,6 +84,7 @@
     "full": "Full screen",
     "map": "Map of the situation: {{name}}",
     "ahead": "What is coming",
+    "more": "{{n}} more in the forecasts",
     "here": "In the municipality now",
     "week": "Last 7 days",
     "nothing": "There were no events in the last 7 days.",
