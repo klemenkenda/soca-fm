@@ -6,7 +6,10 @@
     "overview": "Pregled",
     "situation": "Situacijska tabla",
     "forecasts": "Napovedi",
-    "dashboards": "Nadzorne plošče"
+    "dashboards": "Nadzorne plošče",
+    "sensors": "Senzorji",
+    "map": "Zemljevid",
+    "objects": "Objekti"
   },
   "quantity": {
     "water_level": "vodostaj",

@@ -6,6 +6,9 @@ import { OrgOverview } from './Overview';
 const OrgSituation = lazy(() => import('./Situation').then((m) => ({ default: m.OrgSituation })));
 const OrgForecasts = lazy(() => import('./Forecasts').then((m) => ({ default: m.OrgForecasts })));
 const OrgDashboards = lazy(() => import('./Dashboards').then((m) => ({ default: m.OrgDashboards })));
+const Sensors = lazy(() => import('./sensors/Sensors').then((m) => ({ default: m.Sensors })));
+const OrgMap = lazy(() => import('./maps/OrgMap').then((m) => ({ default: m.OrgMap })));
+const OrgObjects = lazy(() => import('./maps/OrgObjects').then((m) => ({ default: m.OrgObjects })));
 
 export interface OrgPage {
   /** Under `/org/:slug/`; '' is the first page. */
@@ -26,4 +29,7 @@ export const ORG_PAGES: OrgPage[] = [
   { path: 'situation', module: 'situation', label: 'org.nav.situation', reach: true, Page: OrgSituation },
   { path: 'forecasts', module: 'forecasts', label: 'org.nav.forecasts', reach: true, Page: OrgForecasts },
   { path: 'dashboards', module: 'dashboards', label: 'org.nav.dashboards', Page: OrgDashboards },
+  { path: 'sensors', module: 'sensors', label: 'org.nav.sensors', Page: Sensors },
+  { path: 'map', module: 'map', label: 'org.nav.map', Page: OrgMap },
+  { path: 'objects', module: 'objects', label: 'org.nav.objects', Page: OrgObjects },
 ];

@@ -210,23 +210,23 @@ export function downloadUrl(filter: SeriesFilter & { series?: number[] }): strin
   return `/api/v1/download?${params.toString()}`;
 }
 
-export function useEntitySearch(q: string, lang: string) {
+export function useEntitySearch(q: string, lang: string, municipalities?: number[]) {
   return useQuery({
-    queryKey: ['entities', q, lang],
+    queryKey: ['entities', q, lang, municipalities ?? null],
     // asked without `format`, the answer is the JSON page, never GeoJSON; `match`: exact names first
     queryFn: () =>
-      unwrap(api.GET('/api/v1/entities', { params: { query: { q, limit: 50, order: 'match' } } })) as Promise<Schemas['EntityPage']>,
+      unwrap(api.GET('/api/v1/entities', { params: { query: { q, limit: 50, order: 'match', municipality: municipalities } } })) as Promise<Schemas['EntityPage']>,
     enabled: q.length >= 2,
     staleTime: 300_000,
   });
 }
 
 /** Every type of entity, with how many there are and how many have a place. */
-export function useEntityTypes(lang: string) {
+export function useEntityTypes(lang: string, municipalities?: number[]) {
   return useQuery({
-    queryKey: ['entity-types', lang],
+    queryKey: ['entity-types', lang, municipalities ?? null],
     queryFn: () =>
-      unwrap(api.GET('/api/v1/entities/types', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
+      unwrap(api.GET('/api/v1/entities/types', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en', municipality: municipalities } } })),
     staleTime: 300_000,
   });
 }
@@ -547,8 +547,12 @@ export type MapSites = Schemas['MapSites'];
 export type MapSite = Schemas['MapSite'];
 
 /** Every place with series the caller may see, for the map page. */
-export function useMapSites() {
-  return useQuery({ queryKey: ['map-sites'], queryFn: () => unwrap(api.GET('/api/v1/map/sites')), staleTime: 300_000 });
+export function useMapSites(municipalities?: number[]) {
+  return useQuery({
+    queryKey: ['map-sites', municipalities ?? null],
+    queryFn: () => unwrap(api.GET('/api/v1/map/sites', { params: { query: { municipality: municipalities } } })),
+    staleTime: 300_000,
+  });
 }
 
 export type SeriesRule = Schemas['SeriesRule'];

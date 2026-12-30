@@ -12,6 +12,7 @@ import type { Glyph, Shape } from '../alerts/kinds';
 import { useRoadLayer } from '../roadWeather/useRoadLayer';
 import type { RoadPoint } from '../roadWeather/useRoadWeather';
 import { useCutLayer, type CutPoint, type CutWords } from '../cuts/useCutLayer';
+import { cornersOf, type Focus } from './focus';
 import css from './map.module.css';
 
 export const BASEMAPS = {
@@ -178,6 +179,8 @@ interface Props {
   /** the map itself, for a page that adds layers of its own; null when it is taken down */
   onMap?: (map: L.Map | null) => void;
   label: string;
+  /** the area the map opens on; everything around it is pale. It is read once: another area is another map. */
+  focus?: Focus;
 }
 
 export function LeafletMap({
@@ -199,6 +202,7 @@ export function LeafletMap({
   onPick,
   onMap,
   label,
+  focus,
 }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
@@ -212,6 +216,7 @@ export function LeafletMap({
   const pick = useRef(onPick);
   const tell = useRef(onMap);
   const pickArea = useRef(onPickArea);
+  const home = useRef(focus ? L.latLngBounds(cornersOf(focus.box)) : SI);
   useEffect(() => {
     pick.current = onPick;
     pickArea.current = onPickArea;
@@ -228,9 +233,11 @@ export function LeafletMap({
     });
     m.attributionControl.setPrefix(false);
     // a map without size (hidden, or in tests) cannot fit anything: it starts on the centre instead
-    if (box.current.clientWidth > 0) m.fitBounds(SI, { padding: [12, 12] });
-    else m.setView(SI.getCenter(), 8);
-    m.setMinZoom(m.getZoom() - 1); // one level beyond the whole country
+    const start = home.current;
+    const beyond = start === SI ? 1 : 3; // levels out from the start: the whole country, or the surroundings of an area
+    if (box.current.clientWidth > 0) m.fitBounds(start, { padding: [12, 12] });
+    else m.setView(start.getCenter(), start === SI ? 8 : 11);
+    m.setMinZoom(m.getZoom() - beyond);
     m.createPane('veil').style.zIndex = '350'; // above the tiles, below the data
     m.createPane('field').style.zIndex = '360'; // above the veil, below events and places
     veil.current = L.layerGroup().addTo(m);
@@ -263,8 +270,8 @@ export function LeafletMap({
             m.invalidateSize({ pan: false });
             if (fitted && el.clientWidth > 0) {
               m.setMinZoom(0);
-              m.fitBounds(SI, { padding: [12, 12], animate: false });
-              m.setMinZoom(m.getZoom() - 1);
+              m.fitBounds(start, { padding: [12, 12], animate: false });
+              m.setMinZoom(m.getZoom() - beyond);
             }
           });
     seen?.observe(box.current);
@@ -326,6 +333,35 @@ export function LeafletMap({
       interactive: false,
     }).addTo(group);
   }, [base, dark]);
+
+  // the area in focus: the rest is pale, with what stands there, so this veil lies over the places and under the
+  // alerts and the words; the borders of the neighbours are thin
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !box.current || !focus) return;
+    const pane = m.getPane('focus') ?? m.createPane('focus');
+    pane.style.zIndex = '450';
+    pane.style.pointerEvents = 'none'; // what is pale can still be asked
+    const renderer = L.svg({ pane: 'focus' });
+    const line = { renderer, pane: 'focus', fill: false, interactive: false, color: resolve('var(--fg)', box.current) };
+    const border = rings(focus.border);
+    const drawn = L.layerGroup([
+      L.polygon([WORLD, ...border], {
+        renderer,
+        pane: 'focus',
+        stroke: false,
+        fillColor: dark ? '#0c141b' : '#ffffff',
+        fillOpacity: focus.clear ? 0 : 0.6,
+        interactive: false,
+      }),
+      ...focus.neighbours.map((g) => L.polygon(rings(g).map((r) => [r]), { ...line, weight: 0.8, opacity: 0.35 })),
+      L.polygon(border.map((r) => [r]), { ...line, weight: 2.4, opacity: 0.85 }),
+    ]).addTo(m);
+    return () => {
+      drawn.remove();
+      renderer.remove();
+    };
+  }, [focus, dark]);
 
   // a quantity over the whole country: a picture stretched over its grid, and its value at the pointer
   useEffect(() => {
