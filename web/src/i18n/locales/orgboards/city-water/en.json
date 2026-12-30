@@ -1,0 +1,52 @@
+{
+  "cityWater": {
+    "title": "Water under the city",
+    "now": {
+      "usual": "Groundwater for this time of the year: lower than usual at {{low}} wells, usual at {{mid}}, higher than usual at {{high}}.",
+      "only": "Groundwater is measured at {{n}} wells. What is usual there is not known."
+    },
+    "depth": "{{m}} m below the surface",
+    "above": "{{m}} m above the surface",
+    "class": {
+      "muchLower": "much lower than usual",
+      "lower": "lower than usual",
+      "usual": "usual",
+      "higher": "higher than usual",
+      "muchHigher": "much higher than usual",
+      "unknown": "usual level not known"
+    },
+    "wells": {
+      "title": "The wells now",
+      "lead": "The level of the water in the ground beside its level at this time in the years of the archive.",
+      "rank": "It was lower than now in {{lower}} of {{years}} years at this time.",
+      "strip": "{{name}}: {{state}}. In half of the years between {{from}} and {{to}} m below the surface.",
+      "noHeight": "The height of the surface at this well is not known, so its level cannot be set beside the archive.",
+      "short": "The archive of this well is too short to say what is usual.",
+      "note": "Usual is what half of the years had: from the lower quarter to the upper one. Much lower or higher is what one year in ten has. These are levels only; they say nothing about drinking water."
+    },
+    "map": "Map of the wells",
+    "year": {
+      "title": "Through the year",
+      "lead": "The usual level through the year and the level of the last days. Higher in the picture is higher water.",
+      "pick": "Well",
+      "day": "Day of the year",
+      "label": "{{name}}: the usual level through the year and the last days",
+      "read": "{{day}}: usually {{from}} to {{to}} m below the surface, in the middle {{mid}} m.",
+      "now": "This year {{m}} m.",
+      "none": "{{day}}: too few years.",
+      "half": "half of the years",
+      "most": "eight of ten years",
+      "mid": "the middle year",
+      "last": "the last {{n}} days",
+      "archive": "Archive {{first}}–{{last}}."
+    },
+    "feeds": {
+      "title": "Rivers and rain, the last 30 days",
+      "lead": "What feeds the groundwater. It follows them slowly, by days or weeks.",
+      "flow": "{{name}}: flow by days, from {{from}} to {{to}} {{unit}}",
+      "rain": "{{name}}: rain by days, together {{sum}} mm",
+      "sum": "together {{sum}} mm",
+      "day": "to {{day}}"
+    }
+  }
+}

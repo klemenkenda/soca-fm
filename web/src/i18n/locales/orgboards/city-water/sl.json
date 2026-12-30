@@ -1,0 +1,52 @@
+{
+  "cityWater": {
+    "title": "Voda pod mestom",
+    "now": {
+      "usual": "Podzemna voda za ta čas leta: nižja kot običajno na {{low}}, običajna na {{mid}}, višja kot običajno na {{high}} od {{all}} merilnih mest.",
+      "only": "Podzemna voda se meri; koliko je tam običajno, ni znano (merilnih mest: {{n}})."
+    },
+    "depth": "{{m}} m pod površjem",
+    "above": "{{m}} m nad površjem",
+    "class": {
+      "muchLower": "precej nižje kot običajno",
+      "lower": "nižje kot običajno",
+      "usual": "običajno",
+      "higher": "višje kot običajno",
+      "muchHigher": "precej višje kot običajno",
+      "unknown": "običajna gladina ni znana"
+    },
+    "wells": {
+      "title": "Vodnjaki zdaj",
+      "lead": "Gladina vode v tleh ob gladini v tem času v letih iz arhiva.",
+      "rank": "V tem času je bila nižja kot zdaj v {{lower}} od {{years}} let.",
+      "strip": "{{name}}: {{state}}. V polovici let med {{from}} in {{to}} m pod površjem.",
+      "noHeight": "Višina površja pri tem vodnjaku ni znana, zato gladine ni mogoče primerjati z arhivom.",
+      "short": "Arhiv tega vodnjaka je prekratek, da bi povedali, kaj je običajno.",
+      "note": "Običajno je tisto, kar je imela polovica let: od spodnje do zgornje četrtine. Precej nižje ali višje ima eno leto od desetih. To so samo gladine; o pitni vodi ne povedo ničesar."
+    },
+    "map": "Zemljevid vodnjakov",
+    "year": {
+      "title": "Skozi leto",
+      "lead": "Običajna gladina skozi leto in gladina zadnjih dni. Višje na sliki je višja voda.",
+      "pick": "Vodnjak",
+      "day": "Dan v letu",
+      "label": "{{name}}: običajna gladina skozi leto in zadnji dnevi",
+      "read": "{{day}}: običajno od {{from}} do {{to}} m pod površjem, v sredini {{mid}} m.",
+      "now": "Letos {{m}} m.",
+      "none": "{{day}}: premalo let.",
+      "half": "polovica let",
+      "most": "osem od desetih let",
+      "mid": "srednje leto",
+      "last": "zadnjih dni: {{n}}",
+      "archive": "Arhiv {{first}}–{{last}}."
+    },
+    "feeds": {
+      "title": "Reke in dež, zadnjih 30 dni",
+      "lead": "Kar napaja podzemno vodo. Ta jim sledi počasi, v dneh ali tednih.",
+      "flow": "{{name}}: pretok po dnevih, od {{from}} do {{to}} {{unit}}",
+      "rain": "{{name}}: dež po dnevih, skupaj {{sum}} mm",
+      "sum": "skupaj {{sum}} mm",
+      "day": "do {{day}}"
+    }
+  }
+}

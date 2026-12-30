@@ -2276,6 +2276,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/org/{slug}/boards/city-water": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The water under a city
+         * @description The wells with a level of the last four days, beside the years of their archive at this time of the year; the
+         *     flow of the rivers and the rain of the last 30 days. Levels only: nothing here is about drinking water. `usual` is
+         *     null where the height of the well's surface is not known or its archive has fewer than ten years.
+         */
+        get: operations["water_under_the_city_api_v1_org__slug__boards_city_water_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/org/{slug}/boards/safety": {
         parameters: {
             query?: never;
@@ -5468,6 +5490,30 @@ export interface components {
             day: "work" | "off";
             /** Parks */
             parks: components["schemas"]["CarPark"][];
+        };
+        /** CityWater */
+        CityWater: {
+            /**
+             * Area
+             * @enum {string}
+             */
+            area: "own" | "around";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Rain */
+            rain: components["schemas"]["WaterPlace"][];
+            /** Rivers */
+            rivers: components["schemas"]["WaterPlace"][];
+            /** Wells */
+            wells: components["schemas"]["Well"][];
         };
         /**
          * ClosedEntity
@@ -14898,6 +14944,16 @@ export interface components {
             /** Year */
             year: number;
         };
+        /** WaterDay */
+        WaterDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Value */
+            value: number;
+        };
         /** WaterForecast */
         WaterForecast: {
             /**
@@ -15071,6 +15127,41 @@ export interface components {
              */
             why_not?: ("no_level" | "old" | "too_high") | null;
         };
+        /** WaterPlace */
+        WaterPlace: {
+            /**
+             * Days
+             * @description Means of whole days in UTC, of rain the sums.
+             */
+            days: components["schemas"]["WaterDay"][];
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Own */
+            own: boolean;
+            /** Series Id */
+            series_id: number;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /**
+             * Value
+             * @description The newest: cm from the surface (negative below it), m³/s, or mm in a day.
+             */
+            value: number;
+            /**
+             * Water
+             * @description The river, or the plain that the groundwater lies under.
+             */
+            water?: string | null;
+        };
         /** WaterValue */
         WaterValue: {
             /**
@@ -15087,6 +15178,90 @@ export interface components {
             unit: string;
             /** Value */
             value: number;
+        };
+        /** Well */
+        Well: {
+            /**
+             * Days
+             * @description Means of whole days in UTC, of rain the sums.
+             */
+            days: components["schemas"]["WaterDay"][];
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Own */
+            own: boolean;
+            /** Series Id */
+            series_id: number;
+            /**
+             * Surface Known
+             * @description Without the height of its surface a level cannot be set beside the archive.
+             */
+            surface_known: boolean;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            usual?: components["schemas"]["WellUsual"] | null;
+            /**
+             * Value
+             * @description The newest: cm from the surface (negative below it), m³/s, or mm in a day.
+             */
+            value: number;
+            /**
+             * Water
+             * @description The river, or the plain that the groundwater lies under.
+             */
+            water?: string | null;
+        };
+        /** WellSeason */
+        WellSeason: {
+            /**
+             * Day
+             * @description Day of the year.
+             */
+            day: number;
+            /**
+             * Levels
+             * @description As `levels` of the well.
+             */
+            levels: number[];
+        };
+        /** WellUsual */
+        WellUsual: {
+            /**
+             * Course
+             * @description The same through the year, every fifth day.
+             */
+            course: components["schemas"]["WellSeason"][];
+            /**
+             * First
+             * @description First year of the archive.
+             */
+            first: number;
+            /** Last */
+            last: number;
+            /**
+             * Levels
+             * @description At this time, cm from the surface: 10, 25, 50, 75 and 90 % of years are lower.
+             */
+            levels: number[];
+            /**
+             * Lower
+             * @description In so many of `years` the mean level at this time was lower than now.
+             */
+            lower: number;
+            /**
+             * Years
+             * @description Years with values at this time of the year, 15 days either way.
+             */
+            years: number;
         };
         /** Wind */
         Wind: {
@@ -22098,6 +22273,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CityTraffic"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    water_under_the_city_api_v1_org__slug__boards_city_water_get: {
+        parameters: {
+            query?: {
+                /** @description `around`: also in the neighbours. */
+                area?: "own" | "around";
+            };
+            header?: never;
+            path: {
+                /** @description The portal's name in addresses. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityWater"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */

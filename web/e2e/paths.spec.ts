@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, city, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, riverWater, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, city, cityWater, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, riverWater, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
 import { area } from './area';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
@@ -3133,3 +3133,26 @@ for (const width of [1280, 390])
     expect(api.unexpected).toEqual([]);
     await page.screenshot({ path: info.outputPath(`city-traffic-${width}.png`), fullPage: true });
   });
+
+for (const width of [1280, 390])
+  for (const dark of [false, true])
+    test(`the water under a city at ${width} pixels${dark ? ', dark' : ''}: the wells, the year, the rivers and the rain`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+      const api = await serveApi(page, cityWater(answers(READER)));
+      await page.goto('/org/example/dashboards/city-water');
+      await expect(page.getByRole('heading', { level: 1, name: 'Water under the city' })).toBeVisible();
+      const wells = page.getByRole('region', { name: 'The wells now' });
+      await expect(wells).toContainText('4.80 m below the surface');
+      await expect(wells).toContainText('The height of the surface at this well is not known');
+      await expect(wells.locator('.leaflet-container')).toBeVisible();
+      const year = page.getByRole('region', { name: 'Through the year' });
+      const said = await year.getByText(/usually .* m below the surface/).textContent();
+      await year.getByRole('slider').press('Home');
+      await expect(year.getByText(/^1 Jan: usually/)).toBeVisible();
+      expect(said).toBeTruthy();
+      await expect(page.getByRole('region', { name: 'Rivers and rain, the last 30 days' }).getByRole('img')).toHaveCount(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      expect(api.unexpected).toEqual([]);
+      await page.screenshot({ path: info.outputPath(`city-water-${width}${dark ? '-dark' : ''}.png`), fullPage: true });
+    });
