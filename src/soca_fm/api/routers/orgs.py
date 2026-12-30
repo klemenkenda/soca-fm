@@ -15,11 +15,14 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from soca_fm.completeness import ZONE
+from soca_fm.registry.plain import words
 from soca_fm.rules import notify
 from soca_fm.store.queries import alerts as alert_queries
+from soca_fm.store.queries import arrivals, exposure, registry
+from soca_fm.store.queries import events as event_queries
 from soca_fm.store.queries import orgs as queries
 
-from .. import PREFIX, cache, models, sensors
+from .. import PREFIX, cache, models, sensors, uses
 from ..access import Access
 from ..deps import Caller, Database, Db, Lang, credits
 from ..errors import Problem, not_found
@@ -167,3 +170,70 @@ def org_sensors(
             "attribution": credits(request, db, sources),
         }
     )
+
+
+OURS = "soca_rules"  # the events of our own rules: there is nobody to credit
+# borders and settlements, roads, watercourses and flood zones, and what stands in the zones
+MAPS = ("gurs_rpe", "gurs_kgi", *exposure.SOURCES["flood"])
+TWO_YEARS = dt.timedelta(days=730)
+
+
+@router.get("/{slug}/sources", response_model=models.OrgSources, summary="Whose the data of a portal are")
+def org_sources(slug: Named, db: Database, access: Caller, lang: Lang) -> Response:
+    """The sources that the caller may see and that measure something in the municipality or its neighbours, report
+    events there or keep a register of what stands there; and those that the portal's pages draw from: official
+    warnings, forecasts for places there, and the map. What stopped more than two years ago is left out. Those that
+    measure in the municipality come first, then in the neighbours, then the others."""
+    row = _found(db, access, slug)
+    own = [row["municipality_id"]]
+    towns = [*own, *row["neighbour_ids"]]
+    now = dt.datetime.now(dt.UTC)
+    conn = db.conn
+    of: dict[int, dict[str, Any]] = {}
+
+    def at(source: int) -> dict[str, Any]:
+        new = {"measures": [], "reports": [], "own": set(), "all": set(), "n_events": 0, "n_objects": 0, "last": []}
+        return of.setdefault(source, {**new, "used_for": []})
+
+    for r in queries.measured(conn, access, towns):
+        one = at(r["source_id"])
+        one["measures"] += [titled(r, lang, "name")] if r["name_en"] else []
+        one["all"] |= set(r["places"])
+        one["last"].append(r["last_ts"])
+    for r in queries.measured(conn, access, own):
+        at(r["source_id"])["own"] |= set(r["places"])
+    for r in event_queries.by_source(conn, access, towns, now - TWO_YEARS, now):
+        one = at(r["source_id"])
+        one["reports"].append(titled(r, lang, "name"))
+        one["n_events"] += r["n"]
+        one["last"].append(r["last_ts"])
+
+    things = queries.registered(conn, access, towns)
+    for name, source in registry.source_ids(conn, access, sorted(things)).items():
+        at(source)["n_objects"] = things[name]
+    official = {n for kind, ids in arrivals.of_events(conn, access).items() if kind.startswith("warning_") for n in ids}
+    drawn = {"warnings": official, "map": set(registry.source_ids(conn, access, MAPS).values())}
+    if "forecasts" in row["modules"]:
+        drawn["forecasts"] = uses.of_forecasts(conn, access, registry.names(conn, access), towns)
+    for use, sources in drawn.items():
+        for source in sources:
+            at(source)["used_for"].append(use)
+
+    items = []
+    for r in queries.terms(conn, access, sorted(of)):
+        if r["name"] == OURS:
+            continue
+        one, said = of[r["source_id"]], words().get(r["name"], {})
+        items.append(
+            {
+                **{k: v for k, v in r.items() if k != "source_id"},
+                "title": said.get(f"name_{lang}") or r["title"],
+                **{k: one[k] for k in ("measures", "reports", "n_events", "n_objects")},
+                "n_places": len(one["own"]),
+                "n_places_around": len(one["all"] - one["own"]),
+                "last_ts": max((t for t in one["last"] if t), default=None),
+                "used_for": sorted(one["used_for"]),
+            }
+        )
+    items.sort(key=lambda i: (not i["n_places"], not i["n_places_around"], i["title"].casefold()))
+    return _send({"items": items})

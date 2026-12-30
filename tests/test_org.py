@@ -80,7 +80,7 @@ def town(twin, name):  # noqa: F811
 # ------------------------------------------------------------------ who may open it
 def test_only_members_and_admins_open_it_and_to_others_it_does_not_exist(portal):
     twin, who, group = portal  # noqa: F811
-    for tail in ("", "/sensors", "/emblem"):
+    for tail in ("", "/sensors", "/sources", "/emblem"):
         for name in ("member", "admin", "duty"):
             r = who[name].get(f"{V1}/org/example{tail}")
             assert r.status_code == 200 and "no-store" in r.headers["cache-control"], (name, tail)
@@ -175,7 +175,9 @@ def test_the_command_grants_nothing(portal):
 # ------------------------------------------------------------------ what lies in a municipality
 def test_answers_are_cut_to_the_municipalities(portal):
     twin, who, _ = portal  # noqa: F811
-    with twin.connect() as conn:  # the values of the twin are of one January, and a town shows those of the last two years
+    with (
+        twin.connect() as conn
+    ):  # the values of the twin are of one January, and a town shows those of the last two years
         conn.execute("UPDATE series SET last_ts = now()")
     own, near = town(twin, OWN), town(twin, NEXT)
     client = who["admin"]
@@ -283,12 +285,16 @@ def test_tiles_and_event_grids_of_a_municipality(portal):
         conn.execute(
             "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('bridge', 'a', 'a', 'any') ON CONFLICT DO NOTHING"
         )
-        conn.execute("INSERT INTO event_type (code, name_en) VALUES ('earthquake', 'Earthquake') ON CONFLICT DO NOTHING")
+        conn.execute(
+            "INSERT INTO event_type (code, name_en) VALUES ('earthquake', 'Earthquake') ON CONFLICT DO NOTHING"
+        )
         for name, x, y in conn.execute(
-            "SELECT name, ST_X(ST_PointOnSurface(geom)), ST_Y(ST_PointOnSurface(geom)) FROM entity WHERE entity_id = ANY(%s)", [[own, near]]
+            "SELECT name, ST_X(ST_PointOnSurface(geom)), ST_Y(ST_PointOnSurface(geom)) FROM entity WHERE entity_id = ANY(%s)",
+            [[own, near]],
         ).fetchall():
             conn.execute(
-                "INSERT INTO entity (type, name, geom) VALUES ('bridge', %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326))", ["Bridge of " + name, x, y]
+                "INSERT INTO entity (type, name, geom) VALUES ('bridge', %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326))",
+                ["Bridge of " + name, x, y],
             )
             conn.execute(
                 "INSERT INTO event (type, source_id, ext_id, t_start, geom, access_class, attrs) "
@@ -316,8 +322,13 @@ def test_tiles_and_event_grids_of_a_municipality(portal):
     assert all(n in found[None] for n in names.values())
     assert names[own] in found[own] and names[near] not in found[own]
     assert names[near] in found[near] and names[own] not in found[near]
-    for path, params in (("/events/summary", {"days": 1}), ("/events/density", {"type": "earthquake", "period": "month"})):
-        cells = {t: get(path, **params, **({"municipality": t} if t else {})).json()["cells"] for t in (None, own, near)}
+    for path, params in (
+        ("/events/summary", {"days": 1}),
+        ("/events/density", {"type": "earthquake", "period": "month"}),
+    ):
+        cells = {
+            t: get(path, **params, **({"municipality": t} if t else {})).json()["cells"] for t in (None, own, near)
+        }
         assert len(cells[own]) == len(cells[near]) == 1 and cells[own] != cells[near]
         assert all(c in cells[None] for c in cells[own] + cells[near])
 
@@ -526,6 +537,75 @@ def test_the_sensors_of_the_municipality(portal):
     assert at["Station 5"].sources[0].restricted and not at["Station 3"].sources[0].restricted
     # the neighbours only when they are asked for
     assert set(ask("member", area="around")[1]) == {"Station 1", "Station 3", "Station 4", "Station 5"}
+
+
+def test_the_sources_of_a_portal(portal):
+    twin, who, _ = portal  # noqa: F811
+    with twin.connect() as conn:
+        conn.execute("DELETE FROM series_latest")
+        place = {r[1]: r[0] for r in conn.execute("SELECT entity_id, name FROM entity").fetchall()}
+        quantity = conn.execute("SELECT quantity_id FROM quantity WHERE code = 'air_temperature'").fetchone()[0]
+        number = {}
+        for name, cls in (("here", "public"), ("beside", "public"), ("stopped", "public"), ("closed_x", "restricted"),
+                          ("gurs_rpe", "public"), ("warner", "public"), ("reporter", "public"), ("register_x", "public"),
+                          ("shut_register", "restricted"), ("unrelated", "public")):  # fmt: skip
+            number[name] = conn.execute(
+                "INSERT INTO source (name, title, domain, publisher, licence, access_class) VALUES (%s, %s, 'weather', 'An owner', 'CC BY 4.0', %s) "
+                "ON CONFLICT (name) DO UPDATE SET title = excluded.title RETURNING source_id",
+                [name, f"Title of {name}", cls],
+            ).fetchone()[0]
+        for name, station, days in (("here", "Station 3", 1), ("here", "Station 1", 2), ("beside", "Station 1", 3),
+                                    ("stopped", "Station 3", 735), ("closed_x", "Station 3", 1)):  # fmt: skip
+            conn.execute(
+                "WITH s AS (INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, kind, access_class) "
+                "SELECT %s, source_id, %s, %s, 'air_temp_c', 'Cel', 'measured', access_class FROM source WHERE name = %s RETURNING series_id) "
+                "INSERT INTO series_latest (series_id, ts, value) SELECT series_id, now() - make_interval(days => %s), 1.5 FROM s",
+                [f"{name}:{station}", place[station], quantity, name, days],
+            )
+        conn.execute(
+            "INSERT INTO event_type (code, name_en, name_sl) VALUES ('warning_test', 'Test warning', 'Opozorilo'), ('fire_test', 'Fires', 'Požari') ON CONFLICT DO NOTHING"
+        )
+        for name, kind, lon, days in (("warner", "warning_test", 3.0, 5), ("reporter", "fire_test", 14.5, 9), ("reporter", "fire_test", 14.5, 900),
+                                      ("unrelated", "fire_test", 3.0, 5)):  # fmt: skip
+            conn.execute(
+                "INSERT INTO event (type, source_id, ext_id, t_start, geom, access_class, attrs) "
+                "VALUES (%s, %s, %s, now() - make_interval(days => %s), ST_SetSRID(ST_MakePoint(%s, 46.2), 4326), 'public', '{}')",
+                [kind, number[name], f"{name}{days}", days, lon],
+            )
+        for name in ("register_x", "shut_register"):
+            conn.execute(
+                "INSERT INTO entity (type, name, geom, attrs) VALUES ('station', %s, ST_SetSRID(ST_MakePoint(14.5, 46.2), 4326), %s)",
+                [f"Thing of {name}", json.dumps({"origin": f"{name}:1"})],
+            )
+
+    def ask(name, **more):
+        r = who[name].get(V1 + "/org/example/sources", params=more)
+        assert r.status_code == 200 and "no-store" in r.headers["cache-control"], r.text
+        return [s for s in models.OrgSources.model_validate(r.json()).items]
+
+    got = ask("member")
+    at = {s.name: s for s in got}
+    assert {"here", "beside", "reporter", "register_x", "gurs_rpe", "warner"} <= set(at)
+    assert not {"stopped", "closed_x", "unrelated", "shut_register"} & set(at)
+    assert [s.name for s in got][:2] == ["here", "beside"]  # those that measure in the municipality, then beside it
+    here = at["here"]
+    assert (here.n_places, here.n_places_around, here.measures) == (1, 1, ["Air temperature"])
+    assert here.publisher == "An owner" and here.licence == "CC BY 4.0" and not here.restricted
+    age = dt.datetime.now(dt.UTC) - here.last_ts
+    assert dt.timedelta(hours=23) < age < dt.timedelta(hours=25)
+    assert (at["beside"].n_places, at["beside"].n_places_around) == (0, 1)
+    assert at["reporter"].n_events == 1 and at["reporter"].reports == ["Fires"]
+    assert at["warner"].used_for == ["warnings"] and at["warner"].n_events == 0
+    assert at["gurs_rpe"].used_for == ["map"] and at["register_x"].n_objects == 1
+    assert next(s for s in ask("member", lang="sl") if s.name == "reporter").reports == ["Požari"]
+    assert ask("admin")[0].name in ("closed_x", "here") and {"closed_x", "shut_register"} <= {
+        s.name for s in ask("admin")
+    }
+
+    with twin.connect() as conn:  # after its grant a source is there, marked as not public
+        group = conn.execute("SELECT group_id FROM user_group").fetchone()[0]
+        auth.users.grant(conn, SYSTEM, "closed_x", group_id=group)
+    assert next(s for s in ask("member") if s.name == "closed_x").restricted
 
 
 def test_the_newest_values_are_looked_up_from_the_series_of_the_quantity(portal):

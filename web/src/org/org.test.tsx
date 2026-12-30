@@ -133,6 +133,28 @@ test('a visitor gets the login there, the same for every address, and the portal
   expect(seen[0]).toBe(seen[1]);
 });
 
+test('data and licences: only what the portal draws from, with what each gives there', async () => {
+  const none = { publisher: null, licence: null, licence_url: null, attribution: null, citations: [], originals: [], restricted: false, measures: [], reports: [], n_places: 0, n_places_around: 0, n_events: 0, n_objects: 0, last_ts: null, used_for: [] };
+  const items = [
+    { ...none, name: 'a', title: 'Dust sensors', publisher: 'An owner', licence: 'CC BY 4.0', licence_url: 'https://example.org/cc', restricted: true, measures: ['PM10', 'PM2.5', 'Noise', 'Wind', 'Rain', 'Humidity', 'Pressure'], n_places: 2, n_places_around: 1, last_ts: NOW },
+    { ...none, name: 'b', title: 'Roads', n_objects: 1234, used_for: ['map'] },
+  ]; // prettier-ignore
+  stubApi({ ...TABLE, 'GET /api/v1/org/example/sources': { body: { items } } }); // the sources of the whole are not asked for
+  await renderApp('/org/example/licences');
+  const row = async (name: RegExp) => within(await screen.findByRole('row', { name }));
+  const dust = await row(/Dust sensors/);
+  expect(dust.getByText('An owner', { selector: 'td > span' })).toBeInTheDocument();
+  expect(dust.getByText('not public, opened for Example')).toBeInTheDocument();
+  expect(dust.getByText('2 places in the municipality')).toBeInTheDocument();
+  expect(dust.getByText('1 place in the neighbours')).toBeInTheDocument();
+  expect(dust.getByText('1 more')).toBeInTheDocument();
+  expect(dust.getByRole('link', { name: 'terms' })).toHaveAttribute('href', 'https://example.org/cc');
+  const roads = await row(/Roads/);
+  expect(roads.getByText('1,234 objects on the map')).toBeInTheDocument();
+  expect(roads.getByText('not stated')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Data and licences' })).toBeVisible();
+});
+
 test('the pages are those of its modules, in its order, and one unknown here is passed over', () => {
   expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'dashboards', 'dashboards/:slug', 'forecasts', 'licences', 'account']);
 });

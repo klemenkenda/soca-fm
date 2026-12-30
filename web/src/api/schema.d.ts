@@ -2274,6 +2274,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/org/{slug}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whose the data of a portal are
+         * @description The sources that the caller may see and that measure something in the municipality or its neighbours, report
+         *     events there or keep a register of what stands there; and those that the portal's pages draw from: official
+         *     warnings, forecasts for places there, and the map. What stopped more than two years ago is left out. Those that
+         *     measure in the municipality come first, then in the neighbours, then the others.
+         */
+        get: operations["org_sources_api_v1_org__slug__sources_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/power-grid/day": {
         parameters: {
             query?: never;
@@ -9833,6 +9856,87 @@ export interface components {
             /** Stations */
             stations: components["schemas"]["SensorStation"][];
             totals: components["schemas"]["SensorTotals"];
+        };
+        /** OrgSource */
+        OrgSource: {
+            /** Attribution */
+            attribution?: string | null;
+            /**
+             * Citations
+             * @default []
+             */
+            citations: components["schemas"]["Citation"][];
+            /**
+             * Last Ts
+             * @description The newest value or event there.
+             */
+            last_ts?: string | null;
+            /** Licence */
+            licence?: string | null;
+            /** Licence Url */
+            licence_url?: string | null;
+            /**
+             * Measures
+             * @description What it measures there.
+             */
+            measures: string[];
+            /**
+             * N Events
+             * @description In the municipality and the neighbours, in the last two years.
+             */
+            n_events: number;
+            /**
+             * N Objects
+             * @description Things there that come from its register, such as roads or buildings.
+             */
+            n_objects: number;
+            /**
+             * N Places
+             * @description Places with measurements in the municipality.
+             */
+            n_places: number;
+            /**
+             * N Places Around
+             * @description And in the neighbours.
+             */
+            n_places_around: number;
+            /**
+             * Name
+             * @description The identifier of the source.
+             */
+            name: string;
+            /**
+             * Originals
+             * @default []
+             */
+            originals: components["schemas"]["Original"][];
+            /**
+             * Publisher
+             * @description The owner.
+             */
+            publisher?: string | null;
+            /**
+             * Reports
+             * @description The kinds of events there in the last two years, the most frequent first.
+             */
+            reports: string[];
+            /**
+             * Restricted
+             * @description Not public: the caller sees it by a grant.
+             */
+            restricted: boolean;
+            /** Title */
+            title: string;
+            /**
+             * Used For
+             * @description What the portal's pages draw from it whatever it has there.
+             */
+            used_for: ("warnings" | "forecasts" | "map")[];
+        };
+        /** OrgSources */
+        OrgSources: {
+            /** Items */
+            items: components["schemas"]["OrgSource"][];
         };
         /** OrgTown */
         OrgTown: {
@@ -21077,6 +21181,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrgSensors"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    org_sources_api_v1_org__slug__sources_get: {
+        parameters: {
+            query?: {
+                /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
+                lang?: ("en" | "sl") | null;
+            };
+            header?: never;
+            path: {
+                /** @description The portal's name in addresses. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgSources"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */

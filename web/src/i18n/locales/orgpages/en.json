@@ -55,7 +55,13 @@
     "calm": "No measuring place needs a look.",
     "look_one": "{{n}} of {{of}} measuring places needs a look.",
     "look_other": "{{n}} of {{of}} measuring places need a look.",
-    "state": { "works": "Works", "partly": "Works in part", "late": "Late", "silent": "Silent", "off": "Not expected" },
+    "state": {
+      "works": "Works",
+      "partly": "Works in part",
+      "late": "Late",
+      "silent": "Silent",
+      "off": "Not expected"
+    },
     "means": {
       "works": "sends as usual",
       "partly": "sends, but some of its measurements do not come",
@@ -87,5 +93,27 @@
     "alerts": "Open alerts on the data",
     "alertSince": "{{title}}, since {{time}}",
     "openPlace": "Open the place"
+  },
+  "orgSources": {
+    "lead": "Whose the data in this portal are, and on what terms they may be used. Listed is what measures or happens in the municipality or its neighbours, and what the pages of the portal draw from. What stopped more than two years ago is left out.",
+    "what": "What it gives",
+    "there": "In this area",
+    "restricted": "not public, opened for {{name}}",
+    "more_one": "{{count}} more",
+    "more_other": "{{count}} more",
+    "places_one": "{{n}} place in the municipality",
+    "places_other": "{{n}} places in the municipality",
+    "around_one": "{{n}} place in the neighbours",
+    "around_other": "{{n}} places in the neighbours",
+    "events_one": "{{n}} event in two years",
+    "events_other": "{{n}} events in two years",
+    "objects_one": "{{n}} object on the map",
+    "objects_other": "{{n}} objects on the map",
+    "last": "newest {{age}}",
+    "use": {
+      "warnings": "official warnings",
+      "forecasts": "forecasts",
+      "map": "map"
+    }
   }
 }

@@ -61,7 +61,13 @@
     "look_two": "Pogledati je treba {{n}} od {{of}} merilnih mest.",
     "look_few": "Pogledati je treba {{n}} od {{of}} merilnih mest.",
     "look_other": "Pogledati je treba {{n}} od {{of}} merilnih mest.",
-    "state": { "works": "Deluje", "partly": "Deluje delno", "late": "Zamuja", "silent": "Molči", "off": "Ni pričakovano" },
+    "state": {
+      "works": "Deluje",
+      "partly": "Deluje delno",
+      "late": "Zamuja",
+      "silent": "Molči",
+      "off": "Ni pričakovano"
+    },
     "means": {
       "works": "pošilja kot običajno",
       "partly": "pošilja, a nekaterih njegovih meritev ni",
@@ -97,5 +103,37 @@
     "alerts": "Odprta opozorila o podatkih",
     "alertSince": "{{title}}, od {{time}}",
     "openPlace": "Odpri mesto"
+  },
+  "orgSources": {
+    "lead": "Čigavi so podatki v tem portalu in pod kakšnimi pogoji se smejo uporabljati. Našteto je, kar meri ali se dogaja v občini ali pri sosedah, in to, iz česar črpajo strani portala. Česar ni že več kot dve leti, tu ni.",
+    "what": "Kaj daje",
+    "there": "Na tem območju",
+    "restricted": "ni javno, odprto za: {{name}}",
+    "more_one": "še {{count}}",
+    "more_two": "še {{count}}",
+    "more_few": "še {{count}}",
+    "more_other": "še {{count}}",
+    "places_one": "{{n}} mesto v občini",
+    "places_two": "{{n}} mesti v občini",
+    "places_few": "{{n}} mesta v občini",
+    "places_other": "{{n}} mest v občini",
+    "around_one": "{{n}} mesto pri sosedah",
+    "around_two": "{{n}} mesti pri sosedah",
+    "around_few": "{{n}} mesta pri sosedah",
+    "around_other": "{{n}} mest pri sosedah",
+    "events_one": "{{n}} dogodek v dveh letih",
+    "events_two": "{{n}} dogodka v dveh letih",
+    "events_few": "{{n}} dogodki v dveh letih",
+    "events_other": "{{n}} dogodkov v dveh letih",
+    "objects_one": "{{n}} objekt na zemljevidu",
+    "objects_two": "{{n}} objekta na zemljevidu",
+    "objects_few": "{{n}} objekti na zemljevidu",
+    "objects_other": "{{n}} objektov na zemljevidu",
+    "last": "najnovejše {{age}}",
+    "use": {
+      "warnings": "uradna opozorila",
+      "forecasts": "napovedi",
+      "map": "zemljevid"
+    }
   }
 }

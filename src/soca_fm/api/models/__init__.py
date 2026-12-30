@@ -139,7 +139,7 @@ from .ops import (
     OpsSilent,
     VerdictRequest,
 )
-from .orgs import Org, OrgSensors
+from .orgs import Org, OrgSensors, OrgSources
 from .power_grid import PowerDay, PowerLines
 from .radiation import RadiationNights, RadiationRain, RadiationRules, RadiationSnow, RadiationStations
 from .registry import (
@@ -362,6 +362,7 @@ __all__ = [
     "OpsSilent",
     "Org",
     "OrgSensors",
+    "OrgSources",
     "PasswordChange",
     "PasswordLogin",
     "PowerDay",

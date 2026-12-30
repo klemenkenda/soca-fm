@@ -326,3 +326,14 @@ def test_the_definition_shows_in_the_list(area, capsys):
 
     assert cli.main(["org", "list"]) == 0
     assert "closed_a" in capsys.readouterr().out
+
+
+def test_a_source_opened_for_the_area_is_in_the_list_of_the_portal(area):
+    """Also one that has only events there; the one that is not opened is not named."""
+    connection, who, ids, _ = area
+    with connection() as conn:
+        conn.execute("DELETE FROM series_latest WHERE series_id = ANY(%s)", [[ids["series", "a", p] for p in PLACES]])
+    r = who["member"].get(f"{V1}/org/example/sources")
+    (one,) = [s for s in r.json()["items"] if s["name"] == "closed_a"]
+    assert one["restricted"] and one["n_events"] == len(INSIDE) and one["n_places"] == one["n_places_around"] == 0
+    assert "closed_b" not in r.text
