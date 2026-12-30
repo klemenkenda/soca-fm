@@ -15,7 +15,7 @@ from soca_fm.registry.doubtful import NOT_COMPARED
 from soca_fm.store.existing import existing
 
 from .access import Access
-from .registry import _POINT, Box, in_towns
+from .registry import _POINT, Box, places_in_towns
 
 LEVELS = ("info", "warning", "alarm")  # alert levels, the mildest first
 LATEST_MAX = 20_000  # entities in one answer
@@ -67,7 +67,7 @@ def latest(
         where.append("e.type = %(type)s")
         params["type"] = type
     if municipalities is not None:
-        where.append(in_towns("e.geom", access))
+        where.append(places_in_towns("e", access))
         params["towns"] = municipalities
     query = f"""
         SELECT t.*, (%(levels)s::text[])[(SELECT max(array_position(%(levels)s::text[], a.level)) FROM alert a

@@ -15929,7 +15929,7 @@
         "additionalProperties": false,
         "properties": {
           "alerts_shown": {
-            "description": "False for a caller who is no operator: `alerts` are empty then.",
+            "description": "False when `alerts` are not complete: with the neighbours, whose alerts only operators see.",
             "title": "Alerts Shown",
             "type": "boolean"
           },
@@ -19412,7 +19412,7 @@
         "additionalProperties": false,
         "properties": {
           "alerts": {
-            "description": "Open alerts on its data; only for operators.",
+            "description": "Open alerts on its data; in the neighbours only for operators.",
             "items": {
               "$ref": "#/components/schemas/SensorAlert"
             },

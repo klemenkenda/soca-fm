@@ -17,7 +17,7 @@ from soca_fm.auth.access import Access
 from soca_fm.store.existing import existing
 
 from .missing import _FEED, _split
-from .registry import _IS_SERIES, _POINT, in_towns
+from .registry import _IS_SERIES, _POINT, in_towns, places_in_towns
 
 Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
@@ -105,7 +105,7 @@ def sensors(conn: Conn, access: Access, ids: list[int], since: dt.date) -> list[
           LEFT JOIN flag f ON f.flag_id = l.flag LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
           LEFT JOIN completeness_series k ON k.series_id = s.series_id
          CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
-         WHERE {in_towns("p.pt", access)} AND {in_towns("e.geom", access)} AND {existing("e")} AND e.type <> 'municipality'
+         WHERE {in_towns("p.pt", access)} AND {places_in_towns("e", access)} AND {existing("e")} AND e.type <> 'municipality'
            AND s.kind = 'measured' AND {_IS_SERIES} AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
          ORDER BY e.name, e.entity_id, q.code, s.series_id
     """
