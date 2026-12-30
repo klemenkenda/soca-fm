@@ -80,14 +80,14 @@ export function area(table: Record<string, Answer>, calm = false): Record<string
     return { from_gauge: gauge, to_gauge: { entity_id: to.entity_id, name: to.name, newest: [] }, waves: 20, lower_first: 1, hours: { median, low: 2, high: 5 }, below_hours: null, spans: [] };
   };
   table['GET /api/v1/rivers/travel-times'] = { body: { step_minutes: 30, reckoned_at: iso(-20), attribution: [], items: [above('Hribi', -0.6, 0.09, gauges[1]!, 3.2, 2.1), above('Dolina', -0.18, -0.09, gauges[0]!, 2.4, 3.3)] } };
-  const now: object[] = [];
+  const waters: object[] = [];
   for (const { s, h, mark } of list) {
     const marks = [1, 1.6, 2.4].map((k, i) => ({ rule: `high_water_${i + 1}`, class: 'hazard', level: i === 2 ? 'alarm' : 'warning', alerts: true, value: mark * k, unit: 'm3/s', label: `mark ${i + 1}`, compared: 'a reading', basis: 'made up', basis_url: null }));
     table[`GET /api/v1/series/${s.series_id}/rules`] = { body: { series_id: s.series_id, items: marks } };
-    now.push({ series_id: s.series_id, marks: marks.map((m) => m.value), ts: null, value: null, before_ts: null, before_value: null });
-    now.push({ series_id: h.series_id, marks: [], ts: iso(0), value: h.last_value, before_ts: iso(-2), before_value: h.last_value - (mark === 140 && !calm ? 6 : 0) });
+    waters.push({ series_id: s.series_id, marks: marks.map((m) => m.value), ts: null, value: null, before_ts: null, before_value: null });
+    waters.push({ series_id: h.series_id, marks: [], ts: iso(0), value: h.last_value, before_ts: iso(-2), before_value: h.last_value - (mark === 140 && !calm ? 6 : 0) });
   }
-  table['GET /api/v1/rivers/now'] = { body: { items: now, attribution: [] } };
+  table['GET /api/v1/rivers/now'] = { body: { items: waters, attribution: [] } };
   // what happens: a fire, a cut, and in the week before an accident and two weak earthquakes
   const event = (type: string, hours: number, to: number | null, x: number, y: number, more: object = {}) => ({
     event_id: id++, type, source: 'example', ext_id: String(id), t_start: iso(hours), t_end: to === null ? null : iso(to), lon: CX + x, lat: CY + y, geom_quality: 'exact', entity_id: own,
