@@ -15,6 +15,7 @@ from test_api import V1, app, twin  # noqa: E402, F401  (fixtures)
 from soca_fm import auth  # noqa: E402
 from soca_fm.api import deps, models, sensors  # noqa: E402
 from soca_fm.auth import cli, orgs  # noqa: E402
+from soca_fm.store.queries import orgs as queries  # noqa: E402
 
 SYSTEM = auth.Access.system()
 OWN, NEXT = "Velika Občina", "Example Next Door"
@@ -439,6 +440,41 @@ def test_the_state_of_a_measurement():
     assert state(7, source="drinking_water", feed="") == ("off", "irregular")
     assert [sensors.of_station(s) for s in (["works", "off"], ["works", "silent"], ["late", "silent"], ["silent"], ["off"])] == [
         "works", "partly", "late", "silent", "off"]  # fmt: skip
+
+
+def test_an_archive_that_is_not_asked_again_is_not_silent():
+    daily = {"source": "arso_meteo", "feed": "daily", "usual": 1}
+
+    def of(hours):
+        return sensors.judged(series(last_ts=NOW - dt.timedelta(hours=hours), **daily), 86400.0, NOW, NOW.date())
+
+    assert (of(24)["state"], of(24)["reason"]) == ("works", None)
+    old = of(24 * 31)
+    assert (old["state"], old["reason"], old["late_after_s"], old["silent_since"]) == ("off", "archive", None, None)
+    assert old["share_30d"] is None and of(24)["share_30d"] is None
+    assert sensors.of_station(["works", old["state"]]) == "works"  # beside the live series the station is not "partly"
+
+
+def test_wells_that_come_a_day_after_the_others_are_not_silent(twin):  # noqa: F811
+    with twin.connect() as conn:
+        source = conn.execute(
+            "INSERT INTO source (name, title, domain) VALUES ('arso_hydro', 'ARSO', 'hydro') "
+            "ON CONFLICT (name) DO UPDATE SET title = EXCLUDED.title RETURNING source_id"
+        ).fetchone()[0]
+        for feed in ("wells", "other"):  # both seem to be 30 hours behind, by their newest value
+            for k in range(1, 30):
+                conn.execute(
+                    "INSERT INTO completeness_behind (source_id, feed, at, behind_s) VALUES (%s, %s, %s, %s)",
+                    [source, feed, NOW - dt.timedelta(hours=5 * k), 30 * 3600],
+                )
+        found = queries.delays(conn, [source], NOW)
+    assert found[source, "wells"] == (24 + 34) * 3600 and found[source, "other"] == 30 * 3600
+
+    def state(hours):
+        well = series(source="arso_hydro", feed="wells", usual=24, last_ts=NOW - dt.timedelta(hours=hours))
+        return sensors.judged(well, found[source, "wells"], NOW, NOW.date())["state"]
+
+    assert [state(h) for h in (39, 50, 70)] == ["works", "works", "silent"]
 
 
 def test_an_archive_that_is_behind_is_no_lack_while_the_live_feed_comes():

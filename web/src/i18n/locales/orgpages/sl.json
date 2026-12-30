@@ -79,7 +79,8 @@
       "season": "meri le v delu leta",
       "ended": "ničesar že vsaj 90 dni",
       "irregular": "prihaja brez stalnega ritma",
-      "elsewhere": "ista količina prihaja s te postaje po drugi poti"
+      "elsewhere": "ista količina prihaja s te postaje po drugi poti",
+      "archive": "arhiv, ki ga za novejše vrednosti še nismo brali"
     },
     "last": "Zadnja vrednost {{age}}",
     "never": "Vrednosti še ni",
