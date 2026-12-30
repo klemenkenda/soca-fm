@@ -2,19 +2,11 @@
    measured in it, so they keep their proportion to the map on every screen, and `place` can keep them apart. */
 .board {
   --vw: var(--screen-w, 1vw); --vh: var(--screen-h, 1vh); /* a board that is not the whole screen gives its own size */
-  --w: min(calc(var(--vw) * 100), calc(calc(var(--vh) * 100) * var(--ratio))); --u: calc(var(--w) / var(--units, 1000));
+  --w: min(calc(var(--vw) * 100), calc(calc(var(--vh) * 100) * var(--ratio))); --u: calc(var(--w) / 1000);
   --risk-flood: var(--field-water); --risk-landslide: #96622c; --risk-wildfire: #c9541a;
   position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; overflow: hidden; background: var(--bg); color: var(--fg);
 }
 :global([data-theme='dark']) .board { --risk-landslide: #c99559; --risk-wildfire: #f08a4b; }
-/* a part of the country, on a page with other things: as wide as the page, what is said beside the map stands under it */
-.around { container-type: inline-size; }
-.part { --screen-w: 1cqw; --screen-h: 0.74vh; position: relative; inset: auto; z-index: 0; display: block; background: none; overflow: visible; }
-.part .map { margin: 0 auto; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--map-land); }
-.part .corner { position: static; justify-items: start; max-width: none; margin-top: 12px; font-size: 13px; text-align: left; }
-.part .corner .key { justify-items: start; }
-.part .banners { max-width: 94%; }
-.part .banner, .part .urgent { font-size: 14px; }
 .map { position: relative; isolation: isolate; width: var(--w); height: calc(var(--w) / var(--ratio)); }
 .map > svg { display: block; width: 100%; height: 100%; }
 .title {
@@ -46,7 +38,7 @@
 @keyframes alarm { from { filter: brightness(1); } to { filter: brightness(1.35); } }
 
 .land { fill: var(--map-land); }
-.area { fill: transparent; stroke: var(--map-edge); stroke-width: calc(0.5px * var(--thin, 1)); stroke-opacity: 0.45; }
+.area { fill: transparent; stroke: var(--map-edge); stroke-width: 0.5; stroke-opacity: 0.45; }
 /* the interventions of the last 24 hours by inhabitants: below everything, and never over the tint of an alarm */
 .board { --load: #6f55cf; --l1: 14%; --l2: 27%; --l3: 43%; --l4: 62%; }
 :global([data-theme='dark']) .board { --load: #9580f0; --l1: 15%; --l2: 28%; --l3: 44%; --l4: 62%; }
@@ -63,22 +55,20 @@
 @media (max-width: 899px) {
   .corner { top: calc(50% + calc(var(--w) / var(--ratio) / 2) + 10px); bottom: auto; max-width: none; }
 }
-.area[data-alert='warning'] { fill: color-mix(in srgb, var(--amber) 45%, transparent); stroke: var(--amber); stroke-width: calc(1.6px * var(--thin, 1)); stroke-opacity: 1; }
-.area[data-alert='alarm'] { fill: color-mix(in srgb, var(--rose) 50%, transparent); stroke: var(--rose); stroke-width: calc(2px * var(--thin, 1)); stroke-opacity: 1; }
+.area[data-alert='warning'] { fill: color-mix(in srgb, var(--amber) 45%, transparent); stroke: var(--amber); stroke-width: 1.6; stroke-opacity: 1; }
+.area[data-alert='alarm'] { fill: color-mix(in srgb, var(--rose) 50%, transparent); stroke: var(--rose); stroke-width: 2; stroke-opacity: 1; }
 /* ARSO's areas, in ARSO's colours; a broken edge has not begun */
-.official { --of: #f2c200; fill: color-mix(in srgb, var(--of) 17%, transparent); stroke: var(--of); stroke-width: calc(1.5px * var(--thin, 1)); stroke-opacity: 0.85; stroke-linejoin: round; }
+.official { --of: #f2c200; fill: color-mix(in srgb, var(--of) 17%, transparent); stroke: var(--of); stroke-width: 1.5; stroke-opacity: 0.85; stroke-linejoin: round; }
 .official[data-severity='2'] { --of: #ee7a00; fill: color-mix(in srgb, var(--of) 28%, transparent); }
-.official[data-severity='3'] { --of: #cf1322; fill: color-mix(in srgb, var(--of) 38%, transparent); stroke-width: calc(2.4px * var(--thin, 1)); }
-.official[data-announced] { fill: color-mix(in srgb, var(--of) 7%, transparent); stroke-dasharray: calc(6px * var(--thin, 1)) calc(4px * var(--thin, 1)); }
-.atRisk { --of: var(--risk-flood); fill: color-mix(in srgb, var(--of) 30%, transparent); stroke: var(--of); stroke-width: calc(1.2px * var(--thin, 1)); stroke-linejoin: round; }
+.official[data-severity='3'] { --of: #cf1322; fill: color-mix(in srgb, var(--of) 38%, transparent); stroke-width: 2.4; }
+.official[data-announced] { fill: color-mix(in srgb, var(--of) 7%, transparent); stroke-dasharray: 6 4; }
+.atRisk { --of: var(--risk-flood); fill: color-mix(in srgb, var(--of) 30%, transparent); stroke: var(--of); stroke-width: 1.2; stroke-linejoin: round; }
 .atRisk[data-risk='landslide'] { --of: var(--risk-landslide); }
 .atRisk[data-risk='wildfire'] { --of: var(--risk-wildfire); }
-.area[data-of='other'] { fill: var(--bg); stroke-opacity: 0.25; cursor: default; }
-.area[data-of='own'] { stroke: var(--fg); stroke-width: calc(2.2px * var(--thin, 1)); stroke-opacity: 0.75; }
-.river { fill: none; stroke: var(--field-water); stroke-width: calc(1px * var(--thin, 1)); stroke-opacity: 0.4; }
-.road { fill: none; stroke: var(--muted); stroke-width: calc(0.7px * var(--thin, 1)); stroke-opacity: 0.5; stroke-linejoin: round; }
-.road[data-kind='motorway'] { stroke-width: calc(1.8px * var(--thin, 1)); stroke-opacity: 0.7; }
-.edge { fill: none; stroke: var(--map-edge); stroke-width: calc(1.8px * var(--thin, 1)); }
+.river { fill: none; stroke: var(--field-water); stroke-width: 1; stroke-opacity: 0.4; }
+.road { fill: none; stroke: var(--muted); stroke-width: 0.7; stroke-opacity: 0.5; stroke-linejoin: round; }
+.road[data-kind='motorway'] { stroke-width: 1.8; stroke-opacity: 0.7; }
+.edge { fill: none; stroke: var(--map-edge); stroke-width: 1.8; }
 
 .marks { pointer-events: none; position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .mark { pointer-events: auto; position: absolute; width: 0; height: 0; }

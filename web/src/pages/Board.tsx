@@ -7,8 +7,8 @@
 // then those that the forecasts expect, with a broken outline. Another line comes up when something is wrong with the board itself.
 import { lazy, Suspense, useCallback, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-
 import { Link } from '../components/Link';
+
 import { useMapRoads, useMe, useReady, type Alert } from '../api/queries';
 import { LoadKey } from '../components/board/LoadKey';
 import { ClockFace } from '../components/board/ClockFace';
@@ -24,7 +24,7 @@ import { OfficialIcon } from '../components/board/OfficialIcon';
 import { CutIcon } from '../components/cuts/CutIcon';
 import { grouped, type Cut } from '../components/cuts/cuts';
 import { roundPeople } from '../components/exposure/choice';
-import { COUNTRY, pathOf, type View } from '../components/overview/geo';
+import { HEIGHT, inBox, pathOf, project, unproject, WIDTH } from '../components/overview/geo';
 import { RoadIcon } from '../components/roadWeather/RoadIcon';
 import type { RoadPoint } from '../components/roadWeather/useRoadWeather';
 import { dateFormat, formatClock, formatNumber, formatSoon, formatTime, formatUnit } from '../format';
@@ -74,17 +74,8 @@ export function LiveBoard({ problem = null }: { problem?: string | null }) {
 }
 
 /** What the board draws of `data`, the present or a day of the past. `line`: what is wrong with the board itself.
- *  `linked`: a mark leads to the data behind it, which are those of the present. `part`: a part of the country on a
- *  page with a title of its own: what is seen, the municipality it is about, and those that belong to it. */
-export function BoardPicture({ data, line = null, clock, linked = false, part }: {
-  data: BoardData;
-  line?: string | null;
-  clock?: ReactNode;
-  linked?: boolean;
-  part?: { view: View; own: number; all: ReadonlySet<number> };
-}) {
-  const view = part?.view ?? COUNTRY;
-  const { project, unproject, shows, width, height } = view;
+ *  `linked`: a mark leads to the data behind it, which are those of the present. */
+export function BoardPicture({ data, line = null, clock, linked = false }: { data: BoardData; line?: string | null; clock: ReactNode; linked?: boolean }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const roads = useMapRoads();
@@ -110,8 +101,8 @@ export function BoardPicture({ data, line = null, clock, linked = false, part }:
   );
   const urgent = alerts.filter((a) => a.urgent).map((a) => a.alert);
   const placed = useMemo(
-    () => alerts.filter(({ alert: a }) => a.lon != null && a.lat != null && shows(a.lon, a.lat)),
-    [alerts, shows],
+    () => alerts.filter(({ alert: a }) => a.lon != null && a.lat != null && inBox(a.lon, a.lat)),
+    [alerts],
   );
   /** What the forecasts expect: a mark of its own, or a line beside the warning that is open at the same place. */
   const { coming, joined } = useMemo(() => {
@@ -121,13 +112,13 @@ export function BoardPicture({ data, line = null, clock, linked = false, part }:
     const joined = new Map<number, Alert>();
     for (const e of expected) {
       const { alert: a } = e;
-      if (a.lon == null || a.lat == null || !shows(a.lon, a.lat)) continue;
+      if (a.lon == null || a.lat == null || !inBox(a.lon, a.lat)) continue;
       const open = here.get(at(a));
       if (open === undefined) coming.push(e);
       else if (!joined.has(open)) joined.set(open, a); // the soonest
     }
     return { coming, joined };
-  }, [expected, placed, shows]);
+  }, [expected, placed]);
   const urgentIds = useMemo(
     () => new Set(alerts.filter((a) => a.urgent).map((a) => `a${a.alert.alert_id}`)),
     [alerts],
@@ -150,35 +141,35 @@ export function BoardPicture({ data, line = null, clock, linked = false, part }:
           return { id: e.event.event_id, x, y, kind: e.kind, magnitude: e.event.magnitude, fresh: e.fresh };
         }),
       ),
-    [events, project],
+    [events],
   );
 
   /** Power cuts of now (D-167): one that nobody planned stands among the events; the planned are small and calm. */
   const cuts = useMemo(() => {
     const at = (power?.cuts ?? [])
-      .filter((c) => c.state !== 'announced' && shows(c.lon, c.lat))
+      .filter((c) => c.state !== 'announced' && inBox(c.lon, c.lat))
       .map((c) => {
         const [x, y] = project(c.lon, c.lat);
         const known = Math.max(Date.parse(c.e.t_start), Date.parse(c.e.first_seen));
         return { ...c, x, y, fresh: c.state === 'unplanned' && known > minute - 3_600_000 };
       });
     return (['unplanned', 'planned'] as const).flatMap((s) => grouped(at.filter((c) => c.state === s), s === 'planned' ? 20 : 24));
-  }, [power?.cuts, minute, shows, project]);
+  }, [power?.cuts, minute]);
   /** Weather on the roads: told for each direction, so those of a kind that lie together are one mark. */
   const weather = useMemo(() => {
     const out: RoadPoint[][] = [];
     for (const w of road ?? []) {
-      if (!shows(w.lon, w.lat)) continue;
+      if (!inBox(w.lon, w.lat)) continue;
       const [x, y] = project(w.lon, w.lat);
       const near = out.find(([o]) => o!.kind === w.kind && Math.hypot(project(o!.lon, o!.lat)[0] - x, project(o!.lon, o!.lat)[1] - y) < 20);
       if (near) near.push(w);
       else out.push([w]);
     }
     return out;
-  }, [road, shows, project]);
+  }, [road]);
 
   /** ARSO's warnings, an area each; the first of an area is the one it is drawn as */
-  const areas = useMemo(() => byArea(official).filter(([o]) => shows(o!.lon, o!.lat)), [official, shows]);
+  const areas = useMemo(() => byArea(official).filter(([o]) => inBox(o!.lon, o!.lat)), [official]);
 
   const marks = useMemo(() => {
     const unplanned = cuts.filter((g) => g.state === 'unplanned');
@@ -246,7 +237,7 @@ export function BoardPicture({ data, line = null, clock, linked = false, part }:
         return [{ id: `r${risk}-${row.municipality_id}`, x, y, r: 13, rank: 'risk', lines }];
       }),
     ];
-    const others = place(all, width, height);
+    const others = place(all, WIDTH, HEIGHT);
     const calm = [
       ...weather.map((g): Mark => {
         const [x, y] = project(g[0]!.lon, g[0]!.lat);
@@ -254,8 +245,8 @@ export function BoardPicture({ data, line = null, clock, linked = false, part }:
       }),
       ...cuts.filter((g) => g.state === 'planned').map((g): Mark => ({ id: cutId(g), x: g.x, y: g.y, r: 7, rank: 'calm', lines: [t('cuts.cut')] })),
     ];
-    return [...others, ...giveWay(calm, others, width, height)];
-  }, [placed, coming, joined, urgentIds, areas, live, cuts, weather, risks, centres, valueOf, daily, t, lang, project, unproject, width, height]);
+    return [...others, ...giveWay(calm, others, WIDTH, HEIGHT)];
+  }, [placed, coming, joined, urgentIds, areas, live, cuts, weather, risks, centres, valueOf, daily, t, lang]);
 
   const riskOf = new Map(risks.map((r) => [`r${r.risk}-${r.row.municipality_id}`, r]));
   const eventOf = new Map(live.map((e) => [`e${e.id}`, e]));
@@ -283,21 +274,17 @@ export function BoardPicture({ data, line = null, clock, linked = false, part }:
     return `/situation?risk=${r.risk}&municipality=${r.row.municipality_id}`;
   };
 
-  // on a page of the portal the frame has the title, and the page is the `main`
-  const Frame = part ? 'div' : 'main';
   const first = urgent[0];
   const today = localDay(minute);
   const cutsNow = power?.items.filter((c) => c.state !== 'announced').length ?? 0;
   const cutsToday = power?.items.filter((c) => c.state === 'announced' && localDay(Date.parse(c.e.t_start)) === today).length ?? 0;
 
   return (
-    <Frame className={part ? `${css.board} ${css.part}` : css.board} style={{ '--ratio': width / height, '--units': width, '--thin': 1 / view.zoom } as CSSProperties}>
-      {!part && (
-        <h1 className={css.title}>
-          <Logo />
-          {t('board.title')}
-        </h1>
-      )}
+    <main className={css.board} style={{ '--ratio': WIDTH / HEIGHT } as CSSProperties}>
+      <h1 className={css.title}>
+        <Logo />
+        {t('board.title')}
+      </h1>
       {clock}
       {(first || line) && (
         <div className={css.banners}>
@@ -324,7 +311,7 @@ export function BoardPicture({ data, line = null, clock, linked = false, part }:
         </div>
       )}
       <div className={css.map}>
-        <svg viewBox={view.viewBox} aria-hidden="true">
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
           {base?.country && <path className={css.land} d={pathOf(base.country)} />}
           {base?.municipalities.map((m) => (
             <path
@@ -332,8 +319,7 @@ export function BoardPicture({ data, line = null, clock, linked = false, part }:
               className={css.area}
               data-alert={alarmed.get(m.entity_id)}
               data-load={loads.get(m.entity_id)?.step || undefined}
-              data-of={part && (m.entity_id === part.own ? 'own' : part.all.has(m.entity_id) ? undefined : 'other')}
-              onClick={part && !part.all.has(m.entity_id) ? undefined : () => setChosen(chosen === m.entity_id ? null : m.entity_id)}
+              onClick={() => setChosen(chosen === m.entity_id ? null : m.entity_id)}
               d={pathOf(m.geometry)}
             />
           ))}
@@ -435,7 +421,7 @@ export function BoardPicture({ data, line = null, clock, linked = false, part }:
       {onlyNewest !== undefined && <p>{t('overview.onlyNewest', { n: formatNumber(onlyNewest, lang) })}</p>}
       <Link to="/licences">{t('board.licences')}</Link>
       </div>
-    </Frame>
+    </main>
   );
 }
 

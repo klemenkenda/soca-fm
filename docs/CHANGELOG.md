@@ -10,6 +10,13 @@ Times are local (CET) unless marked UTC.
 - It reads what the API already has. Shown where a municipality has gauges with known travel times. No restricted source is read.
 - To deploy: build the web.
 
+## 2026-12-30: The board of a portal fills the window, on the normal map (code)
+
+- No menu and no heading, only a way back; always with the neighbouring municipalities. On the site's map every gauge has its flow and level now, whether the water rises, and a colour by ARSO's high-water marks; the gauges upstream come in from the edge. Beside it weather, dust, roads, events and power cuts at their places.
+- Above: how it is in one sentence, and ARSO's warnings. At the side: the flow forecast, the last seven days, the sensors that work.
+- The drawing of a part of the country, which the first board was made of, is gone.
+- To deploy: build the web.
+
 ## 2026-12-30: No dot outside the municipality on the map of its portal (code)
 
 - A larger area that only reaches into the municipality, such as a region, had its dot outside the border. It is no longer drawn, listed or counted there.

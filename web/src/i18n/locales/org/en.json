@@ -38,10 +38,6 @@
     "more_one": "And {{count}} more.",
     "more_other": "And {{count}} more."
   },
-  "situation": {
-    "lead": "What is going on now here. What is elsewhere is not on this map.",
-    "calm": "Nothing is going on here now."
-  },
   "forecasts": {
     "lead": "Forecasts for places here. The lines ahead are worked out by a model, not measured; the band shows how far off it may be.",
     "none": "There is no forecast for a place here yet.",
@@ -51,5 +47,56 @@
   "dashboards": {
     "lead": "Dashboards chosen for this municipality.",
     "none": "No dashboard has been chosen yet."
+  },
+  "area": {
+    "from": "from {{name}}",
+    "usually": "usually {{n}} h to {{to}}",
+    "silent": "not sending",
+    "way": {
+      "up": "rising",
+      "down": "falling",
+      "still": "steady"
+    },
+    "quantity": {
+      "discharge": "flow",
+      "water_level": "level",
+      "water_temperature": "water temperature",
+      "water_oxygen": "oxygen in the water",
+      "air_temperature": "temperature",
+      "wind_speed": "wind",
+      "pm10": "PM10",
+      "pm2_5": "PM2.5",
+      "noise_level": "noise",
+      "traffic_flow": "traffic",
+      "vehicle_speed": "speed",
+      "groundwater_level_rel_surface": "groundwater"
+    }
+  },
+  "board": {
+    "full": "Full screen",
+    "map": "Map of the situation: {{name}}",
+    "ahead": "What is coming",
+    "week": "Last 7 days",
+    "nothing": "There were no events in the last 7 days.",
+    "last": "last: {{time}}",
+    "sensors": "Sensors",
+    "sending_one": "of {{count}} measuring place is sending",
+    "sending_other": "of {{count}} measuring places are sending",
+    "silent": "Not sending: {{names}}{{more}}",
+    "ofMark": "{{share}}% of the first high-water mark",
+    "flowNote": "Flow now and the highest in the model's forecast; it is not an official one. The bar is the share of the first high-water mark.",
+    "official": "ARSO: {{hazard}}, {{severity}}",
+    "warningFrom": "warning ({{hazard}}) from {{from}}",
+    "warningNow": "warning in force ({{hazard}})",
+    "cuts_one": "{{count}} power cut",
+    "cuts_other": "{{count}} power cuts",
+    "rivers": {
+      "none": "No data from the rivers",
+      "high": "High water: {{places}}",
+      "rising": "Water rising: {{places}}",
+      "calm": "Rivers calm",
+      "unknown": "Rivers not rising"
+    },
+    "back": "Back to the overview"
   }
 }
