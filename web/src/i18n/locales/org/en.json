@@ -49,6 +49,7 @@
     "none": "No dashboard has been chosen yet."
   },
   "area": {
+    "vehicles": "{{n}} vehicles/h",
     "from": "from {{name}}",
     "usually": "usually {{n}} h to {{to}}",
     "silent": "not sending",

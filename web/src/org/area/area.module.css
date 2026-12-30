@@ -8,7 +8,7 @@
 .lead { stroke: var(--fg); stroke-width: 1; stroke-opacity: 0.55; }
 .items { margin: 0; padding: 0; list-style: none; }
 .mark { position: absolute; display: block; pointer-events: auto; }
-.card { position: absolute; pointer-events: auto; }
+.card { position: absolute; z-index: 1; pointer-events: auto; }
 .card[data-off] { visibility: hidden; left: 0; top: 0; }
 
 .dot { display: block; box-sizing: border-box; width: 0.95em; height: 0.95em; border: 0.14em solid var(--panel-solid); border-radius: 50%; background: var(--tone, var(--dim)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fg) 35%, transparent); }
@@ -40,8 +40,8 @@ a.value:hover { text-decoration: none; border-color: var(--fg); }
 .back { display: flex; align-items: center; gap: 0.5em; color: var(--muted); font-weight: 600; }
 .back h1 { margin: 0; font-size: 1em; font-weight: 600; }
 .strip { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em 0.9em; min-width: 0; }
-.say { flex: 1 1 14em; margin: 0; font-size: 1.5em; font-weight: 650; line-height: 1.2; text-wrap: balance; }
-.warning { display: flex; align-items: center; gap: 0.6em; padding: 0.3em 0.8em 0.3em 0.4em; background: color-mix(in srgb, var(--tone) 20%, var(--panel-solid)); border: 0.12em solid var(--tone); border-radius: 0.6em; line-height: 1.25; }
+.say { flex: 1 1 11em; margin: 0; font-size: 1.35em; font-weight: 650; line-height: 1.2; text-wrap: balance; }
+.warning { display: flex; align-items: center; gap: 0.6em; padding: 0.3em 0.8em 0.3em 0.4em; background: color-mix(in srgb, var(--tone) 20%, var(--panel-solid)); border: 0.12em solid var(--tone); border-radius: 0.6em; font-size: 0.86em; line-height: 1.25; }
 .warning[data-announced] { border-style: dashed; }
 .warning > span:first-child { flex: none; width: 2em; height: 2em; }
 .warning b { display: block; }
@@ -63,7 +63,7 @@ a.value:hover { text-decoration: none; border-color: var(--fg); }
 .meter { flex: 1 0 100%; height: 0.42em; margin-top: 0.15em; overflow: hidden; background: var(--chip); border-radius: 1em; }
 .meter > span { display: block; height: 100%; background: var(--tone); border-radius: 1em; }
 .big { font-size: 1.5em; font-weight: 700; font-variant-numeric: tabular-nums; }
-.credits { grid-column: 1 / -1; max-height: 3.2em; overflow: auto; font-size: max(10.5px, 0.66em); }
+.credits { grid-column: 1 / -1; max-height: 1.7em; overflow: auto; font-size: max(10.5px, 0.66em); }
 .credits p { margin: 0; }
 
 /* a phone: one below the other, and the page moves */

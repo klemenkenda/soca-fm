@@ -53,6 +53,7 @@
     "none": "Nobena nadzorna plošča še ni izbrana."
   },
   "area": {
+    "vehicles": "{{n}} vozil/h",
     "from": "iz: {{name}}",
     "usually": "običajno {{n}} h do {{to}}",
     "silent": "ne pošilja",

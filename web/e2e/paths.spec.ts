@@ -3015,7 +3015,8 @@ for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['dark'
     await expect(page.getByRole('region', { name: 'What is coming' })).toContainText('188 m³/s');
     await page.waitForTimeout(2000); // the ground comes from elsewhere
     await page.screenshot({ path: info.outputPath(`board-${name}.png`), fullPage: name === 'phone' });
-    // no card lies over another
+    // each gauge of the municipality has its value, also in a crowd; no card lies over another
+    if (name !== 'phone') for (const own of ['Izmišljeno', 'Zgornji Mlin', 'Spodnji Mlin', 'Zelenka']) await expect(list.locator('[data-card]:not([data-off])').filter({ hasText: own }).first()).toBeVisible();
     const boxes = await list.locator('[data-card]:not([data-off])').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
     expect(boxes.length).toBeGreaterThan(name === 'phone' ? 2 : 7);
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(false);

@@ -23,7 +23,8 @@ export interface Want {
   h: number;
 }
 
-/** A place for each card, the first the most important: right or left of its mark, above or below it, else further off. */
+/** A place for each card, the first the most important: right or left of its mark, above or below it, else further off,
+ * with a line to it. `marks`: those that no card may cover. */
 export function spread(wants: Want[], width: number, height: number, marks: Rect[]): Map<string, Rect> {
   const out = new Map<string, Rect>();
   const taken: Rect[] = [];
@@ -31,7 +32,7 @@ export function spread(wants: Want[], width: number, height: number, marks: Rect
     const own = (m: Rect) => x >= m.x - 1 && x <= m.x + m.w + 1 && y >= m.y - 1 && y <= m.y + m.h + 1;
     const others = marks.filter((m) => !own(m));
     const find = () => {
-      for (const far of [r + 5, r + 5 + 0.7 * h, r + 5 + 1.6 * h]) {
+      for (const far of [0, 0.7, 1.6, 2.6, 3.8, 5].map((k) => r + 5 + k * h)) {
         const spots: Point[] = [
           [x + far, y - h / 2], [x - far - w, y - h / 2], [x - w / 2, y - far - h], [x - w / 2, y + far],
           [x + 0.7 * far, y - 0.7 * far - h], [x + 0.7 * far, y + 0.7 * far], [x - 0.7 * far - w, y - 0.7 * far - h], [x - 0.7 * far - w, y + 0.7 * far],

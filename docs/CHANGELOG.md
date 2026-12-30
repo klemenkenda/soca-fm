@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The board of a portal: the municipality's own values first (code)
+
+- With 184 real places the first version left the municipality's own gauges without words and wrote old and foreign values instead. Now every gauge and water sensor of its own has its card, further off with a line where its place is crowded; a card may cover the small dots of others.
+- Of the neighbours only water, weather and air are drawn. Values older than six hours and wells have no card. One warning of each hazard, the worst.
+- To deploy: build the web.
+
 ## 2026-12-30: The rivers and floods of a municipality, a dashboard of its portal (code)
 
 - `web/src/org/boards/floods`: the gauges from the upper reaches to the lowest one in the municipality as a scheme, with flow, level, ARSO's high-water levels and the usual travel times; the flow of the last seven days and our forecast at every gauge on one axis of time; rain and groundwater; what a 10-, 100- or 500-year flood would reach; the highest daily means on record.
