@@ -3937,6 +3937,22 @@ The battery alone pays back soonest; every kW of panels adds to what is left and
 - **What is lost.** Rows of 12 to 23 hours give no warning any more. There were seven in December, from six sensors; all ended by themselves, and none is a known fault. A sensor that fails for half a day at a time is not found by this rule.
 - A fault is told about a day later than before.
 
+## D-232: Oxygen, temperature, pH and redox potential of the Poljanska Sora from local sensors, with a login only (2026-12-30)
+
+**Context.** Of the Poljanska Sora we have ARSO's level, flow and temperature, and some samples a year of its quality. Two local probes at Zminec measure the quality all the time, and a page of their operator shows it.
+
+**Decision.**
+
+- **Restricted.** No licence is stated, and cooperation is in preparation. The page is a trial and is not announced, so its address is a setting of the installation. The repository, the logs of the job and the public pages do not have it.
+- **The last 24 hours, every 15 minutes.** The probes measure every 10 minutes, so the newest value alone would lose about a third. The answer of 24 hours has 36 kB, and a missed round loses nothing.
+- **History once:** at the start, and after more than 23 hours without a round, the last 30 days, the longest that the page offers for these series. It begins on 10 December 2026. Days are missing: 11 to 14, 15 to 21 and 23 to 30 December. The page counts many more stored values than it gives; only the operator can say what they are.
+- **Beside ARSO's gauge, not with it.** The sensors get a place of their own with the position of the gauge Zminec, marked approximate, as their exact place is assumed. ARSO's values, which the page shows too, are not taken from it.
+- **Unchecked.** The operator calls them no official assessment. Oxygen and redox potential come in whole numbers, so small changes do not show. How the probes are calibrated, and against which electrode the redox potential is given, is not said.
+
+**Live:** on 30 December the newest reading of both probes moved on by 10 minutes between two looks 8 minutes apart.
+
+**Open.** Licence, exact place, depth and calibration of the probes, and the values missing on the page: questions for the operator. Whether temperature agrees with ARSO's gauge is to be looked at after some weeks.
+
 ## D-233: A portal for an organisation is defined in the database, and only its members know of it (2026-12-30)
 
 **Context.** The user asked for an internal portal under `/org/<slug>`: what happens in one municipality and next to it, its forecasts, dashboards, sensors, maps and what-ifs. The code is public, so it says nothing about who has a portal.
