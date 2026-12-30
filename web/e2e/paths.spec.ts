@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, riverWater, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, city, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, riverWater, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
 import { area } from './area';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
@@ -3060,7 +3060,7 @@ for (const width of [1280, 390])
       await page.screenshot({ path: info.outputPath(`rivers-${width}${dark ? '-dark' : ''}.png`), fullPage: true });
     });
 
-for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['dark', 1512, 812, false], ['calm', 1920, 1080, true], ['wall', 2560, 1440, false], ['phone', 390, 844, false]] as const)
+for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['low', 1512, 760, false], ['dark', 1512, 812, false], ['calm', 1920, 1080, true], ['wall', 2560, 1440, false], ['phone', 390, 844, false]] as const)
   test(`the board of a portal, ${name}: the whole window, with the values at their places`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     if (name === 'dark') await page.addInitScript(() => localStorage.setItem('soca-dt.theme', 'dark'));
@@ -3068,21 +3068,27 @@ for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['dark'
     await page.goto('/org/example/situation');
     const list = page.getByRole('list', { name: 'Map of the situation: Municipality of Example' });
     await expect(list.getByRole('link', { name: /11\.6 m³\/s/ }).first()).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: calm ? 'Rivers calm.' : 'Water rising: Izmišljeno, 1 power cut.' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: calm ? 'Rivers calm.' : 'Rivers calm, 1 power cut.' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'What is coming' })).toContainText('188 m³/s');
     // bicycles, parking and fuel are one line and no marks
-    await expect(page.getByRole('region', { name: 'In the municipality now' })).toContainText('free bicycles: 22 · free parking spaces: 140 · diesel: €1.68/l');
+    await expect(page.getByRole('region', { name: 'In the municipality now' })).toContainText('free bicycles: 22 · free parking: 140 · diesel: €1.68/l');
     await expect(list.getByRole('link', { name: /Bicycles 1|Garage|Pumps/ })).toHaveCount(0);
     await page.waitForTimeout(2000); // the ground comes from elsewhere
     await page.screenshot({ path: info.outputPath(`board-${name}.png`), fullPage: name === 'phone' });
     await expect(page.getByRole('link', { name: 'Data and licences' })).toHaveAttribute('href', '/org/example/licences');
     // each gauge of the municipality has its value, also in a crowd; no card lies over another
+    // of the gauges around at most three have words, and of what happened too
+    expect(await list.locator('[data-card]').filter({ hasText: /Beside|Dolnja vas|Hribi|Dolina/ }).count()).toBeLessThanOrEqual(3);
+    expect(await list.locator('[data-card]').filter({ hasText: /today|yesterday/ }).count()).toBeLessThanOrEqual(3);
+    await expect(list.getByRole('link', { name: /^Counter/ })).toHaveCount(12);
     if (name !== 'phone') for (const own of ['Izmišljeno', 'Zgornji Mlin', 'Spodnji Mlin', 'Zelenka']) await expect(list.locator('[data-card]:not([data-off])').filter({ hasText: own }).first()).toBeVisible();
     const boxes = await list.locator('[data-card]:not([data-off])').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
     expect(boxes.length).toBeGreaterThan(name === 'phone' ? 2 : 5);
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(false);
     if (name === 'phone') expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     else for (const part of ['What is coming', 'In the municipality now', 'Last 7 days', 'Sensors']) await expect(page.getByRole('region', { name: part })).toBeInViewport({ ratio: 0.95 });
+    // nothing at the side has to be scrolled to
+    if (name !== 'phone') expect(await page.getByRole('region', { name: 'Sensors' }).evaluate((e) => e.parentElement!.scrollHeight - e.parentElement!.clientHeight)).toBeLessThanOrEqual(0);
   });
 
 for (const width of [1280, 390])
@@ -3111,3 +3117,25 @@ for (const width of [1280, 390])
       expect(api.unexpected).toEqual([]);
       await page.screenshot({ path: info.outputPath(`river-water-${width}${dark ? '-dark' : ''}.png`), fullPage: true });
     });
+
+for (const width of [1280, 390])
+  test(`getting around a city at ${width} pixels: full car parks, empty stations, and the slowest counters`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const api = await serveApi(page, city(answers(READER)));
+    await page.goto('/org/example/dashboards/city-traffic');
+    await expect(page.getByRole('heading', { level: 1, name: 'Getting around the city' })).toBeVisible();
+    const parks = page.getByRole('region', { name: 'Car parks', exact: true });
+    await expect(parks.getByRole('listitem').first()).toContainText('0 free of 150 spaces');
+    await expect(parks).toContainText('after three weeks of counts');
+    await expect(page.getByRole('region', { name: 'Bicycle stations' })).toContainText('No free dock (1)');
+    const map = page.getByRole('region', { name: 'On the map' });
+    await map.getByRole('button', { name: 'Bicycles' }).click();
+    await expect(map.getByRole('button', { name: 'Bicycles' })).toHaveAttribute('aria-pressed', 'true');
+    const roads = page.getByRole('region', { name: 'On the roads now' });
+    await expect(roads).toContainText('The 8 slowest of 15 counters');
+    await expect(roads.getByRole('listitem').first()).toContainText('Counter 7');
+    await expect(roads.locator('.leaflet-container')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    expect(api.unexpected).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`city-traffic-${width}.png`), fullPage: true });
+  });

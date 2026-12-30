@@ -21,23 +21,24 @@ import { usePlaces, useWaters, waterColour, type Place, type Water } from './are
 import { Besides, Sign, useItems } from './area/items';
 import { areaAt, nearby, useOrg, type Org } from './context';
 import { searchPath } from './eventPath';
+import { useCutsGap } from './useCutsGap';
 import './words';
 
 const HOUR = 3_600_000;
 /** Gauges whose forecast is told, and kinds of events: all of the side has to be seen at once, for a wall does not scroll. */
-const MOST = 4;
+const MOST = 3;
 const DAY = 24 * HOUR;
 const WEEK = 7 * DAY;
 
 /** Of what the board of the country knows, that of the municipality and of those neighbours that are shown. */
 export function cutTo(data: Pick<BoardData, 'alerts' | 'expected' | 'official' | 'power' | 'road'>, org: Org) {
   const here = (at: { lon?: number | null; lat?: number | null }) => areaAt(org, at) !== null;
-  const middles = [org.municipality, ...org.neighbours].map((a) => centreOf(a.geometry)).filter((c) => c !== null);
+  const middle = centreOf(org.municipality.geometry);
   return {
     alerts: data.alerts.filter((a) => here(a.alert)),
     expected: data.expected.filter((a) => here(a.alert)),
-    // a warning is for a region: it counts when it covers the middle of one of the municipalities
-    official: data.official.filter((o) => middles.some(([lon, lat]) => o.geometry !== null && within(lon, lat, o.geometry))),
+    // a warning is for a region: that of the municipality, for a worse one next door would read as one for here
+    official: data.official.filter((o) => middle !== null && o.geometry !== null && within(middle[0], middle[1], o.geometry)),
     cuts: data.power?.cuts.filter(here) ?? [],
     road: data.road?.filter(here) ?? [],
   };
@@ -53,13 +54,26 @@ export function worstOf(official: Official[]): Official[] {
   return [...by.values()].slice(0, 3);
 }
 
-/** What the rivers do, by the worst of them. `none`: no gauge there sends anything now. */
-export function riversNow(places: Place[], waters: Map<number, Water>): { state: 'none' | 'high' | 'rising' | 'calm' | 'unknown'; places: Place[] } {
+/** From this share of its first high-water mark on, rising water is news. */
+const NEAR = 0.5;
+
+/** What the rivers do, by the worst of them. `none`: no gauge there sends anything now. `highest`: what is forecast, by series.
+ * Water that rises far below its first mark is a calm river; where there is no mark, rising is all that can be told. */
+export function riversNow(places: Place[], waters: Map<number, Water>, highest: Map<number, number> = new Map()): { state: 'none' | 'high' | 'coming' | 'rising' | 'calm' | 'unknown'; places: Place[] } {
   const gauges = places.filter((p) => p.kind === 'gauge' && !p.silent && p.own);
   if (gauges.length === 0) return { state: 'none', places: [] };
   const high = gauges.filter((p) => (waters.get(p.id)?.passed ?? 0) > 0);
   if (high.length > 0) return { state: 'high', places: high };
-  const rising = gauges.filter((p) => waters.get(p.id)?.way === 'up');
+  const firstOf = (p: Place) => waters.get(p.id)?.first ?? null;
+  const coming = gauges.filter((p) => {
+    const first = firstOf(p);
+    return first !== null && (highest.get(first.series_id) ?? -Infinity) >= first.value;
+  });
+  if (coming.length > 0) return { state: 'coming', places: coming };
+  const rising = gauges.filter((p) => {
+    const first = firstOf(p);
+    return waters.get(p.id)?.way === 'up' && (first === null || (p.values.find((v) => v.series_id === first.series_id)?.value ?? 0) >= NEAR * first.value);
+  });
   if (rising.length > 0) return { state: 'rising', places: rising };
   return { state: gauges.some((p) => waters.get(p.id)?.passed === 0) ? 'calm' : 'unknown', places: [] };
 }
@@ -138,8 +152,10 @@ export function OrgSituation() {
 /** How it is, in one sentence. Calm is said only of water below the marks of high water; the warnings stand beside it. */
 function Say({ places, waters, cuts, pending }: { places: Place[]; waters: Map<number, Water>; cuts: number; pending: boolean }) {
   const { t } = useTranslation();
+  const forecast = useForecastSeries('rivers', useOrg().ids);
+  const highest = new Map((forecast.data?.items ?? []).flatMap((s) => (s.highest == null ? [] : [[s.series_id, s.highest] as const])));
+  const rivers = riversNow(places, waters, highest);
   if (pending) return t('state.loading');
-  const rivers = riversNow(places, waters);
   const parts = [t(`org.board.rivers.${rivers.state}`, { places: [...new Set(rivers.places.map((p) => placeName(p.name, t)))].join(', ') })];
   if (cuts > 0) parts.push(t('org.board.cuts', { count: cuts }));
   return `${parts.join(', ')}.`;
@@ -223,7 +239,10 @@ function Around() {
 function LastDays({ since, events, pending, failed }: { since: string; events: EventItem[]; pending: boolean; failed: boolean }) {
   const { t, i18n } = useTranslation();
   const { nameOf } = useEventNames(i18n.language);
-  const around = useOrg().neighbours.length > 0; // counted with them
+  const org = useOrg();
+  const around = org.neighbours.length > 0; // counted with them
+  const [here, all] = [useCutsGap([org.municipality.entity_id]).text, useCutsGap(org.ids).text];
+  const gap = here ?? all; // the municipality's own in few words
   const by = new Map<string, EventItem[]>();
   for (const e of events) {
     const group = groupOfImportant(e.type) ?? e.type;
@@ -236,22 +255,23 @@ function LastDays({ since, events, pending, failed }: { since: string; events: E
       <h2>
         {t('org.board.week')} <Around />
       </h2>
-      <ul className={css.rows}>
+      <ul className={`${css.rows} ${css.week}`}>
         {rows.slice(0, MOST).map(({ group, n, last }) => (
           <li key={group}>
             <span className={css.kind}>
               <Sign e={last} />
-              <span>
+              <span className={css.cut}>
                 <Link to={searchPath({ types: [group], from: since, around })}>
                   <b>{n}×</b> {nameOf(group)}
                 </Link>
               </span>
             </span>
-            <small>{t('org.board.last', { time: formatSoon(last.t_start, i18n.language) })}</small>
+            <small title={t('org.board.last', { time: formatSoon(last.t_start, i18n.language) })}>{formatSoon(last.t_start, i18n.language)}</small>
           </li>
         ))}
       </ul>
       {pending ? <p>{t('state.loading')}</p> : rows.length === 0 && !failed && <p>{t('org.board.nothing')}</p>}
+      {gap && <small>{gap}</small>}
     </section>
   );
 }
@@ -261,7 +281,7 @@ function Working({ stations, pending }: { stations: { entity_id: number; name: s
   const lang = i18n.language;
   const silent = stations.filter((s) => s.state === 'silent');
   const well = stations.length - silent.length;
-  const names = silent.slice(0, 3).map((s) => placeName(s.name, t)).join(', '); // prettier-ignore
+  const names = silent.slice(0, 2).map((s) => placeName(s.name, t)).join(', '); // prettier-ignore
   if (pending || stations.length === 0) return null;
   return (
     <section className={css.part} aria-label={t('org.board.sensors')}>
@@ -274,7 +294,7 @@ function Working({ stations, pending }: { stations: { entity_id: number; name: s
       <span className={css.meter} style={{ display: 'block', background: silent.length > 0 ? 'var(--state-warning)' : undefined }} aria-hidden="true">
         <span style={{ width: `${(well / stations.length) * 100}%`, '--tone': 'var(--emerald)' } as CSSProperties} />
       </span>
-      {silent.length > 0 && <small>{t('org.board.silent', { names, more: silent.length > 3 ? ` +${silent.length - 3}` : '' })}</small>}
+      {silent.length > 0 && <small>{t('org.board.silent', { names, more: silent.length > 2 ? ` +${silent.length - 2}` : '' })}</small>}
     </section>
   );
 }

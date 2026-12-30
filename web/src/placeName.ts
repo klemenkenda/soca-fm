@@ -32,6 +32,9 @@ const ROADS: Record<string, string> = {
   'Slip road of': 'slipOf',
 };
 
+/** A sensor that somebody has on the balcony: its number says nothing to a reader. */
+const CITIZEN = /^(near )?(.+) \(citizen sensor \d+\)$/;
+
 const COVERS: Record<string, string> = {
   'Alpine grassland': 'alpineGrassland',
   Arable: 'arable',
@@ -65,6 +68,8 @@ const PATCHES: Record<string, string> = {
 
 export function placeName(name: string, t: TFunction): string {
   if (Object.hasOwn(PATCHES, name)) return t(`entity.patch.${PATCHES[name]!}`);
+  const [, near, at] = CITIZEN.exec(name) ?? [];
+  if (at) return t(near ? 'entity.given.citizenNear' : 'entity.given.citizen', { place: at });
   const comma = name.indexOf(', ');
   if (comma > 0 && Object.hasOwn(COVERS, name.slice(0, comma)))
     return t('entity.cover.at', { cover: t(`entity.cover.${COVERS[name.slice(0, comma)]!}`), place: name.slice(comma + 2) });

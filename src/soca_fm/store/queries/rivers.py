@@ -10,7 +10,7 @@ from psycopg.rows import dict_row
 from soca_fm.store.existing import existing
 
 from .access import Access
-from .registry import places_in_towns
+from .registry import measuring_in_towns, places_in_towns
 
 SOURCES = ("arso_hydro", "arso_live")  # whose gauges they are: who may see these may see what is reckoned from them
 
@@ -35,6 +35,24 @@ def travel_times(
             f"""SELECT t.*, a.name AS from_name, b.name AS to_name
                   FROM river_travel t JOIN entity a ON a.entity_id = t.from_id JOIN entity b ON b.entity_id = t.to_id
                  WHERE {a} AND {b} AND {existing("a")} AND {existing("b")} {towns} AND {sees.format("t.from_id")} AND {sees.format("t.to_id")} ORDER BY t.place""",
+            {"sources": list(SOURCES), "towns": municipalities},
+        ).fetchall()
+
+
+def gauges(conn: psycopg.Connection[Any], access: Access, municipalities: list[int]) -> list[dict[str, Any]]:
+    """The gauges in these municipalities that sent a flow or a level in the last 30 days, with the river they stand on."""
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(
+            f"""WITH sending AS MATERIALIZED (
+                    SELECT s.entity_id FROM series s JOIN source c USING (source_id) JOIN quantity q USING (quantity_id)
+                      JOIN series_latest l USING (series_id)
+                     WHERE c.name = ANY(%(sources)s) AND q.code IN ('discharge', 'water_level') AND s.kind = 'measured'
+                       AND (s.period IS NULL OR s.period <= interval '1 hour') AND l.ts > now() - interval '30 days'
+                       AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
+                ), {measuring_in_towns("sending", access)}
+                SELECT e.entity_id, e.name, e.attrs->>'water_body' AS river FROM entity e
+                 WHERE e.entity_id IN (SELECT entity_id FROM inside) AND e.type = 'monitoring_station' AND {existing("e")}
+                   AND {access.clause("e.access_class", place="e.entity_id")} ORDER BY river, e.name, e.entity_id""",
             {"sources": list(SOURCES), "towns": municipalities},
         ).fetchall()
 

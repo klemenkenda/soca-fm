@@ -39,7 +39,7 @@ export function spread(wants: Want[], width: number, height: number, marks: Rect
         ]; // prettier-ignore
         for (const [left, top] of spots) {
           const rect = { x: left, y: top, w, h };
-          if (within(rect, width, height, 4) && !taken.some((t) => meet(rect, t, 3)) && !others.some((m) => meet(rect, m))) return rect;
+          if (within(rect, width, height, 4) && !taken.some((t) => meet(rect, t, 8)) && !others.some((m) => meet(rect, m))) return rect;
         }
       }
       return null;

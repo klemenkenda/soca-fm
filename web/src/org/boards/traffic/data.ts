@@ -17,6 +17,17 @@ export function useTraffic(slug: string, area: 'own' | 'around') {
   });
 }
 
+/** More counters than this are no list any more: the slowest of them are, and all are on a map. */
+export const MANY = 12;
+export const SHOWN = 8;
+/** The speed now against the usual one, of the slower direction; null where none is known. */
+export const shareOf = (c: Counter): number | null => {
+  const all = c.directions.flatMap(({ now }) => (now?.speed != null && now.usual_speed ? [now.speed / now.usual_speed] : []));
+  return all.length > 0 ? Math.min(...all) : null;
+};
+/** The slowest first, those without a speed last. */
+export const bySlowness = (counters: Counter[]): Counter[] => [...counters].sort((a, b) => (shareOf(a) ?? Infinity) - (shareOf(b) ?? Infinity));
+
 /** Below this share of the usual speed the traffic is slow. */
 const SLOW = 0.7;
 export const isSlow = (d: Direction): boolean => d.now?.speed != null && d.now.usual_speed != null && d.now.speed < SLOW * d.now.usual_speed;

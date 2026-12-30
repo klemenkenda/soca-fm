@@ -874,10 +874,13 @@ export function rivers(table: Record<string, Answer>): Record<string, Answer> {
   const days = Array.from({ length: 9000 }, (_, i) => 12 + 6 * Math.sin(i / 58) + (i % 1130 === 700 ? 150 + (i % 7) * 20 : 0));
   table['GET /api/v1/series/days'] = { body: { first: '2000-01-01', series: [{ key: 'days-4', series_id: 234, entity_id: 205, unit: 'm3/s', values: days }], attribution: [credit] } };
   const exposure = table['GET /api/v1/exposure']!.body as object;
+  const own = (table['GET /api/v1/org/example']!.body as { municipality: { entity_id: number } }).municipality.entity_id;
   const [of, size] = [{ people: 0, people_all: 0 }, { Q10: 0.1, Q100: 1, Q500: 2.2 } as Record<string, number>];
   table['GET /api/v1/exposure'] = {
     body: (_: unknown, url: URL) => {
       const scenario = url.searchParams.get('scenario')!;
+      // the map has all buildings of the municipality
+      if (scenario === 'valid') return { ...exposure, scenario, items: [{ municipality_id: own, municipality: 'Example', n: 4300, n_all: 4300 }] };
       const n = (x: number) => Math.round(x * size[scenario]!);
       return {
         ...exposure, scenario,
@@ -888,6 +891,34 @@ export function rivers(table: Record<string, Answer>): Record<string, Answer> {
           { subject: 'entity', category: 'reservoir', n: n(2), n_all: 7, ...of },
         ],
       };
+    },
+  }; // prettier-ignore
+  return table;
+}
+
+/** A city with many car parks, bicycle stations and road counters. All invented. */
+export function city(table: Record<string, Answer>): Record<string, Answer> {
+  org(table);
+  (table['GET /api/v1/org/example']!.body as { boards: string[] }).boards = ['city-traffic'];
+  const ts = new Date(Math.floor(Date.now() / 600_000) * 600_000).toISOString();
+  const place = (i: number, name: string) => ({ entity_id: 400 + i, name, lon: 14.5 + (i % 9) * 0.02, lat: 45.75 + (i % 7) * 0.015, own: true });
+  const value = (v: number) => ({ series_id: 500, ts, value: v, unit: '1' });
+  const flat = (n: number) => Array.from({ length: 24 }, () => n);
+  const attribution = [{ ...CREDIT, attribution: 'Vir: Example' }];
+  const bikes = Array.from({ length: 40 }, (_, i) => ({ ...place(100 + i, `STATION ${i} - A LONG STREET`), docks: 20, values: { bikes_available: value(i % 13 === 0 ? 0 : i % 20), docks_free: value(i % 13 === 0 ? 20 : i % 20 === 19 ? 0 : 20 - (i % 20)) } }));
+  table['GET /api/v1/org/example/boards/city-traffic'] = {
+    body: {
+      at: ts, area: 'own', day: 'work', attribution, bikes,
+      parks: Array.from({ length: 12 }, (_, i) => ({ ...place(i, `Car park ${i} with a long name`), series_id: 600 + i, ts, free: i * 12, capacity: 150, since: new Date(Date.now() - 8 * 86_400_000).toISOString(), usual: null, days: 0 })),
+    },
+  }; // prettier-ignore
+  table['GET /api/v1/org/example/boards/traffic'] = {
+    body: {
+      at: ts, area: 'own', day: 'work', attribution, bikes, weather: [],
+      counters: Array.from({ length: 15 }, (_, i) => ({
+        ...place(200 + i, `Counter ${i}`), road: 'R1',
+        directions: ['north', 'south'].map((name) => ({ name, series_id: 700 + i, now: { ts, speed: i === 7 ? 25 : 60, usual_speed: 62 }, hour: { ts, vehicles: 300, usual: 280, days: 5 }, today: [10, 20], usual: { work: { days: 5, means: flat(280) }, off: null } })),
+      })),
     },
   }; // prettier-ignore
   return table;

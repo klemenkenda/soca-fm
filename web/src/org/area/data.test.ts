@@ -1,0 +1,33 @@
+import type { OrgStation } from '../api';
+import { riversNow } from '../Situation';
+import { valuesOf, type Place, type Water } from './data';
+import { besideSaid } from './items';
+
+const NOW = Date.parse('2026-12-30T21:00:00Z');
+const one = (series_id: number, quantity: string, last_value: number) => ({ series_id, quantity, last_value, last_ts: '2026-12-30T20:55:00Z', state: 'works', interval_s: 300, unit: null });
+const road = (...speeds: number[]) => ({ series: [one(1, 'traffic_flow', 36), one(2, 'traffic_flow', 0), ...speeds.map((v, i) => one(3 + i, 'vehicle_speed', v))] }) as unknown as OrgStation;
+const said = (station: OrgStation) => Object.fromEntries(valuesOf(station, NOW, () => false).map((v) => [v.quantity, v.value]));
+
+test('a direction without vehicles has no speed, and does not halve that of the other', () => {
+  expect(said(road(60, 0))).toEqual({ traffic_flow: 36, vehicle_speed: 60 });
+  expect(said(road(60, 50))).toEqual({ traffic_flow: 36, vehicle_speed: 55 });
+  expect(said(road(0, 0))).toEqual({ traffic_flow: 36 });
+});
+
+const gauge = (id: number, flow: number, more: object = {}) => ({ id, name: `G${id}`, kind: 'gauge', values: [{ quantity: 'discharge', series_id: 10 * id, value: flow, unit: 'm3/s', ts: '' }], silent: false, own: true, above: null, ...more }) as unknown as Place;
+const water = (id: number, way: Water['way'], mark: number | null, passed = 0): [number, Water] => [id, { way, passed: mark === null ? null : passed, first: mark === null ? null : { series_id: 10 * id, value: mark } }];
+
+test('water that rises far below its first mark is a calm river; near it, or by the forecast over it, it is news', () => {
+  const state = (flow: number, mark: number | null, highest?: number) => riversNow([gauge(1, flow)], new Map([water(1, 'up', mark)]), new Map(highest === undefined ? [] : [[10, highest]])).state;
+  expect(state(76, 900)).toBe('calm');
+  expect(state(450, 900)).toBe('rising');
+  expect(state(76, 900, 899)).toBe('calm');
+  expect(state(76, 900, 900)).toBe('coming');
+  expect(state(76, null)).toBe('rising'); // without a mark this is all that is known
+});
+
+test('of the gauges beside the municipality three have words: high water first, then the most water from above', () => {
+  const above = { above: {}, own: false };
+  const places = [gauge(1, 500), gauge(2, 5, above), gauge(3, 60, above), gauge(4, 9, above), gauge(5, 7, above), gauge(6, 1, { own: false }), gauge(7, 800, { own: false })];
+  expect([...besideSaid(places, new Map([water(6, 'up', 1, 1)]))]).toEqual([6, 3, 4]);
+});

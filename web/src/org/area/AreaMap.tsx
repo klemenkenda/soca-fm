@@ -34,7 +34,8 @@ const nothing = () => undefined;
 export function AreaMap({ items, label }: { items: Item[]; label: string }) {
   const org = useOrg();
   const own = useFocus();
-  const focus = useMemo(() => ({ ...own, box: org.around, wide: true }), [own, org]);
+  // it opens on the municipality itself; of the neighbours is seen what lies beside it
+  const focus = useMemo(() => ({ ...own, wide: true }), [own]);
   const [theme] = useTheme();
   const base = useMapBase();
   const over = useRef<HTMLDivElement>(null);

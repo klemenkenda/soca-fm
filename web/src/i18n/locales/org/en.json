@@ -102,13 +102,14 @@
       "high": "High water: {{places}}",
       "rising": "Water rising: {{places}}",
       "calm": "Rivers calm",
-      "unknown": "Rivers not rising"
+      "unknown": "Rivers not rising",
+      "coming": "High water is forecast: {{places}}"
     },
     "back": "Back to the overview",
     "around": "with the neighbours",
     "barNote": "Bar: how much of ARSO's first high-water mark that is.",
     "bikes": "free bicycles: {{n}}",
-    "spaces": "free parking spaces: {{n}}",
+    "spaces": "free parking: {{n}}",
     "diesel": "diesel: €{{price}}/l"
   },
   "happening": {
@@ -118,11 +119,13 @@
     "noBefore_one": "There were no events in the last {{count}} day.",
     "noBefore_other": "There were no events in the last {{count}} days.",
     "older": "Show older",
-    "search": "Search all events"
+    "search": "Search all events",
+    "works": "Roadworks: {{n}}"
   },
   "now": {
     "hours_one": "Events by hour, last day",
-    "hours_other": "Events by hour, last {{count}} days"
+    "hours_other": "Events by hour, last {{count}} days",
+    "quake": "{{name}}, magnitude up to {{m}}"
   },
   "cutsGap": {
     "all": "We do not have the power cuts of Elektro {{company}} here.",

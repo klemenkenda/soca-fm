@@ -24,6 +24,10 @@ class Gauge(Model):
     newest: list[GaugeValue] = Field(description="The newest flow and level measured there; empty: none.")
 
 
+class GaugeThere(Gauge):
+    river: str | None = Field(description="The river it stands on, as its owner names it.")
+
+
 class SeriesNow(Model):
     series_id: int
     marks: list[float] = Field(
@@ -69,4 +73,8 @@ class TravelTimes(Model):
     step_minutes: int = Field(description="The spacing of the values: nothing finer can be told.")
     reckoned_at: dt.datetime | None = Field(description="UTC; null before the first count.")
     items: list[TravelTime]
+    gauges: list[GaugeThere] = Field(
+        [],
+        description="With `municipality`: every gauge there that sent something in the last 30 days, also those without a pair.",
+    )
     attribution: list[Credit] = []

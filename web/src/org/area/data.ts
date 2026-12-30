@@ -74,6 +74,7 @@ export function valuesOf(station: OrgStation, now: number, bad: (value: number, 
   const by = new Map<string, Value[]>();
   for (const s of station.series) {
     if (!s.quantity || s.last_value == null || s.state === 'off' || s.variable === 'noise_night') continue;
+    if (s.quantity === 'vehicle_speed' && s.last_value <= 0) continue; // a counter without vehicles says 0 km/h: no speed, as on the dashboard of traffic
     if (now - Date.parse(s.last_ts) > Math.max(OLD_S, 2 * (s.interval_s ?? 0)) * 1000 || bad(s.last_value, s.unit ?? null, s.quantity)) continue;
     by.set(s.quantity, [...(by.get(s.quantity) ?? []), { quantity: s.quantity, series_id: s.series_id, value: s.last_value, unit: s.unit ?? null, ts: s.last_ts, source: s.source }]);
   }
@@ -130,15 +131,20 @@ export function usePlaces() {
   });
   const places = useMemo(() => {
     const bad = (value: number, unit: string | null, q: string) => impossible(value, unit, quantities.data?.get(q));
-    const own = (sensors.data?.stations ?? []).flatMap((s): Place[] => {
+    const all = sensors.data?.stations ?? [];
+    const known = new Set(all.map((s) => s.entity_id));
+    const pairOf = (id: number) => {
+      const pairs = (above ?? []).filter((p) => p.from_gauge.entity_id === id);
+      return pairs.find((p) => known.has(p.to_gauge.entity_id)) ?? pairs[0] ?? null;
+    };
+    const own = all.flatMap((s): Place[] => {
       if (s.state === 'off' || s.type in AT_CORNERS) return [];
       const values = valuesOf(s, minute, bad);
-      return [{ id: s.entity_id, name: s.name, lon: s.lon, lat: s.lat, kind: kindOf(s), values, silent: s.state === 'silent' || values.length === 0, own: s.municipality_id === org.municipality.entity_id, above: null }];
+      return [{ id: s.entity_id, name: s.name, lon: s.lon, lat: s.lat, kind: kindOf(s), values, silent: s.state === 'silent' || values.length === 0, own: s.municipality_id === org.municipality.entity_id, above: s.municipality_id === org.municipality.entity_id ? null : pairOf(s.entity_id) }];
     });
     const have = new Set(own.map((p) => p.id));
     const higher = where.flatMap((e): Place[] => {
-      const pairs = (above ?? []).filter((p) => p.from_gauge.entity_id === e.entity_id);
-      const pair = pairs.find((p) => have.has(p.to_gauge.entity_id)) ?? pairs[0];
+      const pair = pairOf(e.entity_id);
       if (!pair || have.has(e.entity_id) || e.lon == null || e.lat == null) return [];
       const values = pair.from_gauge.newest
         .filter((v) => minute - Date.parse(v.ts) <= OLD_S * 1000)

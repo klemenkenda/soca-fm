@@ -919,7 +919,9 @@
       "pit": "Zalit kop brez imena",
       "reservoir": "Zadrževalnik brez imena",
       "dam": "Zemeljska pregrada",
-      "damOf": "Pregrada: {{name}}"
+      "damOf": "Pregrada: {{name}}",
+      "citizen": "{{place}} (zasebni senzor)",
+      "citizenNear": "{{place}}, okolica (zasebni senzor)"
     },
     "roads": {
       "local": "Lokalna cesta",

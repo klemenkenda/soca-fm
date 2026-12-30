@@ -42,6 +42,7 @@ const show = (what: React.ReactNode, data: RoadsBikes) => {
     </QueryClientProvider>,
   );
 };
+vi.mock('../PlacesMap', () => ({ PlacesMap: ({ dots, label }: { dots: unknown[]; label: string }) => <div role="img" aria-label={`${label}: ${dots.length}`} /> }));
 beforeEach(() => i18n.changeLanguage('en'));
 
 test('only the municipality itself counts for the sentence', () => {
@@ -98,4 +99,16 @@ test('the page: usual values with their days, a station out of order, no roadwor
   expect(screen.getByRole('region', { name: 'Bicycles for hire' })).toHaveTextContent('out of order');
   expect(await screen.findByText('No roadworks are announced or under way here.')).toBeVisible();
   expect(screen.queryByRole('region', { name: 'Weather on the roads' })).toBeNull();
+});
+
+test('of many counters the slowest are a list, all are on a map, and one is chosen from a list', async () => {
+  const many = Array.from({ length: 14 }, (_, i) => counter(100 + i, `Counter ${i}`, [way('north', 200, i === 9 ? 20 : i === 0 ? null : 60 - i)]));
+  show(<Traffic />, { ...DATA, counters: many });
+  const roads = await screen.findByRole('region', { name: 'On the roads now' });
+  const names = within(roads).getAllByRole('link').map((l) => l.textContent).filter((x) => x?.startsWith('Counter'));
+  expect(names).toEqual([9, 13, 12, 11, 10, 8, 7, 6].map((i) => `Counter ${i}`));
+  expect(roads).toHaveTextContent('The 8 slowest of 14 counters');
+  expect(within(roads).getByRole('img', { name: 'Map of the road counters: 14' })).toBeInTheDocument();
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Counter' }), 'Counter 3');
+  expect(screen.getByRole('combobox', { name: 'Counter' })).toHaveValue('103');
 });

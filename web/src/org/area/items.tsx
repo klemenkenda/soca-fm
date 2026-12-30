@@ -34,7 +34,14 @@ const SAID: Record<Kind, string[]> = {
 };
 const MOST: Record<Kind, number> = { gauge: 3, water: 2, air: 1, weather: 2, road: 2, ground: 1, other: 0 };
 /** How many of the municipality's other places the side of the board tells; on the map only the water has words. */
-const BESIDES: [Kind, number][] = [['weather', 1], ['air', 4], ['road', 2]];
+const BESIDES: [Kind, number][] = [['weather', 1], ['air', 2], ['road', 1]];
+/** Gauges beside the municipality with words, and signs of what happened with them; the others say it to the pointer. */
+const GAUGES_BESIDE = 3;
+const EVENTS_SAID = 3;
+/** What began longer ago than this is a sign without words. */
+const JUST_MS = 6 * 3_600_000;
+/** Marks of one kind, but for the water: a city has dozens of traffic counters. */
+const FEW = 12;
 /** Of the neighbours only this is shown: their bicycles, roads and wells would hide the municipality itself. */
 const BESIDE = new Set<Kind>(['gauge', 'water', 'weather', 'air']);
 const ORDER: Kind[] = ['gauge', 'water', 'weather', 'air', 'road', 'ground', 'other'];
@@ -66,12 +73,22 @@ const sayOf = (v: Value, t: TFunction, lang: string) => (v.quantity === 'traffic
 const freshOf = (p: Place, now: number): Value[] =>
   SAID[p.kind].flatMap((q) => p.values.find((v) => v.quantity === q && ageSeconds(v.ts, now) <= OLD_S) ?? []).slice(0, MOST[p.kind]);
 
+const flowOf = (p: Place) => p.values.find((v) => v.quantity === 'traffic_flow')?.value ?? 0;
+
+/** The gauges of the neighbours that have words: those with high water first, then those above the municipality by how much water they bring. */
+export function besideSaid(places: Place[], waters: Map<number, Water>): Set<number> {
+  const passed = (p: Place) => waters.get(p.id)?.passed ?? 0;
+  const brings = (p: Place) => p.values.find((v) => v.quantity === 'discharge')?.value ?? 0;
+  const some = places.filter((p) => p.kind === 'gauge' && !p.own && !p.silent && (p.above !== null || passed(p) > 0));
+  return new Set(some.sort((a, b) => passed(b) - passed(a) || brings(b) - brings(a)).slice(0, GAUGES_BESIDE).map((p) => p.id));
+}
+
 /** Air, weather and roads of the municipality itself, as a list beside the map. */
 export function Besides({ places, stations, own }: { places: Place[]; stations: OrgStation[]; own: number }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
   const lang = i18n.language;
-  const rows = BESIDES.flatMap(([kind, most]) => places.filter((p) => p.own && p.kind === kind && freshOf(p, now).length > 0).slice(0, most));
+  const rows = BESIDES.flatMap(([kind, most]) => places.filter((p) => p.own && p.kind === kind && freshOf(p, now).length > 0).sort((a, b) => flowOf(b) - flowOf(a)).slice(0, most));
   const { bikes, spaces, diesel } = cornersOf(stations, own);
   const price = (v: number) => formatNumber(v, lang, 2);
   const corners = [
@@ -103,7 +120,14 @@ export function Besides({ places, stations, own }: { places: Place[]; stations: 
         ))}
         {corners.length > 0 && (
           <li>
-            <small>{corners.join(' · ')}</small>
+            <small>
+              {corners.map((c, i) => (
+                <span key={i}>
+                  {i > 0 && ' · '}
+                  <span className={css.corners}>{c}</span>
+                </span>
+              ))}
+            </small>
           </li>
         )}
       </ul>
@@ -177,8 +201,11 @@ export function useItems({ places, waters, events, cuts }: { places: Place[]; wa
   const minute = Math.floor(useNow() / 60_000) * 60_000;
   return useMemo(() => {
     const happening = [...events.flatMap((e) => (e.lon == null || e.lat == null ? [] : [{ e, lon: e.lon, lat: e.lat }])), ...cuts.map(({ e, lon, lat }) => ({ e, lon, lat }))];
-    const signs = atOnePlace(happening).map((group): Item => {
+    // the newest first; only what has just begun, or begins next, has words
+    happening.sort((a, b) => Math.abs(minute - Date.parse(a.e.t_start)) - Math.abs(minute - Date.parse(b.e.t_start)));
+    const signs = atOnePlace(happening).map((group, i): Item => {
       const { e, lon, lat } = group[0]!;
+      const just = i < EVENTS_SAID && Date.parse(e.t_start) >= minute - JUST_MS;
       const told = tell(e, reader);
       return {
         key: `e${e.event_id}`, lon, lat, half: 0.85,
@@ -189,28 +216,36 @@ export function useItems({ places, waters, events, cuts }: { places: Place[]; wa
             </Link>
           </span>
         ),
-        card: (
+        card: just ? (
           <Link className={css.event} to={eventPath(group.map((x) => x.e), true)}>
             {told.name} <small>{told.when}</small>
             {group.length > 1 && <b> +{group.length - 1}</b>}
           </Link>
-        ),
+        ) : undefined,
       }; // prettier-ignore
     });
     // its own before those of the neighbours, and of these only the water has words
     const rank = (p: Place) => (p.silent && p.kind !== 'gauge' ? 20 : 0) + (p.own || p.above ? 0 : 10) + ORDER.indexOf(p.kind);
     // the water first, then what happens, then the rest
-    const sorted = places.filter((p) => p.own || p.above || (BESIDE.has(p.kind) && !p.silent)).sort((a, b) => rank(a) - rank(b));
+    const sorted = places.filter((p) => p.own || p.above || (BESIDE.has(p.kind) && !p.silent)).sort((a, b) => rank(a) - rank(b) || flowOf(b) - flowOf(a));
+    const beside = besideSaid(places, waters);
+    const nth = new Map<string, number>();
+    const few = (p: Place) => {
+      const [key, wet] = [`${p.kind}/${p.own}`, p.kind === 'gauge' || p.kind === 'water'];
+      nth.set(key, (nth.get(key) ?? 0) + 1);
+      return wet || nth.get(key)! <= FEW;
+    };
+    const drawn = sorted.filter(few);
     const water = (p: Place) => p.kind === 'gauge' || p.kind === 'water';
     const old = (p: Place) => !p.values.some((v) => SAID[p.kind].includes(v.quantity) && ageSeconds(v.ts, minute) <= OLD_S);
-    const said = (p: Place) => water(p) && (!old(p) || (p.kind === 'gauge' && p.own));
+    const said = (p: Place) => (p.own ? water(p) && (!old(p) || p.kind === 'gauge') : beside.has(p.id) && !old(p));
     const measured = (list: Place[]) =>
       list.map((p): Item => {
         const tone = { '--tone': toneOfPlace(p, waters.get(p.id)) } as CSSProperties;
         const title = titleOf(p, t, lang);
         return {
           key: `p${p.id}`, lon: p.lon, lat: p.lat, half: 0.48, soft: !(water(p) && p.own),
-          beyond: p.above ? (
+          beyond: p.above && said(p) ? (
             <svg className={css.arrow} viewBox="0 0 24 24" aria-hidden="true">
               <path d="M2 8.500h10V3l10.500 9L12 21v-5.500H2z" />
             </svg>
@@ -221,7 +256,7 @@ export function useItems({ places, waters, events, cuts }: { places: Place[]; wa
           card: said(p) ? <PlaceCard place={p} water={waters.get(p.id)} /> : undefined,
         }; // prettier-ignore
       });
-    return [...measured(sorted.filter((p) => rank(p) <= 1)), ...signs, ...measured(sorted.filter((p) => rank(p) > 1))];
+    return [...measured(drawn.filter((p) => rank(p) <= 1)), ...signs, ...measured(drawn.filter((p) => rank(p) > 1))];
     // `reader` is made anew each second; what it says changes with the minute, as the places do
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [places, waters, events, cuts, t, lang, minute, reader.nameOf]);

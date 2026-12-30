@@ -1,4 +1,4 @@
-// The rivers of a municipality as its gauges tell them. Which gauge stands above which is known from the travel times of
+// The rivers of a municipality as its gauges tell them: all of them, each on its river. Which gauge stands above which is known from the travel times of
 // high water (`/rivers/travel-times`): the pairs whose lower gauge lies in the municipality, so also what is on its way there.
 import { useQueries, useQuery } from '@tanstack/react-query';
 
@@ -6,6 +6,7 @@ import { api, unwrap, type Schemas } from '../../../api/client';
 
 export type Pair = Schemas['TravelTime'];
 export type Gauge = Schemas['Gauge'];
+export type GaugeThere = Schemas['GaugeThere'];
 type Chart = Schemas['SeriesChart'];
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -44,8 +45,20 @@ export function reachesOf(pairs: Pair[]): Reach[] {
   return lowest.flatMap((g) => from(g, null));
 }
 
+/** The gauges in the municipality of which no travel time is known: how they stand to the others is not known either. */
+export const apartOf = (pairs: Pair[], there: GaugeThere[]): GaugeThere[] => there.filter((g) => !pairs.some((p) => p.from_gauge.entity_id === g.entity_id || p.to_gauge.entity_id === g.entity_id));
+
+/** The gauges in the municipality, each once. Those with a pair are the lower ends of the pairs. */
+export const ownOf = (pairs: Pair[], there: GaugeThere[]): Gauge[] => [...new Map([...pairs.map((p) => p.to_gauge), ...there].map((g) => [g.entity_id, g])).values()];
+
 export const newestOf = (gauge: Gauge, quantity: 'discharge' | 'water_level') => gauge.newest.find((v) => v.quantity === quantity);
 export const isOld = (ts: string, now: number) => now - Date.parse(ts) > OLD_MS;
+
+/** How near a flow is to the first high-water level, as a share of it; null where the gauge has none. */
+export function shareOf(value: number, rules: Schemas['SeriesRule'][]): number | null {
+  const first = levelsOf(rules)[0]?.value;
+  return first ? value / first : null;
+}
 
 /** How many of ARSO's high-water levels a flow has reached; null where none are known for the gauge. */
 export function reached(value: number, rules: Schemas['SeriesRule'][]): number | null {
@@ -113,10 +126,11 @@ export function valueAt(ts: string[], value: (number | null)[], at: number): num
   return best;
 }
 
-export function useTravel(municipality: number) {
+export function useTravel(...municipality: number[]) {
   return useQuery({
-    queryKey: ['travel-times', municipality],
-    queryFn: () => unwrap(api.GET('/api/v1/rivers/travel-times', { params: { query: { municipality: [municipality] } } })),
+    queryKey: ['travel-times', ...municipality],
+    queryFn: () => unwrap(api.GET('/api/v1/rivers/travel-times', { params: { query: { municipality } } })),
+    enabled: municipality.length > 0,
     staleTime: 60_000,
     refetchInterval: 300_000,
   });

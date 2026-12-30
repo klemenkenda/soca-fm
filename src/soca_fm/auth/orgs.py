@@ -34,7 +34,7 @@ Conn = psycopg.Connection[Any]
 
 MODULES = ("situation", "forecasts", "dashboards", "sensors", "map", "objects", "scenarios")
 # the dashboards made for portals, as web/src/org/boards has them; what a municipality has no data for is not shown
-BOARDS = ("air-noise", "traffic", "safety", "floods", "river-water")
+BOARDS = ("air-noise", "traffic", "safety", "floods", "river-water", "city-traffic")
 SLUG = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?")
 KEYS = frozenset(
     {

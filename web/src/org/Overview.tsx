@@ -129,6 +129,7 @@ function Values({ title, quantities, none }: { title: string; quantities: [strin
                       <Link key={item.series_id} to={`/series/${item.series_id}`} data-level={item.alert_level ?? undefined} data-old={item.age_s > OLD_S || undefined}>
                         <small>{t(`org.quantity.${quantity}`)}</small>{' '}
                         <b>{item.value == null ? '–' : `${formatNumber(item.value, lang, Math.abs(item.value) < 10 ? 2 : 0)} ${formatUnit(item.unit)}`.trim()}</b>
+                        {item.age_s > OLD_S && ' '}
                         {item.age_s > OLD_S && <small>{formatAge(item.age_s, lang)}</small>}
                       </Link>
                     ))}

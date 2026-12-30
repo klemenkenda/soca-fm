@@ -4,6 +4,41 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: A portal of a large municipality: a calm board and first page (web)
+
+- Board: the map opens on the municipality itself. Words have its own gauges, at most three beside it (high water first, then those upstream that bring the most) and at most three events of the last 6 hours; of the traffic counters the 12 busiest are drawn.
+- Board: rising water is a headline from half of its first high-water mark on; a forecast that reaches the mark is one of its own. ARSO's warnings are those for the municipality itself, not a worse one next door.
+- Board: the side is seen whole from a height of 760 pixels.
+- First page: roadworks without an end are one line, and what matters comes first; the strength of an earthquake stands beside its row; of the laboratory samples the first four places are open.
+- Maps of a portal: bicycle stations, fuel and car parks are layers to switch on.
+- Everywhere: a citizen sensor is called so in Slovenian too, without its number.
+- To deploy: build the web.
+
+## 2026-12-30: The dashboards of a portal name their sources once, at the end (code, D-233)
+
+- The sources of the sentence at the top stood in its card, and those of each part under that part. Now all of them stand together at the end of the page, each once.
+
+## 2026-12-30: The first page and the board of a portal say whose power cuts are missing (web)
+
+- Under "Now and ahead" and under the last 7 days of the board stands which distributor's power cuts are not here (`useCutsGap`), as on the dashboard of safety: a list without a cut is else read as no cut.
+- To deploy: build the web.
+
+## 2026-12-30: Getting around the city, a dashboard of a portal (code, D-237)
+
+- New board `city-traffic` (`GET /org/{slug}/boards/city-traffic`): car parks with their free spaces, the fullest first, bicycle stations without a bicycle or without a free dock, a map of both, and the road counters. The usual free spaces at this hour are said only after three weeks of counts; before that the page says since when we count. Car parks are shown by the reader's rights; one without a position is in no municipality and does not appear.
+- Traffic and bicycles, with more than 12 counters: the eight slowest against their usual speed are a list, all are on a map, and the course of a day has a list to choose from.
+- Board of a portal: a road counter without vehicles sends 0 km/h, which was averaged with the other direction and halved its speed. It is no speed now, as on the dashboard of traffic.
+- To deploy: pull, `jobs restart api`, build the web. No portal names the new board yet.
+
+## 2026-12-30: Rivers and floods of a portal in every municipality with a gauge (code, D-233, D-235)
+
+- The dashboard stood on the pairs of gauges with a known travel time, which there are on one system of rivers only; elsewhere it was empty. `GET /rivers/travel-times?municipality=` now has `gauges`: every gauge there that sent something in the last 30 days, with its river. One without a pair stands under its river, without a travel time.
+- The sentence names the gauge that is nearest to its first high-water level, by the share of it, and every one that is above a level. One without levels has no place in that order.
+- With the neighbouring municipalities: their gauges with flow, height and high water; the curves come when asked for.
+- Flood zones say how much of the municipality's buildings the official map has; below a tenth there are no numbers.
+- `GET /latest?municipality=` takes some hundredths of a second in place of about one for 15 municipalities: what measures is found first, and only of that is it asked where it lies.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: Events of a portal lead to their page (code)
 
 - On the first page, the board, the maps and the dashboards of a portal an event leads to `/org/<slug>/events/<id>`; several at one place, or a count, lead to the search that finds them. `?around=1` adds the neighbouring municipalities to the search.

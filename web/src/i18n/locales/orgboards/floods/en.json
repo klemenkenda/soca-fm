@@ -2,8 +2,11 @@
   "floods": {
     "title": "Rivers and floods",
     "now": {
-      "below": "No high water: at every gauge the flow is below ARSO's first high-water level. {{place}} now has {{flow}}.",
-      "unknown": "{{place}} now has {{flow}}. ARSO has no high-water level for some of the gauges.",
+      "below": "No high water: at every gauge the flow is below ARSO's first high-water level. {{place}} is the nearest to it, with {{flow}}.",
+      "unknown": "No high water where ARSO has a high-water level. {{place}} is the nearest to it, with {{flow}}. For some of the gauges there is no such level.",
+      "noLevels": "{{place}} now has {{flow}}. ARSO has no high-water level for the gauges here.",
+      "levelOnly": "Only the height of the water is measured here, not the flow, so it cannot be compared with ARSO's high-water levels.",
+      "also": "Also above a high-water level: {{places}}.",
       "above1": "High water: {{place}} has {{flow}}, above ARSO's first high-water level.",
       "above2": "High water: {{place}} has {{flow}}, above ARSO's second high-water level.",
       "above3": "High water: {{place}} has {{flow}}, above ARSO's third and highest high-water level.",
@@ -35,11 +38,13 @@
     },
     "scheme": {
       "title": "The rivers now",
-      "note": "The times are counted from past high waters. They are no promise of a warning time: where rain falls lower down, the lower gauge can rise first."
+      "note": "The times are counted from past high waters. They are no promise of a warning time: where rain falls lower down, the lower gauge can rise first.",
+      "apart": "For the gauges that stand with their river, how long high water takes from one to the next is not known."
     },
     "waves": {
       "title": "The wave on its way",
       "lead": "The flow at each gauge, from the upper ones to the lowest. Move the time to see a wave come down the river.",
+      "leadApart": "The flow at each gauge. Move the time to read all of them at once.",
       "at": "Flow on",
       "expectedAt": "Expected on",
       "now": "Now",
@@ -48,6 +53,10 @@
       "first": "first high-water level {{flow}}",
       "missing": "Some of the curves could not be loaded.",
       "note": "Dashed: our forecast, with the range in which eight of ten courses should lie. It takes the weather forecast of ECMWF into account and is not an official forecast. Each gauge has a scale of its own. Warnings are issued by ARSO."
+    },
+    "beside": {
+      "title": "Gauges in the neighbouring municipalities",
+      "curves": "Show their last seven days and the forecast"
     },
     "rain": {
       "title": "Rain so far",
