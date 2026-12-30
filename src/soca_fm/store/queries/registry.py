@@ -55,9 +55,13 @@ WATER_SUPPLY = ("water_source", "water_treatment", "reservoir")
 
 def places_in_towns(alias: str, access: Access) -> str:
     """``in_towns`` for the places themselves, without those of ``WATER_SUPPLY`` for all but admins."""
+    return f"({in_towns(f'{alias}.geom', access)} AND {told_in_towns(alias, access)})"
+
+
+def told_in_towns(alias: str, access: Access) -> str:
+    """The second half of ``places_in_towns``: whether a place of this type is told by municipality."""
     kinds = ", ".join(f"'{t}'" for t in WATER_SUPPLY)
-    told = "" if access.everything else f" AND {alias}.type NOT IN ({kinds})"
-    return f"({in_towns(f'{alias}.geom', access)}{told})"
+    return "TRUE" if access.everything else f"{alias}.type NOT IN ({kinds})"
 
 
 # the lists of a municipality are of what works or stopped not long ago: two years, counted back from now

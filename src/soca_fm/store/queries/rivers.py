@@ -59,6 +59,28 @@ def newest(conn: psycopg.Connection[Any], access: Access, gauges: list[int]) -> 
     return found
 
 
+HOURS = 9  # how far back "now" reaches
+APART_H = 2  # so much older is the value that tells which way the water goes
+
+
+def lately(conn: psycopg.Connection[Any], access: Access, series: list[int]) -> list[dict[str, Any]]:
+    """Of these series, those that the caller may see: the newest value of the last hours and the one before it."""
+    value = (
+        "SELECT o.ts, o.value FROM obs o LEFT JOIN flag f ON f.flag_id = o.flag WHERE o.series_id = s.series_id "
+        "AND o.ts > now() - make_interval(hours => %(hours)s) AND o.ts <= {} AND o.value IS NOT NULL AND f.masks IS NOT TRUE "
+        "ORDER BY o.ts DESC LIMIT 1"
+    )
+    with conn.cursor(row_factory=dict_row) as cur:
+        return cur.execute(
+            f"""SELECT s.series_id, s.source_id, n.ts, n.value, b.ts AS before_ts, b.value AS before_value
+                  FROM series s LEFT JOIN LATERAL ({value.format("now() + interval '1 hour'")}) n ON TRUE
+                  LEFT JOIN LATERAL ({value.format("n.ts - make_interval(hours => %(apart)s)")}) b ON TRUE
+                 WHERE s.series_id = ANY(%(ids)s) AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
+                 ORDER BY s.series_id""",
+            {"ids": series, "hours": HOURS, "apart": APART_H},
+        ).fetchall()
+
+
 def source_ids(conn: psycopg.Connection[Any], access: Access) -> list[int]:
     rows = conn.execute(
         f"SELECT so.source_id FROM source so WHERE so.name = ANY(%s) AND {access.clause('so.access_class', 'so.source_id')}",

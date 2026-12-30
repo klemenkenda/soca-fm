@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api, unwrap, type Schemas } from '../../api/client';
-import { useQuantities, type SeriesRule } from '../../api/queries';
+import { useQuantities } from '../../api/queries';
 import { impossible } from '../../components/possible';
 import { SEVERITY_COLOUR } from '../../components/board/official';
 import { useNow } from '../../hooks';
@@ -142,39 +142,29 @@ export interface Water {
 
 /** How high the water of each gauge is by the marks that are published for it, and which way it goes. */
 export function useWaters(places: Place[]): Map<number, Water> {
-  const { i18n } = useTranslation();
-  const lang = i18n.language === 'sl' ? 'sl' : 'en';
   const { gauges, series } = useMemo(() => {
     const gauges = places.filter((p) => p.kind === 'gauge');
     return { gauges, series: gauges.flatMap((p) => p.values.filter((v) => v.quantity === 'discharge' || v.quantity === 'water_level')) };
   }, [places]);
-  const rules = useQueries({
-    queries: series.map((v) => ({
-      queryKey: ['series-rules', v.series_id, i18n.language],
-      queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/rules', { params: { path: { series_id: v.series_id }, query: { lang } } })),
-      staleTime: 3_600_000,
-    })),
-    combine: (all) => all.map((q) => (q.data?.items ?? []).filter((r: SeriesRule) => r.class === 'hazard')),
-  });
-  const start = new Date((Math.floor(useNow() / HOUR) - 9) * HOUR).toISOString();
-  const curves = useQueries({
-    queries: series.map((v) => ({
-      queryKey: ['last-hours', v.series_id, start],
-      queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/data', { params: { path: { series_id: v.series_id }, query: { start } } })) as Promise<Schemas['SeriesData']>,
-      refetchInterval: 600_000,
-    })),
-    combine: (all) => all.map((q) => q.data),
-  });
+  // one answer for all of them; no municipality with its neighbours comes near to 200
+  const ids = series.map((v) => v.series_id).slice(0, 200);
+  const now = useQuery({
+    queryKey: ['rivers-now', ...ids],
+    queryFn: () => unwrap(api.GET('/api/v1/rivers/now', { params: { query: { series_id: ids } } })),
+    enabled: ids.length > 0,
+    refetchInterval: 300_000,
+    placeholderData: (before) => before,
+  }).data;
   return useMemo(() => new Map(
     gauges.map((p): [number, Water] => {
-      const mine = series.flatMap((v, i) => (p.values.includes(v) ? [{ v, rules: rules[i] ?? [], curve: curves[i] }] : []));
-      const marks = mine.flatMap((m) => m.rules.map((r) => ({ series_id: m.v.series_id, value: r.value, over: m.v.value >= r.value })));
-      const ways = mine.flatMap((m) => (m.curve ? [{ q: m.v.quantity, way: wayOf(m.v.quantity, m.curve.ts, m.curve.value) }] : []));
+      const mine = p.values.flatMap((v) => now?.items.filter((s) => s.series_id === v.series_id).map((s) => ({ v, s })) ?? []);
+      const marks = mine.flatMap(({ v, s }) => s.marks.map((value) => ({ series_id: v.series_id, value, over: v.value >= value })));
+      const ways = mine.flatMap(({ v, s }) => (s.ts && s.before_ts ? [{ q: v.quantity, way: wayOf(v.quantity, [s.before_ts, s.ts], [s.before_value, s.value]) }] : []));
       const way = ways.find((w) => w.q === 'water_level' && w.way)?.way ?? ways.find((w) => w.way)?.way ?? null;
       const first = marks.length > 0 ? marks.reduce((a, b) => (b.value < a.value ? b : a)) : null;
       return [p.id, { way, passed: marks.length > 0 ? marks.filter((m) => m.over).length : null, first }];
     }),
-  ), [gauges, series, rules, curves]); // prettier-ignore
+  ), [gauges, now]); // prettier-ignore
 }
 
 export const waterColour = (water: Water | undefined): string =>

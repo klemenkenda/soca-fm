@@ -8,10 +8,12 @@ import pytest
 
 pytest.importorskip("psycopg")
 
-from test_api import V1, app, client, twin  # noqa: E402, F401  (fixtures)
+from test_api import V1, app, client, insider, twin  # noqa: E402, F401  (fixtures)
 
+from soca_fm.api import models  # noqa: E402
 from soca_fm.infra import travel_times as travel  # noqa: E402
 from soca_fm.registry import entities, quantities  # noqa: E402
+from soca_fm.rules import table  # noqa: E402
 
 T0 = pd.Timestamp("2026-11-01", tz="UTC")
 NOW = dt.datetime(2026, 12, 30, tzinfo=dt.UTC)
@@ -148,3 +150,60 @@ def test_the_api_gives_the_gauges_above_those_of_a_municipality_with_their_newes
     (value,) = above["from_gauge"]["newest"]
     assert (value["quantity"], value["value"], value["unit"]) == ("discharge", 7.5, "m3/s")
     assert dt.datetime.fromisoformat(value["ts"]) == recent
+
+
+def test_many_gauges_are_told_at_once_and_each_reader_gets_an_answer_of_the_own(twin, client, insider):  # noqa: F811
+    """The marks of high water, the newest value and the one two hours before it; what a reader may not see is left out."""
+    now = dt.datetime.now(dt.UTC).replace(microsecond=0)
+    with twin.connect() as conn:
+        entities.sync_types(conn)
+        quantities.sync(conn)
+        table.sync(conn)
+        open_source, closed_source = (
+            conn.execute(
+                "INSERT INTO source (name, title, domain, access_class) VALUES (%s, %s, 'hydro', %s) "
+                "ON CONFLICT (name) DO UPDATE SET title = EXCLUDED.title RETURNING source_id",
+                values,
+            ).fetchone()[0]
+            for values in (("arso_live", "ARSO", "public"), ("sunseed", "Closed", "internal"))
+        )
+        place = conn.execute(
+            "INSERT INTO entity (type, name, access_class) VALUES ('monitoring_station', 'gauge', 'public') RETURNING entity_id"
+        ).fetchone()[0]
+        ids = []
+        for key, source, cls, meta in (
+            ("now:flow", open_source, "public", '{"raw": {"high_water": [320, 489, 557]}}'),
+            ("now:closed", closed_source, "internal", "{}"),
+            ("now:empty", open_source, "public", "{}"),
+        ):
+            ids.append(
+                conn.execute(
+                    "INSERT INTO series (key, source_id, entity_id, quantity_id, unit, statistic, kind, access_class, official, meta) "
+                    "SELECT %s, %s, %s, quantity_id, 'm3/s', 'instant', 'measured', %s, true, %s FROM quantity "
+                    "WHERE code = 'discharge' RETURNING series_id",
+                    [key, source, place, cls, meta],
+                ).fetchone()[0]
+            )
+        for series in ids[:2]:
+            for hours, value in ((0.5, 30.0), (1.5, 20.0), (2.5, 12.0), (5, 9.0), (11, 1.0)):
+                conn.execute(
+                    "INSERT INTO obs (series_id, ts, value) VALUES (%s, %s, %s)",
+                    [series, now - dt.timedelta(hours=hours), value],
+                )
+
+    def ask(who):
+        r = who.get(f"{V1}/rivers/now", params={"series_id": [*ids, 2**40]})
+        assert r.status_code == 200, r.text
+        return {i["series_id"]: i for i in models.RiversNow.model_validate(r.json()).model_dump()["items"]}
+
+    for _ in range(2):  # the second time from the cache, and still to each what is theirs
+        everything, open_only = ask(insider), ask(client)
+        assert set(everything) == set(ids) and set(open_only) == {ids[0], ids[2]}
+    flow = open_only[ids[0]]
+    assert (flow["value"], flow["before_value"]) == (30.0, 12.0)
+    assert flow["ts"] - flow["before_ts"] == dt.timedelta(hours=2)
+    empty = open_only[ids[2]]
+    assert (empty["ts"], empty["value"], empty["before_ts"]) == (None, None, None)
+    assert flow["marks"] == [320, 489, 557] and empty["marks"] == [320, 489, 557]  # said once for the station
+    assert client.get(f"{V1}/rivers/now").status_code == 422
+    assert client.get(f"{V1}/rivers/now", params={"series_id": list(range(1, 202))}).status_code == 422

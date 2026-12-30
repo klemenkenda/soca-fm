@@ -185,7 +185,7 @@ from .registry import (
     WaterHistory,
     WaterNow,
 )
-from .rivers import Gauge, GaugeValue, TravelHours, TravelSpan, TravelTime, TravelTimes
+from .rivers import Gauge, GaugeValue, RiversNow, SeriesNow, TravelHours, TravelSpan, TravelTime, TravelTimes
 from .scenarios import (
     BreakEffect,
     BreakSettlement,
@@ -381,6 +381,7 @@ __all__ = [
     "RadiationSnow",
     "RadiationStations",
     "Ready",
+    "RiversNow",
     "RoadBreak",
     "RoadBreaks",
     "RoadsBikes",
@@ -416,6 +417,7 @@ __all__ = [
     "SeriesDetail",
     "SeriesForecast",
     "SeriesLatest",
+    "SeriesNow",
     "SeriesPage",
     "SeriesRule",
     "SeriesRules",

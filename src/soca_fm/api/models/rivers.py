@@ -24,6 +24,24 @@ class Gauge(Model):
     newest: list[GaugeValue] = Field(description="The newest flow and level measured there; empty: none.")
 
 
+class SeriesNow(Model):
+    series_id: int
+    marks: list[float] = Field(
+        description="The numbers of the hazard thresholds that hold for it, such as ARSO's high-water marks, the lowest first."
+    )
+    ts: dt.datetime | None = Field(description="UTC, of the newest value of the last 9 hours; null: there is none.")
+    value: float | None
+    before_ts: dt.datetime | None = Field(
+        description="UTC, of the last value at least two hours older than the newest one, in the same 9 hours."
+    )
+    before_value: float | None = Field(description="Against `value` it tells which way the water goes.")
+
+
+class RiversNow(Model):
+    items: list[SeriesNow]
+    attribution: list[Credit] = []
+
+
 class TravelHours(Model):
     median: float
     low: float = Field(description="With `high` it holds the middle half of the waves.")
