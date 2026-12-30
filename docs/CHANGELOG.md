@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Traffic and bicycles, a dashboard of a portal (code, D-237)
+
+- New: `GET /org/{slug}/boards/traffic` and the page `web/src/org/boards/traffic`: the road counters in and around the municipality by direction, the newest whole hour against the same hour of such days, the speed against the usual one in free traffic, today beside the usual workday and day off, the free bicycles and docks of every station, roadworks, and the weather on the roads.
+- A usual value stands on at least three days of the last 28 and says on how many. An hour in which a lane is missing is left out.
+- Restricted sources come only by the rights of who asks, and the answers are not kept in the shared cache.
+- To deploy: pull, `jobs restart api`, build the web. An admin adds `traffic` to `boards` in the definition and runs `org set`.
+
 ## 2026-12-30: Air and noise, a dashboard of a portal (code, D-237)
 
 - New: `GET /org/{slug}/boards/air-noise` and the page `web/src/org/boards/air-noise`: the dust sensors of the municipality beside those of its neighbours and the nearest official station. The last 24 hours, 14 days, the hour of the day, calm air and temperature inversion against the other hours, and the noise by day and night. WHO's and the EU's values for a day are drawn as lines, with the note that small sensors are no official measurement.

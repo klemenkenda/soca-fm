@@ -1,0 +1,81 @@
+{
+  "orgTraffic": {
+    "title": "Promet in kolesa",
+    "now": {
+      "slow": "Promet je počasen: {{place}}{{direction}}, {{speed}} km/h, v prostem prometu je običajno {{usual}} km/h.",
+      "free": "Noben števec v občini zdaj ne kaže počasnega prometa.",
+      "more": "Med {{from}} in {{to}} so števci našteli {{share}} % več vozil kot običajno ob tej uri.",
+      "less": "Med {{from}} in {{to}} so števci našteli {{share}} % manj vozil kot običajno ob tej uri.",
+      "same": "Med {{from}} in {{to}} je bilo približno toliko vozil kot običajno ob tej uri.",
+      "bikes_one": "Na postajah je prosto {{n}} kolo.",
+      "bikes_two": "Na postajah sta prosti {{n}} kolesi.",
+      "bikes_few": "Na postajah so prosta {{n}} kolesa.",
+      "bikes_other": "Na postajah je prostih {{n}} koles.",
+      "old": "Števci prometa v zadnji uri niso poslali ničesar novega."
+    },
+    "beside": "v sosednji občini",
+    "towards": "smer {{name}}",
+    "both": "vsi pasovi",
+    "roads": {
+      "title": "Zdaj na cestah",
+      "lead": "Vozila v zadnji celi uri ob povprečju iste ure v takih dneh in hitrost ob običajni v prostem prometu.",
+      "vehicles": "vozil: {{n}}",
+      "at": "{{from}}–{{to}}",
+      "usual_one": "običajno {{n}}, iz {{count}} dneva",
+      "usual_two": "običajno {{n}}, iz {{count}} dni",
+      "usual_few": "običajno {{n}}, iz {{count}} dni",
+      "usual_other": "običajno {{n}}, iz {{count}} dni",
+      "unknown": "običajno število še ni znano",
+      "none": "v zadnjih urah ni štetja",
+      "speed": "{{v}} km/h",
+      "usualSpeed": "običajno {{v}} km/h",
+      "slow": "počasneje kot običajno",
+      "empty": "brez hitrosti: ni vozil ali pa običajna še ni znana"
+    },
+    "course": {
+      "title": "Potek dneva",
+      "lead": "Vozila na uro: danes ob običajnem delovniku in običajnem prostem dnevu (vikendi in prazniki).",
+      "pick": "Števec",
+      "today": "Danes",
+      "work": "Delovnik",
+      "off": "Prost dan",
+      "days_one": "{{n}} dan",
+      "days_two": "{{n}} dneva",
+      "days_few": "{{n}} dnevi",
+      "days_other": "{{n}} dni",
+      "hour": "{{from}}–{{to}} h",
+      "value": "{{name}} {{n}}",
+      "top": "do {{n}} vozil na uro",
+      "short": "Števce beremo šele kratek čas, vmes so bili prazniki, zato se bo običajni potek še spreminjal."
+    },
+    "bikes": {
+      "title": "Kolesa za izposojo",
+      "lead": "Prosta kolesa in prosta mesta na vsaki postaji, po njenem zadnjem štetju.",
+      "free_one": "{{n}} kolo",
+      "free_two": "{{n}} kolesi",
+      "free_few": "{{n}} kolesa",
+      "free_other": "{{n}} koles",
+      "docks_one": "{{n}} prosto mesto",
+      "docks_two": "{{n}} prosti mesti",
+      "docks_few": "{{n}} prosta mesta",
+      "docks_other": "{{n}} prostih mest",
+      "out": "ne deluje ali pa štetje ni zanesljivo",
+      "winter": "Pozimi lahko upravljavec kolesa umakne ali sistem zapre."
+    },
+    "weather": {
+      "title": "Vreme na cestah",
+      "road_surface_temperature": "cesta",
+      "water_film_thickness": "voda na cesti",
+      "visibility": "vidljivost",
+      "air_temperature": "zrak",
+      "wind_speed": "veter",
+      "freezing": "cesta pri 0 °C ali manj"
+    },
+    "works": {
+      "title": "Dela na cesti",
+      "none": "Tu ni napovedanih del na cesti in nobena ne potekajo.",
+      "now": "Zdaj",
+      "coming": "Napovedano"
+    }
+  }
+}
