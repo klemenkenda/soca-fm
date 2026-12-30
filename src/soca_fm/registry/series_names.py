@@ -69,6 +69,12 @@ SLOVENIAN = {
     "Suspended sediment concentration": "Koncentracija suspendiranih snovi",
     "Specific electrical conductivity of water": "Specifična električna prevodnost vode",
     "Water turbidity": "Motnost vode",
+    # local sensors at Zminec
+    "Oxygen in the Poljanska Sora": "Kisik v Poljanski Sori",
+    "Saturation of the Poljanska Sora with oxygen": "Nasičenost Poljanske Sore s kisikom",
+    "Water temperature of the Poljanska Sora": "Temperatura vode Poljanske Sore",
+    "pH of the Poljanska Sora": "pH Poljanske Sore",
+    "Redox potential of the Poljanska Sora": "Redoks potencial Poljanske Sore",
     # the buoy Vida
     "Air temperature (buoy Vida)": "Temperatura zraka (boja Vida)",
     "Relative humidity (buoy Vida)": "Relativna vlažnost (boja Vida)",
