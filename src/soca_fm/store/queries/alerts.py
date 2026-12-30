@@ -65,16 +65,18 @@ def alerts(
     limit: int = 100,
     expected: bool = False,
     municipalities: list[int] | None = None,
+    on_data: bool = False,
 ) -> list[Row]:
     """Alerts that opened in ``[start, end)``, newest first. ``state``: ``open`` (open or
     acknowledged), ``closed`` or ``all``. ``before``: (opened_at, id) of the last one of the page
     before. ``expected``: the warnings from forecasts instead of the alerts on what was measured.
-    ``municipalities``: at a place in one of them. What the caller may not see is left out."""
+    ``municipalities``: at a place in one of them. ``on_data``: the alerts of the rules on data too, though the caller
+    is no operator; only for a portal's own municipality, once it is known that the caller may open it. What the caller may not see is left out."""
     where = [
         _SEEN.format(
             series=access.clause("s.access_class", "s.source_id"),
             entity=access.clause("e.access_class"),
-            hazard="" if access.has_scope("ops") else " AND a.class = 'hazard'",
+            hazard="" if on_data or access.has_scope("ops") else " AND a.class = 'hazard'",
         )
     ]
     where.append(f"r.kind {'=' if expected else '<>'} 'forecast_exceedance'")

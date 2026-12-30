@@ -113,14 +113,19 @@ def org_sensors(
     rows = queries.sensors(db.conn, access, towns, today - dt.timedelta(days=sensors.DAYS))
     sources = sorted({r["source_id"] for r in rows})
     alerts: dict[int, list[dict[str, Any]]] = {}
-    shown = access.has_scope("ops")  # alerts on data are the operators', here as in /alerts
-    if shown:
-        for a in alert_queries.alerts(
-            db.conn, access, classes=["data", "values"], municipalities=towns, limit=alert_queries.MOST
-        ):
-            alerts.setdefault(a["series_id"], []).append(
-                {**{k: a[k] for k in ("alert_id", "rule", "level", "opened_at")}, "title": notify.title(a, lang)}
-            )
+    # members see the alerts on data of their own municipality; those of others are the operators', as in /alerts
+    operator = access.has_scope("ops")
+    for a in alert_queries.alerts(
+        db.conn,
+        access,
+        classes=["data", "values"],
+        municipalities=towns if operator else towns[:1],
+        on_data=True,
+        limit=alert_queries.MOST,
+    ):
+        alerts.setdefault(a["series_id"], []).append(
+            {**{k: a[k] for k in ("alert_id", "rule", "level", "opened_at")}, "title": notify.title(a, lang)}
+        )
     found = sensors.stations(rows, queries.delays(db.conn, sources, now), alerts, now, today, lang)
     states = [s["state"] for s in found]
     return _send(
@@ -131,7 +136,7 @@ def org_sensors(
                 "stations": len(found),
                 **{s: states.count(s) for s in ("works", "partly", "late", "silent", "off")},
             },
-            "alerts_shown": shown,
+            "alerts_shown": operator or area == "own",
             "stations": found,
             "attribution": credits(request, db, sources),
         }

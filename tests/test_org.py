@@ -200,6 +200,43 @@ def test_answers_are_cut_to_the_municipalities(portal):
     assert client.get(V1 + "/entities", params={"municipality": [own] * 31}).status_code == 422
 
 
+def test_where_the_water_comes_from_is_told_to_admins_only(portal):
+    twin, who, _ = portal  # noqa: F811
+    own = town(twin, OWN)
+    kinds = ("water_source", "water_treatment", "reservoir")
+    with twin.connect() as conn:
+        for kind in kinds:
+            conn.execute(
+                "INSERT INTO entity_type SELECT (jsonb_populate_record(t, jsonb_build_object('code', %s::text))).* "
+                "FROM entity_type t WHERE code = 'station' ON CONFLICT DO NOTHING",
+                [kind],
+            )
+            place = conn.execute(
+                "INSERT INTO entity (type, name, geom) VALUES (%s, %s, ST_SetSRID(ST_MakePoint(14.3, 46.2), 4326)) RETURNING entity_id",
+                [kind, f"The {kind}"],
+            ).fetchone()[0]
+            made = conn.execute(
+                "INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, period, kind, access_class) "
+                "VALUES (%s, 1, %s, 1, 'level', 'm', '10 min', 'measured', 'public') RETURNING series_id",
+                [f"test:{kind}", place],
+            ).fetchone()[0]
+            conn.execute("INSERT INTO series_latest (series_id, ts, value) VALUES (%s, now(), 1)", [made])
+    for name, told in (("admin", True), ("member", False), ("duty", False), ("nobody", False)):
+        for path in (
+            "/entities?limit=1000",
+            "/entities/types?",
+            "/map/sites?",
+            "/series?limit=1000",
+            "/latest?quantity=air_temperature",
+        ):
+            r = who[name].get(f"{V1}{path}&municipality={own}")
+            assert r.status_code == 200
+            text = r.text if "types" not in path else str({f"The {i['code']}" for i in r.json()["items"] if i["n"]})
+            assert all((f"The {k}" in text) == told for k in kinds), (name, path)
+        if name != "nobody":
+            assert ("The reservoir" in who[name].get(V1 + "/org/example/sensors").text) == told
+
+
 def test_events_of_a_municipality(portal):
     twin, who, _ = portal  # noqa: F811
     own, near = town(twin, OWN), town(twin, NEXT)
@@ -333,6 +370,12 @@ def test_the_sensors_of_the_municipality(portal):
             "SELECT rule_id, 'data', 'warning', %s, %s, 'series:x', now(), 'No new values' FROM rule WHERE code = 'test_stale'",
             [table["a2"], place["Station 3"]],
         )
+        for key, station, title in (("d1", "Station 1", "Next door"), ("c1", "Station 5", "SECRET")):
+            conn.execute(
+                "INSERT INTO alert (rule_id, class, level, series_id, entity_id, subject, opened_at, title) "
+                "SELECT rule_id, 'data', 'warning', %s, %s, %s, now(), %s FROM rule WHERE code = 'test_stale'",
+                [table[key], place[station], f"series:{key}", title],
+            )
 
     def ask(name, **more):
         r = who[name].get(V1 + "/org/example/sensors", params=more)
@@ -348,11 +391,19 @@ def test_the_sensors_of_the_municipality(portal):
     assert (one[table["a1"]].state, one[table["a2"]].state) == ("works", "silent")
     assert one[table["a1"]].interval_s == 600 and one[table["a1"]].last_value == 1.5
     assert at["Station 3"].municipality_id == town(twin, OWN)
-    # alerts on data are the operators', here as everywhere; a member sees the state
-    assert not got.alerts_shown and all(not s.alerts for p in got.stations for s in p.series)
-    got, at = ask("duty")
-    assert got.alerts_shown
-    assert [a.title for s in at["Station 3"].series for a in s.alerts] == ["No new values"]
+
+    # a member sees the alerts on data of the own municipality, here and nowhere else
+    def titles(name, **more):
+        got, at = ask(name, **more)
+        return got.alerts_shown, {n: [a.title for s in p.series for a in s.alerts] for n, p in at.items()}
+
+    assert titles("member") == (True, {"Station 3": ["No new values"], "Station 4": []})
+    around = {"Station 1": [], "Station 3": ["No new values"], "Station 4": []}
+    assert titles("member", area="around") == (False, around)
+    assert titles("duty", area="around") == (True, {**around, "Station 1": ["Next door"]})
+    assert (
+        who["member"].get(V1 + "/alerts", params={"rule": "test_stale", "class": "data"}).json().get("items", []) == []
+    )
     # a source that is not public: only after its grant, and marked
     assert "Station 5" not in at and "Smart meters" not in who["member"].get(V1 + "/org/example/sensors").text
     with twin.connect() as conn:

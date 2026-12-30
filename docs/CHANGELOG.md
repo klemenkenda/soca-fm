@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The portal's sensors with their alerts, and no water supply by municipality (code, D-233)
+
+- `/org/{slug}/sensors` gives members the open alerts on data of the stations in the own municipality. Those of the neighbours, and `/alerts` itself, stay as they were: for operators.
+- Answers cut with `municipality=` leave out water sources, water treatment and reservoirs for all but admins.
+- To deploy: with the portal (0041), `jobs restart api`. No migration of its own.
+
 ## 2026-12-30: A portal for an organisation: who may open it, and its data (code, D-233)
 
 - New: `/org/{slug}`, `/org/{slug}/emblem` and `/org/{slug}/sensors` in the API. Admins and the members of the portal's group get an answer, everybody else the 404 of a name that does not exist. `/auth/me` lists the portals of the caller. The pages follow in other pull requests.
