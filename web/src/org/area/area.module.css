@@ -49,8 +49,8 @@ a.value:hover { text-decoration: none; border-color: var(--fg); }
 .clock { font-size: 1.5em; font-weight: 650; font-variant-numeric: tabular-nums; }
 .full { padding: 0.35em 0.8em; font: inherit; font-size: 0.86em; color: var(--fg); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-s); cursor: pointer; }
 .board:fullscreen .full, .board:fullscreen .arrowBack { display: none; }
-.side { display: flex; flex-direction: column; gap: 0.8em; min-height: 0; overflow: hidden auto; scrollbar-width: thin; }
-.part { padding: 0.7em 0.95em 0.85em; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.side { display: flex; flex-direction: column; gap: 0.7em; font-size: 0.87em; min-height: 0; overflow: hidden auto; scrollbar-width: thin; }
+.part { padding: 0.6em 0.95em 0.7em; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .part:last-child { flex: 1 0 auto; }
 .part h2 { margin: 0 0 0.45em; font-size: 0.88em; font-weight: 650; color: var(--muted); }
 .part p { margin: 0; }
