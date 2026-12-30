@@ -15,7 +15,7 @@ each file, through the gate that all its jobs share (``_arso_net``). Its robots.
 if it forbids one of them. ARSO replaces files by corrected ones under new names: where an address is gone, the page of
 that year is read once for the present one.
 
-Series: ``arso_river_quality:<station>:<variable>``, by day of sampling.
+Series: ``arso_river_quality:<station>:<variable>``, by day of sampling, which stands at 00:00 UTC (D-004): the files have no hour.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ from .chunks import Archive, Chunk
 from .common import out_path, save_frame, save_raw, source_dir, write_series_meta
 from .contract import Connector, Options, Product
 from .meta import SeriesMeta
-from .timeutil import local_to_utc
+from .timeutil import local_day_label
 
 NAME = "arso_river_quality"
 DOMAIN = "hydro"
@@ -429,7 +429,7 @@ def build() -> tuple[pd.DataFrame, list[SeriesMeta]]:
     out = pd.DataFrame(
         {
             "series_id": df["series_id"],
-            "timestamp": local_to_utc(df["day"], ambiguous="NaT", nonexistent="NaT"),
+            "timestamp": local_day_label(df["day"]),
             "value": df["value"].astype(float),
             "quality_flag": df["flag"].replace("", None),
         }
@@ -440,7 +440,7 @@ def build() -> tuple[pd.DataFrame, list[SeriesMeta]]:
 def _unread() -> list[int]:
     """The years whose file is on disk but not in the table that was built last."""
     days = pd.read_parquet(out_path(NAME, "samples"), columns=["timestamp"])["timestamp"]
-    built = set(days.dt.tz_convert("Europe/Ljubljana").dt.year)
+    built = set(days.dt.year)
     return [y for y in FILES if _file(y).exists() and y not in built]
 
 

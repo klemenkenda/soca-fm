@@ -12,7 +12,8 @@ nitrogen are the totals. A value below detection is the limit of detection with 
 
 **History, not live:** 2 to 26 samples a year at a station, the newest of December 2021. No value is of today.
 
-Series: ``river_quality:<station>:<variable>``, by day of sampling.
+Series: ``river_quality:<station>:<variable>``, by day of sampling, which stands at 00:00 UTC (D-004): the hour is 00:00:00 in
+every row of the source.
 """
 
 from __future__ import annotations
@@ -37,7 +38,7 @@ from .chunks import Archive, Chunk
 from .common import RateLimiter, get_session, save_frame, save_raw, source_dir, write_series_meta
 from .contract import Connector, Download, Options, Product
 from .meta import SeriesMeta
-from .timeutil import local_to_utc
+from .timeutil import local_day_label
 
 NAME = "river_quality"
 DOMAIN = "hydro"
@@ -250,7 +251,7 @@ def build() -> tuple[pd.DataFrame, list[SeriesMeta]]:
             pd.DataFrame(
                 {
                     "series_id": df["series_id"],
-                    "timestamp": local_to_utc(day, ambiguous="NaT", nonexistent="NaT"),
+                    "timestamp": local_day_label(day),
                     "value": df["source_obs_value"].astype(float),
                     "quality_flag": df["detection_limit_flag"].map({"<": "below_detection"}),
                 }
