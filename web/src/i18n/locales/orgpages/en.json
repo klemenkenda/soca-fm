@@ -122,5 +122,29 @@
     "nothing": "There are no such data in this municipality.",
     "failed": "The data could not be loaded just now.",
     "at": "As of {{time}}"
+  },
+  "orgWhatIf": {
+    "lead": "What would be hit if a hazard came true: what stands in the hazard's zones, counted beforehand from the official maps, the buildings and the census. It does not say how likely that is.",
+    "landslide": "Where slides may start, by the official map of susceptibility. It does not show how far a slide would reach.",
+    "wildfire": "Buildings and facilities with a forest of this degree of fire risk within 100 m.",
+    "flood": "What stands in the official flood zone of this size.",
+    "buildings": "Buildings",
+    "people": "Residents",
+    "ofAll": "of {{n}}",
+    "estimate": "estimate, to the nearest ten",
+    "fewer": "fewer than 10",
+    "uses": "Buildings by use",
+    "things": "Important facilities",
+    "nothing": "Nothing that we count stands in this zone.",
+    "part": "The map of this hazard covers {{share}} % of the buildings here. Of the rest nothing is known, which does not mean that they are safe.",
+    "beside": "Beside the neighbours",
+    "besideLead": "Share of all buildings of each municipality.",
+    "unmapped": "not mapped",
+    "partly": "mapped in part",
+    "floods": "Floods",
+    "floodsText": "What a 10-, 100- or 500-year flood would reach, with the map of the zones, stands with the rivers.",
+    "floodsLink": "To the rivers and floods",
+    "not": "What is not here",
+    "outage": "A power outage: we have no calculation for it that has been checked, and the network of the local distributor is not in our data. A guess would do more harm than good."
   }
 }

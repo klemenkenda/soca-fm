@@ -142,5 +142,29 @@
     "nothing": "V tej občini ni takih podatkov.",
     "failed": "Podatkov trenutno ni bilo mogoče naložiti.",
     "at": "Stanje: {{time}}"
+  },
+  "orgWhatIf": {
+    "lead": "Kaj bi bilo prizadeto, če bi se nevarnost uresničila: kaj stoji na območjih nevarnosti, vnaprej prešteto iz uradnih kart, stavb in popisa. Kako verjetno je to, stran ne pove.",
+    "landslide": "Kje se plaz lahko sproži, po uradni karti verjetnosti plazenja. Kako daleč bi segel, karta ne pokaže.",
+    "wildfire": "Stavbe in objekti, ki imajo do 100 m daleč gozd s to stopnjo požarne ogroženosti.",
+    "flood": "Kaj stoji na uradnem poplavnem območju te velikosti.",
+    "buildings": "Stavbe",
+    "people": "Prebivalci",
+    "ofAll": "od {{n}}",
+    "estimate": "ocena, na deset natančno",
+    "fewer": "manj kot 10",
+    "uses": "Stavbe po rabi",
+    "things": "Pomembni objekti",
+    "nothing": "Na tem območju ni ničesar, kar štejemo.",
+    "part": "Karta te nevarnosti zajema {{share}} % stavb v občini. O drugih ne vemo ničesar, kar ne pomeni, da so varne.",
+    "beside": "Ob sosednjih občinah",
+    "besideLead": "Delež vseh stavb vsake občine.",
+    "unmapped": "ni na karti",
+    "partly": "karta zajema le del",
+    "floods": "Poplave",
+    "floodsText": "Kaj bi dosegla 10-, 100- ali 500-letna poplava, z zemljevidom območij, je pri rekah.",
+    "floodsLink": "Na reke in poplave",
+    "not": "Česa tu ni",
+    "outage": "Izpad elektrike: zanj nimamo preverjenega izračuna, omrežja lokalnega distributerja pa ni v naših podatkih. Ugibanje bi bolj škodilo kot koristilo."
   }
 }

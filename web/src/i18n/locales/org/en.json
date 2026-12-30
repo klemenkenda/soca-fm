@@ -10,7 +10,8 @@
     "dashboards": "Dashboards",
     "sensors": "Sensors",
     "map": "Map",
-    "objects": "Objects"
+    "objects": "Objects",
+    "whatIf": "What if"
   },
   "quantity": {
     "water_level": "level",
