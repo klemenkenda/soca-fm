@@ -2806,6 +2806,11 @@ for (const width of [1280, 390])
     await page.setViewportSize({ width, height: 900 });
     const table = org(answers(READER));
     (table['GET /api/v1/org/example']!.body as { modules: string[] }).modules.push('map');
+    const known = (table['GET /api/v1/org/example/sensors']!.body as { stations: Record<string, unknown>[] }).stations;
+    const own = (table['GET /api/v1/org/example']!.body as { municipality: { entity_id: number } }).municipality.entity_id;
+    const last_ts = new Date().toISOString();
+    const level = { series_id: 60, source: 'example', quantity: 'water_level', quantity_name: 'Water level', variable: null, name: null, unit: 'cm', state: 'works', reason: null, last_ts, last_value: 131, flag: null, interval_s: 1800, late_after_s: 5400, silent_after_s: 23400, silent_since: null, share_30d: 1, alerts: [] };
+    known.push({ ...known[0], entity_id: 6, name: 'A gauge at the upper bridge', municipality_id: own, state: 'works', silent_since: null, series: [level] });
     await serveApi(page, table);
     await page.goto('/org/example');
     await expect(page.getByRole('heading', { level: 1, name: 'Municipality of Example' })).toBeVisible();
@@ -2820,7 +2825,7 @@ for (const width of [1280, 390])
     // beside it the same fires as a list; one that is pointed at is marked on the map
     const before = page.getByRole('region', { name: 'Previous events' });
     await before.getByRole('button', { name: /fire/i }).first().hover();
-    await expect(first.locator('.leaflet-alerts-pane .leaflet-marker-icon')).toHaveCount(1);
+    await expect(first.locator('.leaflet-alerts-pane span[class*=pointed]')).toHaveCount(1);
     await expect(page.getByRole('region', { name: 'Events by hour, last 7 days' })).toBeVisible();
     await page.screenshot({ path: info.outputPath(`portal-first-${width}.png`), fullPage: true });
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
