@@ -94,8 +94,9 @@ export function useOrgAnswer(slug: string) {
 
 /** The stations of the municipality, or with those of its neighbours, and how each is doing. */
 export function useOrgSensors(slug: string, area: OrgSensors['area']) {
+  const { i18n } = useTranslation(); // the names of what is measured are in the reader's language
   return useQuery({
-    queryKey: ['org-sensors', slug, area],
+    queryKey: ['org-sensors', slug, area, i18n.language],
     queryFn: () => ask<OrgSensors>(`org/${encodeURIComponent(slug)}/sensors?area=${area}`),
     staleTime: 120_000,
     refetchInterval: 300_000,

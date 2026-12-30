@@ -2812,7 +2812,7 @@ for (const width of [1280, 390])
     await fits();
     const pages = page.getByRole('navigation', { name: 'Pages: Municipality of Example' });
     await pages.getByRole('link', { name: 'Forecasts' }).click();
-    await expect(page.getByRole('cell', { name: /A gauge at the upper bridge/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'A gauge at the upper bridge' })).toBeVisible();
     await expect(page.getByText('A gauge far away')).toHaveCount(0);
     await fits();
     await pages.getByRole('link', { name: 'Dashboards' }).click();
