@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The newest values of a municipality come at once for every quantity (code)
+
+- `/latest?municipality=` took more than 30 s and ended in a 504 for some quantities, among them groundwater and PM10: for every place in the municipality the database read the newest values of all series again. It now takes the series of the quantity first and looks up each by its number.
+- Tried on sentinel, reading only: all 93 public quantities for one municipality, for nine and for the largest; the slowest took 1 s. Where the old query ended within 12 s, both gave the same places, series and alert levels.
+- To deploy: pull, `jobs restart api`.
+
 ## 2026-12-30: A portal is the whole of SOCA-DT, cut to its municipality (code)
 
 - `/org/<slug>` has the usual menu with its own pages and the name and emblem of the organisation beside "SOCA-DT", and no longer the menu of the whole site. The first page begins with the situation board.
