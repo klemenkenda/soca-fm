@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: A long laboratory value on a phone (web)
+
+- First page of a portal on a phone: a sample below what the laboratory can find is written over two lines; it reached out of its card.
+- To deploy: build the web.
+
 ## 2026-12-30: A portal of a large municipality: a calm board and first page (web)
 
 - Board: the map opens on the municipality itself. Words have its own gauges, at most three beside it (high water first, then those upstream that bring the most) and at most three events of the last 6 hours; of the traffic counters the 12 busiest are drawn.
