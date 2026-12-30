@@ -276,6 +276,52 @@ def test_where_the_water_comes_from_is_told_to_admins_only(portal):
             assert ("The reservoir" in who[name].get(V1 + "/org/example/sensors").text) == told
 
 
+def test_tiles_and_event_grids_of_a_municipality(portal):
+    twin, who, _ = portal  # noqa: F811
+    own, near = town(twin, OWN), town(twin, NEXT)
+    with twin.connect() as conn:
+        conn.execute(
+            "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('bridge', 'a', 'a', 'any') ON CONFLICT DO NOTHING"
+        )
+        conn.execute("INSERT INTO event_type (code, name_en) VALUES ('earthquake', 'Earthquake') ON CONFLICT DO NOTHING")
+        for name, x, y in conn.execute(
+            "SELECT name, ST_X(ST_PointOnSurface(geom)), ST_Y(ST_PointOnSurface(geom)) FROM entity WHERE entity_id = ANY(%s)", [[own, near]]
+        ).fetchall():
+            conn.execute(
+                "INSERT INTO entity (type, name, geom) VALUES ('bridge', %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326))", ["Bridge of " + name, x, y]
+            )
+            conn.execute(
+                "INSERT INTO event (type, source_id, ext_id, t_start, geom, access_class, attrs) "
+                "VALUES ('earthquake', 1, %s, now() - interval '1 hour', ST_SetSRID(ST_MakePoint(%s, %s), 4326), 'public', '{}')",
+                [f"quake {name}", x, y],
+            )
+
+    def get(path, **params):
+        r = who["member"].get(V1 + path, params=params)
+        assert r.status_code == 200, r.text
+        return r
+
+    from soca_fm.store.queries import tiles
+
+    # one address with and without the municipality, so that the cache has to tell them apart
+    box = tiles.covering(8, 13.4, 45.4, 16.6, 46.9)
+    found = {
+        t: b"".join(
+            get(f"/tiles/entities/8/{x}/{y}.mvt", types="bridge", **({"municipality": t} if t else {})).content
+            for x, y in box
+        )
+        for t in (None, own, near)
+    }
+    names = {own: f"Bridge of {OWN}".encode(), near: f"Bridge of {NEXT}".encode()}
+    assert all(n in found[None] for n in names.values())
+    assert names[own] in found[own] and names[near] not in found[own]
+    assert names[near] in found[near] and names[own] not in found[near]
+    for path, params in (("/events/summary", {"days": 1}), ("/events/density", {"type": "earthquake", "period": "month"})):
+        cells = {t: get(path, **params, **({"municipality": t} if t else {})).json()["cells"] for t in (None, own, near)}
+        assert len(cells[own]) == len(cells[near]) == 1 and cells[own] != cells[near]
+        assert all(c in cells[None] for c in cells[own] + cells[near])
+
+
 def test_events_of_a_municipality(portal):
     twin, who, _ = portal  # noqa: F811
     own, near = town(twin, OWN), town(twin, NEXT)

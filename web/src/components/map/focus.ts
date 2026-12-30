@@ -1,5 +1,5 @@
 // A map opened on one area, such as a municipality: what lies in it is shown as ever, its border is drawn, and
-// everything around it is pale. The maps of the whole country have no focus.
+// everything around it is pale and empty. The maps of the whole country have no focus.
 import { inside } from '../overview/geo';
 
 type Geometry = { [key: string]: unknown };
@@ -16,8 +16,8 @@ export interface Focus {
   border: Geometry;
   neighbours: Geometry[];
   box: Box;
-  /** nothing is pale: the map is about the neighbours as well */
-  clear?: boolean;
+  /** the map is about the neighbours as well: they are not pale either */
+  wide?: boolean;
 }
 
 /** The two corners that Leaflet takes: south-west, north-east. */
@@ -32,6 +32,9 @@ export function lies(focus: Focus, at: { lon?: number | null; lat?: number | nul
   if (lon == null || lat == null) return false;
   return inside(focus.border, lon, lat) || (wide && focus.neighbours.some((g) => inside(g, lon, lat)));
 }
+
+/** The areas that the map is about. */
+export const partsOf = (focus: Focus): Geometry[] => [focus.border, ...(focus.wide ? focus.neighbours : [])];
 
 function pointsOf(geometry: Geometry): number[][] {
   const c = geometry.coordinates;

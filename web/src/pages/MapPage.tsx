@@ -253,13 +253,14 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
   const [wide, setWide] = useState(false); // the neighbours of the area too
   const ids = useMemo(() => (focus ? [focus.own, ...(wide ? focus.around : [])] : undefined), [focus, wide]);
   const here = useCallback((at: { lon?: number | null; lat?: number | null }) => !focus || lies(focus, at, wide), [focus, wide]);
+  const drawn = useMemo(() => focus && { ...focus, wide }, [focus, wide]);
   const sites = useMapSites(ids);
   const base = useMapBase();
   const sources = useSources(lang);
   const types = useEventTypes(lang);
   const [eventPeriod, setEventPeriod] = useState<EventPeriod>('day');
   const long: LongPeriod | null = eventPeriod === 'day' || eventPeriod === 'week' ? null : eventPeriod;
-  const summary = useEventSummary(eventPeriod === 'week' ? 7 : 1);
+  const summary = useEventSummary(eventPeriod === 'week' ? 7 : 1, ids);
   // one quantity at a time over the whole country: two scales on each other cannot be read (D-024)
   const fields = useMapFields();
   const [fieldId, setFieldId] = useState<string | null>(null);
@@ -270,7 +271,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
   const operator = me.data?.role === 'operator' || me.data?.role === 'admin';
   const [showAlerts, setShowAlerts] = useState(true);
   const [dataAlerts, setDataAlerts] = useState(false);
-  const alerts = useAlerts(operator && dataAlerts ? ['hazard', 'values'] : ['hazard'], lang);
+  const alerts = useAlerts(operator && dataAlerts ? ['hazard', 'values'] : ['hazard'], lang, true, ids);
   const missing = useMissing(lang, operator && dataAlerts);
 
   const [offKey, baseKey, trafficKey] = [keyOf(OFF_KEY), keyOf(BASE_KEY), keyOf(TRAFFIC_KEY)];
@@ -283,10 +284,11 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
   const [cutsOn, setCutsOn] = useState(true); // there without being asked for, unlike the other events
   const [laterCuts, setLaterCuts] = useState(false);
   const [roadOn, setRoadOn] = useState(true); // so is dangerous weather on the roads
-  const road = useRoadWeather(!long && roadOn);
+  const roads = useRoadWeather(!long && roadOn, ids);
+  const road = useMemo(() => ({ ...roads, points: roads.points.filter(here) }), [roads, here]);
   const shownLayers = useMemo(() => EVENT_LAYERS.filter((g) => heat.has(g)), [heat]);
   const serious = useMemo(() => new Set(seriousOnly ? ['traffic_accident'] : []), [seriousOnly]);
-  const densityData = useEventDensities(long ? shownLayers : [], long, serious);
+  const densityData = useEventDensities(long ? shownLayers : [], long, serious, ids);
   const [basemap, setBasemap] = useState<Basemap>(() => {
     const b = localStorage.getItem(keyOf(BASE_KEY));
     return b && b in BASEMAPS ? (b as Basemap) : 'osm'; // OpenStreetMap unless chosen otherwise
@@ -402,7 +404,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
     [sites.data, passes, visibleGroup, familyOfGroup, dose.data, doseAt, t, lang, now, selected],
   );
   const [showExpected, setShowExpected] = useState(true);
-  const expected = useExpected(lang);
+  const expected = useExpected(lang, ids);
   // a value outside its possible range says nothing of the place: no alert mark; the place itself stays
   const [alertItems, wrongPlaces] = useMemo(() => {
     const all = (alerts.data?.items ?? []).filter(here);
@@ -565,14 +567,15 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
     return by;
   }, [summary.data, groupOf]);
   // without access there is no answer to count: a 0 would read as "no cuts"
-  const { may: mayCuts, celje, cuts: allCuts, items: cutItems, known: cutsKnown, now: cutsNow } = useCuts({ on: !long });
+  const { may: mayCuts, celje, cuts: placedCuts, items: cutItems, known: cutsKnown, now: cutsNow } = useCuts({ on: !long, municipality: ids });
+  const allCuts = useMemo(() => placedCuts.filter(here), [placedCuts, here]);
   const liveCuts = !long && mayCuts;
   const cuts = useMemo(
     () => (liveCuts && cutsOn ? allCuts.filter((c) => laterCuts || Date.parse(c.e.t_start) < cutsNow + SOON) : []),
     [allCuts, liveCuts, cutsOn, laterCuts, cutsNow],
   );
   const { points: cutPoints, words: cutWords } = useCutPoints(cuts);
-  const unplacedCuts = liveCuts && !focus ? cutItems.length - allCuts.length : 0;
+  const unplacedCuts = liveCuts ? cutItems.length - placedCuts.length : 0;
   const cells: HeatCell[] = useMemo(() => {
     const found: { lon: number; lat: number; group: string; n: number; magnitude?: number | null }[] = [];
     if (long) {
@@ -615,8 +618,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
   const cellDeg = (long ? densityData.find(Boolean)?.cell_deg : summary.data?.cell_deg) ?? 0.05;
   /** What is known of a layer's number: of a long period only once the layer is on. */
   const totalOf = (g: string) => {
-    if (focus) return undefined; // the numbers are those of the country
-    const cutsNumber = cutsKnown ? cutItems.length : undefined;
+    const cutsNumber = cutsKnown ? cutItems.length - (placedCuts.length - allCuts.length) : undefined;
     const n = long ? densityData.find((d) => d?.type === g)?.n : g === 'power_cut' ? cutsNumber : (eventTotals.get(g) ?? 0);
     const closed = CLOSED_SOURCE[g];
     return !n && closed && !domainOf.has(closed) ? undefined : n;
@@ -1001,7 +1003,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
                     <label className={`${css.check} ${css.sub}`}>
                       <input type="checkbox" checked={roadOn} onChange={(e) => setRoadOn(e.target.checked)} />
                       <span className={css.srcName}>{t('map.roadWeather')}</span>
-                      <span className={css.n}>{roadOn && !focus ? formatCount(road.points.length, lang) : ''}</span>
+                      <span className={css.n}>{roadOn && (!focus || road.points.length > 0) ? formatCount(road.points.length, lang) : ''}</span>
                     </label>
                     {road.points.length > 0 && (
                       <ul className={roadCss.legend}>
@@ -1055,7 +1057,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
           {police && police.start && (
             <p className={css.hint}>
               {t('map.policeUntil', { from: formatLocalDay(police.start, lang), to: formatLocalDay(police.end, lang) })}
-              {police.unplaced > 0 && !focus && ` ${t('map.eventsUnplaced', { n: formatNumber(police.unplaced, lang) })}`}
+              {police.unplaced > 0 && ` ${t('map.eventsUnplaced', { n: formatNumber(police.unplaced, lang) })}`}
             </p>
           )}
         </section>
@@ -1135,7 +1137,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
           dark={theme === 'dark'}
           onPick={pick}
           label={focus ? t('orgMaps.mapOf', { name: focus.name }) : t('map.title')}
-          focus={focus}
+          focus={drawn}
         />
         <div className={css.tools}>
           <button
