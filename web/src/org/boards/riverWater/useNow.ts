@@ -6,11 +6,13 @@ import { useNow as useClock } from '../../../hooks';
 import { placeName } from '../../../placeName';
 import { useOrg } from '../../context';
 import type { Now } from '../board';
-import { isOld, seriesOf, useProbe, type Quantity } from './data';
+import { isOld, isWhole, seriesOf, useProbe, type Quantity, type Values } from './data';
 import './words';
 
 /** As exact as the sensors are worth. */
 export const DIGITS: Record<Quantity, number> = { water_temperature: 1, water_oxygen: 1, water_oxygen_saturation: 0, water_ph: 1, water_redox: 0 };
+/** Decimals of a mean would promise more than a sensor that gives whole numbers knows. */
+export const digitsOf = (quantity: Quantity, data: Values | undefined) => (data && isWhole(data) ? 0 : DIGITS[quantity]);
 export const said = (value: number, unit: string | null | undefined, digits: number, lang: string) => `${formatNumber(value, lang, digits)} ${formatUnit(unit)}`.trim();
 
 export function useNow(): Now {

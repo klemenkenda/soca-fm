@@ -60,6 +60,10 @@ export function areaAt(org: Org, at: Placed): Area | null {
   return [org.municipality, ...org.neighbours].find((a) => inside(a.geometry, at.lon!, at.lat!)) ?? null;
 }
 
+/** The neighbour that a place lies in, to be said beside its name; null for the municipality's own, and where the name says it. */
+export const besideOf = (org: Org, area: Area, name: string): string | null =>
+  area === org.municipality || `${name.replace(',', ' ')} `.startsWith(`${area.name} `) ? null : area.name;
+
 /** What lies in the municipality or beside it: its own first, each with its area; the order is else kept. */
 export function nearby<T extends Placed>(org: Org, items: T[]): { item: T; area: Area }[] {
   const all = items.flatMap((item) => {

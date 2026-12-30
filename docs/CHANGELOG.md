@@ -4,6 +4,29 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: "What if" in a portal: landslides and wildfire (code)
+
+- New: `/org/<slug>/what-if`, for a portal whose definition has the module `scenarios`: how many buildings, residents (estimate, to the nearest ten) and important facilities stand in the zones of landslides and wildfire by degree, and the share of the buildings beside the neighbours. The sums are those of `GET /exposure`; no scenario is run and no right is new.
+- Floods stay with the rivers, and the page links there; only a portal without that dashboard has them here. Where the hazard's map does not cover a municipality, the page says so and shows no zero.
+- The page says that there is no calculation of a power outage, and why.
+- "Safety and outages" links from the interventions and the accidents to the single events of the newest year counted.
+- To deploy: build the web. An admin adds `scenarios` to `modules` in the definition and runs `org set`.
+
+## 2026-12-30: The water of a river: holes in the data are said (code)
+
+- A usual day is made only of days with values in at least 18 hours, and of at least five of them; until then the page says how many there are. When all the sensors sent nothing for six hours or more, the page says from when to when.
+- The scale of flow, oxygen and saturation does not go below 0. Where a sensor gives whole numbers only, the page says so and shows no decimals of means.
+- The list of events takes the end of the yearly report of interventions from `/org/{slug}/boards/safety`, as the dashboard of safety does.
+- To deploy: build the web.
+
+## 2026-12-30: The first page and the board of a portal, looked over with real data (code)
+
+- An official warning counts for a municipality when its region holds the middle of it: in `/events` with `municipality`, and on the maps of a portal. Before, a region that only cut the border counted too, so the pages of a portal did not agree.
+- The board stands on the terrain map: OpenStreetMap draws its mountain peaks in the orange of our weather stations. It says what its bars mean and which numbers are with the neighbours.
+- First page: the sources of the rivers once, the time of a gauge upstream once, no name of a neighbour that the station's name says already, and at most 12 places to a card until more are asked for.
+- Sensors: the table of a place is made when it is opened, for a city with over a thousand measurements.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: Safety and outages, a dashboard of a portal; times said once (code, D-237)
 
 - New: `GET /org/{slug}/boards/safety` and the page `web/src/org/boards/safety`: what goes on and is announced (official warnings, power cuts, interventions), the interventions of the 112 system by year, kind and month, per 1,000 inhabitants beside the neighbours, the road accidents of the police since 2009, and the earthquakes located there.
@@ -25,6 +48,11 @@ Times are local (CET) unless marked UTC.
 - The page of the sensors: a place that works is one line, which opens; an owner stands there once and in a few words. The heading is no longer there twice, nor on the two maps.
 - The page of the warnings says what our warnings cover, and no longer that no measurement is above a threshold.
 - To deploy: pull, `jobs restart api`, build the web.
+
+## 2026-12-30: The hourly series of the 112 live list says what it counts (texts)
+
+- A sentence on the pages of `spin:live:…`, in both languages: it counts what stayed on the list, up to about a third below what the yearly report has later. No value changes.
+- To deploy: pull, build the web, `jobs restart api` (the assistant reads the sentence and `semantics.csv`).
 
 ## 2026-12-30: The forecasts of a portal say what they mean for high water (code)
 

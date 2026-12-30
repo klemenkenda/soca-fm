@@ -173,9 +173,15 @@ CELL_DEG = 0.05  # the grid of the density map: about 4 km by 5.5 km in Slovenia
 
 def _in_towns(access: Access) -> str:
     """The condition that an event ``e`` is in one of the municipalities ``%(towns)s``: by its own place; one without a
-    place by the municipality it names, or by where the thing lies that it is tied to."""
+    place by the municipality it names, or by where the thing lies that it is tied to. An official warning is for a whole
+    region: it counts where the region holds the middle of a municipality, not where it only touches one."""
+    middle = (
+        "(NOT starts_with(e.type, 'warning_') OR ST_Dimension(e.geom) < 2 OR EXISTS (SELECT 1 FROM entity w "
+        "WHERE w.entity_id = ANY(%(towns)s) AND w.type = 'municipality' "
+        f"AND {access.clause('w.access_class', place='w.entity_id')} AND ST_Covers(e.geom, ST_Centroid(w.geom))))"
+    )
     return (
-        f"({in_towns('e.geom', access)} OR (e.geom IS NULL AND (e.entity_id = ANY(%(towns)s) OR e.entity_id IN "
+        f"(({in_towns('e.geom', access)} AND {middle}) OR (e.geom IS NULL AND (e.entity_id = ANY(%(towns)s) OR e.entity_id IN "
         f"(SELECT x.entity_id FROM entity x WHERE x.type <> 'municipality' AND {access.clause('x.access_class', place='x.entity_id')} "
         f"AND {in_towns('x.geom', access)}))))"
     )

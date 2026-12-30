@@ -4,6 +4,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { api, unwrap, type Schemas } from '../../api/client';
 import type { EventItem } from '../../api/queries';
 import { inWeek } from '../../important';
+import { once as reportOrLive } from '../boards/safety/data';
 
 /** The kinds to choose from, by the types that each stands for. */
 export const KINDS = {
@@ -68,32 +69,11 @@ export function useFound({ types, from, to, municipality }: Search, on: boolean)
   }); // prettier-ignore
 }
 
-const HOUR = 3_600_000;
-const isLive = (e: EventItem) => e.type.startsWith('intervention') && e.attrs.live === true;
-/** Until when the report of the interventions reaches: the live list has the same ones, under names that do not match. */
-export function reportEnd(events: EventItem[]): number | null {
-  const last = events.filter((e) => e.type.startsWith('intervention') && !isLive(e)).sort((a, b) => Date.parse(b.t_start) - Date.parse(a.t_start))[0];
-  if (!last) return null;
-  return last.attrs.time_precision === 'day' ? Date.parse(startOf(dayOf(last.t_start), 1)) : Date.parse(last.t_start) + HOUR;
-}
-
-/** The end of the report here, whatever is searched for: a search for one kind would not see it. */
-export function useReportEnd(types: string[], municipality: number[], on: boolean) {
-  return useQuery({
-    queryKey: ['org-report-end', types.join(), municipality.join()],
-    enabled: on,
-    queryFn: async () => {
-      const page = (await unwrap(api.GET('/api/v1/events', { params: { query: { type: types, municipality, limit: 1000 } } }))) as Page;
-      return reportEnd(page.items);
-    },
-    staleTime: 600_000,
-  });
-}
-
-/** Each thing once: of an earthquake that two services have one, of an intervention the report where it reaches. */
-export function once(events: EventItem[], end: number | null): EventItem[] {
+/** Each thing once: of an earthquake that two services have one, of an intervention the report before its last day
+ * (`until`) and the live list from it on. */
+export function once(events: EventItem[], until: string | undefined): EventItem[] {
   const quakes = new Set(inWeek(events.filter((e) => e.type === 'earthquake')));
-  return events.filter((e) => !isPrivate(e.type) && (e.type !== 'earthquake' || quakes.has(e)) && !(isLive(e) && end !== null && Date.parse(e.t_start) <= end));
+  return reportOrLive(events, until).filter((e) => !isPrivate(e.type) && (e.type !== 'earthquake' || quakes.has(e)));
 }
 
 /** By the month of Slovenia in which they began, in the order they come. */
