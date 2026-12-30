@@ -10,6 +10,13 @@ Times are local (CET) unless marked UTC.
 - The sensors of a portal: members see the open alerts on data of the neighbours too.
 - To deploy: stop the loaders for the migration if one runs for long (it puts triggers on `entity` and `event`), pull, `alembic upgrade head` (0043), `jobs restart api`. No build of the web. Then `python -m soca_fm.auth org set FILE.json` with the list in the file, by an admin.
 
+## 2026-12-30: A portal for an organisation: sensors, map, objects (code)
+
+- Three more pages under `/org/<slug>`: the measuring places with what works, is late or silent and who owns them; the map of the measurements and the map of objects, both opened on the municipality, with its border drawn and all around it pale.
+- `/map` and `/objects` stay as they were; the portal uses the same pages with an area. What somebody chooses in a portal does not change what they chose there.
+- The map of objects in a portal leaves out water sources, water treatment and reservoirs for everybody but admins.
+- To deploy: after the first part and the API; build the web.
+
 ## 2026-12-30: The portal's sensors with their alerts, and no water supply by municipality (code, D-233)
 
 - `/org/{slug}/sensors` gives members the open alerts on data of the stations in the own municipality. Those of the neighbours, and `/alerts` itself, stay as they were: for operators.
