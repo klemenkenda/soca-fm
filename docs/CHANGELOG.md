@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The dashboards of a portal name their sources once, at the end (code, D-233)
+
+- The sources of the sentence at the top stood in its card, and those of each part under that part. Now all of them stand together at the end of the page, each once.
+- To deploy: build the web.
+
 ## 2026-12-30: Events of a portal lead to their page (code)
 
 - On the first page, the board, the maps and the dashboards of a portal an event leads to `/org/<slug>/events/<id>`; several at one place, or a count, lead to the search that finds them. `?around=1` adds the neighbouring municipalities to the search.

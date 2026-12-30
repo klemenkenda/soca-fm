@@ -2,13 +2,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Navigate, Route, Routes } from 'react-router';
 
 import i18n from '../../../i18n';
 import { stubApi } from '../../../test/app';
 import { OrgContext, type Org } from '../../context';
 import { gapOf } from '../../useCutsGap';
 import en from '../../../i18n/locales/org/en.json';
+import { BoardPage } from '../BoardPage';
 import { inOne, outlierOf, usualOf, watchedAs, yearsOf, type Safety } from './data';
 import { SafetyAndOutages } from './SafetyAndOutages';
 import { useNow } from './useNow';
@@ -111,6 +112,21 @@ test('where the cuts of a company are not here, nothing says that there are none
   show(<Sentence />, DATA, [], [], [], { ...ORG, distributors: two });
   expect(await screen.findByText(/intervention or power cut that we know of is going on now\. We do not have the power cuts of Elektro Example, which supplies a part/)).toBeVisible();
   expect([gapOf(two, [9]).whole, gapOf(two, [8]).missing, gapOf(null, [9]).whole]).toEqual([false, [], false]);
+});
+
+test('the sources of the sentence and of the page stand once, after both', async () => {
+  const credit = { source: 'x', title: 'X', publisher: null, licence: 'CC BY 4.0', licence_url: null, attribution: 'Example Office' };
+  const pages = (
+    <Routes>
+      <Route path="/" element={<Navigate to="/safety" />} />
+      <Route path="/:slug" element={<BoardPage />} />
+    </Routes>
+  );
+  show(pages, { ...DATA, attribution: [credit] }, [], [], [], { ...ORG, boards: ['safety'] });
+  const calls = await screen.findByRole('region', { name: 'Interventions by year' });
+  const named = await screen.findAllByText(/Example Office/);
+  expect(named).toHaveLength(1);
+  expect(calls.compareDocumentPosition(named[0]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
 test('the page: a year that is not over, the neighbours, accidents and earthquakes', async () => {

@@ -5,7 +5,7 @@ import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
-import { Attribution } from '../../components/Attribution';
+import { Attribution, CreditsBelow } from '../../components/Attribution';
 import { Failed, Loading } from '../../components/states';
 import { TabName } from '../../components/TabName';
 import { formatTime } from '../../format';
@@ -33,8 +33,9 @@ export function BoardPage() {
 function Made({ board: { label, useNow, Page }, near }: { board: Board; near: Org }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
+  // the sentence at the top and the parts of the page often have the same sources: all are named once, at its end
   return (
-    <>
+    <CreditsBelow>
       <TabName name={t(label)} />
       <Head title={t(label)} reach />
       {now.state === 'loading' && <Loading />}
@@ -54,6 +55,6 @@ function Made({ board: { label, useNow, Page }, near }: { board: Board; near: Or
           </Suspense>
         </OrgContext>
       )}
-    </>
+    </CreditsBelow>
   );
 }
