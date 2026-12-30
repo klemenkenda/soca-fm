@@ -2,8 +2,9 @@
 // chosen one does. A result of our model, never a warning; what it does not say is always in sight.
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
+import { Link } from '../components/Link';
 import { ApiError } from '../api/client';
 import { useMapBase } from '../api/queries';
 import { useRoadBreaks, type RoadBreak, type RoadBreaks } from '../api/scenarios';

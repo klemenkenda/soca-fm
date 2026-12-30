@@ -1,15 +1,15 @@
 """How long high water takes between two gauges (D-235).
 
-Revision ID: 0042
-Revises: 0041
+Revision ID: 0044
+Revises: 0043
 """
 
 from alembic import op
 
 from soca_fm.store import grants
 
-revision = "0042"
-down_revision = "0041"
+revision = "0044"
+down_revision = "0043"
 branch_labels = None
 depends_on = None
 

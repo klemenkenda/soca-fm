@@ -1,13 +1,32 @@
 {
   "orgMaps": {
+    "recent": "Prikazano je, kar je v zadnjih dveh letih poslalo kakšno vrednost.",
     "wide": "Tudi sosednje občine",
     "mapOf": "Zemljevid: {{name}}",
     "objectsOf": "Zemljevid objektov: {{name}}",
     "objectsAbout": "Kaj je na območju {{name}}: ceste, mostovi, vodotoki, gasilski domovi in drugo. Kar je zunaj, je bledo. Izberite, kaj naj bo prikazano; klik na objekt pove, kaj je o njem znano."
   },
+  "orgLocal": {
+    "water": "Voda v rekah zdaj",
+    "town": "Temperatura, vlaga in hrup",
+    "raw": "Vrednosti so take, kot jih pošljejo senzorji, in niso uradna ocena.",
+    "restricted": "Nekatere niso javne.",
+    "quantity": {
+      "water_oxygen": "kisik",
+      "water_oxygen_saturation": "nasičenost s kisikom",
+      "water_temperature": "temperatura",
+      "water_ph": "pH",
+      "water_redox": "redoks",
+      "air_temperature": "temperatura",
+      "relative_humidity": "vlaga",
+      "noise_level": "hrup",
+      "noise_den": "hrup, ves dan",
+      "noise_night": "hrup ponoči"
+    }
+  },
   "orgSensors": {
     "title": "Senzorji",
-    "lead": "Katera merilna mesta delujejo in katera je treba pogledati. Meritve imajo različne lastnike; čigavo je merilno mesto, piše ob njem.",
+    "lead": "Katera merilna mesta delujejo in katera je treba pogledati. Meritve imajo različne lastnike; čigavo je merilno mesto, piše ob njem. Česar ni že več kot dve leti, tu ni.",
     "area": "Območje",
     "own": "Ta občina",
     "around": "S sosednjimi občinami",

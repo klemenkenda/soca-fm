@@ -26,7 +26,7 @@ def newest(
     query = f"""
         SELECT DISTINCT ON (e.entity_id) s.source_id, ST_X(e.geom) AS lon, ST_Y(e.geom) AS lat, l.ts, l.value
         {_STATIONS} JOIN series_latest l ON l.series_id = s.series_id LEFT JOIN flag f ON f.flag_id = l.flag
-        WHERE {_WHERE} AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
+        WHERE {_WHERE} AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
               AND l.ts >= %(since)s AND l.value IS NOT NULL AND f.masks IS NOT TRUE
         ORDER BY e.entity_id, l.ts DESC, s.series_id
     """
@@ -43,7 +43,7 @@ def means(
             SELECT e.entity_id, s.source_id, ST_X(e.geom) AS lon, ST_Y(e.geom) AS lat,
                    max(o.ts) AS ts, avg(o.value) AS value, count(*) AS n
             {_STATIONS} JOIN obs o ON o.series_id = s.series_id LEFT JOIN flag f ON f.flag_id = o.flag
-            WHERE {_WHERE} AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
+            WHERE {_WHERE} AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
               AND s.last_ts >= %(since)s AND o.ts >= %(since)s AND o.value IS NOT NULL
               AND f.masks IS NOT TRUE
             GROUP BY e.entity_id, s.series_id, s.source_id, e.geom HAVING count(*) >= %(fewest)s

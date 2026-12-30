@@ -1,7 +1,8 @@
 // One scenario: its assumptions, its runs, and the result of the run that is chosen (the newest finished one).
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 
+import { Link, useGo } from '../components/Link';
 import { TabName } from '../components/TabName';
 import { ApiError } from '../api/client';
 import {
@@ -24,7 +25,7 @@ import css from './page.module.css';
 /** Another scenario of this type to hold against the run. */
 function CompareWith({ run, scenario }: { run: number; scenario: Scenario }) {
   const { t } = useTranslation();
-  const go = useNavigate();
+  const go = useGo();
   const list = useScenarios();
   const others = (list.data?.items ?? []).filter(
     (s) => s.type === scenario.type && s.scenario_id !== scenario.scenario_id && s.last_run_status === 'done',

@@ -22,9 +22,9 @@ def travel_times(
     ``municipalities``: only the pairs whose lower gauge lies in one of them."""
     towns = f"AND {places_in_towns('b', access)}" if municipalities is not None else ""
     a, b, s = (
-        access.clause("a.access_class"),
-        access.clause("b.access_class"),
-        access.clause("s.access_class", "s.source_id"),
+        access.clause("a.access_class", place="a.entity_id"),
+        access.clause("b.access_class", place="b.entity_id"),
+        access.clause("s.access_class", "s.source_id", "s.entity_id"),
     )
     sees = (
         "EXISTS (SELECT FROM series s JOIN source c USING (source_id) JOIN quantity q USING (quantity_id) "
@@ -50,7 +50,7 @@ def newest(conn: psycopg.Connection[Any], access: Access, gauges: list[int]) -> 
                  WHERE s.entity_id = ANY(%(ids)s) AND c.name = ANY(%(sources)s) AND q.code IN ('discharge', 'water_level')
                    AND s.kind = 'measured' AND (s.period IS NULL OR s.period <= interval '1 hour')
                    AND l.value IS NOT NULL AND f.masks IS NOT TRUE AND l.ts <= now() + interval '1 hour'
-                   AND {access.clause("s.access_class", "s.source_id")}
+                   AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
                  ORDER BY s.entity_id, q.code, l.ts DESC""",
             {"ids": gauges, "sources": list(SOURCES)},
         ).fetchall()

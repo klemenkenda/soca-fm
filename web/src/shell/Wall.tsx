@@ -4,8 +4,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation } from 'react-router';
 
+import { useGo } from '../components/Link';
 import { useMe, useReady } from '../api/queries';
 import { hasRole } from '../auth';
 import { formatAge } from '../format';
@@ -100,7 +101,7 @@ export function useWatch(): string | null {
 
 export function Wall({ children }: { children: ReactNode }) {
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigate = useGo();
   const operator = hasRole(useMe().data, 'operator');
   const params = new URLSearchParams(location.search);
   const cycle = (params.get('cycle') ?? DEFAULT_CYCLE.join(',')).split(',').filter(

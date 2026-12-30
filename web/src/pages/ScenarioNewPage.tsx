@@ -2,8 +2,9 @@
 // begins here as a copy (`?from=<id>`).
 import { lazy, Suspense, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
+import { Link, useGo } from '../components/Link';
 import { ApiError } from '../api/client';
 import { useEntity, useEntitySearch, useMapBase } from '../api/queries';
 import {
@@ -85,7 +86,7 @@ function Chosen({ id, onRemove }: { id: number; onRemove: () => void }) {
 function Form({ from }: { from?: Scenario }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const go = useNavigate();
+  const go = useGo();
   const base = useMapBase();
   const save = useSaveScenario();
   const run = useRunScenario();

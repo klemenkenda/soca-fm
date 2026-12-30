@@ -17,7 +17,9 @@ class Access(Protocol):
         """An admin or a job of ours: sees every class and every source."""
         ...
 
-    def clause(self, class_column: str, source_column: str | None = None) -> str:
+    def clause(
+        self, class_column: str, source_column: str | None = None, place: str | None = None, *, event: str | None = None
+    ) -> str:
         """An SQL condition made only of the class words and integers, never of request values."""
         ...
 

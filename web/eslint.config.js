@@ -55,4 +55,15 @@ export default tseslint.config(
     plugins: { local: { rules: { 'no-literal-text': noLiteralText } } },
     rules: { 'local/no-literal-text': 'error' },
   },
+  {
+    // a link of the router's own would lead out of the portal in which its page is shown
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/components/Link.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [{ name: 'react-router', importNames: ['Link', 'NavLink', 'useNavigate'], message: 'Take Link, NavLink and useGo from components/Link.' }] },
+      ],
+    },
+  },
 );

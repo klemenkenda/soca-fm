@@ -1,8 +1,8 @@
 // What is known of an object chosen on the map of objects: its register's facts and its ties to
 // other objects, each of which can be chosen in turn. Measurements are on the object's own page.
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import type { Schemas } from '../../api/client';
 import { useEntity } from '../../api/queries';
 import { formatArea, formatNumber, plainCode } from '../../format';

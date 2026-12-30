@@ -1,7 +1,7 @@
 // One source in words: when it came, what it brings, how much of it there is and what is made with it.
 import type { CSSProperties } from 'react';
-import { Link } from 'react-router';
 
+import { Link } from '../../components/Link';
 import { useMe } from '../../api/queries';
 import { colourOf } from '../../components/catalogue/fields';
 import css from './arrivals.module.css';

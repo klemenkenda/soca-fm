@@ -105,7 +105,8 @@ def org_sensors(
     area: Annotated[Literal["own", "around"], Query(description="`around`: also in the neighbours.")] = "own",
 ) -> Response:
     """Every station there with its measurements, of the sources the caller may see: the last value, how often values
-    usually come, since when there are none, and how much of the last 30 days came."""
+    usually come, since when there are none, and how much of the last 30 days came. Left out is what sent
+    nothing for more than two years."""
     row = _found(db, access, slug)
     towns = [row["municipality_id"], *(row["neighbour_ids"] if area == "around" else [])]
     now = dt.datetime.now(dt.UTC)
@@ -113,13 +114,12 @@ def org_sensors(
     rows = queries.sensors(db.conn, access, towns, today - dt.timedelta(days=sensors.DAYS))
     sources = sorted({r["source_id"] for r in rows})
     alerts: dict[int, list[dict[str, Any]]] = {}
-    # members see the alerts on data of their own municipality; those of others are the operators', as in /alerts
-    operator = access.has_scope("ops")
+    # members see the alerts on data here; elsewhere they are the operators', as in /alerts
     for a in alert_queries.alerts(
         db.conn,
         access,
         classes=["data", "values"],
-        municipalities=towns if operator else towns[:1],
+        municipalities=towns,
         on_data=True,
         limit=alert_queries.MOST,
     ):
@@ -136,7 +136,7 @@ def org_sensors(
                 "stations": len(found),
                 **{s: states.count(s) for s in ("works", "partly", "late", "silent", "off")},
             },
-            "alerts_shown": operator or area == "own",
+            "alerts_shown": True,
             "stations": found,
             "attribution": credits(request, db, sources),
         }
