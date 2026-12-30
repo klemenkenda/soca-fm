@@ -36,8 +36,8 @@ from soca_fm.ingest import sos112, textutil
 from .store import Parsed
 
 UNITS = (2, 3, 5, 10)  # severity 0 for one unit, 1 for two, 2 for three or four, 3 up to nine, 4 from ten
-MEDICAL = 20600  # dogodekPodskupinaId: help with ill people
-LIVE_COLUMNS = ["start", "reported", "type", "event", "municipality", "lat", "lon"]
+MEDICAL = sos112.ILL
+LIVE_COLUMNS = ["start", "reported", "type", "event", "municipality", "lat", "lon", "cleared"]
 # SPIN groups without a type of ours
 OTHER = {"untyped", "retired"}
 # incidents that began before this keep their doubled rows; those listed on 25 December 2026 went by migration 0039
@@ -158,6 +158,8 @@ def parse_live(path: Path) -> Parsed:
     have = set(pq.read_schema(path).names)
     d = pd.read_parquet(path, columns=[c for c in LIVE_COLUMNS if c in have])  # these columns, whatever else is there
     d = d.dropna(subset=["start"])
+    if "cleared" in d:  # help with ill people by the report: the name is gone, so the id is too, and the report has it
+        d = d[~d["cleared"].eq(True)]
     name = d["event"].fillna("").astype(str)
     ill = name.str.lower().str.contains("obolel")
     kind = d["type"].map(lambda t: _type(sos112.LIVE_TYPES[t][0]) if t in sos112.LIVE_TYPES else "intervention_other")

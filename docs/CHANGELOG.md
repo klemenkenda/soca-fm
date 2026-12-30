@@ -7,6 +7,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-30: No place for help with ill people, also when only the report calls it that (code and a repair)
 
 - Until now only the live list's own word counted. Now a live row whose incident the yearly report calls help with ill people (same start and municipality) loses its point and the name the list gave it, after every load of the report and of the live list. The same holds for a second row of that call with a corrected start. The municipality stays, as in the report.
+- The connector does the same in its own file of the list (`live_events.parquet`) with every poll, by our copy of the report; such rows are marked `cleared` and the loader leaves them out.
 - `python -m soca_fm.events ill` counts the rows that are left and writes nothing; `--apply` changes them and keeps only the ids, in `data/repair/ill-places`. Nothing is deleted.
 - To deploy, in this order: pull; `python -m soca_fm.events ill`; `python -m soca_fm.events ill --apply`; at once restart the loader, or its old code brings the points back within 15 minutes; after the next poll `python -m soca_fm.events ill` again (all 0).
 
