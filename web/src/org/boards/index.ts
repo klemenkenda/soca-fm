@@ -5,6 +5,7 @@ import { lazy } from 'react';
 import { useNow as useAirNoise } from './air-noise/useNow';
 import type { Board } from './board';
 import { useNow as useFloods } from './floods/useNow';
+import { useNow as useRiverWater } from './riverWater/useNow';
 import { useNow as useSafety } from './safety/useNow';
 import { useNow as useTraffic } from './traffic/useNow';
 
@@ -13,6 +14,7 @@ export const BOARDS: Board[] = [
   { name: 'traffic', label: 'orgTraffic.title', icon: 'road', useNow: useTraffic, Page: lazy(() => import('./traffic/Traffic').then((m) => ({ default: m.Traffic }))) },
   { name: 'safety', label: 'orgSafety.title', icon: 'shield', useNow: useSafety, Page: lazy(() => import('./safety/SafetyAndOutages').then((m) => ({ default: m.SafetyAndOutages }))) },
   { name: 'floods', label: 'floods.title', icon: 'river', useNow: useFloods, Page: lazy(() => import('./floods/Floods').then((m) => ({ default: m.Floods }))) },
+  { name: 'river-water', label: 'riverWater.title', icon: 'river', useNow: useRiverWater, Page: lazy(() => import('./riverWater/RiverWater').then((m) => ({ default: m.RiverWater }))) },
 ]; // prettier-ignore
 
 /** Those of a portal; a name that this version does not know is passed over. */

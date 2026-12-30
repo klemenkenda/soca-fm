@@ -217,6 +217,15 @@ def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts
     assert [x["rmse"] for x in air["errors"]] == pytest.approx([29.25**0.5, 9.0])
     assert air["step_s"] == 3600
     said = ok(anybody.get(V1 + "/forecasts/air/series"), models.ForecastSeriesList)
+    with twin.connect() as conn:
+        conn.execute(
+            "UPDATE series SET meta = jsonb_build_object('name', 'River discharge') WHERE series_id = %s", [PM10]
+        )
+    app.state.cache.clear()
+    names = [
+        ok(anybody.get(V1 + "/forecasts/air/series", params={"lang": x}))["items"][0]["name"] for x in ("sl", "en")
+    ]
+    assert names == ["Pretok reke", "River discharge"]  # each language is kept apart
     (row,) = said["items"]
     assert row["series_id"] == PM10 and row["in_6h"] is None  # it reaches three hours
     # what is past is not to be expected any more; the hour under way still counts

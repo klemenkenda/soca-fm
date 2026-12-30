@@ -57,7 +57,8 @@ test('levels, trend, highest forecast and the time that the running total covers
   expect(trendOf([iso(-4), iso(-3), iso(0)], [10, 10, 14])).toBe('rising');
   expect(trendOf([iso(-4), iso(-3), iso(0)], [10, 10, 10.5])).toBe('steady');
   expect(trendOf([iso(-30), iso(0)], [10, 5])).toBeNull(); // nothing to compare with
-  expect(peakAhead(chart([10], [12, 40, 30]), NOW)).toMatchObject({ value: 40, high: 60 });
+  expect(peakAhead(chart([10], [12, 40, 30, 25, 20, 15]), NOW)).toMatchObject({ value: 40, high: 60, ends: false });
+  expect(peakAhead(chart([10], [12, 30, 40]), NOW)).toMatchObject({ value: 40, ends: true });
   expect(peakAhead(chart([10]), NOW)).toBeNull();
   expect(totalSince('2026-12-30T18:00:00Z')).toBe('2026-12-30T06:00:00.000Z');
   expect(totalSince('2026-12-30T19:00:00Z')).toBe('2026-12-30T18:00:00.000Z');
@@ -113,12 +114,12 @@ const table = (lowest: G, highest: number | null) => ({
   'GET /api/v1/rivers/travel-times': { body: { step_minutes: 30, reckoned_at: null, items: [pair(A, B), pair(B, lowest)], attribution: [] } },
   'GET /api/v1/series/20/rules': { body: { series_id: 20, items: RULES } },
   'GET /api/v1/series/50/rules': { body: { series_id: 50, items: RULES } },
-  'GET /api/v1/forecasts/rivers/series': { body: { group: 'rivers', model: 'm', issue_time: iso(-2), attribution: [], items: highest === null ? [] : [{ series_id: 50, highest, highest_at: iso(40) }] } },
+  'GET /api/v1/forecasts/rivers/series': { body: { group: 'rivers', model: 'm', issue_time: iso(-2), attribution: [], items: highest === null ? [] : [{ series_id: 50, highest, highest_at: iso(40), last: highest, last_at: iso(highest === 113 ? 41 : 70) }] } },
 });
 
 test.each([
   [E, null, 'ok', /^No high water: .* Lowest now has 12\.8 m³\/s\.$/],
-  [E, 113, 'ok', /^No high water: .* expects a rise at Lowest, to about 113 m³\/s/],
+  [E, 113, 'ok', /^No high water: .* expects a rise at Lowest, to about 113 m³\/s .*\. The forecast ends there; the river may rise on\.$/],
   [E, 400, 'warning', /above ARSO's first high-water level\.$/],
   [gauge(5, 'Lowest', 500), null, 'warning', /^High water: Lowest has 500 m³\/s, above ARSO's second/],
   [gauge(5, 'Lowest', 600), null, 'critical', /third and highest/],

@@ -57,8 +57,9 @@ function Ahead({ data }: { data: Safety }) {
   const lang = i18n.language;
   const { ids } = useOrg();
   const reader = useReader();
+  const until = data.interventions?.until;
   const start = useMemo(() => new Date(Math.floor(Date.now() / DAY) * DAY - 30 * DAY).toISOString(), []);
-  const [now, coming, over] = [useWatched('now', ids), useWatched('coming', ids), useWatched('over', ids, start)];
+  const [now, coming, over] = [useWatched('now', ids, until), useWatched('coming', ids, until), useWatched('over', ids, until, start)];
   const lists = [['now', now], ['coming', coming], ['over', over]] as const; // prettier-ignore
   const { power_cuts: cuts, meteoalarm: warnings } = data.since;
   const credits = lists.flatMap(([, l]) => l.credits).filter((c, i, all) => all.findIndex((x) => x.source === c.source) === i);

@@ -11,8 +11,9 @@ export function useNow(): Now {
   const { t, i18n } = useTranslation();
   const { slug, municipality } = useOrg();
   const { data, isError } = useSafety(slug, 'own');
-  const now = useWatched('now', [municipality.entity_id]);
-  const coming = useWatched('coming', [municipality.entity_id]);
+  const until = data?.interventions?.until;
+  const now = useWatched('now', [municipality.entity_id], until);
+  const coming = useWatched('coming', [municipality.entity_id], until);
   if (isError || now.isError || coming.isError) return { state: 'failed' };
   if (!data || !now.items || !coming.items) return { state: 'loading' };
   if (!data.interventions && !data.accidents && !data.earthquakes && now.items.length + coming.items.length === 0) return { state: 'none' };

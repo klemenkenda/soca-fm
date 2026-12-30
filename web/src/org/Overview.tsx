@@ -85,12 +85,10 @@ function Warnings() {
           <AlertList items={coming.slice(0, MOST)} />
         </>
       )}
-      {open.length + coming.length > 0 && (
-        <p className={css.quiet}>
-          <Link to="/alerts">{t('org.overview.allWarnings')}</Link>
-        </p>
-      )}
       {loading ? <p className={css.quiet}>{t('state.loading')}</p> : failed ? <p className={css.quiet}>{t('org.overview.partMissing')}</p> : official.length + open.length + coming.length === 0 && <p className={css.quiet}>{t('org.overview.noWarnings')}</p>}
+      <p className={css.quiet}>
+        <Link to="/alerts">{t('org.overview.allWarnings')}</Link>
+      </p>
     </Card>
   ); // prettier-ignore
 }

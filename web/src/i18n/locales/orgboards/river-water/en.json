@@ -1,0 +1,82 @@
+{
+  "riverWater": {
+    "title": "Water of the river",
+    "lead": "Sensors in the river measure every few minutes. What the numbers mean is said below; whether the river is in a good state is not: that is judged by ARSO from samples and from the life in the water.",
+    "now": {
+      "temperature": "the water has {{value}}",
+      "oxygen": "{{value}} of oxygen",
+      "saturation": "{{value}} of what water this warm can hold",
+      "silent": "{{place}}: the sensors have sent nothing for more than three hours."
+    },
+    "name": {
+      "water_temperature": "Water temperature",
+      "water_oxygen": "Oxygen",
+      "water_oxygen_saturation": "Oxygen saturation",
+      "water_ph": "pH",
+      "water_redox": "Redox potential",
+      "air": "Air temperature",
+      "flow": "Flow"
+    },
+    "means": {
+      "water_temperature": "Cold water can hold more oxygen than warm water. The water follows the air, but slowly and with smaller swings.",
+      "water_oxygen": "The oxygen dissolved in a litre of water. Fish and the small animals of the river breathe it.",
+      "water_oxygen_saturation": "How much of the oxygen that water this warm can hold is really there. By daylight plants and algae add oxygen, and it can go above 100%; at night they only use it.",
+      "water_ph": "How acid the water is: 7 is neutral, less is acid, more is alkaline. When plants take carbon dioxide from the water by day, it can rise a little.",
+      "water_redox": "How strongly the water oxidises other substances. A single number tells little; a sudden change says that something in the water is different."
+    },
+    "day": {
+      "of": "{{what}} over the hours of the day",
+      "span": "On average lowest at {{lowAt}} ({{low}}) and highest at {{highAt}} ({{high}}).",
+      "days_one": "From {{count}} day.",
+      "days_other": "From {{count}} days.",
+      "note": "The line is the average of each hour of the day, the band reaches from the lowest to the highest of these hours. These are the last days only; how it is in other seasons they do not say."
+    },
+    "course": {
+      "title": "The last days",
+      "lead": "The water beside the air and the flow. Move the time to read all values at once.",
+      "at": "Values on",
+      "now": "Now",
+      "of": "{{what}} over the last days",
+      "scale": "scale {{low}} to {{high}}",
+      "far": "{{place}}, {{km}} km away",
+      "missing": "Some of the curves could not be loaded.",
+      "note": "Averages of hours. Each curve has a scale of its own, so a large swing in the picture can be a small one in the water. The measurements are not checked."
+    },
+    "others": {
+      "title": "Water temperature elsewhere",
+      "note": "At the river gauges ARSO measures the temperature. Two instruments at the same place can differ a little."
+    },
+    "samples": {
+      "title": "Samples over the years",
+      "lead": "Several times a year ARSO takes water from the river and examines it in a laboratory. The samples are of the past and say nothing about today.",
+      "place": "Place:",
+      "what": "Looked for:",
+      "note": "The values are ARSO's, unchanged. A sample shows one moment, and a few a year show no course.",
+      "more": "The whole series",
+      "of": "{{count}} samples, {{from}} to {{to}}",
+      "last": "The last sample:",
+      "below": "less than {{value}}",
+      "hollow": "Hollow: there was less than the laboratory can detect."
+    },
+    "substance": {
+      "river_nitrate": "Nitrate",
+      "water_ammonium": "Ammonium",
+      "water_orthophosphate": "Orthophosphate",
+      "water_bod5": "Oxygen demand (BOD5)",
+      "water_oxygen": "Oxygen",
+      "water_ph": "pH",
+      "electrical_conductivity": "Electrical conductivity",
+      "sediment_concentration": "Suspended solids"
+    },
+    "found": {
+      "river_nitrate": "Nitrate mostly comes from fertilised fields and from sewage.",
+      "water_ammonium": "Ammonium comes from sewage and manure; in the river it soon turns into nitrate.",
+      "water_orthophosphate": "Phosphate feeds algae. It comes from sewage and is washed from fields.",
+      "water_bod5": "How much oxygen the small organisms use in five days to break down what is in the water: the more, the more there is to break down.",
+      "water_oxygen": "The oxygen that was dissolved in the water when the sample was taken.",
+      "water_ph": "7 is neutral, less is acid, more is alkaline.",
+      "electrical_conductivity": "How much is dissolved in the water, mostly minerals from the rock.",
+      "sediment_concentration": "What floats in the water, mostly soil; after rain there is more of it."
+    }
+  }
+}

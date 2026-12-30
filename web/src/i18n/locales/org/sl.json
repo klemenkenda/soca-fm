@@ -4,6 +4,7 @@
   "whole": "Ves SOCA-DT",
   "nav": {
     "overview": "Pregled",
+    "warnings": "Opozorila",
     "situation": "Situacijska tabla",
     "forecasts": "Napovedi",
     "dashboards": "Nadzorne plošče",
@@ -25,7 +26,7 @@
     "lead_other": "Kaj se zdaj dogaja v občini in v sosednjih: {{neighbours}}.",
     "warnings": "Opozorila",
     "noWarnings": "Tu zdaj ni opozoril in napovedi jih ne pričakujejo.",
-    "allWarnings": "Vsa opozorila v državi",
+    "allWarnings": "Vsa opozorila, tudi pretekla",
     "partMissing": "Vsega ni bilo mogoče naložiti, zato tu morda kaj manjka.",
     "rivers": "Reke in potoki zdaj",
     "noRivers": "Tu ni podatkov z nobene vodomerne postaje.",
@@ -44,7 +45,11 @@
     "lead": "Napovedi za tukajšnje kraje. Črte naprej je izračunal model, niso izmerjene; pas pokaže, za koliko se lahko zmoti.",
     "none": "Za tukajšnje kraje še ni napovedi.",
     "about": "O tem modelu",
-    "everywhere": "Te številke veljajo za vse kraje, ki jih model napoveduje, ne samo za tukajšnje."
+    "everywhere": "Te številke veljajo za vse kraje, ki jih model napoveduje, ne samo za tukajšnje.",
+    "below": "pod prvo visokovodno vrednostjo ARSO ({{value}})",
+    "above1": "nad prvo visokovodno vrednostjo ARSO ({{value}})",
+    "above2": "nad drugo visokovodno vrednostjo ARSO ({{value}})",
+    "above3": "nad tretjo visokovodno vrednostjo ARSO ({{value}})"
   },
   "dashboards": {
     "lead": "Nadzorne plošče, izbrane za to občino.",
@@ -128,5 +133,13 @@
     "unknown": "koliko časa visoka voda od tu potuje do {{to}}, še ni mogoče povedati",
     "note": "Po preteklih visokih vodah. Lahko je tudi hitrejša, zato to ni obljuba, koliko časa bo za pripravo.",
     "failed": "Gorvodnih postaj ni bilo mogoče naložiti."
+  },
+  "warnings": {
+    "lead": "Uradna opozorila izdaja ARSO. Naša opozorila se odprejo samodejno, ko meritev preseže mejno vrednost, in niso uradna.",
+    "open": "Naša opozorila zdaj",
+    "noOpen": "Nobena meritev ta čas ne presega mejne vrednosti.",
+    "past": "Pretekla opozorila",
+    "noPast": "Do zdaj ni bilo nobenega.",
+    "border": "Ob meji občine"
   }
 }

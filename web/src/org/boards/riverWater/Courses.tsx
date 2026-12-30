@@ -1,0 +1,91 @@
+// The course of everything the sensors measure, under each other on one axis of time, with the flow of the river at the
+// nearest gauge and the air temperature nearest to it: what happens in the water is mostly their doing.
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { dateFormat, formatSoon } from '../../../format';
+import css from '../floods/floods.module.css';
+import { valueAt } from '../floods/data';
+import { pathOf } from '../floods/Waves';
+import type { Values } from './data';
+import { said } from './useNow';
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const [W, H] = [1000, 100];
+
+export interface Course {
+  key: string;
+  title: string;
+  /** Where it is measured, when not by the sensors. */
+  where?: string;
+  digits: number;
+  unit: string | null | undefined;
+  data: Values;
+}
+
+/** The scale of a curve: its lowest and highest value with some air; never narrower than `least`, or noise looks like an event. */
+export function scaleOf(values: (number | null)[], least = 0.5): [number, number] {
+  const there = values.filter((v): v is number => v != null);
+  if (there.length === 0) return [0, 1];
+  const [low, high] = [Math.min(...there), Math.max(...there)];
+  const more = Math.max((high - low) * 0.08, (least - (high - low)) / 2);
+  return [low - more, high + more];
+}
+
+export function Courses({ courses, now, days: back }: { courses: Course[]; now: number; days: number }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const [chosen, setChosen] = useState<number | null>(null);
+  // no empty days at the left where the sensors are new
+  const first = Math.min(...courses.filter((c) => !c.where).map((c) => Date.parse(c.data.ts[0] ?? '') || now));
+  const start = Math.max(now - back * DAY, Math.min(first, now - DAY));
+  const at = Math.min(Math.max(chosen ?? now, start), now);
+  const share = (x: number) => ((x - start) / (now - start)) * 100;
+  const dayOf = (x: number) => new Date(x).toLocaleDateString('en-CA', { timeZone: 'Europe/Ljubljana' });
+  const days: number[] = [];
+  for (let x = Math.ceil(start / HOUR) * HOUR; x < now; x += HOUR) if (dayOf(x) !== dayOf(x - HOUR)) days.push(x);
+  const every = Math.ceil(days.length / 7);
+  const name = dateFormat(lang, { day: 'numeric', month: 'numeric', timeZone: 'Europe/Ljubljana' });
+  const when = formatSoon(new Date(at).toISOString(), lang);
+  return (
+    <div>
+      <label className={css.when}>
+        <span>{t('riverWater.course.at')} <b>{name.format(at)}, {when}</b></span>
+        <input type="range" min={start} max={now} step={HOUR} value={at} aria-valuetext={`${name.format(at)}, ${when}`} onChange={(e) => setChosen(Number(e.target.value))} />
+        <button type="button" disabled={chosen === null} onClick={() => setChosen(null)}>{t('riverWater.course.now')}</button>
+      </label>
+      {courses.map(({ key, title, where, digits, unit, data }) => {
+        const scale = scaleOf(data.value);
+        const value = valueAt(data.ts, data.value, at);
+        const points = data.ts.map((s, i) => ({ t: Date.parse(s), x: share(Date.parse(s)) * (W / 100), y: data.value[i] == null ? null : H - ((data.value[i]! - scale[0]) / (scale[1] - scale[0])) * H })).filter((p) => p.t >= start);
+        return (
+          <figure key={key} className={css.row}>
+            <figcaption>
+              <b>{title}</b>
+              <span className={css.reading}>{value == null ? '–' : said(value, unit, digits, lang)}</span>
+              {where && <small>{where}</small>}
+              <small>{t('riverWater.course.scale', { low: said(scale[0], unit, digits, lang), high: said(scale[1], unit, digits, lang) })}</small>
+            </figcaption>
+            <div
+              className={css.plot}
+              onPointerMove={(e) => {
+                const box = e.currentTarget.getBoundingClientRect();
+                if (box.width > 0 && (e.pointerType === 'mouse' || e.buttons > 0)) setChosen(start + ((e.clientX - box.left) / box.width) * (now - start));
+              }}
+            >
+              <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={t('riverWater.course.of', { what: title })}>
+                {days.map((d) => <path key={d} className={css.day} d={`M${share(d) * (W / 100)} 0V${H}`} />)}
+                <path className={css.measured} d={pathOf(points)} />
+              </svg>
+              <i className={css.cursor} style={{ left: `${share(at)}%` }} />
+            </div>
+          </figure>
+        );
+      })}
+      <div className={css.axis} aria-hidden="true">
+        {days.filter((_, i) => i % every === 0).map((d) => <span key={d} style={{ left: `${share(d)}%` }}>{name.format(d)}</span>)}
+      </div>
+    </div>
+  ); // prettier-ignore
+}

@@ -1,0 +1,84 @@
+{
+  "riverWater": {
+    "title": "Voda v reki",
+    "lead": "Senzorji v reki merijo vsakih nekaj minut. Spodaj piše, kaj številke pomenijo; ali je reka v dobrem stanju, ne piše: to presoja ARSO po vzorcih in po življenju v vodi.",
+    "now": {
+      "temperature": "voda ima {{value}}",
+      "oxygen": "kisika je {{value}}",
+      "saturation": "to je {{value}} tega, kar lahko tako topla voda sprejme",
+      "silent": "{{place}}: senzorji več kot tri ure niso poslali podatkov."
+    },
+    "name": {
+      "water_temperature": "Temperatura vode",
+      "water_oxygen": "Kisik",
+      "water_oxygen_saturation": "Nasičenost s kisikom",
+      "water_ph": "pH",
+      "water_redox": "Redoks potencial",
+      "air": "Temperatura zraka",
+      "flow": "Pretok"
+    },
+    "means": {
+      "water_temperature": "Hladna voda lahko sprejme več kisika kot topla. Voda sledi zraku, a počasi in z manjšimi nihanji.",
+      "water_oxygen": "Kisik, raztopljen v litru vode. Dihajo ga ribe in drobne živali v reki.",
+      "water_oxygen_saturation": "Koliko kisika, ki ga lahko sprejme tako topla voda, je v njej res. Podnevi ga rastline in alge dodajajo in lahko preseže 100 %; ponoči ga le porabljajo.",
+      "water_ph": "Kako kisla je voda: 7 je nevtralno, manj je kislo, več je bazično. Ko rastline podnevi jemljejo iz vode ogljikov dioksid, se lahko pH malo dvigne.",
+      "water_redox": "Kako močno voda oksidira druge snovi. Posamezna številka pove malo; nenadna sprememba pove, da je v vodi nekaj drugače."
+    },
+    "day": {
+      "of": "{{what}} po urah dneva",
+      "span": "V povprečju najmanj ob {{lowAt}} ({{low}}), največ ob {{highAt}} ({{high}}).",
+      "days_one": "Iz {{count}} dneva.",
+      "days_two": "Iz {{count}} dni.",
+      "days_few": "Iz {{count}} dni.",
+      "days_other": "Iz {{count}} dni.",
+      "note": "Črta je povprečje vsake ure dneva, pas sega od najnižje do najvišje od teh ur. To so le zadnji dnevi; kako je v drugih letnih časih, ne povedo."
+    },
+    "course": {
+      "title": "Zadnji dnevi",
+      "lead": "Voda ob zraku in pretoku. Premaknite čas in prebrali boste vse vrednosti hkrati.",
+      "at": "Vrednosti",
+      "now": "Zdaj",
+      "of": "{{what}} v zadnjih dneh",
+      "scale": "merilo od {{low}} do {{high}}",
+      "far": "{{place}}, oddaljeno {{km}} km",
+      "missing": "Nekaterih krivulj ni bilo mogoče naložiti.",
+      "note": "Povprečja ur. Vsaka krivulja ima svoje merilo, zato je lahko veliko nihanje na sliki v vodi majhno. Meritve niso preverjene."
+    },
+    "others": {
+      "title": "Temperatura vode drugod",
+      "note": "Na vodomernih postajah temperaturo meri ARSO. Dva merilnika na istem mestu se lahko malo razlikujeta."
+    },
+    "samples": {
+      "title": "Vzorci skozi leta",
+      "lead": "ARSO nekajkrat na leto vzame vodo iz reke in jo pregleda v laboratoriju. Vzorci so iz preteklosti in ne povedo ničesar o današnjem dnevu.",
+      "place": "Kraj:",
+      "what": "Iskano:",
+      "note": "Vrednosti so ARSO in niso spremenjene. Vzorec pokaže en trenutek, nekaj vzorcev na leto pa ne pokaže poteka.",
+      "more": "Celotna časovna vrsta",
+      "of": "Število vzorcev: {{count}}, od {{from}} do {{to}}",
+      "last": "Zadnji vzorec:",
+      "below": "manj kot {{value}}",
+      "hollow": "Prazen krog: snovi je bilo manj, kot jo laboratorij lahko zazna."
+    },
+    "substance": {
+      "river_nitrate": "Nitrat",
+      "water_ammonium": "Amonij",
+      "water_orthophosphate": "Ortofosfat",
+      "water_bod5": "Potreba po kisiku (BPK5)",
+      "water_oxygen": "Kisik",
+      "water_ph": "pH",
+      "electrical_conductivity": "Električna prevodnost",
+      "sediment_concentration": "Suspendirane snovi"
+    },
+    "found": {
+      "river_nitrate": "Nitrat pride večinoma z gnojenih polj in iz odplak.",
+      "water_ammonium": "Amonij pride iz odplak in gnojevke; v reki se kmalu spremeni v nitrat.",
+      "water_orthophosphate": "Fosfat hrani alge. Pride iz odplak in ga voda spere s polj.",
+      "water_bod5": "Koliko kisika porabijo drobni organizmi v petih dneh, da razgradijo, kar je v vodi: več ko ga porabijo, več je bilo snovi za razgradnjo.",
+      "water_oxygen": "Kisik, ki je bil raztopljen v vodi ob odvzemu vzorca.",
+      "water_ph": "7 je nevtralno, manj je kislo, več je bazično.",
+      "electrical_conductivity": "Koliko snovi je raztopljenih v vodi, večinoma mineralov iz kamnin.",
+      "sediment_concentration": "Kar plava v vodi, večinoma prst; po dežju je je več."
+    }
+  }
+}
