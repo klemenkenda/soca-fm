@@ -9,6 +9,7 @@ Times are local (CET) unless marked UTC.
 - New: `/org/<slug>/what-if`, for a portal whose definition has the module `scenarios`: how many buildings, residents (estimate, to the nearest ten) and important facilities stand in the zones of landslides and wildfire by degree, and the share of the buildings beside the neighbours. The sums are those of `GET /exposure`; no scenario is run and no right is new.
 - Floods stay with the rivers, and the page links there; only a portal without that dashboard has them here. Where the hazard's map does not cover a municipality, the page says so and shows no zero.
 - The page says that there is no calculation of a power outage, and why.
+- "Safety and outages" links from the interventions and the accidents to the single events of the newest year counted.
 - To deploy: build the web. An admin adds `scenarios` to `modules` in the definition and runs `org set`.
 
 ## 2026-12-30: Safety and outages, a dashboard of a portal; times said once (code, D-237)

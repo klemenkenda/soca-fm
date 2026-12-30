@@ -92,6 +92,10 @@ test('the page: a year that is not over, the neighbours, accidents and earthquak
   await userEvent.click(within(calls).getByRole('button', { name: 'Fires' }));
   expect(calls).toHaveTextContent('Fires: 15 a year in 2024–2025');
   expect(within(calls).queryByRole('button', { name: 'False alarms' })).toBeNull(); // there were none
+  const singly = () => within(calls).queryByRole('link', { name: 'The single events of 2026' })?.getAttribute('href') ?? null;
+  expect(singly()).toBe('/events?type=intervention_fire&from=2026-01-01&to=2026-12-29');
+  await userEvent.click(within(calls).getByRole('button', { name: 'Other' }));
+  expect(singly()).toBeNull(); // help to ill people is among them
   expect(within(screen.getByRole('region', { name: 'Beside the neighbours' })).getAllByRole('listitem')).toHaveLength(3);
   expect(screen.getByRole('region', { name: 'Road accidents' })).toHaveTextContent('In 2025 there were 40 accidents: 9 with injured people, 1 in which somebody died.');
   expect(await screen.findByText(/3 earthquakes with their epicentre here since 2005/)).toBeVisible();
