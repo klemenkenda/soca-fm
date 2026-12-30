@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The maps of events count each intervention once, and no place of help to ill people (code)
+
+- `GET /events/summary` and `/events/density` have `once=true` as `GET /events`; the map of a portal asks so.
+- For everybody, with `once` or without: a row of the 112 live list under another kind, of an incident that the yearly report calls help to ill people, is counted by both without a place, in no cell of the map.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: Sensors of a portal that were called silent and are not (code)
 
 - The wells of ARSO: about half of them bring the day before a day after the others. The delay that `completeness/feeds.csv` states (34 h after the end of the day) is no longer replaced by the one learned from the newest value of the whole feed; 73 of 120 wells were called silent for that.

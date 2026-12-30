@@ -749,6 +749,20 @@ def test_an_intervention_of_both_lists_is_one_when_asked_so(client, store, data,
     others = [t["code"] for t in client.get(f"{V1}/events/types").json()["items"] if t["parent"] == "intervention" and t["code"] != "intervention_medical"]
     assert "11:00" not in [at for at, _, _ in got(once="true", type=others)]
 
+    # the counts for the maps: once as the list, and for nobody a point of the incident that is help to an ill person
+    from soca_fm.store.queries import events as queries
+
+    span = {"start": pd.Timestamp("2026-12-10", tz="UTC"), "end": pd.Timestamp("2026-12-11", tz="UTC")}
+    kinds = ["intervention", *others, "intervention_medical"]
+    with store.connect() as conn:
+        for asked, all_of_them, placed in ((False, 12, 7), (True, 7, 3)):
+            counted = queries.summary(conn, Access.system(), once=asked, **span)
+            assert (sum(r["n"] for r in counted["by_hour"]), sum(r["n"] for r in counted["cells"])) == (all_of_them, placed)
+            dense = queries.density(conn, Access.system(), types=kinds, once=asked, **span)
+            assert (dense["n"], dense["n"] - dense["unplaced"], sum(c["n"] for c in dense["cells"])) == (all_of_them, placed, placed)
+    for path, more in (("summary", {"days": 31}), ("density", {"type": "intervention", "period": "all"})):
+        assert client.get(f"{V1}/events/{path}", params={"once": "true", **more}, headers=h).status_code == 200
+
 
 def test_the_types_with_their_scales(client):
     from soca_fm.api import models
