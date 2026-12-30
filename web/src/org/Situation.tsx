@@ -24,8 +24,8 @@ import { areaAt, nearby, useOrg, type Org } from './context';
 import './words';
 
 const HOUR = 3_600_000;
-/** Gauges whose forecast is told. */
-const MOST = 8;
+/** Gauges whose forecast is told, and kinds of events: all of the side has to be seen at once, for a wall does not scroll. */
+const MOST = 4;
 const WEEK = 7 * 24 * HOUR;
 const CARDS: Kind[] = ['gauge', 'water', 'weather', 'air', 'road', 'ground'];
 
@@ -213,7 +213,7 @@ function LastDays({ events, pending, failed }: { events: EventItem[]; pending: b
     <section className={css.part} aria-label={t('org.board.week')}>
       <h2>{t('org.board.week')}</h2>
       <ul className={css.rows}>
-        {rows.map(({ group, n, last }) => (
+        {rows.slice(0, MOST).map(({ group, n, last }) => (
           <li key={group}>
             <span className={css.kind}>
               <Sign e={last} />
@@ -235,7 +235,7 @@ function Working({ stations, pending }: { stations: { entity_id: number; name: s
   const lang = i18n.language;
   const silent = stations.filter((s) => s.state === 'silent');
   const well = stations.length - silent.length;
-  const names = silent.slice(0, 4).map((s) => placeName(s.name, t)).join(', '); // prettier-ignore
+  const names = silent.slice(0, 3).map((s) => placeName(s.name, t)).join(', '); // prettier-ignore
   if (pending || stations.length === 0) return null;
   return (
     <section className={css.part} aria-label={t('org.board.sensors')}>
@@ -246,7 +246,7 @@ function Working({ stations, pending }: { stations: { entity_id: number; name: s
       <span className={css.meter} style={{ display: 'block' }} aria-hidden="true">
         <span style={{ width: `${(well / stations.length) * 100}%`, '--tone': silent.length > 0 ? 'var(--state-warning)' : 'var(--emerald)' } as CSSProperties} />
       </span>
-      {silent.length > 0 && <small>{t('org.board.silent', { names, more: silent.length > 4 ? ` +${silent.length - 4}` : '' })}</small>}
+      {silent.length > 0 && <small>{t('org.board.silent', { names, more: silent.length > 3 ? ` +${silent.length - 3}` : '' })}</small>}
     </section>
   );
 }
