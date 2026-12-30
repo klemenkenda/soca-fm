@@ -1,22 +1,15 @@
-// How an event is drawn in a portal, on its maps, on the board and in the lists: a sign in the colour of its kind.
+// The sign and the place of an event on the first page, the same on the map and in the list beside it.
 import type { EventItem } from '../api/queries';
-import { eventColour, quakeColour } from '../colours';
-import { centreOf, GLYPHS, kindOf } from '../components/board/marks';
-import { ROAD_GLYPHS } from '../components/roadWeather/glyphs';
-import { roadWeather } from '../eventLine';
-import { groupOfImportant } from '../important';
+import { eventColour } from '../colours';
+import { centreOf, GLYPHS } from '../components/board/marks';
+import { signOf as signOnBoard } from './area/items';
 import { areaAt, type Org } from './context';
 
-const BOLT = 'M13 2 5 13.500h5.500L9.500 22 19 9.500h-6z';
-
+/** As on the board, which has no outages of the grid and no roadworks. */
 export function signOf(e: EventItem): { d: string; colour: string } {
-  if (e.type === 'earthquake') return { d: GLYPHS.quake, colour: quakeColour(e.magnitude) };
-  const group = groupOfImportant(e.type) ?? (e.type.startsWith('roadworks') ? 'roadworks' : e.type);
-  const colour = eventColour(group);
-  if (group === 'power_cut' || group === 'grid_outage') return { d: BOLT, colour };
-  const kind = kindOf(e);
-  if (kind) return { d: GLYPHS[kind], colour };
-  return { d: group === 'roadworks' ? GLYPHS.closure : ROAD_GLYPHS[(e.type === 'weather_condition' && roadWeather(e)) || 'other'], colour };
+  if (e.type.startsWith('grid_outage')) return { ...signOnBoard({ ...e, type: 'power_cut' }), colour: eventColour('grid_outage') };
+  if (e.type.startsWith('roadworks')) return { d: GLYPHS.closure, colour: eventColour('roadworks') };
+  return signOnBoard(e);
 }
 
 /** Where it stands on the map: one of which only the municipality is known in the middle of it, one from elsewhere nowhere. */
