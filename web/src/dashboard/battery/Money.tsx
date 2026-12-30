@@ -28,12 +28,12 @@ function Calculator({ battery }: { battery: Battery }) {
   const { hours, grid, own, quote } = choice;
   const s = settings(battery.defaults, choice);
   const future = battery.defaults.find((d) => d.code === 'future_income')!;
-  const [low, mid, high] = [future.low, s.future_income, future.high].map((income) => result(battery.cases, choice, s, income)) as [Result, Result, Result];
+  const [low, mid, high] = [future.low, s.future_income, future.high].map((income) => result(battery, choice, s, income)) as [Result, Result, Result];
   const eur = (v: number) => t('gridBattery.eur', { v: num(v) });
   const back = (r: Result) => (r.payback === null ? t('gridBattery.never') : t('gridBattery.years', { v: tenths(r.payback, lang) }));
   // the first sentence is at the reader's own value, never the best end of the range
   const verdict = high.payback === null ? 'verdictNever' : mid.payback === null ? 'verdictNot' : 'verdict';
-  const prices = [future.low, s.future_income, future.high].map((income) => dearest(battery.cases, choice, { ...s, future_income: income }));
+  const prices = [future.low, s.future_income, future.high].map((income) => dearest(battery, choice, { ...s, future_income: income }));
   const each = (v: number | null) => (v === null ? t('gridBattery.none') : eur(v));
   const rate = (r: Result) => (r.rate === null ? t('gridBattery.none') : t('gridBattery.percent', { v: num(r.rate, 1) }));
   const tiles = [

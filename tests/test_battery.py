@@ -78,7 +78,12 @@ def test_no_more_than_two_cycles_a_day_and_no_more_power_than_agreed():
 
 
 def test_the_limits_it_chooses_keep_the_act():
-    """At least 15 % in block 1, and never less in a block than in the one before."""
+    """At least the share of the year in block 1, and never less in a block than in the one before."""
+    by = {y: battery.smallest(dt.date(y, 12, 31)) for y in (2025, 2026, 2027, 2028, 2031)}
+    assert by == {2025: 0.15, 2026: 0.15, 2027: 0.20, 2028: 0.25, 2031: 0.25} and battery.smallest(NEW_YEAR) == 0.20
+    assert battery.later(dt.date(2026, 12, 31)) == {2027: 0.20, 2028: 0.25} and battery.later(NEW_YEAR) == {2028: 0.25}
+    assert battery.later(dt.date(2028, 1, 1)) == {}
+    assert battery.raised(np.array([10.0, 12, 40, 50, 50]), 0.25, 50.0).tolist() == [12.5, 12.5, 40, 50, 50]
     days = rows(dt.date(2026, 1, 5), dt.date(2026, 1, 11))
     prices, _ = battery.whole_days(days, dt.date(2026, 1, 5), dt.date(2026, 1, 11))
     share = battery.agreed(prices, 2, 1, dt.date(2026, 12, 23)) * 2 / plan.KWH
@@ -127,6 +132,12 @@ def test_the_sums_are_those_of_the_days_and_a_gap_is_told(short):
             assert sum(d["income"] for d in days) == pytest.approx(c["sold"] - c["bought"], abs=0.002)
     after = battery.compute(of, last, NEW_YEAR)["about"]
     assert (after["rules"], after["rules_since"], after["prices_of"]) == ("2027", "2027-01-01", 2027)
+    assert (about["first_year"], [s["year"] for s in about["later"]]) == (2026, [2027, 2028])
+    assert (after["first_year"], [s["year"] for s in after["later"]]) == (2027, [2028])
+    for step in about["later"]:  # each with the powers of its year, where there are any
+        assert {c["strategy"] for c in step["cases"]} == {"published"} and len(step["cases"]) == 9
+        assert {c["limits"][0] for c in step["cases"]} == {step["smallest_power"]}
+        assert all(c["network_power"] >= by[c["hours"], c["grid"], "published"]["network_power"] for c in step["cases"])
 
 
 def test_too_many_days_without_a_price_give_no_figure(short):
@@ -170,6 +181,7 @@ def test_the_job_stores_and_the_page_reads(short, twin, monkeypatch):  # noqa: F
         client = TestClient(create_app(listen=False))
         body = ok(client.get(f"{V1}/battery"), models.Battery)
         assert body["last_day"] == "2026-12-20" and body["missing"] == [] and len(body["cases"]) == 24
+        assert body["first_year"] == 2026 and [s["smallest_power"] for s in body["later"]] == [0.20, 0.25]
         days = ok(client.get(f"{V1}/battery/days?hours=4&grid=mv"), models.BatteryDays)["days"]
         assert len(days) == 10 and days[0]["price"][17] == 100 and min(days[0]["power"]) < 0 < max(days[0]["power"])
         fill(rows(dt.date(2026, 12, 21), dt.date(2026, 12, 22)))

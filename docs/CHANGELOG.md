@@ -16,6 +16,20 @@ Times are local (CET) unless marked UTC.
 - An archive that is not asked again for newer values (`once` in `feeds.csv`: `arso_meteo`, the rivers of `arso_hydro`) is `off` with the new reason `archive`, not silent, and has no share of the last 30 days.
 - To deploy: pull, `jobs restart api`, build the web.
 
+## 2026-12-30: No place for help with ill people, also when only the report calls it that (code and a repair)
+
+- Until now only the live list's own word counted. Now a live row whose incident the yearly report calls help with ill people (same start and municipality) loses its point and the name the list gave it, after every load of the report and of the live list. The same holds for a second row of that call with a corrected start. The municipality stays, as in the report.
+- The connector does the same in its own file of the list (`live_events.parquet`) with every poll, by our copy of the report; such rows are marked `cleared` and the loader leaves them out.
+- `python -m soca_fm.events ill` counts the rows that are left and writes nothing; `--apply` changes them and keeps only the ids, in `data/repair/ill-places`. Nothing is deleted.
+- To deploy, in this order: pull; `python -m soca_fm.events ill`; `python -m soca_fm.events ill --apply`; at once restart the loader, or its old code brings the points back within 15 minutes; after the next poll `python -m soca_fm.events ill` again (all 0).
+
+## 2026-12-30: The least agreed power of a battery by its year: 20 % in 2027, 25 % from 2028 (code, D-200)
+
+- The amendment of the act on the network charge (Uradni list 753/2026, in use from 1 January 2027) raises the least agreed power in block 1 above 43 kW: 15 % of the connection until the end of 2026, 20 % in 2027, 25 % from 2028 on.
+- `/battery` and `/battery/solar` have `first_year` and `later`: the cases of each later step. The page reckons every year of the battery with the share of that year, and says the shares and the act among what the calculation stands on.
+- One step costs a battery about 1 % of what is left in a year, before upkeep and the purchase.
+- To deploy: pull, `jobs restart api`, build the web, then `python -m soca_fm.battery` and, in the evening as usual, `--solar` (it reckons again by itself, as its key has changed). Until they have run, the page shows the old results and does not say the shares.
+
 ## 2026-12-30: "What if" in a portal: landslides and wildfire (code)
 
 - New: `/org/<slug>/what-if`, for a portal whose definition has the module `scenarios`: how many buildings, residents (estimate, to the nearest ten) and important facilities stand in the zones of landslides and wildfire by degree, and the share of the buildings beside the neighbours. The sums are those of `GET /exposure`; no scenario is run and no right is new.

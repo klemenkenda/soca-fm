@@ -16,25 +16,34 @@ const LV = { hours: 2, grid: 'lv' } as const;
 describe('the money of a battery', () => {
   const s = settings(DEFAULTS, START);
   it('gives the numbers of the prototype', () => {
-    const r = result(CASES, LV, s);
+    const r = result({ cases: CASES }, LV, s);
     expect(r.investment).toBe(95_000);
     expect(Math.round(r.years[0]!.net)).toBe(11_871);
     expect(r.payback).toBeCloseTo(9.1, 1);
     expect(Math.round(r.profit)).toBe(3_223);
-    expect(Math.round(dearest(CASES, LV, s)!)).toBe(244);
-    expect([100, 90, 80, 70].map((income) => result(CASES, LV, s, income).rate!.toFixed(1))).toEqual(['10.0', '6.2', '1.9', '-3.3']);
-    expect(result(CASES, LV, s, 70).payback).toBeNull();
+    expect(Math.round(dearest({ cases: CASES }, LV, s)!)).toBe(244);
+    expect([100, 90, 80, 70].map((income) => result({ cases: CASES }, LV, s, income).rate!.toFixed(1))).toEqual(['10.0', '6.2', '1.9', '-3.3']);
+    expect(result({ cases: CASES }, LV, s, 70).payback).toBeNull();
   });
   it('has no rate without an investment, and none where nothing comes back', () => {
-    expect(result(CASES, LV, { ...s, subsidy: 100 }).rate).toBeNull();
-    expect(result(CASES, LV, { ...s, subsidy: 100 }).payback).toBe(0);
+    expect(result({ cases: CASES }, LV, { ...s, subsidy: 100 }).rate).toBeNull();
+    expect(result({ cases: CASES }, LV, { ...s, subsidy: 100 }).payback).toBe(0);
     expect(rateOf(100, [-5, -5])).toBeNull();
     expect(rateOf(100, [110])).toBeCloseTo(10, 6);
   });
   it('pays no network charge in the first three years only', () => {
-    const { years } = result(CASES, { hours: 2, grid: 'mv_free' }, s);
+    const { years } = result({ cases: CASES }, { hours: 2, grid: 'mv_free' }, s);
     expect(years.map((y) => y.networkEnergy > 0)).toEqual(years.map((_, i) => i >= 3));
     expect(caseOf(CASES, 2, 'mv_free', 4)!.grid).toBe('mv');
+  });
+  it('takes the cases of each step from its year on', () => {
+    const later = [2027, 2028].map((year, i) => ({ year, cases: [of('lv', { network_power: 6 + i }), of('mv', { network_power: 8 + i })] }));
+    const steps = { cases: CASES, first_year: 2026, later };
+    const power = (grid: Grid, from = 2026) => result({ ...steps, first_year: from }, { hours: 2, grid }, s).years.slice(0, 5).map((y) => y.networkPower / s.size);
+    expect(power('lv')).toEqual([5.1149, 6, 7, 7, 7]);
+    expect(power('mv_free')).toEqual([0, 0, 0, 9, 9]);
+    expect(power('lv', 2027).slice(0, 3)).toEqual([6, 7, 7]);
+    expect(result({ cases: CASES }, LV, s).years[4]!.networkPower / s.size).toBe(5.1149); // stored before there were steps
   });
   it('holds a plan against the best one by what is left, not by the income', () => {
     // a low-voltage line by the rules of 2027: more income than the best plan, but also more to pay

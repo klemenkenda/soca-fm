@@ -1119,7 +1119,7 @@ export function battery(table: Record<string, Answer>) {
   const cases = [1, 2, 4].flatMap((h) => ['lv_line', 'lv', 'mv', 'mv_free'].flatMap((g) => ['published', 'max'].map((s) => one(h, g, s))));
   const defaults = [row('size', 500, 250, 2000, false), row('battery_price', 174, 50, 600), row('connection', 16, 0, 200), row('subsidy', 0, 0, 100, false), row('lifetime', 15, 1, 25), row('maintenance', 2.5, 0, 10), row('fixed_costs', 1200, 0, 10000), row('fees', 11, 0, 50), row('capacity_loss', 2, 0, 10), row('future_income', 90, 70, 100)];
   table['GET /api/v1/battery'] = {
-    body: { first_day: '2025-12-23', last_day: '2026-12-22', days: 364, missing: ['2026-03-04'], whole_year: true, computed_at: '2026-12-22T19:45:00Z', rules: '2024', rules_since: '2024-10-01', prices_of: 2026, battery: { round_trip: 0.88, cycles_a_day: 2, smallest_power: 0.15, smallest_kw: 8.6, fee: 11 }, cases, defaults, attribution: [CREDIT] },
+    body: { first_day: '2025-12-23', last_day: '2026-12-22', days: 364, missing: ['2026-03-04'], whole_year: true, computed_at: '2026-12-22T19:45:00Z', rules: '2024', rules_since: '2024-10-01', prices_of: 2026, first_year: 2026, later: [[2027, 0.2], [2028, 0.25]].map(([year, smallest_power]) => ({ year, smallest_power, cases: cases.filter((c) => c.limits && c.strategy === 'published') })), battery: { round_trip: 0.88, cycles_a_day: 2, smallest_power: 0.15, smallest_kw: 8.6, fee: 11 }, cases, defaults, attribution: [CREDIT] },
   };
   const day = (date: string, income: number, dip: number) => ({
     day: date, income, price: Array.from({ length: 24 }, (_, h) => Math.round(95 - dip * Math.exp(-((h - 13) ** 2) / 10) + 80 * Math.exp(-((h - 19.5) ** 2) / 4) + 25 * Math.exp(-((h - 8) ** 2) / 3))),

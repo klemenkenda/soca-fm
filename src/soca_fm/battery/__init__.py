@@ -31,10 +31,10 @@ MISSING = 5  # with more days without a price there is no figure for a year
 HOURS = (1, 2, 4)  # in which the battery is empty at full power
 GRIDS: dict[str, int | None] = {"lv_line": 0, "lv": 1, "mv": 2, "mv_free": None}  # the group of the network charge
 FEE = 11.0  # EUR/MWh bought: what the plans reckon with
-# of the connection, in block 1, above 43 kW: the act on the network charge, article 12, paragraph 4. By the year from
-# which it holds, so that a change of the act is one more figure here
-SMALLEST_FROM = {2026: 0.15}
-SMALLEST_KW = 8.6
+# of the connection, in block 1, above 43 kW: the act on the network charge, article 12, paragraph 4, and for 2027 article
+# 56.č, both as amended by Uradni list 753/2026. By the year from which it holds, so that a change is one more figure here
+SMALLEST_FROM = {2026: 0.15, 2027: 0.20, 2028: 0.25}
+SMALLEST_KW = 8.6  # until the end of 2026; 20 % of more than 43 kW is always more
 
 type Quarters = pd.Series  # EUR/MWh by quarter-hour, whole days only, index in local time
 
@@ -42,6 +42,17 @@ type Quarters = pd.Series  # EUR/MWh by quarter-hour, whole days only, index in 
 def smallest(today: dt.date) -> float:
     """The least agreed power in block 1 that holds in the year of ``today``, as a share of the connection."""
     return SMALLEST_FROM[max(y for y in SMALLEST_FROM if y <= max(today.year, min(SMALLEST_FROM)))]
+
+
+def later(today: dt.date) -> dict[int, float]:
+    """The least agreed power of the years after that of ``today``, by the year from which it holds."""
+    return {y: share for y, share in sorted(SMALLEST_FROM.items()) if y > today.year}
+
+
+def raised(limits: plan.Array, least: float, kw: float) -> plan.Array:
+    """The agreed powers under a higher least one. They are not chosen again, which takes most of the time of the job:
+    block 1 is at the least in every case, and the others are only lifted where they would fall below it."""
+    return np.maximum(limits, least * kw)
 
 
 def whole_days(rows: pd.DataFrame, first: dt.date, last: dt.date) -> tuple[Quarters, list[dt.date]]:
@@ -149,6 +160,7 @@ def compute(rows: pd.DataFrame, last: dt.date, today: dt.date) -> dict[str, Any]
         "first_day": first.isoformat(), "last_day": last.isoformat(), "days": DAYS - len(missing),
         "missing": [d.isoformat() for d in missing], "whole_year": len(missing) <= MISSING,
         "rules": rules, "rules_since": cast(dt.date, charge.VALID[rules][0]).isoformat(), "prices_of": min(today.year, max(charge.BILLED)),
+        "first_year": today.year,
         "battery": {
             "round_trip": plan.ROUND_TRIP, "cycles_a_day": plan.CYCLES, "smallest_power": smallest(today),
             "smallest_kw": SMALLEST_KW, "fee": FEE,
@@ -159,6 +171,7 @@ def compute(rows: pd.DataFrame, last: dt.date, today: dt.date) -> dict[str, Any]
     before, _ = whole_days(rows, first - dt.timedelta(days=DAYS), first - dt.timedelta(days=1))
     times, number, price = pd.DatetimeIndex(prices.index), _number(prices), prices.to_numpy() / 1000
     cases, parts = [], {}
+    after: dict[int, list[dict[str, Any]]] = {y: [] for y in later(today)}
     for hours in HOURS:
         kw = plan.KWH / hours
         for grid, group in GRIDS.items():
@@ -167,9 +180,18 @@ def compute(rows: pd.DataFrame, last: dt.date, today: dt.date) -> dict[str, Any]
             made = plan.by_day(price, number, kw, FEE / 1000, net, limits)
             cases.append(case(prices, made, hours, grid, "published", net))
             parts[f"days:{grid}:{hours}"] = days_of(prices, made, hours)
+            if limits is not None:
+                for year, least in later(today).items():
+                    then = plan.by_day(price, number, kw, FEE / 1000, net, raised(limits, least, kw))
+                    after[year].append(case(prices, then, hours, grid, "published", net))
             most = plan.solve(price, number, kw, FEE / 1000, net, smallest=smallest(today), overnight=True)
             cases.append(case(prices, most, hours, grid, "max", net))
-    return {"about": {**about, "cases": cases}, **parts}
+    return {"about": {**about, "cases": cases, "later": steps(after, today)}, **parts}
+
+
+def steps(after: dict[int, list[dict[str, Any]]], today: dt.date) -> list[dict[str, Any]]:
+    """The later steps of the least agreed power, each with its cases, as the answer has them."""
+    return [{"year": y, "smallest_power": share, "cases": after[y]} for y, share in later(today).items()]
 
 
 def refresh(conn: Any, access: Any, today: dt.date, force: bool = False) -> str:
@@ -214,7 +236,7 @@ def compute_key(rows: pd.DataFrame, last: dt.date, today: dt.date) -> str:
     used = rows[["ts", "value"]].sort_values("ts")
     text = (
         used.to_csv(index=False)
-        + f"|{last}|{today.year}|{charge.rules_on(today)}|{charge.LISTS}{charge.DIRECT}|{FEE}|{smallest(today)}|2"
+        + f"|{last}|{today.year}|{charge.rules_on(today)}|{charge.LISTS}{charge.DIRECT}|{FEE}|{smallest(today)}{later(today)}|3"
     )
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
