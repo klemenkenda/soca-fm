@@ -810,7 +810,7 @@ export function org(table: Record<string, Answer>): Record<string, Answer> {
   table['GET /api/v1/org/example'] = {
     body: {
       slug: 'example', title: 'Municipality of Example', municipality: id(own!), neighbours: [id(first!), id(third!)], bbox: [14.45, 45.65, 14.95, 45.95], bbox_around: [13.9, 45.65, 15.5, 45.95],
-      border: own!.geometry, dashboards: ['rivers'], modules: ['forecasts', 'dashboards'], emblem: null,
+      border: own!.geometry, dashboards: ['rivers'], modules: ['situation', 'forecasts', 'dashboards'], emblem: null,
     },
   }; // prettier-ignore
   table['GET /api/v1/org/example/sensors'] = {

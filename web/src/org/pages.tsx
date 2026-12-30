@@ -3,6 +3,7 @@ import { lazy, type ComponentType } from 'react';
 
 import { OrgOverview } from './Overview';
 
+const OrgSituation = lazy(() => import('./Situation').then((m) => ({ default: m.OrgSituation })));
 const OrgForecasts = lazy(() => import('./Forecasts').then((m) => ({ default: m.OrgForecasts })));
 const OrgDashboards = lazy(() => import('./Dashboards').then((m) => ({ default: m.OrgDashboards })));
 
@@ -19,6 +20,7 @@ export interface OrgPage {
 /** A new page is a line here. The first has no module: everybody has it. */
 export const ORG_PAGES: OrgPage[] = [
   { path: '', label: 'org.nav.overview', Page: OrgOverview },
+  { path: 'situation', module: 'situation', label: 'org.nav.situation', Page: OrgSituation },
   { path: 'forecasts', module: 'forecasts', label: 'org.nav.forecasts', Page: OrgForecasts },
   { path: 'dashboards', module: 'dashboards', label: 'org.nav.dashboards', Page: OrgDashboards },
 ];

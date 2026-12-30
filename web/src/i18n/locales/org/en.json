@@ -3,6 +3,7 @@
   "nav": {
     "label": "Pages: {{name}}",
     "overview": "Overview",
+    "situation": "Situation board",
     "forecasts": "Forecasts",
     "dashboards": "Dashboards"
   },
@@ -32,6 +33,10 @@
     "since": "since {{time}}",
     "more_one": "And {{count}} more.",
     "more_other": "And {{count}} more."
+  },
+  "situation": {
+    "lead": "What is going on now in the municipality, outlined, and beside it. What is elsewhere is not on this map.",
+    "calm": "Nothing is going on here now."
   },
   "forecasts": {
     "lead": "Forecasts for places in the municipality and beside it. The lines ahead are worked out by a model, not measured; the band shows how far off it may be.",

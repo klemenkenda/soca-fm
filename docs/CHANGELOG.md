@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The portal of an organisation: its situation board (code)
+
+- `/org/<slug>/situation`: the situation board for the municipality and its neighbours, with the same rules and marks. The board of the country (`/board`) looks as before.
+- To deploy: after the first part of the portal; build the web.
+
 ## 2026-12-30: A portal for an organisation, first part (code)
 
 - `/org/<slug>`: pages for a municipality, with its name, its emblem and a navigation of its own. The first part has an overview (warnings, rivers, dust, incidents, silent stations), the forecasts for places there, and its dashboards. Only what lies in the municipality or beside it is shown.

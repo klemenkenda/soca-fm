@@ -3,6 +3,7 @@
   "nav": {
     "label": "Strani: {{name}}",
     "overview": "Pregled",
+    "situation": "Situacijska tabla",
     "forecasts": "Napovedi",
     "dashboards": "Nadzorne plošče"
   },
@@ -36,6 +37,10 @@
     "more_two": "In še {{count}}.",
     "more_few": "In še {{count}}.",
     "more_other": "In še {{count}}."
+  },
+  "situation": {
+    "lead": "Kaj se zdaj dogaja v občini, ki je obrobljena, in ob njej. Tega, kar je drugje, na tem zemljevidu ni.",
+    "calm": "Tu se zdaj nič ne dogaja."
   },
   "forecasts": {
     "lead": "Napovedi za kraje v občini in ob njej. Črte naprej je izračunal model, niso izmerjene; pas pokaže, za koliko se lahko zmoti.",
