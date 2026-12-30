@@ -38,11 +38,11 @@ function Water({ entity, samples, now }: { entity: Entity; samples: number[]; no
   const at = useMemo(() => (entity.lon == null || entity.lat == null ? null : { lon: entity.lon, lat: entity.lat }), [entity.lon, entity.lat]);
   const pairs = useTravel(useOrg().municipality.entity_id).data?.items;
   const listed = useMemo(() => [...new Map((pairs ?? []).flatMap((p): [number, Gauge][] => [[p.from_gauge.entity_id, p.from_gauge], [p.to_gauge.entity_id, p.to_gauge]])).values()], [pairs]);
-  const gauges = useGauges(listed.map((g) => g.entity_id));
+  const { list: gauges, isPending } = useGauges(listed.map((g) => g.entity_id));
   const air = useAir(at, now);
   // the flow at the gauge that is nearest on the same river
   const km = (e: Entity) => (at && e.lon != null && e.lat != null ? kmBetween(at, { lon: e.lon, lat: e.lat }) : Infinity);
-  const beside = gauges.filter((e) => river !== null && riverOf(e) === river && seriesOf(e, 'discharge')).sort((a, b) => km(a) - km(b))[0];
+  const beside = isPending ? undefined : gauges.filter((e) => river !== null && riverOf(e) === river && seriesOf(e, 'discharge')).sort((a, b) => km(a) - km(b))[0];
   const flow = beside && seriesOf(beside, 'discharge');
   const own = QUANTITIES.flatMap((q) => seriesOf(entity, q) ?? []);
   const hours = useHours([...own.map((s) => s.series_id), ...(flow ? [flow.series_id] : []), ...(air ? [air.series_id] : [])]);
