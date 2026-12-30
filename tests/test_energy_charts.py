@@ -3,7 +3,10 @@
 import datetime as dt
 import json
 import os
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 import pytest
@@ -127,6 +130,60 @@ def test_no_answer_means_one_try_a_day(api, monkeypatch):
         api(requests.ConnectionError(), only=kinds)
     assert len(api.asked) == 1
     assert api(Answer()) == ["price_at_20250901"]
+
+
+@pytest.fixture
+def server(tmp_path, monkeypatch):
+    """A server of our own in place of the API: it answers with ``codes`` in turn, the last one for good."""
+    asked, codes = [], [200]
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            q = parse_qs(urlsplit(self.path).query)
+            asked.append((q["bzn"][0], q["start"][0], q["end"][0]))
+            code = codes.pop(0) if len(codes) > 1 else codes[0]
+            at = int(pd.Timestamp(q["start"][0], tz="UTC").timestamp())
+            body = json.dumps({"license_info": OPEN, "unix_seconds": [at], "price": [10.0]}).encode() if code == 200 else b"busy"
+            self.send_response(code)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    monkeypatch.setattr(common, "RAW_DIR", tmp_path)
+    monkeypatch.setattr(energy_charts, "PACE", 0.0)
+    with HTTPServer(("127.0.0.1", 0), Handler) as srv:
+        monkeypatch.setattr(energy_charts, "BASE", f"http://127.0.0.1:{srv.server_port}")
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+        def go(*replies, today):
+            codes[:], asked[:] = replies, []
+            return energy_charts.run("archive", default_options(energy_charts.SPEC, only=("price_at", "price_hu"), today=today))
+
+        go.asked, go.dir = asked, tmp_path / "energy_charts"
+        yield go
+        srv.shutdown()
+
+
+@pytest.mark.parametrize("code", [500, 503])
+def test_a_server_error_ends_the_run_and_the_next_good_one_brings_what_is_missing(server, monkeypatch, code):
+    files = lambda: {p.stem for p in server.dir.glob("price_*.parquet")}  # noqa: E731
+    assert server(200, today=dt.date(2025, 9, 20)) == ["price_at_20250901", "price_hu_20250901"]
+    later = dt.date(2025, 10, 3)  # the first 31 days are full, the next have begun
+    assert server(200, code, today=later) == ["price_at_20250901_20251001"]
+    assert [a[:2] for a in server.asked] == [("AT", "2025-09-01"), ("AT", "2025-10-02")]  # HU is not asked any more
+    assert files() == {"price_at_20250901_20251001", "price_hu_20250901"}  # what was there stays
+    with pytest.raises(RuntimeError):
+        server(200, today=later)
+    assert server.asked == []
+    monkeypatch.setattr(energy_charts, "LEAVE_ALONE", dt.timedelta(0))
+    server(200, today=later)
+    assert server.asked == [
+        ("AT", "2025-10-02", "2025-10-04"), ("HU", "2025-09-01", "2025-10-01"), ("HU", "2025-10-02", "2025-10-04"),
+    ]  # fmt: skip
+    assert files() == {f"price_{z}_{d}" for z in ("at", "hu") for d in ("20250901_20251001", "20251002")}
 
 
 def test_it_waits_as_long_as_it_is_told(api, monkeypatch):

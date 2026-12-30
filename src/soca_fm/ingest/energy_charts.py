@@ -103,7 +103,7 @@ ODD_HOURS = pd.DatetimeIndex([f"{t}:00" for t in (
 )], tz="UTC")  # fmt: skip
 OF_LOAD = tuple(f"ec:si:public_power:{k}" for k in ("load", "residual_load", "renewable_share_of_load"))
 REFRESH_OPEN = dt.timedelta(hours=20)  # the running chunk is asked again once a day
-# after no answer or a refusal: one try a day, however often the job starts. Not less than a day: the next try would come
+# after no answer, a server error (5xx) or a refusal: one try a day, however often the job starts. Not less than a day: the next try would come
 # earlier after each bad day, in the end before the prices are out
 LEAVE_ALONE = dt.timedelta(hours=24)
 
@@ -242,7 +242,7 @@ def run(product: str, opts: Options) -> list[str]:
             silent = str(e)
             _note_no_answer(silent)
             raise
-        if r.status_code in (403, 429):
+        if r.status_code in (403, 429) or r.status_code >= 500:
             silent = f"HTTP {r.status_code}"
             _note_no_answer(silent)
         if r.status_code == 404:

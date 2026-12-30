@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Energy-Charts: a server error counts as no answer (code)
+
+- On 30 December from 15:23 to 15:25 the API answered all six requests of the job with 503. Only no answer, 403 and 429 were noted for the rest of one try a day, so the job would have sent six requests again at every start. Now the first 5xx ends the asking in that run and is noted like the others: the next try is 24 hours later.
+- Files already written stay. The next good run asks for what is missing by itself, also for parts that have become full since.
+- To deploy: pull, then `jobs resume energy_charts` on 31 December after 15:30: a 503 of the day before was not noted, so that start is the one try of the day. No migration, no build of the web.
+
 ## 2026-12-29: A dust sensor must stand apart for a whole day before a warning (code, D-231)
 
 - `neighbour_pm` warned after three hours in a row in which a sensor stood far from the stations near it. With 29 more places that was several warnings a day, mostly in the evening and at night, and nearly all ended by themselves. Now it takes 24 hours in a row. An hour without a value is passed over; one hour back among the others begins the count anew.
