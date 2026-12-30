@@ -10,11 +10,39 @@ Times are local (CET) unless marked UTC.
 - Shown where the definition of a portal names `river-water` among its `boards` and oxygen is measured in the municipality. What a reader may not see is left out by the API, as everywhere.
 - To deploy: build the web; an admin adds `river-water` to `boards` and runs `org set`.
 
+## 2026-12-30: The board of a portal: only the water and what happens have words on the map (code)
+
+- With real data the cards still covered the municipality. Air, weather and roads of its own now stand in a list at the side, "In the municipality now". A power cut planned for later than the next day is not shown as the state of now. The sentence no longer repeats the warnings beside it.
+- To deploy: build the web.
+
+## 2026-12-30: Air and noise, a dashboard of a portal (code, D-237)
+
+- New: `GET /org/{slug}/boards/air-noise` and the page `web/src/org/boards/air-noise`: the dust sensors of the municipality beside those of its neighbours and the nearest official station. The last 24 hours, 14 days, the hour of the day, calm air and temperature inversion against the other hours, and the noise by day and night. WHO's and the EU's values for a day are drawn as lines, with the note that small sensors are no official measurement.
+- A mean is shown only when enough stands behind it: a day from 18 hours, an hour of the day from 5 days, weekdays from 4 weeks, the heating season from 60 days on each side of it. So the last two are of the official station alone for now, and say so; those of the sensors come by themselves.
+- An inversion is taken from ARSO's thermometers with a known height, within 25 km: warmer 100 to 700 m higher up than at the lowest one. It is named as a likely cause.
+- Restricted sources come only by the rights of who asks, and the answers are not kept in the shared cache. No model values are used.
+- A portal whose dashboards all have no data says that none is there.
+- To deploy: pull, `jobs restart api`, build the web. An admin adds `air-noise` to `boards` in the definition and runs `org set`.
+
 ## 2026-12-30: The frame for a portal's own dashboards (code, D-237)
 
 - The definition of a portal takes `boards`, the names of dashboards made for portals: `air-noise`, `traffic`, `safety`, `floods`, `river-water`. `/org/<slug>/dashboards` shows each as a card with a sentence that says how it is now, before the general ones. The dashboards themselves come one by one; a name whose dashboard is not there yet is passed over.
 - Migration 0045: the column `boards` of `org`.
 - To deploy: pull, `alembic upgrade head`, `jobs restart api`, build the web. An admin adds `boards` to the definition and runs `org set`.
+
+## 2026-12-30: The board of a portal: the municipality's own values first (code)
+
+- With 184 real places the first version left the municipality's own gauges without words and wrote old and foreign values instead. Now every gauge and water sensor of its own has its card, further off with a line where its place is crowded; a card may cover the small dots of others.
+- Of the neighbours only water, weather and air are drawn. Values older than six hours and wells have no card. One warning of each hazard, the worst.
+- The emblem of the municipality stands beside its name.
+- In place of the long list of licences there is a link to the portal's page of data and licences.
+
+## 2026-12-30: The first page of a portal: a smaller map with the events beside it (code)
+
+- Beside the map a list: what goes on and is announced, and the events of the last 30 days, with older ones a click away. Pointing at one marks it on the map, a click opens it there. Below it the week by hour.
+- One card for the rivers, a line for each gauge or sensor, the municipality's own sensors first and the gauges upstream with the usual travel time below. Dust always with the neighbouring municipalities. The cards leave no holes. The card of the incidents of the last 24 hours is gone.
+- The marks of events on the map are smaller and lie under the sensors.
+- To deploy: build the web.
 
 ## 2026-12-30: The rivers and floods of a municipality, a dashboard of its portal (code)
 

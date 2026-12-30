@@ -7,11 +7,12 @@
     "objectsAbout": "What stands in {{name}}: roads, bridges, watercourses, fire stations and more. Roads, watercourses and areas end at the border. Choose what to show; a click on an object says what is known of it."
   },
   "orgLocal": {
-    "water": "Water in the rivers now",
     "town": "Temperature, humidity and noise",
     "raw": "Values as the sensors send them, not an official assessment.",
     "restricted": "Some of them are not public.",
     "quantity": {
+      "water_level": "level",
+      "discharge": "flow",
       "water_oxygen": "oxygen",
       "water_oxygen_saturation": "oxygen saturation",
       "water_temperature": "temperature",

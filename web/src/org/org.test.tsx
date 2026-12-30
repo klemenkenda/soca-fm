@@ -20,6 +20,10 @@ const alert = (id: number, title: string, lon: number) => ({
 }); // prettier-ignore
 const event = (id: number, type: string, at: object) => ({ event_id: id, type, source: 'x', ext_id: String(id), t_start: NOW, first_seen: NOW, last_seen: NOW, severity: 1, attrs: {}, ...at });
 const station = (id: number, name: string, municipality_id: number, state: string) => ({ entity_id: id, name, type: 'gauge', kind: null, lon: 14.1, lat: 46.1, municipality_id, state, last_ts: NOW, silent_since: state === 'silent' ? NOW : null, sources: [], series: [] });
+const gauge = (id: number, name: string, municipality_id: number, last_value: number) => ({
+  ...station(id, name, municipality_id, 'works'),
+  series: [{ series_id: id * 10, source: 'x', quantity: 'water_level', quantity_name: null, variable: null, name: null, unit: 'cm', state: 'works', reason: null, last_ts: NOW, last_value, flag: null, interval_s: 1800, alerts: [] }],
+}); // prettier-ignore
 const empty = { items: [], next: null, attribution: [] };
 const card = (slug: string) => ({ slug, title: `Board ${slug}`, about: null, category: 'other', draft: false, quantities: [] });
 
@@ -27,14 +31,17 @@ const TABLE = {
   'GET /api/v1/auth/me': { body: person('viewer', { orgs: [{ slug: 'example', title: 'Example' }] }) },
   'GET /api/v1/news': { body: { unread: 0, items: [] } },
   'GET /api/v1/org/example': { body: ANSWER },
-  'GET /api/v1/org/example/sensors': { body: { at: NOW, area: 'around', totals: {}, alerts_shown: false, attribution: [], stations: [station(5, 'Silent beside', 2, 'silent'), station(6, 'Silent here', 1, 'silent'), station(7, 'Well', 1, 'works')] } },
+  'GET /api/v1/org/example/sensors': { body: { at: NOW, area: 'around', totals: {}, alerts_shown: false, attribution: [], stations: [station(5, 'Silent beside', 2, 'silent'), station(6, 'Silent here', 1, 'silent'), station(7, 'Well', 1, 'works'), gauge(3, 'Gauge beside', 2, 120), gauge(4, 'Gauge here', 1, 80)] } },
   'GET /api/v1/map/base': { body: { country: null, municipalities: [{ entity_id: 2, name: 'Next', geometry: square(14.2, 46) }], rivers: [] } },
   'GET /api/v1/quantities': { body: { items: [] } },
   'GET /api/v1/alerts': { body: { ...empty, items: [alert(1, 'Far away', 15.5), alert(2, 'High water beside', 14.3), alert(3, 'High water here', 14.1)] } },
   'GET /api/v1/forecasts/warnings': { body: empty },
   // ARSO's warnings are asked for at the same address, with their outlines
   'GET /api/v1/events': { body: (r: Request) => new URL(r.url).searchParams.get('format') === 'geojson' ? { type: 'FeatureCollection', features: [], attribution: [] } : { ...empty, items: [event(1, 'intervention_fire', { entity_id: 1 }), event(2, 'intervention_fire', { lon: 15.5, lat: 46.1 })] } },
-  'GET /api/v1/latest': { body: (r: Request) => ({ truncated: false, attribution: [], items: new URL(r.url).searchParams.get('quantity') === 'water_level' ? [latest(3, 'Gauge beside', 14.3, 120), latest(4, 'Gauge here', 14.1, 80)] : [] }) },
+  'GET /api/v1/events/types': { body: { items: [] } },
+  'GET /api/v1/sources': { body: { items: [], next: null } },
+  'GET /api/v1/rivers/travel-times': { body: { step_minutes: 30, reckoned_at: NOW, attribution: [], items: [{ from_gauge: { entity_id: 30, name: 'Gauge above', newest: [{ quantity: 'discharge', series_id: 300, value: 4.2, unit: 'm3/s', ts: NOW }] }, to_gauge: { entity_id: 4, name: 'Gauge here', newest: [] }, waves: 20, lower_first: 1, hours: { median: 3.5, low: 3, high: 4.5 }, below_hours: null, spans: [] }] } },
+  'GET /api/v1/latest': { body: (r: Request) => ({ truncated: false, attribution: [], items: new URL(r.url).searchParams.get('quantity') === 'pm10' ? [latest(8, 'Dust beside', 14.3, 21)] : [] }) },
   'GET /api/v1/dashboards': { body: { may_create: false, items: [card('first'), card('other'), card('second')] } },
 }; // prettier-ignore
 
@@ -44,19 +51,33 @@ test('the overview shows what lies there, the neighbours only when they are adde
   expect(await screen.findByRole('heading', { level: 1, name: 'Example' })).toBeVisible();
   expect(screen.getByRole('img', { name: 'The emblem of Example' })).toHaveAttribute('src', '/api/v1/org/example/emblem');
   const rivers = await screen.findByRole('region', { name: 'Rivers and streams now' });
-  const gauges = async () => (await within(rivers).findAllByRole('link', { name: /^Gauge/ })).map((g) => g.textContent);
+  const gauges = async () => (await within(rivers).findAllByRole('link', { name: /^Gauge (here|beside)/ })).map((g) => g.textContent);
   expect(await gauges()).toEqual(['Gauge here']);
   // what a member sees in this area only is not given without naming it
   const asked = (of: string) => {
-    for (const path of ['/api/v1/latest', '/api/v1/alerts', '/api/v1/forecasts/warnings', '/api/v1/events'])
+    for (const path of ['/api/v1/alerts', '/api/v1/forecasts/warnings', '/api/v1/events'])
       expect(calls.map((c) => new URL(c.url)).some((u) => u.pathname === path && u.searchParams.getAll('municipality').join() === of), path).toBe(true);
   };
   asked('1');
+  // but for the air, which is always that of the neighbours too
+  const latestOf = calls.map((c) => new URL(c.url)).filter((u) => u.pathname === '/api/v1/latest').map((u) => u.searchParams.getAll('municipality').join());
+  expect(new Set(latestOf)).toEqual(new Set(['1,2']));
   const warnings = screen.getByRole('region', { name: 'Warnings' });
   expect(await within(warnings).findByText(/High water here/)).toBeInTheDocument();
   expect(within(warnings).queryByText(/Far away|beside/)).toBeNull();
-  const incidents = screen.getByRole('region', { name: 'Incidents of the last 24 hours' });
-  expect(await within(incidents).findAllByRole('listitem')).toHaveLength(1); // known by its municipality only
+  // the gauge above it stands there always, with the usual time and not as one of its own
+  const above = await within(rivers).findByRole('region', { name: 'Upstream' });
+  expect(above).toHaveTextContent('Gauge above high water usually takes about 3.5 h from here to Gauge here');
+  // the air of the neighbours too
+  const air = screen.getByRole('region', { name: 'Dust in the air now' });
+  expect(await within(air).findByRole('link', { name: 'Dust beside' })).toBeInTheDocument();
+  // beside the map: what goes on, what was, and further back with a click
+  const before = screen.getByRole('region', { name: 'Previous events' });
+  await waitFor(() => expect(within(before).getAllByRole('listitem').length).toBeGreaterThan(0));
+  const starts = () => new Set(calls.map((c) => new URL(c.url).searchParams).filter((q) => q.get('phase') === 'over').map((q) => q.get('start')));
+  expect(starts().size).toBe(1);
+  await userEvent.click(within(before).getByRole('button', { name: 'Show older' }));
+  await waitFor(() => expect(starts().size).toBe(2));
   const silent = screen.getByRole('region', { name: 'Stations that have gone silent' });
   const quiet = async () => (await within(silent).findAllByRole('link')).map((l) => l.textContent);
   expect(await quiet()).toEqual(['Silent here']);
@@ -120,6 +141,21 @@ test('its own dashboards: a card with how it is now, the same sentence on the pa
   } finally {
     BOARDS.splice(-3);
   }
+});
+
+test('without gauges there is no card for the rivers, and without any dashboard the page says so', async () => {
+  const travel = (items: object[]) => ({ 'GET /api/v1/rivers/travel-times': { body: { step_minutes: 30, reckoned_at: null, items, attribution: [] } } });
+  const none = { 'GET /api/v1/org/example': { body: { ...ANSWER, boards: ['floods'] } }, 'GET /api/v1/dashboards': { body: { may_create: false, items: [] } } };
+  stubApi({ ...TABLE, ...none, ...travel([]) });
+  await renderApp('/org/example/dashboards');
+  expect(await screen.findByText('No dashboard has been chosen yet.')).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Rivers and floods' })).toBeNull();
+  cleanup();
+  const gauge = (entity_id: number, name: string) => ({ entity_id, name, newest: [] });
+  stubApi({ ...TABLE, ...none, ...travel([{ from_gauge: gauge(1, 'Upper'), to_gauge: gauge(2, 'Lower'), waves: 0, lower_first: null, hours: null, below_hours: null, spans: [] }]), 'GET /api/v1/forecasts/rivers/series': { body: { group: 'rivers', items: [], attribution: [] } } });
+  await renderApp('/org/example/dashboards');
+  expect(await screen.findByRole('link', { name: 'Rivers and floods' })).toHaveAttribute('href', '/org/example/dashboards/floods');
+  expect(screen.queryByText('No dashboard has been chosen yet.')).toBeNull();
 });
 
 test('somebody else is told that there is no such page', async () => {

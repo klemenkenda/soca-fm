@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 /** The time, renewed every `everyMs`, so that ages on the page do not stand still. */
 export function useNow(everyMs = 30_000): number {
@@ -60,4 +60,18 @@ export function useNarrow(): boolean {
     },
     () => window.matchMedia?.(NARROW)?.matches ?? false,
   );
+}
+
+/** The width of an element, for a drawing that fills it. */
+export function useWidth() {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(900);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const seen = new ResizeObserver(([entry]) => entry && setWidth(entry.contentRect.width));
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
+  return [box, width] as const;
 }

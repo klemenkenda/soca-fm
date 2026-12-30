@@ -2231,6 +2231,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/org/{slug}/boards/air-noise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Air and noise in a municipality
+         * @description Dust at the places the caller may see: the newest hour, the last 24 hours, the last 14 days, by the hour of the
+         *     day, and in calm air and in an inversion against the other hours, over the last 28 days. Beside them the nearest
+         *     official station, with its years by weekday and heating season, and the noise of the last 28 days. Small sensors
+         *     are no official measurement. What there is too little of is null. Empty lists: nothing of it is measured there.
+         */
+        get: operations["air_and_noise_api_v1_org__slug__boards_air_noise_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/org/{slug}/emblem": {
         parameters: {
             query?: never;
@@ -3187,6 +3210,68 @@ export interface components {
              * @default
              */
             note: string;
+        };
+        /** AirNoise */
+        AirNoise: {
+            /**
+             * Area
+             * @enum {string}
+             */
+            area: "own" | "around";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /**
+             * Heights
+             * @description Metres above the sea of the thermometers that tell of an inversion.
+             */
+            heights: number[];
+            /**
+             * Inversion Now
+             * @description Null: not known.
+             */
+            inversion_now?: boolean | null;
+            /** Limits */
+            limits: {
+                [key: string]: components["schemas"]["DustLimit"][];
+            };
+            /** Noise */
+            noise: components["schemas"]["NoisePlace"][];
+            /** @description The nearest official station, wherever it is. */
+            official?: components["schemas"]["AirPlace"] | null;
+            /** Places */
+            places: components["schemas"]["AirPlace"][];
+        };
+        /** AirPlace */
+        AirPlace: {
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /**
+             * Official
+             * @description False: a small sensor, not to be judged by the limits as a station is.
+             */
+            official: boolean;
+            /**
+             * Own
+             * @description In the municipality itself.
+             */
+            own: boolean;
+            pm10?: components["schemas"]["Dust"] | null;
+            pm2_5?: components["schemas"]["Dust"] | null;
+            wind?: components["schemas"]["Wind"] | null;
         };
         /** Alert */
         Alert: {
@@ -4652,6 +4737,19 @@ export interface components {
              */
             view: "scene" | "force" | "year";
         };
+        /** ByHour */
+        ByHour: {
+            /**
+             * Days
+             * @description So many days are behind it.
+             */
+            days: number;
+            /**
+             * Means
+             * @description From 0 to 23 o'clock in Slovenia, each hour by its start.
+             */
+            means: (number | null)[];
+        };
         /** Catalogue */
         Catalogue: {
             /**
@@ -5197,6 +5295,20 @@ export interface components {
              */
             section: string;
         };
+        /**
+         * Compared
+         * @description The dust in some hours of the last 28 days, and in the others.
+         */
+        Compared: {
+            /** Hours */
+            hours: number;
+            /** Hours Else */
+            hours_else: number;
+            /** Mean */
+            mean: number;
+            /** Mean Else */
+            mean_else: number;
+        };
         /** Covered */
         Covered: {
             /** Key */
@@ -5505,6 +5617,19 @@ export interface components {
              */
             value: (number | null)[];
         };
+        /** DayValue */
+        DayValue: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Value
+             * @description None: too few hours of the day came.
+             */
+            value?: number | null;
+        };
         /** DaysSeries */
         DaysSeries: {
             /**
@@ -5711,6 +5836,72 @@ export interface components {
              * @example ok
              */
             status: string;
+        };
+        /** Dust */
+        Dust: {
+            by_hour?: components["schemas"]["ByHour"] | null;
+            /** @description With less than 1 m/s of wind at the same place. */
+            calm?: components["schemas"]["Compared"] | null;
+            /**
+             * Days
+             * @description The last 14 whole days.
+             */
+            days: components["schemas"]["DayValue"][];
+            /**
+             * First
+             * @description First day behind `weekdays` and `seasons`, at most five years ago.
+             */
+            first?: string | null;
+            /** @description While it was warmer 100 to 700 m higher up. */
+            inversion?: components["schemas"]["Compared"] | null;
+            /** Last */
+            last?: string | null;
+            /**
+             * Last 24H
+             * @description Mean of the last 24 hours; null when more than six are missing.
+             */
+            last_24h?: number | null;
+            /**
+             * Seasons
+             * @description October to April, then May to September.
+             */
+            seasons?: components["schemas"]["Season"][] | null;
+            /** Series Id */
+            series_id: number;
+            /**
+             * Ts
+             * Format: date-time
+             * @description Start of the newest hour.
+             */
+            ts: string;
+            /**
+             * Value
+             * @description Its mean, µg/m³.
+             */
+            value?: number | null;
+            /**
+             * Weekdays
+             * @description Means from Monday to Sunday; from four weeks on.
+             */
+            weekdays?: number[] | null;
+        };
+        /** DustLimit */
+        DustLimit: {
+            /**
+             * From Year
+             * @description Not in force before this year.
+             */
+            from_year?: number | null;
+            /**
+             * Value
+             * @description Mean of a day, µg/m³.
+             */
+            value: number;
+            /**
+             * Who
+             * @enum {string}
+             */
+            who: "eu" | "who";
         };
         /** Edge */
         Edge: {
@@ -8989,6 +9180,29 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** NoisePlace */
+        NoisePlace: {
+            /**
+             * All Day
+             * @description Level of day, evening and night (Lden), dB(A).
+             */
+            all_day: components["schemas"]["DayValue"][];
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /**
+             * Night
+             * @description Level at night, dB(A).
+             */
+            night: components["schemas"]["DayValue"][];
+            /** Own */
+            own: boolean;
+        };
         /**
          * OfficialWarningsWidget
          * @description ARSO's official warnings, in force and announced.
@@ -11350,6 +11564,13 @@ export interface components {
              * @description Null when it may not be told; then `below` is given.
              */
             value: number | null;
+        };
+        /** Season */
+        Season: {
+            /** Days */
+            days: number;
+            /** Mean */
+            mean: number;
         };
         /** SecondFactor */
         SecondFactor: {
@@ -14205,6 +14426,19 @@ export interface components {
             unit: string;
             /** Value */
             value: number;
+        };
+        /** Wind */
+        Wind: {
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /**
+             * Value
+             * @description m/s, mean of the hour.
+             */
+            value?: number | null;
         };
         /** WinterRoad */
         WinterRoad: {
@@ -21071,6 +21305,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Org"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    air_and_noise_api_v1_org__slug__boards_air_noise_get: {
+        parameters: {
+            query?: {
+                /** @description `around`: also in the neighbours. */
+                area?: "own" | "around";
+            };
+            header?: never;
+            path: {
+                /** @description The portal's name in addresses. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AirNoise"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */

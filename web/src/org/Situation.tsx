@@ -4,7 +4,6 @@ import { useMemo, useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useEventsBetween, useForecastSeries, type EventItem } from '../api/queries';
-import { Attribution } from '../components/Attribution';
 import { Link } from '../components/Link';
 import { SEVERITY_COLOUR, type Official } from '../components/board/official';
 import { OfficialIcon } from '../components/board/OfficialIcon';
@@ -18,16 +17,16 @@ import { groupOfImportant, IMPORTANT, inWeek } from '../important';
 import { placeName } from '../placeName';
 import { AreaMap } from './area/AreaMap';
 import css from './area/area.module.css';
-import { usePlaces, useWaters, waterColour, type Kind, type Place, type Water } from './area/data';
-import { Sign, useItems } from './area/items';
+import { usePlaces, useWaters, waterColour, type Place, type Water } from './area/data';
+import { Besides, Sign, useItems } from './area/items';
 import { areaAt, nearby, useOrg, type Org } from './context';
 import './words';
 
 const HOUR = 3_600_000;
 /** Gauges whose forecast is told, and kinds of events: all of the side has to be seen at once, for a wall does not scroll. */
 const MOST = 4;
-const WEEK = 7 * 24 * HOUR;
-const CARDS: Kind[] = ['gauge', 'water', 'weather', 'air', 'road', 'ground'];
+const DAY = 24 * HOUR;
+const WEEK = 7 * DAY;
 
 /** Of what the board of the country knows, that of the municipality and of those neighbours that are shown. */
 export function cutTo(data: Pick<BoardData, 'alerts' | 'expected' | 'official' | 'power' | 'road'>, org: Org) {
@@ -41,6 +40,16 @@ export function cutTo(data: Pick<BoardData, 'alerts' | 'expected' | 'official' |
     cuts: data.power?.cuts.filter(here) ?? [],
     road: data.road?.filter(here) ?? [],
   };
+}
+
+/** One warning of each hazard, the worst of it: a wall has room for a few words. */
+export function worstOf(official: Official[]): Official[] {
+  const by = new Map<string, Official>();
+  for (const [o] of gather(official)) {
+    const have = by.get(o!.hazard);
+    if (!have || (o!.severity > have.severity && have.announced === o!.announced)) by.set(o!.hazard, o!);
+  }
+  return [...by.values()].slice(0, 3);
 }
 
 /** What the rivers do, by the worst of them. `none`: no gauge there sends anything now. */
@@ -77,7 +86,9 @@ export function OrgSituation() {
     () => [...events.filter((e) => areaAt(org, e)).map((e): EventItem => ({ ...e.event, lon: e.lon, lat: e.lat })), ...shown.road.map((r) => r.e)],
     [events, shown.road, org],
   );
-  const items = useItems({ places, waters, events: day, cuts: shown.cuts, cards: CARDS });
+  // a cut that is planned for next week is not the state of now
+  const cuts = useMemo(() => shown.cuts.filter(({ e }) => Date.parse(e.t_start) <= hour + DAY), [shown.cuts, hour]);
+  const items = useItems({ places, waters, events: day, cuts });
   const clock = formatClock(now, lang);
   const failed = live.failed || sensors.isError || week.isError;
   const missing = failed || travel.isError;
@@ -89,18 +100,21 @@ export function OrgSituation() {
               <Link to="/" className={css.arrowBack} aria-label={t('org.board.back')} title={t('org.board.back')}>
                 ←
               </Link>
+              {org.emblem && <img className={css.emblem} src={org.emblem.url} alt={org.emblem.alt} />}
               <h1>{org.name}</h1>
             </span>
             <p className={css.say} role="status">
-              <Say places={places} waters={waters} official={shown.official} cuts={shown.cuts.length} pending={sensors.isPending || live.loading} />
+              <Say places={places} waters={waters} cuts={cuts.length} pending={sensors.isPending || live.loading} />
             </p>
-            {gather(shown.official).map(([o]) => (
-              <Warning key={o!.id} o={o!} />
+            {worstOf(shown.official).map((o) => (
+              <Warning key={o.id} o={o} />
             ))}
             <span className={css.clock}>{clock.time.slice(0, 5)}</span>
             {typeof document !== 'undefined' && document.fullscreenEnabled && (
-              <button type="button" className={css.full} onClick={() => void board.current?.requestFullscreen()}>
-                {t('org.board.full')}
+              <button type="button" className={css.full} onClick={() => void board.current?.requestFullscreen()} aria-label={t('org.board.full')} title={t('org.board.full')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+                </svg>
               </button>
             )}
           </div>
@@ -108,28 +122,24 @@ export function OrgSituation() {
           <div className={css.side}>
             {missing && <p role="alert">{t('org.overview.partMissing')}</p>}
             <Ahead waters={waters} expected={nearby(org, shown.expected.map((e) => ({ ...e, lon: e.alert.lon, lat: e.alert.lat }))).map(({ item: e }) => ({ id: e.alert.alert_id, title: e.alert.title, from: e.alert.expected!.from }))} />
+            <Besides places={places} />
             <LastDays events={past} pending={week.isPending} failed={week.isError} />
             <Working stations={(sensors.data?.stations ?? []).filter((s) => s.state !== 'off')} pending={sensors.isPending} />
           </div>
         <div className={css.credits}>
-          <Attribution credits={[...live.credits, ...(sensors.data?.attribution ?? []), ...(travel.data?.attribution ?? [])]} />
+          <Link to="/licences">{t('licences.title')}</Link>
         </div>
       </div>
     </main>
   );
 }
 
-/** How it is, in one sentence. Calm is said only of water below the marks of high water. */
-function Say({ places, waters, official, cuts, pending }: { places: Place[]; waters: Map<number, Water>; official: Official[]; cuts: number; pending: boolean }) {
-  const { t, i18n } = useTranslation();
+/** How it is, in one sentence. Calm is said only of water below the marks of high water; the warnings stand beside it. */
+function Say({ places, waters, cuts, pending }: { places: Place[]; waters: Map<number, Water>; cuts: number; pending: boolean }) {
+  const { t } = useTranslation();
   if (pending) return t('state.loading');
   const rivers = riversNow(places, waters);
   const parts = [t(`org.board.rivers.${rivers.state}`, { places: [...new Set(rivers.places.map((p) => placeName(p.name, t)))].join(', ') })];
-  const first = official[0];
-  if (first) {
-    const hazard = t(`arso.kind.${first.hazard}`);
-    parts.push(first.announced ? t('org.board.warningFrom', { hazard, from: formatSoon(first.start, i18n.language) }) : t('org.board.warningNow', { hazard }));
-  }
   if (cuts > 0) parts.push(t('org.board.cuts', { count: cuts }));
   return `${parts.join(', ')}.`;
 }

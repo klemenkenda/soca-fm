@@ -31,8 +31,6 @@
     "noRivers": "Tu ni podatkov z nobene vodomerne postaje.",
     "air": "Prašni delci v zraku zdaj",
     "noAir": "Tu ni podatkov o prašnih delcih.",
-    "events": "Dogodki zadnjih 24 ur",
-    "noEvents": "Tu ne vemo za nobenega.",
     "silent": "Postaje, ki so utihnile",
     "noSilent": "Nobena. Vse postaje, ki jih tu spremljamo, pošiljajo podatke.",
     "noStations": "Tu še ne spremljamo nobene postaje.",
@@ -53,6 +51,7 @@
     "none": "Nobena nadzorna plošča še ni izbrana."
   },
   "area": {
+    "vehicles": "{{n}} vozil/h",
     "from": "iz: {{name}}",
     "usually": "običajno {{n}} h do {{to}}",
     "silent": "ne pošilja",
@@ -80,6 +79,7 @@
     "full": "Čez ves zaslon",
     "map": "Zemljevid stanja: {{name}}",
     "ahead": "Kaj prihaja",
+    "here": "V občini zdaj",
     "week": "Zadnjih 7 dni",
     "nothing": "V zadnjih 7 dneh ni bilo dogodkov.",
     "last": "zadnji: {{time}}",
@@ -92,8 +92,6 @@
     "ofMark": "{{share}} % prve visokovodne vrednosti",
     "flowNote": "Pretok zdaj in najvišji v napovedi modela; ni uradna napoved.",
     "official": "ARSO: {{hazard}}, {{severity}}",
-    "warningFrom": "opozorilo ({{hazard}}) od {{from}}",
-    "warningNow": "velja opozorilo ({{hazard}})",
     "cuts_one": "{{count}} izklop elektrike",
     "cuts_two": "{{count}} izklopa elektrike",
     "cuts_few": "{{count}} izklopi elektrike",
@@ -106,5 +104,29 @@
       "unknown": "Reke ne naraščajo"
     },
     "back": "Nazaj na pregled"
+  },
+  "happening": {
+    "ahead": "Zdaj in kmalu",
+    "noAhead": "Zdaj se nič ne dogaja in nič ni napovedano.",
+    "before": "Prejšnji dogodki",
+    "noBefore_one": "V zadnjem {{count}} dnevu ni bilo dogodkov.",
+    "noBefore_two": "V zadnjih {{count}} dneh ni bilo dogodkov.",
+    "noBefore_few": "V zadnjih {{count}} dneh ni bilo dogodkov.",
+    "noBefore_other": "V zadnjih {{count}} dneh ni bilo dogodkov.",
+    "older": "Pokaži starejše"
+  },
+  "now": {
+    "hours_one": "Dogodki po urah, zadnji dan",
+    "hours_two": "Dogodki po urah, zadnja {{count}} dneva",
+    "hours_few": "Dogodki po urah, zadnji {{count}} dnevi",
+    "hours_other": "Dogodki po urah, zadnjih {{count}} dni"
+  },
+  "upstream": {
+    "title": "Gorvodno",
+    "hours": "visoka voda od tu do {{to}} običajno potuje približno {{n}} h",
+    "below": "visoka voda od tu do {{to}} običajno potuje manj kot eno uro",
+    "unknown": "koliko časa visoka voda od tu potuje do {{to}}, še ni mogoče povedati",
+    "note": "Po preteklih visokih vodah. Lahko je tudi hitrejša, zato to ni obljuba, koliko časa bo za pripravo.",
+    "failed": "Gorvodnih postaj ni bilo mogoče naložiti."
   }
 }

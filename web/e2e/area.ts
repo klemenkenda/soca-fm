@@ -60,6 +60,13 @@ export function area(table: Record<string, Answer>, calm = false): Record<string
     station('Ravno polje', 0.19, -0.05, 'meteo', [series('air_temperature', 1.2, 'Cel')], { municipality_id: 803 }),
     ...[0, 1, 2, 3].map((i) => station(`Bicycles ${i + 1}`, -0.012 + i * 0.009, -0.004 - i * 0.003, null, [series('bikes_available', 4 + i, '{count}')])),
   ];
+  // as in life: the neighbours have many places, and some stand close around the gauges
+  for (let i = 0; i < 90; i++) {
+    const [a, r] = [i * 2.4, 1.15 + (i % 9) * 0.09];
+    const [x, y] = i % 3 === 0 ? [-0.065 + 0.018 * Math.cos(a), 0.031 + 0.012 * Math.sin(a)] : [0.125 * r * Math.cos(a), 0.08 * r * Math.sin(a)];
+    const what = i % 3 === 0 ? series('bikes_available', 3, '{count}') : i % 3 === 1 ? series('pm10', 20, 'ug/m3') : series('traffic_flow', 300, '{vehicles}/h');
+    stations.push(station(`Many ${i}`, x, y, null, [what], { municipality_id: i % 3 === 0 ? own : 801 }));
+  }
   (table['GET /api/v1/org/example/sensors']!.body as { stations: object[] }).stations = stations;
   // the forecast and the marks of high water
   const list = gauges.map((g, i) => ({ s: g.series[0] as { series_id: number; last_value: number }, h: g.series[1] as { series_id: number; last_value: number }, name: g.name, mark: flows[i]![5], top: [96, 61, 188][i]! }));
