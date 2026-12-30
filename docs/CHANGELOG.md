@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The border of a portal's municipality is exact (code)
+
+The pages of a portal drew their municipality to about 30 m and its neighbours to about 300 m, though the register's
+borders are stored whole. The portal's answer now gives both, to about 2 m and 5 m; the map of the country is no longer
+asked for them. To deploy: `jobs restart api`, build the web.
+
 ## 2026-12-30: A portal is the whole of SOCA-DT, cut to its municipality (code)
 
 - `/org/<slug>` has the usual menu with its own pages and the name and emblem of the organisation beside "SOCA-DT", and no longer the menu of the whole site. The first page begins with the situation board.

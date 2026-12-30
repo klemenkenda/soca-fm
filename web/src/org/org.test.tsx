@@ -8,7 +8,7 @@ import { pagesOf } from './OrgPortal';
 
 const square = (x: number, y: number) => ({ type: 'Polygon', coordinates: [[[x, y], [x + 0.2, y], [x + 0.2, y + 0.2], [x, y + 0.2], [x, y]]] });
 const ANSWER = {
-  slug: 'example', title: 'Example', municipality: { entity_id: 1, name: 'Example' }, neighbours: [{ entity_id: 2, name: 'Next' }, { entity_id: 9, name: 'Not on the map' }],
+  slug: 'example', title: 'Example', municipality: { entity_id: 1, name: 'Example' }, neighbours: [{ entity_id: 2, name: 'Next', border: square(14.2, 46) }],
   bbox: [14, 46, 14.2, 46.2], bbox_around: [14, 46, 14.4, 46.2], border: square(14, 46), dashboards: ['second', 'first', 'hidden'], modules: ['dashboards', 'unknown', 'forecasts'],
   emblem: { url: '/api/v1/org/example/emblem', alt: 'The emblem of Example' },
 }; // prettier-ignore

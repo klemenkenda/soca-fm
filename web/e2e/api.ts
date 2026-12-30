@@ -809,7 +809,7 @@ export function org(table: Record<string, Answer>): Record<string, Answer> {
   const now = new Date().toISOString();
   table['GET /api/v1/org/example'] = {
     body: {
-      slug: 'example', title: 'Municipality of Example', municipality: id(own!), neighbours: [id(first!), id(third!)], bbox: [14.45, 45.65, 14.95, 45.95], bbox_around: [13.9, 45.65, 15.5, 45.95],
+      slug: 'example', title: 'Municipality of Example', municipality: id(own!), neighbours: [first!, third!].map((m) => ({ ...id(m), border: m.geometry })), bbox: [14.45, 45.65, 14.95, 45.95], bbox_around: [13.9, 45.65, 15.5, 45.95],
       border: own!.geometry, dashboards: ['rivers'], modules: ['situation', 'forecasts', 'dashboards'], emblem: null,
     },
   }; // prettier-ignore
