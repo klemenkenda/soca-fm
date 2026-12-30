@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The rivers and floods of a municipality, a dashboard of its portal (code)
+
+- `web/src/org/boards/floods`: the gauges from the upper reaches to the lowest one in the municipality as a scheme, with flow, level, ARSO's high-water levels and the usual travel times; the flow of the last seven days and our forecast at every gauge on one axis of time; rain and groundwater; what a 10-, 100- or 500-year flood would reach; the highest daily means on record.
+- It reads what the API already has. Shown where a municipality has gauges with known travel times. No restricted source is read.
+- To deploy: build the web.
+
 ## 2026-12-30: No dot outside the municipality on the map of its portal (code)
 
 - A larger area that only reaches into the municipality, such as a region, had its dot outside the border. It is no longer drawn, listed or counted there.

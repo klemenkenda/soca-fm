@@ -151,7 +151,7 @@ test('a visitor gets the login there, the same for every address, and the portal
 });
 
 test('the pages are those of its modules, in its order, and one unknown here is passed over', () => {
-  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'dashboards', 'dashboards/:slug', 'forecasts', 'entities/:id', 'series/:id', 'licences', 'account']);
+  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'dashboards', 'dashboards/floods', 'dashboards/:slug', 'forecasts', 'entities/:id', 'series/:id', 'licences', 'account']);
 });
 
 test('what lies in the municipality comes before what lies in a neighbour', () => {

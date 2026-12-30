@@ -1,0 +1,105 @@
+// The rivers as a scheme: from the upper gauges through the confluence to the lowest one, each with its flow and level now,
+// and between them how long high water usually takes.
+import { useTranslation } from 'react-i18next';
+
+import { Link } from '../../../components/Link';
+import type { Schemas } from '../../../api/client';
+import { ageSeconds, formatAge, formatNumber, formatSoon, formatUnit } from '../../../format';
+import { placeName } from '../../../placeName';
+import { isOld, newestOf, peakAhead, reached, trendOf, type Gauge, type Pair, type Place, type Reach } from './data';
+import { flowOf } from './useNow';
+import css from './floods.module.css';
+
+interface Props {
+  reaches: Reach[];
+  places: Map<number, Place>;
+  flows: Map<number, Schemas['SeriesChart']>;
+  now: number;
+}
+
+export function Scheme(props: Props) {
+  const { reaches } = props;
+  return (
+    <div className={css.scheme}>
+      {reaches.filter((r) => r.on === null).map((r) => <Fork key={r.gauges[0]!.entity_id} reach={r} {...props} />)}
+    </div>
+  ); // prettier-ignore
+}
+
+function Fork({ reach, ...props }: Props & { reach: Reach }) {
+  const above = props.reaches.filter((r) => r.on?.to_gauge.entity_id === reach.gauges[0]!.entity_id && r !== reach);
+  if (above.length === 0) return <Stretch reach={reach} {...props} />;
+  return (
+    <div className={css.fork}>
+      <div className={css.above}>
+        {above.map((r) => <Fork key={r.gauges[0]!.entity_id} reach={r} {...props} />)}
+      </div>
+      <Stretch reach={reach} {...props} />
+    </div>
+  ); // prettier-ignore
+}
+
+function Stretch({ reach, places, flows, now }: Props & { reach: Reach }) {
+  const { t } = useTranslation();
+  const river = places.get(reach.gauges.at(-1)!.entity_id)?.river;
+  return (
+    <section className={css.stretch} aria-label={river ?? reach.gauges.map((g) => g.name).join(', ')}>
+      {river && <h3>{river}</h3>}
+      <ol>
+        {reach.gauges.map((g, i) => {
+          const next = reach.between[i] ?? reach.on;
+          return (
+            <li key={g.entity_id}>
+              <GaugeNow gauge={g} chart={flows.get(g.entity_id)} now={now} />
+              {next && (
+                <p className={css.way}>
+                  {t('floods.way.to', { place: next.to_gauge.name })} <Way pair={next} />
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function Way({ pair }: { pair: Pair }) {
+  const { t, i18n } = useTranslation();
+  const number = (v: number) => formatNumber(v, i18n.language, 1);
+  if (pair.below_hours != null) return <b>{t('floods.way.below', { count: pair.below_hours, n: number(pair.below_hours) })}</b>;
+  if (!pair.hours) return <>{t('floods.way.unknown')}</>;
+  return (
+    <>
+      <b>{t('floods.way.usually', { n: number(pair.hours.median) })}</b> <small>{t('floods.way.half', { low: number(pair.hours.low), high: number(pair.hours.high) })}</small>
+    </>
+  );
+}
+
+function GaugeNow({ gauge, chart, now }: { gauge: Gauge; chart?: Schemas['SeriesChart']; now: number }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const flow = newestOf(gauge, 'discharge');
+  const level = newestOf(gauge, 'water_level');
+  const old = flow ? isOld(flow.ts, now) : true;
+  const above = flow && !old && chart ? reached(flow.value, chart.rules) : null;
+  const trend = !old && chart ? trendOf(chart.data.ts, chart.data.value) : null;
+  const peak = chart && !old ? peakAhead(chart, now) : null;
+  return (
+    <div className={css.gauge} data-level={above || undefined} data-old={old || undefined}>
+      <Link to={`/entities/${gauge.entity_id}`}>{placeName(gauge.name, t)}</Link>
+      <p className={css.flow}>
+        {flow ? <Link to={`/series/${flow.series_id}`}>{flowOf(flow.value, lang)}</Link> : t('floods.noFlow')}
+        {trend && <span className={css.trend}> {t(`floods.trend.${trend}`)}</span>}
+      </p>
+      <p className={css.small}>
+        {level && !isOld(level.ts, now) && <Link to={`/series/${level.series_id}`}>{t('floods.level', { value: `${formatNumber(level.value, lang, 0)} ${formatUnit(level.unit)}` })}</Link>}
+        {old && flow && <span>{formatAge(ageSeconds(flow.ts, now), lang)}</span>}
+      </p>
+      {above !== null && <p className={css.state}>{t(`floods.state.${Math.min(above, 3)}`)}</p>}
+      {peak && flow && peak.value > flow.value * 1.1 && (
+        <p className={css.small}>{t('floods.ahead', { flow: flowOf(peak.value, lang), high: flowOf(peak.high, lang), time: formatSoon(peak.at, lang) })}</p>
+      )}
+    </div>
+  );
+}

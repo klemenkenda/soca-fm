@@ -1,0 +1,136 @@
+// The rivers' dashboard: how the gauges stand to each other, what counts as a high water, and what the sentence says.
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
+
+import i18n from '../../../i18n';
+import { stubApi } from '../../../test/app';
+import { OrgContext, type Org } from '../../context';
+import { totalSince } from './Around';
+import { highWaters, peakAhead, reached, reachesOf, trendOf, type Pair } from './data';
+import { Past } from './Past';
+import { Scheme } from './Scheme';
+import { useNow } from './useNow';
+import { pathOf, Waves } from './Waves';
+
+const HOUR = 3_600_000;
+const NOW = Date.now();
+const iso = (hours: number) => new Date(NOW + hours * HOUR).toISOString();
+const gauge = (entity_id: number, name: string, flow = 10, ts = iso(-0.5)) => ({
+  entity_id, name, newest: [{ quantity: 'discharge' as const, series_id: entity_id * 10, value: flow, unit: 'm3/s', ts }, { quantity: 'water_level' as const, series_id: entity_id * 10 + 1, value: 110, unit: 'cm', ts }],
+}); // prettier-ignore
+type G = ReturnType<typeof gauge>;
+const pair = (from_gauge: G, to_gauge: G, more: Partial<Pair> = {}): Pair => ({ from_gauge, to_gauge, waves: 12, lower_first: 1, hours: { median: 3.5, low: 2, high: 4 }, below_hours: null, spans: [], ...more });
+const [A, B, C, D, E] = [gauge(1, 'Upper left'), gauge(2, 'Lower left'), gauge(3, 'Upper right'), gauge(4, 'Lower right'), gauge(5, 'Lowest', 12.8)];
+const PAIRS = [pair(A, B), pair(B, E, { hours: null, below_hours: 1 }), pair(C, D), pair(D, E, { hours: null, below_hours: 1 })];
+const RULES = [320, 489, 557].map((value, i) => ({ rule: `high_water_${i + 1}`, class: 'hazard' as const, level: i === 2 ? ('alarm' as const) : ('warning' as const), alerts: true, value, unit: 'm3/s', label: `level ${i + 1}`, compared: 'a reading', basis: 'ARSO' }));
+const chart = (values: number[], ahead: number[] = []) =>
+  ({
+    data: { ts: values.map((_, i) => iso(i - values.length + 0.5)), value: values, attribution: [] },
+    rules: RULES,
+    forecast: ahead.length ? { issue_time: iso(-2), values: ahead.map((v, i) => ({ ts: iso(i + 1), p10: v / 2, p50: v, p90: v * 1.5 })) } : null,
+  }) as unknown as Parameters<typeof peakAhead>[0];
+
+const ORG: Org = { slug: 'example', name: 'Example', emblem: null, municipality: { entity_id: 9, name: 'Example', geometry: { type: 'Polygon', coordinates: [] } }, neighbours: [], ids: [9], box: [14, 46, 14.2, 46.2], around: [14, 46, 14.2, 46.2], modules: [], dashboards: [] };
+const show = (what: React.ReactNode) =>
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <OrgContext value={ORG}>{what}</OrgContext>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+beforeEach(() => i18n.changeLanguage('en'));
+
+test('two rivers and the one below their confluence', () => {
+  const reaches = reachesOf(PAIRS);
+  expect(reaches.map((r) => r.gauges.map((g) => g.name))).toEqual([['Upper left', 'Lower left'], ['Upper right', 'Lower right'], ['Lowest']]);
+  expect(reaches.map((r) => r.on?.to_gauge.name ?? null)).toEqual(['Lowest', 'Lowest', null]);
+  expect(reachesOf([pair(A, B)]).map((r) => r.gauges.length)).toEqual([2]);
+  expect(reachesOf([])).toEqual([]);
+});
+
+test('levels, trend, highest forecast and the time that the running total covers', () => {
+  expect([10, 320, 500, 900].map((v) => reached(v, RULES))).toEqual([0, 1, 2, 3]);
+  expect(reached(900, [])).toBeNull(); // not known is not "below"
+  expect(trendOf([iso(-4), iso(-3), iso(0)], [10, 10, 14])).toBe('rising');
+  expect(trendOf([iso(-4), iso(-3), iso(0)], [10, 10, 10.5])).toBe('steady');
+  expect(trendOf([iso(-30), iso(0)], [10, 5])).toBeNull(); // nothing to compare with
+  expect(peakAhead(chart([10], [12, 40, 30]), NOW)).toMatchObject({ value: 40, high: 60 });
+  expect(peakAhead(chart([10]), NOW)).toBeNull();
+  expect(totalSince('2026-12-30T18:00:00Z')).toBe('2026-12-30T06:00:00.000Z');
+  expect(totalSince('2026-12-30T19:00:00Z')).toBe('2026-12-30T18:00:00.000Z');
+  expect(totalSince('2026-12-30T05:30:00Z')).toBe('2026-12-29T18:00:00.000Z');
+});
+
+test('days next to a higher one are the same high water', () => {
+  const values: (number | null)[] = Array.from({ length: 60 }, () => 5);
+  [values[10], values[11], values[12], values[40], values[41]] = [80, 100, 90, 70, null];
+  expect(highWaters('2020-01-01', values, 2).map((h) => [h.day.slice(0, 10), h.value])).toEqual([['2020-01-12', 100], ['2020-02-10', 70]]);
+});
+
+test('a curve is not drawn over a gap', () => {
+  expect(pathOf([{ t: 0, x: 0, y: 1 }, { t: HOUR, x: 1, y: 2 }, { t: 9 * HOUR, x: 9, y: 3 }])).toBe('M0.0 1.0L1.0 2.0M9.0 3.0');
+});
+
+test('the scheme says the flow, the state and the usual time, and gives an old reading its age', () => {
+  const old = gauge(1, 'Upper left', 10, iso(-30));
+  const flows = new Map([[5, chart([5, 5, 5, 5, 12.8], [20, 113])]]);
+  show(<Scheme reaches={reachesOf([pair(old, B), ...PAIRS.slice(1)])} places={new Map([[5, { river: 'The river', lon: null, lat: null, days: null }]])} flows={flows} now={NOW} />);
+  const lowest = screen.getByRole('region', { name: 'The river' });
+  expect(within(lowest).getByRole('link', { name: '12.8 m³/s' })).toHaveAttribute('href', '/series/50');
+  expect(lowest).toHaveTextContent('rising');
+  expect(lowest).toHaveTextContent("below ARSO's high-water levels");
+  expect(lowest).toHaveTextContent('Forecast: about 113 m³/s, at most some 170 m³/s');
+  expect(screen.getAllByText('usually 3.5 h')).toHaveLength(2);
+  expect(screen.getAllByText('less than 1 hour')).toHaveLength(2);
+  expect(screen.getByText(/30 hours ago/)).toBeVisible();
+});
+
+test('the waves stand from the upper gauge to the lowest, and tell the flow of the chosen time', async () => {
+  const flows = new Map([[1, chart([4, 9, 5, 4], [6, 7])], [5, chart([10, 10, 25, 12], [15, 20])]]);
+  show(<Waves reaches={reachesOf(PAIRS)} flows={flows} now={NOW} />);
+  expect(screen.getAllByRole('img').map((x) => x.getAttribute('aria-label'))).toEqual([expect.stringContaining('Upper left'), expect.stringContaining('Lowest')]);
+  expect(screen.getAllByText('first high-water level 320 m³/s')).toHaveLength(2); // far above the curves: named, not drawn
+  expect(screen.getByRole('button', { name: 'Now' })).toBeDisabled();
+  expect(screen.getByRole('slider')).toBeVisible();
+});
+
+test('past high waters name the period and that they are means of days', async () => {
+  stubApi({ 'GET /api/v1/series/days': { body: { first: '1953-01-01', series: [{ key: 'k', series_id: 1, entity_id: 5, unit: 'm3/s', values: [10, 423.3, 20] }], attribution: [] } } });
+  show(<Past gauges={[E]} places={new Map([[5, { river: null, lon: null, lat: null, days: 'k' }]])} />);
+  expect(await screen.findByText('423 m³/s')).toBeVisible();
+  expect(screen.getByText(/Means of whole days, from 1 Jan 1953 to 3 Jan 1953/)).toBeVisible();
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Gauge:' }), 'Lowest');
+});
+
+function Sentence() {
+  const now = useNow();
+  return <p data-tone={now.tone}>{now.state === 'ok' ? now.text : now.state}</p>;
+}
+const table = (lowest: G, highest: number | null) => ({
+  'GET /api/v1/rivers/travel-times': { body: { step_minutes: 30, reckoned_at: null, items: [pair(A, B), pair(B, lowest)], attribution: [] } },
+  'GET /api/v1/series/20/rules': { body: { series_id: 20, items: RULES } },
+  'GET /api/v1/series/50/rules': { body: { series_id: 50, items: RULES } },
+  'GET /api/v1/forecasts/rivers/series': { body: { group: 'rivers', model: 'm', issue_time: iso(-2), attribution: [], items: highest === null ? [] : [{ series_id: 50, highest, highest_at: iso(40) }] } },
+});
+
+test.each([
+  [E, null, 'ok', /^No high water: .* Lowest now has 12\.8 m³\/s\.$/],
+  [E, 113, 'ok', /^No high water: .* expects a rise at Lowest, to about 113 m³\/s/],
+  [E, 400, 'warning', /above ARSO's first high-water level\.$/],
+  [gauge(5, 'Lowest', 500), null, 'warning', /^High water: Lowest has 500 m³\/s, above ARSO's second/],
+  [gauge(5, 'Lowest', 600), null, 'critical', /third and highest/],
+])('the sentence: %#', async (lowest, highest, tone, words) => {
+  stubApi(table(lowest, highest));
+  show(<Sentence />);
+  const said = await screen.findByText(words);
+  expect(said).toHaveAttribute('data-tone', tone);
+});
+
+test('without gauges in the municipality there is nothing to show', async () => {
+  stubApi({ 'GET /api/v1/rivers/travel-times': { body: { step_minutes: 30, reckoned_at: null, items: [], attribution: [] } } });
+  show(<Sentence />);
+  expect(await screen.findByText('none')).toBeVisible();
+});

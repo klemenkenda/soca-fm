@@ -1,0 +1,92 @@
+{
+  "floods": {
+    "title": "Reke in poplave",
+    "now": {
+      "below": "Ni visoke vode: na vseh vodomernih postajah je pretok pod prvo visokovodno vrednostjo ARSO. {{place}}: zdaj {{flow}}.",
+      "unknown": "{{place}}: zdaj {{flow}}. Za nekatere postaje ARSO nima visokovodnih vrednosti.",
+      "above1": "Visoka voda: {{place}} ima {{flow}}, kar je nad prvo visokovodno vrednostjo ARSO.",
+      "above2": "Visoka voda: {{place}} ima {{flow}}, kar je nad drugo visokovodno vrednostjo ARSO.",
+      "above3": "Visoka voda: {{place}} ima {{flow}}, kar je nad tretjo, najvišjo visokovodno vrednostjo ARSO.",
+      "rises": "Naša napoved pričakuje porast, {{place}}: približno {{flow}} ({{time}}).",
+      "risesAbove": "Naša napoved pričakuje porast, {{place}}: približno {{flow}} ({{time}}), kar je nad prvo visokovodno vrednostjo ARSO.",
+      "silent": "Postaje več kot tri ure niso poslale podatkov, zato o rekah zdaj ni mogoče reči ničesar."
+    },
+    "noFlow": "pretok ni izmerjen",
+    "level": "vodostaj {{value}}",
+    "trend": {
+      "rising": "narašča",
+      "falling": "upada",
+      "steady": "se ne spreminja"
+    },
+    "state": {
+      "0": "pod visokovodnimi vrednostmi ARSO",
+      "1": "nad prvo visokovodno vrednostjo",
+      "2": "nad drugo visokovodno vrednostjo",
+      "3": "nad tretjo visokovodno vrednostjo"
+    },
+    "ahead": "Napoved: približno {{flow}}, največ okoli {{high}} ({{time}})",
+    "way": {
+      "to": "Visoka voda do postaje {{place}}:",
+      "usually": "običajno {{n}} h",
+      "half": "(polovica valov {{low}} do {{high}} h)",
+      "below_one": "manj kot {{n}} uro",
+      "below_two": "manj kot {{n}} uri",
+      "below_few": "manj kot {{n}} ure",
+      "below_other": "manj kot {{n}} ur",
+      "unknown": "še ni znano"
+    },
+    "scheme": {
+      "title": "Reke zdaj",
+      "note": "Časi so izračunani iz preteklih visokih voda. Niso obljuba, koliko časa bo na voljo za opozorilo: če dež pada niže, lahko najprej naraste spodnja postaja."
+    },
+    "waves": {
+      "title": "Val na poti",
+      "lead": "Pretok na vsaki postaji, od zgornjih do najnižje. Premaknite čas in videli boste, kako val potuje po reki.",
+      "at": "Pretok",
+      "expectedAt": "Pričakovano",
+      "now": "Zdaj",
+      "of": "Pretok, {{place}}: zadnjih sedem dni in napoved",
+      "scale": "merilo do {{flow}}",
+      "first": "prva visokovodna vrednost {{flow}}",
+      "missing": "Nekaterih krivulj ni bilo mogoče naložiti.",
+      "note": "Črtkano: naša napoved z območjem, v katerem naj bi bilo osem od desetih potekov. Upošteva vremensko napoved ECMWF in ni uradna napoved. Vsaka postaja ima svoje merilo. Opozorila izdaja ARSO."
+    },
+    "rain": {
+      "title": "Dež doslej",
+      "since": "od {{from}} do {{to}}",
+      "note": "Tekoča vsota ARSO, ki se dvakrat na dan začne znova."
+    },
+    "wells": {
+      "title": "Voda v tleh",
+      "below": "{{depth}} m pod površjem",
+      "note": "Podzemna voda sledi rekam in dežju počasi."
+    },
+    "zones": {
+      "title": "Kaj bi dosegla poplava",
+      "lead": "Uradna karta poplavnih območij, {{name}}. Izberite, kako veliko poplavo imate v mislih.",
+      "size": "Velikost poplave",
+      "Q10": "10-letna",
+      "Q100": "100-letna",
+      "Q500": "500-letna",
+      "means": {
+        "Q10": "Tako velika poplava pride v povprečju približno enkrat na deset let.",
+        "Q100": "V posameznem letu je možnost za tako poplavo približno 1 proti 100.",
+        "Q500": "V posameznem letu je možnost za tako poplavo približno 1 proti 500."
+      },
+      "buildings": "Stavbe na območju",
+      "people": "Prebivalci",
+      "ofAll": "od {{n}}",
+      "estimate": "ocena",
+      "uses": "Stavbe po rabi",
+      "things": "Pomembni objekti",
+      "note": "Karta kaže, do kod bi segla taka poplava. Ni napoved, in kar je zunaj, ni zagotovo varno. Ceste niso štete.",
+      "map": "Karta objektov",
+      "mapOf": "Karta poplavnih območij in vodomernih postaj"
+    },
+    "past": {
+      "title": "Najvišje vode doslej",
+      "gauge": "Postaja:",
+      "note": "Povprečja celih dni, od {{from}} do {{to}}. Nekaj ur je bila reka višja. Novejših visokih voda na seznamu še ni."
+    }
+  }
+}

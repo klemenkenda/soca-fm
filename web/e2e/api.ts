@@ -828,6 +828,69 @@ export function org(table: Record<string, Answer>): Record<string, Answer> {
   return table;
 }
 
+/** Two rivers with a gauge each above the municipality and one in it, and the gauge below their confluence. All invented. */
+export function rivers(table: Record<string, Answer>): Record<string, Answer> {
+  org(table);
+  const HOUR = 3_600_000;
+  const now = Math.floor(Date.now() / (HOUR / 2)) * (HOUR / 2);
+  const iso = (hours: number) => new Date(now + hours * HOUR).toISOString();
+  // name, river, size, hours that the wave needs to come so far, place
+  const all = [
+    ['Upper left', 'Left river', 0.5, 0, 14.5, 45.88], ['Lower left with a long name', 'Left river', 0.9, 3.5, 14.66, 45.85],
+    ['Upper right', 'Right river', 0.4, 0, 14.55, 45.72], ['Lower right', 'Right river', 0.8, 4, 14.68, 45.76],
+    ['Lowest', 'The river', 2, 5, 14.78, 45.8],
+  ] as const; // prettier-ignore
+  // a high water two days ago, and a larger one to come in a day and a half
+  const flow = (size: number, late: number, h: number) => size * (6 + 60 * Math.exp(-(((h + 48 - late) / 9) ** 2)) + 170 * Math.exp(-(((h - 36 - late) / 11) ** 2)));
+  const gauges = all.map(([name, , size, late], i) => ({
+    entity_id: 201 + i, name,
+    newest: [{ quantity: 'discharge', series_id: 210 + i, value: Math.round(flow(size, late, 0) * 10) / 10, unit: 'm3/s', ts: iso(0) }, { quantity: 'water_level', series_id: 220 + i, value: 90 + 10 * i, unit: 'cm', ts: iso(0) }],
+  })); // prettier-ignore
+  const credit = { ...CREDIT, attribution: 'Vir: ARSO' };
+  all.forEach(([name, river, size, late, lon, lat], i) => {
+    const hours = Array.from({ length: 337 }, (_, k) => k / 2 - 168);
+    const rules = [150, 230, 290].map((x, k) => ({ rule: `high_water_${k + 1}`, class: 'hazard', level: k === 2 ? 'alarm' : 'warning', alerts: true, value: x * size, unit: 'm3/s', label: `level ${k + 1}`, compared: 'a reading', basis: 'ARSO' }));
+    const series = { ...SERIES, series_id: 210 + i, entity_id: 201 + i, quantity: 'discharge', unit: 'm3/s' };
+    table[`GET /api/v1/series/${210 + i}/rules`] = { body: { series_id: 210 + i, items: rules } };
+    table[`GET /api/v1/series/${210 + i}/chart`] = {
+      body: {
+        series, rules, weather_km: null,
+        data: { ...DATA, series_id: 210 + i, unit: 'm3/s', ts: hours.map(iso), value: hours.map((h) => flow(size, late, h)), attribution: [credit] },
+        forecast: { kind: 'discharge', version: '1', step: 'PT1H', issue_time: iso(-3), values: Array.from({ length: 72 }, (_, k) => ({ ts: iso(k + 1), p10: flow(size, late, k + 1) * 0.6, p50: flow(size, late, k + 1), p90: flow(size, late, k + 1) * 1.5 })) },
+      },
+    };
+    table[`GET /api/v1/entities/${201 + i}`] = {
+      body: { entity_id: 201 + i, name, type: 'river_gauge', access_class: 'public', geom_quality: 'exact', lon, lat, attrs: { water_body: river }, relations: [], attribution: [credit], series: [{ ...SERIES, series_id: 230 + i, key: `days-${i}`, quantity: 'discharge', statistic: 'mean', period_s: 86_400, unit: 'm3/s', latest: null }] },
+    };
+  }); // prettier-ignore
+  const pair = (a: number, b: number, median: number | null) => ({ from_gauge: gauges[a], to_gauge: gauges[b], waves: 14, lower_first: 1, hours: median && { median, low: median - 1, high: median + 1 }, below_hours: median ? null : 1, spans: [] });
+  table['GET /api/v1/rivers/travel-times'] = { body: { step_minutes: 30, reckoned_at: iso(-1), items: [pair(0, 1, 3.5), pair(1, 4, null), pair(2, 3, 4), pair(3, 4, null)], attribution: [credit] } };
+  table['GET /api/v1/forecasts/rivers/series'] = { body: { group: 'rivers', model: 'river_mix', issue_time: iso(-3), attribution: [credit], items: [{ series_id: 214, place: 'Lowest', quantity: 'discharge', unit: 'm3/s', measured: 12, measured_at: iso(0), highest: flow(2, 5, 41), highest_at: iso(41) }] } };
+  table['GET /api/v1/forecasts/groundwater/series'] = { body: { group: 'groundwater', model: 'wells', issue_time: iso(-3), attribution: [credit], items: [{ series_id: 240, place: 'A well by the bridge', quantity: 'groundwater_level_rel_surface', unit: 'cm', measured: -412, measured_at: iso(-1), highest: null, highest_at: null }] } };
+  table['GET /api/v1/latest'] = { body: { items: [{ ...SERIES, series_id: 250, entity_id: 206, name: 'A rain gauge', lon: 14.7, lat: 45.8, value: 0.2, unit: 'mm', ts: iso(0), age_s: 60, official: true }], attribution: [credit] } };
+  table['GET /api/v1/entities/206'] = { body: { entity_id: 206, name: 'A rain gauge', type: 'weather_station', access_class: 'public', geom_quality: 'exact', lon: 14.7, lat: 45.8, attrs: {}, relations: [], attribution: [credit], series: [{ ...SERIES, series_id: 251, variable: 'tp_12h_acc', quantity: 'precipitation', unit: 'mm', latest: { ts: iso(0), value: 14.6 } }] } };
+  const days = Array.from({ length: 9000 }, (_, i) => 12 + 6 * Math.sin(i / 58) + (i % 1130 === 700 ? 150 + (i % 7) * 20 : 0));
+  table['GET /api/v1/series/days'] = { body: { first: '2000-01-01', series: [{ key: 'days-4', series_id: 234, entity_id: 205, unit: 'm3/s', values: days }], attribution: [credit] } };
+  const exposure = table['GET /api/v1/exposure']!.body as object;
+  const [of, size] = [{ people: 0, people_all: 0 }, { Q10: 0.1, Q100: 1, Q500: 2.2 } as Record<string, number>];
+  table['GET /api/v1/exposure'] = {
+    body: (_: unknown, url: URL) => {
+      const scenario = url.searchParams.get('scenario')!;
+      const n = (x: number) => Math.round(x * size[scenario]!);
+      return {
+        ...exposure, scenario,
+        items: [
+          { subject: 'building', category: 'residential', n: n(120), n_all: 4000, people: n(410), people_all: 12000 },
+          { subject: 'building', category: 'industrial', n: n(30), n_all: 300, ...of },
+          { subject: 'entity', category: 'school', n: n(1), n_all: 9, ...of },
+          { subject: 'entity', category: 'reservoir', n: n(2), n_all: 7, ...of },
+        ],
+      };
+    },
+  }; // prettier-ignore
+  return table;
+}
+
 /** An official warning of ARSO over some of the municipalities of `board`, `from` and `to` in hours from now. */
 export function officialWarning(
   id: number,
