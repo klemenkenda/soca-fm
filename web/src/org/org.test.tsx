@@ -1,8 +1,8 @@
 // The portal of an organisation: who sees it, what of the country is shown on it, and in which order.
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { person, renderApp, stubApi } from '../test/app';
+import { ANONYMOUS, person, renderApp, stubApi } from '../test/app';
 import { areaAt, nearby, type Org } from './context';
 import { pagesOf } from './OrgPortal';
 
@@ -82,15 +82,59 @@ test('somebody else is told that there is no such page', async () => {
   expect(screen.queryByRole('heading', { name: 'Example' })).toBeNull();
 });
 
-test('the menu leads to the portals of the reader', async () => {
+test('the menu has the pages of the portal, and the tab its name', async () => {
   stubApi(TABLE);
   await renderApp('/org/example');
   const menu = await screen.findByRole('navigation', { name: 'Main menu' });
-  expect(within(menu).getByRole('link', { name: 'Example' })).toHaveAttribute('href', '/org/example');
+  const links = within(menu).getAllByRole('link');
+  expect(links.map((l) => l.getAttribute('href'))).toEqual(['/org/example', '/org/example/dashboards', '/org/example/forecasts', '/org/example/licences']);
+  await waitFor(() => expect(document.title).toBe('SOCA-DT · Example'));
+  expect(screen.queryByRole('link', { name: 'The whole of SOCA-DT' })).toBeNull();
+});
+
+test('the menu of the whole site names no portal, not even to its member', async () => {
+  stubApi({ ...TABLE, 'GET /api/v1/sources': { body: { items: [], next: null } } });
+  await renderApp('/licences');
+  const menu = await screen.findByRole('navigation', { name: 'Main menu' });
+  expect(await within(menu).findByRole('link', { name: 'Scenarios' })).toBeInTheDocument(); // it is known who reads
+  expect(within(menu).queryByRole('link', { name: 'Example' })).toBeNull();
+});
+
+test('a member comes to the portal from the first page, an operator does not and has a way back from it', async () => {
+  stubApi(TABLE);
+  const { router } = await renderApp('/');
+  await waitFor(() => expect(router.state.location.pathname).toBe('/org/example'));
+  cleanup();
+  stubApi({ ...TABLE, 'GET /api/v1/auth/me': { body: person('operator', { orgs: [{ slug: 'example', title: 'Example' }] }) } });
+  const whole = await renderApp('/org/example');
+  expect(await screen.findByRole('link', { name: 'The whole of SOCA-DT' })).toHaveAttribute('href', '/');
+  await act(() => whole.router.navigate('/'));
+  expect(whole.router.state.location.pathname).toBe('/');
+});
+
+test('a member of several chooses one', async () => {
+  stubApi({ ...TABLE, 'GET /api/v1/auth/me': { body: person('viewer', { orgs: [{ slug: 'example', title: 'Example' }, { slug: 'other', title: 'Other' }] }) } });
+  await renderApp('/');
+  const main = await screen.findByRole('main');
+  expect((await within(main).findAllByRole('link')).map((l) => l.getAttribute('href'))).toEqual(['/org/example', '/org/other']);
+});
+
+test('a visitor gets the login there, the same for every address, and the portal is not asked for', async () => {
+  const seen: string[] = [];
+  for (const slug of ['example', 'no-such']) {
+    const calls = stubApi({ ...TABLE, 'GET /api/v1/auth/me': { body: ANONYMOUS }, 'GET /api/v1/auth/providers': { body: { providers: [] } } });
+    const { router } = await renderApp(`/org/${slug}`);
+    expect(await screen.findByLabelText('Password')).toBeVisible();
+    expect(router.state.location.pathname).toBe(`/org/${slug}`);
+    expect(calls.some((c) => c.url.includes('/api/v1/org/'))).toBe(false);
+    seen.push(screen.getByRole('main').textContent ?? '');
+    cleanup();
+  }
+  expect(seen[0]).toBe(seen[1]);
 });
 
 test('the pages are those of its modules, in its order, and one unknown here is passed over', () => {
-  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'dashboards', 'forecasts']);
+  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'dashboards', 'dashboards/:slug', 'forecasts', 'licences', 'account']);
 });
 
 test('what lies in the municipality comes before what lies in a neighbour', () => {

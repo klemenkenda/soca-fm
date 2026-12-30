@@ -1,5 +1,5 @@
 // What is going on in the municipality, and beside it when the neighbours are added: warnings, rivers and wells, air, events, and stations that are silent.
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Link } from '../components/Link';
@@ -10,13 +10,16 @@ import { useOfficial } from '../components/alerts/useOfficial';
 import { Attribution } from '../components/Attribution';
 import { centreOf, within } from '../components/board/marks';
 import { useIncidents } from '../components/board/useIncidents';
-import { Answer } from '../components/states';
+import { Answer, Loading } from '../components/states';
 import { formatAge, formatNumber, formatTime, formatUnit } from '../format';
 import { placeName } from '../placeName';
 import { useLatestIn, useOrgSensors } from './api';
 import { areaAt, nearby, useOrg, type Area } from './context';
+import { LabSamples } from './LabSamples';
 import { LocalSensors } from './LocalSensors';
 import css from './org.module.css';
+
+const Now = lazy(() => import('./Situation').then((m) => ({ default: m.Now })));
 
 /** Rows of a card before it says how many more there are. */
 const MOST = 8;
@@ -29,14 +32,23 @@ export function OrgOverview() {
   return (
     <>
       <p className={css.lead}>{t('org.overview.lead', { neighbours: org.neighbours.map((n) => n.name).join(', '), count: org.neighbours.length })}</p>
+      {org.modules.includes('situation') && (
+        <section className={css.now} aria-label={t('org.nav.situation')}>
+          <Suspense fallback={<Loading />}>
+            <Now />
+          </Suspense>
+        </section>
+      )}
       <div className={css.cards}>
         <Warnings />
         <Values title={t('org.overview.rivers')} quantities={['water_level', 'discharge']} none={t('org.overview.noRivers')} />
         <Values title={t('org.overview.air')} quantities={['pm10', 'pm2_5']} none={t('org.overview.noAir')} />
         <LocalSensors />
+        <LabSamples />
         <Events />
         <Silent />
       </div>
+      <p className={css.foot}>{t('org.for')}</p>
     </>
   );
 }

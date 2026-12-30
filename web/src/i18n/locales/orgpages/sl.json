@@ -24,6 +24,22 @@
       "noise_night": "hrup ponoči"
     }
   },
+  "orgLab": {
+    "title": "Laboratorijski vzorci rek",
+    "last": "zadnji vzorec: {{day}}",
+    "rest_one": "Še {{count}} meritev",
+    "rest_two": "Še {{count}} meritvi",
+    "rest_few": "Še {{count}} meritve",
+    "rest_other": "Še {{count}} meritev",
+    "about": "Vzorce vzamejo nekajkrat na leto in objavijo pozneje. Povedo, kako je bilo tisti dan, ne kako je danes.",
+    "quantity": {
+      "water_oxygen": "kisik",
+      "river_nitrate": "nitrat",
+      "water_ammonium": "amonij",
+      "water_total_phosphorus_po4": "fosfor (kot PO₄)",
+      "water_bod5": "poraba kisika v 5 dneh (BPK₅)"
+    }
+  },
   "orgSensors": {
     "title": "Senzorji",
     "lead": "Katera merilna mesta delujejo in katera je treba pogledati. Meritve imajo različne lastnike; čigavo je merilno mesto, piše ob njem. Česar ni že več kot dve leti, tu ni.",

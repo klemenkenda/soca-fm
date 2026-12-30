@@ -11,6 +11,7 @@ import { Catalogue } from './pages/Catalogue';
 import { DashboardsPage } from './pages/DashboardsPage';
 import { EntityPage } from './pages/EntityPage';
 import { ForecastsPage } from './pages/ForecastsPage';
+import { Home } from './pages/Home';
 import { Licences } from './pages/Licences';
 import { ModelPage } from './pages/ModelPage';
 import { OpsJobs } from './pages/ops/Jobs';
@@ -20,7 +21,6 @@ import { OpsFlow } from './pages/ops/Flow';
 import { OpsLoader } from './pages/ops/Loader';
 import { OpsOverview } from './pages/ops/Overview';
 import { OpsProcesses } from './pages/ops/Processes';
-import { Overview } from './pages/Overview';
 import { SeriesPage } from './pages/SeriesPage';
 import { Source } from './pages/Source';
 import { SituationPage } from './pages/SituationPage';
@@ -68,7 +68,7 @@ export interface Page {
 }
 
 export const PAGES: Page[] = [
-  { path: '', label: 'nav.situation', icon: 'situation', element: <Overview /> },
+  { path: '', label: 'nav.situation', icon: 'situation', element: <Home /> },
   { path: 'now', element: <Moved to="/" /> },
   {
     path: 'map',
@@ -154,7 +154,7 @@ export const PAGES: Page[] = [
   },
   {
     path: 'org/:slug/*',
-    least: 'viewer',
+    bare: true, // it has a frame of its own, and asks for the login itself
     element: (
       <Suspense fallback={<Loading />}>
         <OrgPortal />

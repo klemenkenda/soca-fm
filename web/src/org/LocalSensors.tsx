@@ -7,7 +7,7 @@ import { useQuantities } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { impossible, insteadOf } from '../components/possible';
 import { told } from '../components/remarks';
-import { ageSeconds, formatAge, formatNumber, formatTime, formatUnit } from '../format';
+import { ageSeconds, formatAge, formatLocalDay, formatNumber, formatTime, formatUnit } from '../format';
 import { useNow } from '../hooks';
 import { placeName } from '../placeName';
 import { useOrgSensors, type OrgSeries, type OrgStation } from './api';
@@ -20,6 +20,8 @@ const WATER = { water_oxygen: 1, water_oxygen_saturation: 0, water_temperature: 
 const TOWN = { air_temperature: 1, relative_humidity: 0, noise_level: 0 };
 /** Values of a place that are further apart than this do not share a time. */
 const TOGETHER_S = 3600;
+/** What comes once a day is of a day, and has no hour. */
+const DAILY_S = 82_800;
 
 /** The level of a day and that of its night are two measurements, not two values of one. */
 const wordOf = (s: OrgSeries) => (s.variable === 'noise_den' || s.variable === 'noise_night' ? s.variable : s.quantity!);
@@ -71,12 +73,13 @@ function Places({ title, digits, leaveOut }: { title: string; digits: Record<str
       <ul className={css.places}>
         {rows.map(({ station, values, beside }) => {
           const last = values.map((s) => s.last_ts!).reduce((a, b) => (Date.parse(a) > Date.parse(b) ? a : b));
+          const daily = values.every((s) => (s.interval_s ?? 0) >= DAILY_S);
           return (
             <li key={station.entity_id}>
               <span>
                 <Link to={`/entities/${station.entity_id}`}>{placeName(station.name, t)}</Link> {beside && <small className={css.beside}>{beside}</small>}
               </span>
-              <small>{formatTime(last, lang)}</small>
+              <small>{daily ? formatLocalDay(last, lang) : formatTime(last, lang)}</small>
               <span className={css.measured}>
                 {values.map((s) => {
                   const behind = Date.parse(last) - Date.parse(s.last_ts!) > TOGETHER_S * 1000;

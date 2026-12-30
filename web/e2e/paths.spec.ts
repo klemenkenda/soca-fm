@@ -2810,9 +2810,13 @@ for (const width of [1280, 390])
     await expect(page.getByRole('region', { name: 'Stations that have gone silent' })).toContainText('A gauge at the lower bridge');
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await fits();
-    const pages = page.getByRole('navigation', { name: 'Pages: Municipality of Example' });
+    const pages = page.getByRole('navigation', { name: 'Main menu' });
+    const go = async (name: string) => {
+      if (width < 900) await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await pages.getByRole('link', { name, exact: true }).click();
+    };
     // the board: the two fires are in the municipality, what is in the others of the country is not on it
-    await pages.getByRole('link', { name: 'Situation board' }).click();
+    await go('Situation board');
     const marks = page.getByRole('list', { name: 'Warnings, events and risks' }).getByRole('listitem');
     await expect(marks.filter({ hasText: 'fire' })).toHaveCount(1);
     await expect(marks.filter({ hasText: 'accident' })).toHaveCount(0);
@@ -2822,12 +2826,12 @@ for (const width of [1280, 390])
     await expect(marks.filter({ hasText: 'fire' })).toHaveCount(1);
     await expect(page.getByRole('main')).toHaveCount(1);
     await fits();
-    await pages.getByRole('link', { name: 'Forecasts' }).click();
+    await go('Forecasts');
     await expect(page.getByRole('region', { name: 'Rivers and streams now' })).toHaveCount(0); // the overview is gone
     await expect(page.getByRole('link', { name: 'A gauge at the upper bridge' })).toBeVisible();
     await expect(page.getByText('A gauge far away')).toHaveCount(0);
     await fits();
-    await pages.getByRole('link', { name: 'Dashboards' }).click();
+    await go('Dashboards');
     await expect(page.getByText('Dashboards chosen for this municipality.')).toBeVisible();
     await fits();
   });
@@ -2874,8 +2878,12 @@ for (const width of [1280, 390])
     await fits();
     await seen('sensors');
 
-    const pages = page.getByRole('navigation', { name: 'Pages: Municipality of Example' });
-    await pages.getByRole('link', { name: 'Map', exact: true }).click();
+    const pages = page.getByRole('navigation', { name: 'Main menu' });
+    const go = async (name: string) => {
+      if (width < 900) await page.getByRole('button', { name: 'Menu', exact: true }).click();
+      await pages.getByRole('link', { name, exact: true }).click();
+    };
+    await go('Map');
     const map = page.getByRole('region', { name: 'Map: Municipality of Example' });
     await expect(map).toBeVisible();
     await expect(page.getByText('Shown is what has sent a value in the last two years.')).toBeVisible();
@@ -2885,7 +2893,7 @@ for (const width of [1280, 390])
     await fits();
     await seen('map');
 
-    await pages.getByRole('link', { name: 'Objects' }).click();
+    await go('Objects');
     await expect(page.getByText('12 objects on the map')).toBeVisible();
     await expect(page.getByText('Reservoir')).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Map of objects: Municipality of Example' })).toBeVisible();

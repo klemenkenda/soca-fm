@@ -12,6 +12,18 @@ Times are local (CET) unless marked UTC.
 - To deploy, in this order: pull; `python -m soca_fm.store.river_day_repair check` (must say 132270 and 17557 `to_move`); a backup of the last night must exist; the same with `apply`, not beside the backup, the loader's nightly check or the job of the means; then `python -m soca_fm.store.stale --minutes 180 --rows 1000000000` for the hourly and daily means (what is left the nights do); at the end, when the means are done and a page has been looked at, the news (text in the PR). The copy in `data/repair/river-days` stays until somebody says otherwise. Neither connector is to be run between the pull and `apply`. No migration, no build of the web, no restart.
 - The training archive leaves these series out as samples; its first and last days are right after the next weekly judgement.
 
+## 2026-12-30: A portal is the whole of SOCA-DT, cut to its municipality (code)
+
+- `/org/<slug>` has the usual menu with its own pages and the name and emblem of the organisation beside "SOCA-DT", and no longer the menu of the whole site. The first page begins with the situation board.
+- Who has not logged in gets the login on the page itself, the same for every address. The members of an organisation, other than operators and admins, come to their portal from `/` as well.
+- The menu of the whole site names no portal, to nobody; "/" is "Slovenia now".
+- To deploy: build the web.
+
+## 2026-12-30: A portal shows the last laboratory samples of the rivers (code)
+
+- A card of its own on the first page: for each place the date of the last sample, five measurements, and the others behind one line. They are no longer missing only because they are not of today, and they do not stand among the values of now.
+- To deploy: build the web.
+
 ## 2026-12-30: A portal shows what has sent a value in the last two years (code)
 
 - `/org/{slug}/sensors`, and `/map/sites` and `/latest` with `municipality=`, leave out series whose newest value is more than two years old, and places with no other. The totals and the numbers on the map follow. What has been silent for less stays: finding it is what the page is for.
