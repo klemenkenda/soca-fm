@@ -1268,6 +1268,7 @@
   "eventLine": {
     "weather": { "fog": "Megla, zmanjšana vidljivost", "snow": "Sneg na cesti", "ice": "Poledica na cesti", "wind": "Močan veter na cesti", "water": "Voda na cesti" },
     "noEnd": "od {{from}}, konec ni znan",
+    "notReported": "ni v letnem poročilu",
     "depth": "globina {{v}} km",
     "felt": "čutili so ga",
     "megawatts": "ni na voljo do {{v}} MW",

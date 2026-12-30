@@ -18751,6 +18751,8 @@ export interface operations {
                 open?: boolean | null;
                 /** @description `now`: what is going on, the latest to begin first. `coming`: what is announced, the nearest first. `over`: what has ended, the latest to begin first. An intervention, whose end nobody states, counts as going on for six hours. Left out: all of them, by their start, the newest first. */
                 phase?: ("now" | "coming" | "over") | null;
+                /** @description Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there. */
+                once?: boolean;
                 /** @description Items per page: up to 1000, as GeoJSON up to 5000. */
                 limit?: number;
                 /** @description `next` of the page before; leave out for the first. */

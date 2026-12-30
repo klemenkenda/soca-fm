@@ -67,6 +67,18 @@ _LIVE = f"""WITH live AS MATERIALIZED (
   SELECT e.* FROM event e WHERE e.type = ANY(%(lasting)s) AND {_NOW}
   UNION ALL
   SELECT e.* FROM event e WHERE e.type = ANY(%(brief)s) AND e.t_start > %(brief_since)s AND {_NOW})"""
+# A row of the 112 live list that is another one's double. The report has the same incidents under other ids and fills up
+# over about a week, so a row counts until its incident is there: the same start and municipality. Its kind may differ, and
+# then the report's holds, which may be help to ill people. The live list itself repeats an incident with a corrected
+# start: the same time of report and municipality; then the row seen last counts. The day around only bounds the search.
+_LIVE_ROW = """starts_with({0}.type, 'intervention') AND {0}.attrs @> '{{"live": true}}'"""
+_DOUBLE = f"""({_LIVE_ROW.format("e")} AND EXISTS (
+  SELECT 1 FROM event o WHERE o.source_id = e.source_id AND {_LIVE_ROW.format("o")}
+    AND o.t_start BETWEEN e.t_start - interval '1 day' AND e.t_start + interval '1 day'
+    AND (o.event_id = e.event_id OR (o.attrs->>'reported' = e.attrs->>'reported' AND o.entity_id = e.entity_id))
+    AND ((o.last_seen, o.event_id) > (e.last_seen, e.event_id) OR EXISTS (
+      SELECT 1 FROM event r WHERE r.source_id = o.source_id AND r.t_start = o.t_start AND r.entity_id = o.entity_id
+        AND starts_with(r.type, 'intervention') AND NOT r.attrs @> '{{"live": true}}'))))"""
 _PHASE = {"coming": "e.t_start > %(now)s", "over": f"e.t_start <= %(now)s AND ({_NOW}) IS NOT TRUE"}
 
 
@@ -89,13 +101,15 @@ def events(
     before: tuple[dt.datetime, int] | None = None,
     limit: int = 100,
     geometry: bool = False,
+    once: bool = False,
 ) -> list[Row]:
     """Events that began in ``[start, end)``, newest first. ``types``: exactly these codes (see
     ``with_children``). ``ends_after``: only those with an end, and that later than this. ``open``: only those a polled feed still lists (or no longer lists).
     ``phase``: "now", "coming" or "over", as seen at ``now``; what is coming is in the order of its start, the nearest first.
     ``before``: the (start, id) of the last event of the page before. ``geometry``: also the
     geometry as GeoJSON text. ``municipalities``: in one of them, by the event's own place; one without a place by the
-    municipality it names, or by where the thing lies that it is tied to."""
+    municipality it names, or by where the thing lies that it is tied to. ``once``: an intervention that the live list and
+    the report have comes from the report only."""
     where = [access.clause("e.access_class", "e.source_id", event="e")]
     params: dict[str, Any] = {"limit": limit}
     if types is not None:
@@ -127,6 +141,8 @@ def events(
         params["min_severity"] = min_severity
     if open is not None:
         where.append("""e.attrs @> '{"open": true}'""" if open else """e.attrs @> '{"open": false}'""")
+    if once:
+        where.append(f"NOT {_DOUBLE}")
     down = phase != "coming"
     if phase is not None:
         at = now or dt.datetime.now(dt.UTC)

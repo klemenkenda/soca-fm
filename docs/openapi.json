@@ -33720,6 +33720,18 @@
             }
           },
           {
+            "description": "Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there.",
+            "in": "query",
+            "name": "once",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there.",
+              "title": "Once",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Items per page: up to 1000, as GeoJSON up to 5000.",
             "in": "query",
             "name": "limit",
