@@ -431,15 +431,15 @@ def test_the_sensors_of_the_municipality(portal):
     assert one[table["a1"]].interval_s == 600 and one[table["a1"]].last_value == 1.5
     assert at["Station 3"].municipality_id == town(twin, OWN)
 
-    # a member sees the alerts on data of the own municipality, here and nowhere else
+    # a member sees the alerts on data of the own municipality and the neighbours, here and nowhere else
     def titles(name, **more):
         got, at = ask(name, **more)
         return got.alerts_shown, {n: [a.title for s in p.series for a in s.alerts] for n, p in at.items()}
 
     assert titles("member") == (True, {"Station 3": ["No new values"], "Station 4": []})
-    around = {"Station 1": [], "Station 3": ["No new values"], "Station 4": []}
-    assert titles("member", area="around") == (False, around)
-    assert titles("duty", area="around") == (True, {**around, "Station 1": ["Next door"]})
+    around = {"Station 1": ["Next door"], "Station 3": ["No new values"], "Station 4": []}
+    assert titles("member", area="around") == (True, around)
+    assert titles("duty", area="around") == (True, around)
     assert (
         who["member"].get(V1 + "/alerts", params={"rule": "test_stale", "class": "data"}).json().get("items", []) == []
     )

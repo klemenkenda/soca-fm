@@ -70,7 +70,7 @@ def in_towns(geom: str, access: Access) -> str:
     municipality next door shares the border and is not in it."""
     towns = (
         "SELECT {} FROM entity o WHERE o.entity_id = ANY(%(towns)s) AND o.type = 'municipality' "
-        f"AND {access.clause('o.access_class')}"
+        f"AND {access.clause('o.access_class', place='o.entity_id')}"
     )
     inside = towns.format("ST_Buffer(ST_Union(o.geom), -0.0025)")
     return (
@@ -92,7 +92,7 @@ def sources(conn: Conn, access: Access, *, name: str | None = None) -> list[Row]
         LEFT JOIN (SELECT s.source_id, count(*) FILTER (WHERE {_IS_SERIES}) AS n_series,
                           count(*) FILTER (WHERE NOT {_IS_SERIES}) AS n_road_sections,
                           sum(coalesce(s.n_obs, 0))::bigint AS n_obs, min(s.first_ts) AS first_ts, max(s.last_ts) AS last_ts
-                   FROM series s WHERE {access.clause("s.access_class", "s.source_id")}
+                   FROM series s WHERE {access.clause("s.access_class", "s.source_id", "s.entity_id")}
                    GROUP BY s.source_id) n ON n.source_id = so.source_id
         WHERE ({access.clause("so.access_class", "so.source_id")} OR n.source_id IS NOT NULL)
           {"AND so.name = %(name)s" if name is not None else ""}
@@ -178,7 +178,7 @@ def entities(
     geometry of that entity. ``municipalities``: those in one of them. ``geometry``: also the geometry as GeoJSON text. ``best``: those that are called
     just as ``q`` first, what has a place before what has none, and a lake or a town before what is only named
     after it (``_NAMED_AFTER``), and ``q`` as a whole word before a part of a word; else in the order of their id."""
-    where = [access.clause("e.access_class"), existing("e"), "e.entity_id > %(after)s"]
+    where = [access.clause("e.access_class", place="e.entity_id"), existing("e"), "e.entity_id > %(after)s"]
     params: dict[str, Any] = {"after": after, "limit": limit}
     if type is not None:
         where.append("e.type = %(type)s")
@@ -192,7 +192,7 @@ def entities(
     if within is not None:
         where.append(
             "e.entity_id <> %(within)s AND ST_Intersects(e.geom, (SELECT o.geom FROM entity o "
-            f"WHERE o.entity_id = %(within)s AND {access.clause('o.access_class')}))"
+            f"WHERE o.entity_id = %(within)s AND {access.clause('o.access_class', place='o.entity_id')}))"
         )
         params["within"] = within
     if municipalities is not None:
@@ -202,7 +202,7 @@ def entities(
         where.append(
             "EXISTS (SELECT FROM series s JOIN quantity qn ON qn.quantity_id = s.quantity_id "
             "WHERE s.entity_id = e.entity_id AND qn.code = %(has_quantity)s "
-            f"AND {access.clause('s.access_class', 's.source_id')})"
+            f"AND {access.clause('s.access_class', 's.source_id', 's.entity_id')})"
         )
         params["has_quantity"] = has_quantity
     order = "e.entity_id"
@@ -236,11 +236,11 @@ def entity_types(conn: Conn, access: Access, *, municipalities: list[int] | None
                           array_remove(array_agg(DISTINCT split_part(e.attrs->>'origin', ':', 1))
                                        || array_agg(DISTINCT e.attrs->'register'->>'source')
                                        || array_agg(DISTINCT e.attrs->'power'->>'source'), NULL) AS origins
-                   FROM entity e WHERE {existing("e")} AND {access.clause("e.access_class")} AND {there} GROUP BY e.type) n ON n.type = t.code
+                   FROM entity e WHERE {existing("e")} AND {access.clause("e.access_class", place="e.entity_id")} AND {there} GROUP BY e.type) n ON n.type = t.code
         LEFT JOIN (SELECT type, jsonb_agg(jsonb_build_object('code', kind, 'n', n, 'n_placed', n_placed)
                                           ORDER BY n DESC, kind) AS kinds
                    FROM (SELECT e.type, {plants.kind()} AS kind, count(*) AS n, count(e.geom) AS n_placed
-                         FROM entity e WHERE e.type = ANY(%(plants)s) AND {existing("e")} AND {access.clause("e.access_class")} AND {there}
+                         FROM entity e WHERE e.type = ANY(%(plants)s) AND {existing("e")} AND {access.clause("e.access_class", place="e.entity_id")} AND {there}
                          GROUP BY 1, 2) x GROUP BY type) k ON k.type = t.code
         ORDER BY t.code
         """,
@@ -275,7 +275,7 @@ def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
                e.parent_id, e.valid_from, e.valid_to, e.access_class, e.attrs, ST_AsGeoJSON(e.geom, 6) AS geometry,
                {plants.kind()} AS plant_kind, {plants.power()} AS power_mw, {plants.power_source()} AS power_source
         FROM entity e CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
-        WHERE e.entity_id = %(id)s AND {access.clause("e.access_class")}
+        WHERE e.entity_id = %(id)s AND {access.clause("e.access_class", place="e.entity_id")}
         """,
         {"id": entity_id},
     )
@@ -285,7 +285,7 @@ def entity(conn: Conn, access: Access, entity_id: int) -> Row | None:
     out["xrefs"] = _rows(
         conn, "SELECT scheme, code FROM entity_xref WHERE entity_id = %(id)s ORDER BY scheme, code", {"id": entity_id}
     )
-    seen = f"{existing('o')} AND {access.clause('r.access_class')} AND {access.clause('o.access_class')}"
+    seen = f"{existing('o')} AND {access.clause('r.access_class')} AND {access.clause('o.access_class', place='o.entity_id')}"
     out["relations"] = _rows(
         conn,
         f"""
@@ -314,12 +314,12 @@ def related(
         f"""
         WITH RECURSIVE walk (entity_id, depth) AS (
             SELECT e.entity_id, 0 FROM entity e
-            WHERE e.entity_id = %(id)s AND {access.clause("e.access_class")}
+            WHERE e.entity_id = %(id)s AND {access.clause("e.access_class", place="e.entity_id")}
           UNION
             SELECT r.{there}, w.depth + 1
             FROM walk w JOIN relation r ON r.{here} = w.entity_id JOIN entity o ON o.entity_id = r.{there}
             WHERE w.depth < %(depth)s AND {existing("o")} {typed}
-              AND {access.clause("r.access_class")} AND {access.clause("o.access_class")}
+              AND {access.clause("r.access_class")} AND {access.clause("o.access_class", place="o.entity_id")}
         )
         SELECT e.entity_id, e.type, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, n.depth
         FROM (SELECT entity_id, min(depth) AS depth FROM walk GROUP BY entity_id) n
@@ -392,7 +392,7 @@ def catalogue(conn: Conn, access: Access, *, q: str | None = None) -> list[Row]:
     """The series the caller sees, counted by domain, quantity and source: the paths of the
     catalogue's graph. A few hundred rows; a series of no quantity counts under ``-``."""
     more, params = _browse_where({}, q)
-    where = " AND ".join([access.clause("s.access_class", "s.source_id"), _IS_SERIES, *more])
+    where = " AND ".join([access.clause("s.access_class", "s.source_id", "s.entity_id"), _IS_SERIES, *more])
     return _rows(
         conn,
         f"""
@@ -414,7 +414,7 @@ def variables(
     the most series first. ``name`` is what the registry calls them, where all of a variable's series
     have the same name. The window function counts what ``limit`` leaves out."""
     more, params = _browse_where({"source": source, "quantity": quantity}, q)
-    where = " AND ".join([access.clause("s.access_class", "s.source_id"), _IS_SERIES, *more])
+    where = " AND ".join([access.clause("s.access_class", "s.source_id", "s.entity_id"), _IS_SERIES, *more])
     params["limit"] = limit
     return _rows(
         conn,
@@ -443,7 +443,7 @@ def map_base(conn: Conn, access: Access, *, tolerance: float = 0.003) -> dict[st
     (over 40 km), each drawn on to where its water goes: the Poljanska Sora is long enough and the
     Sora, its last 10 km to the Sava, is a watercourse of its own. Geometries as GeoJSON text with
     five decimals (about a metre)."""
-    clause = access.clause("e.access_class")
+    clause = access.clause("e.access_class", place="e.entity_id")
     country = _rows(
         conn,
         f"""
@@ -527,7 +527,7 @@ def map_grid(conn: Conn, access: Access, *, tolerance: float = 0.0005) -> dict[s
     """The transmission grid for a map of its own: the lines with their voltage, the substations and the
     large plants. A line without a name says between which two substations it runs, where its ties give
     exactly two; with one or with three nothing is said. ``source``: the names of those to credit."""
-    seen = access.clause("e.access_class")
+    seen = access.clause("e.access_class", place="e.entity_id")
     source = "array_remove(ARRAY[split_part(e.attrs->>'origin', ':', 1), e.attrs->'register'->>'source', e.attrs->'power'->>'source'], NULL) AS source"
     lines = _rows(
         conn,
@@ -578,7 +578,7 @@ def map_sites(conn: Conn, access: Access, *, municipalities: list[int] | None = 
     position come apart, up to ``UNPLACED_MAX``. Road stretches are left out of both: they are lines of
     the map of objects. ``domain`` is said only where a source of waters has a pure weather station. ``municipalities``: only those in one of them,
     none without a position, and only series with a value of the last year (``RECENT``)."""
-    seen = f"{existing('e')} AND {access.clause('e.access_class')} AND {access.clause('s.access_class', 's.source_id')}"
+    seen = f"{existing('e')} AND {access.clause('e.access_class', place='e.entity_id')} AND {access.clause('s.access_class', 's.source_id', 's.entity_id')}"
     if municipalities is not None:
         seen += f" AND {places_in_towns('e', access)} AND {_LAST} >= {RECENT}"
     limits = {"skip": list(STRETCHES), "towns": municipalities}
@@ -635,7 +635,7 @@ def series(
     quantity. ``latest``: with the latest value. ``quantity="-"``: series of no quantity. The readings of road
     sections are no series: they come only for one entity, or when their kind is asked for. ``of_existing``: without
     those of places that have ended. ``municipalities``: of places in one of them."""
-    where = [access.clause("s.access_class", "s.source_id"), "s.series_id > %(after)s"]
+    where = [access.clause("s.access_class", "s.source_id", "s.entity_id"), "s.series_id > %(after)s"]
     if of_existing:
         where.append(f"NOT EXISTS (SELECT 1 FROM entity x WHERE x.entity_id = s.entity_id AND NOT {existing('x')})")
     if entity is None and kind is None:
@@ -644,7 +644,7 @@ def series(
     if municipalities is not None:
         where.append(
             f"s.entity_id IN (SELECT e.entity_id FROM entity e WHERE {places_in_towns('e', access)} "
-            f"AND {existing('e')} AND {access.clause('e.access_class')})"
+            f"AND {existing('e')} AND {access.clause('e.access_class', place='e.entity_id')})"
         )
         params["towns"] = municipalities
     if quantity == "-":
@@ -668,7 +668,7 @@ def series(
         where.append(_MATCH)
         params["q"] = like(q)
     query = _SERIES.format(
-        place=_PLACE.format(seen=access.clause("e.access_class")),
+        place=_PLACE.format(seen=access.clause("e.access_class", place="e.entity_id")),
         last=_LAST if latest else "s.last_ts",
         more=_LATEST_COLUMNS if latest else "",
         joins=_LATEST_JOINS if latest else "",
@@ -680,8 +680,8 @@ def series_in(conn: Conn, access: Access, series_ids: Sequence[int], municipalit
     """Those of the series that the caller may see whose place, seen too, lies in one of the municipalities."""
     rows = conn.execute(
         f"""SELECT s.series_id FROM series s JOIN entity e ON e.entity_id = s.entity_id
-             WHERE s.series_id = ANY(%(ids)s) AND {access.clause("s.access_class", "s.source_id")}
-               AND {existing("e")} AND {access.clause("e.access_class")} AND {places_in_towns("e", access)} ORDER BY s.series_id""",
+             WHERE s.series_id = ANY(%(ids)s) AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
+               AND {existing("e")} AND {access.clause("e.access_class", place="e.entity_id")} AND {places_in_towns("e", access)} ORDER BY s.series_id""",
         {"ids": list(series_ids), "towns": municipalities},
     ).fetchall()
     return [int(i) for (i,) in rows]
@@ -693,14 +693,14 @@ def series_one(conn: Conn, access: Access, *, series_id: int | None = None, key:
         raise ValueError("name the series by its id or by its key, not both")
     by = "s.series_id = %(id)s" if series_id is not None else "s.key = %(key)s"
     query = _SERIES.format(
-        place=_PLACE.format(seen=access.clause("e.access_class")),
+        place=_PLACE.format(seen=access.clause("e.access_class", place="e.entity_id")),
         last=_LAST,
         more=_LATEST_COLUMNS + ", s.meta",
         joins=_LATEST_JOINS,
     )
     found = _rows(
         conn,
-        f"{query} WHERE {by} AND {access.clause('s.access_class', 's.source_id')}",
+        f"{query} WHERE {by} AND {access.clause('s.access_class', 's.source_id', 's.entity_id')}",
         {"id": series_id, "key": key},
     )
     return found[0] if found else None
@@ -720,14 +720,14 @@ def series_with_latest(conn: Conn, access: Access, series_ids: Sequence[int]) ->
     """Of these ids, the series the caller may see, each with its latest value; of one that reaches into the future the
     value that holds now, where the past week has one."""
     query = _SERIES.format(
-        place=_PLACE.format(seen=access.clause("e.access_class")),
+        place=_PLACE.format(seen=access.clause("e.access_class", place="e.entity_id")),
         last=_LAST,
         more=_LATEST_COLUMNS,
         joins=_LATEST_JOINS,
     )
     rows = _rows(
         conn,
-        f"{query} WHERE s.series_id = ANY(%(ids)s) AND {access.clause('s.access_class', 's.source_id')} "
+        f"{query} WHERE s.series_id = ANY(%(ids)s) AND {access.clause('s.access_class', 's.source_id', 's.entity_id')} "
         "ORDER BY s.series_id",
         {"ids": list(series_ids)},
     )
@@ -754,7 +754,7 @@ def visible_series(conn: Conn, access: Access, series_ids: Sequence[int]) -> lis
         conn,
         f"""
         SELECT s.series_id, s.key, s.source_id, s.unit, s.period, s.first_ts, s.last_ts, s.n_obs
-        FROM series s WHERE s.series_id = ANY(%(ids)s) AND {access.clause("s.access_class", "s.source_id")}
+        FROM series s WHERE s.series_id = ANY(%(ids)s) AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
         ORDER BY s.series_id
         """,
         {"ids": sorted({int(i) for i in series_ids})},
@@ -766,7 +766,7 @@ def series_of_keys(conn: Conn, access: Access, keys: Sequence[str]) -> dict[str,
     found = _rows(
         conn,
         f"""SELECT s.key, s.series_id, s.source_id, s.entity_id, s.unit FROM series s
-             WHERE s.key = ANY(%s) AND {access.clause("s.access_class", "s.source_id")}""",
+             WHERE s.key = ANY(%s) AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}""",
         [list(keys)],
     )
     return {r["key"]: r for r in found}
@@ -777,7 +777,7 @@ def entities_of_codes(conn: Conn, access: Access, scheme: str, codes: Sequence[s
     found = _rows(
         conn,
         f"""SELECT x.code, x.entity_id FROM entity_xref x JOIN entity e USING (entity_id)
-             WHERE x.scheme = %s AND x.code = ANY(%s) AND {access.clause("e.access_class")}""",
+             WHERE x.scheme = %s AND x.code = ANY(%s) AND {access.clause("e.access_class", place="e.entity_id")}""",
         [scheme, list(codes)],
     )
     return {r["code"]: r["entity_id"] for r in found}
@@ -788,7 +788,7 @@ def line_entities(conn: Conn, access: Access, ids: Sequence[int]) -> set[int]:
     found = _rows(
         conn,
         f"""SELECT e.entity_id FROM entity e WHERE e.entity_id = ANY(%s) AND e.type = 'power_line'
-               AND {access.clause("e.access_class")}""",
+               AND {access.clause("e.access_class", place="e.entity_id")}""",
         [list(ids)],
     )
     return {r["entity_id"] for r in found}
@@ -802,7 +802,7 @@ def marked(
         conn,
         f"""SELECT s.key, o.ts FROM series s JOIN obs o USING (series_id) JOIN flag f ON f.flag_id = o.flag
              WHERE s.key = ANY(%s) AND f.code = %s AND o.ts >= %s AND o.ts < %s
-               AND {access.clause("s.access_class", "s.source_id")}""",
+               AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}""",
         [list(keys), flag, start, end],
     )
     return [(r["key"], r["ts"]) for r in found]
@@ -824,7 +824,7 @@ def network_stations(
     return _rows(
         conn,
         f"""WITH s AS (SELECT s.series_id, s.source_id, s.entity_id FROM series s JOIN source so USING (source_id)
-                        WHERE so.name = %(source)s AND s.variable = %(variable)s AND {access.clause("s.access_class", "s.source_id")}
+                        WHERE so.name = %(source)s AND s.variable = %(variable)s AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
                           AND (%(entities)s::bigint[] IS NULL OR s.entity_id = ANY(%(entities)s::bigint[]))),
                  m AS (SELECT o.series_id, percentile_cont(ARRAY[0.1, 0.5, 0.9]) WITHIN GROUP (ORDER BY o.value) AS p,
                               percentile_cont(0.5) WITHIN GROUP (ORDER BY o.value)
@@ -836,7 +836,7 @@ def network_stations(
             SELECT s.series_id, s.source_id, e.entity_id, e.name, ST_X(e.geom) AS lon, ST_Y(e.geom) AS lat,
                    m.p[1] AS low, m.p[2] AS middle, m.p[3] AS high, m.afternoon
               FROM s JOIN m USING (series_id) JOIN entity e USING (entity_id)
-             WHERE GeometryType(e.geom) = 'POINT' AND {access.clause("e.access_class")}
+             WHERE GeometryType(e.geom) = 'POINT' AND {access.clause("e.access_class", place="e.entity_id")}
              ORDER BY ST_X(e.geom), s.series_id""",
         {"source": source, "variable": variable, "start": start, "end": end, "fewest": fewest,
          "entities": None if entities is None else list(entities)},
@@ -872,7 +872,7 @@ def newest(conn: Conn, access: Access, key: str) -> Row | None:
         SELECT s.series_id, s.source_id, l.ts, l.value FROM series s JOIN series_latest l USING (series_id)
           LEFT JOIN flag f ON f.flag_id = l.flag
          WHERE s.key = %s AND l.value IS NOT NULL AND NOT coalesce(f.masks, false)
-           AND {access.clause("s.access_class", "s.source_id")}""",
+           AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}""",
         [key],
     )
     return found[0] if found else None
@@ -884,7 +884,7 @@ def by_day(conn: Conn, access: Access, keys: Sequence[str]) -> list[Row]:
     found = _rows(
         conn,
         f"""SELECT s.key, s.series_id, s.source_id, s.entity_id, s.unit FROM series s
-             WHERE s.key = ANY(%s) AND {access.clause("s.access_class", "s.source_id")}""",
+             WHERE s.key = ANY(%s) AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}""",
         [list(keys)],
     )
     days: dict[int, dict[Any, float]] = {r["series_id"]: {} for r in found}
@@ -905,7 +905,7 @@ def by_code(conn: Conn, access: Access, scheme: str, code: str) -> int | None:
     found = _rows(
         conn,
         f"""SELECT x.entity_id FROM entity_xref x JOIN entity e USING (entity_id)
-             WHERE x.scheme = %s AND x.code = %s AND {access.clause("e.access_class")}""",
+             WHERE x.scheme = %s AND x.code = %s AND {access.clause("e.access_class", place="e.entity_id")}""",
         [scheme, code],
     )
     return int(found[0]["entity_id"]) if found else None
@@ -920,7 +920,7 @@ def level_by_day(
     mine = _rows(
         conn,
         f"""SELECT series_id, source_id, key FROM series s
-             WHERE key = ANY(%s) AND {access.clause("s.access_class", "s.source_id")}""",
+             WHERE key = ANY(%s) AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}""",
         [[*daily, *readings]],
     )
     source = {r["series_id"]: r["source_id"] for r in mine}

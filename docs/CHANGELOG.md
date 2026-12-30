@@ -21,6 +21,12 @@ Times are local (CET) unless marked UTC.
 - They read the list of the sensors that the page asks for anyway. Without such a place there is no card; a sample of last year is not shown as now.
 - To deploy: build the web.
 
+## 2026-12-30: A portal opens sources in its own area only (code, D-236)
+
+- New key `grants` in the definition of a portal: sources that are not public, open to its members at places and events in its municipality and the neighbours, on every page. A grant on a source, as before, holds for the whole country and is another thing.
+- The sensors of a portal: members see the open alerts on data of the neighbours too.
+- To deploy: stop the loaders for the migration if one runs for long (it puts triggers on `entity` and `event`), pull, `alembic upgrade head` (0043), `jobs restart api`. No build of the web. Then `python -m soca_fm.auth org set FILE.json` with the list in the file, by an admin.
+
 ## 2026-12-30: A portal for an organisation: sensors, map, objects (code)
 
 - Three more pages under `/org/<slug>`: the measuring places with what works, is late or silent and who owns them; the map of the measurements and the map of objects, both opened on the municipality, with its border drawn and all around it pale.

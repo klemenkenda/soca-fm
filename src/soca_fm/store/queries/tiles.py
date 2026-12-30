@@ -126,7 +126,7 @@ def query(
         props += ", CASE WHEN e.attrs @> '{\"water_today\": true}' THEN true END AS changes"
         # what makes the electricity in a power plant, and how much of it at most
         props += f", {plants.kind()} AS plant, {plants.power()} AS mw"
-        where = f"e.geom && b.env4326 AND {existing('e')} AND {access.clause('e.access_class')}"
+        where = f"e.geom && b.env4326 AND {existing('e')} AND {access.clause('e.access_class', place='e.entity_id')}"
         if types:  # asked for by name: also areas, also from afar
             where += " AND e.type = ANY(%(types)s)"
             params["types"] = types
@@ -163,7 +163,7 @@ def query(
         source = "event e"
         props = "e.event_id AS id, e.type, e.severity, extract(epoch FROM e.t_start)::bigint AS t_start"
         where = (f"e.geom && b.env4326 AND e.t_start >= now() - make_interval(days => %(days)s) "
-                 f"AND {access.clause('e.access_class', 'e.source_id')}")  # fmt: skip
+                 f"AND {access.clause('e.access_class', 'e.source_id', event='e')}")  # fmt: skip
         geom = "ST_Transform(e.geom, 3857)"
     else:
         raise ValueError(f"not a layer: {layer!r}")
