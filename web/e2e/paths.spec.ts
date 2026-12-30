@@ -4,6 +4,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
+import { area } from './area';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -2826,15 +2827,14 @@ for (const width of [1280, 390])
     };
     // the board: the two fires are in the municipality, what is in the others of the country is not on it
     await go('Situation board');
-    const marks = page.getByRole('list', { name: 'Warnings, events and risks' }).getByRole('listitem');
+    const marks = page.getByRole('list', { name: 'Map of the situation: Municipality of Example' }).getByRole('listitem');
     await expect(marks.filter({ hasText: 'fire' })).toHaveCount(1);
     await expect(marks.filter({ hasText: 'accident' })).toHaveCount(0);
-    const reach = page.getByRole('checkbox', { name: 'With the neighbouring municipalities' });
-    await expect(reach).not.toBeChecked();
-    await reach.check();
-    await expect(marks.filter({ hasText: 'fire' })).toHaveCount(1);
     await expect(page.getByRole('main')).toHaveCount(1);
+    await expect(pages).toHaveCount(0); // it fills the window: no menu, only a way back
     await fits();
+    await page.getByRole('link', { name: 'Back to the overview' }).click();
+    await expect(first).toBeVisible();
     await go('Forecasts');
     await expect(page.getByRole('region', { name: 'Rivers and streams now' })).toHaveCount(0); // the overview is gone
     await expect(page.getByRole('link', { name: 'A gauge at the upper bridge' })).toBeVisible();
@@ -2961,4 +2961,23 @@ for (const width of [1280, 390])
     await expect(page).toHaveTitle(/Municipality of Example/);
     await expect(page.getByRole('main').locator('a[href^="/entities/"], a[href^="/series/"], a[href^="/catalogue"]')).toHaveCount(0);
     await fits();
+  });
+
+for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['calm', 1512, 812, true], ['wall', 2560, 1440, false], ['phone', 390, 844, false]] as const)
+  test(`the board of a portal, ${name}: the whole window, with the values at their places`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await serveApi(page, area(answers(READER), calm));
+    await page.goto('/org/example/situation');
+    const list = page.getByRole('list', { name: 'Map of the situation: Municipality of Example' });
+    await expect(list.getByRole('link', { name: /11\.6 m³\/s/ }).first()).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: calm ? 'Rivers calm.' : 'Water rising: Izmišljeno, warning (wind) from' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'What is coming' })).toContainText('188 m³/s');
+    await page.waitForTimeout(2000); // the ground comes from elsewhere
+    await page.screenshot({ path: info.outputPath(`board-${name}.png`), fullPage: name === 'phone' });
+    // no card lies over another
+    const boxes = await list.locator('[data-card]:not([data-off])').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
+    expect(boxes.length).toBeGreaterThan(name === 'phone' ? 2 : 7);
+    for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(false);
+    if (name === 'phone') expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    else for (const part of ['What is coming', 'Last 7 days', 'Sensors']) await expect(page.getByRole('region', { name: part })).toBeInViewport({ ratio: 0.95 });
   });

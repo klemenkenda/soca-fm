@@ -319,7 +319,7 @@ export function people(table: Record<string, Answer>) {
   return table;
 }
 
-type Answer = { status?: number; body: unknown; type?: string };
+export type Answer = { status?: number; body: unknown; type?: string };
 
 /** Five messages, the first two unread. */
 export function news(unread = 2) {

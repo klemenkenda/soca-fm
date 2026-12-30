@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The board of a portal fills the window, on the normal map (code)
+
+- No menu and no heading, only a way back; always with the neighbouring municipalities. On the site's map every gauge has its flow and level now, whether the water rises, and a colour by ARSO's high-water marks; the gauges upstream come in from the edge. Beside it weather, dust, roads, events and power cuts at their places.
+- Above: how it is in one sentence, and ARSO's warnings. At the side: the flow forecast, the last seven days, the sensors that work.
+- The drawing of a part of the country, which the first board was made of, is gone.
+- To deploy: build the web.
+
 ## 2026-12-30: The border of a portal's municipality is exact (code)
 
 The pages of a portal drew their municipality to about 30 m and its neighbours to about 300 m, though the register's

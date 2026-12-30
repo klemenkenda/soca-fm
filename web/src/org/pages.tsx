@@ -32,13 +32,15 @@ export interface OrgPage {
   /** Shows the municipality alone, until the reader adds the neighbours with the switch of the frame. The page needs to
    * do nothing for it: `useOrg` gives it no neighbours. */
   reach?: boolean;
+  /** Fills the window: no menu and no heading, only its own way back. */
+  bare?: boolean;
   Page: ComponentType;
 }
 
 /** A new page is a line here. Those without a module every portal has: the first page before the modules, the rest after. */
 export const ORG_PAGES: OrgPage[] = [
   { path: '', label: 'org.nav.overview', icon: 'org', reach: true, Page: OrgOverview },
-  { path: 'situation', module: 'situation', label: 'org.nav.situation', icon: 'board', reach: true, Page: OrgSituation },
+  { path: 'situation', module: 'situation', label: 'org.nav.situation', icon: 'board', bare: true, Page: OrgSituation },
   { path: 'forecasts', module: 'forecasts', label: 'org.nav.forecasts', icon: 'forecast', reach: true, Page: OrgForecasts },
   { path: 'dashboards', module: 'dashboards', label: 'org.nav.dashboards', icon: 'dashboards', Page: OrgDashboards },
   { path: 'dashboards/:slug', module: 'dashboards', Page: DashboardPage },

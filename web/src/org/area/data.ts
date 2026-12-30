@@ -1,0 +1,181 @@
+// What is measured in the municipality now, by place, as the map of the first page and that of the board show it.
+import { useQueries, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { api, unwrap, type Schemas } from '../../api/client';
+import { useQuantities, type SeriesRule } from '../../api/queries';
+import { impossible } from '../../components/possible';
+import { SEVERITY_COLOUR } from '../../components/board/official';
+import { useNow } from '../../hooks';
+import { useOrgSensors, type OrgStation } from '../api';
+import { useOrg, type Org } from '../context';
+
+const HOUR = 3_600_000;
+/** A value older than this is not "now". */
+export const OLD_S = 6 * 3600;
+/** Whether water rises is told from these hours, and from this much: less is the last digit of the gauge. */
+const TREND_H = 3;
+const ENOUGH: Record<string, (from: number) => number> = { water_level: () => 3, discharge: (from) => Math.max(0.1, 0.12 * Math.abs(from)) };
+
+export type Way = 'up' | 'down' | 'still';
+export interface Value {
+  quantity: string;
+  series_id: number;
+  value: number;
+  unit: string | null;
+  ts: string;
+  source?: string;
+}
+export type Kind = 'gauge' | 'water' | 'air' | 'weather' | 'road' | 'ground' | 'other';
+export interface Place {
+  id: number;
+  name: string;
+  lon: number;
+  lat: number;
+  kind: Kind;
+  values: Value[];
+  silent: boolean;
+  /** it lies in the municipality itself, not beside it */
+  own: boolean;
+  /** it lies above the municipality */
+  above: Schemas['TravelTime'] | null;
+}
+
+/** What a place is on the map by what it sends, in this order; the first that fits. */
+const KINDS: [Kind, string[]][] = [
+  ['gauge', ['discharge', 'water_level']],
+  ['water', ['water_oxygen', 'water_temperature', 'water_ph']],
+  ['road', ['traffic_flow', 'vehicle_speed']],
+  ['air', ['pm10', 'pm2_5']],
+  ['weather', ['air_temperature', 'precipitation', 'wind_speed']],
+];
+
+/** The newest value of each quantity; of several series of one, such as the two directions of a road, `join` tells what they are together. */
+export function valuesOf(station: OrgStation, now: number, bad: (value: number, unit: string | null, quantity: string) => boolean): Value[] {
+  const by = new Map<string, Value[]>();
+  for (const s of station.series) {
+    if (!s.quantity || s.last_value == null || s.state === 'off' || s.variable === 'noise_night') continue;
+    if (now - Date.parse(s.last_ts) > Math.max(OLD_S, 2 * (s.interval_s ?? 0)) * 1000 || bad(s.last_value, s.unit ?? null, s.quantity)) continue;
+    by.set(s.quantity, [...(by.get(s.quantity) ?? []), { quantity: s.quantity, series_id: s.series_id, value: s.last_value, unit: s.unit ?? null, ts: s.last_ts, source: s.source }]);
+  }
+  return [...by.values()].map((list) => {
+    const newest = list.reduce((a, b) => (Date.parse(b.ts) > Date.parse(a.ts) ? b : a));
+    if (newest.quantity === 'traffic_flow') return { ...newest, value: list.reduce((a, v) => a + v.value, 0) };
+    if (newest.quantity === 'vehicle_speed') return { ...newest, value: list.reduce((a, v) => a + v.value, 0) / list.length };
+    return newest;
+  });
+}
+
+export function kindOf(station: Pick<OrgStation, 'kind' | 'series'>): Kind {
+  if (station.kind === 'groundwater') return 'ground';
+  const sent = new Set(station.series.filter((s) => s.state !== 'off').map((s) => s.quantity));
+  return KINDS.find(([, quantities]) => quantities.some((q) => sent.has(q)))?.[0] ?? 'other';
+}
+
+/** The way of the water: the newest value against that of three hours before. Null when it cannot be told. */
+export function wayOf(quantity: string, ts: string[], value: (number | null)[]): Way | null {
+  const points = ts.flatMap((at, i) => (value[i] == null ? [] : [{ at: Date.parse(at), v: value[i] }]));
+  const last = points.at(-1);
+  if (!last) return null;
+  const before = points.filter((p) => last.at - p.at >= (TREND_H - 1) * HOUR).at(-1);
+  if (!before) return null;
+  const by = last.v - before.v;
+  return Math.abs(by) < (ENOUGH[quantity]?.(before.v) ?? Infinity) ? 'still' : by > 0 ? 'up' : 'down';
+}
+
+export function useTravelTimes(org: Org) {
+  const id = org.municipality.entity_id;
+  return useQuery({
+    queryKey: ['travel-times', id],
+    queryFn: () => unwrap(api.GET('/api/v1/rivers/travel-times', { params: { query: { municipality: [id] } } })),
+    refetchInterval: 300_000,
+  });
+}
+
+/** Every place with what it sends now, and the gauges above the municipality. */
+export function usePlaces() {
+  const { i18n } = useTranslation();
+  const org = useOrg();
+  const minute = Math.floor(useNow() / 60_000) * 60_000;
+  const quantities = useQuantities(i18n.language);
+  const sensors = useOrgSensors(org.slug, org.neighbours.length > 0 ? 'around' : 'own');
+  const travel = useTravelTimes(org);
+  const above = travel.data?.items;
+  const where = useQueries({
+    queries: [...new Set((above ?? []).map((p) => p.from_gauge.entity_id))].map((id) => ({
+      queryKey: ['entity', id, i18n.language],
+      queryFn: () => unwrap(api.GET('/api/v1/entities/{entity_id}', { params: { path: { entity_id: id } } })),
+      staleTime: Infinity,
+    })),
+    combine: (all) => all.flatMap((q) => (q.data ? [q.data] : [])),
+  });
+  const places = useMemo(() => {
+    const bad = (value: number, unit: string | null, q: string) => impossible(value, unit, quantities.data?.get(q));
+    const own = (sensors.data?.stations ?? []).flatMap((s): Place[] => {
+      if (s.state === 'off') return [];
+      const values = valuesOf(s, minute, bad);
+      return [{ id: s.entity_id, name: s.name, lon: s.lon, lat: s.lat, kind: kindOf(s), values, silent: s.state === 'silent' || values.length === 0, own: s.municipality_id === org.municipality.entity_id, above: null }];
+    });
+    const have = new Set(own.map((p) => p.id));
+    const higher = where.flatMap((e): Place[] => {
+      const pairs = (above ?? []).filter((p) => p.from_gauge.entity_id === e.entity_id);
+      const pair = pairs.find((p) => have.has(p.to_gauge.entity_id)) ?? pairs[0];
+      if (!pair || have.has(e.entity_id) || e.lon == null || e.lat == null) return [];
+      const values = pair.from_gauge.newest
+        .filter((v) => minute - Date.parse(v.ts) <= OLD_S * 1000)
+        .map((v): Value => ({ quantity: v.quantity, series_id: v.series_id, value: v.value, unit: v.unit ?? null, ts: v.ts }));
+      return [{ id: e.entity_id, name: e.name, lon: e.lon, lat: e.lat, kind: 'gauge', values, silent: values.length === 0, own: false, above: pair }];
+    });
+    return [...own, ...higher];
+  }, [sensors.data, where, above, quantities.data, minute, org]);
+  return { places, sensors, travel };
+}
+
+export interface Water {
+  way: Way | null;
+  /** how many of its high-water marks are passed; null where it has none */
+  passed: number | null;
+  /** the lowest of them, and of which series */
+  first: { series_id: number; value: number } | null;
+}
+
+/** How high the water of each gauge is by the marks that are published for it, and which way it goes. */
+export function useWaters(places: Place[]): Map<number, Water> {
+  const { i18n } = useTranslation();
+  const lang = i18n.language === 'sl' ? 'sl' : 'en';
+  const { gauges, series } = useMemo(() => {
+    const gauges = places.filter((p) => p.kind === 'gauge');
+    return { gauges, series: gauges.flatMap((p) => p.values.filter((v) => v.quantity === 'discharge' || v.quantity === 'water_level')) };
+  }, [places]);
+  const rules = useQueries({
+    queries: series.map((v) => ({
+      queryKey: ['series-rules', v.series_id, i18n.language],
+      queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/rules', { params: { path: { series_id: v.series_id }, query: { lang } } })),
+      staleTime: 3_600_000,
+    })),
+    combine: (all) => all.map((q) => (q.data?.items ?? []).filter((r: SeriesRule) => r.class === 'hazard')),
+  });
+  const start = new Date((Math.floor(useNow() / HOUR) - 9) * HOUR).toISOString();
+  const curves = useQueries({
+    queries: series.map((v) => ({
+      queryKey: ['last-hours', v.series_id, start],
+      queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/data', { params: { path: { series_id: v.series_id }, query: { start } } })),
+      refetchInterval: 600_000,
+    })),
+    combine: (all) => all.map((q) => q.data),
+  });
+  return useMemo(() => new Map(
+    gauges.map((p): [number, Water] => {
+      const mine = series.flatMap((v, i) => (p.values.includes(v) ? [{ v, rules: rules[i] ?? [], curve: curves[i] }] : []));
+      const marks = mine.flatMap((m) => m.rules.map((r) => ({ series_id: m.v.series_id, value: r.value, over: m.v.value >= r.value })));
+      const ways = mine.flatMap((m) => (m.curve ? [{ q: m.v.quantity, way: wayOf(m.v.quantity, m.curve.ts, m.curve.value) }] : []));
+      const way = ways.find((w) => w.q === 'water_level' && w.way)?.way ?? ways.find((w) => w.way)?.way ?? null;
+      const first = marks.length > 0 ? marks.reduce((a, b) => (b.value < a.value ? b : a)) : null;
+      return [p.id, { way, passed: marks.length > 0 ? marks.filter((m) => m.over).length : null, first }];
+    }),
+  ), [gauges, series, rules, curves]); // prettier-ignore
+}
+
+export const waterColour = (water: Water | undefined): string =>
+  water?.passed == null ? 'var(--seq-5)' : water.passed === 0 ? 'var(--emerald)' : SEVERITY_COLOUR[Math.min(3, water.passed) as 1 | 2 | 3];

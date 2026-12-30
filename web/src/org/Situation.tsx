@@ -1,77 +1,252 @@
-// The situation board (`pages/Board.tsx`) for the municipality, with its neighbours when they are added: the same rules and marks, and of
-// what goes on only what is there.
-import { useMemo } from 'react';
+// The board of the municipality with its neighbours, over the whole window, for a wall: how it is now in one sentence and ARSO's warnings above, the map with the
+// values at their places, and at the side what comes, what was in the last days, and whether the sensors work.
+import { useMemo, useRef, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useMapRoads } from '../api/queries';
+import { useEventsBetween, useForecastSeries, type EventItem } from '../api/queries';
 import { Attribution } from '../components/Attribution';
-import css from '../components/board/board.module.css';
+import { Link } from '../components/Link';
+import { SEVERITY_COLOUR, type Official } from '../components/board/official';
+import { OfficialIcon } from '../components/board/OfficialIcon';
+import { gather } from '../components/alerts/useOfficial';
 import { useLive, type BoardData } from '../components/board/live';
 import { centreOf, within } from '../components/board/marks';
-import { viewOf } from '../components/overview/geo';
-import { Loading } from '../components/states';
-import { useNarrow } from '../hooks';
-import { BoardPicture } from '../pages/Board';
-import { areaAt, useOrg, type Org } from './context';
-import own from './org.module.css';
+import { useEventNames } from '../components/overview/eventNames';
+import { formatClock, formatNumber, formatSoon, formatUnit } from '../format';
+import { useNow } from '../hooks';
+import { groupOfImportant, IMPORTANT, inWeek } from '../important';
+import { placeName } from '../placeName';
+import { AreaMap } from './area/AreaMap';
+import css from './area/area.module.css';
+import { usePlaces, useWaters, waterColour, type Kind, type Place, type Water } from './area/data';
+import { Sign, useItems } from './area/items';
+import { areaAt, nearby, useOrg, type Org } from './context';
+import './words';
 
-/** Of what the board has, that of the municipality and of those neighbours that are shown. */
-export function cutTo(data: BoardData, org: Org): BoardData {
-  const areas = [org.municipality, ...org.neighbours];
-  const ids = new Set(org.ids);
+const HOUR = 3_600_000;
+/** Gauges whose forecast is told. */
+const MOST = 8;
+const WEEK = 7 * 24 * HOUR;
+const CARDS: Kind[] = ['gauge', 'water', 'weather', 'air', 'road', 'ground'];
+
+/** Of what the board of the country knows, that of the municipality and of those neighbours that are shown. */
+export function cutTo(data: Pick<BoardData, 'alerts' | 'expected' | 'official' | 'power' | 'road'>, org: Org) {
   const here = (at: { lon?: number | null; lat?: number | null }) => areaAt(org, at) !== null;
-  const middles = areas.map((a) => centreOf(a.geometry)).filter((c) => c !== null);
-  const cuts = data.power?.cuts.filter(here) ?? [];
-  const cutEvents = new Set(cuts.map((c) => c.e.event_id));
+  const middles = [org.municipality, ...org.neighbours].map((a) => centreOf(a.geometry)).filter((c) => c !== null);
   return {
-    ...data,
     alerts: data.alerts.filter((a) => here(a.alert)),
     expected: data.expected.filter((a) => here(a.alert)),
-    events: data.events.filter(here),
-    // a warning is for a region: it stands in the first of the municipalities it covers, since its own middle is elsewhere
-    official: data.official.flatMap((o) => {
-      const at = middles.find(([lon, lat]) => within(lon, lat, o.geometry));
-      return at ? [{ ...o, lon: at[0], lat: at[1] }] : [];
-    }),
-    loads: new Map([...data.loads].filter(([id]) => ids.has(id))),
-    nowAtRisk: data.nowAtRisk.filter((r) => ids.has(r.row.municipality_id ?? 0)),
-    power: data.power && { ...data.power, cuts, items: data.power.items.filter((c) => cutEvents.has(c.e.event_id)) },
-    road: data.road?.filter(here),
+    // a warning is for a region: it counts when it covers the middle of one of the municipalities
+    official: data.official.filter((o) => middles.some(([lon, lat]) => o.geometry !== null && within(lon, lat, o.geometry))),
+    cuts: data.power?.cuts.filter(here) ?? [],
+    road: data.road?.filter(here) ?? [],
   };
 }
 
+/** What the rivers do, by the worst of them. `none`: no gauge there sends anything now. */
+export function riversNow(places: Place[], waters: Map<number, Water>): { state: 'none' | 'high' | 'rising' | 'calm' | 'unknown'; places: Place[] } {
+  const gauges = places.filter((p) => p.kind === 'gauge' && !p.silent && p.own);
+  if (gauges.length === 0) return { state: 'none', places: [] };
+  const high = gauges.filter((p) => (waters.get(p.id)?.passed ?? 0) > 0);
+  if (high.length > 0) return { state: 'high', places: high };
+  const rising = gauges.filter((p) => waters.get(p.id)?.way === 'up');
+  if (rising.length > 0) return { state: 'rising', places: rising };
+  return { state: gauges.some((p) => waters.get(p.id)?.passed === 0) ? 'calm' : 'unknown', places: [] };
+}
+
 export function OrgSituation() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const org = useOrg();
+  const now = useNow();
+  const board = useRef<HTMLDivElement>(null);
+  const live = useLive(lang, org.ids);
+  const shown = useMemo(() => cutTo(live, org), [live, org]);
+  const { places, sensors, travel } = usePlaces();
+  const waters = useWaters(places);
+  const hour = Math.floor(now / HOUR) * HOUR;
+  const groups = useMemo(() => [{ types: IMPORTANT }], []);
+  const week = useEventsBetween(groups, new Date(hour + HOUR - WEEK).toISOString(), new Date(hour + HOUR).toISOString(), org.ids);
+  const past = useMemo(
+    () => inWeek(week.items).filter((e) => Date.parse(e.t_start) <= now && !e.type.includes('warning') && e.type !== 'threshold_exceedance'),
+    [week.items, now],
+  );
+  const { events } = live;
+  // what began in the last day, and the weather on the roads now; the cuts come by themselves
+  const day = useMemo(
+    () => [...events.filter((e) => areaAt(org, e)).map((e): EventItem => ({ ...e.event, lon: e.lon, lat: e.lat })), ...shown.road.map((r) => r.e)],
+    [events, shown.road, org],
+  );
+  const items = useItems({ places, waters, events: day, cuts: shown.cuts, cards: CARDS });
+  const clock = formatClock(now, lang);
+  const failed = live.failed || sensors.isError || week.isError;
+  const missing = failed || travel.isError;
   return (
-    <>
-      <p className={own.lead}>{t('org.situation.lead')}</p>
-      <Now />
-    </>
+    <main ref={board} className={css.board}>
+      <div className={css.fit}>
+          <div className={css.strip}>
+            <span className={css.back}>
+              <Link to="/" className={css.arrowBack} aria-label={t('org.board.back')} title={t('org.board.back')}>
+                ←
+              </Link>
+              <h1>{org.name}</h1>
+            </span>
+            <p className={css.say} role="status">
+              <Say places={places} waters={waters} official={shown.official} cuts={shown.cuts.length} pending={sensors.isPending || live.loading} />
+            </p>
+            {gather(shown.official).map(([o]) => (
+              <Warning key={o!.id} o={o!} />
+            ))}
+            <span className={css.clock}>{clock.time.slice(0, 5)}</span>
+            {typeof document !== 'undefined' && document.fullscreenEnabled && (
+              <button type="button" className={css.full} onClick={() => void board.current?.requestFullscreen()}>
+                {t('org.board.full')}
+              </button>
+            )}
+          </div>
+          <AreaMap items={items} label={t('org.board.map', { name: org.name })} />
+          <div className={css.side}>
+            {missing && <p role="alert">{t('org.overview.partMissing')}</p>}
+            <Ahead waters={waters} expected={nearby(org, shown.expected.map((e) => ({ ...e, lon: e.alert.lon, lat: e.alert.lat }))).map(({ item: e }) => ({ id: e.alert.alert_id, title: e.alert.title, from: e.alert.expected!.from }))} />
+            <LastDays events={past} pending={week.isPending} failed={week.isError} />
+            <Working stations={(sensors.data?.stations ?? []).filter((s) => s.state !== 'off')} pending={sensors.isPending} />
+          </div>
+        <div className={css.credits}>
+          <Attribution credits={[...live.credits, ...(sensors.data?.attribution ?? []), ...(travel.data?.attribution ?? [])]} />
+        </div>
+      </div>
+    </main>
   );
 }
 
-/** The board alone, which the first page has too. */
-export function Now() {
+/** How it is, in one sentence. Calm is said only of water below the marks of high water. */
+function Say({ places, waters, official, cuts, pending }: { places: Place[]; waters: Map<number, Water>; official: Official[]; cuts: number; pending: boolean }) {
   const { t, i18n } = useTranslation();
-  const org = useOrg();
-  const narrow = useNarrow();
-  const live = useLive(i18n.language, org.ids);
-  const roads = useMapRoads();
-  const data = useMemo(() => cutTo(live, org), [live, org]);
-  // on a phone fewer units across, so that the names can be read
-  const part = useMemo(
-    () => ({ view: viewOf(org.around, narrow ? 420 : 1000), own: org.municipality.entity_id, all: new Set(org.ids) }),
-    [org, narrow],
-  );
-  const calm = data.alerts.length + data.expected.length + data.events.length + data.official.length + data.nowAtRisk.length + (data.power?.cuts.length ?? 0) + (data.road?.length ?? 0) === 0;
-  if (live.loading) return <Loading />;
+  if (pending) return t('state.loading');
+  const rivers = riversNow(places, waters);
+  const parts = [t(`org.board.rivers.${rivers.state}`, { places: [...new Set(rivers.places.map((p) => placeName(p.name, t)))].join(', ') })];
+  const first = official[0];
+  if (first) {
+    const hazard = t(`arso.kind.${first.hazard}`);
+    parts.push(first.announced ? t('org.board.warningFrom', { hazard, from: formatSoon(first.start, i18n.language) }) : t('org.board.warningNow', { hazard }));
+  }
+  if (cuts > 0) parts.push(t('org.board.cuts', { count: cuts }));
+  return `${parts.join(', ')}.`;
+}
+
+function Warning({ o }: { o: Official }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
   return (
-    <>
-      {calm && !live.failed && <p className={own.lead}>{t('org.situation.calm')}</p>}
-      <div className={css.around}>
-        <BoardPicture data={data} line={live.failed || roads.isError ? t('board.incomplete') : null} linked part={part} />
-      </div>
-      <Attribution credits={live.credits} />
-    </>
+    <span className={css.warning} data-announced={o.announced || undefined} style={{ '--tone': SEVERITY_COLOUR[o.severity] } as CSSProperties}>
+      <span className={css.sign} aria-hidden="true">
+        <OfficialIcon hazard={o.hazard} severity={o.severity} announced={o.announced} />
+      </span>
+      <span>
+        <b>{t('org.board.official', { hazard: t(`arso.kind.${o.hazard}`), severity: t(`arso.severity.${o.severity}`) })}</b>
+        <small>
+          {formatSoon(o.start, lang)}
+          {o.end && ` – ${formatSoon(o.end, lang)}`}
+        </small>
+      </span>
+    </span>
+  );
+}
+
+/** The highest flow that is forecast at each gauge, beside its first mark of high water; and what is expected to be passed. */
+function Ahead({ waters, expected }: { waters: Map<number, Water>; expected: { id: number; title: string; from: string }[] }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const org = useOrg();
+  const query = useForecastSeries('rivers', org.ids);
+  const marks = new Map([...waters.values()].flatMap((w) => (w.first ? [[w.first.series_id, w.first.value] as const] : [])));
+  // its own first, then as many of the neighbours as there is room for
+  const rows = nearby(org, (query.data?.items ?? []).filter((s) => s.quantity === 'discharge' && s.highest != null && s.highest_at)).slice(0, MOST);
+  return (
+    <section className={css.part} aria-label={t('org.board.ahead')}>
+      <h2>{t('org.board.ahead')}</h2>
+      <ul className={css.rows}>
+        {expected.map((e) => (
+          <li key={e.id}>
+            <span>{e.title}</span> <b>{formatSoon(e.from, lang)}</b>
+          </li>
+        ))}
+        {rows.map(({ item: s, area }) => {
+          const mark = marks.get(s.series_id);
+          const share = mark ? Math.min(1, s.highest! / mark) : null;
+          const tone = waterColour({ way: null, first: null, passed: share == null ? null : share >= 1 ? 1 : 0 });
+          return (
+            <li key={s.series_id}>
+              <span>
+                {placeName(s.place ?? '', t)} {area !== org.municipality && <small>{area.name}</small>}
+              </span>
+              <span>
+                {s.measured != null && <small>{formatNumber(s.measured, lang, s.measured < 10 ? 1 : 0)} → </small>}
+                <b>{`${formatNumber(s.highest!, lang, s.highest! < 10 ? 1 : 0)} ${formatUnit(s.unit)}`}</b> <small>{formatSoon(s.highest_at!, lang)}</small>
+              </span>
+              {share != null && (
+                <span className={css.meter} role="img" aria-label={t('org.board.ofMark', { share: formatNumber(share * 100, lang, 0) })} title={t('org.board.ofMark', { share: formatNumber(share * 100, lang, 0) })}>
+                  <span style={{ width: `${share * 100}%`, '--tone': tone } as CSSProperties} />
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {query.isPending ? <p>{t('state.loading')}</p> : rows.length + expected.length === 0 && <p>{t(query.isError ? 'org.overview.partMissing' : 'org.forecasts.none')}</p>}
+      {rows.length > 0 && <small>{t('org.board.flowNote')}</small>}
+    </section>
+  );
+}
+
+function LastDays({ events, pending, failed }: { events: EventItem[]; pending: boolean; failed: boolean }) {
+  const { t, i18n } = useTranslation();
+  const { nameOf } = useEventNames(i18n.language);
+  const by = new Map<string, EventItem[]>();
+  for (const e of events) {
+    const group = groupOfImportant(e.type) ?? e.type;
+    by.set(group, [...(by.get(group) ?? []), e]);
+  }
+  const rows = [...by].map(([group, list]) => ({ group, n: list.length, last: list.reduce((a, b) => (Date.parse(b.t_start) > Date.parse(a.t_start) ? b : a)) }));
+  rows.sort((a, b) => Date.parse(b.last.t_start) - Date.parse(a.last.t_start));
+  return (
+    <section className={css.part} aria-label={t('org.board.week')}>
+      <h2>{t('org.board.week')}</h2>
+      <ul className={css.rows}>
+        {rows.map(({ group, n, last }) => (
+          <li key={group}>
+            <span className={css.kind}>
+              <Sign e={last} />
+              <span>
+                <b>{n}×</b> {nameOf(group)}
+              </span>
+            </span>
+            <small>{t('org.board.last', { time: formatSoon(last.t_start, i18n.language) })}</small>
+          </li>
+        ))}
+      </ul>
+      {pending ? <p>{t('state.loading')}</p> : rows.length === 0 && !failed && <p>{t('org.board.nothing')}</p>}
+    </section>
+  );
+}
+
+function Working({ stations, pending }: { stations: { entity_id: number; name: string; state: string }[]; pending: boolean }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const silent = stations.filter((s) => s.state === 'silent');
+  const well = stations.length - silent.length;
+  const names = silent.slice(0, 4).map((s) => placeName(s.name, t)).join(', '); // prettier-ignore
+  if (pending || stations.length === 0) return null;
+  return (
+    <section className={css.part} aria-label={t('org.board.sensors')}>
+      <h2>{t('org.board.sensors')}</h2>
+      <p>
+        <span className={css.big}>{formatNumber(well, lang)}</span> {t('org.board.sending', { count: stations.length })}
+      </p>
+      <span className={css.meter} style={{ display: 'block' }} aria-hidden="true">
+        <span style={{ width: `${(well / stations.length) * 100}%`, '--tone': silent.length > 0 ? 'var(--state-warning)' : 'var(--emerald)' } as CSSProperties} />
+      </span>
+      {silent.length > 0 && <small>{t('org.board.silent', { names, more: silent.length > 4 ? ` +${silent.length - 4}` : '' })}</small>}
+    </section>
   );
 }
