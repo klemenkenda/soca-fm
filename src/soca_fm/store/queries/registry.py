@@ -73,7 +73,7 @@ def measuring_in_towns(some: str, access: Access) -> str:
             SELECT ST_Force2D(m.geom) AS geom FROM entity m -- unpacked here once, not for every place
              WHERE m.entity_id = ANY(%(towns)s) AND m.type = 'municipality' AND {access.clause("m.access_class", place="m.entity_id")}
         ), somewhere AS MATERIALIZED (
-            SELECT e.entity_id, e.type, e.geom FROM entity e WHERE e.entity_id IN (SELECT entity_id FROM {some})
+            SELECT e.entity_id, e.type, e.geom FROM entity e WHERE e.entity_id IN (SELECT entity_id FROM {some}) AND {existing("e")}
         ), inside AS MATERIALIZED (
             SELECT e.entity_id FROM somewhere e
              WHERE e.geom && (SELECT ST_SetSRID(ST_Extent(t.geom)::geometry, 4326) FROM town t) AND {told_in_towns("e", access)}
