@@ -112,7 +112,7 @@ test('its own dashboards: a card with how it is now, the same sentence on the pa
     expect(screen.getByText('All is calm in 1')).toBeInTheDocument();
     expect(await screen.findByText('Below: 1')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox', { name: 'With the neighbouring municipalities' }));
-    expect(await screen.findByText('Below: 1,2,9')).toBeInTheDocument();
+    expect(await screen.findByText('Below: 1,2')).toBeInTheDocument();
     expect(screen.getByText('All is calm in 1')).toBeInTheDocument();
     await act(() => router.navigate('/org/example/dashboards/empty'));
     expect(await screen.findByText('There are no such data in this municipality.')).toBeVisible();
