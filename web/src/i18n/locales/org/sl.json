@@ -1,8 +1,8 @@
 {
   "for": "Notranja stran za občino. Vidijo jo samo njena skupina in skrbniki.",
   "reach": "Tudi sosednje občine",
+  "whole": "Ves SOCA-DT",
   "nav": {
-    "label": "Strani: {{name}}",
     "overview": "Pregled",
     "situation": "Situacijska tabla",
     "forecasts": "Napovedi",

@@ -15,10 +15,11 @@ import { Card, NewPassword, Note, PROVIDERS, ProviderMark, Refusal } from '../co
 
 type Done = (done: { second_factor: boolean }) => void;
 
-export function Login() {
+/** `back`: where it leads when it stands on a page of its own, which is then the place of the page that needs it. */
+export function Login({ back }: { back?: string }) {
   const { t } = useTranslation();
   const [params] = useSearchParams();
-  const next = safeNext(params.get('next'));
+  const next = back ?? safeNext(params.get('next'));
   const me = useMe();
   const invited = params.has('invited');
   const invitation = useInvitation(invited);

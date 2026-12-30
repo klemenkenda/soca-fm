@@ -24,6 +24,8 @@ export interface Org {
   box: Box;
   /** With its neighbours. */
   around: Box;
+  /** The parts that it has, as the API names them. */
+  modules: string[];
   /** The dashboards chosen for it, in their order. */
   dashboards: string[];
 }
