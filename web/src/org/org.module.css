@@ -23,6 +23,10 @@
 .events svg { box-sizing: border-box; width: 24px; height: 24px; margin-top: 2px; padding: 4.5px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; background: var(--tone); border-radius: 50%; }
 .events small { display: block; color: var(--muted); font-size: 12.5px; }
 .area h3 { margin: 16px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+/* whether a forecast goes above a high-water level */
+.high { display: inline-block; margin-top: 4px; font-size: 12.5px; color: var(--muted); }
+.high[data-level] { padding: 1px 7px; color: var(--fg); font-weight: 600; background: var(--warn-wash); border-radius: 4px; }
+.high[data-level='3'] { background: var(--bad-wash); }
 .older { padding: 8px 4px; font: inherit; font-size: 13px; color: var(--accent); background: none; border: 0; cursor: pointer; }
 
 .lead { max-width: 76ch; margin: 0 0 22px; color: var(--muted); font-size: 15px; }

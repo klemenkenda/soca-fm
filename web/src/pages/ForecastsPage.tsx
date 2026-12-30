@@ -1,6 +1,6 @@
 // Everything that is forecast: a group at a time (rivers, air ...), how fresh and how good its model
 // is, and for every series what is measured now, what is expected and how good such forecasts were.
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -134,7 +134,17 @@ function Way({ from, to }: { from: number; to: number }) {
   );
 }
 
-export function GroupSeries({ group, daily, municipality }: { group: string; daily: boolean; municipality?: Within }) {
+interface Rows {
+  group: string;
+  daily: boolean;
+  municipality?: Within;
+  /** Where a place lies, to be told after its name; what has none comes first. */
+  beside?: (s: ForecastSeriesItem) => string | null;
+  /** Said under the values of a series. */
+  note?: (s: ForecastSeriesItem) => ReactNode;
+}
+
+export function GroupSeries({ group, daily, municipality, beside, note }: Rows) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const series = useForecastSeries(group, municipality);
@@ -157,7 +167,9 @@ export function GroupSeries({ group, daily, municipality }: { group: string; dai
             `${s.place ?? ''} ${s.name ?? ''}`.toLocaleLowerCase(lang).includes(search.trim().toLocaleLowerCase(lang)),
         );
         const wells = data.items.filter(isDepth);
-        const sorted = order === 'place' ? found : inOrder(found, order);
+        const near = (s: ForecastSeriesItem) => beside?.(s) ?? '';
+        const placed = beside ? [...found.filter((s) => !near(s)), ...found.filter(near).sort((a, b) => near(a).localeCompare(near(b), lang))] : found;
+        const sorted = order === 'place' ? placed : inOrder(found, order);
         const rows = all ? sorted : sorted.slice(0, SHOWN);
         return (
           <>
@@ -230,6 +242,7 @@ export function GroupSeries({ group, daily, municipality }: { group: string; dai
                             ) : (
                               <>
                                 <Link to={`/series/${s.series_id}`}>{s.place ?? seriesLabel(s, nameOf(s.quantity))}</Link>
+                                {near(s) && <small> · {near(s)}</small>}
                                 {s.place && !isDepth(s) && <span className={page.sub}>{seriesLabel(s, nameOf(s.quantity))}</span>}
                               </>
                             )}
@@ -263,6 +276,7 @@ export function GroupSeries({ group, daily, municipality }: { group: string; dai
                               </dd>
                             </dl>
                             )}
+                            {note?.(s)}
                           </td>
                           <td>
                             <Accuracy accuracy={s.accuracy} unit={s.unit} />

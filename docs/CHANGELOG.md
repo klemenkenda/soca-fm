@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The forecasts of a portal say what they mean for high water (code)
+
+- Under the forecast of a gauge: whether its highest value goes above ARSO's first, second or third high-water level, with that level. The places of the municipality come first, those of the neighbours after them with the name of theirs.
+- `/forecasts/{group}/series` gives the names of the series in the language asked for (`lang`); they were always English, also on the Slovenian pages.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: A portal has a page of its warnings (code)
 
 - `/org/<slug>/alerts`, second in the menu of every portal: ARSO's official warnings for it, what the forecasts expect, our open warnings with those of the neighbours under their names, and the past ones. Links to the alerts from within a portal lead there and no longer to the page of the whole country.
@@ -15,6 +21,12 @@ Times are local (CET) unless marked UTC.
 - A usual value stands on at least three days of the last 28 and says on how many. An hour in which a lane is missing is left out.
 - Restricted sources come only by the rights of who asks, and the answers are not kept in the shared cache.
 - To deploy: pull, `jobs restart api`, build the web. An admin adds `traffic` to `boards` in the definition and runs `org set`.
+
+## 2026-12-30: The water of a river, a dashboard of a portal (code)
+
+- `web/src/org/boards/riverWater`: what sensors in a river measure (temperature, oxygen, saturation, pH, redox), what each means, its usual day from the last 14 days, its course beside flow and air temperature, the water temperature at the gauges, and ARSO's laboratory samples over the years. No judgement of the water.
+- Shown where the definition of a portal names `river-water` among its `boards` and oxygen is measured in the municipality. What a reader may not see is left out by the API, as everywhere.
+- To deploy: build the web; an admin adds `river-water` to `boards` and runs `org set`.
 
 ## 2026-12-30: The board of a portal: only the water and what happens have words on the map (code)
 

@@ -98,7 +98,7 @@ function GaugeNow({ gauge, chart, now }: { gauge: Gauge; chart?: Schemas['Series
       </p>
       {above !== null && <p className={css.state}>{t(`floods.state.${Math.min(above, 3)}`)}</p>}
       {peak && flow && peak.value > flow.value * 1.1 && (
-        <p className={css.small}>{t('floods.ahead', { flow: flowOf(peak.value, lang), high: flowOf(peak.high, lang), time: formatSoon(peak.at, lang) })}</p>
+        <p className={css.small}>{t('floods.ahead', { flow: flowOf(peak.value, lang), high: flowOf(peak.high, lang), time: formatSoon(peak.at, lang) })}{peak.ends && ` ${t('floods.ends')}`}</p>
       )}
     </div>
   );

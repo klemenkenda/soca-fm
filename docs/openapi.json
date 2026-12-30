@@ -9829,7 +9829,7 @@
                 "type": "null"
               }
             ],
-            "description": "What the series is, in English.",
+            "description": "What the series is, in the caller's language.",
             "title": "Name"
           },
           "place": {
@@ -34613,6 +34613,28 @@
               ],
               "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
               "title": "Municipality"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
             }
           }
         ],

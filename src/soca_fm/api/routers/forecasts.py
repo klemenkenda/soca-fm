@@ -8,13 +8,14 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query, Request
 from starlette.responses import Response
 
+from soca_fm.registry import series_names
 from soca_fm.store.queries import alerts as queries
 from soca_fm.store.queries import forecasts as by_group
 from soca_fm.store.queries import registry
 
 from .. import cache, models
 from ..access import Access
-from ..deps import Caller, Database, Db, Towns, credits
+from ..deps import Caller, Database, Db, Lang, Towns, credits
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND
 
@@ -58,7 +59,7 @@ def forecast_groups(request: Request, db: Database, access: Caller) -> Response:
     responses=NOT_FOUND,
 )
 def forecast_series(
-    group: str, request: Request, db: Database, access: Caller, municipalities: Towns = None
+    group: str, request: Request, db: Database, access: Caller, lang: Lang, municipalities: Towns = None
 ) -> Response:
     """Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the
     highest and the last value it reaches, with the accuracy of the model on history. The whole curve is at `/series/{series_id}/forecast`."""
@@ -76,10 +77,11 @@ def forecast_series(
         good = by_group.accuracy(db.conn, access, group, found["model"], leads)
         for r in rows:
             r["accuracy"] = good.get(r["series_id"])
+            r["name"] = series_names.in_language(r["name"], lang)
         body = {"group": group, "model": found["model"], "issue_time": issued, "items": rows}
         return {**body, "attribution": credits(request, db, sources)}, sources
 
-    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build)
+    return cache.respond(request, access, ttl=cache.TTL_LIST, build=build, extra=(lang,))
 
 
 @router.get(
