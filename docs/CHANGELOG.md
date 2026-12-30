@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: No dot outside the municipality on the map of its portal (code)
+
+- A larger area that only reaches into the municipality, such as a region, had its dot outside the border. It is no longer drawn, listed or counted there.
+- To deploy: build the web.
+
 ## 2026-12-30: The border of a portal's municipality is exact (code)
 
 The pages of a portal drew their municipality to about 30 m and its neighbours to about 300 m, though the register's
