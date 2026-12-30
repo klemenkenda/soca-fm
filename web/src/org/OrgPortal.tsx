@@ -7,7 +7,7 @@ import { Route, Routes, useLocation, useParams } from 'react-router';
 
 import { Within } from '../components/Link';
 import { ApiError } from '../api/client';
-import { useMapBase, useMe, type MapBase } from '../api/queries';
+import { useMe } from '../api/queries';
 import { hasRole, returnPath } from '../auth';
 import { SiteName, TabName } from '../components/TabName';
 import { Answer, Loading } from '../components/states';
@@ -18,7 +18,7 @@ import { Login } from '../pages/Login';
 import { NotFound } from '../pages/NotFound';
 import { Frame } from '../shell/Shell';
 import { useOrgAnswer, type OrgAnswer } from './api';
-import { alone, OrgContext, type Area, type Box, type Org } from './context';
+import { alone, OrgContext, type Box, type Org } from './context';
 import css from './org.module.css';
 import { ORG_PAGES, type OrgPage } from './pages';
 
@@ -30,18 +30,14 @@ export const pagesOf = (modules: string[]): OrgPage[] => {
   return [first!, ...modules.flatMap((m) => ORG_PAGES.filter((p) => p.module === m)), ...all];
 };
 
-/** The answer with the outlines of the neighbours, which the map of the country has. */
-export function orgOf(answer: OrgAnswer, base: MapBase): Org {
-  const outline = new Map(base.municipalities.map((m) => [m.entity_id, m.geometry as Area['geometry']]));
+/** The answer as the pages are given it. */
+export function orgOf(answer: OrgAnswer): Org {
   return {
     slug: answer.slug,
     name: answer.title,
     emblem: answer.emblem ?? null,
     municipality: { ...answer.municipality, geometry: answer.border },
-    neighbours: answer.neighbours.flatMap((n) => {
-      const geometry = outline.get(n.entity_id);
-      return geometry ? [{ ...n, geometry }] : [];
-    }),
+    neighbours: answer.neighbours.map(({ border, ...n }) => ({ ...n, geometry: border })),
     ids: [answer.municipality, ...answer.neighbours].map((a) => a.entity_id),
     box: answer.bbox as Box,
     around: answer.bbox_around as Box,
@@ -71,19 +67,18 @@ export function OrgPortal() {
 function Portal({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const answer = useOrgAnswer(slug);
-  const base = useMapBase();
-  if (answer.data && base.data) return <Pages answer={answer.data} base={base.data} />;
+  if (answer.data) return <Pages answer={answer.data} />;
   return (
     <Frame home="/" tagline={t('app.tagline')} items={[]}>
-      {answer.error instanceof ApiError && answer.error.status === 404 ? <NotFound /> : <Answer query={answer}>{() => <Answer query={base}>{() => null}</Answer>}</Answer>}
+      {answer.error instanceof ApiError && answer.error.status === 404 ? <NotFound /> : <Answer query={answer}>{() => null}</Answer>}
     </Frame>
   ); // prettier-ignore
 }
 
-function Pages({ answer, base }: { answer: OrgAnswer; base: MapBase }) {
+function Pages({ answer }: { answer: OrgAnswer }) {
   const { t } = useTranslation();
   const me = useMe();
-  const org = useMemo(() => orgOf(answer, base), [answer, base]);
+  const org = useMemo(() => orgOf(answer), [answer]);
   const [wide, setWide] = useState(false); // holds from page to page
   const near = useMemo(() => (wide ? org : alone(org)), [org, wide]);
   const pages = pagesOf(answer.modules);

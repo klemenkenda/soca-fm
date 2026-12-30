@@ -2801,13 +2801,22 @@ test('the helper: a question, its steps, the answer in blocks, what was sent, an
 });
 
 for (const width of [1280, 390])
-  test(`the portal of an organisation at ${width} pixels: what lies there, and no page wider than the screen`, async ({ page }) => {
+  test(`the portal of an organisation at ${width} pixels: what lies there, and no page wider than the screen`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
-    await serveApi(page, org(answers(READER)));
+    const table = org(answers(READER));
+    (table['GET /api/v1/org/example']!.body as { modules: string[] }).modules.push('map');
+    await serveApi(page, table);
     await page.goto('/org/example');
     await expect(page.getByRole('heading', { level: 1, name: 'Municipality of Example' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Rivers and streams now' })).toContainText('A gauge at the upper bridge');
     await expect(page.getByRole('region', { name: 'Stations that have gone silent' })).toContainText('A gauge at the lower bridge');
+    // the normal map comes first, with its border and the two fires there as one mark; the layers wait to be asked for
+    const first = page.getByRole('region', { name: 'Map: Municipality of Example' });
+    await expect(first).toBeInViewport({ ratio: 0.5 });
+    await expect(first.locator('.leaflet-focus-pane path')).toHaveCount(2);
+    await expect(first.locator('.leaflet-alerts-pane .leaflet-marker-icon').filter({ hasText: /^2$/ })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Expand the layers' })).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`portal-first-${width}.png`), fullPage: true });
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await fits();
     const pages = page.getByRole('navigation', { name: 'Main menu' });
@@ -2864,6 +2873,9 @@ for (const width of [1280, 390])
     }; // prettier-ignore
     const type = (code: string, name: string, n: number) => ({ code, name, geom_kind: 'point', critical: true, n, n_placed: n, sources: [] });
     table['GET /api/v1/entities/types'] = { body: { items: [type('fire_station', 'Fire station', 12), type('reservoir', 'Reservoir', 3)], networks: [], attribution: [] } };
+    const site = (entity_id: number, name: string, lon: number) => ({ entity_id, name, type: 'monitoring_station', lon, lat: 45.8, n_series: 1, last_ts: now, groups: [{ kind: 'measured', source: 'arso_hydro', n: 1 }] });
+    // the region reaches into the municipality, and its middle lies outside
+    table['GET /api/v1/map/sites'] = { body: { sites: [site(5, 'Mill', 14.7), site(9, 'A whole region', 15.9)], unplaced: [] } };
     const api = await serveApi(page, table);
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     const seen = async (name: string) => info.attach(`${name}-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
@@ -2887,6 +2899,7 @@ for (const width of [1280, 390])
     const map = page.getByRole('region', { name: 'Map: Municipality of Example' });
     await expect(map).toBeVisible();
     await expect(page.getByText('Shown is what has sent a value in the last two years.')).toBeVisible();
+    await expect(page.getByText('1 place on the map')).toBeVisible();
     await expect(map.locator('.leaflet-focus-pane path')).toHaveCount(4); // what is pale, two neighbours, the border
     const asked = api.made.map((r) => new URL(r.url())).filter((u) => u.pathname === '/api/v1/map/sites');
     expect(asked.map((u) => u.searchParams.getAll('municipality').length)).toEqual([1]);
@@ -2927,4 +2940,29 @@ for (const width of [1280, 390])
     for (const words of ['oxygen 12 mg/L', 'oxygen saturation 98 %', 'temperature 4.2 °C', 'pH 8.1', 'redox 210 mV']) await expect(rivers.getByRole('link', { name: words, exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Temperature, humidity and noise' })).toContainText('noise, whole day 57');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+for (const width of [1280, 390])
+  test(`a series and its place within a portal at ${width} pixels: the frame stays, the links stay, and no page is wider than the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const table = org(answers(READER));
+    const series = table['GET /api/v1/series/2']!.body as object;
+    table['GET /api/v1/entities/1049'] = {
+      body: {
+        entity_id: 1049, name: 'A gauge with a rather long name at the lower bridge', type: 'gauge', geom_quality: 'exact', lon: 14.7, lat: 45.8, attrs: {}, xrefs: [], series: [series], attribution: [],
+        relations: [{ type: 'located_on', direction: 'out', entity_id: 7, name: 'A river' }],
+      },
+    }; // prettier-ignore
+    await serveApi(page, table);
+    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await page.goto('/org/example/series/2');
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page).toHaveTitle(/Municipality of Example/);
+    await fits();
+    await page.getByRole('main').locator('a[href^="/org/example/entities/"]').first().click();
+    await expect(page).toHaveURL(/\/org\/example\/entities\/\d+$/);
+    await expect(page.getByRole('heading', { level: 1, name: /^A gauge with a rather long name/ })).toBeVisible();
+    await expect(page).toHaveTitle(/Municipality of Example/);
+    await expect(page.getByRole('main').locator('a[href^="/entities/"], a[href^="/series/"], a[href^="/catalogue"]')).toHaveCount(0);
+    await fits();
   });

@@ -21,7 +21,7 @@ const empty = { items: [], next: null, attribution: [] };
 const table = (stations: object[]) => ({
   'GET /api/v1/auth/me': { body: person('viewer', { orgs: [{ slug: 'example', title: 'Example' }] }) },
   'GET /api/v1/news': { body: { unread: 0, items: [] } },
-  'GET /api/v1/org/example': { body: { slug: 'example', title: 'Example', municipality: { entity_id: 1, name: 'Example' }, neighbours: [{ entity_id: 2, name: 'Next' }], bbox: [14, 46, 14.2, 46.2], bbox_around: [14, 46, 14.4, 46.2], border: square(14), dashboards: [], modules: [], emblem: null } },
+  'GET /api/v1/org/example': { body: { slug: 'example', title: 'Example', municipality: { entity_id: 1, name: 'Example' }, neighbours: [{ entity_id: 2, name: 'Next', border: square(14.2) }], bbox: [14, 46, 14.2, 46.2], bbox_around: [14, 46, 14.4, 46.2], border: square(14), dashboards: [], modules: [], emblem: null } },
   'GET /api/v1/org/example/sensors': { body: { at: NOW, area: 'around', totals: {}, alerts_shown: false, attribution: [], stations } },
   'GET /api/v1/map/base': { body: { country: null, municipalities: [{ entity_id: 2, name: 'Next', geometry: square(14.2) }], rivers: [] } },
   'GET /api/v1/quantities': { body: { items: [] } },
@@ -45,12 +45,12 @@ test('the water of the own rivers comes first, each value a link, and a well is 
   const water = screen.getByRole('region', { name: 'Water in the rivers now' });
   const links = within(water).getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')]);
   expect(links).toEqual([
-    ['Weir here', '/entities/6'],
-    [expect.stringMatching(/^oxygen 12 mg\/L/), '/series/62'],
-    [expect.stringMatching(/^pH 8/), '/series/61'],
-    [expect.stringMatching(/^redox 210 mV 30 hours ago/), '/series/60'],
-    ['Weir beside', '/entities/5'],
-    [expect.stringMatching(/^temperature 4\.3 °C/), '/series/50'],
+    ['Weir here', '/org/example/entities/6'],
+    [expect.stringMatching(/^oxygen 12 mg\/L/), '/org/example/series/62'],
+    [expect.stringMatching(/^pH 8/), '/org/example/series/61'],
+    [expect.stringMatching(/^redox 210 mV 30 hours ago/), '/org/example/series/60'],
+    ['Weir beside', '/org/example/entities/5'],
+    [expect.stringMatching(/^temperature 4\.3 °C/), '/org/example/series/50'],
   ]);
   expect(within(water).getByText(/not an official assessment\. Some of them are not public\./)).toBeVisible();
   const town = screen.getByRole('region', { name: 'Temperature, humidity and noise' });

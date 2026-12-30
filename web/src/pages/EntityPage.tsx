@@ -87,7 +87,8 @@ function Nearby({ lon, lat }: { lon: number; lat: number }) {
 /** The API gives this many series of a place, in the order they were taken in; only whole Slovenia has more. */
 const MOST = 500;
 
-export function EntityPage() {
+/** `crumb`: another way back than the catalogue, for a page shown in a portal. */
+export function EntityPage({ crumb }: { crumb?: ReactNode } = {}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const id = Number(useParams().id);
@@ -99,11 +100,7 @@ export function EntityPage() {
 
   return (
     <>
-      {hasRole(me.data, 'viewer') && (
-        <p className={css.crumbs}>
-          <Link to="/catalogue">{t('catalogue.title')}</Link>
-        </p>
-      )}
+      {(crumb || hasRole(me.data, 'viewer')) && <p className={css.crumbs}>{crumb ?? <Link to="/catalogue">{t('catalogue.title')}</Link>}</p>}
       <Answer query={entity}>
         {(data) => {
           const groups = new Map<string, SeriesWithLatest[]>();
