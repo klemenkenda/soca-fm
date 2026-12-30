@@ -3854,6 +3854,100 @@
         "title": "ByHour",
         "type": "object"
       },
+      "CarPark": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: not known, or fewer than the spaces said to be free.",
+            "title": "Capacity"
+          },
+          "days": {
+            "description": "So many such days are behind `usual`.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "free": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: marked as out of order.",
+            "title": "Free"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own": {
+            "title": "Own",
+            "type": "boolean"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "since": {
+            "description": "Of its first count here.",
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean in this hour of such days; null below three weeks of counts.",
+            "title": "Usual"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat",
+          "own",
+          "series_id",
+          "ts",
+          "since",
+          "days"
+        ],
+        "title": "CarPark",
+        "type": "object"
+      },
       "Catalogue": {
         "additionalProperties": false,
         "properties": {
@@ -5190,6 +5284,64 @@
           "text"
         ],
         "title": "Citation",
+        "type": "object"
+      },
+      "CityTraffic": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "enum": [
+              "own",
+              "around"
+            ],
+            "title": "Area",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "bikes": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceValues"
+            },
+            "title": "Bikes",
+            "type": "array"
+          },
+          "day": {
+            "description": "What today is.",
+            "enum": [
+              "work",
+              "off"
+            ],
+            "title": "Day",
+            "type": "string"
+          },
+          "parks": {
+            "items": {
+              "$ref": "#/components/schemas/CarPark"
+            },
+            "title": "Parks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "area",
+          "day",
+          "parks",
+          "bikes"
+        ],
+        "title": "CityTraffic",
         "type": "object"
       },
       "ClosedEntity": {
@@ -38429,6 +38581,101 @@
           }
         },
         "summary": "Air and noise in a municipality",
+        "tags": [
+          "org"
+        ]
+      }
+    },
+    "/api/v1/org/{slug}/boards/city-traffic": {
+      "get": {
+        "description": "The car parks the caller may see with their free spaces, beside the usual ones in this hour once three weeks of\ncounts are there, and the bicycle stations with their free bikes and docks. A car park without a position is in no\nmunicipality and so not among them. The road counters are in `boards/traffic`. Empty lists: nothing of it is there.",
+        "operationId": "city_traffic_api_v1_org__slug__boards_city_traffic_get",
+        "parameters": [
+          {
+            "description": "The portal's name in addresses.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The portal's name in addresses.",
+              "examples": [
+                "example"
+              ],
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`around`: also in the neighbours.",
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "default": "own",
+              "description": "`around`: also in the neighbours.",
+              "enum": [
+                "own",
+                "around"
+              ],
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CityTraffic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Car parks and bicycle stations of a city",
         "tags": [
           "org"
         ]

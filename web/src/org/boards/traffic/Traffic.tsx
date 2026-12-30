@@ -1,12 +1,13 @@
 // "How is the traffic, is that usual, and where is a bicycle?": the road counters, the bicycle stations, roadworks and the
 // weather on the roads.
 import { useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api, unwrap, type Schemas } from '../../../api/client';
 import { Attribution } from '../../../components/Attribution';
 import { Link } from '../../../components/Link';
+import type { Dot } from '../../../components/map/Leaflet';
 import { Answer } from '../../../components/states';
 import status from '../../../components/status/status.module.css';
 import { lineOf as eventLine, tell } from '../../../eventLine';
@@ -15,8 +16,9 @@ import { placeName } from '../../../placeName';
 import { useOrg } from '../../context';
 import org from '../../org.module.css';
 import { sharedTime, spanOf } from '../hours';
+import { PlacesMap } from '../PlacesMap';
 import { Course } from './Course';
-import { isSlow, useTraffic, type Counter, type Direction, type RoadsBikes, type Station } from './data';
+import { bySlowness, isSlow, MANY, shareOf, SHOWN, useTraffic, type Counter, type Direction, type RoadsBikes, type Station } from './data';
 import css from './traffic.module.css';
 import './words';
 
@@ -39,7 +41,7 @@ export function Traffic() {
   );
 }
 
-function Part({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
+export function Part({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
   return (
     <section className={org.card} aria-label={title}>
       <h2>{title}</h2>
@@ -49,7 +51,7 @@ function Part({ title, lead, children }: { title: string; lead?: string; childre
   );
 }
 
-function Name({ place, more }: { place: { entity_id: number; name: string; own: boolean }; more?: string | null }) {
+export function Name({ place, more }: { place: { entity_id: number; name: string; own: boolean }; more?: string | null }) {
   const { t } = useTranslation();
   const small = [more, !place.own && t('orgTraffic.beside')].filter(Boolean).join(', ');
   return (
@@ -62,21 +64,23 @@ function Name({ place, more }: { place: { entity_id: number; name: string; own: 
 
 const useTowards = () => {
   const { t } = useTranslation();
-  return (d: Direction) => (d.name ? t('orgTraffic.towards', { name: d.name }) : t('orgTraffic.both'));
+  return useCallback((d: Direction) => (d.name ? t('orgTraffic.towards', { name: d.name }) : t('orgTraffic.both')), [t]);
 };
 
-function Roads({ counters }: { counters: Counter[] }) {
+export function Roads({ counters }: { counters: Counter[] }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const towards = useTowards();
   if (counters.length === 0) return null;
   const n = (v: number) => formatNumber(v, lang, 0);
+  const many = counters.length > MANY;
   const hour = sharedTime(counters.flatMap((c) => c.directions.flatMap((d) => d.hour?.ts ?? [])));
   return (
     <Part title={t('orgTraffic.roads.title')} lead={t('orgTraffic.roads.lead')}>
       {hour && <p className={css.when}>{t('orgTraffic.roads.hour', { hour: spanOf(hour) })}</p>}
+      {many && <p className={org.quiet}>{t('orgTraffic.roads.many', { n: SHOWN, all: counters.length })}</p>}
       <ul className={css.rows}>
-        {counters.map((c) => (
+        {(many ? bySlowness(counters).slice(0, SHOWN) : counters).map((c) => (
           <li key={c.entity_id}>
             <Name place={c} more={c.road} />
             <ul className={css.directions}>
@@ -105,12 +109,40 @@ function Roads({ counters }: { counters: Counter[] }) {
           </li>
         ))}
       </ul>
+      {many && <CounterMap counters={counters} />}
     </Part>
   );
 }
 
+function CounterMap({ counters }: { counters: Counter[] }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const towards = useTowards();
+  const dots = useMemo(
+    () =>
+      counters.map((c): Dot => ({
+        id: c.entity_id, lon: c.lon, lat: c.lat,
+        colour: c.directions.some(isSlow) ? 'var(--state-warning)' : shareOf(c) === null ? 'var(--dim)' : 'var(--emerald)',
+        tip: [
+          placeName(c.name, t),
+          ...c.directions.map((d) => {
+            const said = d.now?.speed != null && d.now.usual_speed != null ? [t('orgTraffic.roads.speed', { v: formatNumber(d.now.speed, lang, 0) }), t('orgTraffic.roads.usualSpeed', { v: formatNumber(d.now.usual_speed, lang, 0) })] : [t('orgTraffic.roads.empty')];
+            return `${towards(d)}: ${said.join(', ')}`;
+          }),
+        ],
+      })),
+    [counters, t, lang, towards],
+  ); // prettier-ignore
+  const legend = [
+    { colour: 'var(--state-warning)', words: t('orgTraffic.roads.slow') },
+    { colour: 'var(--emerald)', words: t('orgTraffic.roads.asUsual') },
+    { colour: 'var(--dim)', words: t('orgTraffic.roads.empty') },
+  ];
+  return <PlacesMap dots={dots} label={t('orgTraffic.roads.map')} legend={legend} />;
+}
+
 /** One counter at a time, its directions beside each other on one scale. */
-function Days({ data }: { data: RoadsBikes }) {
+export function Days({ data }: { data: RoadsBikes }) {
   const { t } = useTranslation();
   const towards = useTowards();
   const [chosen, setChosen] = useState<number | null>(null);
@@ -121,7 +153,19 @@ function Days({ data }: { data: RoadsBikes }) {
   const longest = Math.max(...known.flatMap((c) => c.directions.map((d) => (d.usual.work?.days ?? 0) + (d.usual.off?.days ?? 0))));
   return (
     <Part title={t('orgTraffic.course.title')} lead={t('orgTraffic.course.lead')}>
-      {known.length > 1 && (
+      {known.length > MANY && (
+        <label className={css.pick}>
+          {t('orgTraffic.course.pick')}{' '}
+          <select value={counter.entity_id} onChange={(e) => setChosen(Number(e.target.value))}>
+            {known.map((c) => (
+              <option key={c.entity_id} value={c.entity_id}>
+                {[placeName(c.name, t), known.some((o) => o !== c && o.name === c.name) && c.directions.map((d) => d.name).join(', ')].filter(Boolean).join(': ')}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {known.length > 1 && known.length <= MANY && (
         <div className={status.choice} role="group" aria-label={t('orgTraffic.course.pick')}>
           {known.map((c) => (
             <button key={c.entity_id} type="button" aria-pressed={c === counter} onClick={() => setChosen(c.entity_id)}>
@@ -186,7 +230,7 @@ function useWorks(phase: 'now' | 'coming') {
   });
 }
 
-function Works() {
+export function Works() {
   const { t, i18n } = useTranslation();
   const [now, coming] = [useWorks('now'), useWorks('coming')];
   if (!now.data || !coming.data) return null;
@@ -212,7 +256,7 @@ function Works() {
 
 const READ = ['road_surface_temperature', 'water_film_thickness', 'visibility', 'air_temperature', 'wind_speed'] as const;
 
-function Weather({ stations }: { stations: Station[] }) {
+export function Weather({ stations }: { stations: Station[] }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   if (stations.length === 0) return null;

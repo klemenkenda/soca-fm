@@ -74,6 +74,7 @@ export function valuesOf(station: OrgStation, now: number, bad: (value: number, 
   const by = new Map<string, Value[]>();
   for (const s of station.series) {
     if (!s.quantity || s.last_value == null || s.state === 'off' || s.variable === 'noise_night') continue;
+    if (s.quantity === 'vehicle_speed' && s.last_value <= 0) continue; // a counter without vehicles says 0 km/h: no speed, as on the dashboard of traffic
     if (now - Date.parse(s.last_ts) > Math.max(OLD_S, 2 * (s.interval_s ?? 0)) * 1000 || bad(s.last_value, s.unit ?? null, s.quantity)) continue;
     by.set(s.quantity, [...(by.get(s.quantity) ?? []), { quantity: s.quantity, series_id: s.series_id, value: s.last_value, unit: s.unit ?? null, ts: s.last_ts, source: s.source }]);
   }

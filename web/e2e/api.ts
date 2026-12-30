@@ -893,6 +893,34 @@ export function rivers(table: Record<string, Answer>): Record<string, Answer> {
   return table;
 }
 
+/** A city with many car parks, bicycle stations and road counters. All invented. */
+export function city(table: Record<string, Answer>): Record<string, Answer> {
+  org(table);
+  (table['GET /api/v1/org/example']!.body as { boards: string[] }).boards = ['city-traffic'];
+  const ts = new Date(Math.floor(Date.now() / 600_000) * 600_000).toISOString();
+  const place = (i: number, name: string) => ({ entity_id: 400 + i, name, lon: 14.5 + (i % 9) * 0.02, lat: 45.75 + (i % 7) * 0.015, own: true });
+  const value = (v: number) => ({ series_id: 500, ts, value: v, unit: '1' });
+  const flat = (n: number) => Array.from({ length: 24 }, () => n);
+  const attribution = [{ ...CREDIT, attribution: 'Vir: Example' }];
+  const bikes = Array.from({ length: 40 }, (_, i) => ({ ...place(100 + i, `STATION ${i} - A LONG STREET`), docks: 20, values: { bikes_available: value(i % 13 === 0 ? 0 : i % 20), docks_free: value(i % 13 === 0 ? 20 : i % 20 === 19 ? 0 : 20 - (i % 20)) } }));
+  table['GET /api/v1/org/example/boards/city-traffic'] = {
+    body: {
+      at: ts, area: 'own', day: 'work', attribution, bikes,
+      parks: Array.from({ length: 12 }, (_, i) => ({ ...place(i, `Car park ${i} with a long name`), series_id: 600 + i, ts, free: i * 12, capacity: 150, since: new Date(Date.now() - 8 * 86_400_000).toISOString(), usual: null, days: 0 })),
+    },
+  }; // prettier-ignore
+  table['GET /api/v1/org/example/boards/traffic'] = {
+    body: {
+      at: ts, area: 'own', day: 'work', attribution, bikes, weather: [],
+      counters: Array.from({ length: 15 }, (_, i) => ({
+        ...place(200 + i, `Counter ${i}`), road: 'R1',
+        directions: ['north', 'south'].map((name) => ({ name, series_id: 700 + i, now: { ts, speed: i === 7 ? 25 : 60, usual_speed: 62 }, hour: { ts, vehicles: 300, usual: 280, days: 5 }, today: [10, 20], usual: { work: { days: 5, means: flat(280) }, off: null } })),
+      })),
+    },
+  }; // prettier-ignore
+  return table;
+}
+
 /** The rivers with sensors in the water of one of them, and samples of past years. All invented. */
 export function riverWater(table: Record<string, Answer>): Record<string, Answer> {
   rivers(table);

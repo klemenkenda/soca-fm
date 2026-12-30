@@ -30,7 +30,10 @@
       "usualSpeed": "običajno {{v}} km/h",
       "slow": "počasneje kot običajno",
       "empty": "brez hitrosti: ni vozil ali pa običajna še ni znana",
-      "hour": "Zadnja cela ura, {{hour}}"
+      "hour": "Zadnja cela ura, {{hour}}",
+      "many": "Najpočasnejši glede na običajno hitrost: {{n}} od {{all}} števcev. Na zemljevidu spodaj so vsi.",
+      "asUsual": "približno običajna hitrost",
+      "map": "Zemljevid števcev prometa"
     },
     "course": {
       "title": "Potek dneva",

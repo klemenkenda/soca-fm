@@ -1,0 +1,46 @@
+{
+  "cityTraffic": {
+    "title": "Getting around the city",
+    "now": {
+      "parks": "Free parking spaces: {{n}} (car parks: {{all}}).",
+      "tight": "Full or nearly full: {{names}}.",
+      "bikes": "Bicycle stations: {{empty}} without a bicycle, {{full}} without a free dock, of {{all}}.",
+      "old": "Nothing new has come in the last hours."
+    },
+    "parks": {
+      "title": "Car parks",
+      "lead": "Free spaces by the newest count, the fullest first.",
+      "at": "Counted {{time}}",
+      "free": "{{n}} free",
+      "of": "of {{all}} spaces",
+      "out": "out of order",
+      "usual_one": "usually {{n}} at this hour ({{count}} day)",
+      "usual_other": "usually {{n}} at this hour ({{count}} days)",
+      "notYet": "The usual number at this hour will be here after three weeks of counts. The counts here begin on {{day}}.",
+      "share": "{{name}}: {{share}} % free"
+    },
+    "bikes": {
+      "title": "Bicycle stations",
+      "lead": "Stations where you cannot take or return a bicycle now.",
+      "empty": "No bicycle ({{n}})",
+      "full": "No free dock ({{n}})",
+      "none": "None.",
+      "rest": "At the other {{n}} stations you can do both.",
+      "out": "Out of order, or without a reliable count: {{n}}."
+    },
+    "map": {
+      "title": "On the map",
+      "choose": "What to show",
+      "parks": "Car parks",
+      "bikes": "Bicycles",
+      "label": "Map: {{what}}",
+      "enough": "free spaces",
+      "tight": "fewer than a tenth free, or none",
+      "unknown": "not known",
+      "both": "bicycles and free docks",
+      "one": "no bicycle or no free dock",
+      "bikesFree": "bicycles: {{n}}",
+      "docksFree": "free docks: {{n}}"
+    }
+  }
+}

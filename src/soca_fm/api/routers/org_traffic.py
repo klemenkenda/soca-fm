@@ -1,4 +1,4 @@
-"""The dashboard of traffic and bicycles of a portal (D-237)."""
+"""The dashboards of a portal about traffic: of roads and bicycles, and of a city (D-237)."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ router = APIRouter(prefix="/org", tags=["org"], responses={**ERRORS, **NOT_FOUND
 
 BIKE_HOURS = 48  # a station whose counts stand still sends nothing new for a day
 ROAD_HOURS = 3
+PARK_HOURS = 3
 
 
 @router.get(
@@ -82,6 +83,58 @@ def traffic_and_bicycles(
             "bikes": _sorted(_values(bikes, here)),
             "weather": _sorted(_values(weather, here)),
             "attribution": credits(request, db, used),
+        }
+    )
+
+
+@router.get(
+    "/{slug}/boards/city-traffic", response_model=models.CityTraffic, summary="Car parks and bicycle stations of a city"
+)
+def city_traffic(
+    slug: Named,
+    request: Request,
+    db: Database,
+    access: Caller,
+    area: Annotated[Literal["own", "around"], Query(description="`around`: also in the neighbours.")] = "own",
+) -> Response:
+    """The car parks the caller may see with their free spaces, beside the usual ones in this hour once three weeks of
+    counts are there, and the bicycle stations with their free bikes and docks. A car park without a position is in no
+    municipality and so not among them. The road counters are in `boards/traffic`. Empty lists: nothing of it is there."""
+    row = _found(db, access, slug)
+    own = row["municipality_id"]
+    towns = [own, *(row["neighbour_ids"] if area == "around" else [])]
+    conn = db.conn
+    now = pd.Timestamp.now(tz=ZONE)
+    found = queries.newest(conn, access, towns, queries.PARKS, "car_park", PARK_HOURS)
+    parks = {r["entity_id"]: r for r in reversed(found)}  # the newest of a place comes first
+    bikes = queries.newest(conn, access, towns, queries.BIKES, "bike_station", BIKE_HOURS)
+    here = inside(conn, access, sorted({r["entity_id"] for r in (*found, *bikes)}), own)
+    long = [r["series_id"] for r in parks.values() if now - r["first_ts"] >= pd.Timedelta(days=roads.PARK_DAYS)]
+    since = now.normalize() - pd.Timedelta(days=roads.DAYS)
+    values = read.read_series(long, since, now, access=access, resolution="1h", conn=conn) if long else None
+    out: dict[int, dict[str, Any]] = {}
+    for r in parks.values():
+        hours = roads.vehicles(values, [r["series_id"]]) if values is not None else pd.Series(dtype=float)
+        usual, days = roads.usual_free(hours, pd.Timestamp(r["first_ts"]), now)
+        free, capacity = r["value"], r["capacity"]
+        out[r["entity_id"]] = {
+            **_place(r, here),
+            "series_id": r["series_id"],
+            "ts": r["ts"],
+            "free": None if free is None else round(free),
+            "capacity": round(capacity) if capacity and (free is None or free <= capacity) else None,
+            "since": r["first_ts"],
+            "usual": usual,
+            "days": days,
+        }
+    return _send(
+        {
+            "at": now.to_pydatetime(),
+            "area": area,
+            "day": roads.kind(now.date()),
+            "parks": _sorted(out),
+            "bikes": _sorted(_values(bikes, here)),
+            "attribution": credits(request, db, {r["source_id"] for r in (*parks.values(), *bikes)}),
         }
     )
 
