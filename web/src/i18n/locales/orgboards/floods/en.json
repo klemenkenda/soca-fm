@@ -1,0 +1,90 @@
+{
+  "floods": {
+    "title": "Rivers and floods",
+    "now": {
+      "below": "No high water: at every gauge the flow is below ARSO's first high-water level. {{place}} now has {{flow}}.",
+      "unknown": "{{place}} now has {{flow}}. ARSO has no high-water level for some of the gauges.",
+      "above1": "High water: {{place}} has {{flow}}, above ARSO's first high-water level.",
+      "above2": "High water: {{place}} has {{flow}}, above ARSO's second high-water level.",
+      "above3": "High water: {{place}} has {{flow}}, above ARSO's third and highest high-water level.",
+      "rises": "Our forecast expects a rise at {{place}}, to about {{flow}} ({{time}}).",
+      "risesAbove": "Our forecast expects a rise at {{place}}, to about {{flow}} ({{time}}), which is above ARSO's first high-water level.",
+      "silent": "The gauges have sent nothing for more than three hours, so nothing can be said of the rivers now."
+    },
+    "noFlow": "no flow measured",
+    "level": "level {{value}}",
+    "trend": {
+      "rising": "rising",
+      "falling": "falling",
+      "steady": "steady"
+    },
+    "state": {
+      "0": "below ARSO's high-water levels",
+      "1": "above the first high-water level",
+      "2": "above the second high-water level",
+      "3": "above the third high-water level"
+    },
+    "ahead": "Forecast: about {{flow}}, at most some {{high}} ({{time}})",
+    "way": {
+      "to": "High water to {{place}}:",
+      "usually": "usually {{n}} h",
+      "half": "(half of the waves {{low}} to {{high}} h)",
+      "below_one": "less than {{n}} hour",
+      "below_other": "less than {{n}} hours",
+      "unknown": "not known yet"
+    },
+    "scheme": {
+      "title": "The rivers now",
+      "note": "The times are counted from past high waters. They are no promise of a warning time: where rain falls lower down, the lower gauge can rise first."
+    },
+    "waves": {
+      "title": "The wave on its way",
+      "lead": "The flow at each gauge, from the upper ones to the lowest. Move the time to see a wave come down the river.",
+      "at": "Flow on",
+      "expectedAt": "Expected on",
+      "now": "Now",
+      "of": "Flow at {{place}}: the last seven days and the forecast",
+      "scale": "scale to {{flow}}",
+      "first": "first high-water level {{flow}}",
+      "missing": "Some of the curves could not be loaded.",
+      "note": "Dashed: our forecast, with the range in which eight of ten courses should lie. It takes the weather forecast of ECMWF into account and is not an official forecast. Each gauge has a scale of its own. Warnings are issued by ARSO."
+    },
+    "rain": {
+      "title": "Rain so far",
+      "since": "from {{from}} to {{to}}",
+      "note": "ARSO's running total, which begins anew twice a day."
+    },
+    "wells": {
+      "title": "Water in the ground",
+      "below": "{{depth}} m below the ground",
+      "note": "The groundwater follows the rivers and the rain slowly."
+    },
+    "zones": {
+      "title": "What a flood would reach",
+      "lead": "The official flood map in {{name}}. Choose how large a flood you have in mind.",
+      "size": "Size of the flood",
+      "Q10": "10-year",
+      "Q100": "100-year",
+      "Q500": "500-year",
+      "means": {
+        "Q10": "A flood of this size comes about once in ten years on average.",
+        "Q100": "In any one year the chance of such a flood is about 1 in 100.",
+        "Q500": "In any one year the chance of such a flood is about 1 in 500."
+      },
+      "buildings": "Buildings in the zone",
+      "people": "Residents",
+      "ofAll": "of {{n}}",
+      "estimate": "estimate",
+      "uses": "Buildings by use",
+      "things": "Important objects",
+      "note": "The map shows where such a flood would reach. It is no forecast, and what lies outside is not certainly safe. Roads are not counted.",
+      "map": "Map of objects",
+      "mapOf": "Map of the flood zones and gauges"
+    },
+    "past": {
+      "title": "The highest waters on record",
+      "gauge": "Gauge:",
+      "note": "Means of whole days, from {{from}} to {{to}}. For some hours the river stood higher. Newer high waters are not in the list yet."
+    }
+  }
+}

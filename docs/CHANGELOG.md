@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The rivers and floods of a municipality, a dashboard of its portal (code)
+
+- `web/src/org/boards/floods`: the gauges from the upper reaches to the lowest one in the municipality as a scheme, with flow, level, ARSO's high-water levels and the usual travel times; the flow of the last seven days and our forecast at every gauge on one axis of time; rain and groundwater; what a 10-, 100- or 500-year flood would reach; the highest daily means on record.
+- It reads what the API already has. Shown where a municipality has gauges with known travel times. No restricted source is read.
+- To deploy: build the web.
+
 ## 2026-12-30: The border of a portal's municipality is exact (code)
 
 The pages of a portal drew their municipality to about 30 m and its neighbours to about 300 m, though the register's
