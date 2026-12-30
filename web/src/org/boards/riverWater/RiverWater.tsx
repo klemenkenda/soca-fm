@@ -51,7 +51,7 @@ function Water({ entity, samples, now }: { entity: Entity; samples: number[]; no
     const data = hours.of.get(id);
     return data && data.ts.length > 0 ? [{ key: String(id), data, ...more }] : [];
   };
-  const [warm, ...others] = own.map((s) => course(s.series_id, { title: t(`riverWater.name.${s.quantity}`), digits: digitsOf(s.quantity as Quantity, hours.of.get(s.series_id)), floor: NEVER_BELOW_0.has(s.quantity) ? 0 : undefined, unit: s.unit }));
+  const [warm, ...others] = own.map((s) => course(s.series_id, { title: t(`riverWater.name.${s.quantity}`), digits: digitsOf(s.quantity as Quantity, hours.of.get(s.series_id)), floor: NEVER_BELOW_0.has(s.quantity ?? '') ? 0 : undefined, unit: s.unit }));
   const courses = [
     ...(warm ?? []),
     ...(air ? course(air.series_id, { title: t('riverWater.name.air'), where: t('riverWater.course.far', { place: placeName(air.name, t), km: formatNumber(air.km, lang, 0) }), digits: 1, unit: air.unit }) : []),
