@@ -49,6 +49,11 @@ Times are local (CET) unless marked UTC.
 - The page of the warnings says what our warnings cover, and no longer that no measurement is above a threshold.
 - To deploy: pull, `jobs restart api`, build the web.
 
+## 2026-12-30: The hourly series of the 112 live list says what it counts (texts)
+
+- A sentence on the pages of `spin:live:…`, in both languages: it counts what stayed on the list, up to about a third below what the yearly report has later. No value changes.
+- To deploy: pull, build the web, `jobs restart api` (the assistant reads the sentence and `semantics.csv`).
+
 ## 2026-12-30: The forecasts of a portal say what they mean for high water (code)
 
 - Under the forecast of a gauge: whether its highest value goes above ARSO's first, second or third high-water level, with that level. The places of the municipality come first, those of the neighbours after them with the name of theirs.

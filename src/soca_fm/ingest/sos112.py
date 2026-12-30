@@ -23,6 +23,8 @@ The report can list many places with one shared time after a storm, so incidents
 interventions for their size. Interventions, personnel and cost overstate them in turn: the report lists every
 unit at every place (2017-12-12, Kočevje: 303 places x each unit). Costs of 2005 and 2006 are converted from tolars.
 Daily values are per local calendar day (stamped 00:00), hourly values are in UTC. Zero = nothing reported.
+The live series counts what stayed on the list: the new list replaces ours, so an incident that the 112 service takes
+off again is not in it. Most of those are in the report later: the series is up to about a third below the report.
 The live list also has a text per incident, which can be about identifiable people: it is not stored.
 """
 
