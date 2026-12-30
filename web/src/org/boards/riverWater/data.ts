@@ -52,18 +52,22 @@ export const riverOf = (e: Entity): string | null => {
   return typeof water === 'string' ? water : null;
 };
 
+/** A series with a newest value. */
+type Told = Measured & { latest: NonNullable<Measured['latest']> & { value: number } };
+
 /** The freshest series of a quantity that has a value. */
-export function seriesOf(e: Entity, quantity: string): (Measured & { latest: NonNullable<Measured['latest']> }) | null {
-  const all = e.series.filter((s): s is Measured & { latest: NonNullable<Measured['latest']> } => s.quantity === quantity && s.latest != null);
+export function seriesOf(e: Entity, quantity: string): Told | null {
+  const all = e.series.filter((s): s is Told => s.quantity === quantity && s.latest?.value != null);
   return all.sort((a, b) => Date.parse(b.latest.ts) - Date.parse(a.latest.ts))[0] ?? null;
 }
 
-/** Means of hours over the last days. */
+/** The API's answer of values is text only when CSV is asked for: hence `as` below.
+ * Means of hours over the last days. */
 export function useHours(ids: number[]) {
   return useQueries({
     queries: ids.map((id) => ({
       queryKey: ['series-hours', id, BACK_DAYS],
-      queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/data', { params: { path: { series_id: id }, query: { start: new Date(Date.now() - BACK_DAYS * DAY).toISOString(), resolution: '1h' as const } } })),
+      queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/data', { params: { path: { series_id: id }, query: { start: new Date(Date.now() - BACK_DAYS * DAY).toISOString(), resolution: '1h' as const } } })) as Promise<Values>,
       staleTime: 300_000,
       refetchInterval: 600_000,
     })),
@@ -122,7 +126,7 @@ export function useSamples(id: number | null) {
   return useQuery({
     queryKey: ['river-samples', id],
     enabled: id !== null,
-    queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/data', { params: { path: { series_id: id! }, query: { start: '2000-01-01T00:00:00Z', resolution: 'raw' as const } } })),
+    queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/data', { params: { path: { series_id: id! }, query: { start: '2000-01-01T00:00:00Z', resolution: 'raw' as const } } })) as Promise<Values>,
     staleTime: Infinity,
   }); // prettier-ignore
 }
