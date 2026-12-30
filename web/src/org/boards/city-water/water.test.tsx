@@ -75,6 +75,6 @@ test('the page: each well with its years, and why another has none', async () =>
   fireEvent.change(within(year).getByRole('slider', { name: 'Day of the year' }), { target: { value: '1' } });
   expect(year).toHaveTextContent('1 Jan: usually 3.50 to 4.50 m below the surface, in the middle 4.00 m.');
   const feeds = screen.getByRole('region', { name: 'Rivers and rain, the last 30 days' });
-  expect(within(feeds).getByRole('img', { name: 'Bridge: flow by days, from 3.0 to 12.0 m³/s' })).toBeInTheDocument();
+  expect(within(feeds).getByRole('img', { name: 'Bridge: flow by days, from 3 to 12 m³/s' })).toBeInTheDocument();
   expect(within(feeds).getByRole('img', { name: 'Gauge of rain: rain by days, together 15 mm' })).toBeInTheDocument();
 });
