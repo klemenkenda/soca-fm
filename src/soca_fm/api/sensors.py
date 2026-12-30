@@ -8,8 +8,8 @@ by a fixed number of hours, and only for some sources; this asks what is usual, 
 - ``silent``: older than three usual steps (at least six hours, as in the rule ``stale``) and the usual delay, or than
   the series itself is given (``meta.silent_after_h``).
 - ``off``: nothing is awaited. ``season``: it rests now, as in the years before; ``ended``: nothing for ``GONE`` days;
-  ``irregular``: its values come without a rhythm, or its archive is not asked again; ``elsewhere``: the same
-  quantity comes from the same station by another feed, as from the live one while the archive is some days behind.
+  ``irregular``: its values come without a rhythm; ``archive``: read up to its last value and not asked again until
+  the archive has more, so nobody knows that anything is missing; ``elsewhere``: the same quantity comes from the same station by another feed, as from the live one while the archive is some days behind.
 """
 
 from __future__ import annotations
@@ -39,8 +39,8 @@ def interval(row: Row) -> float | None:
 
 def share(row: Row, today: dt.date) -> float | None:
     """Of the values due in the last ``DAYS`` whole days, the part that came. None: what is due is not known."""
-    if not row["usual"] or not rule_of(row["source"], row["feed"]).by_values:
-        return None
+    if not row["usual"] or rule_of(row["source"], row["feed"]).how != "time":
+        return None  # of an archive the days that nobody asked for yet would count as missing
     first = today - dt.timedelta(days=DAYS)
     if row["last_ts"].date() < first:
         return 0.0
@@ -59,8 +59,11 @@ def judged(row: Row, delay: float | None, now: dt.datetime, today: dt.date) -> R
     silent = max(late, behind + max(6 * 3600.0, 3 * (step or 0)), (row["own_h"] or 0) * 3600.0)
     age = (now - row["last_ts"]).total_seconds()
     state, reason = "works", None
-    if not rule_of(row["source"], row["feed"]).by_values:
+    rule = rule_of(row["source"], row["feed"])
+    if not rule.by_values:
         state, reason = "off", "irregular"
+    elif rule.how == "once" and age > late:
+        state, reason = "off", "archive"
     elif age > silent and row["season"]:
         state, reason = "off", "season"
     elif age > max(GONE * DAY_S, silent):
@@ -69,7 +72,7 @@ def judged(row: Row, delay: float | None, now: dt.datetime, today: dt.date) -> R
         state = "silent"
     elif age > late:
         state = "late"
-    waits = reason != "irregular"
+    waits = reason not in ("irregular", "archive")
     return {
         "state": state,
         "reason": reason,
