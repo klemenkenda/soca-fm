@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: How long high water takes between gauges of the Sora rivers (code, D-235)
+
+- New: `GET /rivers/travel-times`, five pairs of ARSO's gauges, counted once a week by the job `river_travel`, with the newest flow and level at each gauge. `municipality=` gives the pairs whose lower gauge lies there.
+- Migration 0042: the table `river_travel`, with counts and hours only.
+- To deploy: pull; `alembic upgrade head`; restart the scheduler, so that it knows the new job; `python -m soca_fm.infra travel-times` once; `jobs restart api`; web build.
+
 ## 2026-12-30: A portal for an organisation: sensors, map, objects (code)
 
 - Three more pages under `/org/<slug>`: the measuring places with what works, is late or silent and who owns them; the map of the measurements and the map of objects, both opened on the municipality, with its border drawn and all around it pale.

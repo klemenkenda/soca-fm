@@ -184,6 +184,7 @@ from .registry import (
     WaterHistory,
     WaterNow,
 )
+from .rivers import Gauge, GaugeValue, TravelHours, TravelSpan, TravelTime, TravelTimes
 from .scenarios import (
     BreakEffect,
     BreakSettlement,
@@ -303,6 +304,8 @@ __all__ = [
     "ForecastSkill",
     "ForecastStart",
     "ForecastStep",
+    "Gauge",
+    "GaugeValue",
     "Grant",
     "GrantChange",
     "GrantList",
@@ -431,6 +434,10 @@ __all__ = [
     "TrainingContextPage",
     "TrainingData",
     "TrainingSeriesPage",
+    "TravelHours",
+    "TravelSpan",
+    "TravelTime",
+    "TravelTimes",
     "UsedDashboard",
     "UsedForecast",
     "User",
