@@ -65,13 +65,24 @@ a.event:hover { text-decoration: none; border-color: var(--fg); }
 .named { display: flex; align-items: center; gap: 0.5em; min-width: 0; }
 .named .dot { flex: none; width: 0.75em; height: 0.75em; }
 .named a { color: inherit; }
-.rows .kind { display: flex; align-items: center; gap: 0.55em; }
+.side .named { flex: 1 1 0; }
+.side .named a, .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.corners { white-space: nowrap; }
+.rows .kind { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 0.55em; }
 .rows .kind > :first-child { box-sizing: border-box; flex: none; width: 1.45em; height: 1.45em; }
 .meter { flex: 1 0 100%; height: 0.42em; margin-top: 0.15em; overflow: hidden; background: var(--chip); border-radius: 1em; }
 .meter > span { display: block; height: 100%; background: var(--tone); border-radius: 1em; }
 .big { font-size: 1.5em; font-weight: 700; font-variant-numeric: tabular-nums; }
 .credits { grid-column: 1 / -1; font-size: max(11px, 0.76em); }
 
+/* a low window: the last line of each list gives way, so that the side is seen whole */
+@container (min-width: 761px) and (max-height: 800px) {
+  .fit { gap: 0.5em 0.8em; }
+  .side { gap: 0.5em; }
+  .part { padding: 0.45em 0.95em 0.5em; }
+  .rows { gap: 0.35em; }
+  .week li:nth-child(n + 3) { display: none; }
+}
 /* a phone: one below the other, and the page moves */
 @container (max-width: 760px) {
   .fit { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; font-size: 13.5px; }

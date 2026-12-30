@@ -12,6 +12,13 @@ test('what the import calls a water without a name is said in the language of th
     expect(placeName(name, en)).toBe(name);
 });
 
+test('a sensor of a citizen has no number, and says in the language of the page what it is', () => {
+  const [sl, en] = [i18n.getFixedT('sl'), i18n.getFixedT('en')];
+  expect(placeName('Example – Hill (citizen sensor 123)', sl)).toBe('Example – Hill (zasebni senzor)');
+  expect(placeName('near Example (citizen sensor 123)', sl)).toBe('Example, okolica (zasebni senzor)');
+  expect(placeName('Example – Hill (citizen sensor 123)', en)).toBe('Example – Hill (citizen sensor)');
+});
+
 test('a country is said in the language of the page', () => {
   const sl = i18n.getFixedT('sl');
   const en = i18n.getFixedT('en');

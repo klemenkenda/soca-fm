@@ -99,6 +99,20 @@ test('the first page says whose power cuts are not there, also of a neighbour on
   await waitFor(() => expect(screen.getByRole('region', { name: 'Now and ahead' })).toHaveTextContent('We do not have the power cuts of Elektro There here: Next.'));
 });
 
+test('works on the roads without an end are one line under what matters', async () => {
+  const works = [1, 2, 3, 4].map((i) => event(10 + i, 'roadworks', { entity_id: 1, attrs: { road: `R${i}` } }));
+  const phase = (r: Request) => new URL(r.url).searchParams.get('phase');
+  stubApi({ ...TABLE, 'GET /api/v1/events': { body: (r: Request) => (new URL(r.url).searchParams.get('format') === 'geojson' ? { type: 'FeatureCollection', features: [], attribution: [] } : { ...empty, items: phase(r) === 'now' ? [...works, event(1, 'intervention_fire', { entity_id: 1 })] : [] }) } });
+  await renderApp('/org/example');
+  const ahead = await screen.findByRole('region', { name: 'Now and ahead' });
+  const works_ = await within(ahead).findByText('Roadworks: 4');
+  const links = within(ahead).getAllByRole('link');
+  expect(links).toHaveLength(2);
+  expect(links[1]).toContainElement(works_);
+  expect(links[1]).toHaveTextContent(/R1.*R2.*R3.* \+1$/);
+  expect(links[1]!.getAttribute('href')).toContain('/org/example/events?type=roadworks');
+});
+
 test('a long list of sensors is read page by page, and no station twice', async () => {
   const page = (next: string | null, ...stations: object[]) => ({ at: NOW, area: 'around', totals: {}, alerts_shown: false, attribution: [], stations, next });
   const calls = stubApi({

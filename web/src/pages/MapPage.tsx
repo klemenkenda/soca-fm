@@ -127,6 +127,8 @@ const PANEL_KEY = 'soca-map-panel';
 /** The layer a group belongs to: its source, or the part of it that is of another field (`pc_fvg:meteo`). */
 const layerOf = (g: MapSite['groups'][number]) => (g.domain ? `${g.source}:${g.domain}` : g.source);
 const leaf = (g: MapSite['groups'][number]) => `${KIND_OF[g.kind] ?? 'measured'}|${layerOf(g)}`;
+/** On the map of one area these wait until they are asked for: a city has hundreds of them, and they would cover its gauges and events. */
+const CROWDS = new Set(['bike_share', 'gorenjska_bike', 'goriva', 'lpt_parking']);
 const isLive = (s: MapSite, now: number) => s.last_ts != null && now - Date.parse(s.last_ts) < LIVE_S * 1000;
 
 /** The layers switched off, as saved; null until someone chooses (then only measured places show). */
@@ -358,8 +360,9 @@ export function MapPage({ focus, brief = false, onMap }: { focus?: Focus; brief?
     for (const [kind, fams] of tree)
       if (kind !== 'measured')
         for (const srcs of fams.values()) for (const src of srcs.keys()) out.add(`${kind}|${src}`);
+    if (focus) for (const srcs of tree.get('measured')?.values() ?? []) for (const src of srcs.keys()) if (CROWDS.has(src.split(':')[0]!)) out.add(`measured|${src}`);
     return out;
-  }, [saved, tree]);
+  }, [saved, tree, focus]);
 
   const q = search.trim().toLowerCase();
   const visibleGroup = useCallback((s: MapSite) => s.groups.find((g) => !off.has(leaf(g))), [off]);
