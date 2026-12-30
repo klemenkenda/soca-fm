@@ -141,6 +141,10 @@ def test_a_point_near_the_edge_is_in_the_next_tile_too(map_data):
 
 def _kinds(mvt: bytes) -> list[int]:
     """The geometry types of a tile's features (1 point, 2 line, 3 area), read from the protocol buffer."""
+    return _fields(mvt, 3)
+
+
+def _fields(mvt: bytes, which: int) -> list:
 
     def fields(buf: bytes):
         i = 0
@@ -156,7 +160,27 @@ def _kinds(mvt: bytes) -> list[int]:
             else:
                 i += 8 if key & 7 == 1 else 4
 
-    return [v for _, layer in fields(mvt) for f, feat in fields(layer) if f == 2 for k, v in fields(feat) if k == 3]
+    return [v for _, layer in fields(mvt) for f, feat in fields(layer) if f == 2 for k, v in fields(feat) if k == which]
+
+
+def _xs(mvt: bytes) -> list[list[int]]:
+    """The x of every point of each feature, in units of the tile's grid."""
+    out = []
+    for geometry in _fields(mvt, 4):
+        numbers, i = [], 0
+        while i < len(geometry):
+            n, i = _varint(geometry, i)
+            numbers.append(n)
+        xs, x, i = [], 0, 0
+        while i < len(numbers):
+            command, times = numbers[i] & 7, numbers[i] >> 3
+            i += 1
+            for _ in range(times if command != 7 else 0):
+                x += (numbers[i] >> 1) ^ -(numbers[i] & 1)
+                xs.append(x)
+                i += 2
+        out.append(xs)
+    return out
 
 
 def _varint(buf: bytes, i: int) -> tuple[int, int]:
@@ -189,6 +213,49 @@ def test_floods_from_zoom_ten_and_empty_tiles(map_data):
     assert tiles.tile(map_data, Access.anonymous(), "roads", 12, 0, 0) == b""  # far from Slovenia
     with pytest.raises(ValueError, match="no tile"):
         tiles.tile(map_data, Access.anonymous(), "roads", 3, 9, 0)
+
+
+def test_of_a_municipality_only_what_lies_in_it_and_lines_and_areas_end_at_its_border(map_data):
+    lon, lat = LJUBLJANA
+    border = lon + 0.0025  # in the middle of the motorway of ``map_data``
+    town = map_data.execute(
+        "INSERT INTO entity (type, name, geom) VALUES ('municipality', 'Example', ST_Multi(ST_MakeEnvelope(%s, %s, %s, %s, 4326))) RETURNING entity_id",
+        [lon - 0.05, lat - 0.05, border, lat + 0.05],
+    ).fetchone()[0]
+    for etype, name, shape, args in (
+        ("bridge", "BRIDGE BEYOND", "ST_MakePoint(%s, %s)", [lon + 0.004, lat]),
+        ("power_line", "LINE ACROSS", "ST_MakeLine(ST_MakePoint(%s, %s), ST_MakePoint(%s, %s))", [lon, lat, lon + 0.02, lat]),
+        ("power_line", "LINE BEYOND", "ST_MakeLine(ST_MakePoint(%s, %s), ST_MakePoint(%s, %s))", [border, lat, lon + 0.02, lat]),
+        ("supply_area", "AREA ACROSS", "ST_MakeEnvelope(%s, %s, %s, %s)", [lon - 0.01, lat - 0.01, lon + 0.02, lat + 0.01]),
+        ("supply_area", "AREA BEYOND", "ST_MakeEnvelope(%s, %s, %s, %s)", [border, lat - 0.01, lon + 0.02, lat + 0.01]),
+        ("water_source", "WATER SOURCE", "ST_MakePoint(%s, %s)", [lon, lat]),
+    ):  # fmt: skip
+        map_data.execute(
+            f"INSERT INTO entity (type, name, geom) VALUES (%s, %s, ST_SetSRID({shape}, 4326))", [etype, name, *args]
+        )
+    z, x, _ = Z12
+    edge = ((border + 180) / 360 * 2**z - x) * tiles.EXTENT
+
+    def of(layer, **kw):
+        whole = tiles.tile(map_data, PUBLIC, layer, *Z12, **kw)
+        return whole, tiles.tile(map_data, PUBLIC, layer, *Z12, municipalities=[town], **kw)
+
+    whole, own = of("entities", types=["bridge", "power_line", "supply_area", "water_source"])
+    for name in (b"MOST NA SAVI", b"LINE ACROSS", b"AREA ACROSS"):
+        assert name in whole and name in own
+    for name in (b"BRIDGE BEYOND", b"LINE BEYOND", b"AREA BEYOND", b"WATER SOURCE"):
+        assert name in whole and name not in own
+    assert max(max(xs) for xs in _xs(whole)) > edge + 100 and sorted(_kinds(own)) == [1, 2, 3]
+    assert max(max(xs) for xs in _xs(own)) == pytest.approx(edge, abs=2)
+    assert b"WATER SOURCE" in tiles.tile(
+        map_data, Access.system(), "entities", *Z12, types=["water_source"], municipalities=[town]
+    )  # an admin sees it, as in the lists
+    whole, own = of("roads")
+    assert b"LOKALNA CESTA" in whole and b"AVTOCESTA A1" in own and b"LOKALNA CESTA" not in own
+    assert max(max(xs) for xs in _xs(own)) == pytest.approx(edge, abs=2)
+    whole, own = of("floods")
+    assert whole == own != b""  # it lies in the municipality
+    assert tiles.tile(map_data, PUBLIC, "roads", *Z12, municipalities=[town + 10_000]) == b""
 
 
 def test_the_check_measures_every_tile_of_zoom_seven(map_data):

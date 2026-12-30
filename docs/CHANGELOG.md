@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The maps of a portal end at the border of the municipality (code)
+
+- `/tiles/…` take `municipality=`: only what lies there, with lines and areas cut at the border, and without the water supply for all but admins. `/events/summary` and `/events/density` take it too.
+- The map of objects in a portal draws objects, roads, watercourses and flood zones of the municipality alone. The map of measurements draws fields, the areas of official warnings and the grid of events up to the border, and alerts, power cuts, traffic and road weather only within it; with the neighbours when they are switched on.
+- The maps of the whole country are as before.
+- To deploy: `jobs restart api`; build the web.
+
 ## 2026-12-30: A portal shows the last laboratory samples of the rivers (code)
 
 - A card of its own on the first page: for each place the date of the last sample, five measurements, and the others behind one line. They are no longer missing only because they are not of today, and they do not stand among the values of now.

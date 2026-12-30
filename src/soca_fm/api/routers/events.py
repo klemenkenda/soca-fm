@@ -171,6 +171,7 @@ def event_summary(
     db: Database,
     access: Caller,
     days: Annotated[int, Query(ge=1, le=SUMMARY_DAYS_MAX, description="The days up to now.")] = 7,
+    municipalities: Towns = None,
 ) -> Response:
     """Counts of the events that began in the last ``days`` days, per type and hour and per type and
     cell of a grid: what a heatmap of activity needs, without the events themselves."""
@@ -178,7 +179,7 @@ def event_summary(
     start = end - dt.timedelta(days=days)
 
     def build() -> tuple[Any, set[int]]:
-        found = queries.summary(db.conn, access, start=start, end=end)
+        found = queries.summary(db.conn, access, start=start, end=end, municipalities=municipalities)
         sources = found.pop("sources")
         body = {"start": start, "end": end, "cell_deg": queries.CELL_DEG, **found}
         return {**body, "attribution": credits(request, db, sources)}, sources
@@ -205,6 +206,7 @@ def event_density(
     ],
     period: Annotated[Literal["month", "year", "years3", "all"], Query(description="Up to now.")] = "year",
     min_severity: Annotated[int | None, Query(ge=0, le=4, description="At least this severity.")] = None,
+    municipalities: Towns = None,
 ) -> Response:
     """For a map of where things happen. The period ends now, or with the newest event where a source
     publishes months later (the police accidents). Events without a place are counted, not drawn."""
@@ -218,7 +220,15 @@ def event_density(
         end = newest if newest is not None and now - newest > LAG else now
         days = PERIODS[period]
         start = None if days is None else end - dt.timedelta(days=days)
-        found = queries.density(db.conn, access, types=kinds, start=start, end=end, min_severity=min_severity)
+        found = queries.density(
+            db.conn,
+            access,
+            types=kinds,
+            start=start,
+            end=end,
+            min_severity=min_severity,
+            municipalities=municipalities,
+        )
         sources = found.pop("sources")
         first = found.pop("first")
         body = {"type": type, "start": start or first, "end": end, "cell_deg": queries.DENSITY_DEG, **found}

@@ -475,10 +475,10 @@ export function useLatest(quantity: string | undefined) {
 }
 
 /** Counts of events by type and hour and by type and grid cell, over the last days. */
-export function useEventSummary(days: number) {
+export function useEventSummary(days: number, municipality?: Within) {
   return useQuery({
-    queryKey: ['event-summary', days],
-    queryFn: () => unwrap(api.GET('/api/v1/events/summary', { params: { query: { days } } })),
+    queryKey: ['event-summary', days, municipality],
+    queryFn: () => unwrap(api.GET('/api/v1/events/summary', { params: { query: { days, municipality } } })),
     refetchInterval: 300_000,
   });
 }
@@ -807,14 +807,14 @@ export type LongPeriod = 'month' | 'year' | 'years3' | 'all';
 const dataOf = <T>(results: { data: T | undefined }[]) => results.map((r) => r.data);
 
 /** Events per cell over months and years, one answer for each type that is shown (undefined until it is there). */
-export function useEventDensities(types: string[], period: LongPeriod | null, serious: ReadonlySet<string>) {
+export function useEventDensities(types: string[], period: LongPeriod | null, serious: ReadonlySet<string>, municipality?: Within) {
   return useQueries({
     queries: types.map((type) => {
       const min_severity = serious.has(type) ? 3 : undefined;
       return {
-        queryKey: ['event-density', type, period, min_severity],
+        queryKey: ['event-density', type, period, min_severity, municipality],
         queryFn: () =>
-          unwrap(api.GET('/api/v1/events/density', { params: { query: { type, period: period!, min_severity } } })),
+          unwrap(api.GET('/api/v1/events/density', { params: { query: { type, period: period!, min_severity, municipality } } })),
         enabled: period !== null,
         staleTime: 3600_000,
       };

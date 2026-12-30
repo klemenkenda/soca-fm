@@ -3000,6 +3000,7 @@ export interface paths {
          * A vector tile of one layer
          * @description One layer of the map in the tile grid of web maps (EPSG:3857). What each layer holds at which
          *     zoom is in ``soca_fm.store.queries.tiles``; the entities and the events are those the caller may see.
+         *     With `municipality` lines and areas are cut at its border, and nothing outside is in the tile.
          */
         get: operations["tile_api_v1_tiles__layer___z___x___y__mvt_get"];
         put?: never;
@@ -18010,6 +18011,8 @@ export interface operations {
                 period?: "month" | "year" | "years3" | "all";
                 /** @description At least this severity. */
                 min_severity?: number | null;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -18069,6 +18072,8 @@ export interface operations {
             query?: {
                 /** @description The days up to now. */
                 days?: number;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -23034,6 +23039,8 @@ export interface operations {
                 scenario?: "Q10" | "Q100" | "Q500" | "valid";
                 /** @description events: those that began in the last days */
                 days?: number;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
             };
             header?: never;
             path: {

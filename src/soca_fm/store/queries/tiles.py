@@ -18,6 +18,8 @@ Lines and areas are simplified by about a pixel of their zoom (``ST_SimplifyPres
 before they are clipped to the tile (``ST_AsMVTGeom``, extent 4096, buffer 160). Things are looked for
 in the tile widened by that buffer, so that a point near the edge of the next tile is in this one too:
 its symbol reaches over the edge and would otherwise be cut off there.
+
+With ``municipalities`` a tile holds only what lies in them: a line or an area that crosses the border is cut there.
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ from soca_fm.store.existing import existing
 
 from . import plants
 from .access import Access
+from .registry import places_in_towns
 
 EXTENT = 4096
 BUFFER = 160  # units of the tile's grid: 20 px of the web's 512 px tiles, more than half the largest symbol
@@ -41,6 +44,7 @@ BLOBS = ("reservoir", "water_body")
 BLOB = 128
 MAX_ZOOM = 16
 LAYERS = ("roads", "rivers", "entities", "floods", "events")
+SHAPE = {"roads": "r.geom", "rivers": "r.geom", "entities": "e.geom", "floods": "h.geom", "events": "e.geom"}
 FLOOD_SCENARIOS = ("Q10", "Q100", "Q500", "valid")
 FLOODS_FROM = 10
 # entity types that are areas or are drawn from their own tables: in the entity layer only when asked for by name
@@ -92,6 +96,27 @@ SELECT ST_AsMVT(f.*, %(layer)s, {extent}, 'geom') FROM f WHERE f.geom IS NOT NUL
 """
 
 
+# the municipalities %(towns)s as one area, and the part of it in the tile: a border has thousands of points, the part
+# only a few, and every line is compared with it. Without rows, or empty, nothing is drawn
+_TOWN = """,
+w AS MATERIALIZED (
+  SELECT ST_Union(o.geom) AS whole FROM entity o WHERE o.entity_id = ANY(%(towns)s) AND o.type = 'municipality' AND {seen}
+),
+n AS MATERIALIZED (SELECT ST_Intersection(w.whole, b.env4326) AS near FROM w, b),
+f AS ("""
+
+
+def _cut(column: str, small: str | None) -> str:
+    """The part of a geometry in the municipalities, of its own dimension: a line that only touches the border is gone.
+    What is ``small`` enough for a point is cut by the whole area, so that its point is the same in every tile."""
+    valid = f"CASE WHEN ST_IsValid({column}) THEN {column} ELSE ST_MakeValid({column}) END"
+    by = f"CASE WHEN {small} THEN w.whole ELSE n.near END" if small else "n.near"
+    return (
+        f"CASE WHEN ST_CoveredBy({column}, n.near) THEN {column} "
+        f"ELSE ST_CollectionExtract(ST_Intersection({valid}, {by}), ST_Dimension({column}) + 1) END"
+    )
+
+
 def _simplified(column: str) -> str:
     return f"ST_SimplifyPreserveTopology(ST_Transform({column}, 3857), %(tol)s)"
 
@@ -103,22 +128,23 @@ def query(
     types: list[str] | None = None,
     scenario: str = "Q100",
     days: int = 7,
+    municipalities: list[int] | None = None,
 ) -> tuple[str | None, dict[str, Any]]:
     """The SQL of one layer's tile and its parameters (without z/x/y); None when the layer has
-    nothing at this zoom."""
+    nothing at this zoom. ``municipalities``: only what lies in one of them, without the water supply for all but
+    admins, as in the lists (``registry.places_in_towns``)."""
     params: dict[str, Any] = {"layer": layer, "tol": pixel_m(z), "margin": BUFFER * pixel_m(z)}
+    point: str | None = None  # when a thing is drawn as a point
     if layer == "roads":
         params["classes"] = _road_classes(z)
         source, props = "road_edge r", "r.class, r.name, r.section"
         where = "r.geom && b.env4326 AND r.class <= %(classes)s" + ("" if z >= 13 else " AND r.public_road")
-        geom = _simplified("r.geom")
     elif layer == "rivers":
         params["width"] = _min_width(z)
         source, props = "river_edge r", "r.name, r.width_class, r.permanent"
         where = "r.geom && b.env4326 AND NOT r.virtual" + (
             " AND coalesce(r.width_class, 0) >= %(width)s" if params["width"] else ""
         )
-        geom = _simplified("r.geom")
     elif layer == "entities":
         source = "entity e JOIN entity_type t ON t.code = e.type"
         props = "e.entity_id AS id, e.type, e.name, e.geom_quality AS quality"
@@ -147,27 +173,35 @@ def query(
         params["blob"] = BLOB * pixel_m(z) / 111320
         params["blobs"] = list(BLOBS)
         small = "(CASE WHEN e.type = ANY(%(blobs)s) THEN %(blob)s ELSE %(speck)s END)"
-        geom = (
-            f"CASE WHEN (t.geom_kind <> 'line' OR e.type = 'tunnel') AND ST_XMax(e.geom) - ST_XMin(e.geom) < {small} AND ST_YMax(e.geom) - ST_YMin(e.geom) < {small} "
-            f"THEN ST_Transform(ST_PointOnSurface(e.geom), 3857) ELSE {_simplified('e.geom')} END"
-        )
+        point = f"(t.geom_kind <> 'line' OR e.type = 'tunnel') AND ST_XMax(e.geom) - ST_XMin(e.geom) < {small} AND ST_YMax(e.geom) - ST_YMin(e.geom) < {small}"
     elif layer == "floods":
         if z < FLOODS_FROM:
             return None, params
         params["scenario"] = scenario
         source, props = "hazard_zone h", "h.scenario, h.zone_id AS zone"
         where = "h.geom && b.env4326 AND h.hazard = 'flood' AND h.scenario = %(scenario)s"
-        geom = _simplified("h.geom")
     elif layer == "events":
         params["days"] = days
         source = "event e"
         props = "e.event_id AS id, e.type, e.severity, extract(epoch FROM e.t_start)::bigint AS t_start"
         where = (f"e.geom && b.env4326 AND e.t_start >= now() - make_interval(days => %(days)s) "
                  f"AND {access.clause('e.access_class', 'e.source_id', event='e')}")  # fmt: skip
-        geom = "ST_Transform(e.geom, 3857)"
     else:
         raise ValueError(f"not a layer: {layer!r}")
-    sql = _TILE.format(geom=geom, extent=EXTENT, buffer=BUFFER, props=props, source=source, where=where)
+    template, column = _TILE, SHAPE[layer]
+    if municipalities is not None:
+        params["towns"] = municipalities
+        template = _TILE.replace(",\nf AS (", _TOWN.format(seen=access.clause("o.access_class", place="o.entity_id")))
+        # OFFSET 0: made once for a row, not each time it is named
+        source += f" CROSS JOIN w CROSS JOIN n CROSS JOIN LATERAL (SELECT {_cut(column, point)} AS geom OFFSET 0) c"
+        where += f" AND ST_Intersects({column}, n.near)"
+        if layer == "entities":
+            where += f" AND {places_in_towns('e', access)}"
+        column = "c.geom"
+    geom = f"ST_Transform({column}, 3857)" if layer == "events" else _simplified(column)
+    if point:
+        geom = f"CASE WHEN {point} THEN ST_Transform(ST_PointOnSurface({column}), 3857) ELSE {geom} END"
+    sql = template.format(geom=geom, extent=EXTENT, buffer=BUFFER, props=props, source=source, where=where)
     return sql, params
 
 

@@ -7,7 +7,7 @@ import { lookOf } from './entityKinds';
 import { glyphOf } from './glyphs';
 import { resolve } from './Leaflet';
 import { isPlantKind, PLANT_GLYPHS, PLANT_KINDS, plantColour, type PlantKind } from './plants';
-import { VectorTiles } from './vectorTiles';
+import { VectorTiles, withinOf } from './vectorTiles';
 
 /** Several boxes ticked one after another are one question. */
 const WAIT_MS = 200;
@@ -32,7 +32,7 @@ function hiding(plantsOff: string) {
 export function useEntityLayer(
   map: L.Map | null,
   types: string,
-  { dark, chosen, zIndex, plantsOff = '' }: { dark: boolean; chosen: number | null; zIndex: number; plantsOff?: string },
+  { dark, chosen, zIndex, plantsOff = '', within }: { dark: boolean; chosen: number | null; zIndex: number; plantsOff?: string; within?: number },
 ): { layer: RefObject<VectorTiles | null>; busy: boolean } {
   const layer = useRef<VectorTiles | null>(null);
   const before = useRef<VectorTiles[]>([]);
@@ -68,7 +68,7 @@ export function useEntityLayer(
       const plants = Object.fromEntries(PLANT_KINDS.map((k) => [k, resolve(plantColour(k), el)])) as Record<PlantKind, string>;
       const next = new VectorTiles(
         {
-          url: (z, x, y) => `/api/v1/tiles/entities/${z}/${x}/${y}.mvt?types=${types}&v=2`,
+          url: (z, x, y) => `/api/v1/tiles/entities/${z}/${x}/${y}.mvt?types=${types}&v=2${withinOf(within)}`,
           // `v`: a tile that a browser kept from before the kinds of plants is not the one asked for
           hidden: hiding(without.current),
           style: (p, zoom) => {
@@ -114,7 +114,7 @@ export function useEntityLayer(
       before.current.push(layer.current);
       layer.current = null;
     };
-  }, [map, types, dark, zIndex]);
+  }, [map, types, dark, zIndex, within]);
 
   return { layer, busy };
 }
