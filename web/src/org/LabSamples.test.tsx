@@ -5,6 +5,7 @@ import { person, renderApp, stubApi } from '../test/app';
 
 const NOW = new Date().toISOString();
 const SAMPLED = '2025-03-03T23:00:00Z'; // the midnight in Slovenia at which 4 March begins
+const STAMPED_UTC = '2025-03-04T00:00:00Z'; // the same day as every other source stamps it
 const square = { type: 'Polygon', coordinates: [[[14, 46], [14.2, 46], [14.2, 46.2], [14, 46.2], [14, 46]]] }; // prettier-ignore
 const series = (series_id: number, quantity: string, last_value: number | null, more: object = {}) => ({
   series_id, source: 'example', quantity, quantity_name: `Name of ${quantity}`, variable: null, name: null, unit: 'mg/L', state: 'off', reason: 'irregular', last_ts: SAMPLED, last_value,
@@ -31,7 +32,7 @@ const table = (stations: object[]) => ({
 test('a sample has its day, the main measurements first, and an earlier one its own day; it is not among the values of now', async () => {
   stubApi(table([
     station(5, 'River at the mill', 'water_quality', [
-      series(50, 'water_sulfate', 14), series(51, 'water_bod5', 0.6, { flag: 'below_detection' }), series(52, 'water_oxygen', 11.2), series(53, 'water_ph', null),
+      series(50, 'water_sulfate', 14), series(51, 'water_bod5', 0.6, { flag: 'below_detection', last_ts: STAMPED_UTC }), series(52, 'water_oxygen', 11.2), series(53, 'water_ph', null),
       series(54, 'river_nitrate', 5.31, { last_ts: '2024-06-05T09:00:00Z' }),
     ]),
     station(6, 'Gauge', 'hydro', [series(60, 'water_level', 80, { last_ts: NOW, state: 'works' })]),
