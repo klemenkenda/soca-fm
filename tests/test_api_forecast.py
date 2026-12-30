@@ -218,7 +218,9 @@ def test_the_groups_are_listed_with_their_state_and_what_they_say(app, forecasts
     assert air["step_s"] == 3600
     said = ok(anybody.get(V1 + "/forecasts/air/series"), models.ForecastSeriesList)
     with twin.connect() as conn:
-        conn.execute("UPDATE series SET name = 'River discharge' WHERE series_id = %s", [PM10])
+        conn.execute(
+            "UPDATE series SET meta = jsonb_build_object('name', 'River discharge') WHERE series_id = %s", [PM10]
+        )
     app.state.cache.clear()
     names = [
         ok(anybody.get(V1 + "/forecasts/air/series", params={"lang": x}))["items"][0]["name"] for x in ("sl", "en")
