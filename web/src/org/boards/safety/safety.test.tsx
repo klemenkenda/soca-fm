@@ -7,6 +7,8 @@ import { MemoryRouter } from 'react-router';
 import i18n from '../../../i18n';
 import { stubApi } from '../../../test/app';
 import { OrgContext, type Org } from '../../context';
+import { gapOf } from '../../useCutsGap';
+import en from '../../../i18n/locales/org/en.json';
 import { inOne, outlierOf, usualOf, watchedAs, yearsOf, type Safety } from './data';
 import { SafetyAndOutages } from './SafetyAndOutages';
 import { useNow } from './useNow';
@@ -31,7 +33,7 @@ const Sentence = () => {
   return <p data-tone={now.tone}>{now.state === 'ok' ? now.text : now.state}</p>;
 };
 const page = (items: object[]) => ({ body: { items, next: null, attribution: [] } });
-const show = (what: React.ReactNode, data: Safety, now: object[] = [], coming: object[] = [], over: object[] = []) => {
+const show = (what: React.ReactNode, data: Safety, now: object[] = [], coming: object[] = [], over: object[] = [], org: Org = ORG) => {
   stubApi({
     'GET /api/v1/org/example/boards/safety': { body: data },
     'GET /api/v1/events?phase=now': page(now),
@@ -43,11 +45,12 @@ const show = (what: React.ReactNode, data: Safety, now: object[] = [], coming: o
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
-        <OrgContext value={ORG}>{what}</OrgContext>
+        <OrgContext value={org}>{what}</OrgContext>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 };
+i18n.addResourceBundle('en', 'translation', { org: en }, true, false); // comes with the portal
 beforeEach(() => i18n.changeLanguage('en'));
 
 test('kinds together or one, and the usual of whole years only', () => {
@@ -77,9 +80,10 @@ test('successive warnings for one hazard and region are one', () => {
 test('of what is over a few lines and a link, and the sources once at the end', async () => {
   const past = Array.from({ length: 12 }, (_, i) => ({ ...event(100 + i, 'intervention_fire'), t_end: '2026-12-30T09:00:00Z' }));
   show(<SafetyAndOutages />, DATA, [], [], past);
-  const link = await screen.findByRole('link', { name: 'All of them, and earlier ones' });
+  const link = await screen.findByRole('link', { name: 'Of the last 30 days: 12. All of them, and earlier ones' });
   expect(link.getAttribute('href')).toMatch(/^\/events\?type=intervention&type=traffic_accident&type=reported_accident&type=power_cut&from=\d{4}-\d\d-\d\d$/);
   expect(within(link.closest('div')!).getAllByRole('listitem')).toHaveLength(8);
+  expect(screen.getByRole('heading', { name: 'The newest interventions, accidents and power cuts' })).toBeInTheDocument();
 });
 
 test('the sentence counts what goes on, but never help to ill people', async () => {
@@ -96,6 +100,17 @@ test.each([
 ])('the sentence with %s', async (_, data, says) => {
   show(<Sentence />, data);
   expect(await screen.findByText(says)).toBeVisible();
+});
+
+test('where the cuts of a company are not here, nothing says that there are none', async () => {
+  const of = (company: string, covered: boolean, part: number[] = []) => ({ company: `Elektro ${company}`, municipalities: [9], part, covered });
+  const { unmount } = show(<Sentence />, DATA, [], [], [], { ...ORG, distributors: [of('Example', false)] });
+  expect(await screen.findByText(/^No official warning or intervention that we know of is going on now\. We do not have the power cuts of Elektro Example here\./)).toBeVisible();
+  unmount();
+  const two = [of('Example', false, [9]), of('Other', true, [9])];
+  show(<Sentence />, DATA, [], [], [], { ...ORG, distributors: two });
+  expect(await screen.findByText(/intervention or power cut that we know of is going on now\. We do not have the power cuts of Elektro Example, which supplies a part/)).toBeVisible();
+  expect([gapOf(two, [9]).whole, gapOf(two, [8]).missing, gapOf(null, [9]).whole]).toEqual([false, [], false]);
 });
 
 test('the page: a year that is not over, the neighbours, accidents and earthquakes', async () => {
@@ -117,5 +132,5 @@ test('the page: a year that is not over, the neighbours, accidents and earthquak
   expect(within(screen.getByRole('region', { name: 'Beside the neighbours' })).getAllByRole('listitem')).toHaveLength(3);
   expect(screen.getByRole('region', { name: 'Road accidents' })).toHaveTextContent('In 2025 there were 40 accidents: 9 with injured people, 1 in which somebody died.');
   expect(await screen.findByText(/3 earthquakes with their epicentre here since 2005/)).toBeVisible();
-  expect(await screen.findByText('Nothing is going on or announced.')).toBeVisible(); // the help to somebody ill is not listed
+  expect(await screen.findByText('We know of nothing that is going on or announced.')).toBeVisible(); // the help to somebody ill is not listed
 });

@@ -16627,6 +16627,21 @@
             "title": "Dashboards",
             "type": "array"
           },
+          "distributors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OrgDistributor"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: power cuts are not for the caller.",
+            "title": "Distributors"
+          },
           "emblem": {
             "anyOf": [
               {
@@ -16684,6 +16699,48 @@
           "modules"
         ],
         "title": "Org",
+        "type": "object"
+      },
+      "OrgDistributor": {
+        "additionalProperties": false,
+        "description": "A company that distributes electricity in the municipality or in a neighbouring one.",
+        "properties": {
+          "company": {
+            "examples": [
+              "Elektro Primorska"
+            ],
+            "title": "Company",
+            "type": "string"
+          },
+          "covered": {
+            "description": "False: its power cuts are not among the events here. That none is shown then says nothing.",
+            "title": "Covered",
+            "type": "boolean"
+          },
+          "municipalities": {
+            "description": "Those it supplies, whole or in part.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Municipalities",
+            "type": "array"
+          },
+          "part": {
+            "description": "Of these, those where it is not the only one.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Part",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company",
+          "municipalities",
+          "part",
+          "covered"
+        ],
+        "title": "OrgDistributor",
         "type": "object"
       },
       "OrgEmblem": {

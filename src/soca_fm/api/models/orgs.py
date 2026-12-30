@@ -33,6 +33,17 @@ class OrgEmblem(Model):
     alt: str = Field(description="What it shows, in the caller's language.")
 
 
+class OrgDistributor(Model):
+    """A company that distributes electricity in the municipality or in a neighbouring one."""
+
+    company: str = Field(examples=["Elektro Primorska"])
+    municipalities: list[int] = Field(description="Those it supplies, whole or in part.")
+    part: list[int] = Field(description="Of these, those where it is not the only one.")
+    covered: bool = Field(
+        description="False: its power cuts are not among the events here. That none is shown then says nothing."
+    )
+
+
 class Org(Model):
     slug: str
     title: str
@@ -45,6 +56,7 @@ class Org(Model):
     boards: list[str] = Field([], description="Names of the dashboards made for portals, in the order to show.")
     modules: list[Literal["situation", "forecasts", "dashboards", "sensors", "map", "objects", "scenarios"]]
     emblem: OrgEmblem | None = None
+    distributors: list[OrgDistributor] | None = Field(None, description="Null: power cuts are not for the caller.")
 
 
 class SensorAlert(Model):

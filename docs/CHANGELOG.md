@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: A portal in a large municipality: what the maps and the power cuts do not have (code, D-233, D-237)
+
+- `GET /org/{slug}` has `distributors`: the companies that distribute electricity in the municipality and beside it, and whether their power cuts are here. The pages say where they are not, and no longer that no power cut is known. Null for who may not see cuts. `useCutsGap` (web) has the sentence.
+- The companies by municipality stand in `infra/distributors.csv`, counted by `scripts/distributors.py` from the poles, cabinets and transformer stations in the cadastre of public infrastructure (GURS, 19 December 2026); a company with less than 5 % of them is left out. 21 of 212 municipalities have two.
+- What if: it opens with the hazard whose map has the most of the municipality's buildings. Where a map has less than a tenth of them, the page says so in place of numbers, also beside the neighbours.
+- Safety: where more than eight events ended in the last 30 days, the list is called the newest, and its link has the number of all (above a hundred: "more than"). Earthquakes are counted in the database, without the limit of 1,000.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: Safety and outages, looked over with real data (code, D-237)
 
 - The usual year is the median of the last five whole years and no longer their mean, also per 1,000 inhabitants beside the neighbours: one exceptional year had doubled the mean. A year with at least twice the usual number is named with its number, its month with the most and the most frequent kind in it (`peak`).

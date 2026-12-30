@@ -55,9 +55,28 @@ test('counts what stands in the zones, without the water supply', async () => {
 
 test('a municipality that the map does not have is not shown as safe', async () => {
   show(ORG, 0);
+  await userEvent.click(screen.getByRole('button', { name: 'Landslides' }));
   const here = await screen.findByRole('region', { name: 'Example' });
   expect(await within(here).findByText(/does not mean it is safe/)).toBeInTheDocument();
   expect(within(here).queryByText('50')).toBeNull();
+});
+
+test('opens with the hazard whose map has the most of the place', async () => {
+  const { unmount } = show(ORG, 1000);
+  expect(await screen.findByRole('button', { name: 'Landslides', pressed: true })).toBeInTheDocument();
+  unmount();
+  show(ORG, 500);
+  expect(await screen.findByRole('button', { name: 'Wildfire', pressed: true })).toBeInTheDocument();
+});
+
+test('a map that has hardly any of the buildings gives no numbers', async () => {
+  show(ORG, 13);
+  await userEvent.click(screen.getByRole('button', { name: 'Landslides' }));
+  const here = await screen.findByRole('region', { name: 'Example' });
+  expect(await within(here).findByText(/has only 1.3 % of the buildings here/)).toBeInTheDocument();
+  expect(within(here).queryByText('50')).toBeNull();
+  const beside = screen.getByRole('region', { name: 'Beside the neighbours' });
+  expect((await within(beside).findAllByRole('listitem')).map((x) => x.textContent)).toEqual(['Examplehardly mapped', 'Beside10 %', 'Unmappednot mapped']);
 });
 
 test('floods stand with the rivers, or here where there is no such dashboard', async () => {
