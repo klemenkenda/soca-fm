@@ -215,7 +215,7 @@ def read_series(
     with db.use(conn) as c:
         found = c.execute(
             "SELECT r.series_id, r.key, r.backend, s.name FROM series r JOIN source s USING (source_id) "
-            "WHERE r.series_id = ANY(%s) AND " + access.clause("r.access_class", "r.source_id"),
+            "WHERE r.series_id = ANY(%s) AND " + access.clause("r.access_class", "r.source_id", "r.entity_id"),
             [ids],
         ).fetchall()
         masked: list[int] | None = None
@@ -271,7 +271,7 @@ def resolution_for(
     with db.use(conn) as c:
         rows = c.execute(
             "SELECT period, first_ts, last_ts, n_obs FROM series r WHERE series_id = ANY(%s) AND "
-            + access.clause("r.access_class", "r.source_id"),
+            + access.clause("r.access_class", "r.source_id", "r.entity_id"),
             [sorted({int(i) for i in series_ids})],
         ).fetchall()
     spacings = []

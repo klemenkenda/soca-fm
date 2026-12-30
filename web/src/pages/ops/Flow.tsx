@@ -1,7 +1,7 @@
 // For operators: where the records are, from the sources to what a user may see, as a flow diagram.
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../../components/Link';
 import { EVERY, useOpsFlow } from '../../api/queries';
 import { colourOf, FAMILIES, familyOf, type Family } from '../../components/catalogue/fields';
 import { OpsTabs } from '../../components/ops/parts';

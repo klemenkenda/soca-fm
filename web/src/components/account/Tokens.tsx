@@ -1,8 +1,9 @@
 // The caller's API tokens: with one, an assistant such as Claude Code or a script reads the data in the person's name.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
 
+import { Link } from '../Link';
 import { useCreateToken, useRevokeToken, useTokens, type Token, type User } from '../../api/accounts';
 import { ApiError } from '../../api/client';
 import { codePath } from '../../auth';

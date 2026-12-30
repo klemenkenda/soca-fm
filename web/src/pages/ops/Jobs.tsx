@@ -1,8 +1,8 @@
 // For operators: the jobs the scheduler runs on this machine, and a job's log.
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../../components/Link';
 import { EVERY, useOpsJobs, useOpsLog } from '../../api/queries';
 import ops from '../../components/ops/ops.module.css';
 import { LogTail, OpsTabs } from '../../components/ops/parts';

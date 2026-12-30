@@ -1,7 +1,7 @@
 // The assumptions of a scenario in words.
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import { useEntity, useMapBase } from '../../api/queries';
 import { isExposure, useRoadName, type ExposureSpec, type ScenarioSpec } from '../../api/scenarios';
 import { formatNumber, plainCode } from '../../format';

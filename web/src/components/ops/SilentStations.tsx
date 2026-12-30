@@ -1,7 +1,7 @@
 // Official live stations without a value for more than a day (D-204), also those that nothing is known to be usual of.
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import { type SilentStation, useOpsSilent } from '../../api/queries';
 import { ageSeconds, formatDuration, formatTime } from '../../format';
 import { useNow } from '../../hooks';

@@ -2,8 +2,9 @@
 // behind it opens beside the tiles, and from there the full pages.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
+import { Link } from '../components/Link';
 import { EVERY, type State, type Status, type StatusPart, useAlerts, useExpected, useForecastGroups, useMe, useMissing, useStatus } from '../api/queries';
 import { hasRole } from '../auth';
 import { OpsTabs } from '../components/ops/parts';

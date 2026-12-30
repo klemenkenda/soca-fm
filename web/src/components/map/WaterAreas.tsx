@@ -2,8 +2,8 @@
 // of areas, and the box of a chosen one. Only for people with access to the source.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import { told } from '../remarks';
 import { useQuantities } from '../../api/queries';
 import { formatDay, formatNumber, formatUnit, plainCode } from '../../format';

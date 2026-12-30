@@ -41,8 +41,8 @@ def _answer(value: float | None, items: list[Row], of: float | None = None) -> R
 def _seen(access: Access) -> str:
     """Of an alert ``a`` with its series ``s`` and entity ``e``: as in ``alerts.alerts``."""
     seen = (
-        f"(a.series_id IS NULL OR {access.clause('s.access_class', 's.source_id')}) "
-        f"AND (a.entity_id IS NULL OR {access.clause('e.access_class')})"
+        f"(a.series_id IS NULL OR {access.clause('s.access_class', 's.source_id', 's.entity_id')}) "
+        f"AND (a.entity_id IS NULL OR {access.clause('e.access_class', place='e.entity_id')})"
     )
     return seen if access.has_scope("ops") else f"{seen} AND a.class = 'hazard'"
 
@@ -119,7 +119,7 @@ def river_state(conn: Conn, access: Access) -> Row:
             CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
             WHERE q.code IN ('discharge', 'water_level') AND s.official AND l.value IS NOT NULL
               AND NOT coalesce(f.masks, false) AND l.ts > now() - interval '6 hours'
-              AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
+              AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
         ) x
         WHERE jsonb_typeof(x.high) = 'array' AND jsonb_array_length(x.high) = 3
         ORDER BY value DESC, share DESC NULLS LAST, name
@@ -145,7 +145,7 @@ def aq_exceedance_days(conn: Conn, access: Access) -> Row:
             WHERE q.code = 'pm10' AND s.official AND s.kind = 'measured' AND s.period = interval '1 hour'
               AND o.ts >= date_trunc('year', now() AT TIME ZONE '{TZ}') AT TIME ZONE '{TZ}' AND o.value IS NOT NULL
               AND NOT coalesce(f.masks, false)
-              AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
+              AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
             GROUP BY 1, 2
         ), day AS (
             SELECT entity_id, (h AT TIME ZONE '{TZ}')::date AS d, avg(v) AS v FROM hour
@@ -184,8 +184,8 @@ def _live(conn: Conn, access: Access) -> list[Row]:
             FROM rule r JOIN source so ON r.selector->'sources' ? so.name JOIN series s ON s.source_id = so.source_id
             JOIN series_latest l USING (series_id) LEFT JOIN entity e USING (entity_id) LEFT JOIN quantity q USING (quantity_id)
             WHERE r.kind = 'stale' AND r.enabled AND s.kind = 'measured' AND l.ts > now() - interval '30 days'
-              AND {access.clause("s.access_class", "s.source_id")}
-              AND (e.entity_id IS NULL OR {access.clause("e.access_class")})
+              AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
+              AND (e.entity_id IS NULL OR {access.clause("e.access_class", place="e.entity_id")})
         ) x
         """,
     )

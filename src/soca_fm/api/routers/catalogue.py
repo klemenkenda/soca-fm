@@ -65,7 +65,7 @@ def _downloader(access: Caller) -> Any:
         raise Problem(401, "Log in to download.")
     if not access.may_download:
         raise Problem(403, "Downloads are for accounts of the institutions that may download.")
-    return access
+    return access.without_areas()  # what a portal opens is to be looked at there, not taken in bulk
 
 
 Downloader = Annotated[Any, Depends(_downloader)]

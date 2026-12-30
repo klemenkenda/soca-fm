@@ -2,8 +2,9 @@
 // and an operator acknowledges an open one with a note. Filters are in the address, to be shared.
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
+import { Link } from '../components/Link';
 import { ApiError } from '../api/client';
 import {
   useAcknowledge,

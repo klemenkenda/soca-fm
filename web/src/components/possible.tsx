@@ -2,8 +2,8 @@
 // by a rule for one source. The place stays; its impossible value is marked and not shown as a number. Only a map of
 // one quantity, where the place has nothing else to show, leaves it out and says so.
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from './Link';
 import type { Schemas } from '../api/client';
 import { formatNumber } from '../format';
 import css from './states.module.css';

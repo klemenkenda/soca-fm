@@ -2,8 +2,8 @@
 // dashboard behind it among them, and the way to a new one for those who may make it. One request brings them all.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../components/Link';
 import { useDashboards } from '../api/queries';
 import { Answer } from '../components/states';
 import css from '../dashboard/gallery.module.css';
