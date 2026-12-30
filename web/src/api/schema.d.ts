@@ -9777,6 +9777,12 @@ export interface components {
                 number
             ];
             /**
+             * Boards
+             * @description Names of the dashboards made for portals, in the order to show.
+             * @default []
+             */
+            boards: string[];
+            /**
              * Border
              * @description Of the municipality, as a GeoJSON geometry, about 2 m exact.
              */

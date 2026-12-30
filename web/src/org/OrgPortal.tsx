@@ -18,7 +18,8 @@ import { Login } from '../pages/Login';
 import { NotFound } from '../pages/NotFound';
 import { Frame } from '../shell/Shell';
 import { useOrgAnswer, type OrgAnswer } from './api';
-import { alone, OrgContext, type Box, type Org } from './context';
+import { alone, OrgContext, ReachContext, type Box, type Org } from './context';
+import { Head } from './Head';
 import css from './org.module.css';
 import { ORG_PAGES, type OrgPage } from './pages';
 
@@ -43,6 +44,7 @@ export function orgOf(answer: OrgAnswer): Org {
     around: answer.bbox_around as Box,
     modules: answer.modules,
     dashboards: answer.dashboards,
+    boards: answer.boards ?? [], // an API of before has none
   };
 }
 
@@ -80,6 +82,7 @@ function Pages({ answer }: { answer: OrgAnswer }) {
   const me = useMe();
   const org = useMemo(() => orgOf(answer), [answer]);
   const [wide, setWide] = useState(false); // holds from page to page
+  const reached = useMemo(() => (org.neighbours.length > 0 ? { wide, setWide } : null), [org, wide]);
   const near = useMemo(() => (wide ? org : alone(org)), [org, wide]);
   const pages = pagesOf(answer.modules);
   const root = `/org/${encodeURIComponent(org.slug)}`;
@@ -90,16 +93,9 @@ function Pages({ answer }: { answer: OrgAnswer }) {
       <OrgContext value={reach ? near : org}>
         {name && <TabName name={path === '' ? null : t(name)} />}
         {label && (
-          <header className={css.head}>
+          <Head title={path === '' ? org.name : t(label)} reach={reach}>
             {path === '' && org.emblem && <img className={css.emblem} src={org.emblem.url} alt={org.emblem.alt} />}
-            <h1>{path === '' ? org.name : t(label)}</h1>
-            {reach && org.neighbours.length > 0 && (
-              <label className={css.reach}>
-                <input type="checkbox" checked={wide} onChange={(e) => setWide(e.target.checked)} />
-                {t('org.reach')}
-              </label>
-            )}
-          </header>
+          </Head>
         )}
         <Page />
       </OrgContext>
@@ -125,12 +121,14 @@ function Pages({ answer }: { answer: OrgAnswer }) {
           }
         >
           <div className={css.portal}>
+            <ReachContext value={reached}>
             <Suspense fallback={<Loading />}>
               <Routes>
                 {pages.map((p) => (p.path === '' ? <Route key="first" index element={draw(p)} /> : <Route key={p.path} path={p.path} element={draw(p)} />))}
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>
+            </ReachContext>
           </div>
         </Frame>
       </Within>

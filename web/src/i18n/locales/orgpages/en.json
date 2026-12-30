@@ -115,5 +115,11 @@
       "forecasts": "forecasts",
       "map": "map"
     }
+  },
+  "orgBoards": {
+    "own": "Made for this municipality",
+    "nothing": "There are no such data in this municipality.",
+    "failed": "The data could not be loaded just now.",
+    "at": "As of {{time}}"
   }
 }

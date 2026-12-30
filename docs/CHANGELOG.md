@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The frame for a portal's own dashboards (code, D-237)
+
+- The definition of a portal takes `boards`, the names of dashboards made for portals: `air-noise`, `traffic`, `safety`, `floods`, `river-water`. `/org/<slug>/dashboards` shows each as a card with a sentence that says how it is now, before the general ones. The dashboards themselves come one by one; a name whose dashboard is not there yet is passed over.
+- Migration 0045: the column `boards` of `org`.
+- To deploy: pull, `alembic upgrade head`, `jobs restart api`, build the web. An admin adds `boards` to the definition and runs `org set`.
+
 ## 2026-12-30: A portal's page of data and licences names only its own sources (code, D-233)
 
 - New: `GET /org/{slug}/sources`, the sources the caller may see that measure something in the municipality or its neighbours, report events there or keep a register of what stands there, and those the portal's pages draw from: official warnings, forecasts for places there, and the map. Each with its owner, licence, what it gives, how many places, and its newest value. What stopped more than two years ago is left out.

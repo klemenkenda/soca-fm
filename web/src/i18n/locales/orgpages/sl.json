@@ -135,5 +135,11 @@
       "forecasts": "napovedi",
       "map": "zemljevid"
     }
+  },
+  "orgBoards": {
+    "own": "Narejeno za to občino",
+    "nothing": "V tej občini ni takih podatkov.",
+    "failed": "Podatkov trenutno ni bilo mogoče naložiti.",
+    "at": "Stanje: {{time}}"
   }
 }

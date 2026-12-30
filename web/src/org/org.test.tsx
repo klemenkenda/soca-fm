@@ -3,7 +3,8 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ANONYMOUS, person, renderApp, stubApi } from '../test/app';
-import { areaAt, nearby, type Org } from './context';
+import { areaAt, nearby, useOrg, type Org } from './context';
+import { BOARDS } from './boards';
 import { pagesOf } from './OrgPortal';
 
 const square = (x: number, y: number) => ({ type: 'Polygon', coordinates: [[[x, y], [x + 0.2, y], [x + 0.2, y + 0.2], [x, y + 0.2], [x, y]]] });
@@ -90,6 +91,35 @@ test('its dashboards come in its own order, and one that the reader may not see 
   await renderApp('/org/example/dashboards');
   const links = await screen.findAllByRole('link', { name: /^Board / });
   expect(links.map((l) => l.textContent)).toEqual(['Board second', 'Board first']);
+});
+
+test('its own dashboards: a card with how it is now, the same sentence on the page, and the neighbours only below it', async () => {
+  const Below = () => <p>Below: {useOrg().ids.join()}</p>;
+  BOARDS.push(
+    { name: 'made', label: 'Made here', icon: 'river', useNow: () => ({ state: 'ok', tone: 'ok', text: `All is calm in ${useOrg().ids.join()}` }), Page: Below },
+    { name: 'empty', label: 'Nothing there', icon: 'river', useNow: () => ({ state: 'none' }), Page: Below },
+    { name: 'not-named', label: 'Of another portal', icon: 'river', useNow: () => ({ state: 'ok', text: 'x' }), Page: Below },
+  ); // prettier-ignore
+  try {
+    stubApi({ ...TABLE, 'GET /api/v1/org/example': { body: { ...ANSWER, boards: ['empty', 'of-a-later-version', 'made'] } } });
+    const { router } = await renderApp('/org/example/dashboards');
+    const cards = await screen.findByRole('list', { name: 'Made for this municipality' });
+    expect(within(cards).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/org/example/dashboards/made']);
+    expect(within(cards).getByText('All is calm in 1')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Board first' })).toBeInTheDocument(); // the general ones stay
+    await userEvent.click(within(cards).getByRole('link', { name: 'Made here' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Made here' })).toBeVisible();
+    expect(screen.getByText('All is calm in 1')).toBeInTheDocument();
+    expect(await screen.findByText('Below: 1')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'With the neighbouring municipalities' }));
+    expect(await screen.findByText('Below: 1,2,9')).toBeInTheDocument();
+    expect(screen.getByText('All is calm in 1')).toBeInTheDocument();
+    await act(() => router.navigate('/org/example/dashboards/empty'));
+    expect(await screen.findByText('There are no such data in this municipality.')).toBeVisible();
+    expect(screen.queryByText(/^Below/)).toBeNull();
+  } finally {
+    BOARDS.splice(-3);
+  }
 });
 
 test('somebody else is told that there is no such page', async () => {

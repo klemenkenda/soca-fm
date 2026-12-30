@@ -78,6 +78,7 @@ def org(slug: Named, db: Database, access: Caller, lang: Lang) -> Response:
             "bbox_around": [f(t[k] for t in towns) for f, k in ((min, "w"), (min, "s"), (max, "e"), (max, "n"))],
             "border": json.loads(own["border"]),
             "dashboards": row["dashboards"],
+            "boards": row["boards"],
             "modules": row["modules"],
             "emblem": emblem,
         }
