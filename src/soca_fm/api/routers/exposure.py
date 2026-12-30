@@ -11,7 +11,7 @@ from soca_fm.store.queries import exposure as queries
 
 from .. import cache, models
 from ..access import Access
-from ..deps import Caller, Database, credits, require_role
+from ..deps import Caller, Database, Towns, credits, require_role
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND
 
@@ -34,7 +34,7 @@ def exposure(
             "`valid` (flood, landslide): where the hazard's map says anything at all."
         ),
     ] = None,
-    municipality: Annotated[int | None, Query(description="Entity id of a municipality; leave out for all.")] = None,
+    municipalities: Towns = None,
     by: Annotated[
         Literal["category", "municipality"],
         Query(
@@ -51,12 +51,12 @@ def exposure(
         raise Problem(422, f"{hazard} has the scenarios {', '.join(queries.SCENARIOS[hazard])}.")
 
     def build() -> tuple[Any, list[int]]:
-        rows = queries.exposure(db.conn, access, hazard=hazard, scenario=scenario, municipality=municipality, by=by)
+        rows = queries.exposure(db.conn, access, hazard=hazard, scenario=scenario, municipality=municipalities, by=by)
         sources = queries.source_ids(db.conn, access, hazard)
         return {
             "hazard": hazard,
             "scenario": scenario,
-            "municipality_id": municipality,
+            "municipality_id": municipalities[0] if municipalities and len(municipalities) == 1 else None,
             "people_are": "estimate",
             "refreshed_at": queries.refreshed_at(db.conn, hazard),
             "items": rows,

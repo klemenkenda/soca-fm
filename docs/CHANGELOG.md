@@ -9,6 +9,12 @@ Times are local (CET) unless marked UTC.
 - `/org/<slug>`: pages for a municipality, with its name, its emblem and a navigation of its own. The first part has an overview (warnings, rivers, dust, incidents, silent stations), the forecasts for places there, and its dashboards. Only what lies in the municipality or beside it is shown.
 - For its members and admins only, as the API says; everybody else is told that there is no such page. Which municipality it is, its neighbours, pages and dashboards are in the database, not in the code.
 - To deploy: with the API of the organisations; build the web.
+## 2026-12-30: A portal for an organisation: who may open it, and its data (code, D-233)
+
+- New: `/org/{slug}`, `/org/{slug}/emblem` and `/org/{slug}/sensors` in the API. Admins and the members of the portal's group get an answer, everybody else the 404 of a name that does not exist. `/auth/me` lists the portals of the caller. The pages follow in other pull requests.
+- `municipality=` (may be repeated) on `/events`, `/alerts`, `/alerts/areas`, `/entities`, `/entities/types`, `/series`, `/latest`, `/map/sites`, `/forecasts/warnings` and the series and curves of a forecast. `/exposure` had it for one and takes several now.
+- A portal is written with `python -m soca_fm.auth org set FILE.json`, listed with `org list` and taken away with `org remove SLUG`. The file is not in the repository. The command makes the group when it is missing and gives no rights on sources.
+- To deploy: pull, `alembic upgrade head` (0041, a new table), then `jobs restart api`. Build the web when its pages come. The portal itself is set later, by an admin who has its file.
 
 ## 2026-12-30: Energy-Charts: a server error counts as no answer (code)
 

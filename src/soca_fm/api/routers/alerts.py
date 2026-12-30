@@ -24,7 +24,7 @@ from soca_fm.store.queries import alerts as queries
 
 from .. import cache, models
 from ..access import Access
-from ..deps import Caller, Database, Lang, credits, require_scope, utc
+from ..deps import Caller, Database, Lang, Towns, credits, require_scope, utc
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND
 
@@ -117,6 +117,7 @@ def alerts(
     ] = None,
     series: Annotated[int | None, Query(description="Id of the series the alerts are about.")] = None,
     entity: Annotated[int | None, Query(description="Id of the entity the alerts are about.")] = None,
+    municipalities: Towns = None,
     start: Annotated[dt.datetime | None, Query(description="Alerts that opened at or after this time.")] = None,
     end: Annotated[dt.datetime | None, Query(description="Alerts that opened before this time.")] = None,
     limit: Annotated[int, Query(ge=1, le=MAX, description="Items per page.")] = 100,
@@ -137,6 +138,7 @@ def alerts(
             rule=rule,
             series=series,
             entity=entity,
+            municipalities=municipalities,
             start=utc(start),
             end=utc(end),
             before=before,
@@ -161,13 +163,16 @@ def areas(
         Literal["region", "municipality"], Query(description="Statistical regions, or municipalities.")
     ] = "region",
     min_level: Annotated[Literal["info", "warning", "alarm"] | None, Query(description="At least this level.")] = None,
+    municipalities: Towns = None,
 ) -> Response:
     """One item for each quantity and area, so that forty stations in a storm are a few lines: the
     highest level first, then the most places. The area is the one the station lies in. Only alerts
     the caller may see are counted. Warnings from forecasts and official warnings are not here."""
 
     def build() -> tuple[Any, set[int]]:
-        rows = queries.alerts(db.conn, access, classes=["hazard"], min_level=min_level, limit=MAX_GROUPED)
+        rows = queries.alerts(
+            db.conn, access, classes=["hazard"], min_level=min_level, municipalities=municipalities, limit=MAX_GROUPED
+        )
         located = queries.areas_of(db.conn, access, sorted({r["entity_id"] for r in rows if r["entity_id"]}), by)
         groups: dict[tuple[str | None, int | None], list[dict[str, Any]]] = {}
         for r in rows:
@@ -248,14 +253,14 @@ def acknowledge_many(db: Database, access: OperatorChanging, body: models.Acknow
 @router.get(
     "/forecasts/warnings", response_model=models.AlertPage, summary="Thresholds that the forecasts expect to be passed"
 )
-def expected(request: Request, db: Database, access: Caller, lang: Lang) -> Response:
+def expected(request: Request, db: Database, access: Caller, lang: Lang, municipalities: Towns = None) -> Response:
     """The open warnings from forecasts, the soonest first: at most one per series, about the highest
     threshold that its newest forecast passes with a probability of at least a half. `expected` says
     when, how high and how probable. One ends when a later forecast no longer says so, or when the
     threshold is passed in the measurements (then it is among the alerts)."""
 
     def build() -> tuple[Any, set[int]]:
-        rows = queries.alerts(db.conn, access, expected=True, limit=MAX)
+        rows = queries.alerts(db.conn, access, expected=True, municipalities=municipalities, limit=MAX)
         sources = {r["source_id"] for r in rows if r["source_id"] is not None}
         items = sorted((_item(r, lang) for r in rows), key=lambda a: (a.get("expected") or {}).get("from") or "")
         return {"items": items, "next": None, "attribution": credits(request, db, sources)}, sources

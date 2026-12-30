@@ -86,18 +86,20 @@ test('who may not see the alerts sees the states; no places and all well are sai
   expect(await screen.findByText('The one measuring place works.')).toBeVisible();
 });
 
-test('the map of objects opens on the municipality, without numbers of the country and without the water supply', async () => {
+test('the map of objects opens on the municipality, with its own numbers and without the water supply', async () => {
   localStorage.clear();
   const type = (code: string, name: string, n: number) => ({ code, name, geom_kind: 'point', critical: true, n, n_placed: n, sources: [] });
-  const types = [type('fire_station', 'Fire station', 912), type('reservoir', 'Reservoir', 77)];
-  stubApi({
+  const types = [type('fire_station', 'Fire station', 12), type('reservoir', 'Reservoir', 77)];
+  const calls = stubApi({
     ...TABLE,
     'GET /api/v1/entities/types': { body: { items: types, networks: [], attribution: [] } },
     'GET /api/v1/sources': { body: { items: [] } },
   });
   await renderApp('/org/example/objects');
-  expect(await screen.findByRole('checkbox', { name: 'Fire station' })).toBeChecked();
-  expect(screen.queryByText('912')).toBeNull();
+  expect(await screen.findByRole('checkbox', { name: /Fire station/ })).toBeChecked();
+  expect(screen.getByText('12 objects on the map')).toBeVisible();
+  const asked = calls.map((c) => new URL(c.url)).find((u) => u.pathname === '/api/v1/entities/types')!;
+  expect(asked.searchParams.getAll('municipality')).toEqual(['1']);
   expect(screen.queryByText('Reservoir')).toBeNull();
   expect(screen.getByRole('region', { name: 'Map of objects: Example' })).toHaveAttribute('data-focus', 'Example');
   expect(localStorage.getItem('soca-objects-on')).toBeNull(); // the map of the country keeps its own choice

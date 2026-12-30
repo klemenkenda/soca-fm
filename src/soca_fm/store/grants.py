@@ -31,6 +31,7 @@ PRIVATE = (
     "dashboard_version",  # who saved what
     "road_break_run",
     "road_break",  # a list of weak points
+    "org",  # who has a portal of their own
     "news",  # some of it is about things that are not public
     "news_seen",
     "assessment",  # words of operators, and who asked

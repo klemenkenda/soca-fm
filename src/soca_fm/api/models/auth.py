@@ -8,6 +8,7 @@ from typing import Any, Literal
 from pydantic import Field
 
 from .common import Model
+from .orgs import OrgName
 
 Role = Literal["viewer", "analyst", "operator", "admin"]
 DataClass = Literal["public", "restricted", "internal"]
@@ -72,6 +73,9 @@ class Me(Model):
     may_download: bool = Field(False, description="May download values in bulk as Parquet (`/download`).")
     pending_role: Role | None = Field(
         None, description="The role this session gets once the second factor is given at `/auth/second-factor`."
+    )
+    orgs: list[OrgName] = Field(
+        [], description="The portals of organisations that the caller may open (`/org/{slug}`)."
     )
     news_unread: int = Field(0, description="News not read yet (`/news`); 0 for a visitor or a token.")
     chat: bool = Field(

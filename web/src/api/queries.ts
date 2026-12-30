@@ -218,11 +218,11 @@ export function useEntitySearch(q: string, lang: string, municipalities?: number
 }
 
 /** Every type of entity, with how many there are and how many have a place. */
-export function useEntityTypes(lang: string) {
+export function useEntityTypes(lang: string, municipalities?: number[]) {
   return useQuery({
-    queryKey: ['entity-types', lang],
+    queryKey: ['entity-types', lang, municipalities ?? null],
     queryFn: () =>
-      unwrap(api.GET('/api/v1/entities/types', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
+      unwrap(api.GET('/api/v1/entities/types', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en', municipality: municipalities } } })),
     staleTime: 300_000,
   });
 }
@@ -880,7 +880,7 @@ const exposureOf = (
   queryFn: () =>
     unwrap(
       api.GET('/api/v1/exposure', {
-        params: { query: { hazard, scenario, by, municipality: municipality ?? undefined } },
+        params: { query: { hazard, scenario, by, municipality: municipality === null ? undefined : [municipality] } },
       }),
     ),
   staleTime: 3_600_000,

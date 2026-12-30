@@ -140,8 +140,8 @@ function Sign({ look, kind, glyph }: { look: Look; kind: string; glyph?: Glyph }
   );
 }
 
-/** The map of the objects of the country or, with a `focus`, of one area. The numbers of each type are those of the
- * country, so an area shows none. */
+/** The map of the objects of the country or, with a `focus`, of one area. Then the types and their
+ * numbers are those of the area. */
 export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -165,7 +165,8 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
       ),
     [setParams],
   );
-  const types = useEntityTypes(lang);
+  const ids = useMemo(() => (focus ? [focus.own] : undefined), [focus]);
+  const types = useEntityTypes(lang, ids);
   const known = useMemo(
     () => (types.data?.items ?? []).filter((x) => !focus || (x.n_placed > 0 && !NOT_IN_AREA.has(x.code))),
     [types.data, focus],
@@ -431,7 +432,7 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
   }, [map, outline, dark]);
 
   const word = search.trim();
-  const found = useEntitySearch(word, lang, useMemo(() => (focus ? [focus.own] : undefined), [focus]));
+  const found = useEntitySearch(word, lang, ids);
   const foundItems = (found.data?.items ?? []).filter((e) => !focus || !NOT_IN_AREA.has(e.type));
   const pickFound = (e: { entity_id: number; type: string }) => {
     if (grid || e.type !== WATER_AREA || !mayWater) return pick(e.entity_id);
@@ -500,7 +501,7 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
                   {t('map.none')}
                 </button>
               </div>
-              {!focus && <p className={css.shown}>{t('entityMap.shown', { count: total, n: formatCount(total, lang) })}</p>}
+              <p className={css.shown}>{t('entityMap.shown', { count: total, n: formatCount(total, lang) })}</p>
               {groups.map((g) => {
                 const codes = g.types.filter((x) => x.n_placed > 0).map((x) => x.code);
                 const n = codes.filter((c) => on.has(c)).length;
@@ -557,7 +558,7 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
                                       onChange={(e) => showPlants(e.target.checked ? plants.kinds : [])}
                                     />
                                     <span className={css.srcName}>{t('entityMap.plants')}</span>
-                                    <span className={css.n}>{!focus && formatCount(plants.placed, lang)}</span>
+                                    <span className={css.n}>{formatCount(plants.placed, lang)}</span>
                                   </label>
                                 </div>
                                 {plantsOpen && (
@@ -574,14 +575,14 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
                                           />
                                           <PlantSign kind={k} />
                                           <span className={css.srcName}>{t(`plantKinds.${k}`)}</span>
-                                          <span className={css.n}>{!focus && formatCount(plants.count.get(k)!, lang)}</span>
+                                          <span className={css.n}>{formatCount(plants.count.get(k)!, lang)}</span>
                                         </label>
                                       </li>
                                     ))}
                                   </ul>
                                 )}
                                 {!focus && <p className={own.lack}>{t('entityMap.plantsHint')}</p>}
-                                {!focus && plants.placed < plants.n && (
+                                {plants.placed < plants.n && (
                                   <p className={own.lack}>
                                     {t('entityMap.unplaced', { n: formatCount(plants.n - plants.placed, lang) })}
                                   </p>
@@ -599,13 +600,13 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
                               />
                               <Sign look={lookOf(x.code)} kind={x.geom_kind} glyph={glyphOf(x.code)} />
                               <span className={css.srcName}>{x.name}</span>
-                              <span className={css.n}>{!focus && formatCount(x.n_placed || x.n, lang)}</span>
+                              <span className={css.n}>{formatCount(x.n_placed || x.n, lang)}</span>
                             </label>
                             {x.code === 'road_segment' && x.n_placed > 0 && on.has(x.code) && Math.round(zoom) < SECTIONS_FROM && (
                               <p className={own.lack}>{t('entityMap.zoomInRoads')}</p>
                             )}
                             {!focus && x.code === 'small_power_plant' && x.n_placed > 0 && <p className={own.lack}>{t('entityMap.plantsHint')}</p>}
-                            {!focus && x.n_placed < x.n && (
+                            {x.n_placed < x.n && (
                               <p className={own.lack}>
                                 {x.n_placed === 0
                                   ? t('entityMap.allUnplaced')

@@ -11,7 +11,7 @@ from starlette.responses import Response
 from soca_fm.store.queries import registry
 
 from .. import cache, models, shape
-from ..deps import Caller, Database, Db, Paging, credits
+from ..deps import Caller, Database, Db, Paging, Towns, credits
 from ..errors import not_found
 from ..models.common import ERRORS, NOT_FOUND
 
@@ -37,6 +37,7 @@ def series(
     ] = None,
     domain: Annotated[str | None, Query(max_length=40, description="A domain of sources.")] = None,
     variable: Annotated[str | None, Query(max_length=200, description="The provider's variable.")] = None,
+    municipalities: Towns = None,
 ) -> Response:
     """Series in the order of their id, without values."""
 
@@ -52,6 +53,7 @@ def series(
             q=q,
             domain=domain,
             variable=variable,
+            municipalities=municipalities,
             after=page.after,
             limit=page.limit + 1,
         )

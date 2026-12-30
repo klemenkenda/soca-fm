@@ -8,6 +8,8 @@
     python -m soca_fm.auth passwd LOGIN                      choose a password: it is asked for, never shown
     python -m soca_fm.auth grant SOURCE (--user LOGIN | --org ORG) [--internal]
     python -m soca_fm.auth revoke SOURCE (--user LOGIN | --org ORG)
+    python -m soca_fm.auth org set FILE.json                 the portal of an organisation, as the file says (orgs.py)
+    python -m soca_fm.auth org list | org remove SLUG
     python -m soca_fm.auth review [--days 90]                accounts nobody used for so long (every 6 months)
     python -m soca_fm.auth audit [--action login.] [-n 50]   the newest rows of the audit log
     python -m soca_fm.auth digest [--days 7]                 what was unusual: refusals, new addresses, changes
@@ -21,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+from pathlib import Path
 from typing import Any
 
 import psycopg
@@ -28,7 +31,7 @@ import psycopg
 from soca_fm import config
 from soca_fm.store import db
 
-from . import audit, invitations, passwords, providers, sessions, tokens, totp, users
+from . import audit, invitations, orgs, passwords, providers, sessions, tokens, totp, users
 from .access import CLASSES, ROLES, Access
 from .errors import WeakPassword
 
@@ -100,6 +103,10 @@ def main(argv: list[str] | None = None) -> int:
         whom.add_argument("--org")
         if name == "grant":
             p.add_argument("--internal", action="store_true", help="also the source's internal data")
+    org = sub.add_parser("org").add_subparsers(dest="what", required=True)
+    org.add_parser("set").add_argument("file", type=Path)
+    org.add_parser("list")
+    org.add_parser("remove").add_argument("slug")
     sub.add_parser("review").add_argument("--days", type=int, default=90)
     p = sub.add_parser("audit")
     p.add_argument("--action", help="an action, or its beginning with a dot at the end: login.")
@@ -163,6 +170,20 @@ def main(argv: list[str] | None = None) -> int:
             whom_id = _user(conn, args.user)["user_id"] if args.user else None
             gone = users.revoke(conn, SYSTEM, args.source, user_id=whom_id, org=args.org)
             print("Grant removed." if gone else "There was no such grant.")
+        elif args.command == "org" and args.what == "set":
+            try:
+                slug = orgs.put_file(conn, SYSTEM, args.file)
+            except (LookupError, OSError, ValueError) as exc:
+                raise SystemExit(f"Nothing was changed: {exc}") from None
+            print(f"The portal {slug} is written. Its group opens it; sources are granted apart from it.")
+        elif args.command == "org" and args.what == "list":
+            for o in orgs.list_all(conn, SYSTEM):
+                print(
+                    f"{o['slug']:<24} {o['municipality']} and {o['neighbours']} more, group {o['group'] or '-'} "
+                    f"with {o['members']} members, {'an' if o['emblem'] else 'no'} emblem"
+                )
+        elif args.command == "org" and args.what == "remove":
+            print("The portal is gone; its group stays." if orgs.remove(conn, SYSTEM, args.slug) else "There is none.")
         elif args.command == "review":
             unused = users.stale(conn, SYSTEM, args.days)
             for u in unused:
