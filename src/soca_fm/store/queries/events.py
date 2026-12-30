@@ -120,11 +120,7 @@ def events(
         where.append("e.entity_id = %(entity)s")
         params["entity"] = entity
     if municipalities is not None:
-        where.append(
-            f"({in_towns('e.geom', access)} OR (e.geom IS NULL AND (e.entity_id = ANY(%(towns)s) OR e.entity_id IN "
-            f"(SELECT x.entity_id FROM entity x WHERE x.type <> 'municipality' AND {access.clause('x.access_class', place='x.entity_id')} "
-            f"AND {in_towns('x.geom', access)}))))"
-        )
+        where.append(_in_towns(access))
         params["towns"] = municipalities
     if min_severity is not None:
         where.append("e.severity >= %(min_severity)s")
@@ -175,11 +171,26 @@ def event(conn: Conn, access: Access, event_id: int) -> Row | None:
 CELL_DEG = 0.05  # the grid of the density map: about 4 km by 5.5 km in Slovenia
 
 
-def summary(conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime) -> dict[str, Any]:
+def _in_towns(access: Access) -> str:
+    """The condition that an event ``e`` is in one of the municipalities ``%(towns)s``: by its own place; one without a
+    place by the municipality it names, or by where the thing lies that it is tied to."""
+    return (
+        f"({in_towns('e.geom', access)} OR (e.geom IS NULL AND (e.entity_id = ANY(%(towns)s) OR e.entity_id IN "
+        f"(SELECT x.entity_id FROM entity x WHERE x.type <> 'municipality' AND {access.clause('x.access_class', place='x.entity_id')} "
+        f"AND {in_towns('x.geom', access)}))))"
+    )
+
+
+def summary(
+    conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime, municipalities: list[int] | None = None
+) -> dict[str, Any]:
     """How many events began in ``[start, end)``: per type and hour, and per type and cell of a
-    ``CELL_DEG`` grid (the cell's south-west corner). Polygons count at a point on their surface. With the sources they are from."""
+    ``CELL_DEG`` grid (the cell's south-west corner). Polygons count at a point on their surface. With the sources they are from.
+    ``municipalities``: only those in one of them."""
     clause = access.clause("e.access_class", "e.source_id", event="e")
-    params = {"start": start, "end": end, "cell": CELL_DEG}
+    if municipalities is not None:
+        clause += f" AND {_in_towns(access)}"
+    params = {"towns": municipalities, "start": start, "end": end, "cell": CELL_DEG}
     by_hour = _rows(
         conn,
         f"""
@@ -250,9 +261,11 @@ def density(
     start: dt.datetime | None,
     end: dt.datetime,
     min_severity: int | None = None,
+    municipalities: list[int] | None = None,
 ) -> dict[str, Any]:
     """Events of these types in ``[start, end]`` per cell of a ``DENSITY_DEG`` grid around Slovenia, how
-    many there were in all, how many of them have no place, and the sources they are from."""
+    many there were in all, how many of them have no place, and the sources they are from.
+    ``municipalities``: only those in one of them."""
     where = [
         access.clause("e.access_class", "e.source_id", event="e"),
         "e.type = ANY(%(types)s)",
@@ -262,8 +275,11 @@ def density(
         where.append("e.t_start > %(start)s")
     if min_severity is not None:
         where.append("e.severity >= %(min_severity)s")
+    if municipalities is not None:
+        where.append(_in_towns(access))
     w, s, e, n = AREA
     params = {
+        "towns": municipalities,
         "types": types, "start": start, "end": end, "min_severity": min_severity, "cell": DENSITY_DEG,
         "w": w, "s": s, "e": e, "n": n,
     }  # fmt: skip

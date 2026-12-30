@@ -279,8 +279,8 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
   // areas in a layer of their own, under the rest: they are heavy, and need not be asked for again
   // when another type is switched on
   const list = (areas: boolean) => shown.filter((c) => (lookOf(c).group === 'areas') === areas).join(',');
-  const areas = useEntityLayer(map, grid ? '' : list(true), { dark, chosen: selected, zIndex: 3 });
-  const things = useEntityLayer(map, grid ? '' : list(false), { dark, chosen: selected, zIndex: 4, plantsOff: off });
+  const areas = useEntityLayer(map, grid ? '' : list(true), { dark, chosen: selected, zIndex: 3, within: focus?.own });
+  const things = useEntityLayer(map, grid ? '' : list(false), { dark, chosen: selected, zIndex: 4, plantsOff: off, within: focus?.own });
   const thingAt = useCallback(
     (m: L.Map, where: L.LatLng) => things.layer.current?.at(m, where) ?? areas.layer.current?.at(m, where) ?? null,
     [things.layer, areas.layer],
@@ -289,10 +289,11 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
   // the theme decides what the colours are, so the layers are made again with it
   useEffect(() => {
     if (!map || grid) return;
+    const within = focus?.own;
     const el = map.getContainer();
     const halo = dark ? '#131e27' : '#ffffff';
     const layers: L.Layer[] = [];
-    if (flood) layers.push(floodTiles(flood, el, dark));
+    if (flood) layers.push(floodTiles(flood, el, dark, { within }));
     for (const n of NETWORKS) {
       if (!networks.has(n)) continue;
       const colour = resolve(NETWORK_COLOUR[n], el);
@@ -300,7 +301,7 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
       layers.push(
         new VectorTiles(
           {
-            url: (z, x, y) => `/api/v1/tiles/${n}/${z}/${x}/${y}.mvt`,
+            url: (z, x, y) => `/api/v1/tiles/${n}/${z}/${x}/${y}.mvt${within == null ? '' : `?municipality=${within}`}`,
             style: (p, zoom) => ({
               colour,
               shape: 'circle',
@@ -315,7 +316,7 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
     }
     layers.forEach((l) => l.addTo(map));
     return () => layers.forEach((l) => l.remove());
-  }, [map, networks, flood, dark, grid]);
+  }, [map, networks, flood, dark, grid, focus?.own]);
 
   const pick = useCallback(
     (id: number) => {

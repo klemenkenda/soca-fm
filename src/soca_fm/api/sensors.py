@@ -90,6 +90,22 @@ def of_station(states: list[str]) -> str:
     return "partly" if "works" in on else "late"
 
 
+ORDER = ("silent", "late", "partly", "works", "off")  # what needs a look comes first
+
+
+def page(
+    found: list[Row], states: list[str] | None, limit: int, after: tuple[int, str, int] | None
+) -> tuple[list[Row], tuple[int, str, int] | None]:
+    """The stations in these states after that place in the order, and the place of the last one if more follow."""
+
+    def place(s: Row) -> tuple[int, str, int]:
+        return ORDER.index(s["state"]), s["name"], s["entity_id"]
+
+    left = sorted((s for s in found if not states or s["state"] in states), key=place)
+    left = [s for s in left if after is None or place(s) > after]
+    return left[:limit], place(left[limit - 1]) if len(left) > limit else None
+
+
 def stations(
     rows: list[Row], delays: dict[tuple[int, str], float], alerts: dict[int, list[Row]], now: dt.datetime, today: dt.date, lang: str
 ) -> list[Row]:  # fmt: skip

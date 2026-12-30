@@ -2261,9 +2261,9 @@ export interface paths {
         };
         /**
          * Whether the sensors of a municipality work
-         * @description Every station there with its measurements, of the sources the caller may see: the last value, how often values
-         *     usually come, since when there are none, and how much of the last 30 days came. Left out is what sent
-         *     nothing for more than two years.
+         * @description The stations there with their measurements, of the sources the caller may see: the last value, how often values
+         *     usually come, since when there are none, and how much of the last 30 days came. Left out is what sent nothing for
+         *     more than two years. Silent ones come first, then late, partly working, working and those that are off.
          */
         get: operations["org_sensors_api_v1_org__slug__sensors_get"];
         put?: never;
@@ -2472,6 +2472,28 @@ export interface paths {
          *     role may not read it; that does not make the service unready.
          */
         get: operations["ready_api_v1_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rivers/travel-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How long high water takes between gauges
+         * @description For pairs of gauges on the Sora rivers, from the upper to the lower one: the median over the flood waves on record
+         *     and the middle half of them. **No promise of warning time:** in some waves the lower gauge rises first.
+         *     With `municipality`: the pairs whose lower gauge lies there, so `from_gauge` is what stands above it.
+         */
+        get: operations["travel_times_api_v1_rivers_travel_times_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3000,6 +3022,7 @@ export interface paths {
          * A vector tile of one layer
          * @description One layer of the map in the tile grid of web maps (EPSG:3857). What each layer holds at which
          *     zoom is in ``soca_fm.store.queries.tiles``; the entities and the events are those the caller may see.
+         *     With `municipality` lines and areas are cut at its border, and nothing outside is in the tile.
          */
         get: operations["tile_api_v1_tiles__layer___z___x___y__mvt_get"];
         put?: never;
@@ -7078,6 +7101,41 @@ export interface components {
              */
             ts: string;
         };
+        /** Gauge */
+        Gauge: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Name
+             * @example Zminec
+             */
+            name: string;
+            /**
+             * Newest
+             * @description The newest flow and level measured there; empty: none.
+             */
+            newest: components["schemas"]["GaugeValue"][];
+        };
+        /** GaugeValue */
+        GaugeValue: {
+            /**
+             * Quantity
+             * @enum {string}
+             */
+            quantity: "discharge" | "water_level";
+            /** Series Id */
+            series_id: number;
+            /**
+             * Ts
+             * Format: date-time
+             * @description UTC. May be old when the gauge is silent.
+             */
+            ts: string;
+            /** Unit */
+            unit: string | null;
+            /** Value */
+            value: number;
+        };
         /** Gpu */
         Gpu: {
             /** Gpu Pct */
@@ -9767,6 +9825,11 @@ export interface components {
              * @default []
              */
             attribution: components["schemas"]["Credit"][];
+            /**
+             * Next
+             * @description `cursor` of the next page; null on the last one.
+             */
+            next?: string | null;
             /** Stations */
             stations: components["schemas"]["SensorStation"][];
             totals: components["schemas"]["SensorTotals"];
@@ -11331,7 +11394,10 @@ export interface components {
             /** Type */
             type: string;
         };
-        /** SensorTotals */
+        /**
+         * SensorTotals
+         * @description Of the whole area, whatever part of it the answer holds.
+         */
         SensorTotals: {
             /** Late */
             late: number;
@@ -13475,6 +13541,79 @@ export interface components {
             /** Beside */
             beside: components["schemas"]["TrainingBeside"][];
             target: components["schemas"]["TrainingSeries"];
+        };
+        /** TravelHours */
+        TravelHours: {
+            /** High */
+            high: number;
+            /**
+             * Low
+             * @description With `high` it holds the middle half of the waves.
+             */
+            low: number;
+            /** Median */
+            median: number;
+        };
+        /** TravelSpan */
+        TravelSpan: {
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+        };
+        /** TravelTime */
+        TravelTime: {
+            /**
+             * Below Hours
+             * @description All that can be told is that it is less than this; else null.
+             */
+            below_hours: number | null;
+            /** @description The upper gauge. */
+            from_gauge: components["schemas"]["Gauge"];
+            /** @description null: it cannot be told. */
+            hours: components["schemas"]["TravelHours"] | null;
+            /**
+             * Lower First
+             * @description Of them: the lower gauge did not rise later, as after rain that fell there. null: it cannot be told.
+             */
+            lower_first: number | null;
+            /**
+             * Spans
+             * @description Days (UTC) with values fine enough at both gauges.
+             */
+            spans: components["schemas"]["TravelSpan"][];
+            to_gauge: components["schemas"]["Gauge"];
+            /**
+             * Waves
+             * @description Flood waves counted, also where they are too few to tell anything.
+             */
+            waves: number;
+        };
+        /** TravelTimes */
+        TravelTimes: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Items */
+            items: components["schemas"]["TravelTime"][];
+            /**
+             * Reckoned At
+             * @description UTC; null before the first count.
+             */
+            reckoned_at: string | null;
+            /**
+             * Step Minutes
+             * @description The spacing of the values: nothing finer can be told.
+             */
+            step_minutes: number;
         };
         /** UsedDashboard */
         UsedDashboard: {
@@ -18010,6 +18149,8 @@ export interface operations {
                 period?: "month" | "year" | "years3" | "all";
                 /** @description At least this severity. */
                 min_severity?: number | null;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -18069,6 +18210,8 @@ export interface operations {
             query?: {
                 /** @description The days up to now. */
                 days?: number;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
             };
             header?: never;
             path?: never;
@@ -20909,6 +21052,12 @@ export interface operations {
             query?: {
                 /** @description `around`: also in the neighbours. */
                 area?: "own" | "around";
+                /** @description Only stations in this state; may be repeated. `totals` count all of them all the same. */
+                state?: ("silent" | "late" | "partly" | "works" | "off")[] | null;
+                /** @description Stations per page. */
+                limit?: number;
+                /** @description `next` of the page before; leave out for the first. */
+                cursor?: string | null;
                 /** @description Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`. */
                 lang?: ("en" | "sl") | null;
             };
@@ -21425,6 +21574,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ready"];
+                };
+            };
+        };
+    };
+    travel_times_api_v1_rivers_travel_times_get: {
+        parameters: {
+            query?: {
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TravelTimes"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -23034,6 +23233,8 @@ export interface operations {
                 scenario?: "Q10" | "Q100" | "Q500" | "valid";
                 /** @description events: those that began in the last days */
                 days?: number;
+                /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
+                municipality?: number[] | null;
             };
             header?: never;
             path: {

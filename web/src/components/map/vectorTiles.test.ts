@@ -2,7 +2,12 @@ import { PbfWriter } from 'pbf';
 import { expect, test } from 'vitest';
 
 import { FIRST, GROUPS, lookOf } from './entityKinds';
-import { decode, thingAt, type Thing } from './vectorTiles';
+import { decode, thingAt, withinOf, type Thing } from './vectorTiles';
+
+test('a tile is asked for one municipality only where the map is about one', () => {
+  expect(withinOf(undefined)).toBe('');
+  expect(withinOf(7)).toBe('&municipality=7');
+});
 
 /** A tile as the database writes it: one layer, one point with an id and a name. */
 function tile(): ArrayBuffer {

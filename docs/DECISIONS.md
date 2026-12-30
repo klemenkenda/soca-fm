@@ -3992,6 +3992,25 @@ The battery alone pays back soonest; every kW of panels adds to what is left and
 
 **Not forecast:** dust at stations with eight days of values, pH and redox. Oxygen from the forecast temperature and today's saturation was tried on the few days there are and was no better than "no change", even with the temperature that came. A model that does not beat "no change" is not shown.
 
+## D-235: How long high water takes from gauge to gauge on the Sora rivers (2026-12-30)
+
+**Context.** People below a gauge ask when the water will reach them. ARSO's long archive has daily means, too coarse for rivers this short. Values of an hour or finer exist from 23 May to 15 September 2020 and since 17 November 2026.
+
+**Decision.** For each flood wave at the lower gauge the flow at the upper one is shifted by half an hour at a time until the two courses fit best (`infra/travel_times.py`). Counted anew each week, so that every new wave adds to it; given by `GET /rivers/travel-times`.
+
+| From | To | Waves | Median, hours | Middle half |
+|---|---|---|---|---|
+| Žiri III | Zminec | 17 | 3.5 | 2.0 to 3.5 |
+| Železniki | Vešter | 17 | 1.5 | 1.0 to 2.0 |
+| Suha I | Medvode II | 14 | 1.0 | 1.0 to 1.4 |
+| Zminec | Suha I | 16 | less than an hour | |
+| Vešter | Suha I | 19 | less than an hour | |
+
+- **Below an hour nothing finer is told:** the values are half an hour apart. With fewer than eight waves nothing is told but their number.
+- **No promise of warning time.** In 3 of 17 waves the water at Zminec did not rise later than at Žiri: rain had fallen lower down too.
+- **Whether large waves travel faster** cannot be said from so few, so it is left out.
+- **The values of 2020** are the copy of ARSO's pages in `atena`. That source is `internal` because of its other products; ARSO's own values are free to use with credit (`LICENCES.md`). Only counts and hours leave the table, credited to ARSO, and only to those who may see the flow at both gauges.
+
 ## D-236: A portal opens sources in its own area only (2026-12-30)
 
 **Context.** The user decided that members of a portal (D-233) may see chosen sources that are not public, in their municipality and the neighbouring ones. A grant on a source (`source_grant`) opens it for the whole country, so it cannot be used for that.

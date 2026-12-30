@@ -1,0 +1,52 @@
+"""What is reckoned from the gauges of a river."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Request
+from starlette.responses import Response
+
+from soca_fm.store.queries import rivers as queries
+
+from .. import cache, models
+from ..deps import Caller, Database, Towns, credits
+from ..models.common import ERRORS
+
+router = APIRouter(tags=["rivers"], responses=ERRORS)
+
+
+@router.get(
+    "/rivers/travel-times", response_model=models.TravelTimes, summary="How long high water takes between gauges"
+)
+def travel_times(request: Request, db: Database, access: Caller, municipalities: Towns = None) -> Response:
+    """For pairs of gauges on the Sora rivers, from the upper to the lower one: the median over the flood waves on record
+    and the middle half of them. **No promise of warning time:** in some waves the lower gauge rises first.
+    With `municipality`: the pairs whose lower gauge lies there, so `from_gauge` is what stands above it."""
+
+    def build() -> tuple[Any, list[int]]:
+        rows = queries.travel_times(db.conn, access, municipalities)
+        now = queries.newest(db.conn, access, sorted({i for r in rows for i in (r["from_id"], r["to_id"])}))
+        sources = queries.source_ids(db.conn, access)
+        items = [
+            {
+                "from_gauge": {"entity_id": r["from_id"], "name": r["from_name"], "newest": now.get(r["from_id"], [])},
+                "to_gauge": {"entity_id": r["to_id"], "name": r["to_name"], "newest": now.get(r["to_id"], [])},
+                "waves": r["waves"],
+                "lower_first": r["lower_first"],
+                "hours": None
+                if r["median_h"] is None
+                else {"median": r["median_h"], "low": r["low_h"], "high": r["high_h"]},
+                "below_hours": r["below_h"],
+                "spans": [{"first": a, "last": b} for a, b in r["spans"]],
+            }
+            for r in rows
+        ]
+        return {
+            "step_minutes": 30,
+            "reckoned_at": max((r["reckoned_at"] for r in rows), default=None),
+            "items": items,
+            "attribution": credits(request, db, sources),
+        }, sources
+
+    return cache.respond(request, access, ttl=cache.TTL_LATEST, build=build)

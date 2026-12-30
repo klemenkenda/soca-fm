@@ -276,6 +276,52 @@ def test_where_the_water_comes_from_is_told_to_admins_only(portal):
             assert ("The reservoir" in who[name].get(V1 + "/org/example/sensors").text) == told
 
 
+def test_tiles_and_event_grids_of_a_municipality(portal):
+    twin, who, _ = portal  # noqa: F811
+    own, near = town(twin, OWN), town(twin, NEXT)
+    with twin.connect() as conn:
+        conn.execute(
+            "INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('bridge', 'a', 'a', 'any') ON CONFLICT DO NOTHING"
+        )
+        conn.execute("INSERT INTO event_type (code, name_en) VALUES ('earthquake', 'Earthquake') ON CONFLICT DO NOTHING")
+        for name, x, y in conn.execute(
+            "SELECT name, ST_X(ST_PointOnSurface(geom)), ST_Y(ST_PointOnSurface(geom)) FROM entity WHERE entity_id = ANY(%s)", [[own, near]]
+        ).fetchall():
+            conn.execute(
+                "INSERT INTO entity (type, name, geom) VALUES ('bridge', %s, ST_SetSRID(ST_MakePoint(%s, %s), 4326))", ["Bridge of " + name, x, y]
+            )
+            conn.execute(
+                "INSERT INTO event (type, source_id, ext_id, t_start, geom, access_class, attrs) "
+                "VALUES ('earthquake', 1, %s, now() - interval '1 hour', ST_SetSRID(ST_MakePoint(%s, %s), 4326), 'public', '{}')",
+                [f"quake {name}", x, y],
+            )
+
+    def get(path, **params):
+        r = who["member"].get(V1 + path, params=params)
+        assert r.status_code == 200, r.text
+        return r
+
+    from soca_fm.store.queries import tiles
+
+    # one address with and without the municipality, so that the cache has to tell them apart
+    box = tiles.covering(8, 13.4, 45.4, 16.6, 46.9)
+    found = {
+        t: b"".join(
+            get(f"/tiles/entities/8/{x}/{y}.mvt", types="bridge", **({"municipality": t} if t else {})).content
+            for x, y in box
+        )
+        for t in (None, own, near)
+    }
+    names = {own: f"Bridge of {OWN}".encode(), near: f"Bridge of {NEXT}".encode()}
+    assert all(n in found[None] for n in names.values())
+    assert names[own] in found[own] and names[near] not in found[own]
+    assert names[near] in found[near] and names[own] not in found[near]
+    for path, params in (("/events/summary", {"days": 1}), ("/events/density", {"type": "earthquake", "period": "month"})):
+        cells = {t: get(path, **params, **({"municipality": t} if t else {})).json()["cells"] for t in (None, own, near)}
+        assert len(cells[own]) == len(cells[near]) == 1 and cells[own] != cells[near]
+        assert all(c in cells[None] for c in cells[own] + cells[near])
+
+
 def test_events_of_a_municipality(portal):
     twin, who, _ = portal  # noqa: F811
     own, near = town(twin, OWN), town(twin, NEXT)
@@ -369,6 +415,22 @@ def test_the_state_of_a_measurement():
         "works", "partly", "late", "silent", "off"]  # fmt: skip
 
 
+def test_pages_of_stations_what_needs_a_look_first():
+    states = ("works", "off", "silent", "partly", "late", "works", "silent")
+    found = [{"state": s, "name": n, "entity_id": i} for i, (s, n) in enumerate(zip(states, "gfedcba", strict=True))]
+    whole = [6, 2, 4, 3, 5, 0, 1]
+    for limit in range(1, 9):
+        seen, after = [], None
+        while True:
+            part, after = sensors.page(found, None, limit, after)
+            seen += [s["entity_id"] for s in part]
+            if after is None:
+                break
+            assert len(part) == limit
+        assert seen == whole
+    assert [s["entity_id"] for s in sensors.page(found, ["works", "late"], 9, None)[0]] == [4, 5, 0]
+
+
 def test_the_share_of_the_last_30_days():
     today = NOW.date()
     assert sensors.share(series(), today) == 1.0
@@ -423,7 +485,19 @@ def test_the_sensors_of_the_municipality(portal):
         return got, {s.name: s for s in got.stations}
 
     got, at = ask("member")
-    assert {n: s.state for n, s in at.items()} == {"Station 3": "partly", "Station 4": "silent"}
+    assert [(s.name, s.state) for s in got.stations] == [
+        ("Station 4", "silent"),
+        ("Station 3", "partly"),
+    ] and got.next is None
+    first, _ = ask("member", limit=1)
+    second, _ = ask("member", limit=1, cursor=first.next)
+    assert [s.name for s in (*first.stations, *second.stations)] == ["Station 4", "Station 3"] and second.next is None
+    some, at_some = ask("member", state=["partly", "off"])
+    assert set(at_some) == {"Station 3"} and some.totals == first.totals == got.totals  # counted over all
+    for bad in ("x", "bnVsbA", "WzEsMiwzXQ", "é"):
+        assert who["member"].get(V1 + "/org/example/sensors", params={"cursor": bad}).status_code == 400, bad
+    assert who["nobody"].get(V1 + "/org/example/sensors", params={"cursor": "x"}).status_code == 404  # nothing is told
+    assert who["member"].get(V1 + "/org/example/sensors", params={"state": "broken"}).status_code == 422
     assert got.totals.model_dump() == {"stations": 2, "works": 0, "partly": 1, "late": 0, "silent": 1, "off": 0}
     assert at["Station 4"].silent_since == at["Station 4"].last_ts and at["Station 3"].silent_since is None
     one = {s.series_id: s for s in at["Station 3"].series}
