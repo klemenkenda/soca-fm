@@ -7,7 +7,6 @@ import { useTranslation } from 'react-i18next';
 
 import { useExposure, type ExposureItem } from '../api/queries';
 import { Attribution } from '../components/Attribution';
-import { coverOf } from '../components/exposure/choice';
 import { Link } from '../components/Link';
 import { Answer, Loading } from '../components/states';
 import status from '../components/status/status.module.css';
@@ -15,18 +14,14 @@ import { formatCount, formatNumber } from '../format';
 import { placeName } from '../placeName';
 import { useOrg } from './context';
 import org from './org.module.css';
+import { HARDLY, useCover, WHOLE, type Hazard } from './useCover';
 import css from './whatIf.module.css';
 
 const DEGREES = { landslide: ['medium', 'high', 'very_high'], wildfire: ['low', 'medium', 'high', 'very_high'], flood: ['Q10', 'Q100', 'Q500'] } as const;
-type Hazard = keyof typeof DEGREES;
 type Degree = (typeof DEGREES)[Hazard][number];
 const FIRST: Record<Hazard, Degree> = { landslide: 'high', wildfire: 'high', flood: 'Q100' };
 /** For people who are no admins the water supply is left out, as on the other pages of a portal. */
 const WATER_SUPPLY = new Set(['water_source', 'water_treatment', 'reservoir', 'supply_area']);
-/** A map that has nearly all buildings is taken as whole. */
-const WHOLE = 0.98;
-/** Below this share numbers would say more of the map than of the place. */
-const HARDLY = 0.1;
 
 export function OrgWhatIf() {
   const { t } = useTranslation();
@@ -85,14 +80,6 @@ export function OrgWhatIf() {
       </div>
     </>
   ); // prettier-ignore
-}
-
-/** The share of each municipality's buildings that the hazard's map has; the map of forests has no edge. `waitFor` is
- * what must have come before anything is said: without it a place that was not mapped would look safe. */
-function useCover(hazard: Hazard, enabled = true) {
-  const edged = hazard !== 'wildfire';
-  const valid = useExposure(edged ? hazard : 'landslide', 'valid', 'municipality', null, edged && enabled);
-  return { cover: coverOf(edged ? (valid.data?.items ?? []) : undefined), waitFor: edged && enabled && !valid.isSuccess ? valid : null };
 }
 
 function Here({ hazard, degree }: { hazard: Hazard; degree: Degree }) {

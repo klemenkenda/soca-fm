@@ -64,6 +64,24 @@ def told_in_towns(alias: str, access: Access) -> str:
     return "TRUE" if access.everything else f"{alias}.type NOT IN ({kinds})"
 
 
+def measuring_in_towns(some: str, access: Access) -> str:
+    """Tables for a ``WITH``, the last of them ``inside``: the places of the table ``some`` (its ``entity_id``) that ``places_in_towns``
+    holds for. A town has tens of thousands of buildings and roads, and hardly one of them measures: so ``some`` is what
+    measures, and only of that is it asked, once for a place, whether it lies in the towns. The places are a step of their
+    own, or the planner begins with all that lies there after all."""
+    return f"""town AS MATERIALIZED (
+            SELECT ST_Force2D(m.geom) AS geom FROM entity m -- unpacked here once, not for every place
+             WHERE m.entity_id = ANY(%(towns)s) AND m.type = 'municipality' AND {access.clause("m.access_class", place="m.entity_id")}
+        ), somewhere AS MATERIALIZED (
+            SELECT e.entity_id, e.type, e.geom FROM entity e WHERE e.entity_id IN (SELECT entity_id FROM {some})
+        ), inside AS MATERIALIZED (
+            SELECT e.entity_id FROM somewhere e
+             WHERE e.geom && (SELECT ST_SetSRID(ST_Extent(t.geom)::geometry, 4326) FROM town t) AND {told_in_towns("e", access)}
+               AND CASE WHEN GeometryType(e.geom) = 'POINT' THEN EXISTS (SELECT 1 FROM town t WHERE ST_Intersects(t.geom, e.geom))
+                        ELSE {in_towns("e.geom", access)} END
+        )"""
+
+
 # the lists of a municipality are of what works or stopped not long ago: two years, counted back from now
 RECENT = "now() - interval '2 years'"
 

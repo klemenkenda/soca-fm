@@ -117,8 +117,8 @@ def test_the_api_gives_the_gauges_above_those_of_a_municipality_with_their_newes
         for i, lon in enumerate((12.5, 13.1, 13.7)):  # above the town, in it, below it
             ids.append(
                 conn.execute(
-                    "INSERT INTO entity (type, name, geom, access_class) VALUES ('monitoring_station', %s, "
-                    "ST_SetSRID(ST_MakePoint(%s, 45.1), 4326), 'public') RETURNING entity_id",
+                    "INSERT INTO entity (type, name, geom, access_class, attrs) VALUES ('monitoring_station', %s, "
+                    "ST_SetSRID(ST_MakePoint(%s, 45.1), 4326), 'public', '{\"water_body\": \"Example River\"}') RETURNING entity_id",
                     [f"gauge {i}", lon],
                 ).fetchone()[0]
             )
@@ -147,6 +147,11 @@ def test_the_api_gives_the_gauges_above_those_of_a_municipality_with_their_newes
     assert body["items"][1]["to_gauge"]["newest"] == [] and body["step_minutes"] == 30
     (above,) = client.get(f"{V1}/rivers/travel-times", params={"municipality": town}).json()["items"]
     assert (above["from_gauge"]["name"], above["to_gauge"]["name"]) == ("gauge 0", "gauge 1")
+    asked = client.get(f"{V1}/rivers/travel-times", params={"municipality": town}).json()
+    (there,) = models.TravelTimes.model_validate(asked).gauges  # with or without a pair, but only those that lie there
+    assert (there.name, there.river, there.newest[0].value) == ("gauge 1", "Example River", 8.5) and body[
+        "gauges"
+    ] == []
     (value,) = above["from_gauge"]["newest"]
     assert (value["quantity"], value["value"], value["unit"]) == ("discharge", 7.5, "m3/s")
     assert dt.datetime.fromisoformat(value["ts"]) == recent

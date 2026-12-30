@@ -6,7 +6,7 @@ import { Link } from '../../../components/Link';
 import type { Schemas } from '../../../api/client';
 import { ageSeconds, formatAge, formatNumber, formatSoon, formatUnit } from '../../../format';
 import { placeName } from '../../../placeName';
-import { isOld, newestOf, peakAhead, reached, trendOf, type Gauge, type Pair, type Place, type Reach } from './data';
+import { isOld, newestOf, peakAhead, reached, trendOf, type Gauge, type GaugeThere, type Pair, type Place, type Reach } from './data';
 import { flowOf } from './useNow';
 import css from './floods.module.css';
 
@@ -24,6 +24,21 @@ export function Scheme(props: Props) {
       {reaches.filter((r) => r.on === null).map((r) => <Fork key={r.gauges[0]!.entity_id} reach={r} {...props} />)}
     </div>
   ); // prettier-ignore
+}
+
+/** Gauges of which no travel time is known, each with its river. `marks`: the high-water levels by series, for those
+ * whose curve is not here. */
+export function Apart({ gauges, flows, marks, now }: { gauges: GaugeThere[]; flows: Props['flows']; marks?: Map<number, number[]>; now: number }) {
+  return (
+    <ul className={css.apart}>
+      {gauges.map((g) => (
+        <li key={g.entity_id}>
+          {g.river && <h3>{g.river}</h3>}
+          <GaugeNow gauge={g} chart={flows.get(g.entity_id)} marks={marks?.get(newestOf(g, 'discharge')?.series_id ?? -1)} now={now} />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function Fork({ reach, ...props }: Props & { reach: Reach }) {
@@ -76,13 +91,14 @@ function Way({ pair }: { pair: Pair }) {
   );
 }
 
-function GaugeNow({ gauge, chart, now }: { gauge: Gauge; chart?: Schemas['SeriesChart']; now: number }) {
+function GaugeNow({ gauge, chart, marks, now }: { gauge: Gauge; chart?: Schemas['SeriesChart']; marks?: number[]; now: number }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const flow = newestOf(gauge, 'discharge');
   const level = newestOf(gauge, 'water_level');
-  const old = flow ? isOld(flow.ts, now) : true;
-  const above = flow && !old && chart ? reached(flow.value, chart.rules) : null;
+  const newest = flow ?? level;
+  const old = newest ? isOld(newest.ts, now) : true;
+  const above = !flow || old ? null : chart ? reached(flow.value, chart.rules) : marks?.length ? marks.filter((m) => flow.value >= m).length : null;
   const trend = !old && chart ? trendOf(chart.data.ts, chart.data.value) : null;
   const peak = chart && !old ? peakAhead(chart, now) : null;
   return (
@@ -94,7 +110,7 @@ function GaugeNow({ gauge, chart, now }: { gauge: Gauge; chart?: Schemas['Series
       </p>
       <p className={css.small}>
         {level && !isOld(level.ts, now) && <Link to={`/series/${level.series_id}`}>{t('floods.level', { value: `${formatNumber(level.value, lang, 0)} ${formatUnit(level.unit)}` })}</Link>}
-        {old && flow && <span>{formatAge(ageSeconds(flow.ts, now), lang)}</span>}
+        {old && newest && <span>{formatAge(ageSeconds(newest.ts, now), lang)}</span>}
       </p>
       {above !== null && <p className={css.state}>{t(`floods.state.${Math.min(above, 3)}`)}</p>}
       {peak && flow && peak.value > flow.value * 1.1 && (

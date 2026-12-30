@@ -23,6 +23,11 @@
 .gauge a:hover { text-decoration: underline; }
 .trend { font-size: 13px; font-weight: 400; color: var(--muted); }
 .gauge[data-level] .state { font-weight: 600; color: var(--fg); }
+/* gauges that are not known to stand above each other */
+.apart { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+.apart li { display: grid; grid-template-rows: auto 1fr; align-content: end; }
+.apart h3 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.scheme + .apart, .more { margin-top: 20px; }
 .way b { color: var(--fg); font-weight: 600; }
 
 .when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; font-size: 14px; }

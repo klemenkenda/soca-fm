@@ -2,8 +2,11 @@
   "floods": {
     "title": "Reke in poplave",
     "now": {
-      "below": "Ni visoke vode: na vseh vodomernih postajah je pretok pod prvo visokovodno vrednostjo ARSO. {{place}}: zdaj {{flow}}.",
-      "unknown": "{{place}}: zdaj {{flow}}. Za nekatere postaje ARSO nima visokovodnih vrednosti.",
+      "below": "Ni visoke vode: na vseh vodomernih postajah je pretok pod prvo visokovodno vrednostjo ARSO. Najbliže ji je {{place}}: {{flow}}.",
+      "unknown": "Kjer ima ARSO visokovodno vrednost, visoke vode ni. Najbliže ji je {{place}}: {{flow}}. Za nekatere postaje te vrednosti ni.",
+      "noLevels": "{{place}}: zdaj {{flow}}. Za postaje tu ARSO nima visokovodnih vrednosti.",
+      "levelOnly": "Tu se meri le višina vode, ne pa pretok, zato primerjave z visokovodnimi vrednostmi ARSO ni.",
+      "also": "Nad visokovodno vrednostjo so tudi: {{places}}.",
       "above1": "Visoka voda: {{place}} ima {{flow}}, kar je nad prvo visokovodno vrednostjo ARSO.",
       "above2": "Visoka voda: {{place}} ima {{flow}}, kar je nad drugo visokovodno vrednostjo ARSO.",
       "above3": "Visoka voda: {{place}} ima {{flow}}, kar je nad tretjo, najvišjo visokovodno vrednostjo ARSO.",
@@ -37,11 +40,13 @@
     },
     "scheme": {
       "title": "Reke zdaj",
-      "note": "Časi so izračunani iz preteklih visokih voda. Niso obljuba, koliko časa bo na voljo za opozorilo: če dež pada niže, lahko najprej naraste spodnja postaja."
+      "note": "Časi so izračunani iz preteklih visokih voda. Niso obljuba, koliko časa bo na voljo za opozorilo: če dež pada niže, lahko najprej naraste spodnja postaja.",
+      "apart": "Za postaje, ki so navedene s svojo reko, ni znano, koliko časa visoka voda potuje od ene do druge."
     },
     "waves": {
       "title": "Val na poti",
       "lead": "Pretok na vsaki postaji, od zgornjih do najnižje. Premaknite čas in videli boste, kako val potuje po reki.",
+      "leadApart": "Pretok na vsaki postaji. Premaknite čas in odčitajte vse hkrati.",
       "at": "Pretok",
       "expectedAt": "Pričakovano",
       "now": "Zdaj",
@@ -50,6 +55,10 @@
       "first": "prva visokovodna vrednost {{flow}}",
       "missing": "Nekaterih krivulj ni bilo mogoče naložiti.",
       "note": "Črtkano: naša napoved z območjem, v katerem naj bi bilo osem od desetih potekov. Upošteva vremensko napoved ECMWF in ni uradna napoved. Vsaka postaja ima svoje merilo. Opozorila izdaja ARSO."
+    },
+    "beside": {
+      "title": "Postaje v sosednjih občinah",
+      "curves": "Pokaži zadnjih sedem dni in napoved"
     },
     "rain": {
       "title": "Dež doslej",

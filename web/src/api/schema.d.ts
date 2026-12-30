@@ -2604,7 +2604,8 @@ export interface paths {
          * How long high water takes between gauges
          * @description For pairs of gauges on the Sora rivers, from the upper to the lower one: the median over the flood waves on record
          *     and the middle half of them. **No promise of warning time:** in some waves the lower gauge rises first.
-         *     With `municipality`: the pairs whose lower gauge lies there, so `from_gauge` is what stands above it.
+         *     With `municipality`: the pairs whose lower gauge lies there, so `from_gauge` is what stands above it,
+         *     and in `gauges` all that measure there: on most rivers no travel time is known.
          */
         get: operations["travel_times_api_v1_rivers_travel_times_get"];
         put?: never;
@@ -7463,6 +7464,26 @@ export interface components {
              * @description The newest flow and level measured there; empty: none.
              */
             newest: components["schemas"]["GaugeValue"][];
+        };
+        /** GaugeThere */
+        GaugeThere: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Name
+             * @example Zminec
+             */
+            name: string;
+            /**
+             * Newest
+             * @description The newest flow and level measured there; empty: none.
+             */
+            newest: components["schemas"]["GaugeValue"][];
+            /**
+             * River
+             * @description The river it stands on, as its owner names it.
+             */
+            river: string | null;
         };
         /** GaugeValue */
         GaugeValue: {
@@ -14485,6 +14506,12 @@ export interface components {
              * @default []
              */
             attribution: components["schemas"]["Credit"][];
+            /**
+             * Gauges
+             * @description With `municipality`: every gauge there that sent something in the last 30 days, also those without a pair.
+             * @default []
+             */
+            gauges: components["schemas"]["GaugeThere"][];
             /** Items */
             items: components["schemas"]["TravelTime"][];
             /**

@@ -6,9 +6,10 @@ import { api, unwrap } from '../../../api/client';
 import { forecastSeriesQuery } from '../../../api/queries';
 import { formatNumber, formatSoon, formatUnit } from '../../../format';
 import { useNow as useClock } from '../../../hooks';
+import { placeName } from '../../../placeName';
 import { useOrg } from '../../context';
 import type { Now } from '../board';
-import { atEnd, isOld, newestOf, reached, useTravel, type Gauge } from './data';
+import { atEnd, isOld, newestOf, ownOf, reached, shareOf, useTravel, type Gauge } from './data';
 import './words';
 
 /** A flow as one says it: whole from 20 m³/s on, one digit below. */
@@ -24,9 +25,7 @@ export function useNow(): Now {
   const own = useOrg().municipality.entity_id;
   const travel = useTravel(own);
   const pairs = travel.data?.items ?? [];
-  const upper = new Set(pairs.map((p) => p.from_gauge.entity_id));
-  // the gauges in the municipality, the lowest last
-  const gauges = [...new Map(pairs.map((p) => [p.to_gauge.entity_id, p.to_gauge])).values()].sort((a, b) => Number(!upper.has(a.entity_id)) - Number(!upper.has(b.entity_id)));
+  const gauges = ownOf(pairs, travel.data?.gauges ?? []);
   const flows = gauges.flatMap((gauge: Gauge) => {
     const flow = newestOf(gauge, 'discharge');
     return flow ? [{ gauge, flow }] : [];
@@ -42,29 +41,45 @@ export function useNow(): Now {
 
   if (travel.isPending) return { state: 'loading' };
   if (travel.isError) return { state: 'failed' };
-  if (pairs.length === 0) return { state: 'none' };
+  if (gauges.length === 0) return { state: 'none' };
   const credits = travel.data.attribution;
+  const height = flows.length === 0 ? gauges.flatMap((g) => newestOf(g, 'water_level') ?? []).find((v) => !isOld(v.ts, now)) : undefined;
+  if (height) return { state: 'ok', tone: 'ok', text: t('floods.now.levelOnly'), at: height.ts, credits };
   const fresh = flows.map((f, i) => ({ ...f, rules: rules[i]!.data?.items })).filter((f) => !isOld(f.flow.ts, now));
   if (fresh.length === 0) return { state: 'ok', tone: 'warning', text: t('floods.now.silent'), credits };
   if (fresh.some((f) => !f.rules)) return rules.some((r) => r.isError) ? { state: 'failed' } : { state: 'loading' };
 
-  const lowest = fresh.at(-1)!;
-  const say = (f: (typeof fresh)[number]) => ({ place: f.gauge.name, flow: flowOf(f.flow.value, lang) });
-  const high = fresh.map((f) => ({ f, level: reached(f.flow.value, f.rules!) })).sort((a, b) => (b.level ?? 0) - (a.level ?? 0))[0]!;
-  const known = fresh.every((f) => reached(f.flow.value, f.rules!) !== null);
-  const level = high.level ?? 0;
-  const first = level > 0 ? t(`floods.now.above${Math.min(level, 3)}`, say(high.f)) : t(known ? 'floods.now.below' : 'floods.now.unknown', say(lowest));
+  const say = (f: (typeof fresh)[number]) => ({ place: placeName(f.gauge.name, t), flow: flowOf(f.flow.value, lang) });
+  // by how near each is to its first high-water level; one without levels has no place in that order
+  const ranked = fresh.flatMap((f) => {
+    const share = shareOf(f.flow.value, f.rules!);
+    return share === null ? [] : [{ ...f, share, level: reached(f.flow.value, f.rules!) ?? 0 }];
+  });
+  ranked.sort((a, b) => b.level - a.level || b.share - a.share);
+  const top = ranked[0];
+  const named = top ?? fresh[0]!;
+  const level = top?.level ?? 0;
+  const also = ranked.slice(1).filter((f) => f.level > 0);
+  const low = !top ? 'floods.now.noLevels' : ranked.length === fresh.length ? 'floods.now.below' : 'floods.now.unknown';
+  const first = t(level > 0 ? `floods.now.above${Math.min(level, 3)}` : low, say(named));
+  const others = also.length > 0 && t('floods.now.also', { places: new Intl.ListFormat(lang, { type: 'conjunction' }).format(also.map((f) => placeName(f.gauge.name, t))) });
 
-  const course = ahead.data?.items.find((s) => s.series_id === lowest.flow.series_id);
-  const rises = course?.highest != null && course.highest_at && Date.parse(course.highest_at) > now && course.highest > RISE * lowest.flow.value && course.highest - lowest.flow.value >= 1;
-  const reaches = rises ? reached(course.highest!, lowest.rules!) : null;
-  const then = rises && t(reaches ? 'floods.now.risesAbove' : 'floods.now.rises', { place: lowest.gauge.name, flow: flowOf(course.highest!, lang), time: formatSoon(course.highest_at!, lang) });
-  const ends = then && course?.last_at && atEnd(course.highest_at!, course.last_at);
+  // of the rises that are expected the one that comes nearest to the levels, or beyond them
+  const rising = fresh.flatMap((f) => {
+    const course = ahead.data?.items.find((s) => s.series_id === f.flow.series_id);
+    if (course?.highest == null || !course.highest_at || Date.parse(course.highest_at) <= now) return [];
+    if (course.highest <= RISE * f.flow.value || course.highest - f.flow.value < 1) return [];
+    return [{ f, highest: course.highest, at: course.highest_at, last: course.last_at, share: shareOf(course.highest, f.rules!) ?? 0 }];
+  });
+  const rise = rising.sort((a, b) => b.share - a.share)[0];
+  const reaches = rise && reached(rise.highest, rise.f.rules!);
+  const then = rise && t(reaches ? 'floods.now.risesAbove' : 'floods.now.rises', { place: placeName(rise.f.gauge.name, t), flow: flowOf(rise.highest, lang), time: formatSoon(rise.at, lang) });
+  const ends = rise?.last && atEnd(rise.at, rise.last);
   return {
     state: 'ok',
     tone: level >= 3 ? 'critical' : level > 0 || reaches ? 'warning' : 'ok',
-    text: [first, then, ends && t('floods.ends')].filter(Boolean).join(' '),
-    at: lowest.flow.ts,
+    text: [first, others, then, ends && t('floods.ends')].filter(Boolean).join(' '),
+    at: named.flow.ts,
     credits,
   };
 }
