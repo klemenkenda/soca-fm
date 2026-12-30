@@ -1,0 +1,45 @@
+{
+  "orgEvents": {
+    "title": "Events",
+    "lead": "Find single events in the municipality: by kind, and back in time to the first one on record.",
+    "kinds": "Kind",
+    "all": "All",
+    "kind": {
+      "accidents": "Road accidents",
+      "interventions": "Interventions",
+      "outages": "Power cuts",
+      "roads": "Roads and roadworks",
+      "warnings": "ARSO's warnings",
+      "earthquakes": "Earthquakes",
+      "heat": "Heat seen by satellite",
+      "lightning": "Lightning"
+    },
+    "period": "Period",
+    "always": "All time",
+    "last30": "Last 30 days",
+    "last365": "Last year",
+    "from": "From",
+    "to": "to",
+    "only": "Chosen: {{names}}.",
+    "noFlashes": "Lightning is not among them, as there is so much of it: choose it to see it.",
+    "none": "No events of this kind in this period.",
+    "more": "Show older",
+    "note": "The kinds do not reach equally far back, and some come months later: accidents are published by the police a few times a year. Help to ill people is not listed.",
+    "missing": "There is no such event.",
+    "back": "Search for events",
+    "about": "About the event",
+    "when": "When",
+    "where": "Where",
+    "place": "Place",
+    "quality": {
+      "exact": "known exactly",
+      "approximate": "approximate",
+      "settlement": "only the settlement is known",
+      "unknown": "it is not known how exact",
+      "none": "no single point is known"
+    },
+    "received": "Received",
+    "sameDay": "What else happened on that day",
+    "map": "Map of the event"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "orgEvents": {
+    "title": "Dogodki",
+    "lead": "Poiščite posamezne dogodke v občini: po vrsti in nazaj v času do prvega zapisanega.",
+    "kinds": "Vrsta",
+    "all": "Vse",
+    "kind": {
+      "accidents": "Prometne nesreče",
+      "interventions": "Intervencije",
+      "outages": "Izklopi elektrike",
+      "roads": "Ceste in dela na cestah",
+      "warnings": "Opozorila ARSO",
+      "earthquakes": "Potresi",
+      "heat": "Toplota s satelita",
+      "lightning": "Strele"
+    },
+    "period": "Obdobje",
+    "always": "Ves čas",
+    "last30": "Zadnjih 30 dni",
+    "last365": "Zadnje leto",
+    "from": "Od",
+    "to": "do",
+    "only": "Izbrano: {{names}}.",
+    "noFlashes": "Strel ni med njimi, ker jih je zelo veliko: prikažejo se, če jih izberete.",
+    "none": "V tem obdobju ni dogodkov te vrste.",
+    "more": "Pokaži starejše",
+    "note": "Vse vrste ne segajo enako daleč nazaj, nekatere pa pridejo mesece pozneje: nesreče policija objavi nekajkrat na leto. Pomoč obolelim ni na seznamu.",
+    "missing": "Tega dogodka ni.",
+    "back": "Iskanje dogodkov",
+    "about": "O dogodku",
+    "when": "Kdaj",
+    "where": "Kje",
+    "place": "Lega",
+    "quality": {
+      "exact": "natančno znana",
+      "approximate": "približna",
+      "settlement": "znano je le naselje",
+      "unknown": "ni znano, kako natančna je",
+      "none": "posamezna točka ni znana"
+    },
+    "received": "Prejeto",
+    "sameDay": "Kaj se je še zgodilo tisti dan",
+    "map": "Zemljevid dogodka"
+  }
+}

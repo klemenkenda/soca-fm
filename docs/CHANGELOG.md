@@ -12,6 +12,13 @@ Times are local (CET) unless marked UTC.
 - "Traffic and bicycles" and "Air and noise" say the hour once above the list; a row has its own only when it is another.
 - To deploy: pull, `jobs restart api`, build the web. An admin adds `safety` to `boards` in the definition and runs `org set`.
 
+## 2026-12-30: Finding events in a portal (code)
+
+- `/org/<slug>/events`, in the menu of every portal: single events of the municipality, the newest first, by kind and by period, back to the first one on record, with the neighbours when they are switched on. The search stands in the address: `?type=traffic_accident&from=2026-04-01&to=2026-04-30`.
+- `/org/<slug>/events/<id>`: one event, with a map where a point is known. "Previous events" on the first page leads to the search.
+- Help to ill people is neither asked for nor shown, and has no page. An intervention that both the yearly report and the live list have is shown once, from the report.
+- To deploy: build the web.
+
 ## 2026-12-30: The forecasts of a portal say what they mean for high water (code)
 
 - Under the forecast of a gauge: whether its highest value goes above ARSO's first, second or third high-water level, with that level. The places of the municipality come first, those of the neighbours after them with the name of theirs.
