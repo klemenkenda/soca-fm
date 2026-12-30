@@ -2873,6 +2873,9 @@ for (const width of [1280, 390])
     }; // prettier-ignore
     const type = (code: string, name: string, n: number) => ({ code, name, geom_kind: 'point', critical: true, n, n_placed: n, sources: [] });
     table['GET /api/v1/entities/types'] = { body: { items: [type('fire_station', 'Fire station', 12), type('reservoir', 'Reservoir', 3)], networks: [], attribution: [] } };
+    const site = (entity_id: number, name: string, lon: number) => ({ entity_id, name, type: 'monitoring_station', lon, lat: 45.8, n_series: 1, last_ts: now, groups: [{ kind: 'measured', source: 'arso_hydro', n: 1 }] });
+    // the region reaches into the municipality, and its middle lies outside
+    table['GET /api/v1/map/sites'] = { body: { sites: [site(5, 'Mill', 14.7), site(9, 'A whole region', 15.9)], unplaced: [] } };
     const api = await serveApi(page, table);
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     const seen = async (name: string) => info.attach(`${name}-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
@@ -2896,6 +2899,7 @@ for (const width of [1280, 390])
     const map = page.getByRole('region', { name: 'Map: Municipality of Example' });
     await expect(map).toBeVisible();
     await expect(page.getByText('Shown is what has sent a value in the last two years.')).toBeVisible();
+    await expect(page.getByText('1 place on the map')).toBeVisible();
     await expect(map.locator('.leaflet-focus-pane path')).toHaveCount(4); // what is pale, two neighbours, the border
     const asked = api.made.map((r) => new URL(r.url())).filter((u) => u.pathname === '/api/v1/map/sites');
     expect(asked.map((u) => u.searchParams.getAll('municipality').length)).toEqual([1]);
@@ -2966,7 +2970,7 @@ for (const width of [1280, 390])
 for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['dark', 1512, 812, false], ['calm', 1920, 1080, true], ['wall', 2560, 1440, false], ['phone', 390, 844, false]] as const)
   test(`the board of a portal, ${name}: the whole window, with the values at their places`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
-    if (name === 'dark') await page.addInitScript(() => localStorage.setItem('soca-theme', 'dark'));
+    if (name === 'dark') await page.addInitScript(() => localStorage.setItem('soca-dt.theme', 'dark'));
     await serveApi(page, area(answers(READER), calm));
     await page.goto('/org/example/situation');
     const list = page.getByRole('list', { name: 'Map of the situation: Municipality of Example' });

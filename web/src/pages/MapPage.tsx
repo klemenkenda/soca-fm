@@ -258,7 +258,9 @@ export function MapPage({ focus, brief = false, onMap }: { focus?: Focus; brief?
   const ids = useMemo(() => (focus ? [focus.own, ...(wide ? focus.around : [])] : undefined), [focus, wide]);
   const here = useCallback((at: { lon?: number | null; lat?: number | null }) => !focus || lies(focus, at, wide), [focus, wide]);
   const drawn = useMemo(() => focus && { ...focus, wide }, [focus, wide]);
-  const sites = useMapSites(ids);
+  const { data: placed, isPending: sitesPending } = useMapSites(ids);
+  // a larger area, such as a region, reaches into this one and may have its dot far outside: it is not a place here
+  const sites = useMemo(() => ({ data: placed && { ...placed, sites: placed.sites.filter(here) }, isPending: sitesPending }), [placed, sitesPending, here]);
   const base = useMapBase();
   const sources = useSources(lang);
   const types = useEventTypes(lang);

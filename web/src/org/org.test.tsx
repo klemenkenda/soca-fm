@@ -65,7 +65,7 @@ test('the overview shows what lies there, the neighbours only when they are adde
   await waitFor(async () => expect(await quiet()).toEqual(['Silent here', 'Silent beside']));
   expect(await within(warnings).findByText(/High water beside/)).toBeInTheDocument();
   expect(within(warnings).queryByText(/Far away/)).toBeNull();
-  asked('1,2,9');
+  asked('1,2');
 });
 
 test('a long list of sensors is read page by page, and no station twice', async () => {

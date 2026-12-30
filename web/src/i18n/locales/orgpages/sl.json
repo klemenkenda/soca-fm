@@ -4,7 +4,7 @@
     "wide": "Tudi sosednje občine",
     "mapOf": "Zemljevid: {{name}}",
     "objectsOf": "Zemljevid objektov: {{name}}",
-    "objectsAbout": "Kaj je na območju {{name}}: ceste, mostovi, vodotoki, gasilski domovi in drugo. Ceste, vodotoki in območja se končajo na meji. Izberite, kaj naj bo prikazano; klik na objekt pove, kaj je o njem znano."
+    "objectsAbout": "{{name}}: ceste, mostovi, vodotoki, gasilski domovi in drugo. Ceste, vodotoki in območja se končajo na meji. Izberite, kaj naj bo prikazano; klik na objekt pove, kaj je o njem znano."
   },
   "orgLocal": {
     "water": "Voda v rekah zdaj",
