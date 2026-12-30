@@ -9,6 +9,13 @@ Times are local (CET) unless marked UTC.
 - `/org/<slug>/alerts`, second in the menu of every portal: ARSO's official warnings for it, what the forecasts expect, our open warnings with those of the neighbours under their names, and the past ones. Links to the alerts from within a portal lead there and no longer to the page of the whole country.
 - To deploy: build the web.
 
+## 2026-12-30: Traffic and bicycles, a dashboard of a portal (code, D-237)
+
+- New: `GET /org/{slug}/boards/traffic` and the page `web/src/org/boards/traffic`: the road counters in and around the municipality by direction, the newest whole hour against the same hour of such days, the speed against the usual one in free traffic, today beside the usual workday and day off, the free bicycles and docks of every station, roadworks, and the weather on the roads.
+- A usual value stands on at least three days of the last 28 and says on how many. An hour in which a lane is missing is left out.
+- Restricted sources come only by the rights of who asks, and the answers are not kept in the shared cache.
+- To deploy: pull, `jobs restart api`, build the web. An admin adds `traffic` to `boards` in the definition and runs `org set`.
+
 ## 2026-12-30: The board of a portal: only the water and what happens have words on the map (code)
 
 - With real data the cards still covered the municipality. Air, weather and roads of its own now stand in a list at the side, "In the municipality now". A power cut planned for later than the next day is not shown as the state of now. The sentence no longer repeats the warnings beside it.
