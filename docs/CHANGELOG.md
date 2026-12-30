@@ -18,6 +18,12 @@ Times are local (CET) unless marked UTC.
 - The maps of the whole country are as before.
 - To deploy: `jobs restart api`; build the web.
 
+## 2026-12-30: How long high water takes between gauges of the Sora rivers (code, D-235)
+
+- New: `GET /rivers/travel-times`, five pairs of ARSO's gauges, counted once a week by the job `river_travel`, with the newest flow and level at each gauge. `municipality=` gives the pairs whose lower gauge lies there.
+- Migration 0044: the table `river_travel`, with counts and hours only.
+- To deploy: pull; `alembic upgrade head`; restart the scheduler, so that it knows the new job; `python -m soca_fm.infra travel-times` once; `jobs restart api`; web build.
+
 ## 2026-12-30: A portal shows the last laboratory samples of the rivers (code)
 
 - A card of its own on the first page: for each place the date of the last sample, five measurements, and the others behind one line. They are no longer missing only because they are not of today, and they do not stand among the values of now.

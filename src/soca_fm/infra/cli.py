@@ -22,6 +22,7 @@
     python -m soca_fm.infra lakes                      lakes, and the gauges on them
     python -m soca_fm.infra water-places               an approximate place for the supply areas of drinking water
     python -m soca_fm.infra cerknica [--again]         Lake Cerknica and its area by the level (job, every 30 minutes)
+    python -m soca_fm.infra travel-times               how long high water takes between gauges (job, weekly)
     python -m soca_fm.infra wildfire                   fire risk of the forest near buildings and critical entities
     python -m soca_fm.infra eic                        plants and lines behind ENTSO-E's EIC codes
     python -m soca_fm.infra exposure                   count again what lies in the hazard zones
@@ -65,6 +66,7 @@ from . import (
     roads,
     stations,
     supply,
+    travel_times,
     units,
     utilities,
     water_places,
@@ -112,6 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("water-places", help="an approximate place for each supply area of drinking water")
     p = sub.add_parser("cerknica", help="Lake Cerknica and its area, calculated from the level")
     p.add_argument("--again", action="store_true", help="the whole history (a new curve, or ARSO's archive has grown)")
+    sub.add_parser("travel-times", help="how long high water takes from gauge to gauge on the Sora rivers")
     sub.add_parser("wildfire", help="the fire risk of the forest near every building and critical entity")
     sub.add_parser("eic", help="the plants and lines behind the EIC codes of ENTSO-E's outages")
     sub.add_parser("exposure", help="count again what lies in the hazard zones, per municipality")
@@ -224,6 +227,10 @@ def main(argv: list[str] | None = None) -> int:
         elif a.cmd == "cerknica":
             done = cerknica.run(conn, a.again)
             log.info("[cerknica] %s", done)
+            print(json.dumps(done))
+        elif a.cmd == "travel-times":
+            done = travel_times.run(conn)
+            log.info("[travel-times] %s", done)
             print(json.dumps(done))
         elif a.cmd == "wildfire":
             done = wildfire.run(conn, get_settings().data_dir)

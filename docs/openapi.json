@@ -9600,6 +9600,84 @@
         "title": "ForecastStep",
         "type": "object"
       },
+      "Gauge": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "name": {
+            "examples": [
+              "Zminec"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "newest": {
+            "description": "The newest flow and level measured there; empty: none.",
+            "items": {
+              "$ref": "#/components/schemas/GaugeValue"
+            },
+            "title": "Newest",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "newest"
+        ],
+        "title": "Gauge",
+        "type": "object"
+      },
+      "GaugeValue": {
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "enum": [
+              "discharge",
+              "water_level"
+            ],
+            "title": "Quantity",
+            "type": "string"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "ts": {
+            "description": "UTC. May be old when the gauge is silent.",
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "quantity",
+          "series_id",
+          "value",
+          "unit",
+          "ts"
+        ],
+        "title": "GaugeValue",
+        "type": "object"
+      },
       "Gpu": {
         "additionalProperties": false,
         "properties": {
@@ -24724,6 +24802,168 @@
         "title": "TrainingTarget",
         "type": "object"
       },
+      "TravelHours": {
+        "additionalProperties": false,
+        "properties": {
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "description": "With `high` it holds the middle half of the waves.",
+            "title": "Low",
+            "type": "number"
+          },
+          "median": {
+            "title": "Median",
+            "type": "number"
+          }
+        },
+        "required": [
+          "median",
+          "low",
+          "high"
+        ],
+        "title": "TravelHours",
+        "type": "object"
+      },
+      "TravelSpan": {
+        "additionalProperties": false,
+        "properties": {
+          "first": {
+            "format": "date",
+            "title": "First",
+            "type": "string"
+          },
+          "last": {
+            "format": "date",
+            "title": "Last",
+            "type": "string"
+          }
+        },
+        "required": [
+          "first",
+          "last"
+        ],
+        "title": "TravelSpan",
+        "type": "object"
+      },
+      "TravelTime": {
+        "additionalProperties": false,
+        "properties": {
+          "below_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "All that can be told is that it is less than this; else null.",
+            "title": "Below Hours"
+          },
+          "from_gauge": {
+            "$ref": "#/components/schemas/Gauge",
+            "description": "The upper gauge."
+          },
+          "hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TravelHours"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: it cannot be told."
+          },
+          "lower_first": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of them: the lower gauge did not rise later, as after rain that fell there. null: it cannot be told.",
+            "title": "Lower First"
+          },
+          "spans": {
+            "description": "Days (UTC) with values fine enough at both gauges.",
+            "items": {
+              "$ref": "#/components/schemas/TravelSpan"
+            },
+            "title": "Spans",
+            "type": "array"
+          },
+          "to_gauge": {
+            "$ref": "#/components/schemas/Gauge"
+          },
+          "waves": {
+            "description": "Flood waves counted, also where they are too few to tell anything.",
+            "title": "Waves",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "from_gauge",
+          "to_gauge",
+          "waves",
+          "lower_first",
+          "hours",
+          "below_hours",
+          "spans"
+        ],
+        "title": "TravelTime",
+        "type": "object"
+      },
+      "TravelTimes": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TravelTime"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "reckoned_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UTC; null before the first count.",
+            "title": "Reckoned At"
+          },
+          "step_minutes": {
+            "description": "The spacing of the values: nothing finer can be told.",
+            "title": "Step Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step_minutes",
+          "reckoned_at",
+          "items"
+        ],
+        "title": "TravelTimes",
+        "type": "object"
+      },
       "UsedDashboard": {
         "additionalProperties": false,
         "properties": {
@@ -36908,6 +37148,84 @@
         "summary": "The database answers; how far behind the loader is",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/rivers/travel-times": {
+      "get": {
+        "description": "For pairs of gauges on the Sora rivers, from the upper to the lower one: the median over the flood waves on record\nand the middle half of them. **No promise of warning time:** in some waves the lower gauge rises first.\nWith `municipality`: the pairs whose lower gauge lies there, so `from_gauge` is what stands above it.",
+        "operationId": "travel_times_api_v1_rivers_travel_times_get",
+        "parameters": [
+          {
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+            "in": "query",
+            "name": "municipality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+              "title": "Municipality"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TravelTimes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "How long high water takes between gauges",
+        "tags": [
+          "rivers"
         ]
       }
     },
