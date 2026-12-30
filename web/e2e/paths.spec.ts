@@ -2801,13 +2801,22 @@ test('the helper: a question, its steps, the answer in blocks, what was sent, an
 });
 
 for (const width of [1280, 390])
-  test(`the portal of an organisation at ${width} pixels: what lies there, and no page wider than the screen`, async ({ page }) => {
+  test(`the portal of an organisation at ${width} pixels: what lies there, and no page wider than the screen`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
-    await serveApi(page, org(answers(READER)));
+    const table = org(answers(READER));
+    (table['GET /api/v1/org/example']!.body as { modules: string[] }).modules.push('map');
+    await serveApi(page, table);
     await page.goto('/org/example');
     await expect(page.getByRole('heading', { level: 1, name: 'Municipality of Example' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Rivers and streams now' })).toContainText('A gauge at the upper bridge');
     await expect(page.getByRole('region', { name: 'Stations that have gone silent' })).toContainText('A gauge at the lower bridge');
+    // the normal map comes first, with its border and the two fires there as one mark; the layers wait to be asked for
+    const first = page.getByRole('region', { name: 'Map: Municipality of Example' });
+    await expect(first).toBeInViewport({ ratio: 0.5 });
+    await expect(first.locator('.leaflet-focus-pane path')).toHaveCount(2);
+    await expect(first.locator('.leaflet-alerts-pane .leaflet-marker-icon').filter({ hasText: /^2$/ })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Expand the layers' })).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`portal-first-${width}.png`), fullPage: true });
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await fits();
     const pages = page.getByRole('navigation', { name: 'Main menu' });

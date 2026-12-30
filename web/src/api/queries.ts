@@ -499,10 +499,10 @@ const PAGES = 10; // the busiest day so far, 4 August 2023, had 5,793 interventi
 
 /** The events of some types that began in a time, one by one, newest first; `least` severity for each group of types.
  * `more`: there were still others, and the oldest are missing. Nothing is asked before `start` is known. */
-export function useEventsBetween(groups: { types: string[]; least?: number }[], start: string | undefined, end: string) {
+export function useEventsBetween(groups: { types: string[]; least?: number }[], start: string | undefined, end: string, municipality?: Within) {
   return useQueries({
     queries: groups.map(({ types, least }) => ({
-      queryKey: ['events-between', types.join(), least, start, end],
+      queryKey: ['events-between', types.join(), least, start, end, municipality],
       enabled: start !== undefined,
       queryFn: async () => {
         const items: Schemas['Event'][] = [];
@@ -510,7 +510,7 @@ export function useEventsBetween(groups: { types: string[]; least?: number }[], 
         let cursor: string | undefined;
         for (let page = 0; page < PAGES; page++) {
           const got = (await unwrap(
-            api.GET('/api/v1/events', { params: { query: { type: types, start, end, min_severity: least, limit: PAGE, cursor } } }),
+            api.GET('/api/v1/events', { params: { query: { type: types, start, end, municipality, min_severity: least, limit: PAGE, cursor } } }),
           )) as Schemas['EventPage'];
           items.push(...got.items);
           attribution.push(...got.attribution);

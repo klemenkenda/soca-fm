@@ -1,2 +1,7 @@
 /* a map under the head of the portal: it does not reach up into the row of pages */
 .under { --page-top: 0px; }
+
+/* an event of the last days on the map of the first page */
+.event { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; border: 2px solid var(--panel-solid); border-radius: 50%; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
+.event svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.event b { position: absolute; top: -8px; right: -9px; min-width: 16px; padding: 0 3px; font: 700 11px/16px var(--sans); text-align: center; color: var(--fg); background: var(--panel-solid); border-radius: 8px; }
