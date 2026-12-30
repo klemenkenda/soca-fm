@@ -19,7 +19,7 @@ import { LabSamples } from './LabSamples';
 import { LocalSensors } from './LocalSensors';
 import css from './org.module.css';
 
-const Now = lazy(() => import('./Situation').then((m) => ({ default: m.Now })));
+const NowMap = lazy(() => import('./maps/NowMap').then((m) => ({ default: m.NowMap })));
 
 /** Rows of a card before it says how many more there are. */
 const MOST = 8;
@@ -32,10 +32,10 @@ export function OrgOverview() {
   return (
     <>
       <p className={css.lead}>{t('org.overview.lead', { neighbours: org.neighbours.map((n) => n.name).join(', '), count: org.neighbours.length })}</p>
-      {org.modules.includes('situation') && (
-        <section className={css.now} aria-label={t('org.nav.situation')}>
+      {org.modules.includes('map') && (
+        <section className={css.now} aria-label={t('org.nav.map')}>
           <Suspense fallback={<Loading />}>
-            <Now />
+            <NowMap />
           </Suspense>
         </section>
       )}

@@ -7,6 +7,15 @@
 @media (max-width: 900px) { .page { margin: var(--page-top, -12px) -16px -36px; grid-template-columns: 1fr; grid-template-rows: auto 60vh auto; height: auto; } }
 
 .page[data-panel='hidden'] { grid-template-columns: 44px minmax(0, 1fr) auto; }
+/* on a page with other things: a large part of the window, the layers put away */
+.page[data-brief]:not([data-full], :fullscreen) { height: clamp(440px, 68vh, 860px); min-height: 0; margin: 0; }
+.page[data-brief] .drawer { max-width: 100%; }
+@media (max-width: 900px) {
+  .page[data-brief]:not([data-full], :fullscreen) { height: auto; grid-template-columns: 1fr; grid-template-rows: auto; }
+  .page[data-brief][data-panel='hidden']:not([data-full], :fullscreen) { grid-template-columns: 40px minmax(0, 1fr); }
+  .page[data-brief] .mapArea { height: 62vh; }
+  .page[data-brief] .drawer { grid-column: 1 / -1; }
+}
 .strip { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 0; border-right: 1px solid var(--line); }
 .strip button, .minimize {
   display: grid; place-items: center; width: 32px; height: 30px; padding: 0; color: var(--muted); background: none;

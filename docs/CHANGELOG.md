@@ -10,6 +10,27 @@ Times are local (CET) unless marked UTC.
 - Tried on sentinel, reading only: all 93 public quantities for one municipality, for nine and for the largest; the slowest took 1 s. Where the old query ended within 12 s, both gave the same places, series and alert levels.
 - To deploy: pull, `jobs restart api`.
 
+## 2026-12-30: No dot outside the municipality on the map of its portal (code)
+
+- A larger area that only reaches into the municipality, such as a region, had its dot outside the border. It is no longer drawn, listed or counted there.
+- To deploy: build the web.
+
+## 2026-12-30: The border of a portal's municipality is exact (code)
+
+The pages of a portal drew their municipality to about 30 m and its neighbours to about 300 m, though the register's
+borders are stored whole. The portal's answer now gives both, to about 2 m and 5 m; the map of the country is no longer
+asked for them. To deploy: `jobs restart api`, build the web.
+
+## 2026-12-30: Places and series within a portal (code)
+
+- `/org/<slug>/entities/<id>` and `/org/<slug>/series/<id>`: the pages of the whole site in the frame of the portal, with their own headings. Every link to a page that the portal has leads to the portal's own; the catalogue is named without a link. The local sensors on the Poljanska Sora are named in Slovenian on the Slovenian pages.
+- The pages of the whole site are as they were. To deploy: build the web.
+
+## 2026-12-30: The first page of a portal has the normal map (code)
+
+- In place of the drawing of the board: the map of the site, opened on the municipality, with its border, the ground outside pale, the sensors, warnings and power cuts, and the events of the last seven days as marks. The layers are put away until asked for.
+- To deploy: build the web.
+
 ## 2026-12-30: A portal is the whole of SOCA-DT, cut to its municipality (code)
 
 - `/org/<slug>` has the usual menu with its own pages and the name and emblem of the organisation beside "SOCA-DT", and no longer the menu of the whole site. The first page begins with the situation board.

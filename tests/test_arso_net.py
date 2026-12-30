@@ -180,9 +180,11 @@ def test_waiting_jobs_are_not_reported_as_running(tmp_path, monkeypatch):
     seen = {}
     with net.turn("a"):
         t = _in_thread(lambda: net._locked("arso_turn", "b: queued, another ARSO job is working").__enter__())
-        time.sleep(0.5)
-        seen["queued"] = collect._waiting()[os.getpid()]
-    t.join(5)
+        until = time.monotonic() + 30  # a busy machine may start the thread late
+        while os.getpid() not in (found := collect._waiting()) and time.monotonic() < until:
+            time.sleep(0.05)
+        seen["queued"] = found[os.getpid()]
+    t.join(30)
     assert seen["queued"]["state"] == "queued" and "another ARSO job" in seen["queued"]["why"]
     assert collect._waiting() == {}                      # it got the turn: working again
     monkeypatch.setattr(net.time, "sleep", lambda s: seen.update(asleep=collect._waiting()[os.getpid()]))

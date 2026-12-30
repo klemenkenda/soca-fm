@@ -42,7 +42,7 @@ const TABLE = {
   'GET /api/v1/map/base': { body: { country: null, municipalities: [{ entity_id: 2, name: 'Next', geometry: square(14.2) }], rivers: [], bands: [] } },
   'GET /api/v1/org/example': {
     body: {
-      slug: 'example', title: 'Example', municipality: { entity_id: 1, name: 'Example' }, neighbours: [{ entity_id: 2, name: 'Next' }], bbox: [14, 46, 14.2, 46.2],
+      slug: 'example', title: 'Example', municipality: { entity_id: 1, name: 'Example' }, neighbours: [{ entity_id: 2, name: 'Next', border: square(14.2) }], bbox: [14, 46, 14.2, 46.2],
       bbox_around: [14, 46, 14.4, 46.2], border: square(14), dashboards: [], modules: ['sensors', 'map', 'objects'], emblem: null,
     }, // prettier-ignore
   },

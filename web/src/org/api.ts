@@ -21,12 +21,28 @@ export function useOrgAnswer(slug: string) {
   });
 }
 
+/** All pages of the sensors as one answer. A station whose state changed in the meantime can come twice. */
+async function allSensors(slug: string, area: OrgSensors['area']): Promise<OrgSensors> {
+  const page = (cursor?: string) =>
+    unwrap(api.GET('/api/v1/org/{slug}/sensors', { params: { path: { slug }, query: { area, cursor } } })) as Promise<OrgSensors>;
+  const first = await page();
+  const stations = new Map(first.stations.map((s) => [s.entity_id, s]));
+  const credits = new Map(first.attribution.map((c) => [c.source, c]));
+  for (let next = first.next; next; ) {
+    const more = await page(next);
+    for (const s of more.stations) if (!stations.has(s.entity_id)) stations.set(s.entity_id, s);
+    for (const c of more.attribution) credits.set(c.source, c);
+    next = more.next;
+  }
+  return { ...first, stations: [...stations.values()], attribution: [...credits.values()], next: null };
+}
+
 /** The stations of the municipality, or with those of its neighbours, and how each is doing. */
 export function useOrgSensors(slug: string, area: OrgSensors['area']) {
   const { i18n } = useTranslation(); // the names of what is measured are in the reader's language
   return useQuery({
     queryKey: ['org-sensors', slug, area, i18n.language],
-    queryFn: () => unwrap(api.GET('/api/v1/org/{slug}/sensors', { params: { path: { slug }, query: { area } } })),
+    queryFn: () => allSensors(slug, area),
     staleTime: 120_000,
     refetchInterval: 300_000,
   });
