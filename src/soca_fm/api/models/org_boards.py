@@ -94,3 +94,72 @@ class AirNoise(Model):
     heights: list[int] = Field(description="Metres above the sea of the thermometers that tell of an inversion.")
     noise: list[NoisePlace]
     attribution: list[Credit] = []
+
+
+class RoadPace(Model):
+    ts: dt.datetime
+    speed: int | None = Field(None, description="km/h, weighted by the vehicles; null when none passed.")
+    usual_speed: int | None = Field(None, description="In free traffic: 85th percentile of the hours of 14 days.")
+
+
+class RoadHour(Model):
+    ts: dt.datetime = Field(description="Start of the newest whole hour.")
+    vehicles: int
+    usual: int | None = Field(None, description="Mean of the same hour on days of the same kind.")
+    days: int = Field(description="So many such days are behind `usual`.")
+
+
+class RoadCourse(Model):
+    days: int
+    means: list[int | None] = Field(description="Vehicles in each hour from 0 to 23 o'clock in Slovenia.")
+
+
+class RoadUsual(Model):
+    work: RoadCourse | None = Field(None, description="Workdays; null below three days.")
+    off: RoadCourse | None = Field(None, description="Saturdays, Sundays and holidays; null below three days.")
+
+
+class RoadDirection(Model):
+    name: str
+    series_id: int = Field(description="Of one of its lanes.")
+    now: RoadPace | None = None
+    hour: RoadHour | None = None
+    today: list[int | None] = Field(description="Vehicles in the whole hours of today, from midnight.")
+    usual: RoadUsual
+
+
+class RoadCounter(Model):
+    entity_id: int
+    name: str
+    lon: float
+    lat: float
+    own: bool
+    road: str | None = None
+    directions: list[RoadDirection]
+
+
+class PlaceValue(Model):
+    series_id: int
+    ts: dt.datetime
+    value: float | None = Field(None, description="Null: marked as out of order.")
+    unit: str | None = None
+
+
+class PlaceValues(Model):
+    entity_id: int
+    name: str
+    lon: float
+    lat: float
+    own: bool
+    docks: float | None = None
+    values: dict[str, PlaceValue] = Field(description="By the code of the quantity.")
+
+
+class RoadsBikes(Model):
+    at: dt.datetime
+    area: Literal["own", "around"]
+    day: Literal["work", "off"] = Field(description="What today is.")
+    counters: list[RoadCounter]
+    bikes: list[PlaceValues]
+    weather: list[PlaceValues] = Field(description="Stations beside roads.")
+    attribution: list[Credit] = []
