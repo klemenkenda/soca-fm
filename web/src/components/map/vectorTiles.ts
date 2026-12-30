@@ -199,6 +199,9 @@ async function ask(url: string, signal: AbortSignal): Promise<ArrayBuffer> {
 
 type Held = { canvas: HTMLCanvasElement; zoom: number; all: Thing[]; things: Thing[]; stop: AbortController };
 
+/** Of a tile's address: only what lies in this municipality, cut at its border. */
+export const withinOf = (municipality: number | undefined): string => (municipality == null ? '' : `&municipality=${municipality}`);
+
 export class VectorTiles extends L.GridLayer {
   private held = new Map<string, Held>();
   private o: TileOptions;

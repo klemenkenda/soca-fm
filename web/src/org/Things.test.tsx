@@ -1,4 +1,4 @@
-// A measuring place and a series within the portal: they stand under its heading, and no link of theirs leads out of it.
+// A measuring place and a series within the portal: they stand in its frame, and no link of theirs leads out of it.
 import { screen, within } from '@testing-library/react';
 
 import { person, renderApp, stubApi } from '../test/app';
@@ -23,16 +23,14 @@ const TABLE = {
 }; // prettier-ignore
 
 const inPage = () => {
-  const main = screen.getByRole('main');
-  const menu = within(main).getByRole('navigation', { name: 'Pages: Example' });
-  return within(main).getAllByRole('link').filter((l) => !menu.contains(l)).map((l) => l.getAttribute('href')!); // prettier-ignore
+  return within(screen.getByRole('main')).getAllByRole('link').map((l) => l.getAttribute('href')!);
 };
 
-test('a place stands under the heading of the portal, and its links stay there', async () => {
+test('a place keeps its own heading in the frame of the portal, and its links stay there', async () => {
   stubApi(TABLE);
   await renderApp('/org/example/entities/5');
-  expect(await screen.findByRole('heading', { level: 2, name: 'Weir' })).toBeVisible();
-  expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Example']);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Weir' })).toBeVisible();
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   const links = inPage();
   expect(links).toEqual(expect.arrayContaining(['/org/example', '/org/example/entities/7', '/org/example/series/60', '/org/example/map?place=5']));
   expect(links.filter((href) => /^\/(entities|series|map|catalogue)/.test(href))).toEqual([]);
@@ -41,11 +39,22 @@ test('a place stands under the heading of the portal, and its links stay there',
 test('a series too; the name of its source is there without the way to the catalogue', async () => {
   stubApi(TABLE);
   await renderApp('/org/example/series/60');
-  expect(await screen.findByRole('heading', { level: 2, name: 'Acidity' })).toBeVisible();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Acidity' })).toBeVisible();
   const links = inPage();
   expect(links).toEqual(expect.arrayContaining(['/org/example', '/org/example/entities/5']));
   expect(links.filter((href) => /^\/(entities|series|map|catalogue)/.test(href))).toEqual([]);
   expect(screen.getAllByText('example').length).toBeGreaterThan(0);
+});
+
+test('the name that we gave a source is in the language of the page, that of a publisher as it is', async () => {
+  const credit = (source: string, attribution: string) => ({ source, title: source, publisher: null, attribution, licence: null, licence_url: null });
+  const place = TABLE['GET /api/v1/entities/5'].body;
+  const attribution = [credit('sora_quality', 'Local sensors on the Poljanska Sora at Zminec'), credit('example', 'A publisher')];
+  stubApi({ ...TABLE, 'GET /api/v1/entities/5': { body: { ...place, attribution } } });
+  await renderApp('/org/example/entities/5', undefined, 'sl');
+  expect((await screen.findAllByText(/Lokalni senzorji na Poljanski Sori pri Zmincu/)).length).toBeGreaterThan(0);
+  expect(screen.getAllByText(/A publisher/).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/Local sensors/)).toBeNull();
 });
 
 test('the pages of the whole site are as they were', async () => {

@@ -17,6 +17,9 @@ export function creditOf(credit: { attribution?: string | null; title?: string; 
   return (credit.attribution ?? credit.publisher ?? credit.title ?? '').replace(/^\s*(viri?|fonte|datenquelle|sources?)\s*:\s*/i, '');
 }
 
+/** The same, in the language of the page where the words are ours: a publisher that names itself is named as it wants. */
+const creditIn = (t: TFunction, credit: Credits[number]): string => t(`attribution.ours.${credit.source}`, { defaultValue: creditOf(credit) });
+
 /** The name of a licence without its explanation, which the page Data and licences has in full. */
 export function shortLicence(licence: string): string {
   const named = /^CC[ -](?:BY(?:-[A-Z]{2})*|0)(?: \d\.\d)?/.exec(licence)?.[0];
@@ -90,7 +93,7 @@ export function PlaceNotes({ series, credits }: { series: Schemas['Series'][]; c
     const credit = several && code === source && credits?.find((c) => c.source === source);
     return note ? (
       <p key={code} className={css.note} role="note">
-        {credit && <b>{creditOf(credit)}: </b>}
+        {credit && <b>{creditIn(t, credit)}: </b>}
         {note}
       </p>
     ) : null;
@@ -159,7 +162,7 @@ function Named({ credits }: { credits: Credits | undefined }) {
         return (
           <span key={credit.source}>
             {i > 0 && '; '}
-            {creditOf(credit)}
+            {creditIn(t, credit)}
             {licence && ', '}
             {licence &&
               (href ? (

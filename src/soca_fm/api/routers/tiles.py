@@ -10,7 +10,7 @@ from starlette.responses import Response
 from soca_fm.store.queries import tiles as queries
 
 from .. import cache
-from ..deps import Caller, Database
+from ..deps import Caller, Database, Towns
 from ..errors import Problem
 from ..models.common import ERRORS
 
@@ -38,9 +38,11 @@ def tile(
     types: Annotated[str | None, Query(description="entities: comma-separated entity types", max_length=1500)] = None,
     scenario: Annotated[Literal["Q10", "Q100", "Q500", "valid"], Query(description="floods: the scenario")] = "Q100",
     days: Annotated[int, Query(ge=1, le=31, description="events: those that began in the last days")] = 7,
+    municipalities: Towns = None,
 ) -> Response:
     """One layer of the map in the tile grid of web maps (EPSG:3857). What each layer holds at which
-    zoom is in ``soca_fm.store.queries.tiles``; the entities and the events are those the caller may see."""
+    zoom is in ``soca_fm.store.queries.tiles``; the entities and the events are those the caller may see.
+    With `municipality` lines and areas are cut at its border, and nothing outside is in the tile."""
     if not queries.valid(z, x, y):
         raise Problem(400, f"There is no tile {z}/{x}/{y}.")
     wanted = sorted({t.strip() for t in types.split(",") if t.strip()}) if types else None
@@ -51,6 +53,8 @@ def tile(
         kw["scenario"] = scenario
     if layer == "events":
         kw["days"] = days
+    if municipalities is not None:
+        kw["municipalities"] = municipalities
 
     def build() -> tuple[bytes, list[int]]:
         return queries.tile(db.conn, access, layer, z, x, y, **kw), []

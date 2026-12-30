@@ -135,6 +135,17 @@ SYSTEM = [
         late=20160,
         at="05:00",
     ),
+    # how long high water takes between gauges (D-235)
+    Service(
+        "river_travel",
+        "soca_fm.infra travel-times",
+        10080,
+        title="Rivers: travel time of high water between gauges",
+        group="system",
+        timeout=20,
+        late=20160,
+        at="05:30",
+    ),
     # events per day and municipality as series (plan 12)
     Service(
         "event_counts",

@@ -1,8 +1,8 @@
 // The frame around every page: the navigation on the left, and at its foot the person with a menu
 // for the language, the theme and leaving. On a narrow screen the navigation folds under a bar.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Outlet, useLocation } from 'react-router';
+import { matchPath, Outlet, useLocation } from 'react-router';
 
 import { Link, NavLink } from '../components/Link';
 import { useAlerts, useExpected, useLogout, useMe, useMissing, useStatus } from '../api/queries';
@@ -193,7 +193,32 @@ function Account({ news }: { news: number }) {
 
 const NAV_KEY = 'soca-nav';
 
-export function Shell({ pages }: { pages: Page[] }) {
+export interface MenuItem {
+  to: string;
+  /** Only this very address is the item's own, not those under it. */
+  end?: boolean;
+  icon: string;
+  label: string;
+  badge?: (mini: boolean) => ReactNode;
+}
+
+interface FrameProps {
+  /** Where the mark leads, and what stands beside it. */
+  home: string;
+  mark?: ReactNode;
+  tagline: string;
+  /** On a narrow screen the bar has room for one name. */
+  barName?: string;
+  items: MenuItem[];
+  /** Under the menu. */
+  foot?: ReactNode;
+  /** The helper answers about the whole country. */
+  helper?: boolean;
+  children: ReactNode;
+}
+
+/** The menu, the person and the page. */
+export function Frame({ home, mark = <Mark />, tagline, barName, items, foot, helper = false, children }: FrameProps) {
   const { t } = useTranslation();
   const me = useMe();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -208,58 +233,32 @@ export function Shell({ pages }: { pages: Page[] }) {
   const location = useLocation();
   const here = location.pathname + location.search;
   const person = me.data && !me.data.anonymous ? me.data : undefined;
-  const visible = pages.filter((page) => page.label && hasRole(me.data, page.least));
-
-  if (pages.some((page) => page.bare && location.pathname === `/${page.path}`)) return <Outlet />;
-  if (isWall(location.search))
-    return (
-      <Wall>
-        <Outlet />
-      </Wall>
-    );
+  const chat = helper && person?.chat === true;
 
   return (
     <div className={css.shell}>
       <aside className={css.side} data-open={menuOpen || undefined} data-mini={mini || undefined}>
-        <Link to="/" className={css.brand} onClick={() => setMenuOpen(false)}>
-          <Mark />
+        <Link to={home} className={css.brand} onClick={() => setMenuOpen(false)}>
+          {mark}
           <span className={css.brandText}>
             <span className={css.name}>{t('app.name')}</span>
-            <span className={css.tagline}>{t('app.tagline')}</span>
+            <span className={css.tagline}>{tagline}</span>
           </span>
         </Link>
-        <nav id="main-nav" className={css.nav} aria-label={t('nav.label')}>
+        <nav id="main-nav" className={css.nav} aria-label={t('nav.label')} hidden={items.length === 0}>
           <ul>
-            {(me.data?.orgs ?? []).map((org) => (
-              <li key={org.slug}>
+            {items.map((item) => (
+              <li key={item.to}>
                 <NavLink
-                  to={`/org/${encodeURIComponent(org.slug)}`}
+                  to={item.to}
+                  end={item.end}
                   onClick={() => setMenuOpen(false)}
-                  title={mini ? org.title : undefined}
+                  title={mini ? item.label : undefined}
                   className={({ isActive }) => (isActive ? css.active : undefined)}
                 >
-                  <Icon name="org" />
-                  <span className={css.label}>{org.title}</span>
-                </NavLink>
-              </li>
-            ))}
-            {visible.map((page) => (
-              <li key={page.path}>
-                <NavLink
-                  to={`/${page.path}`}
-                  end={page.path === ''}
-                  onClick={() => setMenuOpen(false)}
-                  title={mini ? t(page.label!) : undefined}
-                  className={({ isActive }) =>
-                    isActive || (page.path !== '' && location.pathname.startsWith(`/${page.path}/`))
-                      ? css.active
-                      : undefined
-                  }
-                >
-                  <Icon name={page.icon ?? 'situation'} />
-                  <span className={css.label}>{t(page.label!)}</span>
-                  {page.path === 'alerts' && <AlertCount mini={mini} />}
-                  {page.path === 'ops' && <TroubleCount mini={mini} />}
+                  <Icon name={item.icon} />
+                  <span className={css.label}>{item.label}</span>
+                  {item.badge?.(mini)}
                 </NavLink>
               </li>
             ))}
@@ -275,6 +274,7 @@ export function Shell({ pages }: { pages: Page[] }) {
           <Icon name="collapse" size={18} />
           <span className={css.label}>{t(mini ? 'nav.expand' : 'nav.minimize')}</span>
         </button>
+        {foot}
         <Account news={unread} />
       </aside>
 
@@ -290,11 +290,11 @@ export function Shell({ pages }: { pages: Page[] }) {
             <Icon name="menu" />
             <span>{t('nav.toggle')}</span>
           </button>
-          <Link to="/" className={css.barBrand}>
-            <Mark />
-            <span className={css.name}>{t('app.name')}</span>
+          <Link to={home} className={css.barBrand}>
+            {mark}
+            <span className={css.name}>{barName ?? t('app.name')}</span>
           </Link>
-          {narrow && <HelperButton bar on={person?.chat === true} open={asking} setOpen={setAsking} />}
+          {narrow && <HelperButton bar on={chat} open={asking} setOpen={setAsking} />}
           {narrow && person && <BarNews who={initials(person.login ?? '?')} unread={unread} />}
         </header>
         {person?.pending_role && (
@@ -305,12 +305,40 @@ export function Shell({ pages }: { pages: Page[] }) {
         )}
         <main className={css.content}>
           <Waiting />
-          <Outlet />
+          {children}
         </main>
       </div>
-      {!narrow && <HelperButton on={person?.chat === true} open={asking} setOpen={setAsking} />}
-      <HelperPanel on={person?.chat === true} open={asking} setOpen={setAsking} />
+      {!narrow && <HelperButton on={chat} open={asking} setOpen={setAsking} />}
+      <HelperPanel on={chat} open={asking} setOpen={setAsking} />
     </div>
+  );
+}
+
+/** The frame of the whole site: its pages, those that the person may open. */
+export function Shell({ pages }: { pages: Page[] }) {
+  const { t } = useTranslation();
+  const me = useMe();
+  const location = useLocation();
+  if (pages.some((page) => page.bare && matchPath(`/${page.path}`, location.pathname))) return <Outlet />;
+  if (isWall(location.search))
+    return (
+      <Wall>
+        <Outlet />
+      </Wall>
+    );
+  const items = pages
+    .filter((page) => page.label && hasRole(me.data, page.least))
+    .map((page) => ({
+      to: `/${page.path}`,
+      end: page.path === '',
+      icon: page.icon ?? 'situation',
+      label: t(page.label!),
+      badge: page.path === 'alerts' ? (mini: boolean) => <AlertCount mini={mini} /> : page.path === 'ops' ? (mini: boolean) => <TroubleCount mini={mini} /> : undefined,
+    }));
+  return (
+    <Frame home="/" tagline={t('app.tagline')} items={items} helper>
+      <Outlet />
+    </Frame>
   );
 }
 

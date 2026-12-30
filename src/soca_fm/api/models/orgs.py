@@ -103,6 +103,8 @@ class SensorStation(Model):
 
 
 class SensorTotals(Model):
+    """Of the whole area, whatever part of it the answer holds."""
+
     stations: int
     works: int
     partly: int
@@ -117,4 +119,5 @@ class OrgSensors(Model):
     totals: SensorTotals
     alerts_shown: bool = Field(description="False when `alerts` are left out; now always true.")
     stations: list[SensorStation]
+    next: str | None = Field(None, description="`cursor` of the next page; null on the last one.")
     attribution: list[Credit] = []

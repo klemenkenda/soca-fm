@@ -1,4 +1,4 @@
-import { cornersOf, lies, reaches, type Focus } from './focus';
+import { cornersOf, lies, partsOf, reaches, type Focus } from './focus';
 
 const square = (w: number, s: number, e: number, n: number) => ({
   type: 'Polygon',
@@ -27,4 +27,9 @@ test('a larger area reaches into it whether it covers it, lies in it or only cut
 
 test('a box becomes the corners that Leaflet takes', () => {
   expect(cornersOf(focus.box)).toEqual([[46, 14], [46.2, 14.2]]);
+});
+
+it('is about the neighbours only when they are switched on', () => {
+  expect(partsOf(focus)).toEqual([focus.border]);
+  expect(partsOf({ ...focus, wide: true })).toEqual([focus.border, ...focus.neighbours]);
 });

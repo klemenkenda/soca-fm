@@ -6,13 +6,47 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-30: Places and series within a portal (code)
 
-- `/org/<slug>/entities/<id>` and `/org/<slug>/series/<id>`: the pages of the whole site under the head of the portal. Every link to a page that the portal has leads to the portal's own; the catalogue is named without a link.
+- `/org/<slug>/entities/<id>` and `/org/<slug>/series/<id>`: the pages of the whole site in the frame of the portal, with their own headings. Every link to a page that the portal has leads to the portal's own; the catalogue is named without a link. The local sensors on the Poljanska Sora are named in Slovenian on the Slovenian pages.
 - The pages of the whole site are as they were. To deploy: build the web.
+
+## 2026-12-30: A portal is the whole of SOCA-DT, cut to its municipality (code)
+
+- `/org/<slug>` has the usual menu with its own pages and the name and emblem of the organisation beside "SOCA-DT", and no longer the menu of the whole site. The first page begins with the situation board.
+- Who has not logged in gets the login on the page itself, the same for every address. The members of an organisation, other than operators and admins, come to their portal from `/` as well.
+- The menu of the whole site names no portal, to nobody; "/" is "Slovenia now".
+- To deploy: build the web.
+
+## 2026-12-30: The maps of a portal end at the border of the municipality (code)
+
+- `/tiles/…` take `municipality=`: only what lies there, with lines and areas cut at the border, and without the water supply for all but admins. `/events/summary` and `/events/density` take it too.
+- The map of objects in a portal draws objects, roads, watercourses and flood zones of the municipality alone. The map of measurements draws fields, the areas of official warnings and the grid of events up to the border, and alerts, power cuts, traffic and road weather only within it; with the neighbours when they are switched on.
+- The maps of the whole country are as before.
+- To deploy: `jobs restart api`; build the web.
+
+## 2026-12-30: How long high water takes between gauges of the Sora rivers (code, D-235)
+
+- New: `GET /rivers/travel-times`, five pairs of ARSO's gauges, counted once a week by the job `river_travel`, with the newest flow and level at each gauge. `municipality=` gives the pairs whose lower gauge lies there.
+- Migration 0044: the table `river_travel`, with counts and hours only.
+- To deploy: pull; `alembic upgrade head`; restart the scheduler, so that it knows the new job; `python -m soca_fm.infra travel-times` once; `jobs restart api`; web build.
+
+## 2026-12-30: The sensors of a portal: by state, and in pages (code, D-233)
+
+- `/org/{slug}/sensors` takes `state` (may be repeated), `limit` (at most 1,000 stations, which is also the default) and `cursor`; `next` in the answer leads to the next page. What needs a look comes first: silent, late, partly working. `totals` count the whole area, whatever is asked for.
+- An area with up to 1,000 stations gets one answer as before, in the new order.
+- To deploy: pull, `jobs restart api`. No migration, no build of the web.
 
 ## 2026-12-30: A portal shows the last laboratory samples of the rivers (code)
 
 - A card of its own on the first page: for each place the date of the last sample, five measurements, and the others behind one line. They are no longer missing only because they are not of today, and they do not stand among the values of now.
 - To deploy: build the web.
+
+## 2026-12-30: Samples of river quality stand on the day they were taken (code and a repair of stored values)
+
+- `arso_river_quality` and `river_quality` wrote the day of a sample as midnight in Slovenia, which is 22:00 or 23:00 UTC of the day before. Every other value of a day stands at 00:00 UTC of its day (D-004), and pages and daily means go by that: they showed these samples a day too early. Both connectors now use `local_day_label`. The files hold no hour that could be lost: ARSO gives dates only, and in the EEA's tables the hour is 00:00:00 in every row.
+- All stored values are affected: 132,270 of 7,102 series and 17,557 of 162 series. Values and flags stay, only the time changes, by one or two hours. No other source of daily values does this. `gie` and `entsog` stand at 05:00 UTC in winter, the true begin of a gas day, and stay.
+- `python -m soca_fm.store.river_day_repair`: `check` writes nothing and compares every stored sample with the files; `apply` moves the rows day by day, with the newest values and the span of each series, and then writes both `samples.parquet` anew from the files on disk; `back` undoes it from the copy that `apply` leaves in `data/repair/river-days`. No provider is asked. Loading the new files without the repair would leave every sample twice; the repair refuses to start then.
+- To deploy, in this order: pull; `python -m soca_fm.store.river_day_repair check` (must say 132270 and 17557 `to_move`); a backup of the last night must exist; the same with `apply`, not beside the backup, the loader's nightly check or the job of the means; then `python -m soca_fm.store.stale --minutes 180 --rows 1000000000` for the hourly and daily means (what is left the nights do); at the end, when the means are done and a page has been looked at, the news (text in the PR). The copy in `data/repair/river-days` stays until somebody says otherwise. Neither connector is to be run between the pull and `apply`. No migration, no build of the web, no restart.
+- The training archive leaves these series out as samples; its first and last days are right after the next weekly judgement.
 
 ## 2026-12-30: A portal shows what has sent a value in the last two years (code)
 

@@ -12,7 +12,7 @@ import type { Glyph, Shape } from '../alerts/kinds';
 import { useRoadLayer } from '../roadWeather/useRoadLayer';
 import type { RoadPoint } from '../roadWeather/useRoadWeather';
 import { useCutLayer, type CutPoint, type CutWords } from '../cuts/useCutLayer';
-import { cornersOf, type Focus } from './focus';
+import { cornersOf, lies, partsOf, type Focus } from './focus';
 import css from './map.module.css';
 
 export const BASEMAPS = {
@@ -179,7 +179,8 @@ interface Props {
   /** the map itself, for a page that adds layers of its own; null when it is taken down */
   onMap?: (map: L.Map | null) => void;
   label: string;
-  /** the area the map opens on; everything around it is pale. It is read once: another area is another map. */
+  /** the area the map opens on; everything around it is pale, and nothing is drawn there. Where the map opens is read
+   * once: another area is another map. */
   focus?: Focus;
 }
 
@@ -213,6 +214,8 @@ export function LeafletMap({
   const heatLayer = useRef<L.LayerGroup | null>(null);
   const alertLayer = useRef<L.LayerGroup | null>(null);
   const areaLayer = useRef<L.LayerGroup | null>(null);
+  const within = useRef<L.PathOptions>({});
+  const places = useRef<L.PathOptions>({});
   const pick = useRef(onPick);
   const tell = useRef(onMap);
   const pickArea = useRef(onPickArea);
@@ -240,6 +243,14 @@ export function LeafletMap({
     m.setMinZoom(m.getZoom() - beyond);
     m.createPane('veil').style.zIndex = '350'; // above the tiles, below the data
     m.createPane('field').style.zIndex = '360'; // above the veil, below events and places
+    if (start !== SI) {
+      // of an area: what is cut at its border has a pane of its own, and the places one above it, for at the border they
+      // stay whole. As SVG, where only what is drawn takes the pointer
+      m.createPane('within').style.zIndex = '405';
+      m.createPane('places').style.zIndex = '410';
+      within.current = { renderer: L.svg({ pane: 'within' }), pane: 'within' };
+      places.current = { renderer: L.svg({ pane: 'places' }), pane: 'places' };
+    }
     veil.current = L.layerGroup().addTo(m);
     areaLayer.current = L.layerGroup().addTo(m);
     heatLayer.current = L.layerGroup().addTo(m);
@@ -334,24 +345,24 @@ export function LeafletMap({
     }).addTo(group);
   }, [base, dark]);
 
-  // the area in focus: the rest is pale, with what stands there, so this veil lies over the places and under the
-  // alerts and the words; the borders of the neighbours are thin
+  // the area in focus: the ground around it is pale, under the alerts and the words; the borders of the neighbours are thin
   useEffect(() => {
     const m = map.current;
     if (!m || !box.current || !focus) return;
     const pane = m.getPane('focus') ?? m.createPane('focus');
     pane.style.zIndex = '450';
-    pane.style.pointerEvents = 'none'; // what is pale can still be asked
+    pane.style.pointerEvents = 'none';
     const renderer = L.svg({ pane: 'focus' });
     const line = { renderer, pane: 'focus', fill: false, interactive: false, color: resolve('var(--fg)', box.current) };
     const border = rings(focus.border);
+    const about = partsOf(focus).flatMap(rings);
     const drawn = L.layerGroup([
-      L.polygon([WORLD, ...border], {
+      L.polygon([WORLD, ...about], {
         renderer,
         pane: 'focus',
         stroke: false,
         fillColor: dark ? '#0c141b' : '#ffffff',
-        fillOpacity: focus.clear ? 0 : 0.6,
+        fillOpacity: 0.6,
         interactive: false,
       }),
       ...focus.neighbours.map((g) => L.polygon(rings(g).map((r) => [r]), { ...line, weight: 0.8, opacity: 0.35 })),
@@ -362,6 +373,28 @@ export function LeafletMap({
       renderer.remove();
     };
   }, [focus, dark]);
+
+  // what is not of single places (a field, the areas of warnings, the grid of events) ends at the border
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !focus) return;
+    const shapes = partsOf(focus).flatMap(rings) as L.LatLngTuple[][];
+    const panes = ['field', 'within'].map((name) => m.getPane(name)!);
+    const cut = () => {
+      const lines = shapes.map((ring) => `M${ring.map((at) => m.latLngToLayerPoint(at)).map((p) => `${p.x} ${p.y}`).join('L')}Z`);
+      for (const pane of panes) {
+        pane.style.clipPath = `path('${lines.join('')}')`;
+        pane.style.visibility = '';
+      }
+    };
+    // while the map zooms, the border would not fit what is drawn
+    const hide = () => panes.forEach((pane) => (pane.style.visibility = 'hidden'));
+    cut();
+    m.on('zoomstart', hide).on('zoomend viewreset', cut);
+    return () => {
+      m.off('zoomstart', hide).off('zoomend viewreset', cut);
+    };
+  }, [focus]);
 
   // a quantity over the whole country: a picture stretched over its grid, and its value at the pointer
   useEffect(() => {
@@ -386,7 +419,7 @@ export function LeafletMap({
       const col = Math.floor(((latlng.lng - west) / (east - west)) * field.nx);
       const row = Math.floor(((y(north) - y(latlng.lat)) / (y(north) - y(south))) * field.ny);
       const step = col >= 0 && col < field.nx && row >= 0 && row < field.ny ? field.steps[row * field.nx + col]! : 0;
-      if (step === 0) tip.remove();
+      if (step === 0 || (focus && !lies(focus, { lon: latlng.lng, lat: latlng.lat }, focus.wide))) tip.remove();
       else tip.setLatLng(latlng).setContent(field.say(step)).addTo(m);
     };
     const out = () => tip.remove();
@@ -396,7 +429,7 @@ export function LeafletMap({
       tip.remove();
       overlay.remove();
     };
-  }, [field, dark]);
+  }, [field, dark, focus]);
 
   // event grids
   useEffect(() => {
@@ -410,6 +443,7 @@ export function LeafletMap({
           [c.lat + cellDeg, c.lon + cellDeg],
         ],
         {
+          ...within.current,
           stroke: false,
           fillColor: resolve(c.colour, box.current),
           fillOpacity: 0.1 + 0.75 * c.strength,
@@ -429,6 +463,7 @@ export function LeafletMap({
       L.polygon(
         rings(a.geometry).map((r) => [r]),
         {
+          ...within.current,
           color: a.colour,
           weight: a.selected ? 4 : 1.8,
           dashArray: a.dashed ? '6 5' : undefined,
@@ -454,6 +489,7 @@ export function LeafletMap({
     for (const d of dots) {
       if (d.id === selected) continue;
       const marker = L.circleMarker([d.lat, d.lon], {
+        ...places.current,
         radius: dotRadius(map.current?.getZoom()),
         color: d.hollow ? resolve(d.colour, box.current) : ring,
         weight: d.hollow ? 1.6 : 1.2,
@@ -467,6 +503,7 @@ export function LeafletMap({
     }
     if (sel)
       L.circleMarker([sel.lat, sel.lon], {
+        ...places.current,
         radius: 9,
         color: resolve('var(--fg)', box.current),
         weight: 2.5,
@@ -491,6 +528,7 @@ export function LeafletMap({
     group.clearLayers();
     for (const d of traffic ?? []) {
       L.circleMarker([d.lat, d.lon], {
+        ...places.current,
         radius: d.radius,
         color: dark ? '#131e27' : '#ffffff',
         weight: 1.2,

@@ -178,7 +178,7 @@ def test_series_of_the_rivers(site):
     assert len(meta) == 7 and len(df) == 14
     d = df[df["series_id"] == "river_quality:SIV8010:nitrate"]
     assert d["value"].tolist() == [1.5, 0.2]
-    assert [str(t) for t in d["timestamp"]] == ["2001-07-01 22:00:00+00:00", "2001-12-02 23:00:00+00:00"]
+    assert [str(t) for t in d["timestamp"]] == ["2001-07-02 00:00:00+00:00", "2001-12-03 00:00:00+00:00"]
     assert d["quality_flag"].isna().tolist() == [True, False] and d["quality_flag"].iloc[1] == "below_detection"
     assert flags.flag_of("river_quality", "below_detection") == (flags.BELOW_DETECTION, True)
     n = {m.variable: normalise.normalise("river_quality", m.record()) for m in meta}

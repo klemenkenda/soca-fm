@@ -4,7 +4,7 @@
     "wide": "The neighbouring municipalities too",
     "mapOf": "Map: {{name}}",
     "objectsOf": "Map of objects: {{name}}",
-    "objectsAbout": "What stands in {{name}}: roads, bridges, watercourses, fire stations and more. What lies outside is pale. Choose what to show; a click on an object says what is known of it."
+    "objectsAbout": "What stands in {{name}}: roads, bridges, watercourses, fire stations and more. Roads, watercourses and areas end at the border. Choose what to show; a click on an object says what is known of it."
   },
   "orgLocal": {
     "water": "Water in the rivers now",

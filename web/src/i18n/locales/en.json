@@ -8,6 +8,7 @@
     "label": "Main menu",
     "entityMap": "Map of objects",
     "toggle": "Menu",
+    "choose": "Choose a municipality or organisation",
     "situation": "Slovenia now",
     "catalogue": "Catalogue",
     "ops": "Operations",
@@ -552,7 +553,10 @@
     "label": "Data sources",
     "licence": "licence {{licence}}",
     "none": "no licence stated",
-    "perSet": "licence stated for each data set"
+    "perSet": "licence stated for each data set",
+    "ours": {
+      "sora_quality": "Local sensors on the Poljanska Sora at Zminec"
+    }
   },
   "situation": {
     "title": "Situation",
@@ -2567,6 +2571,7 @@
       "places": "Hospitals, fire stations, power plants",
       "events": "Counting events",
       "cerknica": "Lake Cerknica",
+      "river_travel": "Rivers: travel time",
       "battery": "Battery at the grid",
       "missing": "Missing data",
       "scenarios": "What-if scenarios",
@@ -2596,6 +2601,7 @@
       "places": "Reads the public registers of such places again every month, power plants every three months.",
       "events": "Counts events per day and municipality, as series.",
       "cerknica": "Calculates the area of the lake from the level of its gauge, every half hour.",
+      "river_travel": "Counts once a week how long high water takes from one gauge of the Sora rivers to the next.",
       "battery": "Works out every evening what a battery at the grid earns with the day-ahead price.",
       "missing": "Counts which data came and which are missing: the last days every hour, older ones at night.",
       "scenarios": "Computes the scenarios somebody asked for: what lies inside a flood zone or a drawn area.",
@@ -2635,6 +2641,7 @@
       "register_plants": "Power plants and airfields",
       "event_counts": "Daily counts",
       "cerknica": "Lake Cerknica",
+      "river_travel": "Rivers: travel time",
       "battery": "Battery at the grid",
       "completeness": "Count of the last days",
       "completeness_night": "Count at night",

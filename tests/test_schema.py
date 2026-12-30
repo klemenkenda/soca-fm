@@ -25,7 +25,7 @@ TABLES = {
     "rule", "alert", "notification", "subscription",
     "scenario", "scenario_run", "scenario_result", "job", "app_user", "api_token", "audit_log", "dashboard", "dashboard_version",
     "user_identity", "invitation", "user_session", "login_state", "source_grant",
-    "user_group", "user_group_member", "org", "org_grant", "org_area", "org_part", "org_place", "org_event", "news", "news_seen", "water_place", "battery_result",
+    "user_group", "user_group_member", "org", "org_grant", "org_area", "org_part", "org_place", "org_event", "news", "news_seen", "water_place", "battery_result", "river_travel",
     "assessment", "problem_case", "assistant_replay", "chat_turn", "chat_use",
     "training_run", "training_series", "training_beside",
     "completeness", "completeness_gap", "completeness_series", "completeness_feed",
@@ -51,7 +51,7 @@ def _hypertables(conn):
 def test_migrations_build_the_schema_from_nothing(db):
     assert _tables(db) == TABLES
     assert _hypertables(db) == {"obs", "forecast_value"}
-    assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0043"
+    assert db.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0044"
     assert db.execute("SELECT array_agg(flag_id ORDER BY flag_id) FROM flag WHERE masks").fetchone()[0] == [4]
     have = {r[0] for r in db.execute("SELECT extname FROM pg_extension").fetchall()}
     assert {"timescaledb", "postgis", "pg_trgm", "btree_gist"} <= have
