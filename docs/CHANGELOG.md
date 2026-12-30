@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: A portal for an organisation: the water and the town sensors on the first page (code)
+
+- Two cards more: oxygen, temperature, pH and redox potential of the rivers, and temperature, humidity and noise in the towns. Each place with the time of its values and links to the series, the municipality's own places first.
+- They read the list of the sensors that the page asks for anyway. Without such a place there is no card; a sample of last year is not shown as now.
+- To deploy: build the web.
+
 ## 2026-12-30: A portal for an organisation: sensors, map, objects (code)
 
 - Three more pages under `/org/<slug>`: the measuring places with what works, is late or silent and who owns them; the map of the measurements and the map of objects, both opened on the municipality, with its border drawn and all around it pale.

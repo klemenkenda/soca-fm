@@ -15,6 +15,7 @@ import { formatAge, formatNumber, formatTime, formatUnit } from '../format';
 import { placeName } from '../placeName';
 import { useLatestIn, useOrgSensors } from './api';
 import { areaAt, nearby, useOrg, type Area } from './context';
+import { LocalSensors } from './LocalSensors';
 import css from './org.module.css';
 
 /** Rows of a card before it says how many more there are. */
@@ -32,6 +33,7 @@ export function OrgOverview() {
         <Warnings />
         <Values title={t('org.overview.rivers')} quantities={['water_level', 'discharge']} none={t('org.overview.noRivers')} />
         <Values title={t('org.overview.air')} quantities={['pm10', 'pm2_5']} none={t('org.overview.noAir')} />
+        <LocalSensors />
         <Events />
         <Silent />
       </div>

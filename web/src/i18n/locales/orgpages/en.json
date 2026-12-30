@@ -5,6 +5,24 @@
     "objectsOf": "Map of objects: {{name}}",
     "objectsAbout": "What stands in {{name}}: roads, bridges, watercourses, fire stations and more. What lies outside is pale. Choose what to show; a click on an object says what is known of it."
   },
+  "orgLocal": {
+    "water": "Water in the rivers now",
+    "town": "Temperature, humidity and noise",
+    "raw": "Values as the sensors send them, not an official assessment.",
+    "restricted": "Some of them are not public.",
+    "quantity": {
+      "water_oxygen": "oxygen",
+      "water_oxygen_saturation": "oxygen saturation",
+      "water_temperature": "temperature",
+      "water_ph": "pH",
+      "water_redox": "redox",
+      "air_temperature": "temperature",
+      "relative_humidity": "humidity",
+      "noise_level": "noise",
+      "noise_den": "noise, whole day",
+      "noise_night": "noise at night"
+    }
+  },
   "orgSensors": {
     "title": "Sensors",
     "lead": "Which measuring places work and which need a look. The measurements belong to different owners; who owns a place is written beside it.",
