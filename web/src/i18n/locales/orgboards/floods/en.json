@@ -85,6 +85,7 @@
       "title": "The highest waters on record",
       "gauge": "Gauge:",
       "note": "Means of whole days, from {{from}} to {{to}}. For some hours the river stood higher. Newer high waters are not in the list yet."
-    }
+    },
+    "ends": "The forecast ends there; the river may rise on."
   }
 }

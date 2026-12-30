@@ -95,13 +95,16 @@ function Row({ gauge, chart, span: [start, end], now, at, days, line, onPoint }:
   const middle = coming.map((v) => ({ t: Date.parse(v.ts), x: x(Date.parse(v.ts)), y: y(v.p50) }));
   const band = coming.filter((v) => v.p10 != null && v.p90 != null);
   const edge = (vs: typeof band, of: 'p10' | 'p90') => vs.map((v) => `${x(Date.parse(v.ts)).toFixed(1)} ${y(v[of])!.toFixed(1)}`);
-  const then = at > last ? valueAt(coming.map((v) => v.ts), coming.map((v) => v.p50 ?? null), at) : valueAt(ts, value, at); // prettier-ignore
+  // now is what was measured last, as long as that is of now
+  const newest = at <= now ? valueAt(ts, value, at) : null;
+  const ahead = newest === null && at > last;
+  const then = ahead ? valueAt(coming.map((v) => v.ts), coming.map((v) => v.p50 ?? null), at) : (newest ?? valueAt(ts, value, at)); // prettier-ignore
   const place = placeName(gauge.name, t);
   return (
     <figure className={css.row}>
       <figcaption>
         <b>{place}</b>
-        <span className={css.reading}>{then == null ? '–' : `${at > last ? '≈ ' : ''}${flowOf(then, lang)}`}</span>
+        <span className={css.reading}>{then == null ? '–' : `${ahead ? '≈ ' : ''}${flowOf(then, lang)}`}</span>
         <small>{t('floods.waves.scale', { flow: flowOf(high, lang) })}</small>
         {levels[0] && !drawn.includes(levels[0]) && <small>{t('floods.waves.first', { flow: flowOf(levels[0].value, lang) })}</small>}
       </figcaption>
