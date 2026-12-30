@@ -115,7 +115,10 @@ const WHO: Record<string, string> = {
   firms: 'NASA FIRMS',
 };
 
-function moreOf(e: EventItem, { t, lang }: Reader): string[] {
+/** The report of the interventions fills up over about a week. */
+const REPORTED = 7 * DAY;
+
+function moreOf(e: EventItem, { t, lang, now }: Reader): string[] {
   const a = e.attrs;
   const n = (v: number, digits = 1) => formatNumber(v, lang, digits);
   const root = (code: string) => e.type.startsWith(code);
@@ -135,6 +138,7 @@ function moreOf(e: EventItem, { t, lang }: Reader): string[] {
   } else if (root('intervention')) {
     out.push(text(a.subtype_name));
     if (typeof a.units === 'number' && a.units > 0) out.push(t('eventLine.units', { count: a.units }));
+    if (a.live === true && now - Date.parse(e.t_start) > REPORTED) out.push(t('eventLine.notReported'));
   } else if (e.type === 'traffic_accident') {
     if (e.severity) out.push(t(`eventLine.accident.${e.severity}`));
   } else if (e.type === 'threshold_exceedance') {

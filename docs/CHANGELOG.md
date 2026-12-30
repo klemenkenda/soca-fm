@@ -12,11 +12,17 @@ Times are local (CET) unless marked UTC.
 - "Safety and outages" links from the interventions and the accidents to the single events of the newest year counted.
 - To deploy: build the web. An admin adds `scenarios` to `modules` in the definition and runs `org set`.
 
+## 2026-12-30: Each intervention once in the portals (code)
+
+- `GET /events` has `once=true`: an intervention of the 112 live list is left out when the yearly report has one with the same start in the same municipality, whatever its kind there, and when the live list has it again with a corrected start. Without it nothing changes.
+- The pages of a portal ask so: the first page, the board, the events and the dashboard of safety. An incident that the report calls help to ill people is not shown under the kind of the live list.
+- A live one that is not in the report after seven days stays in the list, with "not in the yearly report" in its line.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: The water of a river: holes in the data are said (code)
 
 - A usual day is made only of days with values in at least 18 hours, and of at least five of them; until then the page says how many there are. When all the sensors sent nothing for six hours or more, the page says from when to when.
 - The scale of flow, oxygen and saturation does not go below 0. Where a sensor gives whole numbers only, the page says so and shows no decimals of means.
-- The list of events takes the end of the yearly report of interventions from `/org/{slug}/boards/safety`, as the dashboard of safety does.
 - To deploy: build the web.
 
 ## 2026-12-30: The first page and the board of a portal, looked over with real data (code)

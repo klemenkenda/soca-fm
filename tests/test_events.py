@@ -706,6 +706,50 @@ def test_filters_pages_and_geojson(client, store, monkeypatch):
     assert client.get(f"{V1}/events/999999", headers=h).status_code == 404
 
 
+def test_an_intervention_of_both_lists_is_one_when_asked_so(client, store, data, monkeypatch):
+    """The live list and the report have the same incidents under other ids: one start and one municipality are one."""
+    from soca_fm.api import deps, models
+    from soca_fm.api.access import Access
+
+    monkeypatch.setattr(deps, "resolve", lambda conn, session_cookie=None, bearer=None, ip=None: Access.system())
+    path = live_parquet(data / "raw/sos112/files/live_events.parquet", [
+        ("2026-12-10T10:00:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),
+        ("2026-12-10T11:00:00Z", "Požar, eksplozija", "Tehnična pomoč", "Kranj", 46.24, 14.35),        # the report: help to an ill person
+        ("2026-12-10T12:00:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),       # a minute beside the report's
+        ("2026-12-10T13:00:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),       # not in the report
+        ("2026-12-10T14:00:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),       # listed again with another start
+        ("2026-12-10T14:05:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),
+        ("2026-12-10T15:00:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),       # the same, and the first start is reported
+        ("2026-12-10T15:05:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),
+    ])
+    event_files.load_file(path, "sos112")
+    local = lambda utc: f"2026-12-10T{int(utc[:2]) + 1:02}{utc[2:]}"  # the report gives the local time
+    town = [11026963, "Kranj"]
+    event_files.load_file(put(data, "raw/sos112/files/interventions_2026.json.gz", spin_year([
+        spin_row(local("10:00:00"), 40000, 40300, 40305, *town), spin_row(local("11:00:00"), 20000, 20600, 20601, *town),
+        spin_row(local("12:01:00"), 40000, 40300, 40305, *town), spin_row(local("15:00:00"), 40000, 40300, 40305, *town),
+    ]), mtime=pd.Timestamp("2027-01-05", tz="UTC")), "sos112")
+    h = {"Authorization": "Bearer good"}
+    with store.connect() as conn:
+        town_id = conn.execute("INSERT INTO entity (type, name) VALUES ('municipality', 'Kranj') RETURNING entity_id").fetchone()[0]
+        conn.execute("UPDATE event SET entity_id = %s WHERE starts_with(type, 'intervention')", [town_id])
+        conn.execute("""UPDATE event SET attrs = attrs || jsonb_build_object('reported', left(attrs->>'reported', 13)),
+                               last_seen = t_start + interval '1 hour' WHERE attrs->>'live' = 'true'""")
+
+    def got(**p):
+        page = ok(client.get(f"{V1}/events", params={"type": "intervention", "start": "2026-12-01T00:00:00Z", **p}, headers=h), models.EventPage)
+        return [(e["t_start"][11:16], e["type"].removeprefix("intervention_"), bool(e["attrs"].get("live"))) for e in page["items"]]
+
+    assert len(got()) == 12
+    once = got(once="true")
+    assert [(at, live) for at, _, live in once] == [
+        ("15:00", False), ("14:05", True), ("13:00", True), ("12:01", False), ("12:00", True), ("11:00", False), ("10:00", False)]
+    assert dict((at, kind) for at, kind, _ in once)["11:00"] == "medical"
+    # who asks for the other kinds only is not told of it under the kind of the live list either
+    others = [t["code"] for t in client.get(f"{V1}/events/types").json()["items"] if t["parent"] == "intervention" and t["code"] != "intervention_medical"]
+    assert "11:00" not in [at for at, _, _ in got(once="true", type=others)]
+
+
 def test_the_types_with_their_scales(client):
     from soca_fm.api import models
 

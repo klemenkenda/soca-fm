@@ -97,6 +97,14 @@ def events(
             "counts as going on for six hours. Left out: all of them, by their start, the newest first."
         ),
     ] = None,
+    once: Annotated[
+        bool,
+        Query(
+            description="Interventions only: each incident once. The live list and the yearly report have the same ones "
+            "under different ids; a live one is left out when the report has one with the same start in the same "
+            "municipality, whatever its kind there."
+        ),
+    ] = False,
     limit: Annotated[
         int, Query(ge=1, le=GEOJSON_MAX, description="Items per page: up to 1000, as GeoJSON up to 5000.")
     ] = 100,
@@ -134,6 +142,7 @@ def events(
             before=before,
             limit=limit + 1,
             geometry=geo,
+            once=once,
         )
         following = _cursor(rows[limit - 1]) if len(rows) > limit else None
         rows = rows[:limit]

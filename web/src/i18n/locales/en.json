@@ -1234,6 +1234,7 @@
   "eventLine": {
     "weather": { "fog": "Fog, reduced visibility", "snow": "Snow on the road", "ice": "Ice on the road", "wind": "Strong wind on the road", "water": "Water on the road" },
     "noEnd": "since {{from}}, end not known",
+    "notReported": "not in the yearly report",
     "depth": "{{v}} km deep",
     "felt": "felt by people",
     "megawatts": "up to {{v}} MW not available",
