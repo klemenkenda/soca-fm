@@ -62,6 +62,7 @@ export function AreaMap({ items, label }: { items: Item[]; label: string }) {
   useLayoutEffect(() => {
     const found: Record<string, [number, number]> = {};
     over.current?.querySelectorAll<HTMLElement>('[data-card]').forEach((el) => (found[el.dataset.card!] = [el.offsetWidth, el.offsetHeight]));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a size is known only once it is drawn; the same sizes change nothing
     setSizes((was) => (JSON.stringify(was) === JSON.stringify(found) ? was : found));
   }, [items, view]);
 
