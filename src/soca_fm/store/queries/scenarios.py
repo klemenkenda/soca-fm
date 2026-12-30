@@ -85,7 +85,7 @@ def results(
     query = f"""SELECT x.indicator, x.entity_id, e.name AS entity, x.ts, x.value, x.attrs{shape}
                   FROM scenario_result x
                   JOIN scenario_run r USING (scenario_run_id) JOIN scenario s USING (scenario_id)
-                  LEFT JOIN entity e ON e.entity_id = x.entity_id AND {access.clause("e.access_class")}
+                  LEFT JOIN entity e ON e.entity_id = x.entity_id AND {access.clause("e.access_class", place="e.entity_id")}
                  WHERE x.scenario_run_id = %(run)s AND {access.clause("s.access_class")}{only}
                    AND (%(indicator)s::text IS NULL OR x.indicator = %(indicator)s)
                  ORDER BY x.indicator, x.entity_id, x.attrs::text"""

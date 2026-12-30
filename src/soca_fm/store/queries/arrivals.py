@@ -30,7 +30,7 @@ def since(conn: Conn, access: Access) -> dict[int, Row]:
           LEFT JOIN (SELECT source_id, min(mtime) FILTER (WHERE mtime >= '2026-12-18 00:54:16+00') AS first,
                             max(mtime) AS last FROM ingest_file GROUP BY 1) f USING (source_id)
           LEFT JOIN (SELECT ev.source_id, count(*) AS n, min(ev.t_start) AS first_ts, max(ev.t_start) AS last_ts
-                       FROM event ev WHERE {access.clause("ev.access_class", "ev.source_id")} GROUP BY 1) e USING (source_id)
+                       FROM event ev WHERE {access.clause("ev.access_class", "ev.source_id", event="ev")} GROUP BY 1) e USING (source_id)
           LEFT JOIN (SELECT split_part(register, ':', 1) AS name, sum(rows)::bigint AS n
                        FROM register_import GROUP BY 1) r ON r.name = so.name
           LEFT JOIN (SELECT en.attrs->'register'->>'source' AS name, count(*) AS n FROM entity en
@@ -44,7 +44,7 @@ def of_series(conn: Conn, access: Access, series: Iterable[int], keys: Iterable[
     """{series: its source}, of those the caller sees, by number or by key."""
     rows = conn.execute(
         "SELECT s.series_id, s.source_id FROM series s WHERE (s.series_id = ANY(%s) OR s.key = ANY(%s)) "
-        f"AND {access.clause('s.access_class', 's.source_id')}",
+        f"AND {access.clause('s.access_class', 's.source_id', 's.entity_id')}",
         [list(series), list(keys)],
     ).fetchall()
     return {int(a): int(b) for a, b in rows}
@@ -58,7 +58,7 @@ def of_quantities(conn: Conn, access: Access, *, official: bool = False) -> dict
     """{quantity: the sources whose newest values a map of it can show}; ``official``: of the state's own series only."""
     rows = conn.execute(
         "SELECT DISTINCT q.code, s.source_id FROM series s JOIN series_latest l USING (series_id) "
-        f"JOIN quantity q USING (quantity_id) WHERE l.value IS NOT NULL AND l.ts > now() - interval '30 days' {'AND s.official' if official else ''} AND {access.clause('s.access_class', 's.source_id')}"
+        f"JOIN quantity q USING (quantity_id) WHERE l.value IS NOT NULL AND l.ts > now() - interval '30 days' {'AND s.official' if official else ''} AND {access.clause('s.access_class', 's.source_id', 's.entity_id')}"
     ).fetchall()
     found: dict[str, set[int]] = {}
     for code, source_id in rows:
@@ -69,7 +69,7 @@ def of_quantities(conn: Conn, access: Access, *, official: bool = False) -> dict
 def of_events(conn: Conn, access: Access) -> dict[str, set[int]]:
     """{type of event: its sources}."""
     rows = conn.execute(
-        f"SELECT DISTINCT ev.type, ev.source_id FROM event ev WHERE {access.clause('ev.access_class', 'ev.source_id')}"
+        f"SELECT DISTINCT ev.type, ev.source_id FROM event ev WHERE {access.clause('ev.access_class', 'ev.source_id', event='ev')}"
     ).fetchall()
     found: dict[str, set[int]] = {}
     for code, source_id in rows:

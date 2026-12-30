@@ -64,7 +64,7 @@ def days(conn: Conn, access: Access) -> list[dt.date]:
         n = _rows(
             conn,
             f"SELECT count(*) AS n FROM event e WHERE {_INTERVENTION} AND e.t_start >= %(a)s AND e.t_start < %(b)s "
-            f"AND {access.clause('e.access_class', 'e.source_id')}",
+            f"AND {access.clause('e.access_class', 'e.source_id', event='e')}",
             {"a": start, "b": end},
         )[0]["n"]
         if n >= _LEAST:
@@ -90,7 +90,7 @@ def day(conn: Conn, access: Access, asked: dt.date) -> tuple[Row, list[int]] | N
                round(ST_X(p.pt)::numeric, 4)::float AS lon, round(ST_Y(p.pt)::numeric, 4)::float AS lat, e.magnitude
           FROM event e CROSS JOIN LATERAL (SELECT ST_PointOnSurface(e.geom) AS pt) p
          WHERE ({_INTERVENTION} OR e.type = ANY(%(others)s)) AND e.t_start >= %(before)s AND e.t_start < %(b)s
-           AND {access.clause("e.access_class", "e.source_id")}
+           AND {access.clause("e.access_class", "e.source_id", event="e")}
          ORDER BY e.t_start, e.event_id
         """,
         span,
@@ -121,7 +121,7 @@ def day(conn: Conn, access: Access, asked: dt.date) -> tuple[Row, list[int]] | N
          WHERE q.code IN ('discharge', 'water_level') AND s.statistic = 'mean' AND s.period = interval '1 day'
            AND s.time_label = 'local_day' AND s.official AND o.ts = (%(day)s::date::timestamp AT TIME ZONE 'UTC')
            AND NOT coalesce(f.masks, false) AND p.pt IS NOT NULL
-           AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
+           AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
          ORDER BY s.entity_id, q.code
         """,
         span,
@@ -148,7 +148,7 @@ def day(conn: Conn, access: Access, asked: dt.date) -> tuple[Row, list[int]] | N
           FROM series s JOIN quantity q USING (quantity_id) JOIN entity e USING (entity_id)
          CROSS JOIN LATERAL (SELECT ST_PointOnSurface(e.geom) AS pt) p
          WHERE s.key = ANY(%(keys)s) AND p.pt IS NOT NULL
-           AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
+           AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
         """,
         {"keys": list(warned)},
     ):

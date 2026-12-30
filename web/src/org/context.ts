@@ -18,6 +18,8 @@ export interface Org {
   emblem: { url: string; alt: string } | null;
   municipality: Area;
   neighbours: Area[];
+  /** The entity ids of all of them, its own first: what a page asks the API for. */
+  ids: number[];
   /** The municipality alone. */
   box: Box;
   /** With its neighbours. */
@@ -27,6 +29,9 @@ export interface Org {
 }
 
 export const OrgContext = createContext<Org | null>(null);
+
+/** Of an organisation, the municipality alone: what a page shows until somebody adds the neighbours. */
+export const alone = (org: Org): Org => ({ ...org, neighbours: [], ids: [org.municipality.entity_id], around: org.box });
 
 /** The organisation whose portal this is. Only inside its frame, which draws a page when all of this is known. */
 export function useOrg(): Org {

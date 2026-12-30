@@ -13,6 +13,7 @@ import {
   type EventItem,
   type OfficialPage,
   type MapBase,
+  type Within,
 } from '../../api/queries';
 import { useNow } from '../../hooks';
 import { glyphOf } from '../alerts/kinds';
@@ -184,16 +185,16 @@ export type BoardData = ReturnType<typeof useBoard> & {
   onlyNewest?: number;
 };
 
-/** The present: asked for here and nowhere else. */
-export function useLive(lang: string) {
+/** The present: asked for here and nowhere else. Of these municipalities only, when they are given. */
+export function useLive(lang: string, municipality?: Within) {
   const base = useMapBase();
-  const alertQuery = useAlerts(['hazard'], lang);
-  const expectedQuery = useExpected(lang);
+  const alertQuery = useAlerts(['hazard'], lang, true, municipality);
+  const expectedQuery = useExpected(lang, municipality);
   const now = useNow();
   // by the quarter of an hour: the question stays the same for a while, and so does its answer in the cache
   const quarter = Math.floor(now / (HOUR / 4)) * (HOUR / 4);
-  const eventQuery = useBoardEvents(SHOWN_TYPES, new Date(quarter - 24 * HOUR).toISOString());
-  const officialQuery = useOfficialWarnings(new Date(quarter).toISOString());
+  const eventQuery = useBoardEvents(SHOWN_TYPES, new Date(quarter - 24 * HOUR).toISOString(), municipality);
+  const officialQuery = useOfficialWarnings(new Date(quarter).toISOString(), municipality);
   const board = useBoard({
     now,
     base: base.data,
@@ -202,8 +203,8 @@ export function useLive(lang: string) {
     official: officialQuery.data,
     events: eventQuery.data?.items,
   });
-  const power = useCuts({ centres: board.centres });
-  const road = useRoadWeather();
+  const power = useCuts({ centres: board.centres, municipality });
+  const road = useRoadWeather(true, municipality);
   const queries = [base, alertQuery, eventQuery, officialQuery, expectedQuery];
   return {
     ...board,

@@ -23,6 +23,6 @@ def of_december(conn: Conn, access: Access, prefix: str, what: list[str]) -> lis
                     WHERE o.series_id = s.series_id AND o.value IS NOT NULL AND NOT coalesce(f.masks, false)
                       AND extract(month FROM o.ts AT TIME ZONE 'UTC') = 12) d ON true
              WHERE starts_with(s.key, %s) AND split_part(s.key, ':', 3) = ANY(%s)
-               AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}""",
+               AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}""",
         [prefix, what],
     ).fetchall()

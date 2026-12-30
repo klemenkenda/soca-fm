@@ -2811,6 +2811,17 @@ for (const width of [1280, 390])
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await fits();
     const pages = page.getByRole('navigation', { name: 'Pages: Municipality of Example' });
+    // the board: the two fires are in the municipality, what is in the others of the country is not on it
+    await pages.getByRole('link', { name: 'Situation board' }).click();
+    const marks = page.getByRole('list', { name: 'Warnings, events and risks' }).getByRole('listitem');
+    await expect(marks.filter({ hasText: 'fire' })).toHaveCount(1);
+    await expect(marks.filter({ hasText: 'accident' })).toHaveCount(0);
+    const reach = page.getByRole('checkbox', { name: 'With the neighbouring municipalities' });
+    await expect(reach).not.toBeChecked();
+    await reach.check();
+    await expect(marks.filter({ hasText: 'fire' })).toHaveCount(1);
+    await expect(page.getByRole('main')).toHaveCount(1);
+    await fits();
     await pages.getByRole('link', { name: 'Forecasts' }).click();
     await expect(page.getByRole('region', { name: 'Rivers and streams now' })).toHaveCount(0); // the overview is gone
     await expect(page.getByRole('link', { name: 'A gauge at the upper bridge' })).toBeVisible();
@@ -2867,6 +2878,7 @@ for (const width of [1280, 390])
     await pages.getByRole('link', { name: 'Map', exact: true }).click();
     const map = page.getByRole('region', { name: 'Map: Municipality of Example' });
     await expect(map).toBeVisible();
+    await expect(page.getByText('Shown is what has sent a value in the last two years.')).toBeVisible();
     await expect(map.locator('.leaflet-focus-pane path')).toHaveCount(4); // what is pale, two neighbours, the border
     const asked = api.made.map((r) => new URL(r.url())).filter((u) => u.pathname === '/api/v1/map/sites');
     expect(asked.map((u) => u.searchParams.getAll('municipality').length)).toEqual([1]);

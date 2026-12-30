@@ -1,5 +1,6 @@
 {
   "orgMaps": {
+    "recent": "Shown is what has sent a value in the last two years.",
     "wide": "The neighbouring municipalities too",
     "mapOf": "Map: {{name}}",
     "objectsOf": "Map of objects: {{name}}",
@@ -39,7 +40,7 @@
   },
   "orgSensors": {
     "title": "Sensors",
-    "lead": "Which measuring places work and which need a look. The measurements belong to different owners; who owns a place is written beside it.",
+    "lead": "Which measuring places work and which need a look. The measurements belong to different owners; who owns a place is written beside it. What has sent nothing for more than two years is not shown.",
     "area": "Area",
     "own": "This municipality",
     "around": "With the neighbours",

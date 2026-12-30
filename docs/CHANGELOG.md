@@ -9,6 +9,12 @@ Times are local (CET) unless marked UTC.
 - A card of its own on the first page: for each place the date of the last sample, five measurements, and the others behind one line. They are no longer missing only because they are not of today, and they do not stand among the values of now.
 - To deploy: build the web.
 
+## 2026-12-30: A portal shows what has sent a value in the last two years (code)
+
+- `/org/{slug}/sensors`, and `/map/sites` and `/latest` with `municipality=`, leave out series whose newest value is more than two years old, and places with no other. The totals and the numbers on the map follow. What has been silent for less stays: finding it is what the page is for.
+- The answers for the whole country are as before.
+- To deploy: `jobs restart api`; build the web for the two sentences that say it.
+
 ## 2026-12-30: Links that stay within a portal (code)
 
 - All links of the application go through `web/src/components/Link.tsx`. Within a portal a link leads to the portal's own page of the same thing, where it has one; everywhere else nothing changes. The linter refuses a link taken from the router.
@@ -18,6 +24,18 @@ Times are local (CET) unless marked UTC.
 
 - Two cards more: oxygen, temperature, pH and redox potential of the rivers, and temperature, humidity and noise in the towns. Each place with the time of its values and links to the series, the municipality's own places first.
 - They read the list of the sensors that the page asks for anyway. Without such a place there is no card; a sample of last year is not shown as now.
+- To deploy: build the web.
+
+## 2026-12-30: A portal opens sources in its own area only (code, D-236)
+
+- New key `grants` in the definition of a portal: sources that are not public, open to its members at places and events in its municipality and the neighbours, on every page. A grant on a source, as before, holds for the whole country and is another thing.
+- The sensors of a portal: members see the open alerts on data of the neighbours too.
+- To deploy: stop the loaders for the migration if one runs for long (it puts triggers on `entity` and `event`), pull, `alembic upgrade head` (0043), `jobs restart api`. No build of the web. Then `python -m soca_fm.auth org set FILE.json` with the list in the file, by an admin.
+
+## 2026-12-30: The portal of an organisation: its situation board (code)
+
+- `/org/<slug>/situation`: the situation board for the municipality alone, with the same rules and marks. The board of the country (`/board`) looks as before.
+- The overview, the board and the forecasts show the own municipality only; a switch adds the neighbours, and it holds from page to page.
 - To deploy: build the web.
 
 ## 2026-12-30: A portal for an organisation: sensors, map, objects (code)

@@ -40,7 +40,7 @@ def counters(conn: psycopg.Connection[Any], access: Access, now: dt.datetime, fr
             LEFT JOIN series_latest ol ON ol.series_id = o.series_id AND ol.ts = l.ts
             WHERE s.variable = 'speed_kmh' AND l.ts BETWEEN %(since)s AND %(until)s
               AND l.value IS NOT NULL AND fl.value IS NOT NULL
-              AND {access.clause("s.access_class", "s.source_id")} AND {access.clause("e.access_class")}
+              AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
         ), usual AS (
             SELECT h.series_id, percentile_cont(0.85) WITHIN GROUP (ORDER BY h.mean) AS speed
             FROM obs_1h h WHERE h.series_id IN (SELECT series_id FROM lane) AND h.ts >= %(from)s AND h.min > 0

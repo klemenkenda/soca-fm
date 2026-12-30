@@ -41,7 +41,7 @@ def groups(conn: Conn, access: Access, members: dict[str, list[int]], shown: dic
                    AND v.valid_ts >= newest.issue_time)) AS n_series
         FROM g JOIN newest USING (name)
         JOIN series s ON s.series_id = g.series_id
-        WHERE {access.clause("s.access_class", "s.source_id")}
+        WHERE {access.clause("s.access_class", "s.source_id", "s.entity_id")}
         GROUP BY g.name, newest.issue_time
     """
     values = {"names": [p[0] for p in pairs], "models": [p[1] for p in pairs], "ids": [p[2] for p in pairs]}
@@ -57,7 +57,7 @@ def skill(conn: Conn, access: Access, group: str, model: str) -> list[Row]:
                      sum(f.mae_ref * f.n) / sum(f.n) AS mae_ref
               FROM forecast_score f JOIN model m USING (model_id) JOIN series s ON s.series_id = f.series_id
               WHERE f.target_group = %(group)s AND m.name = %(model)s AND f.origin = 'backtest' AND f.n > 0
-                AND {access.clause("s.access_class", "s.source_id")}
+                AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
               GROUP BY 1, 2) x
         WHERE x.mae > 0 AND x.mae_ref > 0
         GROUP BY 1 ORDER BY 1
@@ -95,7 +95,7 @@ def typical_error(conn: Conn, access: Access, group: str, model: str) -> list[Ro
                      sqrt(sum(f.rmse * f.rmse * f.n) / sum(f.n)) AS rmse
               FROM forecast_score f JOIN model m USING (model_id) JOIN series s ON s.series_id = f.series_id
               WHERE f.target_group = %(group)s AND m.name = %(model)s AND f.origin = 'backtest' AND f.n > 0
-                AND f.rmse IS NOT NULL AND {access.clause("s.access_class", "s.source_id")}
+                AND f.rmse IS NOT NULL AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
               GROUP BY 1, 2, 3, 4) x
         LEFT JOIN quantity q ON q.quantity_id = x.quantity_id
         GROUP BY 1, 2, 3 ORDER BY 1, 2, 3
@@ -137,7 +137,7 @@ def accuracy(conn: Conn, access: Access, group: str, model: str, leads: tuple[in
                 AND f.lead_bucket = ANY(%(leads)s)
               GROUP BY f.series_id) x
         JOIN series s ON s.series_id = x.series_id LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
-        WHERE {access.clause("s.access_class", "s.source_id")}
+        WHERE {access.clause("s.access_class", "s.source_id", "s.entity_id")}
     """
     values = {"group": group, "model": model, "leads": list(leads), "no_percent": list(NO_PERCENT)}
     keep = ("n", "first", "last", "mae", "rmse", "r2", "share", "skill")
@@ -156,7 +156,7 @@ def evaluation(conn: Conn, access: Access, group: str, model: str, models: list[
                  f.mae_ref, f.coverage_80
           FROM forecast_score f JOIN model m USING (model_id) JOIN series s ON s.series_id = f.series_id
           WHERE f.target_group = %(group)s AND m.name = ANY(%(models)s) AND f.origin = 'backtest' AND f.n > 0
-            AND {access.clause("s.access_class", "s.source_id")}),
+            AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}),
         shared AS (
           SELECT series_id, issue_date, lead_bucket FROM f GROUP BY 1, 2, 3
           HAVING count(DISTINCT model) = (SELECT count(DISTINCT model) FROM f)),
@@ -231,10 +231,10 @@ def series(
               FROM forecast_value v
               WHERE v.run_id = %(run)s AND v.q = 500 AND v.series_id = ANY(%(ids)s) AND v.valid_ts >= %(at)s - interval '1 day'
               GROUP BY v.series_id) f ON f.series_id = s.series_id
-        LEFT JOIN entity e ON e.entity_id = s.entity_id AND {access.clause("e.access_class")}
+        LEFT JOIN entity e ON e.entity_id = s.entity_id AND {access.clause("e.access_class", place="e.entity_id")}
         LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
         LEFT JOIN series_latest l ON l.series_id = s.series_id
-        WHERE {access.clause("s.access_class", "s.source_id")}
+        WHERE {access.clause("s.access_class", "s.source_id", "s.entity_id")}
         ORDER BY e.name, q.code, s.series_id
     """
     past = now - dt.timedelta(hours=1)
@@ -261,7 +261,7 @@ def curves(
     query = f"""
         WITH mine AS MATERIALIZED (
           SELECT s.series_id FROM series s
-          WHERE s.series_id = ANY(%(ids)s) AND {access.clause("s.access_class", "s.source_id")}
+          WHERE s.series_id = ANY(%(ids)s) AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}
         ), v AS (
           SELECT o.series_id, 0 AS q, o.ts, o.mean AS value FROM obs_1h o
           WHERE o.series_id = ANY(ARRAY(SELECT series_id FROM mine)) AND o.ts >= %(start)s AND o.ts < %(end)s
@@ -299,14 +299,14 @@ def weather_ahead(conn: Conn, access: Access, series_id: int, ahead: dt.timedelt
     """For a measured temperature or wind that we do not forecast: ECMWF's newest run at the grid point
     nearest to the station, with the distance. As issued: not corrected for the station's height. It says what
     is at a moment, so extremes and values of a whole day do not get it."""
-    seen = access.clause("s.access_class", "s.source_id")
+    seen = access.clause("s.access_class", "s.source_id", "s.entity_id")
     about = _rows(
         conn,
         f"""SELECT q.code, s.unit, ST_X(ST_PointOnSurface(e.geom)) AS lon, ST_Y(ST_PointOnSurface(e.geom)) AS lat
             FROM series s JOIN entity e USING (entity_id) JOIN quantity q ON q.quantity_id = s.quantity_id
             WHERE s.series_id = %(id)s AND s.kind = 'measured' AND e.geom IS NOT NULL
               AND s.statistic IN ('instant', 'mean') AND coalesce(s.period, '0') < interval '1 day'
-              AND {seen} AND {access.clause("e.access_class")}""",
+              AND {seen} AND {access.clause("e.access_class", place="e.entity_id")}""",
         {"id": series_id},
     )
     if not about or (about[0]["code"], about[0]["unit"]) not in _WEATHER:
