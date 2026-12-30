@@ -84,7 +84,7 @@
     "sending_other": "of {{count}} measuring places are sending",
     "silent": "Not sending: {{names}}{{more}}",
     "ofMark": "{{share}}% of the first high-water mark",
-    "flowNote": "Flow now and the highest in the model's forecast; it is not an official one. The bar is the share of the first high-water mark.",
+    "flowNote": "Flow now and the highest in the model's forecast; it is not an official one.",
     "official": "ARSO: {{hazard}}, {{severity}}",
     "warningFrom": "warning ({{hazard}}) from {{from}}",
     "warningNow": "warning in force ({{hazard}})",
