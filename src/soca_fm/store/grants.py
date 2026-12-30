@@ -32,6 +32,11 @@ PRIVATE = (
     "road_break_run",
     "road_break",  # a list of weak points
     "org",  # who has a portal of their own
+    "org_grant",
+    "org_area",
+    "org_part",
+    "org_place",
+    "org_event",
     "news",  # some of it is about things that are not public
     "news_seen",
     "assessment",  # words of operators, and who asked

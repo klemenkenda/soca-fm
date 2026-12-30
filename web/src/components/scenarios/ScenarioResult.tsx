@@ -1,8 +1,8 @@
 // What a finished run says: the totals, always with their limits, then the map, the municipalities and the facilities.
 import { lazy, Suspense, useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import { useMapBase } from '../../api/queries';
 import {
   isExposure,

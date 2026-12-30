@@ -3991,3 +3991,22 @@ The battery alone pays back soonest; every kW of panels adds to what is left and
 **Limits.** In the winter of 2026 the water was 0.1 to 0.4 °C warmer than forecast on average. The band meant to hold 80 % held 67 and 63 % on days 2 and 3, so it is widened by factors found on those same days; whether they are right only later days can show. Six weeks of one winter are a short test.
 
 **Not forecast:** dust at stations with eight days of values, pH and redox. Oxygen from the forecast temperature and today's saturation was tried on the few days there are and was no better than "no change", even with the temperature that came. A model that does not beat "no change" is not shown.
+
+## D-236: A portal opens sources in its own area only (2026-12-30)
+
+**Context.** The user decided that members of a portal (D-233) may see chosen sources that are not public, in their municipality and the neighbouring ones. A grant on a source (`source_grant`) opens it for the whole country, so it cannot be used for that.
+
+**Decision.** The definition of a portal has a list `grants`. A source on it is open to the members of that portal at the places and events of its area, on every page and endpoint, and nowhere else.
+
+- **The right stays in one place, `Access.clause`.** A query says where the row's place stands (`clause("s.access_class", "s.source_id", "s.entity_id")`, or `event="e"`). A query that does not say it shows a member no more than somebody without the portal: a mistake hides rows and does not leak them. A test finds queries of series and events that do not say it.
+- **What lies in the area:** a point in it; a line with at least some 20 m in it, so that a road that crosses the border counts and one that only touches it does not; an area with more than half of it inside, so that the region around the municipality does not count. An event goes by its own geometry, and without one by the place it names. A row with neither is not shown.
+- **A place that is itself not public** opens when a granted source has series there and no other closed source knows it, neither by a series nor by a register.
+- **Never opened:** rows of the class `internal`; sources for admins only, also when they become so later; water sources, treatment and reservoirs; bulk download; anything for the chat.
+- **Two portals do not mix.** Each source holds in the area of the portal that grants it, also for a member of both.
+- **The lists are kept by the database.** `org_place` and `org_event` say what lies in the area, and triggers on places, events and portals keep them within the same transaction. The border is kept in small pieces (`org_part`).
+- **The shared cache** tells callers apart by portal, its sources and the time of its last change. When a place or an event moves out of the area, an answer already kept lives until it runs out, as for everybody: seconds for latest values, five minutes for lists, at most an hour for past values.
+- **Members see the alerts on data** of the neighbours too on the page of the sensors.
+
+**What the triggers cost**, measured on a PC with two portals of 7,000 border points each: 100,000 new points spread over the country take 1.9 s instead of 1.1 s, all of them inside both areas 6.6 s instead of 1.1 s. Without a portal there is nothing to do. Changes that move nothing cost next to nothing.
+
+**Consequences.** Who is a member sees more on the public pages too, not only under `/org`. The grants are written to the audit log with the municipalities. Taking a source off the list closes it at once.

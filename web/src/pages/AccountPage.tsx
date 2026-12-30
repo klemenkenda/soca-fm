@@ -1,8 +1,8 @@
 // One's own account: who it is for, its groups, the ways to log in, the API tokens and the password.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../components/Link';
 import { useAccount, useChangePassword, useLinkProvider, useTurnCodeOff, type User } from '../api/accounts';
 import { useProviders } from '../api/queries';
 import { codePath, returnPath } from '../auth';

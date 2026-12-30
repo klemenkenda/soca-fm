@@ -1,7 +1,7 @@
 // Alerts in few lines, each with its icon and a link to its place on the map.
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import type { Alert } from '../../api/queries';
 import { useNow } from '../../hooks';
 import css from '../overview/overview.module.css';

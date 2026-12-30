@@ -1,8 +1,8 @@
 // About the forecast of a series (its curve is in the series' chart): which model and run, and how
 // that model has done on this series, on history (a back-test) and on the forecasts it issued.
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from './Link';
 import { useForecast, type Series } from '../api/queries';
 import { formatDay, formatInstant, formatUnit } from '../format';
 import { HorizonBars, rough } from './forecasts/HorizonBars';

@@ -2,8 +2,8 @@
 import type { UseInfiniteQueryResult, InfiniteData } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { CSSProperties } from 'react';
-import { Link } from 'react-router';
 
+import { Link } from './Link';
 import type { Schemas } from '../api/client';
 import { useQuantities } from '../api/queries';
 import { quantityColour } from '../colours';

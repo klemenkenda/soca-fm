@@ -17,7 +17,7 @@ def strong(
     conn: Conn, access: Access, gust: int, direction: int, least: float, from_deg: float, to_deg: float
 ) -> list[tuple[dt.datetime, float]]:
     """The gusts of at least ``least`` while the wind came from between two directions, in the order of time."""
-    seen = access.clause("s.access_class", "s.source_id")
+    seen = access.clause("s.access_class", "s.source_id", "s.entity_id")
     rows = conn.execute(
         f"""SELECT g.ts, g.value FROM obs g JOIN obs d ON d.ts = g.ts
               LEFT JOIN flag fg ON fg.flag_id = g.flag LEFT JOIN flag fd ON fd.flag_id = d.flag
@@ -41,7 +41,7 @@ def usual(conn: Conn, access: Access, series: int) -> dict[str, Any] | None:
                        percentile_cont(0.9) WITHIN GROUP (ORDER BY o.value) AS high
                   FROM obs o JOIN series s USING (series_id) LEFT JOIN flag f ON f.flag_id = o.flag
                  WHERE o.series_id = %s AND o.value IS NOT NULL AND NOT coalesce(f.masks, false)
-                   AND {access.clause("s.access_class", "s.source_id")}""",
+                   AND {access.clause("s.access_class", "s.source_id", "s.entity_id")}""",
             [series],
         ).fetchone()
     return row if row and row["first"] is not None else None

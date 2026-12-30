@@ -1,8 +1,9 @@
 // A forecasting model: what it is, what it is given and how often, how good it was on history beside
 // the other models of the same series, and its newest runs.
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
+import { Link } from '../components/Link';
 import { TabName } from '../components/TabName';
 import { useForecastModel, type ForecastModel } from '../api/queries';
 import { ModelBars } from '../components/forecasts/ModelBars';

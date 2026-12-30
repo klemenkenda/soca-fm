@@ -2,8 +2,8 @@
 // shows by itself, with its own loading, empty and failed states.
 import { lazy, Suspense, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../components/Link';
 import {
   useAlerts,
   useEventSummary,

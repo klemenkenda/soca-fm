@@ -9,8 +9,37 @@ Times are local (CET) unless marked UTC.
 - `arso_river_quality` and `river_quality` wrote the day of a sample as midnight in Slovenia, which is 22:00 or 23:00 UTC of the day before. Every other value of a day stands at 00:00 UTC of its day (D-004), and pages and daily means go by that: they showed these samples a day too early. Both connectors now use `local_day_label`. The files hold no hour that could be lost: ARSO gives dates only, and in the EEA's tables the hour is 00:00:00 in every row.
 - All stored values are affected: 132,270 of 7,102 series and 17,557 of 162 series. Values and flags stay, only the time changes, by one or two hours. No other source of daily values does this. `gie` and `entsog` stand at 05:00 UTC in winter, the true begin of a gas day, and stay.
 - `python -m soca_fm.store.river_day_repair`: `check` writes nothing and compares every stored sample with the files; `apply` moves the rows day by day, with the newest values and the span of each series, and then writes both `samples.parquet` anew from the files on disk; `back` undoes it from the copy that `apply` leaves in `data/repair/river-days`. No provider is asked. Loading the new files without the repair would leave every sample twice; the repair refuses to start then.
-- To deploy, in this order: pull; `python -m soca_fm.store.river_day_repair check` (must say 132270 and 17557 `to_move`); a backup of the last night must exist; the same with `apply`, not beside the backup, the loader's nightly check or the job of the means; then `python -m soca_fm.store.stale --minutes 180 --rows 1000000000` for the hourly and daily means (what is left the nights do); at the end the news (text in the PR). Neither connector is to be run between the pull and `apply`. No migration, no build of the web, no restart.
+- To deploy, in this order: pull; `python -m soca_fm.store.river_day_repair check` (must say 132270 and 17557 `to_move`); a backup of the last night must exist; the same with `apply`, not beside the backup, the loader's nightly check or the job of the means; then `python -m soca_fm.store.stale --minutes 180 --rows 1000000000` for the hourly and daily means (what is left the nights do); at the end, when the means are done and a page has been looked at, the news (text in the PR). The copy in `data/repair/river-days` stays until somebody says otherwise. Neither connector is to be run between the pull and `apply`. No migration, no build of the web, no restart.
 - The training archive leaves these series out as samples; its first and last days are right after the next weekly judgement.
+
+## 2026-12-30: A portal shows what has sent a value in the last two years (code)
+
+- `/org/{slug}/sensors`, and `/map/sites` and `/latest` with `municipality=`, leave out series whose newest value is more than two years old, and places with no other. The totals and the numbers on the map follow. What has been silent for less stays: finding it is what the page is for.
+- The answers for the whole country are as before.
+- To deploy: `jobs restart api`; build the web for the two sentences that say it.
+
+## 2026-12-30: Links that stay within a portal (code)
+
+- All links of the application go through `web/src/components/Link.tsx`. Within a portal a link leads to the portal's own page of the same thing, where it has one; everywhere else nothing changes. The linter refuses a link taken from the router.
+- No page looks different yet. To deploy: build the web, with the next change.
+
+## 2026-12-30: A portal for an organisation: the water and the town sensors on the first page (code)
+
+- Two cards more: oxygen, temperature, pH and redox potential of the rivers, and temperature, humidity and noise in the towns. Each place with the time of its values and links to the series, the municipality's own places first.
+- They read the list of the sensors that the page asks for anyway. Without such a place there is no card; a sample of last year is not shown as now.
+- To deploy: build the web.
+
+## 2026-12-30: A portal opens sources in its own area only (code, D-236)
+
+- New key `grants` in the definition of a portal: sources that are not public, open to its members at places and events in its municipality and the neighbours, on every page. A grant on a source, as before, holds for the whole country and is another thing.
+- The sensors of a portal: members see the open alerts on data of the neighbours too.
+- To deploy: stop the loaders for the migration if one runs for long (it puts triggers on `entity` and `event`), pull, `alembic upgrade head` (0043), `jobs restart api`. No build of the web. Then `python -m soca_fm.auth org set FILE.json` with the list in the file, by an admin.
+
+## 2026-12-30: The portal of an organisation: its situation board (code)
+
+- `/org/<slug>/situation`: the situation board for the municipality alone, with the same rules and marks. The board of the country (`/board`) looks as before.
+- The overview, the board and the forecasts show the own municipality only; a switch adds the neighbours, and it holds from page to page.
+- To deploy: build the web.
 
 ## 2026-12-30: A portal for an organisation: sensors, map, objects (code)
 

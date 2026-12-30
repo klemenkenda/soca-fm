@@ -1,7 +1,8 @@
 // Two finished runs beside each other: assumptions, totals, differences, and the limits of both.
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
+import { Link } from '../components/Link';
 import { useScenarioComparison, useScenarioTypes, type ScenarioRun } from '../api/scenarios';
 import { Assumptions } from '../components/scenarios/Assumptions';
 import { Limits } from '../components/scenarios/ScenarioResult';

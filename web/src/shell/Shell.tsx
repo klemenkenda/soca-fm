@@ -2,8 +2,9 @@
 // for the language, the theme and leaving. On a narrow screen the navigation folds under a bar.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 
+import { Link, NavLink } from '../components/Link';
 import { useAlerts, useExpected, useLogout, useMe, useMissing, useStatus } from '../api/queries';
 import { useWaiting } from '../api/refused';
 import { codePath, hasRole } from '../auth';
@@ -12,7 +13,6 @@ import { useIncidents } from '../components/board/useIncidents';
 import { troubleOf } from '../components/status/trouble';
 import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES, switchLanguage } from '../i18n';
-import { orgsOf } from '../org/api';
 import type { Page } from '../pages';
 import { HelperButton, HelperPanel } from '../components/chat/Helper';
 import { Icon } from './icons';
@@ -230,7 +230,7 @@ export function Shell({ pages }: { pages: Page[] }) {
         </Link>
         <nav id="main-nav" className={css.nav} aria-label={t('nav.label')}>
           <ul>
-            {orgsOf(me.data).map((org) => (
+            {(me.data?.orgs ?? []).map((org) => (
               <li key={org.slug}>
                 <NavLink
                   to={`/org/${encodeURIComponent(org.slug)}`}

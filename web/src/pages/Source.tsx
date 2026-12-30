@@ -1,8 +1,9 @@
 // One source: whose it is, under what licence, and its series.
 import { type CSSProperties, Suspense, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
+import { Link } from '../components/Link';
 import { TabName } from '../components/TabName';
 import { downloadUrl, useCatalogue, useMe, useQuantities, useSeriesList, useSource } from '../api/queries';
 import { hasRole } from '../auth';

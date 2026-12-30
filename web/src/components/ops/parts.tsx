@@ -1,8 +1,8 @@
 // Pieces of the operations pages: the tabs, a meter, a curve of the last day, a strip of runs.
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink } from 'react-router';
 
+import { NavLink } from '../Link';
 import { formatTime, locale } from '../../format';
 import { useNow } from '../../hooks';
 import page from '../../pages/page.module.css';

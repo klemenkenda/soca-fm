@@ -2,8 +2,8 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../../components/Link';
 import { useMe } from '../../api/queries';
 import { Answer } from '../../components/states';
 import css from './radiation.module.css';

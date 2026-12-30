@@ -1,7 +1,7 @@
 // The old town on its island, drawn, and beside it how high the Krka stands: today, on a day of the past, or as the visitor asks.
 import { useState } from 'react';
-import { Link } from 'react-router';
 
+import { Link } from '../../components/Link';
 import { useThresholds } from '../../api/queries';
 import { Attribution } from '../../components/Attribution';
 import { useWidth } from '../buoy/parts';

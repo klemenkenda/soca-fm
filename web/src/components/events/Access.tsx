@@ -2,8 +2,9 @@
 // says that it speaks of what they may see, and who sees the rest. The words are the same whether something is hidden
 // at the moment or not, so they give nothing away.
 import { useTranslation } from 'react-i18next';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
 
+import { Link } from '../Link';
 import { useMe, useSources } from '../../api/queries';
 import css from './events.module.css';
 

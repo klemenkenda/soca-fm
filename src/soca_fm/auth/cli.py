@@ -175,12 +175,12 @@ def main(argv: list[str] | None = None) -> int:
                 slug = orgs.put_file(conn, SYSTEM, args.file)
             except (LookupError, OSError, ValueError) as exc:
                 raise SystemExit(f"Nothing was changed: {exc}") from None
-            print(f"The portal {slug} is written. Its group opens it; sources are granted apart from it.")
+            print(f"The portal {slug} is written. Its group opens it; the sources it grants are open in its area only.")
         elif args.command == "org" and args.what == "list":
             for o in orgs.list_all(conn, SYSTEM):
                 print(
                     f"{o['slug']:<24} {o['municipality']} and {o['neighbours']} more, group {o['group'] or '-'} "
-                    f"with {o['members']} members, {'an' if o['emblem'] else 'no'} emblem"
+                    f"with {o['members']} members, {'an' if o['emblem'] else 'no'} emblem, opens there: {', '.join(o['grants']) or 'nothing'}"
                 )
         elif args.command == "org" and args.what == "remove":
             print("The portal is gone; its group stays." if orgs.remove(conn, SYSTEM, args.slug) else "There is none.")

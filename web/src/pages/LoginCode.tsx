@@ -3,8 +3,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Navigate, useSearchParams } from 'react-router';
 
+import { Link, useGo } from '../components/Link';
 import { useGiveCode, useSecondFactor } from '../api/accounts';
 import { ApiError } from '../api/client';
 import { safeNext } from '../auth';
@@ -19,7 +20,7 @@ export function LoginCode() {
   const factor = useSecondFactor();
   const give = useGiveCode();
   const client = useQueryClient();
-  const navigate = useNavigate();
+  const navigate = useGo();
   const [code, setCode] = useState('');
 
   if (factor.error instanceof ApiError && factor.error.status === 401)

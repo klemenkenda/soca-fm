@@ -6,10 +6,11 @@
      "group": "Example",                          whose members may open it; made when there is none
      "municipality": "Example", "neighbours": ["Next", 1234],        names or entity ids
      "dashboards": ["rivers"], "modules": ["situation", "sensors"],  in the order to show
-     "emblem": {"file": "example.svg", "alt_en": "...", "alt_sl": "..."}}
+     "emblem": {"file": "example.svg", "alt_en": "...", "alt_sl": "..."},
+     "grants": ["some_source"]}                   sources that are not public, opened to members in this area only
 
-The file is the whole definition: what it leaves out is gone, the emblem too. Being a member opens the portal and
-nothing else: which sources a member sees is a matter of grants, which this command never gives.
+The file is the whole definition: what it leaves out is gone, the emblem and the grants too. A grant of a portal holds
+at places in its municipality and the neighbours and nowhere else (D-236); it never opens a source for the country.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from soca_fm import admins_only
+
 from . import audit, groups
 from .access import Access
 from .errors import Forbidden
@@ -31,7 +34,7 @@ Conn = psycopg.Connection[Any]
 MODULES = ("situation", "forecasts", "dashboards", "sensors", "map", "objects", "scenarios")
 SLUG = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?")
 KEYS = frozenset(
-    {"slug", "title_en", "title_sl", "group", "municipality", "neighbours", "dashboards", "modules", "emblem"}
+    {"slug", "title_en", "title_sl", "group", "municipality", "neighbours", "dashboards", "modules", "emblem", "grants"}
 )
 NEIGHBOURS = 29  # with its own municipality as many as a filter of the API takes
 EMBLEM_MOST = 256 * 1024  # bytes
@@ -123,6 +126,18 @@ def _texts(what: dict[str, Any], key: str) -> list[str]:
     return value
 
 
+def _sources(conn: Conn, names: list[str]) -> dict[str, int]:
+    """{name: id} of the sources a portal may open: known, neither for admins only nor internal."""
+    if shut := [n for n in names if admins_only.named(n)]:
+        raise ValueError(f"{len(shut)} of the grants cannot be given: a source for admins only")
+    found = conn.execute("SELECT name, source_id, access_class FROM source WHERE name = ANY(%s)", [names]).fetchall()
+    if gone := sorted(set(names) - {str(r[0]) for r in found}):
+        raise LookupError(f"no such source: {', '.join(gone)}")
+    if inside := sorted(str(r[0]) for r in found if r[2] == "internal"):
+        raise ValueError(f"internal, not to be opened: {', '.join(inside)}")
+    return {str(r[0]): int(r[1]) for r in found}
+
+
 def put(conn: Conn, by: Access, what: dict[str, Any], emblem: bytes | None = None) -> str:
     """Write a portal as ``what`` describes it, in place of the one of that slug. Returns the slug."""
     _admin(by)
@@ -145,6 +160,7 @@ def put(conn: Conn, by: Access, what: dict[str, Any], emblem: bytes | None = Non
     around = [_town(conn, n) for n in what.get("neighbours", [])]
     if own in around or len(set(around)) < len(around) or len(around) > NEIGHBOURS:
         raise ValueError(f"neighbours are at most {NEIGHBOURS} different municipalities besides its own")
+    grants = _sources(conn, _texts(what, "grants"))
     drawn = [None] * 4
     if emblem is not None:
         alts = [str((what.get("emblem") or {}).get(k) or "").strip() for k in ("alt_en", "alt_sl")]
@@ -166,7 +182,13 @@ def put(conn: Conn, by: Access, what: dict[str, Any], emblem: bytes | None = Non
              emblem_alt_sl = excluded.emblem_alt_sl, updated_at = now()""",
         values,
     )
-    audit.write(conn, by, "org.set", f"org:{slug}", {"group": group, "emblem": emblem is not None})
+    conn.execute("DELETE FROM org_grant g USING org o WHERE g.org_id = o.org_id AND o.slug = %s", [slug])
+    conn.execute(
+        "INSERT INTO org_grant (org_id, source_id) SELECT o.org_id, unnest(%s::int[]) FROM org o WHERE o.slug = %s",
+        [list(grants.values()), slug],
+    )
+    said = {"group": group, "emblem": emblem is not None, "grants": sorted(grants), "municipalities": [own, *around]}
+    audit.write(conn, by, "org.set", f"org:{slug}", said)
     return str(slug)
 
 
@@ -196,6 +218,7 @@ def list_all(conn: Conn, by: Access) -> list[dict[str, Any]]:
         return cur.execute(
             """SELECT o.slug, o.title_en, g.name AS "group", e.name AS municipality, cardinality(o.neighbour_ids) AS neighbours,
                       (SELECT count(*) FROM user_group_member m WHERE m.group_id = o.group_id) AS members,
+                      ARRAY(SELECT s.name FROM org_grant x JOIN source s USING (source_id) WHERE x.org_id = o.org_id ORDER BY 1) AS grants,
                       o.emblem IS NOT NULL AS emblem, o.updated_at
                  FROM org o JOIN entity e ON e.entity_id = o.municipality_id AND e.type = 'municipality' LEFT JOIN user_group g USING (group_id)
                 ORDER BY o.slug"""
