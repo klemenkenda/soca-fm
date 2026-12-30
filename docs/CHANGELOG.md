@@ -7,6 +7,10 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-30: The dashboards of a portal name their sources once, at the end (code, D-233)
 
 - The sources of the sentence at the top stood in its card, and those of each part under that part. Now all of them stand together at the end of the page, each once.
+
+## 2026-12-30: The first page and the board of a portal say whose power cuts are missing (web)
+
+- Under "Now and ahead" and under the last 7 days of the board stands which distributor's power cuts are not here (`useCutsGap`), as on the dashboard of safety: a list without a cut is else read as no cut.
 - To deploy: build the web.
 
 ## 2026-12-30: Events of a portal lead to their page (code)
