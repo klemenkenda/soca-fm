@@ -12,7 +12,7 @@ from soca_fm.infra import cerknica
 from soca_fm.store.queries import registry
 
 from .. import cache, models, shape
-from ..deps import Caller, Database, Lang, Page, box, credits, get_page, named
+from ..deps import Caller, Database, Lang, Page, Towns, box, credits, get_page, named
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND, inlined
 
@@ -48,6 +48,7 @@ def entities(
     ] = None,
     q: Annotated[str | None, Query(min_length=2, max_length=100, description="Part of the name.")] = None,
     within: Annotated[int | None, Query(description="Id of an entity whose geometry they must touch.")] = None,
+    municipalities: Towns = None,
     has_quantity: Annotated[str | None, Query(description="A quantity code: entities that measure it.")] = None,
     order: Annotated[
         Literal["id", "match"],
@@ -76,6 +77,7 @@ def entities(
             bbox=area,
             q=q,
             within=within,
+            municipalities=municipalities,
             has_quantity=has_quantity,
             after=page.after,
             limit=page.limit + 1,
@@ -105,12 +107,12 @@ NETWORKS = {"roads": "gurs_kgi", "rivers": "drsv_hidro", "floods": "drsv_hidro"}
 
 
 @router.get("/entities/types", response_model=models.EntityTypeList, summary="The types of entities, counted")
-def entity_types(request: Request, db: Database, access: Caller, lang: Lang) -> Response:
+def entity_types(request: Request, db: Database, access: Caller, lang: Lang, municipalities: Towns = None) -> Response:
     """Every type there is a word for, with how many entities of it the caller sees and how many of
     them have a place: what a map can show, and what is still missing."""
 
     def build() -> tuple[Any, list[int]]:
-        rows = registry.entity_types(db.conn, access)
+        rows = registry.entity_types(db.conn, access, municipalities=municipalities)
         ids = registry.source_ids(
             db.conn, access, sorted({o for r in rows for o in r["origins"]} | {*NETWORKS.values()})
         )

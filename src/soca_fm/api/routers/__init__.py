@@ -24,6 +24,7 @@ from . import (
     network_charge,
     news,
     ops,
+    orgs,
     power_grid,
     quantities,
     radiation,
@@ -68,4 +69,5 @@ ALL = [
     auth.router,
     news.router,
     ops.router,
+    orgs.router,
 ]

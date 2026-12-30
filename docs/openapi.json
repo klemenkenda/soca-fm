@@ -12734,6 +12734,15 @@
             ],
             "title": "Org"
           },
+          "orgs": {
+            "default": [],
+            "description": "The portals of organisations that the caller may open (`/org/{slug}`).",
+            "items": {
+              "$ref": "#/components/schemas/OrgName"
+            },
+            "title": "Orgs",
+            "type": "array"
+          },
           "pending_role": {
             "anyOf": [
               {
@@ -15749,6 +15758,240 @@
           "why"
         ],
         "title": "OpsSilentStation",
+        "type": "object"
+      },
+      "Org": {
+        "additionalProperties": false,
+        "properties": {
+          "bbox": {
+            "description": "West, south, east, north of the municipality.",
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Bbox",
+            "type": "array"
+          },
+          "bbox_around": {
+            "description": "With the neighbours.",
+            "maxItems": 4,
+            "minItems": 4,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "number"
+              }
+            ],
+            "title": "Bbox Around",
+            "type": "array"
+          },
+          "border": {
+            "additionalProperties": true,
+            "description": "Of the municipality, as a GeoJSON geometry, about 30 m exact.",
+            "title": "Border",
+            "type": "object"
+          },
+          "dashboards": {
+            "description": "Slugs in the order to show; those the caller may open.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Dashboards",
+            "type": "array"
+          },
+          "emblem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrgEmblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "modules": {
+            "items": {
+              "enum": [
+                "situation",
+                "forecasts",
+                "dashboards",
+                "sensors",
+                "map",
+                "objects",
+                "scenarios"
+              ],
+              "type": "string"
+            },
+            "title": "Modules",
+            "type": "array"
+          },
+          "municipality": {
+            "$ref": "#/components/schemas/OrgTown"
+          },
+          "neighbours": {
+            "items": {
+              "$ref": "#/components/schemas/OrgTown"
+            },
+            "title": "Neighbours",
+            "type": "array"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "municipality",
+          "neighbours",
+          "bbox",
+          "bbox_around",
+          "border",
+          "dashboards",
+          "modules"
+        ],
+        "title": "Org",
+        "type": "object"
+      },
+      "OrgEmblem": {
+        "additionalProperties": false,
+        "properties": {
+          "alt": {
+            "description": "What it shows, in the caller's language.",
+            "title": "Alt",
+            "type": "string"
+          },
+          "url": {
+            "description": "Show it only as an image (`<img>`).",
+            "examples": [
+              "/api/v1/org/example/emblem"
+            ],
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "alt"
+        ],
+        "title": "OrgEmblem",
+        "type": "object"
+      },
+      "OrgName": {
+        "additionalProperties": false,
+        "properties": {
+          "slug": {
+            "examples": [
+              "example"
+            ],
+            "title": "Slug",
+            "type": "string"
+          },
+          "title": {
+            "description": "In the caller's language.",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title"
+        ],
+        "title": "OrgName",
+        "type": "object"
+      },
+      "OrgSensors": {
+        "additionalProperties": false,
+        "properties": {
+          "alerts_shown": {
+            "description": "False for a caller who is no operator: `alerts` are empty then.",
+            "title": "Alerts Shown",
+            "type": "boolean"
+          },
+          "area": {
+            "enum": [
+              "own",
+              "around"
+            ],
+            "title": "Area",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "stations": {
+            "items": {
+              "$ref": "#/components/schemas/SensorStation"
+            },
+            "title": "Stations",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SensorTotals"
+          }
+        },
+        "required": [
+          "at",
+          "area",
+          "totals",
+          "alerts_shown",
+          "stations"
+        ],
+        "title": "OrgSensors",
+        "type": "object"
+      },
+      "OrgTown": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name"
+        ],
+        "title": "OrgTown",
         "type": "object"
       },
       "Original": {
@@ -19120,6 +19363,435 @@
           "code"
         ],
         "title": "SecondFactorCode",
+        "type": "object"
+      },
+      "SensorAlert": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "title": "Alert Id",
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "info",
+              "warning",
+              "alarm"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "opened_at": {
+            "format": "date-time",
+            "title": "Opened At",
+            "type": "string"
+          },
+          "rule": {
+            "examples": [
+              "stale"
+            ],
+            "title": "Rule",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id",
+          "rule",
+          "title",
+          "level",
+          "opened_at"
+        ],
+        "title": "SensorAlert",
+        "type": "object"
+      },
+      "SensorSeries": {
+        "additionalProperties": false,
+        "properties": {
+          "alerts": {
+            "description": "Open alerts on its data; only for operators.",
+            "items": {
+              "$ref": "#/components/schemas/SensorAlert"
+            },
+            "title": "Alerts",
+            "type": "array"
+          },
+          "flag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value is a limit, not a number measured.",
+            "title": "Flag"
+          },
+          "interval_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The usual time between two values.",
+            "title": "Interval S"
+          },
+          "last_ts": {
+            "format": "date-time",
+            "title": "Last Ts",
+            "type": "string"
+          },
+          "last_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None where the value is marked invalid.",
+            "title": "Last Value"
+          },
+          "late_after_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The age of the last value from which it is late.",
+            "title": "Late After S"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "quantity_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Name"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "season",
+                  "ended",
+                  "irregular"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is off. `season`: it rests now, as in the years before; `ended`: nothing for 90 days; `irregular`: its values come without a rhythm, or its archive is not asked again.",
+            "title": "Reason"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "share_30d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the values due in the last 30 whole days, the part that came; none: not known.",
+            "title": "Share 30D"
+          },
+          "silent_after_s": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The age of the last value from which it is silent.",
+            "title": "Silent After S"
+          },
+          "silent_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent Since"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "state": {
+            "description": "`late`: a value should be here by now. `silent`: long since. `off`: none is awaited.",
+            "enum": [
+              "works",
+              "late",
+              "silent",
+              "off"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "variable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variable"
+          }
+        },
+        "required": [
+          "series_id",
+          "source",
+          "state",
+          "last_ts",
+          "alerts"
+        ],
+        "title": "SensorSeries",
+        "type": "object"
+      },
+      "SensorSource": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Publisher"
+          },
+          "restricted": {
+            "description": "Not public: the caller sees it by a grant.",
+            "title": "Restricted",
+            "type": "boolean"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "name",
+          "restricted"
+        ],
+        "title": "SensorSource",
+        "type": "object"
+      },
+      "SensorStation": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "last_ts": {
+            "format": "date-time",
+            "title": "Last Ts",
+            "type": "string"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "municipality_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Municipality Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/SensorSeries"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "silent_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Silent Since"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SensorSource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "state": {
+            "description": "`partly`: some of its measurements come and others do not.",
+            "enum": [
+              "works",
+              "partly",
+              "late",
+              "silent",
+              "off"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "type",
+          "lon",
+          "lat",
+          "state",
+          "last_ts",
+          "sources",
+          "series"
+        ],
+        "title": "SensorStation",
+        "type": "object"
+      },
+      "SensorTotals": {
+        "additionalProperties": false,
+        "properties": {
+          "late": {
+            "title": "Late",
+            "type": "integer"
+          },
+          "off": {
+            "title": "Off",
+            "type": "integer"
+          },
+          "partly": {
+            "title": "Partly",
+            "type": "integer"
+          },
+          "silent": {
+            "title": "Silent",
+            "type": "integer"
+          },
+          "stations": {
+            "title": "Stations",
+            "type": "integer"
+          },
+          "works": {
+            "title": "Works",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stations",
+          "works",
+          "partly",
+          "late",
+          "silent",
+          "off"
+        ],
+        "title": "SensorTotals",
         "type": "object"
       },
       "Series": {
@@ -25382,6 +26054,30 @@
             }
           },
           {
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+            "in": "query",
+            "name": "municipality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+              "title": "Municipality"
+            }
+          },
+          {
             "description": "Alerts that opened at or after this time.",
             "in": "query",
             "name": "start",
@@ -25639,6 +26335,30 @@
               ],
               "description": "At least this level.",
               "title": "Min Level"
+            }
+          },
+          {
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+            "in": "query",
+            "name": "municipality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+              "title": "Municipality"
             }
           },
           {
@@ -27484,6 +28204,30 @@
       "get": {
         "description": "The account, role and scopes behind the session cookie or the token; for nobody, `anonymous`.",
         "operationId": "me_api_v1_auth_me_get",
+        "parameters": [
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -30273,6 +31017,30 @@
             }
           },
           {
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+            "in": "query",
+            "name": "municipality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+              "title": "Municipality"
+            }
+          },
+          {
             "description": "A quantity code: entities that measure it.",
             "in": "query",
             "name": "has_quantity",
@@ -30557,6 +31325,30 @@
         "description": "Every type there is a word for, with how many entities of it the caller sees and how many of\nthem have a place: what a map can show, and what is still missing.",
         "operationId": "entity_types_api_v1_entities_types_get",
         "parameters": [
+          {
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+            "in": "query",
+            "name": "municipality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+              "title": "Municipality"
+            }
+          },
           {
             "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
             "in": "query",
@@ -31039,6 +31831,30 @@
               ],
               "description": "Id of the entity the events are tied to.",
               "title": "Entity"
+            }
+          },
+          {
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+            "in": "query",
+            "name": "municipality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+              "title": "Municipality"
             }
           },
           {
@@ -31742,20 +32558,26 @@
             }
           },
           {
-            "description": "Entity id of a municipality; leave out for all.",
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
             "in": "query",
             "name": "municipality",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer"
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Entity id of a municipality; leave out for all.",
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
               "title": "Municipality"
             }
           },
@@ -32110,6 +32932,30 @@
         "operationId": "expected_api_v1_forecasts_warnings_get",
         "parameters": [
           {
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+            "in": "query",
+            "name": "municipality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+              "title": "Municipality"
+            }
+          },
+          {
             "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
             "in": "query",
             "name": "lang",
@@ -32193,6 +33039,30 @@
               "title": "Group",
               "type": "string"
             }
+          },
+          {
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+            "in": "query",
+            "name": "municipality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+              "title": "Municipality"
+            }
           }
         ],
         "responses": {
@@ -32265,6 +33135,30 @@
             "schema": {
               "title": "Group",
               "type": "string"
+            }
+          },
+          {
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+            "in": "query",
+            "name": "municipality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+              "title": "Municipality"
             }
           }
         ],
@@ -32714,6 +33608,30 @@
               ],
               "title": "Type"
             }
+          },
+          {
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+            "in": "query",
+            "name": "municipality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+              "title": "Municipality"
+            }
           }
         ],
         "responses": {
@@ -33082,6 +34000,32 @@
       "get": {
         "description": "The places the caller may see series of, with their position and their series counted by\nkind and source: what the map's tree of layers and its markers need in one answer.",
         "operationId": "map_sites_api_v1_map_sites_get",
+        "parameters": [
+          {
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+            "in": "query",
+            "name": "municipality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+              "title": "Municipality"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -35066,6 +36010,300 @@
         ]
       }
     },
+    "/api/v1/org/{slug}": {
+      "get": {
+        "description": "The municipality, its neighbours and the pages chosen for it. For admins and the members of its group; for\neverybody else there is none. The ids are for the argument `municipality` of the other endpoints.",
+        "operationId": "org_api_v1_org__slug__get",
+        "parameters": [
+          {
+            "description": "The portal's name in addresses.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The portal's name in addresses.",
+              "examples": [
+                "example"
+              ],
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Org"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "What a portal is about",
+        "tags": [
+          "org"
+        ]
+      }
+    },
+    "/api/v1/org/{slug}/emblem": {
+      "get": {
+        "description": "A picture, to be shown as an image only. No such portal, one the caller may not open, and one without an emblem\ngive the same answer.",
+        "operationId": "emblem_api_v1_org__slug__emblem_get",
+        "parameters": [
+          {
+            "description": "The portal's name in addresses.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The portal's name in addresses.",
+              "examples": [
+                "example"
+              ],
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/png": {},
+              "image/svg+xml": {}
+            },
+            "description": "The picture."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The emblem of a portal",
+        "tags": [
+          "org"
+        ]
+      }
+    },
+    "/api/v1/org/{slug}/sensors": {
+      "get": {
+        "description": "Every station there with its measurements, of the sources the caller may see: the last value, how often values\nusually come, since when there are none, and how much of the last 30 days came.",
+        "operationId": "org_sensors_api_v1_org__slug__sensors_get",
+        "parameters": [
+          {
+            "description": "The portal's name in addresses.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The portal's name in addresses.",
+              "examples": [
+                "example"
+              ],
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`around`: also in the neighbours.",
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "default": "own",
+              "description": "`around`: also in the neighbours.",
+              "enum": [
+                "own",
+                "around"
+              ],
+              "title": "Area",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "sl"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Language of names. Default: the first of `sl`, `en` in `Accept-Language`, else `en`.",
+              "title": "Lang"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgSensors"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Whether the sensors of a municipality work",
+        "tags": [
+          "org"
+        ]
+      }
+    },
     "/api/v1/power-grid/day": {
       "get": {
         "description": "Every quarter of an hour. The parts end at different times: `until` says when each does.\nThe newest quarter of each series is left out, as the sources give it before it is complete.",
@@ -36872,6 +38110,30 @@
               ],
               "description": "The provider's variable.",
               "title": "Variable"
+            }
+          },
+          {
+            "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+            "in": "query",
+            "name": "municipality",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maximum": 9223372036854775807,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
+              "title": "Municipality"
             }
           },
           {

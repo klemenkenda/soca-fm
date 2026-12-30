@@ -14,7 +14,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from .access import Access
-from .registry import Box
+from .registry import Box, in_towns
 
 Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
@@ -81,6 +81,7 @@ def events(
     bbox: Box | None = None,
     source: str | None = None,
     entity: int | None = None,
+    municipalities: list[int] | None = None,
     min_severity: int | None = None,
     open: bool | None = None,
     phase: str | None = None,
@@ -93,7 +94,8 @@ def events(
     ``with_children``). ``ends_after``: only those with an end, and that later than this. ``open``: only those a polled feed still lists (or no longer lists).
     ``phase``: "now", "coming" or "over", as seen at ``now``; what is coming is in the order of its start, the nearest first.
     ``before``: the (start, id) of the last event of the page before. ``geometry``: also the
-    geometry as GeoJSON text."""
+    geometry as GeoJSON text. ``municipalities``: in one of them, by the event's own place; one without a place by the
+    municipality it names, or by where the thing lies that it is tied to."""
     where = [access.clause("e.access_class", "e.source_id")]
     params: dict[str, Any] = {"limit": limit}
     if types is not None:
@@ -117,6 +119,13 @@ def events(
     if entity is not None:
         where.append("e.entity_id = %(entity)s")
         params["entity"] = entity
+    if municipalities is not None:
+        where.append(
+            f"({in_towns('e.geom', access)} OR (e.geom IS NULL AND (e.entity_id = ANY(%(towns)s) OR e.entity_id IN "
+            f"(SELECT x.entity_id FROM entity x WHERE x.type <> 'municipality' AND {access.clause('x.access_class')} "
+            f"AND {in_towns('x.geom', access)}))))"
+        )
+        params["towns"] = municipalities
     if min_severity is not None:
         where.append("e.severity >= %(min_severity)s")
         params["min_severity"] = min_severity

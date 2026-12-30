@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: A portal for an organisation: who may open it, and its data (code, D-233)
+
+- New: `/org/{slug}`, `/org/{slug}/emblem` and `/org/{slug}/sensors` in the API. Admins and the members of the portal's group get an answer, everybody else the 404 of a name that does not exist. `/auth/me` lists the portals of the caller. The pages follow in other pull requests.
+- `municipality=` (may be repeated) on `/events`, `/alerts`, `/alerts/areas`, `/entities`, `/entities/types`, `/series`, `/latest`, `/map/sites`, `/forecasts/warnings` and the series and curves of a forecast. `/exposure` had it for one and takes several now.
+- A portal is written with `python -m soca_fm.auth org set FILE.json`, listed with `org list` and taken away with `org remove SLUG`. The file is not in the repository. The command makes the group when it is missing and gives no rights on sources.
+- To deploy: pull, `alembic upgrade head` (0041, a new table), then `jobs restart api`. Build the web when its pages come. The portal itself is set later, by an admin who has its file.
+
 ## 2026-12-30: Temperature of the Sora rivers over four days, an early trial (code, D-234)
 
 - New group of forecasts, `water_temperature`: the daily means of today and the next three days at ARSO's gauges Zminec, Vešter and Suha I. Every day at 08:20 UTC, from the last two daily means and ECMWF's air temperature.

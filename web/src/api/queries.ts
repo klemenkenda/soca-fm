@@ -871,7 +871,7 @@ const exposureOf = (
   queryFn: () =>
     unwrap(
       api.GET('/api/v1/exposure', {
-        params: { query: { hazard, scenario, by, municipality: municipality ?? undefined } },
+        params: { query: { hazard, scenario, by, municipality: municipality === null ? undefined : [municipality] } },
       }),
     ),
   staleTime: 3_600_000,

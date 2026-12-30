@@ -1,0 +1,120 @@
+"""The portal of an organisation: a municipality with its neighbours (D-233)."""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any, Literal
+
+from pydantic import Field
+
+from .common import Credit, Model
+
+State = Literal["works", "late", "silent", "off"]
+Box = tuple[float, float, float, float]
+
+
+class OrgName(Model):
+    slug: str = Field(examples=["example"])
+    title: str = Field(description="In the caller's language.")
+
+
+class OrgTown(Model):
+    entity_id: int
+    name: str
+
+
+class OrgEmblem(Model):
+    url: str = Field(description="Show it only as an image (`<img>`).", examples=["/api/v1/org/example/emblem"])
+    alt: str = Field(description="What it shows, in the caller's language.")
+
+
+class Org(Model):
+    slug: str
+    title: str
+    municipality: OrgTown
+    neighbours: list[OrgTown]
+    bbox: Box = Field(description="West, south, east, north of the municipality.")
+    bbox_around: Box = Field(description="With the neighbours.")
+    border: dict[str, Any] = Field(description="Of the municipality, as a GeoJSON geometry, about 30 m exact.")
+    dashboards: list[str] = Field(description="Slugs in the order to show; those the caller may open.")
+    modules: list[Literal["situation", "forecasts", "dashboards", "sensors", "map", "objects", "scenarios"]]
+    emblem: OrgEmblem | None = None
+
+
+class SensorAlert(Model):
+    alert_id: int
+    rule: str = Field(examples=["stale"])
+    title: str
+    level: Literal["info", "warning", "alarm"]
+    opened_at: dt.datetime
+
+
+class SensorSeries(Model):
+    series_id: int
+    source: str
+    quantity: str | None = None
+    quantity_name: str | None = None
+    variable: str | None = None
+    name: str | None = None
+    unit: str | None = None
+    state: State = Field(
+        description="`late`: a value should be here by now. `silent`: long since. `off`: none is awaited."
+    )
+    reason: Literal["season", "ended", "irregular"] | None = Field(
+        None,
+        description="Why it is off. `season`: it rests now, as in the years before; `ended`: nothing for 90 days; "
+        "`irregular`: its values come without a rhythm, or its archive is not asked again.",
+    )
+    last_ts: dt.datetime
+    last_value: float | None = Field(None, description="None where the value is marked invalid.")
+    flag: str | None = Field(None, description="The value is a limit, not a number measured.")
+    interval_s: int | None = Field(None, description="The usual time between two values.")
+    late_after_s: int | None = Field(None, description="The age of the last value from which it is late.")
+    silent_after_s: int | None = Field(None, description="The age of the last value from which it is silent.")
+    silent_since: dt.datetime | None = None
+    share_30d: float | None = Field(
+        None, description="Of the values due in the last 30 whole days, the part that came; none: not known."
+    )
+    alerts: list[SensorAlert] = Field(description="Open alerts on its data; only for operators.")
+
+
+class SensorSource(Model):
+    name: str
+    title: str | None = None
+    publisher: str | None = None
+    restricted: bool = Field(description="Not public: the caller sees it by a grant.")
+
+
+class SensorStation(Model):
+    entity_id: int
+    name: str
+    type: str
+    kind: str | None = None
+    lon: float
+    lat: float
+    municipality_id: int | None = None
+    state: Literal["works", "partly", "late", "silent", "off"] = Field(
+        description="`partly`: some of its measurements come and others do not."
+    )
+    last_ts: dt.datetime
+    silent_since: dt.datetime | None = None
+    sources: list[SensorSource]
+    series: list[SensorSeries]
+
+
+class SensorTotals(Model):
+    stations: int
+    works: int
+    partly: int
+    late: int
+    silent: int
+    off: int
+
+
+class OrgSensors(Model):
+    at: dt.datetime
+    area: Literal["own", "around"]
+    totals: SensorTotals
+    alerts_shown: bool = Field(description="False for a caller who is no operator: `alerts` are empty then.")
+    stations: list[SensorStation]
+    attribution: list[Credit] = []

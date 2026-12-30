@@ -3937,6 +3937,22 @@ The battery alone pays back soonest; every kW of panels adds to what is left and
 - **What is lost.** Rows of 12 to 23 hours give no warning any more. There were seven in December, from six sensors; all ended by themselves, and none is a known fault. A sensor that fails for half a day at a time is not found by this rule.
 - A fault is told about a day later than before.
 
+## D-233: A portal for an organisation is defined in the database, and only its members know of it (2026-12-30)
+
+**Context.** The user asked for an internal portal under `/org/<slug>`: what happens in one municipality and next to it, its forecasts, dashboards, sensors, maps and what-ifs. The code is public, so it says nothing about who has a portal.
+
+**Decision.** The code is general. The title, the municipality and its neighbours, the dashboards, the pages and the emblem are in the table `org`. An admin command writes them from a file outside the repository (`python -m soca_fm.auth org set FILE.json`); the file is the whole definition.
+
+- **Who may open it:** admins and the members of the portal's user group. Everybody else gets the answer of a portal that does not exist, also an operator of ours. A token needs the scope `read:restricted`. Without a group only admins are left.
+- **It grants nothing.** Being a member opens the portal, not a source: rights on sources come only from the group's grants, given one by one. A dashboard that the caller may not open is left out of the list, so that its name is not told.
+- **`municipality=` on the other endpoints, not `org=`.** Events, alerts, entities, series, latest values, sites of the map, exposure and forecasts take up to 30 municipalities by their ids. These are public, so the answers can be kept in the shared cache, and nothing in them shows that a portal exists. Answers under `/org` are never put in it.
+- **What lies in a municipality:** a point in it; an area that reaches more than about 250 m into it, so that a neighbour that only shares the border is left out; an event without a position when it names the municipality or a place in it. An event that had no position gets none.
+- **The sensors** (`/org/{slug}/sensors`) are judged by how often each series usually comes and by the usual delay of its feed, both from the counts of the page of missing data. A station is `works`, `partly`, `late`, `silent` or `off`; `off` is what is not expected now: out of season, ended, or read now and then.
+- **Alerts of the rules on data stay with the operators** there too (scope `ops`). A member sees the state of the sensor, and `alerts_shown` says that alerts are left out.
+- **The emblem** is an SVG or a PNG up to 256 KB. An SVG with a script, an event attribute, a link to elsewhere, an animation or a document type is refused when it is set. It is served as an image, with a policy that lets nothing run or load.
+
+**Consequences.** A second portal needs a file and no code. The municipality's name must be in the registry, once.
+
 ## D-234: Early models start with the temperature of a river, and forecast its change (2026-12-30)
 
 **Context.** Forecasts are wanted for young sensors with a few days to weeks of values. A model learned from those alone would be made up. The question was what can be told honestly.

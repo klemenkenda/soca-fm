@@ -35,12 +35,13 @@ from starlette.responses import RedirectResponse, Response
 from soca_fm import auth, chat
 from soca_fm.auth import groups, invitations, login, passwords, providers, secret, sessions, tokens, totp, users
 from soca_fm.config import get_settings
-from soca_fm.store.queries import news
+from soca_fm.store.queries import news, orgs
 
 from .. import PREFIX, cache, models
-from ..deps import Caller, Database
+from ..deps import Caller, Database, Lang
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND
+from .orgs import titled
 
 router = APIRouter(prefix="/auth", tags=["auth"], responses=ERRORS)
 
@@ -424,7 +425,7 @@ def logout(request: Request, db: Database, access: Caller) -> Response:
 
 
 @router.get("/me", response_model=models.Me, summary="Who the caller is")
-def me(db: Database, access: Caller) -> Response:
+def me(db: Database, access: Caller, lang: Lang) -> Response:
     """The account, role and scopes behind the session cookie or the token; for nobody, `anonymous`."""
     return _json(
         {
@@ -441,6 +442,9 @@ def me(db: Database, access: Caller) -> Response:
             # with this answer, which every page asks for, so that no page needs one more request
             "news_unread": news.unread(db.conn, access) if access.via == "session" else 0,
             # settings only; what is left of the money is asked when the helper is opened
+            "orgs": [{"slug": o["slug"], "title": titled(o, lang)} for o in orgs.orgs(db.conn, access)]
+            if not access.is_anonymous
+            else [],
             "chat": access.via == "session" and chat.setup().why_not is None,
         }
     )

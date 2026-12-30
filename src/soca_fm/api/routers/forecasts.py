@@ -10,9 +10,11 @@ from starlette.responses import Response
 
 from soca_fm.store.queries import alerts as queries
 from soca_fm.store.queries import forecasts as by_group
+from soca_fm.store.queries import registry
 
 from .. import cache, models
-from ..deps import Caller, Database, credits
+from ..access import Access
+from ..deps import Caller, Database, Db, Towns, credits
 from ..errors import Problem, not_found
 from ..models.common import ERRORS, NOT_FOUND
 
@@ -25,6 +27,11 @@ def serving() -> Any:
     except ImportError as e:  # the extra "forecast" (PyYAML) is not installed on this machine
         raise Problem(503, "Forecasts are not available on this server.") from e
     return serve
+
+
+def _there(db: Db, access: Access, ids: list[int], municipalities: list[int] | None) -> list[int]:
+    """The series of a group, or those of them in the municipalities asked for."""
+    return ids if municipalities is None else registry.series_in(db.conn, access, ids, municipalities)
 
 
 @router.get("/forecasts", response_model=models.ForecastGroups, summary="What is forecast, how fresh and how good")
@@ -50,7 +57,9 @@ def forecast_groups(request: Request, db: Database, access: Caller) -> Response:
     summary="What the newest forecast says for every series of a group",
     responses=NOT_FOUND,
 )
-def forecast_series(group: str, request: Request, db: Database, access: Caller) -> Response:
+def forecast_series(
+    group: str, request: Request, db: Database, access: Caller, municipalities: Towns = None
+) -> Response:
     """Per series the newest measurement and the median of the forecast: in 6 hours, in 24 hours, and the
     highest and the last value it reaches, with the accuracy of the model on history. The whole curve is at `/series/{series_id}/forecast`."""
     serve = serving()
@@ -60,7 +69,8 @@ def forecast_series(group: str, request: Request, db: Database, access: Caller) 
         found = next((g for g in serve.groups(db.conn, access, now) if g["id"] == group), None)
         if found is None:
             raise not_found("group of forecasts")
-        issued, rows = by_group.series(db.conn, access, group, found["model"], found["series"], now)
+        ids = _there(db, access, found["series"], municipalities)
+        issued, rows = by_group.series(db.conn, access, group, found["model"], ids, now)
         sources = {r.pop("source_id") for r in rows}
         leads = by_group.LATER_DAYS if found["step_s"] >= 86400 else by_group.FIRST_DAY
         good = by_group.accuracy(db.conn, access, group, found["model"], leads)
@@ -98,7 +108,9 @@ def forecast_model(model: str, request: Request, db: Database, access: Caller) -
     summary="A week back and a week ahead of every series of a group, for small charts",
     responses=NOT_FOUND,
 )
-def forecast_curves(group: str, request: Request, db: Database, access: Caller) -> Response:
+def forecast_curves(
+    group: str, request: Request, db: Database, access: Caller, municipalities: Towns = None
+) -> Response:
     """Means of three hours in lists of equal length that all begin at `start`: what was measured
     (`past`) and the forecast (`p10`, `p50`, `p90`), null where there is nothing."""
     serve = serving()
@@ -107,7 +119,8 @@ def forecast_curves(group: str, request: Request, db: Database, access: Caller) 
         found = next((g for g in serve.groups(db.conn, access, dt.datetime.now(dt.UTC)) if g["id"] == group), None)
         if found is None:
             raise not_found("group of forecasts")
-        start, rows = by_group.curves(db.conn, access, group, found["model"], found["series"],
+        ids = _there(db, access, found["series"], municipalities)
+        start, rows = by_group.curves(db.conn, access, group, found["model"], ids,
                                        dt.timedelta(seconds=found["step_s"]))  # fmt: skip
         return {"group": group, "start": start, "step_s": by_group.CURVE_STEP_S, "items": rows}, set()
 

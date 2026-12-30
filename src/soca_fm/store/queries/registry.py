@@ -49,6 +49,21 @@ _IS_SERIES = "s.kind IS DISTINCT FROM 'reading'"
 _COUNTED = "source_id NOT IN (SELECT source_id FROM source WHERE name = ANY(%(hidden)s))"
 
 
+def in_towns(geom: str, access: Access) -> str:
+    """The condition that a geometry lies in, or crosses, one of the municipalities ``%(towns)s``. The union is asked for
+    once, so the index on the geometry is used. An area must reach more than some 200 m inside: the region or the
+    municipality next door shares the border and is not in it."""
+    towns = (
+        "SELECT {} FROM entity o WHERE o.entity_id = ANY(%(towns)s) AND o.type = 'municipality' "
+        f"AND {access.clause('o.access_class')}"
+    )
+    inside = towns.format("ST_Buffer(ST_Union(o.geom), -0.0025)")
+    return (
+        f"(ST_Intersects({geom}, ({towns.format('ST_Union(o.geom)')})) "
+        f"AND (ST_Dimension({geom}) < 2 OR ST_Intersects({geom}, ({inside}))))"
+    )
+
+
 # ------------------------------------------------------------------ sources, quantities
 def sources(conn: Conn, access: Access, *, name: str | None = None) -> list[Row]:
     """The sources the caller sees, or has a series of, each with its visible series counted, and apart
@@ -137,6 +152,7 @@ def entities(
     bbox: Box | None = None,
     q: str | None = None,
     within: int | None = None,
+    municipalities: list[int] | None = None,
     has_quantity: str | None = None,
     after: int = 0,
     limit: int = 100,
@@ -144,7 +160,7 @@ def entities(
     best: bool = False,
 ) -> list[Row]:
     """Entities by type, place, name and what is measured at them. ``within``: those that touch the
-    geometry of that entity. ``geometry``: also the geometry as GeoJSON text. ``best``: those that are called
+    geometry of that entity. ``municipalities``: those in one of them. ``geometry``: also the geometry as GeoJSON text. ``best``: those that are called
     just as ``q`` first, what has a place before what has none, and a lake or a town before what is only named
     after it (``_NAMED_AFTER``), and ``q`` as a whole word before a part of a word; else in the order of their id."""
     where = [access.clause("e.access_class"), existing("e"), "e.entity_id > %(after)s"]
@@ -164,6 +180,9 @@ def entities(
             f"WHERE o.entity_id = %(within)s AND {access.clause('o.access_class')}))"
         )
         params["within"] = within
+    if municipalities is not None:
+        where.append(in_towns("e.geom", access))
+        params["towns"] = municipalities
     if has_quantity is not None:
         where.append(
             "EXISTS (SELECT FROM series s JOIN quantity qn ON qn.quantity_id = s.quantity_id "
@@ -186,10 +205,11 @@ def entities(
     return _rows(conn, query, params)
 
 
-def entity_types(conn: Conn, access: Access) -> list[Row]:
+def entity_types(conn: Conn, access: Access, *, municipalities: list[int] | None = None) -> list[Row]:
     """Every type of the vocabulary with how many entities the caller sees of it, how many of them have
     a place, and the names of the registers they were made from (``attrs``). A type of which there is
-    nothing, or nothing for this caller, has 0: the two are not told apart."""
+    nothing, or nothing for this caller, has 0: the two are not told apart. ``municipalities``: counted in these only."""
+    there = in_towns("e.geom", access) if municipalities is not None else "TRUE"
     return _rows(
         conn,
         f"""
@@ -201,15 +221,15 @@ def entity_types(conn: Conn, access: Access) -> list[Row]:
                           array_remove(array_agg(DISTINCT split_part(e.attrs->>'origin', ':', 1))
                                        || array_agg(DISTINCT e.attrs->'register'->>'source')
                                        || array_agg(DISTINCT e.attrs->'power'->>'source'), NULL) AS origins
-                   FROM entity e WHERE {existing("e")} AND {access.clause("e.access_class")} GROUP BY e.type) n ON n.type = t.code
+                   FROM entity e WHERE {existing("e")} AND {access.clause("e.access_class")} AND {there} GROUP BY e.type) n ON n.type = t.code
         LEFT JOIN (SELECT type, jsonb_agg(jsonb_build_object('code', kind, 'n', n, 'n_placed', n_placed)
                                           ORDER BY n DESC, kind) AS kinds
                    FROM (SELECT e.type, {plants.kind()} AS kind, count(*) AS n, count(e.geom) AS n_placed
-                         FROM entity e WHERE e.type = ANY(%(plants)s) AND {existing("e")} AND {access.clause("e.access_class")}
+                         FROM entity e WHERE e.type = ANY(%(plants)s) AND {existing("e")} AND {access.clause("e.access_class")} AND {there}
                          GROUP BY 1, 2) x GROUP BY type) k ON k.type = t.code
         ORDER BY t.code
         """,
-        {"plants": list(plants.TYPES)},
+        {"plants": list(plants.TYPES), "towns": municipalities},
     )
 
 
@@ -537,12 +557,16 @@ STRETCHES = ("road_segment",)
 UNPLACED_MAX = 5000
 
 
-def map_sites(conn: Conn, access: Access) -> dict[str, list[Row]]:
+def map_sites(conn: Conn, access: Access, *, municipalities: list[int] | None = None) -> dict[str, list[Row]]:
     """Every place with series the caller may see: where it is (a point on a polygon's surface) and
     its series counted by kind and source, with the newest end of any of them. Places without a
     position come apart, up to ``UNPLACED_MAX``. Road stretches are left out of both: they are lines of
-    the map of objects. ``domain`` is said only where a source of waters has a pure weather station."""
+    the map of objects. ``domain`` is said only where a source of waters has a pure weather station. ``municipalities``: only those in one of them,
+    none without a position."""
     seen = f"{existing('e')} AND {access.clause('e.access_class')} AND {access.clause('s.access_class', 's.source_id')}"
+    if municipalities is not None:
+        seen += f" AND {in_towns('e.geom', access)}"
+    limits = {"skip": list(STRETCHES), "towns": municipalities}
     grouped = f"""
         SELECT e.entity_id, s.kind, so.name AS source, count(*) AS n,
                CASE WHEN so.domain = 'hydro' AND e.attrs->>'kind' = 'meteo' THEN 'meteo' END AS domain,
@@ -569,8 +593,8 @@ def map_sites(conn: Conn, access: Access) -> dict[str, list[Row]]:
         ORDER BY e.entity_id
         LIMIT %(limit)s
     """
-    sites = _rows(conn, query, {"placed": True, "skip": list(STRETCHES), "limit": 1_000_000})
-    unplaced = _rows(conn, query, {"placed": False, "skip": list(STRETCHES), "limit": UNPLACED_MAX})
+    sites = _rows(conn, query, {"placed": True, "limit": 1_000_000, **limits})
+    unplaced = _rows(conn, query, {"placed": False, "limit": UNPLACED_MAX, **limits})
     return {"sites": sites, "unplaced": unplaced}
 
 
@@ -590,17 +614,24 @@ def series(
     limit: int = 100,
     latest: bool = False,
     of_existing: bool = False,
+    municipalities: list[int] | None = None,
 ) -> list[Row]:
     """Series by source, quantity, entity, kind, domain and words of their key, variable, place or
     quantity. ``latest``: with the latest value. ``quantity="-"``: series of no quantity. The readings of road
     sections are no series: they come only for one entity, or when their kind is asked for. ``of_existing``: without
-    those of places that have ended."""
+    those of places that have ended. ``municipalities``: of places in one of them."""
     where = [access.clause("s.access_class", "s.source_id"), "s.series_id > %(after)s"]
     if of_existing:
         where.append(f"NOT EXISTS (SELECT 1 FROM entity x WHERE x.entity_id = s.entity_id AND NOT {existing('x')})")
     if entity is None and kind is None:
         where.append(_IS_SERIES)
     params: dict[str, Any] = {"after": after, "limit": limit}
+    if municipalities is not None:
+        where.append(
+            f"s.entity_id IN (SELECT e.entity_id FROM entity e WHERE {in_towns('e.geom', access)} "
+            f"AND {existing('e')} AND {access.clause('e.access_class')})"
+        )
+        params["towns"] = municipalities
     if quantity == "-":
         where.append("s.quantity_id IS NULL")
         quantity = None
@@ -628,6 +659,17 @@ def series(
         joins=_LATEST_JOINS if latest else "",
     )
     return _rows(conn, f"{query} WHERE {' AND '.join(where)} ORDER BY s.series_id LIMIT %(limit)s", params)
+
+
+def series_in(conn: Conn, access: Access, series_ids: Sequence[int], municipalities: list[int]) -> list[int]:
+    """Those of the series that the caller may see whose place, seen too, lies in one of the municipalities."""
+    rows = conn.execute(
+        f"""SELECT s.series_id FROM series s JOIN entity e ON e.entity_id = s.entity_id
+             WHERE s.series_id = ANY(%(ids)s) AND {access.clause("s.access_class", "s.source_id")}
+               AND {existing("e")} AND {access.clause("e.access_class")} AND {in_towns("e.geom", access)} ORDER BY s.series_id""",
+        {"ids": list(series_ids), "towns": municipalities},
+    ).fetchall()
+    return [int(i) for (i,) in rows]
 
 
 def series_one(conn: Conn, access: Access, *, series_id: int | None = None, key: str | None = None) -> Row | None:

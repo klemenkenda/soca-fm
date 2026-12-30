@@ -84,6 +84,8 @@ CHANGES = (
     "group.delete",
     "group.add",
     "group.remove",
+    "org.set",
+    "org.remove",
     "password.set",
     "second_factor.reset",
     "second_factor.off",
