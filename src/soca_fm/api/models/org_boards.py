@@ -175,13 +175,24 @@ class SafetyTown(Model):
 class TownInterventions(Model):
     entity_id: int
     kinds: dict[str, list[int]] = Field(description="By kind, the number in each of `years`. `other` holds the rest.")
-    rate: float | None = Field(None, description="A year per 1,000 inhabitants, over `rate_years`.")
+    rate: float | None = Field(None, description="Per 1,000 inhabitants in the usual year: the median of `rate_years`.")
 
 
 class MonthCount(Model):
     month: dt.date
     n: int
     usual: int = Field(description="Median of the same month in the five years before.")
+
+
+class Peak(Model):
+    """Of the year with the most among `rate_years`, in the municipality of the portal: when, and what."""
+
+    year: int
+    n: int
+    month: dt.date = Field(description="With the most in that year.")
+    month_n: int
+    kind: str | None = Field(None, description="The most frequent in that month; null where that is `other`.")
+    kind_n: int | None = None
 
 
 class Interventions(Model):
@@ -192,6 +203,7 @@ class Interventions(Model):
     rate_years: list[int] | None = Field(None, description="First and last of the whole years behind `rate`.")
     towns: list[TownInterventions]
     months: list[MonthCount] = Field(description="The last 24 whole months in the municipality of the portal.")
+    peak: Peak | None = None
 
 
 class TownAccidents(Model):

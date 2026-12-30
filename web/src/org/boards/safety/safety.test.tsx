@@ -1,13 +1,13 @@
 // Safety and outages: what goes on, what is counted together, and what is left out. Places and numbers are invented.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 
 import i18n from '../../../i18n';
 import { stubApi } from '../../../test/app';
 import { OrgContext, type Org } from '../../context';
-import { meanOf, watchedAs, yearsOf, type Safety } from './data';
+import { inOne, outlierOf, usualOf, watchedAs, yearsOf, type Safety } from './data';
 import { SafetyAndOutages } from './SafetyAndOutages';
 import { useNow } from './useNow';
 
@@ -31,12 +31,12 @@ const Sentence = () => {
   return <p data-tone={now.tone}>{now.state === 'ok' ? now.text : now.state}</p>;
 };
 const page = (items: object[]) => ({ body: { items, next: null, attribution: [] } });
-const show = (what: React.ReactNode, data: Safety, now: object[] = [], coming: object[] = []) => {
+const show = (what: React.ReactNode, data: Safety, now: object[] = [], coming: object[] = [], over: object[] = []) => {
   stubApi({
     'GET /api/v1/org/example/boards/safety': { body: data },
     'GET /api/v1/events?phase=now': page(now),
     'GET /api/v1/events?phase=coming': page(coming),
-    'GET /api/v1/events?phase=over': page([]),
+    'GET /api/v1/events?phase=over': page(over),
     'GET /api/v1/events/types': { body: { items: [] } },
     'GET /api/v1/map/base': { body: { municipalities: [] } },
   });
@@ -50,13 +50,36 @@ const show = (what: React.ReactNode, data: Safety, now: object[] = [], coming: o
 };
 beforeEach(() => i18n.changeLanguage('en'));
 
-test('kinds together or one, and the mean of whole years only', () => {
+test('kinds together or one, and the usual of whole years only', () => {
   const calls = DATA.interventions!;
   expect(yearsOf(calls, 9, 'all')).toEqual([11, 21, 5]);
   expect(yearsOf(calls, 9, 'fire')).toEqual([10, 20, 5]);
-  expect(meanOf(calls, [11, 21, 5])).toBe(16);
-  expect(meanOf({ ...calls, rate_years: null }, [11, 21, 5])).toBeNull();
+  expect(usualOf(calls, [11, 21, 5])).toBe(16);
+  expect(usualOf({ ...calls, rate_years: null }, [11, 21, 5])).toBeNull();
+  const five = { ...calls, years: [2020, 2021, 2022, 2023, 2024, 2025, 2026], rate_years: [2021, 2025] };
+  expect(usualOf(five, [900, 20, 22, 130, 18, 19, 900])).toBe(20); // one storm does not lift it
+  expect(outlierOf(five, [900, 20, 22, 130, 18, 19, 900])).toEqual({ year: 2023, n: 130 });
+  expect(outlierOf(five, [0, 20, 22, 39, 18, 19, 0])).toBeNull();
+  expect(outlierOf(five, [0, 1, 1, 4, 1, 1, 0])).toBeNull(); // a handful is chance
   expect(['intervention_fire', 'power_cut_planned', 'warning_wind'].map(watchedAs)).toEqual(['calls', 'cuts', 'warnings']);
+});
+
+test('successive warnings for one hazard and region are one', () => {
+  const warned = (event_id: number, from: string, to: string, severity: number, area = 'A', type = 'warning_flood') => ({ ...event(event_id, type), t_start: `2026-12-${from}:00Z`, t_end: `2026-12-${to}:00Z`, severity, attrs: { area } });
+  type Events = Parameters<typeof inOne>[0];
+  const now = [warned(1, '30T05:00', '30T11:00', 1), warned(2, '30T05:00', '30T11:00', 1, 'B'), { ...event(3, 'power_cut_planned'), t_end: '2026-12-30T11:00:00Z' }];
+  const coming = [warned(4, '30T11:00', '30T23:00', 2), warned(5, '31T10:00', '31T12:00', 1), warned(6, '30T11:00', '30T12:00', 1, 'A', 'warning_wind')];
+  const made = inOne(now as Events, coming as Events);
+  expect(made.now.map((e) => [e.event_id, e.t_end, e.severity])).toEqual([[1, '2026-12-30T23:00:00Z', 2], [2, '2026-12-30T11:00:00Z', 1], [3, '2026-12-30T11:00:00Z', null]]);
+  expect(made.coming.map((e) => e.event_id)).toEqual([6, 5]); // a pause of hours is an end
+});
+
+test('of what is over a few lines and a link, and the sources once at the end', async () => {
+  const past = Array.from({ length: 12 }, (_, i) => ({ ...event(100 + i, 'intervention_fire'), t_end: '2026-12-30T09:00:00Z' }));
+  show(<SafetyAndOutages />, DATA, [], [], past);
+  const link = await screen.findByRole('link', { name: 'All of them, and earlier ones' });
+  expect(link.getAttribute('href')).toMatch(/^\/events\?type=intervention&type=traffic_accident&type=reported_accident&type=power_cut&from=\d{4}-\d\d-\d\d$/);
+  expect(within(link.closest('div')!).getAllByRole('listitem')).toHaveLength(8);
 });
 
 test('the sentence counts what goes on, but never help to ill people', async () => {
@@ -79,9 +102,13 @@ test('the page: a year that is not over, the neighbours, accidents and earthquak
   show(<SafetyAndOutages />, DATA, [event(3, 'intervention_medical')]);
   const calls = await screen.findByRole('region', { name: 'Interventions by year' });
   expect(within(calls).getByText(/^2026, to .*: 5$/)).toBeInTheDocument();
-  expect(calls).toHaveTextContent('All: 16 a year in 2024–2025');
+  expect(calls).toHaveTextContent('All: 16 in the usual year, the median of 2024–2025.');
+  const columns = within(calls).getByRole('list');
+  act(() => columns.focus());
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(within(calls).getAllByText('2025: 21')).toHaveLength(2); // in the list, and said above it
   await userEvent.click(within(calls).getByRole('button', { name: 'Fires' }));
-  expect(calls).toHaveTextContent('Fires: 15 a year in 2024–2025');
+  expect(calls).toHaveTextContent('Fires: 15 in the usual year, the median of 2024–2025.');
   expect(within(calls).queryByRole('button', { name: 'False alarms' })).toBeNull(); // there were none
   const singly = () => within(calls).queryByRole('link', { name: 'The single events of 2026' })?.getAttribute('href') ?? null;
   expect(singly()).toBe('/events?type=intervention_fire&from=2026-01-01&to=2026-12-29');

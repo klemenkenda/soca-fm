@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Safety and outages, looked over with real data (code, D-237)
+
+- The usual year is the median of the last five whole years and no longer their mean, also per 1,000 inhabitants beside the neighbours: one exceptional year had doubled the mean. A year with at least twice the usual number is named with its number, its month with the most and the most frequent kind in it (`peak`).
+- What is over: interventions, accidents and power cuts of the last 30 days, at most eight lines, and a link to the events for the rest. Official warnings that follow each other for one hazard and region are one line, and count as one.
+- The number of a column is said above it for pointer, touch and arrow keys; every fifth year and every half year is written under its column. The sources stand once, at the end of the page.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: "What if" in a portal: landslides and wildfire (code)
 
 - New: `/org/<slug>/what-if`, for a portal whose definition has the module `scenarios`: how many buildings, residents (estimate, to the nearest ten) and important facilities stand in the zones of landslides and wildfire by degree, and the share of the buildings beside the neighbours. The sums are those of `GET /exposure`; no scenario is run and no right is new.

@@ -14,11 +14,14 @@ import { useNow } from '../../../hooks';
 import { placeName } from '../../../placeName';
 import { useOrg } from '../../context';
 import org from '../../org.module.css';
-import { meanOf, useSafety, useWatched, yearsOf, type Safety } from './data';
+import { Columns } from './Columns';
+import { inOne, outlierOf, PAST, useSafety, usualOf, useWatched, yearsOf, type Safety } from './data';
 import css from './safety.module.css';
 import './words';
 
 const DAY = 86_400_000;
+/** Of what is over, so many lines; the rest is on the page of the events. */
+const MOST = 8;
 const KINDS = ['all', 'fire', 'transport', 'natural', 'assistance', 'hazmat', 'rescue', 'false_alarm', 'other'];
 
 export function SafetyAndOutages() {
@@ -36,7 +39,7 @@ export function SafetyAndOutages() {
             <Rates data={data} />
             <Crashes data={data} />
             <Quakes data={data} />
-            <Attribution credits={data.attribution} />
+            <Sources data={data} />
           </>
         )}
       </Answer>
@@ -54,21 +57,33 @@ function Part({ title, lead, children }: { title: string; lead?: string; childre
   );
 }
 
+/** What goes on, comes and was, of the last 30 days. */
+function useAhead() {
+  const { ids } = useOrg();
+  // the same all day, or the list would be asked for anew with every tick of the clock
+  const start = new Date(Math.floor(useNow() / DAY) * DAY - 30 * DAY).toISOString();
+  return { start, now: useWatched('now', ids), coming: useWatched('coming', ids), over: useWatched('over', ids, start) };
+}
+
+/** Of all parts of the page together, once and at its end. */
+function Sources({ data }: { data: Safety }) {
+  const { now, coming, over } = useAhead();
+  const all = [data.attribution, now.credits, coming.credits, over.credits].flat();
+  return <Attribution credits={all.filter((c, i) => all.findIndex((x) => x.source === c.source) === i)} />;
+}
+
 function Ahead({ data }: { data: Safety }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const { ids } = useOrg();
   const reader = useReader();
-  // the same all day, or the list would be asked for anew with every tick of the clock
-  const start = new Date(Math.floor(useNow() / DAY) * DAY - 30 * DAY).toISOString();
-  const [now, coming, over] = [useWatched('now', ids), useWatched('coming', ids), useWatched('over', ids, start)];
-  const lists = [['now', now], ['coming', coming], ['over', over]] as const; // prettier-ignore
+  const { start, now, coming, over } = useAhead();
+  const ahead = now.items && coming.items && inOne(now.items, coming.items);
+  const lists = [['now', ahead?.now], ['coming', ahead?.coming], ['over', over.items?.slice(0, MOST)]] as const; // prettier-ignore
   const { power_cuts: cuts, meteoalarm: warnings } = data.since;
-  const credits = lists.flatMap(([, l]) => l.credits).filter((c, i, all) => all.findIndex((x) => x.source === c.source) === i);
   return (
     <Part title={t('orgSafety.ahead.title')}>
       {now.items?.length === 0 && coming.items?.length === 0 && <p className={org.quiet}>{t('orgSafety.ahead.none')}</p>}
-      {lists.map(([phase, { items }]) =>
+      {lists.map(([phase, items]) =>
         !items || (items.length === 0 && phase !== 'over') ? null : (
           <div key={phase}>
             <h3>{t(`orgSafety.ahead.${phase}`)}</h3>
@@ -76,42 +91,12 @@ function Ahead({ data }: { data: Safety }) {
             <ul className={css.lines}>
               {items.map((e) => <li key={e.event_id}>{lineOf(tell(e, reader))}</li>)}
             </ul>
+            {phase === 'over' && <p><Link to={`/events?${PAST.map((x) => `type=${x}`).join('&')}&from=${start.slice(0, 10)}`}>{t('orgSafety.ahead.all')}</Link></p>}
           </div>
         ),
       )}
       {cuts && warnings && <p className={org.quiet}>{t('orgSafety.ahead.since', { cuts: formatLocalDay(cuts, lang), warnings: formatLocalDay(warnings, lang) })}</p>}
-      <Attribution credits={credits} />
     </Part>
-  ); // prettier-ignore
-}
-
-interface Column {
-  key: string | number;
-  label: string;
-  value: number;
-  /** The usual value, a line across the column. */
-  usual?: number;
-  /** Not whole yet. */
-  part?: boolean;
-}
-
-function Columns({ columns, label, ends }: { columns: Column[]; label: string; ends: string[] }) {
-  const top = Math.max(1, ...columns.flatMap((c) => [c.value, c.usual ?? 0]));
-  return (
-    <>
-      <ul className={css.columns} aria-label={label}>
-        {columns.map((c) => (
-          <li key={c.key} title={c.label} data-part={c.part || undefined}>
-            <span className={css.hidden}>{c.label}</span>
-            <b style={{ height: `${(100 * c.value) / top}%` }} />
-            {c.usual !== undefined && <i style={{ bottom: `${(100 * c.usual) / top}%` }} />}
-          </li>
-        ))}
-      </ul>
-      <p className={css.ends} aria-hidden="true">
-        {ends.map((e) => <span key={e}>{e}</span>)}
-      </p>
-    </>
   ); // prettier-ignore
 }
 
@@ -121,6 +106,9 @@ function Singly({ type, until }: { type: string; until: string }) {
   const year = until.slice(0, 4);
   return <p><Link to={`/events?type=${type}&from=${year}-01-01&to=${until}`}>{t('orgSafety.singly', { year })}</Link></p>;
 }
+
+/** Every fifth year has its number under it. */
+const markOf = (year: number) => (year % 5 === 0 ? String(year) : undefined);
 
 /** By year in the municipality itself, all kinds or one. */
 function Calls({ data }: { data: Safety }) {
@@ -132,7 +120,10 @@ function Calls({ data }: { data: Safety }) {
   if (!calls || !own) return null;
   const known = KINDS.filter((k) => yearsOf(calls, own.entity_id, k).some((n) => n > 0));
   const values = yearsOf(calls, own.entity_id, kind);
-  const mean = meanOf(calls, values);
+  const usual = usualOf(calls, values);
+  const out = outlierOf(calls, values);
+  const peak = kind === 'all' && out && calls.peak?.year === out.year ? calls.peak : null;
+  const month = dateFormat(lang, { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const until = new Date(`${calls.until}T00:00:00Z`);
   const whole = calls.until.endsWith('-12-31');
   const day = dateFormat(lang, { day: 'numeric', month: 'numeric', timeZone: 'UTC' }).format(until);
@@ -147,13 +138,19 @@ function Calls({ data }: { data: Safety }) {
       </div>
       <Columns
         label={t(`orgSafety.kinds.${kind}`)}
-        ends={[String(calls.years[0]), String(calls.years.at(-1))]}
         columns={calls.years.map((year, i) => {
           const part = !whole && i === calls.years.length - 1;
-          return { key: year, value: values[i]!, part, label: t(part ? 'orgSafety.calls.part' : 'orgSafety.calls.year', { year, day, n: formatNumber(values[i]!, lang, 0) }) };
+          return { key: year, mark: markOf(year), value: values[i]!, part, label: t(part ? 'orgSafety.calls.part' : 'orgSafety.calls.year', { year, day, n: formatNumber(values[i]!, lang, 0) }) };
         })}
       />
-      {mean !== null && calls.rate_years && <p>{t('orgSafety.calls.mean', { kind: t(`orgSafety.kinds.${kind}`), n: formatNumber(mean, lang, mean < 10 ? 1 : 0), from: calls.rate_years[0], to: calls.rate_years[1] })}</p>}
+      {usual !== null && calls.rate_years && <p>{t('orgSafety.calls.usual', { kind: t(`orgSafety.kinds.${kind}`), n: formatNumber(usual, lang, 1), from: calls.rate_years[0], to: calls.rate_years[1] })}</p>}
+      {out && (
+        <p>
+          {t('orgSafety.calls.out', { year: out.year, n: formatNumber(out.n, lang, 0) })}
+          {peak && ` ${t('orgSafety.calls.peak', { month: month.format(Date.parse(peak.month)), n: formatNumber(peak.month_n, lang, 0) })}`}
+          {peak?.kind && ` ${t('orgSafety.calls.most', { kind: t(`orgSafety.kinds.${peak.kind}`), n: formatNumber(peak.kind_n ?? 0, lang, 0) })}`}
+        </p>
+      )}
       {/* "other" has what is never listed singly */}
       {kind !== 'other' && <Singly type={kind === 'all' ? 'intervention' : `intervention_${kind}`} until={calls.until} />}
     </Part>
@@ -165,13 +162,13 @@ function Months({ data }: { data: Safety }) {
   const months = data.interventions?.months ?? [];
   if (months.length === 0) return null;
   const name = dateFormat(i18n.language, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  // twice a year, under its own column
   const short = dateFormat(i18n.language, { month: 'short', year: 'numeric', timeZone: 'UTC' });
   return (
     <Part title={t('orgSafety.months.title')} lead={t('orgSafety.months.lead')}>
       <Columns
         label={t('orgSafety.months.title')}
-        ends={[months[0]!, months.at(-1)!].map((m) => short.format(Date.parse(m.month)))}
-        columns={months.map((m) => ({ key: m.month, value: m.n, usual: m.usual, label: t('orgSafety.months.of', { month: name.format(Date.parse(m.month)), n: m.n, usual: m.usual }) }))}
+        columns={months.map((m) => ({ key: m.month, mark: /-0[17]-/.test(m.month) ? short.format(Date.parse(m.month)) : undefined, value: m.n, usual: m.usual, label: t('orgSafety.months.of', { month: name.format(Date.parse(m.month)), n: m.n, usual: m.usual }) }))}
       />
     </Part>
   );
@@ -227,8 +224,7 @@ function Crashes({ data }: { data: Safety }) {
     <Part title={t('orgSafety.crashes.title')} lead={t('orgSafety.crashes.lead', { day: dateFormat(lang, { dateStyle: 'medium', timeZone: 'UTC' }).format(Date.parse(found.until)) })}>
       <Columns
         label={t('orgSafety.crashes.title')}
-        ends={[String(found.years[0]), String(found.years.at(-1))]}
-        columns={found.years.map((year, i) => ({ key: year, value: own.all[i]!, part: i === found.years.length - 1 && !found.until.endsWith('-12-31'), label: t('orgSafety.crashes.year', said(i)) }))}
+        columns={found.years.map((year, i) => ({ key: year, mark: markOf(year), value: own.all[i]!, part: i === found.years.length - 1 && !found.until.endsWith('-12-31'), label: t('orgSafety.crashes.year', said(i)) }))}
       />
       {at >= 0 && <p>{t('orgSafety.crashes.whole', said(at))}</p>}
       <Singly type="traffic_accident" until={found.until} />

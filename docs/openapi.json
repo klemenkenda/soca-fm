@@ -11929,6 +11929,16 @@
             "title": "Months",
             "type": "array"
           },
+          "peak": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Peak"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "rate_years": {
             "anyOf": [
               {
@@ -17071,6 +17081,61 @@
           "password"
         ],
         "title": "PasswordLogin",
+        "type": "object"
+      },
+      "Peak": {
+        "additionalProperties": false,
+        "description": "Of the year with the most among `rate_years`, in the municipality of the portal: when, and what.",
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most frequent in that month; null where that is `other`.",
+            "title": "Kind"
+          },
+          "kind_n": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind N"
+          },
+          "month": {
+            "description": "With the most in that year.",
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "month_n": {
+            "title": "Month N",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "n",
+          "month",
+          "month_n"
+        ],
+        "title": "Peak",
         "type": "object"
       },
       "Place": {
@@ -24711,7 +24776,7 @@
                 "type": "null"
               }
             ],
-            "description": "A year per 1,000 inhabitants, over `rate_years`.",
+            "description": "Per 1,000 inhabitants in the usual year: the median of `rate_years`.",
             "title": "Rate"
           }
         },
@@ -38091,7 +38156,7 @@
     },
     "/api/v1/org/{slug}/boards/safety": {
       "get": {
-        "description": "Interventions of the 112 system by kind and year for each municipality, per 1,000 inhabitants, and by month for the\nmunicipality of the portal; road accidents of the police by year and severity; earthquakes located there. Only from what\nthe caller may see; a part that is null has nothing. Help with ill people is only in the total and in `other`. What goes\non now, power cuts and official warnings are events (`/events`); `since` tells from when they are collected.",
+        "description": "Interventions of the 112 system by kind and year for each municipality, per 1,000 inhabitants in the usual year, and by month for the\nmunicipality of the portal; road accidents of the police by year and severity; earthquakes located there. Only from what\nthe caller may see; a part that is null has nothing. Help with ill people is only in the total and in `other`. What goes\non now, power cuts and official warnings are events (`/events`); `since` tells from when they are collected.",
         "operationId": "safety_and_outages_api_v1_org__slug__boards_safety_get",
         "parameters": [
           {
