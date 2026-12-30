@@ -4,22 +4,19 @@ import { useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { EventItem } from '../../api/queries';
-import { eventColour, quakeColour, quantityColour } from '../../colours';
-import { GLYPHS, kindOf as kindOfEvent } from '../../components/board/marks';
+import { quantityColour } from '../../colours';
 import type { Cut } from '../../components/cuts/cuts';
 import { useReader } from '../../components/events/EventPhases';
 import { Link } from '../../components/Link';
-import { ROAD_GLYPHS } from '../../components/roadWeather/glyphs';
-import { lineOf, roadWeather, tell } from '../../eventLine';
+import { lineOf, tell } from '../../eventLine';
 import { ageSeconds, formatAge, formatNumber, formatUnit } from '../../format';
 import { useNow } from '../../hooks';
-import { groupOfImportant } from '../../important';
 import { placeName } from '../../placeName';
+import { signOf } from '../signs';
 import css from './area.module.css';
 import type { Item } from './AreaMap';
 import { waterColour, type Kind, type Place, type Value, type Water, type Way } from './data';
 
-const BOLT = 'M13 2 5 13.500h5.500L9.500 22 19 9.500h-6z';
 /** Of what a place sends, what its card says, in this order. */
 const SAID: Record<Kind, string[]> = {
   gauge: ['discharge', 'water_level', 'water_temperature'],
@@ -89,13 +86,6 @@ const Glyph = ({ d, colour }: { d: string; colour: string }) => (
   </svg>
 );
 
-/** What an event is drawn with; the same as in the lists and on the board of the country. */
-export function signOf(e: EventItem): { d: string; colour: string } {
-  if (e.type.startsWith('power_cut')) return { d: BOLT, colour: eventColour('power_cut') };
-  const kind = kindOfEvent(e);
-  const d = kind ? GLYPHS[kind] : ROAD_GLYPHS[roadWeather(e) ?? 'other'];
-  return { d, colour: e.type === 'earthquake' ? quakeColour(e.magnitude) : eventColour(groupOfImportant(e.type) ?? e.type) };
-}
 export const Sign = ({ e }: { e: EventItem }) => <Glyph {...signOf(e)} />;
 
 /** Those at one place together: an incident of which only the municipality is known stands in the middle of it. */

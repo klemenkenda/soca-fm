@@ -2815,8 +2815,13 @@ for (const width of [1280, 390])
     const first = page.getByRole('region', { name: 'Map: Municipality of Example' });
     await expect(first).toBeInViewport({ ratio: 0.5 });
     await expect(first.locator('.leaflet-focus-pane path')).toHaveCount(2);
-    await expect(first.locator('.leaflet-alerts-pane .leaflet-marker-icon').filter({ hasText: /^2$/ })).toHaveCount(1);
+    await expect(first.locator('.leaflet-events-pane .leaflet-marker-icon').filter({ hasText: /^2$/ })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Expand the layers' })).toBeVisible();
+    // beside it the same fires as a list; one that is pointed at is marked on the map
+    const before = page.getByRole('region', { name: 'Previous events' });
+    await before.getByRole('button', { name: /fire/i }).first().hover();
+    await expect(first.locator('.leaflet-alerts-pane .leaflet-marker-icon')).toHaveCount(1);
+    await expect(page.getByRole('region', { name: 'Events by hour, last 7 days' })).toBeVisible();
     await page.screenshot({ path: info.outputPath(`portal-first-${width}.png`), fullPage: true });
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await fits();
@@ -2936,7 +2941,7 @@ for (const width of [1280, 390])
     ].map((s) => ({ ...s, municipality_id: own }));
     await serveApi(page, table);
     await page.goto('/org/example');
-    const rivers = page.getByRole('region', { name: 'Water in the rivers now' });
+    const rivers = page.getByRole('region', { name: 'Rivers and streams now' });
     for (const words of ['oxygen 12 mg/L', 'oxygen saturation 98 %', 'temperature 4.2 °C', 'pH 8.1', 'redox 210 mV']) await expect(rivers.getByRole('link', { name: words, exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Temperature, humidity and noise' })).toContainText('noise, whole day 57');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

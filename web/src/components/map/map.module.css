@@ -8,13 +8,14 @@
 
 .page[data-panel='hidden'] { grid-template-columns: 44px minmax(0, 1fr) auto; }
 /* on a page with other things: a large part of the window, the layers put away */
-.page[data-brief]:not([data-full], :fullscreen) { height: clamp(440px, 68vh, 860px); min-height: 0; margin: 0; }
-.page[data-brief] .drawer { max-width: 100%; }
+.page[data-brief]:not([data-full], :fullscreen) { height: var(--brief-map, 480px); min-height: 0; margin: 0; }
+.page[data-brief] { position: relative; }
+/* a place over the map, which has no room to give away */
+.page[data-brief] .drawer { position: absolute; z-index: 700; top: 0; right: 0; bottom: 0; width: min(380px, 100%); box-sizing: border-box; background: var(--panel-solid); box-shadow: var(--shadow-pop); }
 @media (max-width: 900px) {
   .page[data-brief]:not([data-full], :fullscreen) { height: auto; grid-template-columns: 1fr; grid-template-rows: auto; }
   .page[data-brief][data-panel='hidden']:not([data-full], :fullscreen) { grid-template-columns: 40px minmax(0, 1fr); }
   .page[data-brief] .mapArea { height: 62vh; }
-  .page[data-brief] .drawer { grid-column: 1 / -1; }
 }
 .strip { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 12px 0; border-right: 1px solid var(--line); }
 .strip button, .minimize {
