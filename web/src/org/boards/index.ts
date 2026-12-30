@@ -5,9 +5,8 @@ import { lazy } from 'react';
 import { useNow as useAirNoise } from './air-noise/useNow';
 import type { Board } from './board';
 import { useNow as useFloods } from './floods/useNow';
-import { useNow as useTraffic } from './traffic/useNow';
-
 import { useNow as useRiverWater } from './riverWater/useNow';
+import { useNow as useTraffic } from './traffic/useNow';
 
 export const BOARDS: Board[] = [
   { name: 'air-noise', label: 'airNoise.title', icon: 'air', useNow: useAirNoise, Page: lazy(() => import('./air-noise/AirAndNoise').then((m) => ({ default: m.AirAndNoise }))) },
