@@ -230,19 +230,6 @@ export function Shell({ pages }: { pages: Page[] }) {
         </Link>
         <nav id="main-nav" className={css.nav} aria-label={t('nav.label')}>
           <ul>
-            {(me.data?.orgs ?? []).map((org) => (
-              <li key={org.slug}>
-                <NavLink
-                  to={`/org/${encodeURIComponent(org.slug)}`}
-                  onClick={() => setMenuOpen(false)}
-                  title={mini ? org.title : undefined}
-                  className={({ isActive }) => (isActive ? css.active : undefined)}
-                >
-                  <Icon name="org" />
-                  <span className={css.label}>{org.title}</span>
-                </NavLink>
-              </li>
-            ))}
             {visible.map((page) => (
               <li key={page.path}>
                 <NavLink

@@ -82,11 +82,12 @@ test('somebody else is told that there is no such page', async () => {
   expect(screen.queryByRole('heading', { name: 'Example' })).toBeNull();
 });
 
-test('the menu leads to the portals of the reader', async () => {
-  stubApi(TABLE);
-  await renderApp('/org/example');
+test('the menu of the whole site names no portal, not even to its member', async () => {
+  stubApi({ ...TABLE, 'GET /api/v1/sources': { body: { items: [], next: null } } });
+  await renderApp('/licences');
   const menu = await screen.findByRole('navigation', { name: 'Main menu' });
-  expect(within(menu).getByRole('link', { name: 'Example' })).toHaveAttribute('href', '/org/example');
+  expect(await within(menu).findByRole('link', { name: 'Scenarios' })).toBeInTheDocument(); // it is known who reads
+  expect(within(menu).queryByRole('link', { name: 'Example' })).toBeNull();
 });
 
 test('the pages are those of its modules, in its order, and one unknown here is passed over', () => {

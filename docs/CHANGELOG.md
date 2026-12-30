@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The general menu names no portal (code)
+
+- The portal of an organisation is reached by its own address only; the menu of the whole site no longer shows it, to nobody.
+- To deploy: build the web.
+
 ## 2026-12-30: A portal shows the last laboratory samples of the rivers (code)
 
 - A card of its own on the first page: for each place the date of the last sample, five measurements, and the others behind one line. They are no longer missing only because they are not of today, and they do not stand among the values of now.
