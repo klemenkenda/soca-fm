@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Route, Routes, useParams } from 'react-router';
 
-import { NavLink, Within } from '../components/Link';
+import { NavLink } from '../components/Link';
 import { ApiError } from '../api/client';
 import { useMapBase, type MapBase } from '../api/queries';
 import { TabName } from '../components/TabName';
@@ -20,10 +20,7 @@ import { ORG_PAGES, type OrgPage } from './pages';
 
 for (const [lang, words] of [['en', en], ['sl', sl]] as const) i18n.addResourceBundle(lang, 'translation', { org: words }, true, false);
 
-/** Pages of the site that a portal neither has nor leads to: their names stand there without a link. */
-const CLOSED = ['catalogue', 'catalogue/sources/:name'];
-
-/** The pages of an organisation: those that every one has, and those of its modules that there are, in its order. */
+/** The pages of an organisation: the first, and those of its modules that there are, in its order. */
 export const pagesOf = (modules: string[]): OrgPage[] => [
   ...ORG_PAGES.filter((p) => !p.module),
   ...modules.flatMap((m) => ORG_PAGES.filter((p) => p.module === m)),
@@ -90,7 +87,7 @@ function Frame({ answer, base }: { answer: OrgAnswer; base: MapBase }) {
       </header>
       <nav className={css.nav} aria-label={t('org.nav.label', { name: org.name })}>
         <ul>
-          {pages.map((p) => p.label && (
+          {pages.map((p) => (
             <li key={p.path}>
               <NavLink to={p.path ? `${root}/${p.path}` : root} end={p.path === ''}>
                 {t(p.label)}
@@ -99,14 +96,12 @@ function Frame({ answer, base }: { answer: OrgAnswer; base: MapBase }) {
           ))}
         </ul>
       </nav>
-      <Within root={root} paths={pages.map((p) => p.path)} closed={CLOSED}>
       <Suspense fallback={<Loading />}>
         <Routes>
           {pages.map((p) => (p.path === '' ? <Route key="first" index element={draw(p)} /> : <Route key={p.path} path={p.path} element={draw(p)} />))}
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
-      </Within>
       </div>
     </OrgContext>
   ); // prettier-ignore

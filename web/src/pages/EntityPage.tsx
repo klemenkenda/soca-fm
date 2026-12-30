@@ -87,7 +87,7 @@ function Nearby({ lon, lat }: { lon: number; lat: number }) {
 /** The API gives this many series of a place, in the order they were taken in; only whole Slovenia has more. */
 const MOST = 500;
 
-/** With `crumb` it stands within another page, which has a heading of its own: then the way back is the one given. */
+/** `crumb`: another way back than the catalogue, for a page shown in a portal. */
 export function EntityPage({ crumb }: { crumb?: ReactNode } = {}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -97,7 +97,6 @@ export function EntityPage({ crumb }: { crumb?: ReactNode } = {}) {
   const me = useMe();
   const now = useNow();
   const [chosen, setChosen] = useState<number | null>(null);
-  const Title = crumb ? 'h2' : 'h1';
 
   return (
     <>
@@ -132,7 +131,7 @@ export function EntityPage({ crumb }: { crumb?: ReactNode } = {}) {
           return (
             <>
               <TabName name={placeName(data.name, t)} />
-              <Title>{placeName(data.name, t)}</Title>
+              <h1>{placeName(data.name, t)}</h1>
               {data.valid_to && (
                 <p role="note">
                   <span className={css.chip} data-level="warning">

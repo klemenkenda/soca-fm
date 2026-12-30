@@ -22,7 +22,7 @@ import { formatCount, formatInstant, formatNumber, formatPeriod, formatUnit, pla
 import { placeName } from '../placeName';
 import css from './page.module.css';
 
-/** With `crumb` it stands within another page, as `EntityPage` does. */
+/** `crumb`: another way back than the catalogue, for a page shown in a portal. */
 export function SeriesPage({ crumb }: { crumb?: ReactNode } = {}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -30,7 +30,6 @@ export function SeriesPage({ crumb }: { crumb?: ReactNode } = {}) {
   const series = useSeries(id);
   const quantities = useQuantities(lang);
   const me = useMe();
-  const Title = crumb ? 'h2' : 'h1';
   const insider = hasRole(me.data, 'viewer'); // the catalogue is for those who are logged in
 
   return (
@@ -46,7 +45,7 @@ export function SeriesPage({ crumb }: { crumb?: ReactNode } = {}) {
           return (
             <>
               <TabName name={[data.place && placeName(data.place, t), name].filter(Boolean).join(', ')} />
-              <Title>{name}</Title>
+              <h1>{name}</h1>
               {lead && <p className={css.lead}>{lead}</p>}
               {english && (
                 <p className={css.lead} lang="en">
