@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, people, power, radiation, READER, refusedOn, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -2799,3 +2799,23 @@ test('the helper: a question, its steps, the answer in blocks, what was sent, an
   await expect(panel).toHaveCount(0);
   expect(api.unexpected).toEqual([]);
 });
+
+for (const width of [1280, 390])
+  test(`the portal of an organisation at ${width} pixels: what lies there, and no page wider than the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await serveApi(page, org(answers(READER)));
+    await page.goto('/org/example');
+    await expect(page.getByRole('heading', { level: 1, name: 'Municipality of Example' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Rivers and streams now' })).toContainText('A gauge at the upper bridge');
+    await expect(page.getByRole('region', { name: 'Stations that have gone silent' })).toContainText('A gauge at the lower bridge');
+    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await fits();
+    const pages = page.getByRole('navigation', { name: 'Pages: Municipality of Example' });
+    await pages.getByRole('link', { name: 'Forecasts' }).click();
+    await expect(page.getByRole('cell', { name: /A gauge at the upper bridge/ })).toBeVisible();
+    await expect(page.getByText('A gauge far away')).toHaveCount(0);
+    await fits();
+    await pages.getByRole('link', { name: 'Dashboards' }).click();
+    await expect(page.getByText('Dashboards chosen for this municipality.')).toBeVisible();
+    await fits();
+  });

@@ -46,6 +46,12 @@ const paths: Record<string, ReactNode> = {
       <path d="M7 7h.01M7 17h.01M11 7h6M11 17h6" />
     </>
   ),
+  org: (
+    <>
+      <path d="M3.5 9.5 12 4l8.5 5.500z" />
+      <path d="M5.5 9.500V18M10 9.500V18M14 9.500V18M18.500 9.500V18M3.500 20h17" />
+    </>
+  ),
   map: (
     <>
       <path d="M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6 9 4z" />
