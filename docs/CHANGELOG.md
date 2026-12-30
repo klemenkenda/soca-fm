@@ -10,6 +10,12 @@ Times are local (CET) unless marked UTC.
 - Of the neighbours only water, weather and air are drawn. Values older than six hours and wells have no card. One warning of each hazard, the worst.
 - The emblem of the municipality stands beside its name.
 - In place of the long list of licences there is a link to the portal's page of data and licences.
+
+## 2026-12-30: The first page of a portal: a smaller map with the events beside it (code)
+
+- Beside the map a list: what goes on and is announced, and the events of the last 30 days, with older ones a click away. Pointing at one marks it on the map, a click opens it there. Below it the week by hour.
+- One card for the rivers, a line for each gauge or sensor, the municipality's own sensors first and the gauges upstream with the usual travel time below. Dust always with the neighbouring municipalities. The cards leave no holes. The card of the incidents of the last 24 hours is gone.
+- The marks of events on the map are smaller and lie under the sensors.
 - To deploy: build the web.
 
 ## 2026-12-30: The rivers and floods of a municipality, a dashboard of its portal (code)

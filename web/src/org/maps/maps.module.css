@@ -2,6 +2,8 @@
 .under { --page-top: 0px; }
 
 /* an event of the last days on the map of the first page */
-.event { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 28px; height: 28px; border: 2px solid var(--panel-solid); border-radius: 50%; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
-.event svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.event b { position: absolute; top: -8px; right: -9px; min-width: 16px; padding: 0 3px; font: 700 11px/16px var(--sans); text-align: center; color: var(--fg); background: var(--panel-solid); border-radius: 8px; }
+.event { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 20px; height: 20px; border: 1.5px solid var(--panel-solid); border-radius: 50%; box-shadow: 0 1px 3px rgb(0 0 0 / 0.35); }
+.event svg { width: 12px; height: 12px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.event b { position: absolute; top: -8px; right: -9px; min-width: 14px; padding: 0 2px; font: 700 10px/14px var(--sans); text-align: center; color: var(--fg); background: var(--panel-solid); border-radius: 7px; }
+/* the one that is pointed at in the list */
+.pointed { display: block; box-sizing: border-box; width: 40px; height: 40px; border: 4px solid var(--accent); border-radius: 50%; box-shadow: 0 0 0 3px var(--panel-solid), inset 0 0 0 2px var(--panel-solid); }

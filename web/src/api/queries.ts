@@ -781,6 +781,8 @@ export function useSaveDashboard() {
 }
 
 export interface EventFilter {
+  /** entity ids: only what lies there */
+  municipality?: number[];
   start?: string;
   bbox?: string;
   type?: string[];
