@@ -69,7 +69,7 @@ MAY = {
     "scenarios/exposure.py:_SHAPE": "around the entity that was asked for by its number",
     "store/queries/exposure.py:exposure": "``m``: municipalities",
     "store/queries/events.py:counts": "``o``: the place asked for by its number, whose events stay readable",
-    "store/queries/events.py:events": "``x``: from an event without a position to the place it names",
+    "store/queries/events.py:_in_towns": "``x``: from an event without a position to the place it names",
     "auth/access.py:_opened": "whether a member may see a place that is not public, also after it has ended",
     "chat/tools.py:_middle": "the place asked for by its number; those around it are listed by registry.entities",
     "chat/worker.py:_where": "the page that the person has open, by its number; the model is told that it has ended",
