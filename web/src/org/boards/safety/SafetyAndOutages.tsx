@@ -1,6 +1,6 @@
 // "What happens here, is it more than usual, and more than next door?": what goes on and is announced, the interventions
 // of the 112 system, the accidents of the police and the earthquakes.
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Attribution } from '../../../components/Attribution';
@@ -9,6 +9,7 @@ import { Answer } from '../../../components/states';
 import status from '../../../components/status/status.module.css';
 import { lineOf, tell } from '../../../eventLine';
 import { dateFormat, formatLocalDay, formatNumber } from '../../../format';
+import { useNow } from '../../../hooks';
 import { placeName } from '../../../placeName';
 import { useOrg } from '../../context';
 import org from '../../org.module.css';
@@ -58,7 +59,8 @@ function Ahead({ data }: { data: Safety }) {
   const { ids } = useOrg();
   const reader = useReader();
   const until = data.interventions?.until;
-  const start = useMemo(() => new Date(Math.floor(Date.now() / DAY) * DAY - 30 * DAY).toISOString(), []);
+  // the same all day, or the list would be asked for anew with every tick of the clock
+  const start = new Date(Math.floor(useNow() / DAY) * DAY - 30 * DAY).toISOString();
   const [now, coming, over] = [useWatched('now', ids, until), useWatched('coming', ids, until), useWatched('over', ids, until, start)];
   const lists = [['now', now], ['coming', coming], ['over', over]] as const; // prettier-ignore
   const { power_cuts: cuts, meteoalarm: warnings } = data.since;
