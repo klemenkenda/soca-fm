@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 
 import { api, ApiError, unwrap, type Schemas } from '../api/client';
 
-export type OrgAnswer = Schemas['Org'];
+// the client gives a box as a list of numbers, not as four
+export type OrgAnswer = Omit<Schemas['Org'], 'bbox' | 'bbox_around'> & { bbox: number[]; bbox_around: number[] };
 export type OrgSensors = Schemas['OrgSensors'];
 export type OrgStation = OrgSensors['stations'][number];
 export type OrgSeries = OrgStation['series'][number];

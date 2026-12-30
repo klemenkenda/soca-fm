@@ -13,7 +13,7 @@ import en from '../i18n/locales/org/en.json';
 import sl from '../i18n/locales/org/sl.json';
 import { NotFound } from '../pages/NotFound';
 import { useOrgAnswer, type OrgAnswer } from './api';
-import { OrgContext, type Area, type Org } from './context';
+import { OrgContext, type Area, type Box, type Org } from './context';
 import css from './org.module.css';
 import { ORG_PAGES, type OrgPage } from './pages';
 
@@ -37,8 +37,8 @@ export function orgOf(answer: OrgAnswer, base: MapBase): Org {
       const geometry = outline.get(n.entity_id);
       return geometry ? [{ ...n, geometry }] : [];
     }),
-    box: answer.bbox,
-    around: answer.bbox_around,
+    box: answer.bbox as Box,
+    around: answer.bbox_around as Box,
     dashboards: answer.dashboards,
   };
 }
