@@ -2,8 +2,8 @@
 // markup of the model.
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import { formatLocalDay, formatNumber, formatUnit } from '../../format';
 import { Loading } from '../states';
 import words from '../../i18n/locales/chat/en.json';

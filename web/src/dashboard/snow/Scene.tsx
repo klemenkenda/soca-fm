@@ -1,7 +1,7 @@
 // The snow at the hut: a photograph in which it rises and sinks with the slider, against a pole with metres.
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
 
+import { Link } from '../../components/Link';
 import { Attribution } from '../../components/Attribution';
 import { formatTime } from '../../format';
 import { useWidth } from '../buoy/parts';

@@ -1,8 +1,9 @@
 // One dashboard: its widgets with the reader's filters, which are in the address to be shared; and,
 // for those who may, its editor (`/dashboards/new`, `?edit=1`).
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 
+import { Link, useGo } from '../components/Link';
 import { TabName } from '../components/TabName';
 import { useDashboard, useQuantities, type DashboardChange } from '../api/queries';
 import { Answer } from '../components/states';
@@ -34,7 +35,7 @@ const OFFERED = [
 
 export function DashboardPage() {
   const slug = useParams().slug!;
-  const navigate = useNavigate();
+  const navigate = useGo();
   if (slug === 'new')
     return (
       <Guard least="analyst">

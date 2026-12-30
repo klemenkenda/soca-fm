@@ -1,8 +1,8 @@
 // What is going on in the municipality and beside it: warnings, rivers and wells, air, events, and stations that are silent.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../components/Link';
 import { useAlerts, useExpected, type LatestItem } from '../api/queries';
 import { AlertList } from '../components/alerts/AlertList';
 import { OfficialWarnings } from '../components/alerts/OfficialWarnings';

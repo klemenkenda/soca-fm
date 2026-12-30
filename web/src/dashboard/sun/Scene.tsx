@@ -1,7 +1,7 @@
 // One day of sun, water and price: the valley moves with the hours, and so do the gauge and the two pictures below.
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
 
+import { Link } from '../../components/Link';
 import { useMe } from '../../api/queries';
 import { Attribution } from '../../components/Attribution';
 import { Answer } from '../../components/states';

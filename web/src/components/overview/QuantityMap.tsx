@@ -2,8 +2,8 @@
 // same values as a table, and whose they are. The overview and the dashboards draw it.
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import { useLatest, useMapBase, useQuantities, type LatestItem } from '../../api/queries';
 import { formatAge, formatNumber, formatUnit, plainCode } from '../../format';
 import { Attribution } from '../Attribution';

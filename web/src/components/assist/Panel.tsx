@@ -2,8 +2,8 @@
 // and what was sent. All words of the model are plain text; links are made here, from ids.
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import { underWay, useJudge, useSent, type Assessment, type AssistAnswer, type AssistCase } from '../../api/assist';
 import { formatDuration, formatLocalDay, formatNumber, formatTime } from '../../format';
 import page from '../../pages/page.module.css';

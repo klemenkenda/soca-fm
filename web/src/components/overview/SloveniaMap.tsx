@@ -3,8 +3,8 @@
 // the mark; a station opens its series.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
 
+import { useGo } from '../Link';
 import type { MapBase } from '../../api/queries';
 import { BOX, HEIGHT, inBox, pathOf, project, WIDTH } from './geo';
 import css from './overview.module.css';
@@ -48,7 +48,7 @@ interface Props {
 
 export function SloveniaMap({ base, stations = [], cells = [], cellDeg = 0.05, label, dot = 8 }: Props) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const navigate = useGo();
   const [tip, setTip] = useState<{ x: number; y: number; body: ReactNode } | null>(null);
   const show = (x: number, y: number, body: ReactNode) => setTip({ x: (100 * x) / WIDTH, y: (100 * y) / HEIGHT, body });
 

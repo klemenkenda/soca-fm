@@ -2,8 +2,9 @@
 // is, and for every series what is measured now, what is expected and how good such forecasts were.
 import { useMemo, useState, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
+import { Link } from '../components/Link';
 import {
   useForecastCurves,
   useForecastGroups,

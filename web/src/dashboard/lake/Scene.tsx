@@ -1,7 +1,7 @@
 // The lake itself: its floor as it lies between the hills, filling and emptying with the slider below it.
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Link } from 'react-router';
 
+import { Link } from '../../components/Link';
 import { Attribution } from '../../components/Attribution';
 import { useWidth } from '../buoy/parts';
 import { Controls, usePlay } from '../through/play';

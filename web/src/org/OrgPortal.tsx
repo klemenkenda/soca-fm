@@ -2,8 +2,9 @@
 // show only what lies there and beside it. For its members and admins; everybody else is told that there is no such page.
 import { Suspense, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { NavLink, Route, Routes, useParams } from 'react-router';
+import { Route, Routes, useParams } from 'react-router';
 
+import { NavLink } from '../components/Link';
 import { ApiError } from '../api/client';
 import { useMapBase, type MapBase } from '../api/queries';
 import { TabName } from '../components/TabName';

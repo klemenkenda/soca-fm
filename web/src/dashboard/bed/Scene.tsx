@@ -1,7 +1,7 @@
 // The river cut open at Petanjci: the same flow, year by year, and the water ever lower beside a person.
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
 
+import { Link } from '../../components/Link';
 import { Attribution } from '../../components/Attribution';
 import { useWidth } from '../buoy/parts';
 import board from '../dashboard.module.css';

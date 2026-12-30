@@ -1,8 +1,8 @@
 // Two cards of the overview: how the water in the rivers is, and what the sensors in the towns say. Both read the list
 // of the measuring places, which the overview has anyway: one that sends another of these quantities appears by itself.
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../components/Link';
 import { useQuantities } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { impossible, insteadOf } from '../components/possible';

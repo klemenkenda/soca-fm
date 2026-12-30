@@ -1,7 +1,7 @@
 // Whether we have what a power plant produces, and where to look instead (D-175).
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import type { Schemas } from '../../api/client';
 import { useMe, useSeriesList } from '../../api/queries';
 import css from './map.module.css';
