@@ -16,7 +16,7 @@
 #   covariates   weather forecasts the models may read as known future (weather.py): a `source` whose
 #                runs are in forecast_value, and `fields`, each a `variable` of the source and `how`
 #                it is put on the steps: level (read between its values), rate (a sum counted from
-#                the start of the run, as the amount per step), speed (of `variables` u and v).
+#                the start of the run, as the amount per step), mean (of the level over the step), speed (of `variables` u and v).
 #                The source must be named under publication_lag
 #   every/offset the schedule: issue times are offset past every whole `every`, UTC. The live groups
 #                are issued at 02:20, 08:20, 14:20 and 20:20 UTC (D-092): ECMWF's 00 and 12 UTC runs
@@ -291,6 +291,38 @@ groups:
       - source: arso_hydro
         keys: [soca:cerknica:level:daily]
         kind: derived
+
+  water_temperature:
+    title: Temperature of the Sora rivers, daily means of today and the next three days (early trial)
+    enabled: true
+    step: 1D
+    horizon: 4
+    context: 42
+    min_context: 2       # the last two daily means are all that the model reads: a young sensor has no more
+    max_stale: 0         # it starts from yesterday
+    season: 1            # the reference is "no change since the last day"
+    every: 1D
+    offset: 500min       # 08:20 UTC, like the groundwater: ECMWF's run of 00 UTC is in by then
+    means: true
+    readings_every: 30min  # of arso_live, whose series have no period; a day needs three quarters of them
+    # equations for the change of the daily mean, fitted on 2023 and 2024 (water_temp.py, D-234)
+    models: [persistence, seasonal_naive, water_temp]
+    shown: water_temp
+    # the band held 67 and 63 % on the second and third day of 19 November to 30 December 2026; the factors are from the
+    # same days, so to be judged on later ones
+    calibration:
+      water_temp: {25: 1.35, 49: 1.35, 73: 1.1}
+    covariates:
+      source: ecmwf_opendata
+      fields:
+        air: {variable: 2t, how: mean}
+    select:
+      - source: arso_live
+        keys:
+          - arso:hydro:surface:4230:water_temp_c:live
+          - arso:hydro:surface:4298:water_temp_c:live
+          - arso:hydro:surface:4200:water_temp_c:live
+    history: [arso_hydro]
 
   groundwater_hourly:
     title: Groundwater level below the surface, hourly pages of ARSO (last 30 days, and summer 2020)
