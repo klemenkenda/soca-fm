@@ -11,6 +11,11 @@ Times are local (CET) unless marked UTC.
 - Restricted sources come only by the rights of who asks, and the answers are not kept in the shared cache.
 - To deploy: pull, `jobs restart api`, build the web. An admin adds `traffic` to `boards` in the definition and runs `org set`.
 
+## 2026-12-30: The board of a portal: only the water and what happens have words on the map (code)
+
+- With real data the cards still covered the municipality. Air, weather and roads of its own now stand in a list at the side, "In the municipality now". A power cut planned for later than the next day is not shown as the state of now. The sentence no longer repeats the warnings beside it.
+- To deploy: build the web.
+
 ## 2026-12-30: Air and noise, a dashboard of a portal (code, D-237)
 
 - New: `GET /org/{slug}/boards/air-noise` and the page `web/src/org/boards/air-noise`: the dust sensors of the municipality beside those of its neighbours and the nearest official station. The last 24 hours, 14 days, the hour of the day, calm air and temperature inversion against the other hours, and the noise by day and night. WHO's and the EU's values for a day are drawn as lines, with the note that small sensors are no official measurement.

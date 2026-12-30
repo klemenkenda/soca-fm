@@ -31,8 +31,8 @@ const SAID: Record<Kind, string[]> = {
   other: [],
 };
 const MOST: Record<Kind, number> = { gauge: 3, water: 2, air: 1, weather: 2, road: 2, ground: 1, other: 0 };
-/** How many of the municipality's own places have words, where one kind has many: the water always. */
-const CARDS: Partial<Record<Kind, number>> = { gauge: Infinity, water: Infinity, weather: 3, air: 3, road: 2 };
+/** How many of the municipality's other places the side of the board tells; on the map only the water has words. */
+const BESIDES: [Kind, number][] = [['weather', 1], ['air', 4], ['road', 2]];
 /** Of the neighbours only this is shown: their bicycles, roads and wells would hide the municipality itself. */
 const BESIDE = new Set<Kind>(['gauge', 'water', 'weather', 'air']);
 const ORDER: Kind[] = ['gauge', 'water', 'weather', 'air', 'road', 'ground', 'other'];
@@ -59,6 +59,43 @@ export const toneOfPlace = (p: Place, water: Water | undefined): string =>
 
 /** As `say`, with a unit where the code of the unit has no sign of its own. */
 const sayOf = (v: Value, t: TFunction, lang: string) => (v.quantity === 'traffic_flow' ? t('org.area.vehicles', { n: formatNumber(v.value, lang, 0) }) : say(v, lang));
+
+/** Its newest values that are still of now, in the order in which they are said. */
+const freshOf = (p: Place, now: number): Value[] =>
+  SAID[p.kind].flatMap((q) => p.values.find((v) => v.quantity === q && ageSeconds(v.ts, now) <= OLD_S) ?? []).slice(0, MOST[p.kind]);
+
+/** Air, weather and roads of the municipality itself, as a list beside the map. */
+export function Besides({ places }: { places: Place[] }) {
+  const { t, i18n } = useTranslation();
+  const now = useNow();
+  const lang = i18n.language;
+  const rows = BESIDES.flatMap(([kind, most]) => places.filter((p) => p.own && p.kind === kind && freshOf(p, now).length > 0).slice(0, most));
+  if (rows.length === 0) return null;
+  return (
+    <section className={css.part} aria-label={t('org.board.here')}>
+      <h2>{t('org.board.here')}</h2>
+      <ul className={css.rows}>
+        {rows.map((p) => (
+          <li key={p.id}>
+            <span className={css.named}>
+              <span className={css.dot} style={{ '--tone': toneOfPlace(p, undefined) } as CSSProperties} />
+              <Link to={`/entities/${p.id}`}>{placeName(p.name, t)}</Link>
+            </span>
+            <span>
+              {freshOf(p, now).map((v, i) => (
+                <span key={v.series_id}>
+                  {i > 0 && ' · '}
+                  {p.kind === 'air' && <small>{t(`org.area.quantity.${v.quantity}`)} </small>}
+                  <b>{sayOf(v, t, lang)}</b>
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 function PlaceCard({ place, water }: { place: Place; water: Water | undefined }) {
   const { t, i18n } = useTranslation();
@@ -118,7 +155,7 @@ export function atOnePlace<T extends { lon: number; lat: number }>(list: T[]): T
 const titleOf = (p: Place, t: TFunction, lang: string) =>
   [placeName(p.name, t), ...p.values.map((v) => `${t(`org.area.quantity.${v.quantity}`, { defaultValue: '' })} ${sayOf(v, t, lang)}`.trim()), ...(p.silent ? [t('org.area.silent')] : [])].join(' · ');
 
-/** The most important first. The water, some of each other kind and what happens have words; the rest says its value to the pointer. */
+/** The most important first. The water and what happens have words; the rest says its value to the pointer. */
 export function useItems({ places, waters, events, cuts }: { places: Place[]; waters: Map<number, Water>; events: EventItem[]; cuts: Cut[] }): Item[] {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -150,9 +187,7 @@ export function useItems({ places, waters, events, cuts }: { places: Place[]; wa
     const sorted = places.filter((p) => p.own || p.above || (BESIDE.has(p.kind) && !p.silent)).sort((a, b) => rank(a) - rank(b));
     const water = (p: Place) => p.kind === 'gauge' || p.kind === 'water';
     const old = (p: Place) => !p.values.some((v) => SAID[p.kind].includes(v.quantity) && ageSeconds(v.ts, minute) <= OLD_S);
-    const said = new Set(
-      ORDER.flatMap((kind) => sorted.filter((p) => p.kind === kind && (p.own || water(p)) && (!old(p) || (kind === 'gauge' && p.own))).slice(0, CARDS[kind] ?? 0)).map((p) => p.id),
-    );
+    const said = (p: Place) => water(p) && (!old(p) || (p.kind === 'gauge' && p.own));
     const measured = (list: Place[]) =>
       list.map((p): Item => {
         const tone = { '--tone': toneOfPlace(p, waters.get(p.id)) } as CSSProperties;
@@ -167,7 +202,7 @@ export function useItems({ places, waters, events, cuts }: { places: Place[]; wa
           mark: (
             <Link className={css.dot} to={`/entities/${p.id}`} data-small={p.kind === 'other' || undefined} style={tone} title={title} aria-label={title} />
           ),
-          card: said.has(p.id) ? <PlaceCard place={p} water={waters.get(p.id)} /> : undefined,
+          card: said(p) ? <PlaceCard place={p} water={waters.get(p.id)} /> : undefined,
         }; // prettier-ignore
       });
     return [...measured(sorted.filter((p) => rank(p) <= 1)), ...signs, ...measured(sorted.filter((p) => rank(p) > 1))];
