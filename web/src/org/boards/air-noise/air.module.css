@@ -1,6 +1,7 @@
 /* Air and noise in a municipality. The dust is one measure and has one colour; what is above WHO's value is orange. */
 .page { display: grid; gap: 20px; min-width: 0; }
 .page > * { min-width: 0; }
+.when { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 .lead { max-width: 76ch; margin: 0 0 14px; font-size: 14.5px; }
 .limits { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
 .limits span::before { content: ''; display: inline-block; width: 16px; margin-right: 6px; border-top: 2px dashed var(--muted); vertical-align: 4px; }

@@ -7,10 +7,11 @@ import { Attribution } from '../../../components/Attribution';
 import { Link } from '../../../components/Link';
 import { Answer } from '../../../components/states';
 import status from '../../../components/status/status.module.css';
-import { dateFormat, formatNumber, formatTime } from '../../../format';
+import { dateFormat, formatNumber } from '../../../format';
 import { placeName } from '../../../placeName';
 import { useOrg } from '../../context';
 import org from '../../org.module.css';
+import { sharedTime, spanOf } from '../hours';
 import { Columns } from './Columns';
 import { placesOf, QUANTITIES, useAirNoise, verdict, whoOf, type AirNoise, type AirPlace, type Dust, type Quantity } from './data';
 import { dustOf, levelOf } from './useNow';
@@ -100,8 +101,10 @@ function Today({ data, quantity, found }: { data: AirNoise; quantity: Quantity; 
   const who = whoOf(data, quantity);
   const lines = linesOf(data, quantity);
   const top = 1.08 * Math.max(...lines, ...found.map((f) => f.dust.last_24h ?? 0));
+  const hour = sharedTime(found.map((f) => f.dust.ts));
   return (
     <Part title={t('airNoise.today.title')}>
+      {hour && <p className={css.when}>{t('airNoise.today.at', { hour: spanOf(hour) })}</p>}
       <Limits data={data} quantity={quantity} />
       <ul className={css.rows}>
         {found.map(({ place, dust }) => (
@@ -114,7 +117,8 @@ function Today({ data, quantity, found }: { data: AirNoise; quantity: Quantity; 
             <span className={css.value}>
               <b>{dust.last_24h != null ? dustOf(dust.last_24h, lang) : t('airNoise.today.none')}</b>
               <small>
-                {dust.value != null && t('airNoise.today.hour', { value: dustOf(dust.value, lang), time: formatTime(dust.ts, lang) })}
+                {dust.value != null && t('airNoise.today.hour', { value: dustOf(dust.value, lang) })}
+                {dust.value != null && dust.ts !== hour && ` (${spanOf(dust.ts)})`}
                 {place.wind?.value != null && `, ${t('airNoise.today.wind', { value: `${formatNumber(place.wind.value, lang, 1)} m/s` })}`}
               </small>
             </span>

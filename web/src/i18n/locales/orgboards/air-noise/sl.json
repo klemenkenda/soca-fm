@@ -24,8 +24,9 @@
     "today": {
       "title": "Prah v zadnjih 24 urah",
       "none": "premalo vrednosti",
-      "hour": "zadnja ura {{value}} ({{time}})",
-      "wind": "veter {{value}}"
+      "hour": "zadnja ura {{value}}",
+      "wind": "veter {{value}}",
+      "at": "Zadnja ura je {{hour}}"
     },
     "days": {
       "title": "Zadnjih 14 dni",

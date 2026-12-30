@@ -2254,6 +2254,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/org/{slug}/boards/safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Safety in a municipality
+         * @description Interventions of the 112 system by kind and year for each municipality, per 1,000 inhabitants, and by month for the
+         *     municipality of the portal; road accidents of the police by year and severity; earthquakes located there. Only from what
+         *     the caller may see; a part that is null has nothing. Help with ill people is only in the total and in `other`. What goes
+         *     on now, power cuts and official warnings are events (`/events`); `since` tells from when they are collected.
+         */
+        get: operations["safety_and_outages_api_v1_org__slug__boards_safety_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/org/{slug}/boards/traffic": {
         parameters: {
             query?: never;
@@ -5926,6 +5949,21 @@ export interface components {
              */
             who: "eu" | "who";
         };
+        /**
+         * Earthquakes
+         * @description With their epicentre there; nothing is said on whether they were felt.
+         */
+        Earthquakes: {
+            /** Count */
+            count: number;
+            /**
+             * First
+             * Format: date-time
+             */
+            first: string;
+            /** Strongest */
+            strongest: components["schemas"]["Shake"][];
+        };
         /** Edge */
         Edge: {
             /** Dst Id */
@@ -8052,6 +8090,31 @@ export interface components {
             source: string;
         };
         /**
+         * Interventions
+         * @description Of the yearly report of the 112 system; the last year may not be whole (`until`).
+         */
+        Interventions: {
+            /**
+             * Months
+             * @description The last 24 whole months in the municipality of the portal.
+             */
+            months: components["schemas"]["MonthCount"][];
+            /**
+             * Rate Years
+             * @description First and last of the whole years behind `rate`.
+             */
+            rate_years?: number[] | null;
+            /** Towns */
+            towns: components["schemas"]["TownInterventions"][];
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
+            /** Years */
+            years: number[];
+        };
+        /**
          * Invitation
          * @description A one-time link for the invited person. It is not shown again.
          */
@@ -8968,6 +9031,21 @@ export interface components {
              * @description Values stored, all quantiles.
              */
             values?: number | null;
+        };
+        /** MonthCount */
+        MonthCount: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** N */
+            n: number;
+            /**
+             * Usual
+             * @description Median of the same month in the five years before.
+             */
+            usual: number;
         };
         /** Neighbourhood */
         Neighbourhood: {
@@ -11311,6 +11389,53 @@ export interface components {
              */
             weather: components["schemas"]["PlaceValues"][];
         };
+        /** Safety */
+        Safety: {
+            accidents?: components["schemas"]["Accidents"] | null;
+            /**
+             * Area
+             * @enum {string}
+             */
+            area: "own" | "around";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            earthquakes?: components["schemas"]["Earthquakes"] | null;
+            interventions?: components["schemas"]["Interventions"] | null;
+            /**
+             * Since
+             * @description By source, from when its events are collected.
+             */
+            since: {
+                [key: string]: string;
+            };
+            /**
+             * Towns
+             * @description The municipality of the portal first.
+             */
+            towns: components["schemas"]["SafetyTown"][];
+        };
+        /** SafetyTown */
+        SafetyTown: {
+            /** Entity Id */
+            entity_id: number;
+            /** Name */
+            name: string;
+            /** Own */
+            own: boolean;
+            /**
+             * People
+             * @description Residents by the census of 2021, spread over the buildings.
+             */
+            people?: number | null;
+        };
         /** Scenario */
         Scenario: {
             /**
@@ -12406,6 +12531,18 @@ export interface components {
              */
             variable?: string | null;
         };
+        /** Shake */
+        Shake: {
+            /** Event Id */
+            event_id: number;
+            /** Magnitude */
+            magnitude?: number | null;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+        };
         /**
          * ShapePolygon
          * @description A GeoJSON polygon in WGS 84: the outer ring, then its holes; each ring ends where it began.
@@ -13401,6 +13538,42 @@ export interface components {
              * @example 43
              */
             sources: number;
+        };
+        /** TownAccidents */
+        TownAccidents: {
+            /** All */
+            all: number[];
+            /**
+             * Dead
+             * @description Accidents in which somebody died.
+             */
+            dead: number[];
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Injured
+             * @description Accidents in which somebody was hurt and nobody died.
+             */
+            injured: number[];
+            /** Rate */
+            rate?: number | null;
+        };
+        /** TownInterventions */
+        TownInterventions: {
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Kinds
+             * @description By kind, the number in each of `years`. `other` holds the rest.
+             */
+            kinds: {
+                [key: string]: number[];
+            };
+            /**
+             * Rate
+             * @description A year per 1,000 inhabitants, over `rate_years`.
+             */
+            rate?: number | null;
         };
         /** TrafficCounter */
         TrafficCounter: {
@@ -14670,6 +14843,23 @@ export interface components {
              * @enum {string}
              */
             scenario: "Q10" | "Q100" | "Q500";
+        };
+        /**
+         * Accidents
+         * @description Of the police; the last year may not be whole (`until`).
+         */
+        Accidents: {
+            /** Rate Years */
+            rate_years?: number[] | null;
+            /** Towns */
+            towns: components["schemas"]["TownAccidents"][];
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
+            /** Years */
+            years: number[];
         };
     };
     responses: never;
@@ -21553,6 +21743,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AirNoise"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    safety_and_outages_api_v1_org__slug__boards_safety_get: {
+        parameters: {
+            query?: {
+                /** @description `around`: also the neighbours. */
+                area?: "own" | "around";
+            };
+            header?: never;
+            path: {
+                /** @description The portal's name in addresses. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Safety"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */

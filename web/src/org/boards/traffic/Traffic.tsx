@@ -14,9 +14,9 @@ import { formatNumber, formatTime, formatUnit } from '../../../format';
 import { placeName } from '../../../placeName';
 import { useOrg } from '../../context';
 import org from '../../org.module.css';
+import { sharedTime, spanOf } from '../hours';
 import { Course } from './Course';
 import { isSlow, useTraffic, type Counter, type Direction, type RoadsBikes, type Station } from './data';
-import { endOf } from './useNow';
 import css from './traffic.module.css';
 import './words';
 
@@ -71,8 +71,10 @@ function Roads({ counters }: { counters: Counter[] }) {
   const towards = useTowards();
   if (counters.length === 0) return null;
   const n = (v: number) => formatNumber(v, lang, 0);
+  const hour = sharedTime(counters.flatMap((c) => c.directions.flatMap((d) => d.hour?.ts ?? [])));
   return (
     <Part title={t('orgTraffic.roads.title')} lead={t('orgTraffic.roads.lead')}>
+      {hour && <p className={css.when}>{t('orgTraffic.roads.hour', { hour: spanOf(hour) })}</p>}
       <ul className={css.rows}>
         {counters.map((c) => (
           <li key={c.entity_id}>
@@ -85,7 +87,7 @@ function Roads({ counters }: { counters: Counter[] }) {
                     <b>{d.hour ? t('orgTraffic.roads.vehicles', { n: n(d.hour.vehicles) }) : t('orgTraffic.roads.none')}</b>
                     {d.hour && (
                       <small>
-                        {t('orgTraffic.roads.at', { from: formatTime(d.hour.ts, lang), to: formatTime(endOf(d.hour.ts), lang) })},{' '}
+                        {d.hour.ts !== hour && `${spanOf(d.hour.ts)}, `}
                         {d.hour.usual != null ? t('orgTraffic.roads.usual', { count: d.hour.days, n: n(d.hour.usual) }) : t('orgTraffic.roads.unknown')}
                       </small>
                     )}
@@ -145,8 +147,10 @@ function Bikes({ stations }: { stations: Station[] }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   if (stations.length === 0) return null;
+  const time = sharedTime(stations.flatMap((s) => (s.values.bikes_available?.value != null ? [s.values.bikes_available.ts] : [])));
   return (
     <Part title={t('orgTraffic.bikes.title')} lead={t('orgTraffic.bikes.lead')}>
+      {time && <p className={css.when}>{t('orgTraffic.bikes.at', { time: formatTime(time, lang) })}</p>}
       <ul className={css.stations}>
         {stations.map((s) => {
           const [bikes, docks] = [s.values.bikes_available, s.values.docks_free];
@@ -160,8 +164,7 @@ function Bikes({ stations }: { stations: Station[] }) {
                 <span>
                   <b>{t('orgTraffic.bikes.free', { count: free, n: formatNumber(free, lang, 0) })}</b>
                   <small>
-                    {docks?.value != null && `${t('orgTraffic.bikes.docks', { count: docks.value, n: formatNumber(docks.value, lang, 0) })}, `}
-                    {formatTime(bikes!.ts, lang)}
+                    {[docks?.value != null && t('orgTraffic.bikes.docks', { count: docks.value, n: formatNumber(docks.value, lang, 0) }), bikes!.ts !== time && formatTime(bikes!.ts, lang)].filter(Boolean).join(', ')}
                   </small>
                 </span>
               )}
@@ -213,12 +216,15 @@ function Weather({ stations }: { stations: Station[] }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   if (stations.length === 0) return null;
+  const newestOf = (s: Station) => Object.values(s.values).map((v) => v.ts).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1); // prettier-ignore
+  const time = sharedTime(stations.flatMap((s) => newestOf(s) ?? []));
   return (
     <Part title={t('orgTraffic.weather.title')}>
+      {time && <p className={css.when}>{t('orgTraffic.weather.at', { time: formatTime(time, lang) })}</p>}
       <ul className={css.stations}>
         {stations.map((s) => {
           const road = s.values.road_surface_temperature?.value;
-          const newest = Object.values(s.values).map((v) => v.ts).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1); // prettier-ignore
+          const newest = newestOf(s);
           return (
             <li key={s.entity_id}>
               <Name place={s} />
@@ -228,7 +234,7 @@ function Weather({ stations }: { stations: Station[] }) {
                   const v = s.values[q];
                   return v?.value != null ? [<span key={q}>{t(`orgTraffic.weather.${q}`)} <b>{formatNumber(v.value, lang, q === 'water_film_thickness' ? 4 : 1)} {formatUnit(v.unit)}</b></span>] : []; // prettier-ignore
                 })}
-                {newest && <small>{formatTime(newest, lang)}</small>}
+                {newest && newest !== time && <small>{formatTime(newest, lang)}</small>}
               </span>
             </li>
           );

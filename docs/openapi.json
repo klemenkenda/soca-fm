@@ -1,6 +1,52 @@
 {
   "components": {
     "schemas": {
+      "Accidents": {
+        "additionalProperties": false,
+        "description": "Of the police; the last year may not be whole (`until`).",
+        "properties": {
+          "rate_years": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Years"
+          },
+          "towns": {
+            "items": {
+              "$ref": "#/components/schemas/TownAccidents"
+            },
+            "title": "Towns",
+            "type": "array"
+          },
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          },
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "years",
+          "until",
+          "towns"
+        ],
+        "title": "Accidents",
+        "type": "object"
+      },
       "AcknowledgeMany": {
         "additionalProperties": false,
         "properties": {
@@ -6772,6 +6818,35 @@
         "title": "DustLimit",
         "type": "object"
       },
+      "Earthquakes": {
+        "additionalProperties": false,
+        "description": "With their epicentre there; nothing is said on whether they were felt.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "first": {
+            "format": "date-time",
+            "title": "First",
+            "type": "string"
+          },
+          "strongest": {
+            "items": {
+              "$ref": "#/components/schemas/Shake"
+            },
+            "title": "Strongest",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "first",
+          "strongest"
+        ],
+        "title": "Earthquakes",
+        "type": "object"
+      },
       "Edge": {
         "additionalProperties": false,
         "properties": {
@@ -11842,6 +11917,62 @@
         "title": "IngestSource",
         "type": "object"
       },
+      "Interventions": {
+        "additionalProperties": false,
+        "description": "Of the yearly report of the 112 system; the last year may not be whole (`until`).",
+        "properties": {
+          "months": {
+            "description": "The last 24 whole months in the municipality of the portal.",
+            "items": {
+              "$ref": "#/components/schemas/MonthCount"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "rate_years": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First and last of the whole years behind `rate`.",
+            "title": "Rate Years"
+          },
+          "towns": {
+            "items": {
+              "$ref": "#/components/schemas/TownInterventions"
+            },
+            "title": "Towns",
+            "type": "array"
+          },
+          "until": {
+            "format": "date",
+            "title": "Until",
+            "type": "string"
+          },
+          "years": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "years",
+          "until",
+          "towns",
+          "months"
+        ],
+        "title": "Interventions",
+        "type": "object"
+      },
       "Invitation": {
         "additionalProperties": false,
         "description": "A one-time link for the invited person. It is not shown again.",
@@ -13973,6 +14104,32 @@
           "made_at"
         ],
         "title": "ModelRun",
+        "type": "object"
+      },
+      "MonthCount": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "usual": {
+            "description": "Median of the same month in the five years before.",
+            "title": "Usual",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "n",
+          "usual"
+        ],
+        "title": "MonthCount",
         "type": "object"
       },
       "Neighbourhood": {
@@ -19385,6 +19542,123 @@
         "title": "RoadsBikes",
         "type": "object"
       },
+      "Safety": {
+        "additionalProperties": false,
+        "properties": {
+          "accidents": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Accidents"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "area": {
+            "enum": [
+              "own",
+              "around"
+            ],
+            "title": "Area",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "earthquakes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Earthquakes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interventions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Interventions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "since": {
+            "additionalProperties": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "description": "By source, from when its events are collected.",
+            "title": "Since",
+            "type": "object"
+          },
+          "towns": {
+            "description": "The municipality of the portal first.",
+            "items": {
+              "$ref": "#/components/schemas/SafetyTown"
+            },
+            "title": "Towns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "area",
+          "towns",
+          "since"
+        ],
+        "title": "Safety",
+        "type": "object"
+      },
+      "SafetyTown": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own": {
+            "title": "Own",
+            "type": "boolean"
+          },
+          "people": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Residents by the census of 2021, spread over the buildings.",
+            "title": "People"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "own"
+        ],
+        "title": "SafetyTown",
+        "type": "object"
+      },
       "Scenario": {
         "additionalProperties": false,
         "properties": {
@@ -22199,6 +22473,37 @@
         "title": "SeriesWithLatest",
         "type": "object"
       },
+      "Shake": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "magnitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Magnitude"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "ts"
+        ],
+        "title": "Shake",
+        "type": "object"
+      },
       "ShapePolygon": {
         "additionalProperties": false,
         "description": "A GeoJSON polygon in WGS 84: the outer ring, then its holes; each ring ends where it began.",
@@ -24325,6 +24630,95 @@
           "observations"
         ],
         "title": "Totals",
+        "type": "object"
+      },
+      "TownAccidents": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "All",
+            "type": "array"
+          },
+          "dead": {
+            "description": "Accidents in which somebody died.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Dead",
+            "type": "array"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "injured": {
+            "description": "Accidents in which somebody was hurt and nobody died.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Injured",
+            "type": "array"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          }
+        },
+        "required": [
+          "entity_id",
+          "all",
+          "injured",
+          "dead"
+        ],
+        "title": "TownAccidents",
+        "type": "object"
+      },
+      "TownInterventions": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "kinds": {
+            "additionalProperties": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "description": "By kind, the number in each of `years`. `other` holds the rest.",
+            "title": "Kinds",
+            "type": "object"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A year per 1,000 inhabitants, over `rate_years`.",
+            "title": "Rate"
+          }
+        },
+        "required": [
+          "entity_id",
+          "kinds"
+        ],
+        "title": "TownInterventions",
         "type": "object"
       },
       "TrafficCounter": {
@@ -37655,6 +38049,101 @@
           }
         },
         "summary": "Air and noise in a municipality",
+        "tags": [
+          "org"
+        ]
+      }
+    },
+    "/api/v1/org/{slug}/boards/safety": {
+      "get": {
+        "description": "Interventions of the 112 system by kind and year for each municipality, per 1,000 inhabitants, and by month for the\nmunicipality of the portal; road accidents of the police by year and severity; earthquakes located there. Only from what\nthe caller may see; a part that is null has nothing. Help with ill people is only in the total and in `other`. What goes\non now, power cuts and official warnings are events (`/events`); `since` tells from when they are collected.",
+        "operationId": "safety_and_outages_api_v1_org__slug__boards_safety_get",
+        "parameters": [
+          {
+            "description": "The portal's name in addresses.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The portal's name in addresses.",
+              "examples": [
+                "example"
+              ],
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`around`: also the neighbours.",
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "default": "own",
+              "description": "`around`: also the neighbours.",
+              "enum": [
+                "own",
+                "around"
+              ],
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Safety"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Safety in a municipality",
         "tags": [
           "org"
         ]

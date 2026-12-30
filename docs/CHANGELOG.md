@@ -4,6 +4,14 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Safety and outages, a dashboard of a portal; times said once (code, D-237)
+
+- New: `GET /org/{slug}/boards/safety` and the page `web/src/org/boards/safety`: what goes on and is announced (official warnings, power cuts, interventions), the interventions of the 112 system by year, kind and month, per 1,000 inhabitants beside the neighbours, the road accidents of the police since 2009, and the earthquakes located there.
+- Interventions are counted from the yearly report only, as the live list has the same incidents again. Rates stand on the last five whole years; a month stands beside the median of the same month in the five years before.
+- Help to ill people is only a part of "other", with no line, place or time of its own. Power cuts and official warnings say since when they are collected.
+- "Traffic and bicycles" and "Air and noise" say the hour once above the list; a row has its own only when it is another.
+- To deploy: pull, `jobs restart api`, build the web. An admin adds `safety` to `boards` in the definition and runs `org set`.
+
 ## 2026-12-30: Traffic and bicycles, a dashboard of a portal (code, D-237)
 
 - New: `GET /org/{slug}/boards/traffic` and the page `web/src/org/boards/traffic`: the road counters in and around the municipality by direction, the newest whole hour against the same hour of such days, the speed against the usual one in free traffic, today beside the usual workday and day off, the free bicycles and docks of every station, roadworks, and the weather on the roads.
