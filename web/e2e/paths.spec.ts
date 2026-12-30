@@ -3,7 +3,7 @@
 // (Running a saved scenario waits for plan 14.)
 import { expect, test, type Page } from '@playwright/test';
 
-import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
+import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
 
 // whatever a test answers itself: a page must not ask for what the real API refuses
 test.afterEach(({ page }) => expect(refusedOn(page)).toEqual([]));
@@ -2873,6 +2873,9 @@ for (const width of [1280, 390])
     }; // prettier-ignore
     const type = (code: string, name: string, n: number) => ({ code, name, geom_kind: 'point', critical: true, n, n_placed: n, sources: [] });
     table['GET /api/v1/entities/types'] = { body: { items: [type('fire_station', 'Fire station', 12), type('reservoir', 'Reservoir', 3)], networks: [], attribution: [] } };
+    const site = (entity_id: number, name: string, lon: number) => ({ entity_id, name, type: 'monitoring_station', lon, lat: 45.8, n_series: 1, last_ts: now, groups: [{ kind: 'measured', source: 'arso_hydro', n: 1 }] });
+    // the region reaches into the municipality, and its middle lies outside
+    table['GET /api/v1/map/sites'] = { body: { sites: [site(5, 'Mill', 14.7), site(9, 'A whole region', 15.9)], unplaced: [] } };
     const api = await serveApi(page, table);
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     const seen = async (name: string) => info.attach(`${name}-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
@@ -2896,6 +2899,7 @@ for (const width of [1280, 390])
     const map = page.getByRole('region', { name: 'Map: Municipality of Example' });
     await expect(map).toBeVisible();
     await expect(page.getByText('Shown is what has sent a value in the last two years.')).toBeVisible();
+    await expect(page.getByText('1 place on the map')).toBeVisible();
     await expect(map.locator('.leaflet-focus-pane path')).toHaveCount(4); // what is pale, two neighbours, the border
     const asked = api.made.map((r) => new URL(r.url())).filter((u) => u.pathname === '/api/v1/map/sites');
     expect(asked.map((u) => u.searchParams.getAll('municipality').length)).toEqual([1]);
@@ -2962,3 +2966,34 @@ for (const width of [1280, 390])
     await expect(page.getByRole('main').locator('a[href^="/entities/"], a[href^="/series/"], a[href^="/catalogue"]')).toHaveCount(0);
     await fits();
   });
+
+for (const width of [1280, 390])
+  for (const dark of [false, true])
+    test(`the rivers of a municipality at ${width} pixels${dark ? ', dark' : ''}: the sentence, the scheme, the wave, what a flood would reach`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+      const api = await serveApi(page, rivers(answers(READER)));
+      await page.route(/arcgisonline\.com|tile\.openstreetmap\.org/, (route) => route.abort());
+      await page.route('**/api/v1/tiles/floods/**', (route) => route.fulfill({ contentType: 'application/vnd.mapbox-vector-tile', body: floodTile() }));
+      await page.goto('/org/example/dashboards/floods');
+      await expect(page.getByRole('heading', { level: 1, name: 'Rivers and floods' })).toBeVisible();
+      await expect(page.getByText(/^No high water: .* expects a rise at Lowest, to about .* above ARSO's first high-water level\./)).toBeVisible();
+      const scheme = page.getByRole('region', { name: 'The rivers now' });
+      await expect(scheme.getByRole('listitem')).toHaveCount(5);
+      await expect(scheme.getByText('usually 3.5 h')).toBeVisible();
+      const waves = page.getByRole('region', { name: 'The wave on its way' });
+      await expect(waves.getByRole('img')).toHaveCount(5);
+      await waves.getByRole('slider').press('ArrowLeft');
+      await waves.getByRole('button', { name: 'Now' }).click();
+      await expect(page.getByText('14.6 mm')).toBeVisible();
+      await expect(page.getByText('4.12 m below the ground')).toBeVisible();
+      const zones = page.getByRole('region', { name: 'What a flood would reach' });
+      await expect(zones.getByText('150', { exact: true })).toBeVisible();
+      await zones.getByRole('button', { name: '500-year' }).click();
+      await expect(zones.getByText('330', { exact: true })).toBeVisible();
+      await expect(zones.getByText('Reservoir')).toHaveCount(0); // the water supply is for admins
+      await expect(page.getByRole('region', { name: 'The highest waters on record' }).getByRole('listitem')).toHaveCount(8);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      expect(api.unexpected).toEqual([]);
+      await page.screenshot({ path: info.outputPath(`rivers-${width}${dark ? '-dark' : ''}.png`), fullPage: true });
+    });

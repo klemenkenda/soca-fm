@@ -6,7 +6,7 @@ import { api, unwrap } from '../../../api/client';
 import { useForecastSeries } from '../../../api/queries';
 import { Attribution } from '../../../components/Attribution';
 import { Link } from '../../../components/Link';
-import { formatNumber, formatTime } from '../../../format';
+import { formatNumber, formatTime, formatUnit } from '../../../format';
 import { placeName } from '../../../placeName';
 import { useLatestIn } from '../../api';
 import { useOrg } from '../../context';
@@ -42,7 +42,7 @@ export function Rain({ now }: { now: number }) {
         {rows.map(({ p, id, ts, value }) => (
           <li key={p.entity_id}>
             <Link to={`/entities/${p.entity_id}`}>{placeName(p.name, t)}</Link>
-            <Link to={`/series/${id}`}><b>{formatNumber(value, lang, 1)} mm</b></Link>
+            <Link to={`/series/${id}`}><b>{formatNumber(value, lang, 1)} {formatUnit('mm')}</b></Link>
             <small>{t('floods.rain.since', { from: formatTime(totalSince(ts), lang), to: formatTime(ts, lang) })}</small>
           </li>
         ))}

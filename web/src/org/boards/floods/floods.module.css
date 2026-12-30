@@ -1,6 +1,10 @@
 /* The rivers of a municipality: scheme, waves, flood zones, past high waters. */
 .page { display: grid; gap: 20px; min-width: 0; }
 .page > * { min-width: 0; }
+.sentence { max-width: 76ch; margin: 0 0 18px; padding-left: 12px; border-left: 4px solid var(--field-water); font-size: 17px; line-height: 1.5; }
+.sentence[data-tone='warning'] { border-left-color: var(--state-warning); }
+.sentence[data-tone='critical'] { border-left-color: var(--rose); }
+.sentence small { color: var(--muted); font-size: 13px; }
 .lead { max-width: 76ch; margin: 0 0 14px; font-size: 14.5px; }
 .small, .state, .way { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 

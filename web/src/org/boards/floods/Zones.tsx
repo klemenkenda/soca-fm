@@ -54,7 +54,7 @@ export function Zones({ gauges, places }: { gauges: Gauge[]; places: Map<number,
           {(d) => {
             const buildings = d.items.filter((x) => x.subject === 'building');
             const sum = (of: 'n' | 'n_all' | 'people') => buildings.reduce((a, x) => a + (x[of] ?? 0), 0);
-            const things = d.items.filter((x) => x.subject === 'entity' && x.n > 0 && !WATER_SUPPLY.has(x.category));
+            const things = d.items.filter((x) => x.subject === 'entity' && x.n > 0 && !WATER_SUPPLY.has(x.category ?? ''));
             if (sum('n_all') === 0) return <p className={org.quiet}>{t('exposure.unmappedLong')}</p>;
             return (
               <div>
