@@ -48,7 +48,7 @@ test('a sample has its day, the main measurements first, and an earlier one its 
   expect(within(card).getByText('2 more measurements')).toBeVisible();
   expect(within(card).getByText(/5\.31 mg\/L/).closest('a')).toHaveTextContent(/2024/);
   expect(within(card).queryByText('Gauge')).toBeNull();
-  expect(screen.getByRole('region', { name: 'Rivers and streams now' })).toHaveTextContent(/Gauge.*level 80 cm/); // no old sample among what is now
+  expect(screen.getByRole('region', { name: 'Rivers and streams now' })).toHaveTextContent(/Gauge.*level 80 mg/); // no old sample among what is now
 });
 
 test('without samples there is no card', async () => {

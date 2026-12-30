@@ -54,10 +54,13 @@ test('the overview shows what lies there, the neighbours only when they are adde
   expect(await gauges()).toEqual(['Gauge here']);
   // what a member sees in this area only is not given without naming it
   const asked = (of: string) => {
-    for (const path of ['/api/v1/latest', '/api/v1/alerts', '/api/v1/forecasts/warnings', '/api/v1/events'])
+    for (const path of ['/api/v1/alerts', '/api/v1/forecasts/warnings', '/api/v1/events'])
       expect(calls.map((c) => new URL(c.url)).some((u) => u.pathname === path && u.searchParams.getAll('municipality').join() === of), path).toBe(true);
   };
   asked('1');
+  // but for the air, which is always that of the neighbours too
+  const latestOf = calls.map((c) => new URL(c.url)).filter((u) => u.pathname === '/api/v1/latest').map((u) => u.searchParams.getAll('municipality').join());
+  expect(new Set(latestOf)).toEqual(new Set(['1,2']));
   const warnings = screen.getByRole('region', { name: 'Warnings' });
   expect(await within(warnings).findByText(/High water here/)).toBeInTheDocument();
   expect(within(warnings).queryByText(/Far away|beside/)).toBeNull();
