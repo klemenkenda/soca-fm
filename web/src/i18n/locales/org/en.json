@@ -5,6 +5,7 @@
   "nav": {
     "overview": "Overview",
     "warnings": "Warnings",
+    "events": "Events",
     "situation": "Situation board",
     "forecasts": "Forecasts",
     "dashboards": "Dashboards",
@@ -109,7 +110,8 @@
     "before": "Previous events",
     "noBefore_one": "There were no events in the last {{count}} day.",
     "noBefore_other": "There were no events in the last {{count}} days.",
-    "older": "Show older"
+    "older": "Show older",
+    "search": "Search all events"
   },
   "now": {
     "hours_one": "Events by hour, last day",
@@ -126,9 +128,10 @@
   "warnings": {
     "lead": "The official warnings are given out by ARSO. Ours open by themselves when a measurement passes a threshold, and are not official.",
     "open": "Our warnings now",
-    "noOpen": "No measurement is above a threshold now.",
+    "noOpen": "None of our warnings is open now.",
     "past": "Past warnings",
-    "noPast": "There have been none so far.",
-    "border": "Near the border of the municipality"
+    "noPast": "None of our warnings has been opened here so far.",
+    "border": "Near the border of the municipality",
+    "covers": "Our warnings cover high water at the gauges of ARSO, and polluted air (PM10, PM2.5, NO₂, SO₂, ozone) and radiation at official stations. Smaller sensors of air and noise are not covered."
   }
 }

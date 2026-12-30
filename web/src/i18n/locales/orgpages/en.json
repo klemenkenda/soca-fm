@@ -40,7 +40,6 @@
     }
   },
   "orgSensors": {
-    "title": "Sensors",
     "lead": "Which measuring places work and which need a look. The measurements belong to different owners; who owns a place is written beside it. What has sent nothing for more than two years is not shown.",
     "area": "Area",
     "own": "This municipality",
@@ -73,7 +72,8 @@
     "reason": {
       "season": "measures only in a part of the year",
       "ended": "nothing for 90 days or more",
-      "irregular": "comes without a fixed rhythm"
+      "irregular": "comes without a fixed rhythm",
+      "elsewhere": "the same quantity comes from this station by another way"
     },
     "last": "Last value {{age}}",
     "never": "No value yet",

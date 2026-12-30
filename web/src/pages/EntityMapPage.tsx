@@ -173,7 +173,6 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
     () => (types.data?.items ?? []).filter((x) => !focus || (x.n_placed > 0 && !hides(x.code))),
     [types.data, focus, hides],
   );
-  const Title = focus ? 'h2' : 'h1'; // the area has a heading of its own above
   const keyOf = (key: string) => (focus ? `${key}-${focus.key}` : key);
   const [onKey, plantsKey, baseKey] = [keyOf(ON_KEY), keyOf(PLANTS_OFF_KEY), keyOf(BASE_KEY)];
   const first = focus ? FIRST_IN_AREA : FIRST;
@@ -454,7 +453,7 @@ export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
   return (
     <div className={css.page} data-full={full || undefined}>
       <aside className={css.side} aria-label={t('entityMap.title')}>
-        <Title className={css.title}>{t('entityMap.title')}</Title>
+        {!focus && <h1 className={css.title}>{t('entityMap.title')}</h1>}
         <p className={css.hint}>{focus ? t('orgMaps.objectsAbout', { name: focus.name }) : t('entityMap.about')}</p>
         {!focus && <div className={own.views} role="group" aria-label={t('grid.views')}>
           <button type="button" aria-pressed={!grid} onClick={() => go({ grid: false })}>

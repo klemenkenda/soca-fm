@@ -2959,6 +2959,46 @@ for (const width of [1280, 390])
   });
 
 for (const width of [1280, 390])
+  for (const dark of [false, true])
+    test(`the events of a municipality at ${width} pixels${dark ? ', dark' : ''}: the search, and one event on its map`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
+      const table = org(answers(READER));
+      const at = (day: string) => ({ t_start: `${day}T10:00:00Z`, t_end: null, first_seen: `${day}T11:00:00Z`, last_seen: `${day}T11:00:00Z` });
+      const event = (event_id: number, type: string, day: string, more: object = {}) => ({
+        event_id, type, source: 'example', ext_id: `e${event_id}`, ...at(day), lon: 14.7, lat: 45.8, geom_quality: 'exact', entity_id: 2, severity: 1, magnitude: null, attrs: {}, ...more,
+      }); // prettier-ignore
+      const list = [
+        event(21, 'intervention_fire', '2026-03-09', { lon: null, lat: null, geom_quality: 'unknown', attrs: { subtype_name: 'A made-up fire with a rather long description of its kind' } }),
+        event(22, 'traffic_accident', '2026-03-02', { severity: 2 }),
+        event(23, 'earthquake', '2026-01-20', { magnitude: 1.4, severity: null, attrs: { depth_km: 8 } }),
+      ];
+      const type = (code: string, parent: string | null, name: string) => ({ code, parent, name, severity_scale: null });
+      table['GET /api/v1/events/types'] = {
+        body: { items: [type('traffic_accident', null, 'Traffic accident'), type('earthquake', null, 'Earthquake'), type('intervention', null, 'Intervention'), type('intervention_fire', 'intervention', 'Fire or explosion'), type('intervention_medical', 'intervention', 'Help to an ill person')] },
+      }; // prettier-ignore
+      table['GET /api/v1/events'] = { body: (_: unknown, url: URL) => ({ items: list.filter((e) => url.searchParams.getAll('type').includes(e.type)), next: null, attribution: [] }) };
+      table['GET /api/v1/events/22'] = { body: { ...list[1], geometry: { type: 'Point', coordinates: [14.7, 45.8] }, attribution: [] } };
+      const api = await serveApi(page, table);
+      const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+      await page.goto('/org/example/events');
+      await expect(page.getByRole('region', { name: 'March 2026' }).getByRole('listitem')).toHaveCount(2);
+      await expect(page.getByRole('region', { name: 'January 2026' }).getByRole('listitem')).toHaveCount(1);
+      await fits();
+      await page.screenshot({ path: info.outputPath(`org-events-${width}${dark ? '-dark' : ''}.png`), fullPage: true });
+      await page.getByRole('button', { name: 'Road accidents' }).click();
+      await expect(page).toHaveURL(/type=traffic_accident/);
+      await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(1);
+      await page.getByRole('link', { name: /^Traffic accident/ }).click();
+      await expect(page).toHaveURL(/\/org\/example\/events\/22$/);
+      await expect(page.getByRole('heading', { level: 1, name: 'Traffic accident' })).toBeVisible();
+      await expect(page.locator('.leaflet-container')).toBeVisible();
+      await fits();
+      await page.screenshot({ path: info.outputPath(`org-event-${width}${dark ? '-dark' : ''}.png`), fullPage: true });
+      expect(api.unexpected).toEqual([]);
+    });
+
+for (const width of [1280, 390])
   test(`a series and its place within a portal at ${width} pixels: the frame stays, the links stay, and no page is wider than the screen`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     const table = org(answers(READER));

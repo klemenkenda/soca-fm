@@ -42,7 +42,6 @@
     }
   },
   "orgSensors": {
-    "title": "Senzorji",
     "lead": "Katera merilna mesta delujejo in katera je treba pogledati. Meritve imajo različne lastnike; čigavo je merilno mesto, piše ob njem. Česar ni že več kot dve leti, tu ni.",
     "area": "Območje",
     "own": "Ta občina",
@@ -79,7 +78,8 @@
     "reason": {
       "season": "meri le v delu leta",
       "ended": "ničesar že vsaj 90 dni",
-      "irregular": "prihaja brez stalnega ritma"
+      "irregular": "prihaja brez stalnega ritma",
+      "elsewhere": "ista količina prihaja s te postaje po drugi poti"
     },
     "last": "Zadnja vrednost {{age}}",
     "never": "Vrednosti še ni",

@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useEventPhase, type EventItem } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { useReader } from '../components/events/EventPhases';
+import { Link } from '../components/Link';
 import { countedAs, fold, sumOf, tell, type Fold } from '../eventLine';
 import { useNow } from '../hooks';
 import { IMPORTANT, inWeek } from '../important';
@@ -61,6 +62,9 @@ export function Happening(point: Point) {
             {t('org.happening.older')}
           </button>
         )}
+        <p className={css.quiet}>
+          <Link to="/events">{t('org.happening.search')}</Link>
+        </p>
       </section>
       <Attribution credits={credits} />
     </>

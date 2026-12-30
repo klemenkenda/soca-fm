@@ -1,5 +1,4 @@
 /* The measuring places of a municipality: the sum, then the map beside the list, one under the other on a phone. */
-.title { margin: 0 0 8px; font-size: 20px; }
 .sum { margin: 0 0 14px; font-size: 18px; font-weight: 600; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 0 0 16px; }
 .choice { display: flex; gap: 2px; padding: 2px; background: var(--chip); border-radius: 8px; }
@@ -31,6 +30,19 @@
 .list > li { padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .list > li + li { margin-top: 10px; }
 .list > li[data-chosen] { border-color: var(--accent); }
+/* one that works: a line */
+.list > li.slim { padding: 0 16px; }
+.list > li.slim + li.slim { margin-top: 0; border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
+.list > li.slim:has(+ li.slim) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.slim summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; padding: 9px 0; cursor: pointer; list-style: none; }
+.slim summary::-webkit-details-marker { display: none; }
+.slim summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.slim h3 { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.slim summary small { font-size: 12.5px; color: var(--muted); }
+.slim summary small:last-of-type { margin-left: auto; }
+.slim summary::after { content: '▸'; color: var(--muted); }
+.slim details[open] > summary::after { content: '▾'; }
+.slim details[open] { padding-bottom: 12px; }
 .head { display: flex; gap: 10px; align-items: flex-start; }
 .head h3 { margin: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
 .head p, .line { margin: 2px 0 0; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }

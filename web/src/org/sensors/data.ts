@@ -28,5 +28,16 @@ export const inOrder = (stations: Station[], lang: string): Station[] =>
 export const lacking = (station: Station): Measurement[] =>
   station.series.filter((s) => s.state === 'silent' || s.state === 'late');
 
+/** A publisher in a few words, as our records name some with an explanation in English: "Agency (AGE, English Name); by a
+ * portal" is "Agency (AGE)". The page of the licences has it in full. */
+export const shortOwner = (publisher: string): string =>
+  publisher
+    .replace(/\s*\(([^)]*)\)/g, (_, inside: string) => {
+      const first = inside.split(/[,;]/)[0]!.trim();
+      return /^\p{Lu}{2,8}$/u.test(first) ? ` (${first})` : '';
+    })
+    .split(';')[0]!
+    .trim() || publisher;
+
 /** How many places somebody should look at. */
 export const toLookAt = (totals: Sensors['totals']): number => totals.silent + totals.late + totals.partly;

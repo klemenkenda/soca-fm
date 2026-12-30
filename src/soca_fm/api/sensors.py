@@ -8,7 +8,8 @@ by a fixed number of hours, and only for some sources; this asks what is usual, 
 - ``silent``: older than three usual steps (at least six hours, as in the rule ``stale``) and the usual delay, or than
   the series itself is given (``meta.silent_after_h``).
 - ``off``: nothing is awaited. ``season``: it rests now, as in the years before; ``ended``: nothing for ``GONE`` days;
-  ``irregular``: its values come without a rhythm, or its archive is not asked again.
+  ``irregular``: its values come without a rhythm, or its archive is not asked again; ``elsewhere``: the same
+  quantity comes from the same station by another feed, as from the live one while the archive is some days behind.
 """
 
 from __future__ import annotations
@@ -80,6 +81,17 @@ def judged(row: Row, delay: float | None, now: dt.datetime, today: dt.date) -> R
     }
 
 
+def not_missed(rows: list[Row], judgements: list[Row]) -> None:
+    """Of one station: what does not come by one feed while the same quantity comes by another is no lack."""
+    comes: dict[str, set[tuple[str, str]]] = {}
+    for r, j in zip(rows, judgements, strict=True):
+        if j["state"] == "works" and r["quantity"]:
+            comes.setdefault(r["quantity"], set()).add((r["source"], r["feed"]))
+    for r, j in zip(rows, judgements, strict=True):
+        if j["state"] in ("silent", "late") and comes.get(r["quantity"], set()) - {(r["source"], r["feed"])}:
+            j.update(state="off", reason="elsewhere", silent_since=None)
+
+
 def of_station(states: list[str]) -> str:
     """``partly``: some of its measurements come and others do not. What is off counts only when all is."""
     on = {s for s in states if s != "off"}
@@ -111,7 +123,13 @@ def stations(
 ) -> list[Row]:  # fmt: skip
     """The stations with their measurements, from the rows of ``queries.orgs.sensors``."""
     found: dict[int, Row] = {}
-    for r in rows:
+    judgements = [judged(r, delays.get((r["source_id"], r["feed"])), now, today) for r in rows]
+    at: dict[int, list[int]] = {}
+    for i, r in enumerate(rows):
+        at.setdefault(r["entity_id"], []).append(i)
+    for there in at.values():
+        not_missed([rows[i] for i in there], [judgements[i] for i in there])
+    for r, judgement in zip(rows, judgements, strict=True):
         place = found.setdefault(
             r["entity_id"],
             {
@@ -133,7 +151,7 @@ def stations(
                 **{k: r[k] for k in ("last_ts", "last_value")},
                 "quantity_name": r[first] or r[second],
                 "flag": NOT_EXACT.get(r["flag"]),
-                **judged(r, delays.get((r["source_id"], r["feed"])), now, today),
+                **judgement,
                 "alerts": alerts.get(r["series_id"], []),
             }
         )
