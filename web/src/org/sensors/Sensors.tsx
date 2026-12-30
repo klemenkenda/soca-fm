@@ -1,0 +1,256 @@
+// The measuring places of a municipality for those who look after it, not for programmers: how many work, which
+// need a look and whose they are; then each with its measurements.
+import '../words';
+
+import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+
+import { useMapBase, useQuantities } from '../../api/queries';
+import { Attribution } from '../../components/Attribution';
+import { LeafletMap, type Dot } from '../../components/map/Leaflet';
+import { TypeWord } from '../../components/map/PlantSign';
+import { impossible, insteadOf } from '../../components/possible';
+import { told } from '../../components/remarks';
+import { Answer } from '../../components/states';
+import { StateIcon } from '../../components/status/StateIcon';
+import { ageSeconds, formatAge, formatDuration, formatNumber, formatSpan, formatTime, formatUnit, plainCode, seriesLabel } from '../../format';
+import { useNow, useTheme } from '../../hooks';
+import { placeName } from '../../placeName';
+import page from '../../pages/page.module.css';
+import { useOrg } from '../context';
+import { useFocus } from '../maps/focusOf';
+import { COLOUR, inOrder, lacking, MARK, STATES, toLookAt, useSensors, type Measurement, type Sensors as Found, type State, type Station } from './data';
+import css from './sensors.module.css';
+
+const NONE: never[] = [];
+
+function useNameOf() {
+  const { i18n } = useTranslation();
+  const lang = i18n.language;
+  // the registry has the names of series mostly in English: in Slovenian the quantity says what it is
+  return (s: Measurement) =>
+    lang === 'sl' && s.quantity_name ? s.quantity_name : seriesLabel(s, s.quantity_name ?? plainCode(s.variable ?? s.quantity ?? ''));
+}
+
+function Row({ s, now }: { s: Measurement; now: number }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const nameOf = useNameOf();
+  const quantity = useQuantities(lang).data?.get(s.quantity ?? '');
+  return (
+    <tr>
+      <td>
+        <Link to={`/series/${s.series_id}`}>{nameOf(s)}</Link>
+        {s.interval_s != null && <small>{t('orgSensors.usual', { every: formatSpan(s.interval_s, lang) })}</small>}
+      </td>
+      <td>
+        {impossible(s.last_value, s.unit, quantity)
+          ? t(insteadOf(s.quantity))
+          : s.last_value != null
+            ? told(t, `${formatNumber(s.last_value, lang)} ${formatUnit(s.unit)}`.trim(), s.flag)
+            : '–'}
+      </td>
+      <td>{s.last_ts ? <span title={formatTime(s.last_ts, lang)}>{formatAge(ageSeconds(s.last_ts, now), lang)}</span> : '–'}</td>
+      <td>
+        {t(`orgSensors.state.${s.state}`)}
+        {s.reason && <small>{t(`orgSensors.reason.${s.reason}`)}</small>}
+      </td>
+      <td>{s.share_30d != null ? `${formatNumber(Math.floor(100 * s.share_30d), lang, 0)} %` : '–'}</td>
+    </tr>
+  );
+}
+
+function Card({ station, chosen, alertsShown, now }: { station: Station; chosen: boolean; alertsShown: boolean; now: number }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const nameOf = useNameOf();
+  const lack = lacking(station);
+  const alerts = alertsShown ? station.series.flatMap((s) => s.alerts) : [];
+  const count = station.series.length;
+  return (
+    <li id={`station-${station.entity_id}`} data-chosen={chosen || undefined}>
+      <div className={css.head}>
+        <StateIcon state={MARK[station.state]} size={22} />
+        <div>
+          <h3>
+            <Link to={`/entities/${station.entity_id}`}>{placeName(station.name, t)}</Link>
+          </h3>
+          <p>
+            <b>{t(`orgSensors.state.${station.state}`)}</b>: {t(`orgSensors.means.${station.state}`)}.{' '}
+            {station.silent_since
+              ? t('orgSensors.since', {
+                  time: formatTime(station.silent_since, lang),
+                  long: formatDuration(ageSeconds(station.silent_since, now), lang),
+                })
+              : station.last_ts
+                ? t('orgSensors.last', { age: formatAge(ageSeconds(station.last_ts, now), lang) })
+                : t('orgSensors.never')}
+          </p>
+        </div>
+      </div>
+      {station.state === 'partly' && lack.length > 0 && (
+        <p className={css.line}>
+          {t('orgSensors.missing', {
+            count: lack.length,
+            n: formatNumber(lack.length, lang),
+            of: formatNumber(count, lang),
+            names: lack.map(nameOf).join(', '),
+          })}
+        </p>
+      )}
+      {alerts.length > 0 && (
+        <>
+          <p className={css.line}>{t('orgSensors.alerts')}</p>
+          <ul className={css.alerts}>
+            {alerts.map((a) => (
+              <li key={a.alert_id}>{t('orgSensors.alertSince', { title: a.title, time: formatTime(a.opened_at, lang) })}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className={css.line}>
+        <TypeWord type={station.type} />. {t('orgSensors.owner')}:{' '}
+        {station.sources.map((s, i) => (
+          <span key={s.name}>
+            {i > 0 && ', '}
+            {s.publisher ?? s.title}
+            {s.restricted && <span className={css.closed}>{t('orgSensors.restricted')}</span>}
+          </span>
+        ))}
+      </p>
+      <details className={css.more}>
+        <summary>{t('orgSensors.details', { count, n: formatNumber(count, lang) })}</summary>
+        <div className={css.scroll}>
+          <table>
+            <thead>
+              <tr>
+                {['what', 'value', 'when', 'how', 'share'].map((c) => (
+                  <th key={c} scope="col">
+                    {t(`orgSensors.${c}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {station.series.map((s) => (
+                <Row key={s.series_id} s={s} now={now} />
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className={css.hint}>{t('orgSensors.shareHint')}</p>
+      </details>
+    </li>
+  );
+}
+
+function Places({ data }: { data: Found }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const now = useNow(60_000);
+  const [theme] = useTheme();
+  const base = useMapBase();
+  const org = useOrg();
+  const own = useFocus();
+  const focus = useMemo(() => (data.area === 'around' ? { ...own, box: org.around, clear: true } : own), [own, org, data.area]);
+  const [only, setOnly] = useState<State | null>(null);
+  const [chosen, setChosen] = useState<number | null>(null);
+  const shown = useMemo(() => inOrder(data.stations, lang).filter((s) => !only || s.state === only), [data.stations, only, lang]);
+  const dots: Dot[] = useMemo(
+    () =>
+      // the last drawn lies on top: what needs a look
+      [...shown].reverse().flatMap((s) =>
+        s.lon == null || s.lat == null
+          ? []
+          : [{ id: s.entity_id, lon: s.lon, lat: s.lat, colour: COLOUR[s.state], tip: [placeName(s.name, t), t(`orgSensors.state.${s.state}`)] }],
+      ),
+    [shown, t],
+  );
+  const pick = useCallback((id: number) => {
+    setChosen(id);
+    document.getElementById(`station-${id}`)?.scrollIntoView({ block: 'nearest' });
+  }, []);
+  const { stations: of } = data.totals;
+  const look = toLookAt(data.totals);
+
+  if (of === 0) return <p className={css.sum}>{t('orgSensors.none')}</p>;
+  return (
+    <>
+      <p className={css.sum}>
+        {look > 0
+          ? t('orgSensors.look', { count: look, n: formatNumber(look, lang), of: formatNumber(of, lang) })
+          : data.totals.off > 0
+            ? t('orgSensors.calm')
+            : t('orgSensors.well', { count: of, n: formatNumber(of, lang) })}
+      </p>
+      <div className={css.tiles} role="group" aria-label={t('orgSensors.how')}>
+        {STATES.map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={only === s}
+            disabled={data.totals[s] === 0 && only !== s}
+            onClick={() => setOnly((o) => (o === s ? null : s))}
+          >
+            <StateIcon state={MARK[s]} size={20} />
+            <b>{formatNumber(data.totals[s], lang)}</b>
+            <span>{t(`orgSensors.state.${s}`)}</span>
+            <small>{t(`orgSensors.means.${s}`)}</small>
+          </button>
+        ))}
+      </div>
+      <div className={css.both}>
+        <section aria-label={t('orgSensors.list')}>
+          {shown.length === 0 && <p className={css.hint}>{t('orgSensors.nobody')}</p>}
+          <ul className={css.list}>
+            {shown.map((s) => (
+              <Card key={s.entity_id} station={s} chosen={s.entity_id === chosen} alertsShown={data.alerts_shown} now={now} />
+            ))}
+          </ul>
+        </section>
+        <div className={css.map}>
+          <LeafletMap
+            base={base.data}
+            dots={dots}
+            cells={NONE}
+            cellDeg={0.05}
+            selected={chosen}
+            basemap="muted"
+            dark={theme === 'dark'}
+            onPick={pick}
+            label={t('orgSensors.mapOf')}
+            focus={focus}
+          />
+        </div>
+      </div>
+      <p className={css.hint}>{t('orgSensors.at', { time: formatTime(data.at, lang) })}</p>
+      <Attribution credits={data.attribution} />
+    </>
+  );
+}
+
+export function Sensors() {
+  const { t, i18n } = useTranslation();
+  const org = useOrg();
+  const [area, setArea] = useState<'own' | 'around'>('own');
+  const sensors = useSensors(org.slug, area, i18n.language);
+  return (
+    <>
+      <h1>{t('orgSensors.title')}</h1>
+      <p className={page.lead}>{t('orgSensors.lead')}</p>
+      {org.neighbours.length > 0 && (
+        <div className={css.bar}>
+          <div className={css.choice} role="group" aria-label={t('orgSensors.area')}>
+            {(['own', 'around'] as const).map((a) => (
+              <button key={a} type="button" aria-pressed={area === a} onClick={() => setArea(a)}>
+                {t(`orgSensors.${a}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <Answer query={sensors}>{(data) => <Places key={area} data={data} />}</Answer>
+    </>
+  );
+}
