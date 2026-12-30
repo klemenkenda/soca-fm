@@ -7,7 +7,7 @@ import { dateFormat, formatSoon } from '../../../format';
 import css from '../floods/floods.module.css';
 import { valueAt } from '../floods/data';
 import { pathOf } from '../floods/Waves';
-import type { Values } from './data';
+import { silences, type Values } from './data';
 import { said } from './useNow';
 
 const HOUR = 3_600_000;
@@ -20,17 +20,19 @@ export interface Course {
   /** Where it is measured, when not by the sensors. */
   where?: string;
   digits: number;
+  /** The scale does not go below it. */
+  floor?: number;
   unit: string | null | undefined;
   data: Values;
 }
 
 /** The scale of a curve: its lowest and highest value with some air; never narrower than `least`, or noise looks like an event. */
-export function scaleOf(values: (number | null)[], least = 0.5): [number, number] {
+export function scaleOf(values: (number | null)[], least = 0.5, floor = -Infinity): [number, number] {
   const there = values.filter((v): v is number => v != null);
   if (there.length === 0) return [0, 1];
   const [low, high] = [Math.min(...there), Math.max(...there)];
   const more = Math.max((high - low) * 0.08, (least - (high - low)) / 2);
-  return [low - more, high + more];
+  return [Math.max(low - more, Math.min(floor, low)), high + more];
 }
 
 export function Courses({ courses, now, days: back }: { courses: Course[]; now: number; days: number }) {
@@ -47,16 +49,21 @@ export function Courses({ courses, now, days: back }: { courses: Course[]; now: 
   for (let x = Math.ceil(start / HOUR) * HOUR; x < now; x += HOUR) if (dayOf(x) !== dayOf(x - HOUR)) days.push(x);
   const every = Math.ceil(days.length / 7);
   const name = dateFormat(lang, { day: 'numeric', month: 'numeric', timeZone: 'Europe/Ljubljana' });
+  const silent = silences(courses.filter((c) => !c.where).map((c) => c.data), now).filter((x) => x.to > start);
+  const moment = dateFormat(lang, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Europe/Ljubljana' });
   const when = formatSoon(new Date(at).toISOString(), lang);
   return (
     <div>
+      {silent.length > 0 && (
+        <p>{t('riverWater.course.silent', { spans: silent.map(({ from, to }) => (to === now ? t('riverWater.course.since', { from: moment.format(from) }) : t('riverWater.course.between', { from: moment.format(from), to: moment.format(to) }))).join('; ') })}</p>
+      )}
       <label className={css.when}>
         <span>{t('riverWater.course.at')} <b>{name.format(at)}, {when}</b></span>
         <input type="range" min={start} max={now} step={HOUR} value={at} aria-valuetext={`${name.format(at)}, ${when}`} onChange={(e) => setChosen(Number(e.target.value))} />
         <button type="button" disabled={chosen === null} onClick={() => setChosen(null)}>{t('riverWater.course.now')}</button>
       </label>
-      {courses.map(({ key, title, where, digits, unit, data }) => {
-        const scale = scaleOf(data.value);
+      {courses.map(({ key, title, where, digits, floor, unit, data }) => {
+        const scale = scaleOf(data.value, undefined, floor);
         const value = valueAt(data.ts, data.value, at);
         const points = data.ts.map((s, i) => ({ t: Date.parse(s), x: share(Date.parse(s)) * (W / 100), y: data.value[i] == null ? null : H - ((data.value[i]! - scale[0]) / (scale[1] - scale[0])) * H })).filter((p) => p.t >= start);
         return (

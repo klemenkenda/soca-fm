@@ -66,6 +66,7 @@ function Card({ station, chosen, alertsShown, now }: { station: Station; chosen:
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const nameOf = useNameOf();
+  const [open, setOpen] = useState(false);
   const lack = lacking(station);
   const alerts = alertsShown ? station.series.flatMap((s) => s.alerts) : [];
   const count = station.series.length;
@@ -111,9 +112,9 @@ function Card({ station, chosen, alertsShown, now }: { station: Station; chosen:
         </>
       )}
       <Owners station={station} />
-      <details className={css.more}>
+      <details className={css.more} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>{t('orgSensors.details', { count, n: formatNumber(count, lang) })}</summary>
-        <Table station={station} now={now} />
+        {open && <Table station={station} now={now} />}
       </details>
     </li>
   );
@@ -122,9 +123,10 @@ function Card({ station, chosen, alertsShown, now }: { station: Station; chosen:
 /** One that works or rests: a line, which opens to the same as the card of one that needs a look. */
 function Slim({ station, chosen, now }: { station: Station; chosen: boolean; now: number }) {
   const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(false);
   return (
     <li id={`station-${station.entity_id}`} className={css.slim} data-chosen={chosen || undefined}>
-      <details>
+      <details onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>
           <StateIcon state={MARK[station.state]} size={18} />
           <h3>
@@ -136,7 +138,7 @@ function Slim({ station, chosen, now }: { station: Station; chosen: boolean; now
           <small>{station.last_ts ? formatAge(ageSeconds(station.last_ts, now), i18n.language) : t('orgSensors.never')}</small>
         </summary>
         <Owners station={station} />
-        <Table station={station} now={now} />
+        {open && <Table station={station} now={now} />}
       </details>
     </li>
   );
@@ -164,6 +166,7 @@ function Owners({ station }: { station: Station }) {
   );
 }
 
+/** Every measurement of a place; made when it is opened, for a city has over a thousand of them. */
 function Table({ station, now }: { station: Station; now: number }) {
   const { t } = useTranslation();
   return (

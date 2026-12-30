@@ -8,9 +8,10 @@ import { ZONE } from '../../../format';
 export type Safety = Schemas['Safety'];
 export type Calls = Schemas['Interventions'];
 
-export function useSafety(slug: string, area: 'own' | 'around') {
+export function useSafety(slug: string, area: 'own' | 'around', on = true) {
   return useQuery({
     queryKey: ['org-safety', slug, area],
+    enabled: on,
     queryFn: () => unwrap(api.GET('/api/v1/org/{slug}/boards/safety', { params: { path: { slug }, query: { area } } })),
     staleTime: 600_000,
   });

@@ -31,7 +31,9 @@
       "days_two": "Iz {{count}} dni.",
       "days_few": "Iz {{count}} dni.",
       "days_other": "Iz {{count}} dni.",
-      "note": "Črta je povprečje vsake ure dneva, pas sega od najnižje do najvišje od teh ur. To so le zadnji dnevi; kako je v drugih letnih časih, ne povedo."
+      "note": "Črta je povprečje vsake ure dneva v celih dneh, pas sega od najnižje do najvišje od teh ur. To so le zadnji dnevi; kako je v drugih letnih časih, ne povedo.",
+      "few": "Za običajen dan še ni dovolj celih dni z meritvami ({{n}} od {{of}}).",
+      "even": "V povprečju se ure dneva ne razlikujejo toliko, da bi senzor to zaznal."
     },
     "course": {
       "title": "Zadnji dnevi",
@@ -42,7 +44,10 @@
       "scale": "merilo od {{low}} do {{high}}",
       "far": "{{place}}, oddaljeno {{km}} km",
       "missing": "Nekaterih krivulj ni bilo mogoče naložiti.",
-      "note": "Povprečja ur. Vsaka krivulja ima svoje merilo, zato je lahko veliko nihanje na sliki v vodi majhno. Meritve niso preverjene."
+      "note": "Povprečja ur. Vsaka krivulja ima svoje merilo, zato je lahko veliko nihanje na sliki v vodi majhno. Meritve niso preverjene.",
+      "silent": "Senzorji niso poslali podatkov {{spans}}.",
+      "between": "od {{from}} do {{to}}",
+      "since": "od {{from}} naprej"
     },
     "others": {
       "title": "Temperatura vode drugod",
@@ -79,6 +84,7 @@
       "water_ph": "7 je nevtralno, manj je kislo, več je bazično.",
       "electrical_conductivity": "Koliko snovi je raztopljenih v vodi, večinoma mineralov iz kamnin.",
       "sediment_concentration": "Kar plava v vodi, večinoma prst; po dežju je je več."
-    }
+    },
+    "whole": "Senzor daje le cela števila, zato se majhne spremembe ne vidijo."
   }
 }

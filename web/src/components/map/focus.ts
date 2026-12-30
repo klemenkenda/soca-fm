@@ -1,5 +1,6 @@
 // A map opened on one area, such as a municipality: what lies in it is shown as ever, its border is drawn, and
 // everything around it is pale and empty. The maps of the whole country have no focus.
+import { centreOf } from '../board/marks';
 import { inside } from '../overview/geo';
 
 type Geometry = { [key: string]: unknown };
@@ -36,16 +37,12 @@ export function lies(focus: Focus, at: { lon?: number | null; lat?: number | nul
 /** The areas that the map is about. */
 export const partsOf = (focus: Focus): Geometry[] => [focus.border, ...(focus.wide ? focus.neighbours : [])];
 
-function pointsOf(geometry: Geometry): number[][] {
-  const c = geometry.coordinates;
-  return geometry.type === 'MultiPolygon' ? (c as number[][][][]).flat(2) : geometry.type === 'Polygon' ? (c as number[][][]).flat() : [];
-}
-
-/** Whether a larger area, such as that of an official warning, reaches into this one. */
-export function reaches(focus: Focus, geometry: Geometry | null | undefined): boolean {
+/** Whether an official warning, which is for a whole region, is one for this area: when the region holds its middle, or
+ * that of a neighbour where the map is about them too. A region next door only touches the area. */
+export function warned(focus: Focus, geometry: Geometry | null | undefined): boolean {
   if (!geometry) return false;
-  return (
-    pointsOf(focus.border).some(([lon, lat]) => inside(geometry, lon!, lat!)) ||
-    pointsOf(geometry).some(([lon, lat]) => inside(focus.border, lon!, lat!))
-  );
+  return partsOf(focus).some((part) => {
+    const middle = centreOf(part);
+    return middle !== null && inside(geometry, middle[0], middle[1]);
+  });
 }

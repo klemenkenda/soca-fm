@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Attribution } from '../../../components/Attribution';
 import { useReader } from '../../../components/events/EventPhases';
+import { Link } from '../../../components/Link';
 import { Answer } from '../../../components/states';
 import status from '../../../components/status/status.module.css';
 import { lineOf, tell } from '../../../eventLine';
@@ -115,6 +116,13 @@ function Columns({ columns, label, ends }: { columns: Column[]; label: string; e
   ); // prettier-ignore
 }
 
+/** To the single events of the newest year that is counted, up to the last day of the count. */
+function Singly({ type, until }: { type: string; until: string }) {
+  const { t } = useTranslation();
+  const year = until.slice(0, 4);
+  return <p><Link to={`/events?type=${type}&from=${year}-01-01&to=${until}`}>{t('orgSafety.singly', { year })}</Link></p>;
+}
+
 /** By year in the municipality itself, all kinds or one. */
 function Calls({ data }: { data: Safety }) {
   const { t, i18n } = useTranslation();
@@ -147,6 +155,8 @@ function Calls({ data }: { data: Safety }) {
         })}
       />
       {mean !== null && calls.rate_years && <p>{t('orgSafety.calls.mean', { kind: t(`orgSafety.kinds.${kind}`), n: formatNumber(mean, lang, mean < 10 ? 1 : 0), from: calls.rate_years[0], to: calls.rate_years[1] })}</p>}
+      {/* "other" has what is never listed singly */}
+      {kind !== 'other' && <Singly type={kind === 'all' ? 'intervention' : `intervention_${kind}`} until={calls.until} />}
     </Part>
   ); // prettier-ignore
 }
@@ -222,6 +232,7 @@ function Crashes({ data }: { data: Safety }) {
         columns={found.years.map((year, i) => ({ key: year, value: own.all[i]!, part: i === found.years.length - 1 && !found.until.endsWith('-12-31'), label: t('orgSafety.crashes.year', said(i)) }))}
       />
       {at >= 0 && <p>{t('orgSafety.crashes.whole', said(at))}</p>}
+      <Singly type="traffic_accident" until={found.until} />
     </Part>
   );
 }

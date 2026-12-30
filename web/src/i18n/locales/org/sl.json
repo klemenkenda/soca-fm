@@ -11,7 +11,8 @@
     "dashboards": "Nadzorne plošče",
     "sensors": "Senzorji",
     "map": "Zemljevid",
-    "objects": "Objekti"
+    "objects": "Objekti",
+    "whatIf": "Kaj če"
   },
   "quantity": {
     "water_level": "vodostaj",
@@ -40,7 +41,11 @@
     "more_one": "In še {{count}}.",
     "more_two": "In še {{count}}.",
     "more_few": "In še {{count}}.",
-    "more_other": "In še {{count}}."
+    "more_other": "In še {{count}}.",
+    "showMore_one": "Pokaži še {{count}}",
+    "showMore_two": "Pokaži še {{count}}",
+    "showMore_few": "Pokaži še {{count}}",
+    "showMore_other": "Pokaži še {{count}}"
   },
   "forecasts": {
     "lead": "Napovedi za tukajšnje kraje. Črte naprej je izračunal model, niso izmerjene; pas pokaže, za koliko se lahko zmoti.",
@@ -109,7 +114,9 @@
       "calm": "Reke so mirne",
       "unknown": "Reke ne naraščajo"
     },
-    "back": "Nazaj na pregled"
+    "back": "Nazaj na pregled",
+    "around": "s sosednjimi občinami",
+    "barNote": "Črta: kolikšen del prve visokovodne vrednosti ARSO je to."
   },
   "happening": {
     "ahead": "Zdaj in kmalu",

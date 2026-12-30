@@ -35,7 +35,10 @@ export function Upstream({ ours }: { ours: ReadonlySet<number> }) {
     <section aria-label={t('org.upstream.title')}>
       <h3>{t('org.upstream.title')}</h3>
       <ul className={css.places}>
-        {pairs.map((p) => (
+        {pairs.map((p) => {
+          const ages = p.from_gauge.newest.map((v) => formatAge(ageSeconds(v.ts, now), lang));
+          const together = ages.length > 1 && ages.every((a) => a === ages[0]); // their time is said once
+          return (
           <li key={`${p.from_gauge.entity_id}-${p.to_gauge.entity_id}`}>
             <span>
               <Link to={`/entities/${p.from_gauge.entity_id}`}>{placeName(p.from_gauge.name, t)}</Link> <small>{takes(p)}</small>
@@ -46,13 +49,15 @@ export function Upstream({ ours }: { ours: ReadonlySet<number> }) {
                 return (
                   <Link key={v.series_id} to={`/series/${v.series_id}`} data-old={age > OLD_S || undefined}>
                     <small>{t(`org.quantity.${v.quantity}`)}</small> <b>{`${formatNumber(v.value, lang, Math.abs(v.value) < 10 ? 2 : 0)} ${formatUnit(v.unit)}`.trim()}</b>{' '}
-                    <small>{formatAge(age, lang)}</small>
+                    {!together && <small>{formatAge(age, lang)}</small>}
                   </Link>
                 );
               })}
+              {together && <small>{ages[0]}</small>}
             </span>
           </li>
-        ))}
+          );
+        })}
       </ul>
       <p className={css.quiet}>{t('org.upstream.note')}</p>
       <Attribution credits={query.data?.attribution} />

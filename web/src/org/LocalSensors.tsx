@@ -4,15 +4,16 @@ import { useTranslation } from 'react-i18next';
 
 import { Link } from '../components/Link';
 import { useQuantities } from '../api/queries';
-import { Attribution } from '../components/Attribution';
+import { Attribution, CreditsBelow } from '../components/Attribution';
 import { impossible, insteadOf } from '../components/possible';
 import { told } from '../components/remarks';
 import { ageSeconds, formatAge, formatLocalDay, formatNumber, formatTime, formatUnit } from '../format';
 import { useNow } from '../hooks';
 import { placeName } from '../placeName';
 import { useOrgSensors, type OrgSeries, type OrgStation } from './api';
-import { useOrg } from './context';
+import { besideOf, useOrg } from './context';
 import css from './org.module.css';
+import { Rows } from './Rows';
 import { Upstream } from './Upstream';
 import './words';
 
@@ -65,19 +66,20 @@ function Places({ title, digits, leaveOut, none, rivers = false }: { title: stri
   const rows = [org.municipality, ...org.neighbours].flatMap((area) =>
     stations.flatMap((station) => {
       const values = station.municipality_id === area.entity_id && station.kind !== leaveOut ? valuesOf(station, digits) : [];
-      return values.length > 0 ? [{ station, values, beside: area === org.municipality ? null : area.name }] : [];
+      return values.length > 0 ? [{ station, values, own: area === org.municipality, beside: besideOf(org, area, station.name) }] : [];
     }),
   );
   // sensors of the municipality itself, which tell how the water is and not only how high, come before the gauges
   const local = (r: (typeof rows)[number]) => Number(rivers && r.values.some((s) => s.quantity === 'water_oxygen'));
-  if (rivers) rows.sort((a, b) => Number(a.beside !== null) - Number(b.beside !== null) || local(b) - local(a));
+  if (rivers) rows.sort((a, b) => Number(b.own) - Number(a.own) || local(b) - local(a));
   if (rows.length === 0 && !none) return null;
   const from = new Set(rows.flatMap((r) => r.values.map((s) => s.source)));
   return (
     <section className={css.card} aria-label={title}>
       <h2>{title}</h2>
+      <CreditsBelow>
       {rows.length === 0 && <p className={css.quiet}>{sensors.isPending ? t('state.loading') : sensors.isError ? t('org.overview.partMissing') : none}</p>}
-      <ul className={css.places}>
+      <Rows>
         {rows.map(({ station, values, beside }) => {
           const last = values.map((s) => s.last_ts!).reduce((a, b) => (Date.parse(a) > Date.parse(b) ? a : b));
           const daily = values.every((s) => (s.interval_s ?? 0) >= DAILY_S);
@@ -108,12 +110,13 @@ function Places({ title, digits, leaveOut, none, rivers = false }: { title: stri
             </li>
           );
         })}
-      </ul>
+      </Rows>
       {rivers && !sensors.isPending && <Upstream ours={new Set(stations.map((s) => s.entity_id))} />}
       {rows.length > 0 && <p className={css.quiet}>
         {t('orgLocal.raw')} {stations.some((x) => x.sources.some((s) => s.restricted && from.has(s.name))) && t('orgLocal.restricted')}
       </p>}
       <Attribution credits={(sensors.data?.attribution ?? []).filter((c) => from.has(c.source))} />
+      </CreditsBelow>
     </section>
-  );
+  ); // prettier-ignore
 }

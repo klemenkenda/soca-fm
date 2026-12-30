@@ -61,7 +61,7 @@ import { FieldLegend } from '../components/map/FieldLegend';
 import { busy, fieldOf } from '../components/map/fields';
 import { DOSE_LEVELS, doseColour, doseLevel, RADIATION_SOURCE } from '../components/map/radiation';
 import cutCss from '../components/cuts/cuts.module.css';
-import { lies, reaches, type Focus } from '../components/map/focus';
+import { lies, warned, type Focus } from '../components/map/focus';
 import css from '../components/map/map.module.css';
 import { TypeWord } from '../components/map/PlantSign';
 import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
@@ -450,8 +450,8 @@ export function MapPage({ focus, brief = false, onMap }: { focus?: Focus; brief?
   const [showOfficial, setShowOfficial] = useState(true);
   const official = useOfficial();
   const warnings = useMemo(
-    () => (focus ? official.items.filter((o) => reaches(focus, o.geometry)) : official.items),
-    [official.items, focus],
+    () => (drawn ? official.items.filter((o) => warned(drawn, o.geometry)) : official.items),
+    [official.items, drawn],
   );
   const warningCount = focus ? byArea(warnings).length : official.groups.length;
   const areas: Area[] = useMemo(
