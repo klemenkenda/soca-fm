@@ -10,9 +10,22 @@ export type Case = Schemas['BatteryCase'];
 export type Day = Schemas['BatteryDay'];
 export type Grid = Case['grid'];
 
+/** The cases of the first year, and those of the years from which a higher least agreed power holds. An answer stored
+ * before has only the first. */
+export interface Steps<C> {
+  cases: C[];
+  first_year?: number | null;
+  later?: { year: number; cases: C[] }[];
+}
+/** The cases that hold in a year of the battery, from 1. */
+export const casesIn = <C>({ cases, first_year, later = [] }: Steps<C>, year: number): C[] =>
+  (first_year == null ? undefined : later.filter((l) => l.year <= first_year + year - 1).at(-1)?.cases) ?? cases;
+
 const HOUR = 3_600_000;
 /** The act on the network charge. */
 export const RULES = 'https://www.agen-rs.si/documents/10926/554036/Sprejeti-akt_20251006/893bdb24-a92b-4596-a044-df93eb81b186';
+/** Its amendment (Uradni list 753/2026), with the least agreed power from 2027 on. */
+export const AMENDED = 'https://pisrs.si/pregledPredpisa?id=ANJP313';
 export const useBattery = () => useQuery({ queryKey: ['battery'], queryFn: () => unwrap(api.GET('/api/v1/battery')), staleTime: HOUR });
 export const useBatteryDays = (hours: number, grid: Grid) =>
   useQuery({
@@ -111,7 +124,7 @@ export function caseOf(cases: Case[], hours: number, grid: Grid, year = 1, strat
   return pick(cases, hours, grid === 'mv_free' && year > 3 ? 'mv' : grid, strategy);
 }
 
-export function result(cases: Case[], { hours, grid }: Pick<Choice, 'hours' | 'grid'>, s: Settings, income = s.future_income): Result {
+export function result(battery: Steps<Case>, { hours, grid }: Pick<Choice, 'hours' | 'grid'>, s: Settings, income = s.future_income): Result {
   const whole = s.size * (s.battery_price + s.connection);
   const investment = whole * (1 - s.subsidy / 100);
   const fixed = (whole * s.maintenance) / 100 + s.fixed_costs;
@@ -119,7 +132,8 @@ export function result(cases: Case[], { hours, grid }: Pick<Choice, 'hours' | 'g
   let sum = -investment;
   let payback: number | null = investment <= 0 ? 0 : null;
   for (let y = 1; y <= Math.round(s.lifetime); y++) {
-    const c = caseOf(cases, hours, grid, y)!;
+    // a later step has no cases without the network charge, as nothing changes in them
+    const c = (caseOf(casesIn(battery, y), hours, grid, y) ?? caseOf(battery.cases, hours, grid, y))!;
     const kwh = s.size * (1 - s.capacity_loss / 100) ** (y - 1);
     const trade = ((c.sold - c.bought) * kwh * income) / 100;
     const networkEnergy = c.network_energy * kwh;
@@ -154,8 +168,8 @@ export function rateOf(investment: number, nets: number[]): number | null {
 }
 
 /** The dearest battery, in EUR/kWh with its installation, that still pays itself back; null if none does. */
-export function dearest(cases: Case[], choice: Pick<Choice, 'hours' | 'grid'>, s: Settings): number | null {
-  const end = (battery_price: number) => result(cases, choice, { ...s, battery_price }).years.at(-1)!.sum;
+export function dearest(battery: Steps<Case>, choice: Pick<Choice, 'hours' | 'grid'>, s: Settings): number | null {
+  const end = (battery_price: number) => result(battery, choice, { ...s, battery_price }).years.at(-1)!.sum;
   const free = end(0);
   const each = free - end(1); // the end of the money is a straight line of the price
   return free > 0 && each > 0 ? free / each : null;

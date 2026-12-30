@@ -131,6 +131,10 @@
     "plan": "Načrt nastane za vsak dan posebej, ko so njegove cene objavljene. Opolnoči je baterija prazna. Napovedi cen ni.",
     "battery": "Iz baterije pride {{trip}} % energije, ki gre vanjo, in največ {{cycles}} polna cikla na dan.",
     "limits": "Dogovorjena moč v blokih od 1 do 5: {{kw}} kW. To je moč, ki bi bila najboljša v letu pred temi 365 dnevi, ker prihodnjih cen ne pozna nihče.",
+    "least": "Nad 43 kW je najmanjša dogovorjena moč v bloku 1 delež priključne moči: {{steps}}. Prvo leto baterije računamo kot leto {{first}}, poznejša s svojim deležem.",
+    "leastIn": "{{share}} % v letu {{year}}",
+    "leastFrom": "{{share}} % od leta {{year}}",
+    "amended": "Sprememba akta",
     "group": "Skupina omrežnine je odvisna od mesta priključka, ne od velikosti baterije.",
     "free": "Tri leta brez omrežnine določa 56.c člen akta. Potem se plačuje v celoti."
   },

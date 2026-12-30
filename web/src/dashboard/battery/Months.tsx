@@ -41,7 +41,7 @@ function Connections({ battery }: { battery: Battery }) {
   const { t, num, lang } = useWords();
   const choice = useChoice();
   const s = settings(battery.defaults, choice);
-  const rows = [...new Set(battery.cases.map((c) => c.grid))].map((grid) => ({ grid, ...result(battery.cases, { hours: choice.hours, grid }, s) }));
+  const rows = [...new Set(battery.cases.map((c) => c.grid))].map((grid) => ({ grid, ...result(battery, { hours: choice.hours, grid }, s) }));
   const most = Math.max(1, ...rows.map((r) => Math.abs(r.years[0]!.net)));
   return (
     <>
