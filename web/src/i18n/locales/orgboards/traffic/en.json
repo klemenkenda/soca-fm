@@ -4,9 +4,9 @@
     "now": {
       "slow": "Traffic is slow at {{place}}{{direction}}: {{speed}} km/h, where {{usual}} km/h is usual in free traffic.",
       "free": "No counter in the municipality shows slow traffic now.",
-      "more": "Between {{from}} and {{to}} the counters saw {{share}} % more vehicles than usual at that hour.",
-      "less": "Between {{from}} and {{to}} the counters saw {{share}} % fewer vehicles than usual at that hour.",
-      "same": "Between {{from}} and {{to}} there were about as many vehicles as usual at that hour.",
+      "more": "Between {{from}}:00 and {{to}}:00 the counters saw {{share}} % more vehicles than usual at that hour.",
+      "less": "Between {{from}}:00 and {{to}}:00 the counters saw {{share}} % fewer vehicles than usual at that hour.",
+      "same": "Between {{from}}:00 and {{to}}:00 there were about as many vehicles as usual at that hour.",
       "bikes_one": "{{n}} bicycle is free at the stations.",
       "bikes_other": "{{n}} bicycles are free at the stations.",
       "old": "The road counters have sent nothing new in the last hour."
@@ -18,15 +18,15 @@
       "title": "On the roads now",
       "lead": "Vehicles in the last whole hour beside the mean of the same hour on such days, and the speed beside the usual one in free traffic.",
       "vehicles": "{{n}} vehicles",
-      "at": "{{from}}–{{to}}",
-      "usual_one": "usually {{n}}, from {{count}} day",
-      "usual_other": "usually {{n}}, from {{count}} days",
+      "usual_one": "usually {{n}} ({{count}} day)",
+      "usual_other": "usually {{n}} ({{count}} days)",
       "unknown": "the usual number is not known yet",
       "none": "no count in the last hours",
       "speed": "{{v}} km/h",
       "usualSpeed": "usually {{v}} km/h",
       "slow": "slower than usual",
-      "empty": "no speed: no vehicles, or the usual one is not known"
+      "empty": "no speed: no vehicles, or the usual one is not known",
+      "hour": "The last whole hour, {{hour}}"
     },
     "course": {
       "title": "The course of a day",
@@ -50,7 +50,8 @@
       "docks_one": "{{n}} free dock",
       "docks_other": "{{n}} free docks",
       "out": "out of order, or the count is not reliable",
-      "winter": "In winter an operator may take bicycles away or close the system."
+      "winter": "In winter an operator may take bicycles away or close the system.",
+      "at": "Counted {{time}}"
     },
     "weather": {
       "title": "Weather on the roads",
@@ -59,7 +60,8 @@
       "visibility": "visibility",
       "air_temperature": "air",
       "wind_speed": "wind",
-      "freezing": "road at or below 0 °C"
+      "freezing": "road at or below 0 °C",
+      "at": "Measured {{time}}"
     },
     "works": {
       "title": "Roadworks",

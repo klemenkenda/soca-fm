@@ -1,0 +1,80 @@
+{
+  "orgSafety": {
+    "title": "Varnost in izpadi",
+    "now": {
+      "warnings_one": "Velja {{count}} uradno opozorilo.",
+      "warnings_two": "Veljata {{count}} uradni opozorili.",
+      "warnings_few": "Veljajo {{count}} uradna opozorila.",
+      "warnings_other": "Velja {{count}} uradnih opozoril.",
+      "cuts_one": "Poteka {{count}} izklop elektrike.",
+      "cuts_two": "Potekata {{count}} izklopa elektrike.",
+      "cuts_few": "Potekajo {{count}} izklopi elektrike.",
+      "cuts_other": "Poteka {{count}} izklopov elektrike.",
+      "calls_one": "V zadnjih urah se je začela {{count}} intervencija.",
+      "calls_two": "V zadnjih urah sta se začeli {{count}} intervenciji.",
+      "calls_few": "V zadnjih urah so se začele {{count}} intervencije.",
+      "calls_other": "V zadnjih urah se je začelo {{count}} intervencij.",
+      "calm": "Zdaj ni uradnega opozorila, intervencije ali izklopa elektrike, za katerega bi vedeli.",
+      "coming_one": "Napovedan je še {{count}} dogodek.",
+      "coming_two": "Napovedana sta še {{count}} dogodka.",
+      "coming_few": "Napovedani so še {{count}} dogodki.",
+      "coming_other": "Napovedanih je še {{count}} dogodkov.",
+      "month": "{{month}}: {{n}} intervencij, običajno {{usual}}.",
+      "quiet": "Zdaj ne velja nobeno uradno opozorilo."
+    },
+    "ahead": {
+      "title": "Zdaj in napovedano",
+      "now": "Zdaj",
+      "coming": "Napovedano",
+      "over": "Zadnjih 30 dni",
+      "none": "Nič ne poteka in nič ni napovedano.",
+      "noneOver": "V zadnjih 30 dneh ni bilo ničesar.",
+      "since": "Izklope elektrike zbiramo od {{cuts}}, uradna opozorila od {{warnings}}, zato primerjave čez leto še ni. Med izklopi niso izklopi vseh distributerjev."
+    },
+    "kinds": {
+      "all": "Vse",
+      "fire": "Požari",
+      "transport": "Nesreče v prometu",
+      "natural": "Neurja, poplave in druge naravne nesreče",
+      "assistance": "Tehnična in druga pomoč",
+      "hazmat": "Nevarne snovi",
+      "rescue": "Reševanje ljudi in živali",
+      "false_alarm": "Lažni alarmi",
+      "other": "Drugo"
+    },
+    "calls": {
+      "title": "Intervencije po letih",
+      "lead": "Vsi dogodki, h katerim so bili poklicani gasilci in drugi reševalci, po letnem poročilu sistema 112. Poročilo navaja samo občino, zato zemljevida po naseljih ni. Pomoč obolelim je šteta samo pod »Drugo«.",
+      "pick": "Vrsta",
+      "year": "{{year}}: {{n}}",
+      "part": "{{year}}, do {{day}}: {{n}}",
+      "mean": "{{kind}}: {{n}} na leto v obdobju {{from}}–{{to}}"
+    },
+    "months": {
+      "title": "Intervencije po mesecih",
+      "lead": "Zadnjih 24 celih mesecev. Črta je običajno število: mediana istega meseca v petih letih pred tem.",
+      "of": "{{month}}: {{n}}, običajno {{usual}}"
+    },
+    "rate": {
+      "title": "Ob sosednjih občinah",
+      "lead": "Na leto na 1000 prebivalcev, povprečje {{from}}–{{to}}. Prebivalci po popisu 2021. Občina z glavno cesto ali veliko obiskovalci jih ima več, pa zato ni manj varna.",
+      "calls": "Intervencije",
+      "crashes": "Prometne nesreče"
+    },
+    "crashes": {
+      "title": "Prometne nesreče",
+      "lead": "Nesreče, ki jih je obravnavala policija, do {{day}}.",
+      "year": "{{year}}: {{n}}, s poškodovanimi {{injured}}, s smrtnim izidom {{dead}}",
+      "whole": "Leta {{year}} je bilo nesreč {{n}}, od tega s poškodovanimi {{injured}} in s smrtnim izidom {{dead}}."
+    },
+    "quakes": {
+      "title": "Potresi",
+      "lead_one": "{{count}} potres z žariščem tu od leta {{year}}. To ne pove, ali so ga ljudje čutili.",
+      "lead_two": "{{count}} potresa z žariščem tu od leta {{year}}. To ne pove, ali so ju ljudje čutili.",
+      "lead_few": "{{count}} potresi z žariščem tu od leta {{year}}. To ne pove, ali so jih ljudje čutili.",
+      "lead_other": "{{count}} potresov z žariščem tu od leta {{year}}. To ne pove, ali so jih ljudje čutili.",
+      "strongest": "Najmočnejši",
+      "one": "magnituda {{m}}"
+    }
+  }
+}
