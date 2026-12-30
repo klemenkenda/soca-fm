@@ -9,7 +9,7 @@ import i18n from '../../../i18n';
 import { stubApi } from '../../../test/app';
 import { OrgContext, type Org } from '../../context';
 import { AirAndNoise } from './AirAndNoise';
-import { placesOf, verdict, worstOf, type AirNoise, type AirPlace, type Dust } from './data';
+import { having, picturedOf, placesOf, verdict, worstOf, type AirNoise, type AirPlace, type Dust } from './data';
 import { useNow } from './useNow';
 
 const dust = (last_24h: number | null, more: Partial<Dust> = {}): Dust => ({
@@ -88,6 +88,29 @@ test('the page: every place with what it is, and weekdays of the official statio
   expect(years).toHaveTextContent('From the official station State only');
   expect(years).toHaveTextContent('900 days');
   expect(screen.getByRole('region', { name: 'Noise' })).toHaveTextContent('58 dB(A) to 61 dB(A) in 2 days');
+});
+
+test('of many places three have pictures, and the reader chooses one of them', async () => {
+  const many = [5, 9, null, 30, 12].map((v, i) => place(10 + i, `Place ${i}`, { pm2_5: dust(v) }));
+  const beside = place(20, 'Next door', { own: false, pm2_5: dust(90) });
+  const found = [...many, beside, STATE].map((p) => ({ place: p, dust: p.pm2_5! }));
+  const names = (picked: number | null, of = found) => picturedOf(of, picked).shown.map((f) => f.place.name);
+  expect(names(null)).toEqual(['Place 3', 'Place 4', 'State']);
+  expect(names(20)).toEqual(['Place 3', 'Next door', 'State']);
+  expect(names(13)).toEqual(['Place 3', 'Place 4', 'State']); // it is there already
+  expect(names(null, found.slice(0, 4))).toHaveLength(4); // few enough for all
+  expect(names(null, found.slice(0, 5))).toEqual(['Place 3', 'Place 4']); // no official station
+  expect(having(found.slice(0, 2), found, (f) => f.dust.seasons).map((f) => f.place.name)).toEqual(['State']);
+
+  show(<AirAndNoise />, { ...DATA, places: [...many, beside] });
+  const days = await screen.findByRole('region', { name: 'The last 14 days' });
+  expect(within(screen.getByRole('region', { name: 'Dust over the last 24 hours' })).getAllByRole('listitem')).toHaveLength(7);
+  expect(screen.getByText(/show 3 of 7 places/)).toBeVisible();
+  expect(within(days).getAllByRole('figure')).toHaveLength(3);
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Place to show as well:' }), 'Place 2');
+  expect(within(days).getByRole('link', { name: 'Place 2' })).toBeInTheDocument();
+  expect(within(days).queryByRole('link', { name: 'Place 4' })).toBeNull();
+  expect(screen.getByRole('region', { name: 'Weekdays and the heating season' })).toHaveTextContent('From the official station State only');
 });
 
 test('the other dust has its own places and limits', async () => {

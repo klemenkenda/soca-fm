@@ -3,6 +3,10 @@
 .page > * { min-width: 0; }
 .when { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 .lead { max-width: 76ch; margin: 0 0 14px; font-size: 14.5px; }
+/* a place can have a long name */
+.pick { font-size: 14.5px; }
+.pick p { max-width: 76ch; margin: 0 0 8px; }
+.pick select { max-width: 100%; }
 .limits { display: flex; flex-wrap: wrap; gap: 2px 20px; margin: 0 0 12px; font-size: 13px; color: var(--muted); }
 .limits span::before { content: ''; display: inline-block; width: 16px; margin-right: 6px; border-top: 2px dashed var(--muted); vertical-align: 4px; }
 .name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
