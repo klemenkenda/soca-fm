@@ -816,6 +816,7 @@ export function org(table: Record<string, Answer>): Record<string, Answer> {
   table['GET /api/v1/org/example/sensors'] = {
     body: { at: now, area: 'around', totals: {}, alerts_shown: false, attribution: [CREDIT], stations: [{ entity_id: 5, name: 'A gauge at the lower bridge', type: 'gauge', kind: null, ...at, municipality_id: 2, state: 'silent', last_ts: now, silent_since: now, sources: [], series: [] }] },
   };
+  table['GET /api/v1/rivers/travel-times'] = { body: { step_minutes: 30, reckoned_at: null, items: [], attribution: [CREDIT] } };
   const page = table['GET /api/v1/latest']!.body as { items: object[] };
   page.items = [{ ...page.items[0], entity_id: 6, name: 'A gauge at the upper bridge', ...at, value: 131, unit: 'cm' }];
   const list = table['GET /api/v1/forecasts/rivers/series']!.body as { items: object[] };
@@ -881,8 +882,8 @@ export function rivers(table: Record<string, Answer>): Record<string, Answer> {
         ...exposure, scenario,
         items: [
           { subject: 'building', category: 'residential', n: n(120), n_all: 4000, people: n(410), people_all: 12000 },
-          { subject: 'building', category: 'industrial', n: n(30), n_all: 300, ...of },
-          { subject: 'entity', category: 'school', n: n(1), n_all: 9, ...of },
+          { subject: 'building', category: 'industry', n: n(30), n_all: 300, ...of },
+          { subject: 'entity', category: 'fire_station', n: n(1), n_all: 9, ...of },
           { subject: 'entity', category: 'reservoir', n: n(2), n_all: 7, ...of },
         ],
       };

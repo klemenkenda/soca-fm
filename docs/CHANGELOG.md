@@ -7,7 +7,7 @@ Times are local (CET) unless marked UTC.
 ## 2026-12-30: The rivers and floods of a municipality, a dashboard of its portal (code)
 
 - `web/src/org/boards/floods`: the gauges from the upper reaches to the lowest one in the municipality as a scheme, with flow, level, ARSO's high-water levels and the usual travel times; the flow of the last seven days and our forecast at every gauge on one axis of time; rain and groundwater; what a 10-, 100- or 500-year flood would reach; the highest daily means on record.
-- It reads what the API already has. Shown where a municipality has gauges with known travel times. No restricted source is read.
+- It reads what the API already has. Its card stands first among the portal's dashboards where a municipality has gauges with known travel times. No restricted source is read.
 - To deploy: build the web.
 
 ## 2026-12-30: The board of a portal fills the window, on the normal map (code)

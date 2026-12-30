@@ -1,5 +1,5 @@
-// The page of this dashboard with its heading and sentence, at its address in the portal. Nothing leads to it yet: the
-// frame of a portal's own dashboards, with the list of them, will show `Floods` and `useNow` itself.
+// The page of this dashboard with its heading and sentence, at its address in the portal. A card on the
+// portal's dashboards leads to it, until the frame of a portal's own dashboards shows `Floods` and `useNow` itself.
 import { useTranslation } from 'react-i18next';
 
 import { TabName } from '../../../components/TabName';
