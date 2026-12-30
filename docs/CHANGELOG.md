@@ -4,11 +4,52 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Events of a portal lead to their page (code)
+
+- On the first page, the board, the maps and the dashboards of a portal an event leads to `/org/<slug>/events/<id>`; several at one place, or a count, lead to the search that finds them. `?around=1` adds the neighbouring municipalities to the search.
+- On the pages of the whole site nothing changes: they have no such page, and the popups of the map keep plain words.
+- To deploy: build the web.
+
+## 2026-12-30: The maps of events count each intervention once, and no place of help to ill people (code)
+
+- `GET /events/summary` and `/events/density` have `once=true` as `GET /events`; the map of a portal asks so.
+- For everybody, with `once` or without: a row of the 112 live list under another kind, of an incident that the yearly report calls help to ill people, is counted by both without a place, in no cell of the map.
+
+## 2026-12-30: Air and noise of a portal with many places: pictures of three (code, D-233)
+
+- With more than four places that measure the chosen dust, only three have pictures: the one with the most dust over the last 24 hours, the official station and one that the reader chooses. The first list still has all of them.
+- To deploy: pull, build the web.
+
+## 2026-12-30: A portal in a large municipality: what the maps and the power cuts do not have (code, D-233, D-237)
+
+- `GET /org/{slug}` has `distributors`: the companies that distribute electricity in the municipality and beside it, and whether their power cuts are here. The pages say where they are not, and no longer that no power cut is known. Null for who may not see cuts. `useCutsGap` (web) has the sentence.
+- The companies by municipality stand in `infra/distributors.csv`, counted by `scripts/distributors.py` from the poles, cabinets and transformer stations in the cadastre of public infrastructure (GURS, 19 December 2026); a company with less than 5 % of them is left out. 20 of 212 municipalities have two.
+- What if: it opens with the hazard whose map has the most of the municipality's buildings. Where a map has less than a tenth of them, the page says so in place of numbers, also beside the neighbours.
+- Safety: where more than eight events ended in the last 30 days, the list is called the newest, and its link has the number of all (above a hundred: "more than"). Earthquakes are counted in the database, without the limit of 1,000.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: Safety and outages, looked over with real data (code, D-237)
 
 - The usual year is the median of the last five whole years and no longer their mean, also per 1,000 inhabitants beside the neighbours: one exceptional year had doubled the mean. A year with at least twice the usual number is named with its number, its month with the most and the most frequent kind in it (`peak`).
 - What is over: interventions, accidents and power cuts of the last 30 days, at most eight lines, and a link to the events for the rest. Official warnings that follow each other for one hazard and region are one line, and count as one.
 - The number of a column is said above it for pointer, touch and arrow keys; every fifth year and every half year is written under its column. The sources stand once, at the end of the page.
+
+## 2026-12-30: The maps of events count each intervention once, and no place of help to ill people (code)
+
+- `GET /events/summary` and `/events/density` have `once=true` as `GET /events`; the map of a portal asks so.
+- For everybody, with `once` or without: a row of the 112 live list under another kind, of an incident that the yearly report calls help to ill people, is counted by both without a place, in no cell of the map.
+
+## 2026-12-30: The board and the sensors of a portal for a city (web)
+
+- Board: bicycle, fuel and charging stations and car parks are no marks on the map any more. One line beside it tells the free bicycles, the free parking spaces and what diesel costs in the municipality.
+- Sensors: from 13 places on a search by name or measurement (č is found by c too) and a choice of what is measured; the numbers of the states follow it.
+- To deploy: build the web.
+
+## 2026-12-30: The answers of a portal for a city: sensors four times faster, all gauges at once (code)
+
+- `/org/{slug}/sensors`: what measures is found first and then asked where it lies, once for a place. The capital with its 14 neighbours (513 places, 2,777 series): 3.6 s before, 0.8 s now, with the same rows. No index and no cache.
+- New: `GET /rivers/now?series_id=…` gives for up to 200 series the high-water marks, the newest value and the one two hours or more before. The board of a portal asks this once, in place of two requests for each series.
+- To deploy: pull, `jobs restart api`, build the web.
 
 ## 2026-12-30: Sensors of a portal that were called silent and are not (code)
 

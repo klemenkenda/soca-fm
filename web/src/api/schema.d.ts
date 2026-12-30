@@ -2572,6 +2572,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/rivers/now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How high the water is and which way it goes
+         * @description For many gauges at once: the thresholds of each series, its newest value and the one some hours before. A series
+         *     that the caller may not see, or that does not exist, is left out.
+         */
+        get: operations["rivers_now_api_v1_rivers_now_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rivers/travel-times": {
         parameters: {
             query?: never;
@@ -10162,6 +10183,11 @@ export interface components {
              * @description Slugs in the order to show; those the caller may open.
              */
             dashboards: string[];
+            /**
+             * Distributors
+             * @description Null: power cuts are not for the caller.
+             */
+            distributors?: components["schemas"]["OrgDistributor"][] | null;
             emblem?: components["schemas"]["OrgEmblem"] | null;
             /** Modules */
             modules: ("situation" | "forecasts" | "dashboards" | "sensors" | "map" | "objects" | "scenarios")[];
@@ -10172,6 +10198,32 @@ export interface components {
             slug: string;
             /** Title */
             title: string;
+        };
+        /**
+         * OrgDistributor
+         * @description A company that distributes electricity in the municipality or in a neighbouring one.
+         */
+        OrgDistributor: {
+            /**
+             * Company
+             * @example Elektro Primorska
+             */
+            company: string;
+            /**
+             * Covered
+             * @description False: its power cuts are not among the events here. That none is shown then says nothing.
+             */
+            covered: boolean;
+            /**
+             * Municipalities
+             * @description Those it supplies, whole or in part.
+             */
+            municipalities: number[];
+            /**
+             * Part
+             * @description Of these, those where it is not the only one.
+             */
+            part: number[];
         };
         /** OrgEmblem */
         OrgEmblem: {
@@ -11200,6 +11252,16 @@ export interface components {
              * @enum {string}
              */
             view: "scene" | "floods" | "months";
+        };
+        /** RiversNow */
+        RiversNow: {
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Items */
+            items: components["schemas"]["SeriesNow"][];
         };
         /** RoadBreak */
         RoadBreak: {
@@ -12464,6 +12526,33 @@ export interface components {
             attribution: components["schemas"]["Credit"][];
             /** Items */
             items: components["schemas"]["SeriesWithLatest"][];
+        };
+        /** SeriesNow */
+        SeriesNow: {
+            /**
+             * Before Ts
+             * @description UTC, of the last value at least two hours older than the newest one, in the same 9 hours.
+             */
+            before_ts: string | null;
+            /**
+             * Before Value
+             * @description Against `value` it tells which way the water goes.
+             */
+            before_value: number | null;
+            /**
+             * Marks
+             * @description The numbers of the hazard thresholds that hold for it, such as ARSO's high-water marks, the lowest first.
+             */
+            marks: number[];
+            /** Series Id */
+            series_id: number;
+            /**
+             * Ts
+             * @description UTC, of the newest value of the last 9 hours; null: there is none.
+             */
+            ts: string | null;
+            /** Value */
+            value: number | null;
         };
         /** SeriesPage */
         SeriesPage: {
@@ -18960,6 +19049,8 @@ export interface operations {
                 min_severity?: number | null;
                 /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
                 municipality?: number[] | null;
+                /** @description Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there. */
+                once?: boolean;
             };
             header?: never;
             path?: never;
@@ -19021,6 +19112,8 @@ export interface operations {
                 days?: number;
                 /** @description Entity id of a municipality: only what lies in it, or crosses it. May be repeated. */
                 municipality?: number[] | null;
+                /** @description Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there. */
+                once?: boolean;
             };
             header?: never;
             path?: never;
@@ -22633,6 +22726,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ready"];
+                };
+            };
+        };
+    };
+    rivers_now_api_v1_rivers_now_get: {
+        parameters: {
+            query: {
+                /** @description A series of flow or level. May be repeated. */
+                series_id: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RiversNow"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
         };

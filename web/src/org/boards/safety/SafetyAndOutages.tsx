@@ -13,6 +13,7 @@ import { dateFormat, formatLocalDay, formatNumber } from '../../../format';
 import { useNow } from '../../../hooks';
 import { placeName } from '../../../placeName';
 import { useOrg } from '../../context';
+import { useCutsGap } from '../../useCutsGap';
 import org from '../../org.module.css';
 import { Columns } from './Columns';
 import { inOne, outlierOf, PAST, useSafety, usualOf, useWatched, yearsOf, type Safety } from './data';
@@ -76,9 +77,12 @@ function Ahead({ data }: { data: Safety }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const reader = useReader();
+  const { ids } = useOrg();
+  const gap = useCutsGap(ids);
   const { start, now, coming, over } = useAhead();
   const ahead = now.items && coming.items && inOne(now.items, coming.items);
   const lists = [['now', ahead?.now], ['coming', ahead?.coming], ['over', over.items?.slice(0, MOST)]] as const; // prettier-ignore
+  const n = over.items?.length ?? 0;
   const { power_cuts: cuts, meteoalarm: warnings } = data.since;
   return (
     <Part title={t('orgSafety.ahead.title')}>
@@ -86,16 +90,17 @@ function Ahead({ data }: { data: Safety }) {
       {lists.map(([phase, items]) =>
         !items || (items.length === 0 && phase !== 'over') ? null : (
           <div key={phase}>
-            <h3>{t(`orgSafety.ahead.${phase}`)}</h3>
+            <h3>{t(`orgSafety.ahead.${phase === 'over' && n > MOST ? 'newest' : phase}`)}</h3>
             {items.length === 0 && <p className={org.quiet}>{t('orgSafety.ahead.noneOver')}</p>}
             <ul className={css.lines}>
-              {items.map((e) => <li key={e.event_id}>{lineOf(tell(e, reader))}</li>)}
+              {items.map((e) => <li key={e.event_id}><Link to={`/events/${e.event_id}`}>{lineOf(tell(e, reader))}</Link></li>)}
             </ul>
-            {phase === 'over' && <p><Link to={`/events?${PAST.map((x) => `type=${x}`).join('&')}&from=${start.slice(0, 10)}`}>{t('orgSafety.ahead.all')}</Link></p>}
+            {phase === 'over' && <p><Link to={`/events?${PAST.map((x) => `type=${x}`).join('&')}&from=${start.slice(0, 10)}`}>{t(`orgSafety.ahead.${over.more ? 'more' : 'all'}`, { n })}</Link></p>}
           </div>
         ),
       )}
-      {cuts && warnings && <p className={org.quiet}>{t('orgSafety.ahead.since', { cuts: formatLocalDay(cuts, lang), warnings: formatLocalDay(warnings, lang) })}</p>}
+      {gap.text && <p>{gap.text}</p>}
+      {cuts && warnings && !gap.whole && <p className={org.quiet}>{t('orgSafety.ahead.since', { cuts: formatLocalDay(cuts, lang), warnings: formatLocalDay(warnings, lang) })}</p>}
     </Part>
   ); // prettier-ignore
 }
@@ -245,7 +250,7 @@ function Quakes({ data: { area } }: { data: Safety }) {
       <ul className={css.lines}>
         {quakes.strongest.map((q) => (
           <li key={q.event_id}>
-            {formatLocalDay(q.ts, lang)}: {t('orgSafety.quakes.one', { m: q.magnitude != null ? formatNumber(q.magnitude, lang, 1) : '–' })}
+            <Link to={`/events/${q.event_id}`}>{formatLocalDay(q.ts, lang)}: {t('orgSafety.quakes.one', { m: q.magnitude != null ? formatNumber(q.magnitude, lang, 1) : '–' })}</Link>
           </li>
         ))}
       </ul>

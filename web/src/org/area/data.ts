@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { api, unwrap, type Schemas } from '../../api/client';
-import { useQuantities, type SeriesRule } from '../../api/queries';
+import { useQuantities } from '../../api/queries';
 import { impossible } from '../../components/possible';
 import { SEVERITY_COLOUR } from '../../components/board/official';
 import { useNow } from '../../hooks';
@@ -50,6 +50,24 @@ const KINDS: [Kind, string[]][] = [
   ['air', ['pm10', 'pm2_5']],
   ['weather', ['air_temperature', 'precipitation', 'wind_speed']],
 ];
+
+/** What a city has at every corner, by the type of the place: on the board one line tells it, marks of it would cover the map. */
+export const AT_CORNERS: Record<string, 'bikes' | 'fuel' | 'parking' | 'charging'> = { bike_station: 'bikes', fuel_station: 'fuel', car_park: 'parking', charging_site: 'charging' };
+/** A litre of fuel is never this cheap: such a price stands for one that was not reported. */
+const NO_PRICE = 0.5;
+
+/** The free bicycles and parking spaces of the municipality together, and what diesel costs there; null where nothing tells it. */
+export function cornersOf(stations: OrgStation[], own: number): { bikes: number | null; spaces: number | null; diesel: [number, number] | null } {
+  const values = (type: string, fits: (s: OrgStation['series'][number]) => boolean) =>
+    stations.flatMap((p) => (p.type !== type || p.municipality_id !== own ? [] : p.series.flatMap((s) => (fits(s) && s.last_value != null && s.state !== 'off' && s.state !== 'silent' ? [s.last_value] : []))));
+  const sum = (list: number[]) => (list.length > 0 ? list.reduce((a, b) => a + b, 0) : null);
+  const prices = values('fuel_station', (s) => s.variable === 'price_dizel').filter((v) => v > NO_PRICE);
+  return {
+    bikes: sum(values('bike_station', (s) => s.quantity === 'bikes_available')),
+    spaces: sum(values('car_park', (s) => s.quantity === 'vacant_spaces')),
+    diesel: prices.length > 0 ? [Math.min(...prices), Math.max(...prices)] : null,
+  };
+}
 
 /** The newest value of each quantity; of several series of one, such as the two directions of a road, `join` tells what they are together. */
 export function valuesOf(station: OrgStation, now: number, bad: (value: number, unit: string | null, quantity: string) => boolean): Value[] {
@@ -113,7 +131,7 @@ export function usePlaces() {
   const places = useMemo(() => {
     const bad = (value: number, unit: string | null, q: string) => impossible(value, unit, quantities.data?.get(q));
     const own = (sensors.data?.stations ?? []).flatMap((s): Place[] => {
-      if (s.state === 'off') return [];
+      if (s.state === 'off' || s.type in AT_CORNERS) return [];
       const values = valuesOf(s, minute, bad);
       return [{ id: s.entity_id, name: s.name, lon: s.lon, lat: s.lat, kind: kindOf(s), values, silent: s.state === 'silent' || values.length === 0, own: s.municipality_id === org.municipality.entity_id, above: null }];
     });
@@ -142,39 +160,29 @@ export interface Water {
 
 /** How high the water of each gauge is by the marks that are published for it, and which way it goes. */
 export function useWaters(places: Place[]): Map<number, Water> {
-  const { i18n } = useTranslation();
-  const lang = i18n.language === 'sl' ? 'sl' : 'en';
   const { gauges, series } = useMemo(() => {
     const gauges = places.filter((p) => p.kind === 'gauge');
     return { gauges, series: gauges.flatMap((p) => p.values.filter((v) => v.quantity === 'discharge' || v.quantity === 'water_level')) };
   }, [places]);
-  const rules = useQueries({
-    queries: series.map((v) => ({
-      queryKey: ['series-rules', v.series_id, i18n.language],
-      queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/rules', { params: { path: { series_id: v.series_id }, query: { lang } } })),
-      staleTime: 3_600_000,
-    })),
-    combine: (all) => all.map((q) => (q.data?.items ?? []).filter((r: SeriesRule) => r.class === 'hazard')),
-  });
-  const start = new Date((Math.floor(useNow() / HOUR) - 9) * HOUR).toISOString();
-  const curves = useQueries({
-    queries: series.map((v) => ({
-      queryKey: ['last-hours', v.series_id, start],
-      queryFn: () => unwrap(api.GET('/api/v1/series/{series_id}/data', { params: { path: { series_id: v.series_id }, query: { start } } })) as Promise<Schemas['SeriesData']>,
-      refetchInterval: 600_000,
-    })),
-    combine: (all) => all.map((q) => q.data),
-  });
+  // one answer for all of them; no municipality with its neighbours comes near to 200
+  const ids = series.map((v) => v.series_id).slice(0, 200);
+  const now = useQuery({
+    queryKey: ['rivers-now', ...ids],
+    queryFn: () => unwrap(api.GET('/api/v1/rivers/now', { params: { query: { series_id: ids } } })),
+    enabled: ids.length > 0,
+    refetchInterval: 300_000,
+    placeholderData: (before) => before,
+  }).data;
   return useMemo(() => new Map(
     gauges.map((p): [number, Water] => {
-      const mine = series.flatMap((v, i) => (p.values.includes(v) ? [{ v, rules: rules[i] ?? [], curve: curves[i] }] : []));
-      const marks = mine.flatMap((m) => m.rules.map((r) => ({ series_id: m.v.series_id, value: r.value, over: m.v.value >= r.value })));
-      const ways = mine.flatMap((m) => (m.curve ? [{ q: m.v.quantity, way: wayOf(m.v.quantity, m.curve.ts, m.curve.value) }] : []));
+      const mine = p.values.flatMap((v) => now?.items.filter((s) => s.series_id === v.series_id).map((s) => ({ v, s })) ?? []);
+      const marks = mine.flatMap(({ v, s }) => s.marks.map((value) => ({ series_id: v.series_id, value, over: v.value >= value })));
+      const ways = mine.flatMap(({ v, s }) => (s.ts && s.before_ts ? [{ q: v.quantity, way: wayOf(v.quantity, [s.before_ts, s.ts], [s.before_value, s.value]) }] : []));
       const way = ways.find((w) => w.q === 'water_level' && w.way)?.way ?? ways.find((w) => w.way)?.way ?? null;
       const first = marks.length > 0 ? marks.reduce((a, b) => (b.value < a.value ? b : a)) : null;
       return [p.id, { way, passed: marks.length > 0 ? marks.filter((m) => m.over).length : null, first }];
     }),
-  ), [gauges, series, rules, curves]); // prettier-ignore
+  ), [gauges, now]); // prettier-ignore
 }
 
 export const waterColour = (water: Water | undefined): string =>

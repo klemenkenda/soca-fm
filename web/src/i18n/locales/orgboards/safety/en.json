@@ -8,6 +8,7 @@
       "cuts_other": "{{count}} power cuts are going on.",
       "calls_one": "{{count}} intervention began in the last hours.",
       "calls_other": "{{count}} interventions began in the last hours.",
+      "calmButCuts": "No official warning or intervention that we know of is going on now.",
       "calm": "No official warning, intervention or power cut that we know of is going on now.",
       "coming_one": "{{count}} more is announced.",
       "coming_other": "{{count}} more are announced.",
@@ -19,10 +20,12 @@
       "now": "Now",
       "coming": "Announced",
       "over": "Interventions, accidents and power cuts of the last 30 days",
-      "all": "All of them, and earlier ones",
-      "none": "Nothing is going on or announced.",
+      "newest": "The newest interventions, accidents and power cuts",
+      "all": "Of the last 30 days: {{n}}. All of them, and earlier ones",
+      "more": "Of the last 30 days: more than {{n}}. All of them, and earlier ones",
+      "none": "We know of nothing that is going on or announced.",
       "noneOver": "Nothing in the last 30 days.",
-      "since": "Power cuts are collected here since {{cuts}} and official warnings since {{warnings}}, so there is no comparison over the year yet. Not every distributor's cuts are among them."
+      "since": "Power cuts are collected here since {{cuts}} and official warnings since {{warnings}}, so there is no comparison over the year yet."
     },
     "kinds": {
       "all": "All",

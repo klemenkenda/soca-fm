@@ -46,6 +46,31 @@ export function placesOf(data: AirNoise): AirPlace[] {
   return official && !places.some((p) => p.entity_id === official.entity_id) ? [...places, official] : places;
 }
 
+export type Found = { place: AirPlace; dust: Dust };
+/** Up to so many places each has its pictures; of more, the three below. */
+const ALL = 4;
+
+/** The places with pictures: the one with the most dust over the last 24 hours, the one that was picked (until then the
+ * next one down) and the official station. In the municipality itself where it can be. `rest`: what can be picked. */
+export function picturedOf(found: Found[], picked: number | null): { shown: Found[]; rest: Found[]; third: number | null } {
+  if (found.length <= ALL) return { shown: found, rest: [], third: null };
+  const down = found
+    .filter((f) => f.dust.last_24h != null)
+    .sort((a, b) => Number(b.place.own) - Number(a.place.own) || b.dust.last_24h! - a.dust.last_24h!);
+  const official = found.find((f) => f.place.official && f.place.own) ?? found.find((f) => f.place.official);
+  const worst = down[0] ?? found[0]!;
+  const rest = found.filter((f) => f !== worst && f !== official);
+  const third = rest.find((f) => f.place.entity_id === picked) ?? down.find((f) => rest.includes(f)) ?? rest[0];
+  const shown = [worst, third, official].filter((f, i, all): f is Found => f !== undefined && all.indexOf(f) === i);
+  return { shown, rest, third: third?.place.entity_id ?? null };
+}
+
+/** Those among the shown that have something, or else the first of all that has. */
+export function having(shown: Found[], found: Found[], has: (f: Found) => unknown): Found[] {
+  const some = shown.filter(has);
+  return some.length > 0 ? some : found.filter(has).slice(0, 1);
+}
+
 export type Verdict = 'more' | 'same' | 'less';
 /** Whether the dust in some hours differs from the others by more than a fifth. */
 export function verdict(c: Schemas['Compared']): Verdict {

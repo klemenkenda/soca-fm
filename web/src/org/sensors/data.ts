@@ -1,5 +1,6 @@
 // The answer about the measuring places of a municipality; which of them work is decided on the server.
 import type { State as Mark } from '../../api/queries';
+import { AT_CORNERS, kindOf, type Kind } from '../area/data';
 import type { OrgSensors, OrgSeries, OrgStation, SensorState } from '../api';
 
 export type Sensors = OrgSensors;
@@ -23,6 +24,18 @@ export const inOrder = (stations: Station[], lang: string): Station[] =>
   [...stations].sort(
     (a, b) => STATES.indexOf(a.state) - STATES.indexOf(b.state) || a.name.localeCompare(b.name, lang, { numeric: true }),
   );
+
+export type What = Kind | (typeof AT_CORNERS)[string];
+/** What a place measures, also when it sends nothing now. */
+export const whatOf = (station: Station): What =>
+  AT_CORNERS[station.type] ?? kindOf({ kind: station.kind, series: station.series.map((s) => ({ ...s, state: 'works' })) });
+
+const plain = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Whether every word that is looked for stands in one of the texts; č is found by c as well. */
+export function says(words: string, texts: (string | null | undefined)[]): boolean {
+  const all = plain(texts.join(' '));
+  return plain(words).split(/\s+/).every((w) => all.includes(w));
+}
 
 /** The measurements that should come and do not. */
 export const lacking = (station: Station): Measurement[] =>

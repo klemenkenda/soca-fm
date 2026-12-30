@@ -14,6 +14,7 @@
       "calls_two": "V zadnjih urah sta se začeli {{count}} intervenciji.",
       "calls_few": "V zadnjih urah so se začele {{count}} intervencije.",
       "calls_other": "V zadnjih urah se je začelo {{count}} intervencij.",
+      "calmButCuts": "Zdaj ni uradnega opozorila ali intervencije, za katero bi vedeli.",
       "calm": "Zdaj ni uradnega opozorila, intervencije ali izklopa elektrike, za katerega bi vedeli.",
       "coming_one": "Napovedan je še {{count}} dogodek.",
       "coming_two": "Napovedana sta še {{count}} dogodka.",
@@ -27,10 +28,12 @@
       "now": "Zdaj",
       "coming": "Napovedano",
       "over": "Intervencije, nesreče in izklopi elektrike v zadnjih 30 dneh",
-      "all": "Vsi, tudi starejši",
-      "none": "Nič ne poteka in nič ni napovedano.",
+      "newest": "Najnovejše intervencije, nesreče in izklopi elektrike",
+      "all": "V zadnjih 30 dneh: {{n}}. Vsi, tudi starejši",
+      "more": "V zadnjih 30 dneh: več kot {{n}}. Vsi, tudi starejši",
+      "none": "Ne vemo za nič, kar bi potekalo ali bilo napovedano.",
       "noneOver": "V zadnjih 30 dneh ni bilo ničesar.",
-      "since": "Izklope elektrike zbiramo od {{cuts}}, uradna opozorila od {{warnings}}, zato primerjave čez leto še ni. Med izklopi niso izklopi vseh distributerjev."
+      "since": "Izklope elektrike zbiramo od {{cuts}}, uradna opozorila od {{warnings}}, zato primerjave čez leto še ni."
     },
     "kinds": {
       "all": "Vse",

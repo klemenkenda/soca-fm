@@ -17,7 +17,7 @@ a.dot:focus-visible, .sign a:focus-visible, .value:focus-visible { outline: 2px 
 .arrow { display: block; width: 2em; height: 2em; }
 .arrow path { fill: var(--field-water); stroke: var(--panel-solid); stroke-width: 1.4; }
 .sign { display: block; width: 1.7em; height: 1.7em; }
-.sign > * { display: block; width: 100%; height: 100%; }
+.sign > *, .sign a > svg { display: block; width: 100%; height: 100%; }
 .sign [data-of] { box-shadow: 0 0 0 0.12em var(--panel-solid); }
 
 .value { display: block; padding: 0.22em 0.55em 0.28em; color: var(--fg); background: color-mix(in srgb, var(--panel-solid) 93%, transparent); border: 1px solid var(--line-strong); border-left: 0.28em solid var(--tone, var(--dim)); border-radius: 0.4em; box-shadow: 0 1px 4px rgb(0 0 0 / 0.16); line-height: 1.22; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -32,6 +32,8 @@ a.value:hover { text-decoration: none; border-color: var(--fg); }
 .trend[data-way='down'] { color: var(--emerald); }
 .trend[data-way='still'] { color: var(--muted); }
 .event { display: block; padding: 0.14em 0.5em; background: var(--panel-solid); border: 1px solid var(--line-strong); border-radius: 0.4em; font-size: 0.86em; white-space: nowrap; }
+a.event { color: inherit; }
+a.event:hover { text-decoration: none; border-color: var(--fg); }
 .event small { color: var(--muted); }
 
 /* the board itself, over the whole window */

@@ -106,7 +106,10 @@
     },
     "back": "Back to the overview",
     "around": "with the neighbours",
-    "barNote": "Bar: how much of ARSO's first high-water mark that is."
+    "barNote": "Bar: how much of ARSO's first high-water mark that is.",
+    "bikes": "free bicycles: {{n}}",
+    "spaces": "free parking spaces: {{n}}",
+    "diesel": "diesel: €{{price}}/l"
   },
   "happening": {
     "ahead": "Now and ahead",
@@ -120,6 +123,12 @@
   "now": {
     "hours_one": "Events by hour, last day",
     "hours_other": "Events by hour, last {{count}} days"
+  },
+  "cutsGap": {
+    "all": "We do not have the power cuts of Elektro {{company}} here.",
+    "part": "We do not have the power cuts of Elektro {{company}}, which supplies a part of the municipality, here.",
+    "places": "We do not have the power cuts of Elektro {{company}} here: {{places}}.",
+    "inPart": "in part"
   },
   "upstream": {
     "title": "Upstream",

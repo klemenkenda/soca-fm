@@ -20,6 +20,7 @@ import css from './area/area.module.css';
 import { usePlaces, useWaters, waterColour, type Place, type Water } from './area/data';
 import { Besides, Sign, useItems } from './area/items';
 import { areaAt, nearby, useOrg, type Org } from './context';
+import { searchPath } from './eventPath';
 import './words';
 
 const HOUR = 3_600_000;
@@ -122,8 +123,8 @@ export function OrgSituation() {
           <div className={css.side}>
             {missing && <p role="alert">{t('org.overview.partMissing')}</p>}
             <Ahead waters={waters} expected={nearby(org, shown.expected.map((e) => ({ ...e, lon: e.alert.lon, lat: e.alert.lat }))).map(({ item: e }) => ({ id: e.alert.alert_id, title: e.alert.title, from: e.alert.expected!.from }))} />
-            <Besides places={places} />
-            <LastDays events={past} pending={week.isPending} failed={week.isError} />
+            <Besides places={places} stations={sensors.data?.stations ?? []} own={org.municipality.entity_id} />
+            <LastDays since={new Date(hour + HOUR - WEEK).toISOString()} events={past} pending={week.isPending} failed={week.isError} />
             <Working stations={(sensors.data?.stations ?? []).filter((s) => s.state !== 'off')} pending={sensors.isPending} />
           </div>
         <div className={css.credits}>
@@ -219,9 +220,10 @@ function Around() {
   return useOrg().neighbours.length > 0 && <small>{t('org.board.around')}</small>;
 }
 
-function LastDays({ events, pending, failed }: { events: EventItem[]; pending: boolean; failed: boolean }) {
+function LastDays({ since, events, pending, failed }: { since: string; events: EventItem[]; pending: boolean; failed: boolean }) {
   const { t, i18n } = useTranslation();
   const { nameOf } = useEventNames(i18n.language);
+  const around = useOrg().neighbours.length > 0; // counted with them
   const by = new Map<string, EventItem[]>();
   for (const e of events) {
     const group = groupOfImportant(e.type) ?? e.type;
@@ -240,7 +242,9 @@ function LastDays({ events, pending, failed }: { events: EventItem[]; pending: b
             <span className={css.kind}>
               <Sign e={last} />
               <span>
-                <b>{n}×</b> {nameOf(group)}
+                <Link to={searchPath({ types: [group], from: since, around })}>
+                  <b>{n}×</b> {nameOf(group)}
+                </Link>
               </span>
             </span>
             <small>{t('org.board.last', { time: formatSoon(last.t_start, i18n.language) })}</small>

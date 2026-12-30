@@ -45,6 +45,7 @@ export function orgOf(answer: OrgAnswer): Org {
     modules: answer.modules,
     dashboards: answer.dashboards,
     boards: answer.boards ?? [], // an API of before has none
+    distributors: answer.distributors,
   };
 }
 
@@ -106,7 +107,7 @@ function Pages({ answer }: { answer: OrgAnswer }) {
   };
   return (
     <SiteName value={site}>
-      {/* `/situation?event=` is the page of one event, which a portal does not have yet: not its board */}
+      {/* `/situation?alert=` is a page of the whole site, not the board of the portal */}
       <Within root={root} paths={pages.map((p) => p.path).filter((p) => p !== 'situation')} closed={['catalogue', 'catalogue/sources/:name']}>
         {bare ? (
           <Suspense fallback={<Loading />}>{draw(bare)}</Suspense>

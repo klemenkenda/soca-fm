@@ -70,15 +70,21 @@ _LIVE = f"""WITH live AS MATERIALIZED (
 # A row of the 112 live list that is another one's double. The report has the same incidents under other ids and fills up
 # over about a week, so a row counts until its incident is there: the same start and municipality. Its kind may differ, and
 # then the report's holds, which may be help to ill people. The live list itself repeats an incident with a corrected
-# start: the same time of report and municipality; then the row seen last counts. The day around only bounds the search.
+# start: the same time of report and municipality; then the row seen last counts. The hours around only bound the search:
+# such a correction was at most 19 minutes so far. "+ 0" keeps the index of the entity out: it would read all the events
+# that a town ever had, for every row.
 _LIVE_ROW = """starts_with({0}.type, 'intervention') AND {0}.attrs @> '{{"live": true}}'"""
-_DOUBLE = f"""({_LIVE_ROW.format("e")} AND EXISTS (
+_INCIDENT = f"""{_LIVE_ROW.format("e")} AND EXISTS (
   SELECT 1 FROM event o WHERE o.source_id = e.source_id AND {_LIVE_ROW.format("o")}
-    AND o.t_start BETWEEN e.t_start - interval '1 day' AND e.t_start + interval '1 day'
-    AND (o.event_id = e.event_id OR (o.attrs->>'reported' = e.attrs->>'reported' AND o.entity_id = e.entity_id))
-    AND ((o.last_seen, o.event_id) > (e.last_seen, e.event_id) OR EXISTS (
+    AND o.t_start BETWEEN e.t_start - interval '3 hours' AND e.t_start + interval '3 hours'
+    AND (o.event_id = e.event_id OR (o.attrs->>'reported' = e.attrs->>'reported' AND o.entity_id + 0 = e.entity_id))"""
+_REPORTED = """EXISTS (
       SELECT 1 FROM event r WHERE r.source_id = o.source_id AND r.t_start = o.t_start AND r.entity_id = o.entity_id
-        AND starts_with(r.type, 'intervention') AND NOT r.attrs @> '{{"live": true}}'))))"""
+        AND starts_with(r.type, 'intervention') AND NOT r.attrs @> '{"live": true}'"""
+_DOUBLE = f"({_INCIDENT} AND ((o.last_seen, o.event_id) > (e.last_seen, e.event_id) OR {_REPORTED}))))"
+# A row of the live list under another kind, of an incident that the report calls help to ill people: it has no place on
+# any map, whoever asks.
+_ILL = f"({_INCIDENT} AND {_REPORTED} AND r.type = 'intervention_medical')))"
 _PHASE = {"coming": "e.t_start > %(now)s", "over": f"e.t_start <= %(now)s AND ({_NOW}) IS NOT TRUE"}
 
 
@@ -216,14 +222,22 @@ def by_source(conn: Conn, access: Access, municipalities: list[int], start: dt.d
 
 
 def summary(
-    conn: Conn, access: Access, *, start: dt.datetime, end: dt.datetime, municipalities: list[int] | None = None
+    conn: Conn,
+    access: Access,
+    *,
+    start: dt.datetime,
+    end: dt.datetime,
+    municipalities: list[int] | None = None,
+    once: bool = False,
 ) -> dict[str, Any]:
     """How many events began in ``[start, end)``: per type and hour, and per type and cell of a
     ``CELL_DEG`` grid (the cell's south-west corner). Polygons count at a point on their surface. With the sources they are from.
-    ``municipalities``: only those in one of them."""
+    ``municipalities``: only those in one of them. ``once``: as in ``events``."""
     clause = access.clause("e.access_class", "e.source_id", event="e")
     if municipalities is not None:
         clause += f" AND {_in_towns(access)}"
+    if once:
+        clause += f" AND NOT {_DOUBLE}"
     params = {"towns": municipalities, "start": start, "end": end, "cell": CELL_DEG}
     by_hour = _rows(
         conn,
@@ -244,6 +258,7 @@ def summary(
                count(*) AS n, max(e.magnitude) FILTER (WHERE e.type = 'earthquake') AS magnitude
         FROM event e CROSS JOIN LATERAL (SELECT {_POINT} AS pt) p
         WHERE {clause} AND e.t_start >= %(start)s AND e.t_start < %(end)s AND e.geom IS NOT NULL
+          AND NOT {_ILL}
         GROUP BY 1, 2, 3
         """,
         params,
@@ -296,10 +311,11 @@ def density(
     end: dt.datetime,
     min_severity: int | None = None,
     municipalities: list[int] | None = None,
+    once: bool = False,
 ) -> dict[str, Any]:
     """Events of these types in ``[start, end]`` per cell of a ``DENSITY_DEG`` grid around Slovenia, how
     many there were in all, how many of them have no place, and the sources they are from.
-    ``municipalities``: only those in one of them."""
+    ``municipalities``: only those in one of them. ``once``: as in ``events``."""
     where = [
         access.clause("e.access_class", "e.source_id", event="e"),
         "e.type = ANY(%(types)s)",
@@ -311,6 +327,8 @@ def density(
         where.append("e.severity >= %(min_severity)s")
     if municipalities is not None:
         where.append(_in_towns(access))
+    if once:
+        where.append(f"NOT {_DOUBLE}")
     w, s, e, n = AREA
     params = {
         "towns": municipalities,
@@ -323,7 +341,7 @@ def density(
         SELECT floor(ST_X(p.pt) / %(cell)s)::int AS x, floor(ST_Y(p.pt) / %(cell)s)::int AS y, e.source_id,
                count(*) AS n, min(e.t_start) AS first,
                max(e.magnitude) FILTER (WHERE e.type = 'earthquake') AS magnitude
-        FROM event e CROSS JOIN LATERAL (SELECT {_POINT} AS pt) p
+        FROM event e CROSS JOIN LATERAL (SELECT CASE WHEN e.geom IS NOT NULL AND NOT {_ILL} THEN {_POINT} END AS pt) p
         WHERE {" AND ".join(where)}
           AND (e.geom IS NULL OR e.geom && ST_MakeEnvelope(%(w)s, %(s)s, %(e)s, %(n)s, 4326))
         GROUP BY 1, 2, 3

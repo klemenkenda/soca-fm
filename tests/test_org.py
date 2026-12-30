@@ -706,3 +706,44 @@ def test_the_newest_values_are_looked_up_from_the_series_of_the_quantity(portal)
         conn.execute("SET LOCAL enable_seqscan = off")  # the tables of a test are small: what could go by an index does
         plan = "\n".join(r[0] for r in conn.execute("EXPLAIN " + asked[0][0], asked[0][1]).fetchall())
     assert "CTE mine" in plan and "Seq Scan on series_latest" not in plan
+
+
+def test_the_companies_whose_power_cuts_are_not_here(portal):  # noqa: F811
+    from soca_fm.infra import distributors
+    from soca_fm.infra.utilities import DISTRIBUTION
+
+    table = distributors.companies()
+    assert len(table) == 212 and {c for of in table.values() for c in of} == set(DISTRIBUTION.values())
+    assert set(distributors.CUTS) < set(DISTRIBUTION.values())
+    one = next(k for k, of in table.items() if of == ("Elektro Ljubljana",))
+    two = next(k for k, of in table.items() if of == ("Elektro Gorenjska", "Elektro Ljubljana"))
+    celje = next(k for k, of in table.items() if of == ("Elektro Celje",))
+    twin, who, group = portal  # noqa: F811
+
+    def asked(name):
+        r = who[name].get(V1 + "/org/example")
+        return {d["company"]: d for d in r.json()["distributors"] or []}, r.json()["distributors"]
+
+    with twin.connect() as conn:
+        for name in ("power_cuts", "celje_cuts"):
+            conn.execute(
+                "INSERT INTO source (name, title, domain, access_class) VALUES (%s, 'x', 'energy', 'restricted') "
+                "ON CONFLICT (name) DO UPDATE SET access_class = 'restricted'",
+                [name],
+            )
+        own, beside = conn.execute("SELECT municipality_id, neighbour_ids[1] FROM org WHERE slug = 'example'").fetchone()
+        for eid, code in ((own, one), (beside, two)):
+            conn.execute(
+                "UPDATE entity SET attrs = attrs || jsonb_build_object('register', jsonb_build_object('code', %s::int)) WHERE entity_id = %s",
+                [code, eid],
+            )
+    assert asked("member")[1] is None  # who may not see cuts is told nothing of them
+    with twin.connect() as conn:
+        auth.users.grant(conn, SYSTEM, "power_cuts", group_id=group)
+    at, _ = asked("member")
+    assert at["Elektro Ljubljana"] == {"company": "Elektro Ljubljana", "municipalities": [own, beside], "part": [beside], "covered": False}  # fmt: skip
+    assert at["Elektro Gorenjska"]["covered"] and at["Elektro Gorenjska"]["part"] == [beside]
+    with twin.connect() as conn:
+        conn.execute("UPDATE entity SET attrs = jsonb_set(attrs, '{register,code}', to_jsonb(%s::int)) WHERE entity_id = %s", [celje, own])  # fmt: skip
+    # the notices of Celje are for admins only: to a member they are as those that nobody collects
+    assert not asked("member")[0]["Elektro Celje"]["covered"] and asked("admin")[0]["Elektro Celje"]["covered"]

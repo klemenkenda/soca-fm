@@ -9,7 +9,7 @@ import { useExposure, type ExposureItem } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { coverOf } from '../components/exposure/choice';
 import { Link } from '../components/Link';
-import { Answer } from '../components/states';
+import { Answer, Loading } from '../components/states';
 import status from '../components/status/status.module.css';
 import { formatCount, formatNumber } from '../format';
 import { placeName } from '../placeName';
@@ -25,35 +25,52 @@ const FIRST: Record<Hazard, Degree> = { landslide: 'high', wildfire: 'high', flo
 const WATER_SUPPLY = new Set(['water_source', 'water_treatment', 'reservoir', 'supply_area']);
 /** A map that has nearly all buildings is taken as whole. */
 const WHOLE = 0.98;
+/** Below this share numbers would say more of the map than of the place. */
+const HARDLY = 0.1;
 
 export function OrgWhatIf() {
   const { t } = useTranslation();
-  const { boards } = useOrg();
+  const { boards, municipality } = useOrg();
   const floods = boards.includes('floods');
   const hazards: Hazard[] = floods ? ['landslide', 'wildfire'] : ['landslide', 'wildfire', 'flood'];
-  const [hazard, setHazard] = useState<Hazard>('landslide');
-  const [degree, setDegree] = useState<Degree>(FIRST.landslide);
+  const [picked, setPicked] = useState<{ hazard: Hazard; degree: Degree } | null>(null);
+  const slides = useCover('landslide');
+  const flooded = useCover('flood', !floods);
+  // until somebody picks one: the hazard whose map has the most of the place, the first of them when several have it all.
+  // Without an answer it is the wildfire, whose map has no edge.
+  const covers = { landslide: slides, wildfire: null, flood: flooded };
+  const share = (h: Hazard) => {
+    const map = covers[h];
+    return !map ? 1 : map.waitFor ? 0 : map.cover(municipality.entity_id);
+  };
+  const waits = !picked && hazards.some((h) => covers[h]?.waitFor?.isError === false);
+  const most = hazards.reduce((a, b) => (Math.min(share(b), WHOLE) > Math.min(share(a), WHOLE) ? b : a));
+  const { hazard, degree } = picked ?? { hazard: most, degree: FIRST[most] };
   return (
     <>
       <p className={org.lead}>{t('orgWhatIf.lead')}</p>
       <div className={status.choice} role="group" aria-label={t('exposure.hazard')}>
         {hazards.map((h) => (
-          <button key={h} type="button" aria-pressed={h === hazard} onClick={() => { setHazard(h); setDegree(FIRST[h]); }}>
+          <button key={h} type="button" aria-pressed={!waits && h === hazard} onClick={() => setPicked({ hazard: h, degree: FIRST[h] })}>
             {t(`exposure.hazards.${h}`)}
           </button>
         ))}
       </div>
-      <div className={status.choice} role="group" aria-label={t('exposure.degree')}>
-        {DEGREES[hazard].map((d) => (
-          <button key={d} type="button" aria-pressed={d === degree} onClick={() => setDegree(d)}>
-            {t(`exposure.degrees.${hazard}.${d}`)}
-          </button>
-        ))}
-      </div>
-      <p className={css.about}>{t(`orgWhatIf.${hazard}`)}</p>
+      {!waits && (
+        <>
+          <div className={status.choice} role="group" aria-label={t('exposure.degree')}>
+            {DEGREES[hazard].map((d) => (
+              <button key={d} type="button" aria-pressed={d === degree} onClick={() => setPicked({ hazard, degree: d })}>
+                {t(`exposure.degrees.${hazard}.${d}`)}
+              </button>
+            ))}
+          </div>
+          <p className={css.about}>{t(`orgWhatIf.${hazard}`)}</p>
+        </>
+      )}
       <div className={css.page}>
-        <Here hazard={hazard} degree={degree} />
-        <Beside hazard={hazard} degree={degree} />
+        {waits ? <Loading /> : <Here hazard={hazard} degree={degree} />}
+        {!waits && <Beside hazard={hazard} degree={degree} />}
         {floods && (
           <section className={org.card} aria-label={t('orgWhatIf.floods')}>
             <h2>{t('orgWhatIf.floods')}</h2>
@@ -72,10 +89,10 @@ export function OrgWhatIf() {
 
 /** The share of each municipality's buildings that the hazard's map has; the map of forests has no edge. `waitFor` is
  * what must have come before anything is said: without it a place that was not mapped would look safe. */
-function useCover(hazard: Hazard) {
+function useCover(hazard: Hazard, enabled = true) {
   const edged = hazard !== 'wildfire';
-  const valid = useExposure(edged ? hazard : 'landslide', 'valid', 'municipality', null, edged);
-  return { cover: coverOf(edged ? (valid.data?.items ?? []) : undefined), waitFor: edged && !valid.isSuccess ? valid : null };
+  const valid = useExposure(edged ? hazard : 'landslide', 'valid', 'municipality', null, edged && enabled);
+  return { cover: coverOf(edged ? (valid.data?.items ?? []) : undefined), waitFor: edged && enabled && !valid.isSuccess ? valid : null };
 }
 
 function Here({ hazard, degree }: { hazard: Hazard; degree: Degree }) {
@@ -91,6 +108,7 @@ function Here({ hazard, degree }: { hazard: Hazard; degree: Degree }) {
       <Answer query={waitFor ?? query}>
         {(d) => {
           if (cover === 0) return <p className={org.quiet}>{t('exposure.unmappedLong')}</p>;
+          if (cover < HARDLY) return <p className={org.quiet}>{t('orgWhatIf.hardly', { share: formatNumber(100 * cover, lang, 1) })}</p>;
           const buildings = d.items.filter((x) => x.subject === 'building');
           const things = d.items.filter((x) => x.subject === 'entity' && x.n > 0 && !WATER_SUPPLY.has(x.category ?? ''));
           const sum = (of: 'n' | 'n_all' | 'people') => buildings.reduce((a, x) => a + (x[of] ?? 0), 0);
@@ -151,7 +169,8 @@ function Beside({ hazard, degree }: { hazard: Hazard; degree: Degree }) {
         {(d) => {
           const rows = [municipality, ...neighbours].map((town) => {
             const found = d.items.find((x) => x.municipality_id === town.entity_id);
-            return { town, covered: cover(town.entity_id), share: found && found.n_all > 0 ? found.n / found.n_all : null };
+            const covered = cover(town.entity_id);
+            return { town, covered, share: covered >= HARDLY && found && found.n_all > 0 ? found.n / found.n_all : null };
           });
           const top = Math.max(0.001, ...rows.map((r) => r.share ?? 0));
           return (
@@ -160,12 +179,12 @@ function Beside({ hazard, degree }: { hazard: Hazard; degree: Degree }) {
                 <li key={town.entity_id} data-own={town === municipality || undefined}>
                   <span>
                     {placeName(town.name, t)}
-                    {covered > 0 && covered < WHOLE && <small> {t('orgWhatIf.partly')}</small>}
+                    {share !== null && covered < WHOLE && <small> {t('orgWhatIf.partly')}</small>}
                   </span>
                   <span className={css.track} aria-hidden="true">
-                    {covered > 0 && share !== null && <b style={{ width: `${(100 * share) / top}%` }} />}
+                    {share !== null && <b style={{ width: `${(100 * share) / top}%` }} />}
                   </span>
-                  {covered > 0 && share !== null ? <b>{formatNumber(100 * share, i18n.language, 1)} %</b> : <small>{t('orgWhatIf.unmapped')}</small>}
+                  {share !== null ? <b>{formatNumber(100 * share, i18n.language, 1)} %</b> : <small>{t(covered > 0 ? 'orgWhatIf.scarcely' : 'orgWhatIf.unmapped')}</small>}
                 </li>
               ))}
             </ul>

@@ -108,6 +108,9 @@ export function useForecastGroups(enabled = true) {
  * without naming the area, so a page about a part of the country always gives this. Undefined: the whole country. */
 export type Within = number[] | undefined;
 
+/** Of a municipality each intervention once: the live list and the yearly report both have it. */
+const onceIn = (municipality?: Within) => (municipality ? true : undefined);
+
 /** Two weeks per series of a group, for the small charts. */
 export function useForecastCurves(group: string, municipality?: Within) {
   return useQuery({
@@ -482,7 +485,7 @@ export function useLatest(quantity: string | undefined) {
 export function useEventSummary(days: number, municipality?: Within) {
   return useQuery({
     queryKey: ['event-summary', days, municipality],
-    queryFn: () => unwrap(api.GET('/api/v1/events/summary', { params: { query: { days, municipality } } })),
+    queryFn: () => unwrap(api.GET('/api/v1/events/summary', { params: { query: { days, municipality, once: onceIn(municipality) } } })),
     refetchInterval: 300_000,
   });
 }
@@ -500,9 +503,6 @@ export function useEventTypes(lang: string) {
 
 const PAGE = 1000; // what the API gives at once as JSON
 const PAGES = 10; // the busiest day so far, 4 August 2023, had 5,793 interventions alone
-
-/** Of a municipality each intervention once: the live list and the yearly report both have it. */
-const onceIn = (municipality?: Within) => (municipality ? true : undefined);
 
 /** The events of some types that began in a time, one by one, newest first; `least` severity for each group of types.
  * `more`: there were still others, and the oldest are missing. Nothing is asked before `start` is known. */
@@ -826,7 +826,7 @@ export function useEventDensities(types: string[], period: LongPeriod | null, se
       return {
         queryKey: ['event-density', type, period, min_severity, municipality],
         queryFn: () =>
-          unwrap(api.GET('/api/v1/events/density', { params: { query: { type, period: period!, min_severity, municipality } } })),
+          unwrap(api.GET('/api/v1/events/density', { params: { query: { type, period: period!, min_severity, municipality, once: onceIn(municipality) } } })),
         enabled: period !== null,
         staleTime: 3600_000,
       };

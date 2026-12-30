@@ -1,7 +1,7 @@
 // Finding single events in the municipality: by kind and period, back to the first one on record, the newest first. The
 // search stands in the address, so that a link can carry it: ?type=traffic_accident&from=2023-08-01&to=2023-08-31.
 // How many there were over the years is on the dashboard of safety, not here.
-import type { CSSProperties } from 'react';
+import { useContext, useEffect, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -13,7 +13,7 @@ import { Failed, Loading } from '../../components/states';
 import { tell } from '../../eventLine';
 import { dateFormat } from '../../format';
 import { useNow } from '../../hooks';
-import { useOrg } from '../context';
+import { ReachContext, useOrg } from '../context';
 import org from '../org.module.css';
 import { signOf } from '../signs';
 import { askedFor, byMonth, dayOf, isDay, KINDS, tidy, useFound, type Kind } from './data';
@@ -35,6 +35,13 @@ export function OrgEvents() {
   const [from, to] = [given('from'), given('to')];
   const types = known.data ? askedFor(chosen, known.data) : [];
   const found = useFound({ types, from, to, municipality: ids }, !!known.data);
+
+  // a link that counted the neighbours too brings them along; after that the switch is the reader's
+  const setWide = useContext(ReachContext)?.setWide;
+  const around = params.has('around');
+  useEffect(() => {
+    if (around) setWide?.(true);
+  }, [around, setWide]);
 
   const change = (next: Record<string, string[]>) => {
     const p = new URLSearchParams(params);

@@ -28,6 +28,10 @@
       "wind": "wind {{value}}",
       "at": "The last hour is {{hour}}"
     },
+    "pick": {
+      "lead": "The pictures below show {{n}} of {{all}} places: the one in the municipality with the most dust over the last 24 hours, the official station and one that you choose.",
+      "label": "Place to show as well:"
+    },
     "days": {
       "title": "The last 14 days",
       "lead": "Means of whole days. A day with fewer than 18 hours of values is left empty.",

@@ -16627,6 +16627,21 @@
             "title": "Dashboards",
             "type": "array"
           },
+          "distributors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/OrgDistributor"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: power cuts are not for the caller.",
+            "title": "Distributors"
+          },
           "emblem": {
             "anyOf": [
               {
@@ -16684,6 +16699,48 @@
           "modules"
         ],
         "title": "Org",
+        "type": "object"
+      },
+      "OrgDistributor": {
+        "additionalProperties": false,
+        "description": "A company that distributes electricity in the municipality or in a neighbouring one.",
+        "properties": {
+          "company": {
+            "examples": [
+              "Elektro Primorska"
+            ],
+            "title": "Company",
+            "type": "string"
+          },
+          "covered": {
+            "description": "False: its power cuts are not among the events here. That none is shown then says nothing.",
+            "title": "Covered",
+            "type": "boolean"
+          },
+          "municipalities": {
+            "description": "Those it supplies, whole or in part.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Municipalities",
+            "type": "array"
+          },
+          "part": {
+            "description": "Of these, those where it is not the only one.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Part",
+            "type": "array"
+          }
+        },
+        "required": [
+          "company",
+          "municipalities",
+          "part",
+          "covered"
+        ],
+        "title": "OrgDistributor",
         "type": "object"
       },
       "OrgEmblem": {
@@ -19070,6 +19127,31 @@
           "type"
         ],
         "title": "RiverTownWidget",
+        "type": "object"
+      },
+      "RiversNow": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SeriesNow"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RiversNow",
         "type": "object"
       },
       "RoadBreak": {
@@ -22232,6 +22314,82 @@
           "items"
         ],
         "title": "SeriesLatest",
+        "type": "object"
+      },
+      "SeriesNow": {
+        "additionalProperties": false,
+        "properties": {
+          "before_ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UTC, of the last value at least two hours older than the newest one, in the same 9 hours.",
+            "title": "Before Ts"
+          },
+          "before_value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Against `value` it tells which way the water goes.",
+            "title": "Before Value"
+          },
+          "marks": {
+            "description": "The numbers of the hazard thresholds that hold for it, such as ARSO's high-water marks, the lowest first.",
+            "items": {
+              "type": "number"
+            },
+            "title": "Marks",
+            "type": "array"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "ts": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UTC, of the newest value of the last 9 hours; null: there is none.",
+            "title": "Ts"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "series_id",
+          "marks",
+          "ts",
+          "value",
+          "before_ts",
+          "before_value"
+        ],
+        "title": "SeriesNow",
         "type": "object"
       },
       "SeriesPage": {
@@ -34230,6 +34388,18 @@
               "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
               "title": "Municipality"
             }
+          },
+          {
+            "description": "Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there.",
+            "in": "query",
+            "name": "once",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there.",
+              "title": "Once",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -34331,6 +34501,18 @@
               ],
               "description": "Entity id of a municipality: only what lies in it, or crosses it. May be repeated.",
               "title": "Municipality"
+            }
+          },
+          {
+            "description": "Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there.",
+            "in": "query",
+            "name": "once",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there.",
+              "title": "Once",
+              "type": "boolean"
             }
           }
         ],
@@ -39352,6 +39534,78 @@
         "summary": "The database answers; how far behind the loader is",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/rivers/now": {
+      "get": {
+        "description": "For many gauges at once: the thresholds of each series, its newest value and the one some hours before. A series\nthat the caller may not see, or that does not exist, is left out.",
+        "operationId": "rivers_now_api_v1_rivers_now_get",
+        "parameters": [
+          {
+            "description": "A series of flow or level. May be repeated.",
+            "in": "query",
+            "name": "series_id",
+            "required": true,
+            "schema": {
+              "description": "A series of flow or level. May be repeated.",
+              "items": {
+                "maximum": 9223372036854775807,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "maxItems": 200,
+              "minItems": 1,
+              "title": "Series Id",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiversNow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "How high the water is and which way it goes",
+        "tags": [
+          "rivers"
         ]
       }
     },

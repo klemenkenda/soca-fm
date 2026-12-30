@@ -134,6 +134,15 @@ def catalogue(conn: Conn, rules: list[Rule], ids: list[int] | None = None) -> di
     return out if ids is None else {i: s for i, s in out.items() if i in ids}
 
 
+def hazard_marks(conn: Conn, ids: list[int]) -> dict[int, list[float]]:
+    """{series: the numbers of its hazard thresholds, the lowest first}, for many series at once."""
+    if not ids:
+        return {}
+    rules = [r for r in table.load(conn) if r.kind == "threshold"]
+    found = catalogue(conn, rules, ids)
+    return {i: sorted(r["value"] for r in _limits(rules, s, "en") if r["class"] == "hazard") for i, s in found.items()}
+
+
 def series_rules(conn: Conn, series_id: int, lang: str = "en") -> list[dict[str, Any]]:
     """The thresholds that hold for one series, each with its number and what it is compared with,
     in words of ``lang``: what a chart draws as its lines (plan 11, step 17). ``alerts`` is False for a
@@ -141,8 +150,10 @@ def series_rules(conn: Conn, series_id: int, lang: str = "en") -> list[dict[str,
     series that is not one (a citizen's sensor is compared with the same limits, and alarms nobody)."""
     rules = [r for r in table.load(conn) if r.kind == "threshold"]
     series = catalogue(conn, rules, [series_id]).get(series_id)
-    if series is None:
-        return []
+    return [] if series is None else _limits(rules, series, lang)
+
+
+def _limits(rules: list[Rule], series: Series, lang: str) -> list[dict[str, Any]]:
     out = []
     for rule in sorted(rules, key=lambda r: r.rank):
         value = evaluate.threshold_of(rule, series)

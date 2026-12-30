@@ -17,7 +17,7 @@ from soca_fm.auth.access import Access
 from soca_fm.store.existing import existing
 
 from .missing import _FEED, _split
-from .registry import _IS_SERIES, _POINT, RECENT, in_towns, places_in_towns
+from .registry import _IS_SERIES, _POINT, RECENT, in_towns, places_in_towns, told_in_towns
 
 Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
@@ -87,11 +87,27 @@ def towns(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
 
 def sensors(conn: Conn, access: Access, ids: list[int], since: dt.date) -> list[Row]:
     """Every series measured in these municipalities that has a value of the last two years (``RECENT``), with what the nightly count knows of it:
-    ``usual`` values in a day (or in one of ``step`` days), and how many were ``missing`` since ``since``."""
+    ``usual`` values in a day (or in one of ``step`` days), and how many were ``missing`` since ``since``.
+
+    A town has tens of thousands of buildings and roads, and hardly one of them measures: what measures is found first, by
+    the box of the towns, and only then is asked whether it lies in them, once for a place and not for each series."""
     query = f"""
+        WITH town AS MATERIALIZED (
+            SELECT m.entity_id, ST_Force2D(m.geom) AS geom FROM entity m -- unpacked here once, not for every place
+             WHERE m.entity_id = ANY(%(towns)s) AND m.type = 'municipality' AND {access.clause("m.access_class")}
+        ), near AS MATERIALIZED (
+            SELECT e.entity_id, {_POINT.format(g="e.geom")} AS pt FROM entity e
+             WHERE e.geom && (SELECT ST_SetSRID(ST_Extent(t.geom)::geometry, 4326) FROM town t) AND e.type <> 'municipality'
+               AND {existing("e")} AND EXISTS (SELECT 1 FROM series x WHERE x.entity_id = e.entity_id AND x.kind = 'measured')
+        ), inside AS MATERIALIZED (
+            SELECT e.entity_id, n.pt, w.municipality_id
+              FROM near n JOIN entity e ON e.entity_id = n.entity_id
+              JOIN LATERAL (SELECT min(t.entity_id) AS municipality_id FROM town t WHERE ST_Intersects(t.geom, n.pt)) w ON w.municipality_id IS NOT NULL
+             WHERE (GeometryType(e.geom) = 'POINT' OR {in_towns("e.geom", access)}) AND {told_in_towns("e", access)}
+               AND {access.clause("e.access_class", place="e.entity_id")}
+        )
         SELECT s.series_id, s.entity_id, e.name AS place, e.type, e.attrs->>'kind' AS kind, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat,
-               (SELECT m.entity_id FROM entity m WHERE m.entity_id = ANY(%(towns)s) AND m.type = 'municipality' AND {access.clause("m.access_class")}
-                   AND ST_Intersects(m.geom, p.pt) ORDER BY m.entity_id LIMIT 1) AS municipality_id,
+               p.municipality_id,
                s.source_id, so.name AS source, so.title AS source_title, so.publisher, {_FEED} AS feed,
                (so.access_class <> 'public' OR s.access_class <> 'public') AS restricted,
                q.code AS quantity, q.name_en AS quantity_en, q.name_sl AS quantity_sl, s.variable,
@@ -101,13 +117,12 @@ def sensors(conn: Conn, access: Access, ids: list[int], since: dt.date) -> list[
                k.usual, k.step, coalesce(k.season, false) AS season,
                (SELECT coalesce(sum(g.due - g.came), 0)::int FROM completeness_gap g
                  WHERE g.series_id = s.series_id AND g.unit = 'day' AND g.start >= %(since)s) AS missing
-          FROM entity e JOIN series s ON s.entity_id = e.entity_id JOIN source so ON so.source_id = s.source_id
-          JOIN series_latest l ON l.series_id = s.series_id
+          FROM inside p JOIN entity e ON e.entity_id = p.entity_id JOIN series s ON s.entity_id = e.entity_id
+          JOIN source so ON so.source_id = s.source_id JOIN series_latest l ON l.series_id = s.series_id
           LEFT JOIN flag f ON f.flag_id = l.flag LEFT JOIN quantity q ON q.quantity_id = s.quantity_id
           LEFT JOIN completeness_series k ON k.series_id = s.series_id
-         CROSS JOIN LATERAL (SELECT {_POINT.format(g="e.geom")} AS pt) p
-         WHERE {in_towns("p.pt", access)} AND {places_in_towns("e", access)} AND {existing("e")} AND e.type <> 'municipality'
-           AND l.ts >= {RECENT} AND s.kind = 'measured' AND {_IS_SERIES} AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
+         WHERE l.ts >= {RECENT} AND s.kind = 'measured' AND {_IS_SERIES}
+           AND {access.clause("s.access_class", "s.source_id", "s.entity_id")} AND {access.clause("e.access_class", place="e.entity_id")}
          ORDER BY e.name, e.entity_id, q.code, s.series_id
     """
     return _rows(conn, query, {"towns": ids, "since": since, **_split()})
@@ -138,6 +153,27 @@ def registered(conn: Conn, access: Access, ids: list[int]) -> dict[str, int]:
         {"towns": ids},
     ).fetchall()
     return {str(name): int(n) for name, n in rows if name}
+
+
+def codes(conn: Conn, access: Access, ids: list[int]) -> dict[int, int]:
+    """{municipality: its code in the register of spatial units}; one without a code is not in it."""
+    rows = conn.execute(
+        f"""SELECT e.entity_id, (e.attrs->'register'->>'code')::int FROM entity e WHERE e.entity_id = ANY(%s) AND {existing("e")}
+               AND e.type = 'municipality' AND e.attrs->'register' ? 'code' AND {access.clause("e.access_class", place="e.entity_id")}""",
+        [ids],
+    ).fetchall()
+    return {int(i): int(code) for i, code in rows}
+
+
+def seen(conn: Conn, access: Access, names: list[str]) -> set[str]:
+    """Those of these sources that the caller sees, or that a portal opens to them in its area."""
+    opened = sorted({n for a in access.areas for n in a.sources})
+    rows = conn.execute(
+        f"""SELECT so.name FROM source so WHERE so.name = ANY(%(names)s)
+               AND ({access.clause("so.access_class", "so.source_id")} OR so.source_id = ANY(%(opened)s))""",
+        {"names": names, "opened": opened},
+    ).fetchall()
+    return {str(r[0]) for r in rows}
 
 
 def terms(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
@@ -179,4 +215,4 @@ def delays(conn: Conn, sources: dict[int, str], now: dt.datetime) -> dict[tuple[
     return out
 
 
-__all__ = ["delays", "emblem", "measured", "org", "orgs", "registered", "sensors", "terms", "towns"]
+__all__ = ["codes", "delays", "emblem", "measured", "org", "orgs", "registered", "seen", "sensors", "terms", "towns"]

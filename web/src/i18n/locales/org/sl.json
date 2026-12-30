@@ -116,7 +116,10 @@
     },
     "back": "Nazaj na pregled",
     "around": "s sosednjimi občinami",
-    "barNote": "Črta: kolikšen del prve visokovodne vrednosti ARSO je to."
+    "barNote": "Črta: kolikšen del prve visokovodne vrednosti ARSO je to.",
+    "bikes": "prosta kolesa: {{n}}",
+    "spaces": "prosta parkirna mesta: {{n}}",
+    "diesel": "dizel: {{price}} €/l"
   },
   "happening": {
     "ahead": "Zdaj in kmalu",
@@ -134,6 +137,12 @@
     "hours_two": "Dogodki po urah, zadnja {{count}} dneva",
     "hours_few": "Dogodki po urah, zadnji {{count}} dnevi",
     "hours_other": "Dogodki po urah, zadnjih {{count}} dni"
+  },
+  "cutsGap": {
+    "all": "Izklopov Elektra {{company}} tu nimamo.",
+    "part": "Izklopov Elektra {{company}}, ki oskrbuje del občine, tu nimamo.",
+    "places": "Izklopov Elektra {{company}} tu nimamo: {{places}}.",
+    "inPart": "delno"
   },
   "upstream": {
     "title": "Gorvodno",
