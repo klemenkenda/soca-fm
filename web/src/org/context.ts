@@ -30,6 +30,8 @@ export interface Org {
   dashboards: string[];
   /** Those made for portals that it has, in their order (`boards/index.ts`). */
   boards: string[];
+  /** All of it, when this is the municipality alone: for what a reader always needs from beside it. */
+  whole?: Org;
 }
 
 export const OrgContext = createContext<Org | null>(null);
@@ -38,7 +40,7 @@ export const OrgContext = createContext<Org | null>(null);
 export const ReachContext = createContext<{ wide: boolean; setWide: (wide: boolean) => void } | null>(null);
 
 /** Of an organisation, the municipality alone: what a page shows until somebody adds the neighbours. */
-export const alone = (org: Org): Org => ({ ...org, neighbours: [], ids: [org.municipality.entity_id], around: org.box });
+export const alone = (org: Org): Org => ({ ...org, neighbours: [], ids: [org.municipality.entity_id], around: org.box, whole: org });
 
 /** The organisation whose portal this is. Only inside its frame, which draws a page when all of this is known. */
 export function useOrg(): Org {

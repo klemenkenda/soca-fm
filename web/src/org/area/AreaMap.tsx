@@ -22,6 +22,8 @@ export interface Item {
   card?: ReactNode;
   /** half the size of the mark, in the letters of the map */
   half?: number;
+  /** a mark that a card may cover: one of many, less important than the words */
+  soft?: boolean;
   /** what stands at the edge in place of the mark when the place is beyond it: an arrow that comes from there */
   beyond?: ReactNode;
 }
@@ -85,10 +87,11 @@ export function AreaMap({ items, label }: { items: Item[]; label: string }) {
     [map, items, w, h, em, view], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const { cards, names } = useMemo(() => {
-    const marks: Rect[] = placed.map(({ item, x, y, out }) => {
+    const rects = placed.map(({ item, x, y, out }) => {
       const r = (out ? 1 : (item.half ?? 0.5)) * em;
-      return { x: x - r, y: y - r, w: 2 * r, h: 2 * r };
+      return { x: x - r, y: y - r, w: 2 * r, h: 2 * r, soft: item.soft === true && !out };
     });
+    const marks: Rect[] = rects.filter((m) => !m.soft);
     const wants = placed.flatMap(({ item, x, y, out }) => {
       const size = sizes[item.key];
       return item.card && size && size[0] > 0 ? [{ key: item.key, x, y, r: (out ? 1 : (item.half ?? 0.5)) * em, w: size[0], h: size[1] }] : [];

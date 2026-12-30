@@ -34,14 +34,16 @@ function useFontsReady(): void {
 }
 
 interface Props {
-  summary: EventSummary;
+  summary: Pick<EventSummary, 'start' | 'end' | 'by_hour'>;
   /** the kind of event a type is counted under */
   groupOf: (type: string) => string;
   nameOf: (group: string) => string;
   width: number;
+  /** What the drawing is, for who does not see it. */
+  label?: string;
 }
 
-export function Activity({ summary, groupOf, nameOf, width }: Props) {
+export function Activity({ summary, groupOf, nameOf, width, label }: Props) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const nothing = useNothing();
@@ -113,7 +115,7 @@ export function Activity({ summary, groupOf, nameOf, width }: Props) {
           width={width}
           height={height}
           role="img"
-          aria-label={t('overview.activity')}
+          aria-label={label ?? t('overview.activity')}
           onMouseLeave={() => setHot(null)}
         >
           {days.map((col, i) => (

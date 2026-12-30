@@ -1,7 +1,7 @@
 // The first page: what the twin knows now. A row of counts, a map with one layer at a time (stations
 // by their newest value, or where events happened), the last day's events, and a week of events by
 // hour. Each layer names its source; every colour has a legend and a hover that says the number.
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
@@ -33,7 +33,7 @@ import { useRoadWeather } from '../components/roadWeather/useRoadWeather';
 import { StoreStrip } from '../components/overview/StoreStrip';
 import { eventColour, quakeColour, shade } from '../colours';
 import { formatNumber, formatTime } from '../format';
-import { useNow } from '../hooks';
+import { useNow, useWidth } from '../hooks';
 import { groupOfImportant, IMPORTANT, inWeek, isImportant, LEAST } from '../important';
 
 /** The layers of the map: quantities measured at stations, and where events happened. */
@@ -53,19 +53,6 @@ const GRADED = [...new Set(Object.values(LEAST))].map((least) => ({ types: Objec
 const SQUARE = 0.05; // degrees: a cell of the map
 /** So many kinds have a bar; the rest are one line of words. */
 const BARS = 6;
-
-function useWidth() {
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(900);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const seen = new ResizeObserver(([entry]) => entry && setWidth(entry.contentRect.width));
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, []);
-  return [box, width] as const;
-}
 
 export function Overview() {
   const { t, i18n } = useTranslation();

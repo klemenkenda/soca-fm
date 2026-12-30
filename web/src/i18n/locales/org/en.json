@@ -29,8 +29,6 @@
     "noRivers": "No gauge has reported here.",
     "air": "Dust in the air now",
     "noAir": "No station has reported dust here.",
-    "events": "Incidents of the last 24 hours",
-    "noEvents": "None known here.",
     "silent": "Stations that have gone silent",
     "noSilent": "None. Every station here that we follow is reporting.",
     "noStations": "We follow no station here yet.",
@@ -49,6 +47,7 @@
     "none": "No dashboard has been chosen yet."
   },
   "area": {
+    "vehicles": "{{n}} vehicles/h",
     "from": "from {{name}}",
     "usually": "usually {{n}} h to {{to}}",
     "silent": "not sending",
@@ -98,5 +97,25 @@
       "unknown": "Rivers not rising"
     },
     "back": "Back to the overview"
+  },
+  "happening": {
+    "ahead": "Now and ahead",
+    "noAhead": "Nothing is going on and nothing is announced.",
+    "before": "Previous events",
+    "noBefore_one": "There were no events in the last {{count}} day.",
+    "noBefore_other": "There were no events in the last {{count}} days.",
+    "older": "Show older"
+  },
+  "now": {
+    "hours_one": "Events by hour, last day",
+    "hours_other": "Events by hour, last {{count}} days"
+  },
+  "upstream": {
+    "title": "Upstream",
+    "hours": "high water usually takes about {{n}} h from here to {{to}}",
+    "below": "high water usually takes less than an hour from here to {{to}}",
+    "unknown": "how long high water takes from here to {{to}} cannot be told yet",
+    "note": "From past high waters. It can be faster, so it is no promise of time to prepare.",
+    "failed": "The gauges upstream could not be loaded."
   }
 }
