@@ -41,7 +41,7 @@ test('a sample has its day, the main measurements first, and an earlier one its 
   const card = await screen.findByRole('region', { name: 'Laboratory samples of the rivers' });
   expect(within(card).getByText(/^last sample: 4 Mar 2025$/)).toBeVisible();
   const seen = within(card).getAllByRole('link', { hidden: true }).map((l) => l.getAttribute('href'));
-  expect(seen).toEqual(['/entities/5', '/series/52', '/series/51', '/series/54', '/series/50']);
+  expect(seen).toEqual(['/org/example/entities/5', '/org/example/series/52', '/org/example/series/51', '/org/example/series/54', '/org/example/series/50']);
   expect(within(card).getByText('2 more measurements')).toBeVisible();
   expect(within(card).getByText(/5\.31 mg\/L/).closest('a')).toHaveTextContent(/2024/);
   expect(within(card).queryByText('Gauge')).toBeNull();

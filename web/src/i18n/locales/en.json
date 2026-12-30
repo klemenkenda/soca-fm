@@ -553,7 +553,10 @@
     "label": "Data sources",
     "licence": "licence {{licence}}",
     "none": "no licence stated",
-    "perSet": "licence stated for each data set"
+    "perSet": "licence stated for each data set",
+    "ours": {
+      "sora_quality": "Local sensors on the Poljanska Sora at Zminec"
+    }
   },
   "situation": {
     "title": "Situation",

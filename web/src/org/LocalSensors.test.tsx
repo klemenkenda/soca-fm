@@ -45,12 +45,12 @@ test('the water of the own rivers comes first, each value a link, and a well is 
   const water = screen.getByRole('region', { name: 'Water in the rivers now' });
   const links = within(water).getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')]);
   expect(links).toEqual([
-    ['Weir here', '/entities/6'],
-    [expect.stringMatching(/^oxygen 12 mg\/L/), '/series/62'],
-    [expect.stringMatching(/^pH 8/), '/series/61'],
-    [expect.stringMatching(/^redox 210 mV 30 hours ago/), '/series/60'],
-    ['Weir beside', '/entities/5'],
-    [expect.stringMatching(/^temperature 4\.3 °C/), '/series/50'],
+    ['Weir here', '/org/example/entities/6'],
+    [expect.stringMatching(/^oxygen 12 mg\/L/), '/org/example/series/62'],
+    [expect.stringMatching(/^pH 8/), '/org/example/series/61'],
+    [expect.stringMatching(/^redox 210 mV 30 hours ago/), '/org/example/series/60'],
+    ['Weir beside', '/org/example/entities/5'],
+    [expect.stringMatching(/^temperature 4\.3 °C/), '/org/example/series/50'],
   ]);
   expect(within(water).getByText(/not an official assessment\. Some of them are not public\./)).toBeVisible();
   const town = screen.getByRole('region', { name: 'Temperature, humidity and noise' });

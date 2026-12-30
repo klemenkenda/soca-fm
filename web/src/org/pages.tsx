@@ -11,6 +11,8 @@ const OrgDashboards = lazy(() => import('./Dashboards').then((m) => ({ default: 
 const DashboardPage = lazy(() => import('../pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const Sensors = lazy(() => import('./sensors/Sensors').then((m) => ({ default: m.Sensors })));
 const OrgMap = lazy(() => import('./maps/OrgMap').then((m) => ({ default: m.OrgMap })));
+const OrgEntity = lazy(() => import('./Things').then((m) => ({ default: m.OrgEntity })));
+const OrgSeries = lazy(() => import('./Things').then((m) => ({ default: m.OrgSeries })));
 const OrgObjects = lazy(() => import('./maps/OrgObjects').then((m) => ({ default: m.OrgObjects })));
 
 export interface OrgPage {
@@ -43,6 +45,8 @@ export const ORG_PAGES: OrgPage[] = [
   { path: 'sensors', module: 'sensors', label: 'org.nav.sensors', icon: 'status', Page: Sensors },
   { path: 'map', module: 'map', label: 'org.nav.map', icon: 'map', Page: OrgMap },
   { path: 'objects', module: 'objects', label: 'org.nav.objects', icon: 'objects', Page: OrgObjects },
+  { path: 'entities/:id', Page: OrgEntity },
+  { path: 'series/:id', Page: OrgSeries },
   { path: 'licences', label: 'licences.title', own: true, icon: 'catalogue', Page: Licences },
   { path: 'account', tab: 'account.title', Page: AccountPage },
 ];

@@ -68,6 +68,23 @@ test('the overview shows what lies there, the neighbours only when they are adde
   asked('1,2,9');
 });
 
+test('a long list of sensors is read page by page, and no station twice', async () => {
+  const page = (next: string | null, ...stations: object[]) => ({ at: NOW, area: 'around', totals: {}, alerts_shown: false, attribution: [], stations, next });
+  const calls = stubApi({
+    ...TABLE,
+    'GET /api/v1/org/example/sensors': {
+      body: (r: Request) =>
+        new URL(r.url).searchParams.get('cursor') === 'two'
+          ? page(null, station(6, 'Silent here', 1, 'silent'), station(8, 'Silent on the second page', 1, 'silent'))
+          : page('two', station(6, 'Silent here', 1, 'silent')),
+    },
+  });
+  await renderApp('/org/example');
+  const silent = await screen.findByRole('region', { name: 'Stations that have gone silent' });
+  expect((await within(silent).findAllByRole('link')).map((l) => l.textContent)).toEqual(['Silent here', 'Silent on the second page']);
+  expect(calls.filter((c) => new URL(c.url).pathname === '/api/v1/org/example/sensors')).toHaveLength(2);
+});
+
 test('its dashboards come in its own order, and one that the reader may not see is left out', async () => {
   stubApi(TABLE);
   await renderApp('/org/example/dashboards');
@@ -134,7 +151,7 @@ test('a visitor gets the login there, the same for every address, and the portal
 });
 
 test('the pages are those of its modules, in its order, and one unknown here is passed over', () => {
-  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'dashboards', 'dashboards/:slug', 'forecasts', 'licences', 'account']);
+  expect(pagesOf(ANSWER.modules).map((p) => p.path)).toEqual(['', 'dashboards', 'dashboards/:slug', 'forecasts', 'entities/:id', 'series/:id', 'licences', 'account']);
 });
 
 test('what lies in the municipality comes before what lies in a neighbour', () => {
