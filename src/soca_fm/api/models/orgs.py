@@ -66,11 +66,11 @@ class SensorSeries(Model):
     state: State = Field(
         description="`late`: a value should be here by now. `silent`: long since. `off`: none is awaited."
     )
-    reason: Literal["season", "ended", "irregular", "elsewhere"] | None = Field(
+    reason: Literal["season", "ended", "irregular", "archive", "elsewhere"] | None = Field(
         None,
         description="Why it is off. `season`: it rests now, as in the years before; `ended`: nothing for 90 days; "
-        "`irregular`: its values come without a rhythm, or its archive is not asked again; `elsewhere`: the same "
-        "quantity comes from the station by another feed.",
+        "`irregular`: its values come without a rhythm; `archive`: an archive that is not asked for newer values yet; "
+        "`elsewhere`: the same quantity comes from the station by another feed.",
     )
     last_ts: dt.datetime
     last_value: float | None = Field(None, description="None where the value is marked invalid.")

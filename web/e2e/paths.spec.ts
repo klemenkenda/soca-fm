@@ -2978,7 +2978,6 @@ for (const width of [1280, 390])
         body: { items: [type('traffic_accident', null, 'Traffic accident'), type('earthquake', null, 'Earthquake'), type('intervention', null, 'Intervention'), type('intervention_fire', 'intervention', 'Fire or explosion'), type('intervention_medical', 'intervention', 'Help to an ill person')] },
       }; // prettier-ignore
       table['GET /api/v1/events'] = { body: (_: unknown, url: URL) => ({ items: list.filter((e) => url.searchParams.getAll('type').includes(e.type)), next: null, attribution: [] }) };
-      table['GET /api/v1/org/example/boards/safety'] = { body: { interventions: null } };
       table['GET /api/v1/events/22'] = { body: { ...list[1], geometry: { type: 'Point', coordinates: [14.7, 45.8] }, attribution: [] } };
       const api = await serveApi(page, table);
       const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

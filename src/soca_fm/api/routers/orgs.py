@@ -140,7 +140,7 @@ def org_sensors(
     now = dt.datetime.now(dt.UTC)
     today = now.astimezone(ZONE).date()
     rows = queries.sensors(db.conn, access, towns, today - dt.timedelta(days=sensors.DAYS))
-    sources = sorted({r["source_id"] for r in rows})
+    sources = {r["source_id"]: r["source"] for r in rows}
     alerts: dict[int, list[dict[str, Any]]] = {}
     # members see the alerts on data here; elsewhere they are the operators', as in /alerts
     for a in alert_queries.alerts(
@@ -168,7 +168,7 @@ def org_sensors(
             "alerts_shown": True,
             "stations": shown,
             "next": _cursor(last) if last else None,
-            "attribution": credits(request, db, sources),
+            "attribution": credits(request, db, set(sources)),
         }
     )
 

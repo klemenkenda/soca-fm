@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router';
 import i18n from '../../../i18n';
 import { stubApi } from '../../../test/app';
 import { OrgContext, type Org } from '../../context';
-import { meanOf, once, watchedAs, yearsOf, type Safety } from './data';
+import { meanOf, watchedAs, yearsOf, type Safety } from './data';
 import { SafetyAndOutages } from './SafetyAndOutages';
 import { useNow } from './useNow';
 
@@ -57,15 +57,6 @@ test('kinds together or one, and the mean of whole years only', () => {
   expect(meanOf(calls, [11, 21, 5])).toBe(16);
   expect(meanOf({ ...calls, rate_years: null }, [11, 21, 5])).toBeNull();
   expect(['intervention_fire', 'power_cut_planned', 'warning_wind'].map(watchedAs)).toEqual(['calls', 'cuts', 'warnings']);
-});
-
-test('an incident of the report and of the live list stands once', () => {
-  const at = (event_id: number, t_start: string, live: boolean, type = 'intervention_fire') => ({ ...event(event_id, type), t_start, attrs: live ? { live } : {} });
-  const all = [at(1, '2026-12-28T10:00:00Z', false), at(2, '2026-12-28T10:00:00Z', true), at(3, '2026-12-28T23:30:00Z', false), at(4, '2026-12-28T23:30:00Z', true), at(5, '2026-12-30T08:00:00Z', true), at(6, '2026-12-28T10:00:00Z', false, 'power_cut_planned')];
-  type Events = Parameters<typeof once>[0];
-  // 23:30 UTC is already the 29th in Slovenia, the last day of the report
-  expect(once(all as Events, '2026-12-29').map((e) => e.event_id)).toEqual([1, 4, 5, 6]);
-  expect(once(all as Events, undefined)).toHaveLength(6);
 });
 
 test('the sentence counts what goes on, but never help to ill people', async () => {

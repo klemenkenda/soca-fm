@@ -25,7 +25,8 @@ unit at every place (2017-12-12, Kočevje: 303 places x each unit). Costs of 200
 Daily values are per local calendar day (stamped 00:00), hourly values are in UTC. Zero = nothing reported.
 The live series counts what stayed on the list: the new list replaces ours, so an incident that the 112 service takes
 off again is not in it. Most of those are in the report later: the series is up to about a third below the report.
-The live list also has a text per incident, which can be about identifiable people: it is not stored.
+The live list also has a text per incident, which can be about identifiable people: it is not stored. An incident that
+the report calls help with ill people loses its point and name in our file of the list.
 """
 
 from __future__ import annotations
@@ -84,6 +85,7 @@ FIRST_YEAR = 2005
 SETTLE_DAYS = 2
 PROVISIONAL_DAYS = 30
 REFRESH_OPEN = dt.timedelta(hours=1)  # an open year is read again by every run of the job (every 6 h)
+ILL = 20600  # dogodekPodskupinaId: help with ill people, who get no place
 SIT_PER_EUR = 239.64  # costs up to 2006 are in tolars (median 45,000 in 2006-12, 260 in 2007-01)
 MEASURES = {
     "interventions": ("steviloLokacij", "interventions/day"),
@@ -482,6 +484,38 @@ def merge_live(old: pd.DataFrame | None, new: pd.DataFrame, now: pd.Timestamp) -
     return pd.concat([old, new], ignore_index=True).sort_values("start", ignore_index=True), since
 
 
+def _ill_calls(years: set[int]) -> pd.DataFrame:
+    """Start and municipality of what our copy of the report calls help with ill people, in these years."""
+    found = []
+    for y in sorted(years):
+        path = source_dir(NAME) / "files" / f"interventions_{y}.json.gz"
+        if path.exists():
+            rows = json.loads(gzip.decompress(path.read_bytes()))["value"]
+            found += [(r["nastanekCas"], r.get("obcinaNaziv")) for r in rows if r.get("dogodekPodskupinaId") == ILL]
+    d = pd.DataFrame(found, columns=["start", "municipality"])
+    return d.assign(start=_utc(d["start"])) if len(d) else d
+
+
+def clear_ill(events: pd.DataFrame, ill: pd.DataFrame) -> pd.DataFrame:
+    """Rows whose incident the report, or another row of the list, calls help with ill people lose their point and their
+    name, also where the start was corrected (same time of report). ``cleared`` tells the importer to leave them out:
+    the name is part of the id of an event."""
+    events = events.copy()
+    before = events["cleared"] if "cleared" in events else pd.Series(False, index=events.index)
+    events["cleared"] = before.eq(True)
+    named = events["event"].fillna("").str.lower().str.contains("obolel")
+    keys = lambda d, time: pd.MultiIndex.from_arrays([d[time], d["municipality"].fillna("")])
+    own = named | events["cleared"]
+    if len(ill):
+        own |= keys(events, "start").isin(keys(ill, "start"))
+    own |= keys(events, "start").isin(keys(events[own], "start"))
+    own |= keys(events, "reported").isin(keys(events[own], "reported"))
+    events.loc[own & ~named, "cleared"] = True
+    events.loc[events["cleared"], "event"] = None
+    events.loc[own, ["lat", "lon"]] = float("nan")
+    return events
+
+
 def live_series(events: pd.DataFrame, since: pd.Timestamp, now: pd.Timestamp) -> tuple[pd.DataFrame, dict]:
     """Full hours inside the covered period; the newest full hour waits, as reports come in late."""
     hours = pd.date_range(since.ceil("h"), now.floor("h") - pd.Timedelta(hours=1), freq="h", inclusive="left")
@@ -527,6 +561,7 @@ def run_live(sess=None) -> int:
     store = source_dir(NAME) / "files" / "live_events.parquet"
     store.parent.mkdir(parents=True, exist_ok=True)
     events, since = merge_live(pd.read_parquet(store) if store.exists() else None, parse_live(items), now)
+    events = clear_ill(events, _ill_calls(set(events["start"].dt.tz_convert(TZ).dt.year)))
     tmp = store.with_name(store.name + ".part")
     events.to_parquet(tmp, index=False)
     tmp.replace(store)

@@ -6,6 +6,7 @@
     python -m soca_fm.events reconcile                          the kinds already started: what the notices missed
     python -m soca_fm.events status                             events per source and type
     python -m soca_fm.events counts                             events per day and municipality -> series (nightly job)
+    python -m soca_fm.events ill [--apply]                      live 112 rows of ill people: take away the place
     python -m soca_fm.events link [--source police_accidents]   old events to their municipality and road (D-073)
 
 New files reach the store through the loader (``soca_fm.store.loader``); this is for the history
@@ -15,13 +16,14 @@ and for repairs.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import logging
 import sys
 
 from soca_fm.store import db
 
-from . import counts, files, links, store
+from . import counts, files, interventions, links, store
 
 log = logging.getLogger("soca_fm.events")
 
@@ -29,6 +31,28 @@ _STATUS = """
 SELECT s.name, e.type, count(*), min(e.t_start), max(e.t_start), count(e.geom), max(e.last_seen)
   FROM event e JOIN source s USING (source_id) GROUP BY 1, 2 ORDER BY 1, 2
 """
+
+
+def _ill(apply: bool) -> dict[str, int | bool | str]:
+    """The live 112 rows that turned out to be help with ill people. Told are only counts, and kept are only the ids of
+    the events: a copy of the places would keep what is to go."""
+    from soca_fm.store import loader
+
+    with db.connect() as conn, conn.transaction():
+        found = interventions.left_over(conn)
+        out: dict[str, int | bool | str] = {
+            "rows": len(found),
+            "with_place": sum(p for _, p, _ in found),
+            "with_name": sum(n for _, _, n in found),
+            "applied": apply,
+        }
+        if apply and found:
+            path = loader.data_dir() / "repair" / "ill-places" / f"{dt.datetime.now(dt.UTC):%Y%m%dT%H%M%S}.json"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"event_ids": [i for i, _, _ in found]}), encoding="utf-8")
+            out |= {"changed": interventions.no_place(conn), "ids": path.name}
+            conn.execute("SELECT pg_notify('obs_loaded', 'sos112')")  # the answers kept by the API are out of date
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -43,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("reconcile", help="for the kinds already started: files the notices did not bring")
     sub.add_parser("counts", help="count the events per day, for the country and every municipality, into series")
     sub.add_parser("status", help="events per source and type")
+    p = sub.add_parser("ill", help="live 112 rows that the report calls help with ill people: how many have a place")
+    p.add_argument("--apply", action="store_true", help="take it away; without this nothing is written")
     p = sub.add_parser(
         "link", help="events written before to their municipality and, accidents and road events, their road"
     )
@@ -67,6 +93,9 @@ def main(argv: list[str] | None = None) -> int:
             with db.connect() as conn:
                 print(json.dumps(links.backfill(conn, a.source)))
                 print(json.dumps(links.check(conn)))
+            return 0
+        if a.cmd == "ill":
+            print(json.dumps(_ill(a.apply)))
             return 0
         if a.cmd == "counts":
             with db.connect() as conn:

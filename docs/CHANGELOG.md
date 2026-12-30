@@ -4,6 +4,19 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Sensors of a portal that were called silent and are not (code)
+
+- The wells of ARSO: about half of them bring the day before a day after the others. The delay that `completeness/feeds.csv` states (34 h after the end of the day) is no longer replaced by the one learned from the newest value of the whole feed; 73 of 120 wells were called silent for that.
+- An archive that is not asked again for newer values (`once` in `feeds.csv`: `arso_meteo`, the rivers of `arso_hydro`) is `off` with the new reason `archive`, not silent, and has no share of the last 30 days.
+- To deploy: pull, `jobs restart api`, build the web.
+
+## 2026-12-30: No place for help with ill people, also when only the report calls it that (code and a repair)
+
+- Until now only the live list's own word counted. Now a live row whose incident the yearly report calls help with ill people (same start and municipality) loses its point and the name the list gave it, after every load of the report and of the live list. The same holds for a second row of that call with a corrected start. The municipality stays, as in the report.
+- The connector does the same in its own file of the list (`live_events.parquet`) with every poll, by our copy of the report; such rows are marked `cleared` and the loader leaves them out.
+- `python -m soca_fm.events ill` counts the rows that are left and writes nothing; `--apply` changes them and keeps only the ids, in `data/repair/ill-places`. Nothing is deleted.
+- To deploy, in this order: pull; `python -m soca_fm.events ill`; `python -m soca_fm.events ill --apply`; at once restart the loader, or its old code brings the points back within 15 minutes; after the next poll `python -m soca_fm.events ill` again (all 0).
+
 ## 2026-12-30: The least agreed power of a battery by its year: 20 % in 2027, 25 % from 2028 (code, D-200)
 
 - The amendment of the act on the network charge (Uradni list 753/2026, in use from 1 January 2027) raises the least agreed power in block 1 above 43 kW: 15 % of the connection until the end of 2026, 20 % in 2027, 25 % from 2028 on.
@@ -19,11 +32,17 @@ Times are local (CET) unless marked UTC.
 - "Safety and outages" links from the interventions and the accidents to the single events of the newest year counted.
 - To deploy: build the web. An admin adds `scenarios` to `modules` in the definition and runs `org set`.
 
+## 2026-12-30: Each intervention once in the portals (code)
+
+- `GET /events` has `once=true`: an intervention of the 112 live list is left out when the yearly report has one with the same start in the same municipality, whatever its kind there, and when the live list has it again with a corrected start. Without it nothing changes.
+- The pages of a portal ask so: the first page, the board, the events and the dashboard of safety. An incident that the report calls help to ill people is not shown under the kind of the live list.
+- A live one that is not in the report after seven days stays in the list, with "not in the yearly report" in its line.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: The water of a river: holes in the data are said (code)
 
 - A usual day is made only of days with values in at least 18 hours, and of at least five of them; until then the page says how many there are. When all the sensors sent nothing for six hours or more, the page says from when to when.
 - The scale of flow, oxygen and saturation does not go below 0. Where a sensor gives whole numbers only, the page says so and shows no decimals of means.
-- The list of events takes the end of the yearly report of interventions from `/org/{slug}/boards/safety`, as the dashboard of safety does.
 - To deploy: build the web.
 
 ## 2026-12-30: The first page and the board of a portal, looked over with real data (code)

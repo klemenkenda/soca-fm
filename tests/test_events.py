@@ -534,6 +534,54 @@ def test_no_row_of_an_incident_with_ill_people_keeps_or_gets_a_place(store, data
     assert q(store, placed, ["Bled", new]) == [(1, 1)] == q(store, placed, ["Kranj", "2026-12-26T10:31:16Z"])
 
 
+def test_the_report_takes_the_place_from_a_live_row_of_ill_people(store, data, capsys):
+    from soca_fm.events import cli
+
+    ill, corrected = "2026-12-26T10:31:15Z", "2026-12-26T10:33:00Z"
+
+    def poll(minute):
+        path = live_parquet(data / "raw/sos112/files/live_events.parquet", [
+            (ill, "Tehnična in druga pomoč", "Odpiranje vrat", "Kranj", 46.09, 14.52),
+            (corrected, "Tehnična in druga pomoč", "Odpiranje vrat", "Kranj", 46.09, 14.52),  # the same call, its start corrected
+            (ill, "Požar, eksplozija", FIRE, "Bled", 46.36, 14.11),                           # another municipality
+            ("2026-12-26T18:00:00Z", "Požar, eksplozija", FIRE, "Kranj", 46.09, 14.52)])      # another call
+        frame = pd.read_parquet(path)
+        frame["reported"] = pd.to_datetime(["2026-12-26T10:30Z"] * 3 + ["2026-12-26T17:59Z"], utc=True)
+        frame.to_parquet(path, index=False)
+        t = pd.Timestamp(f"2026-12-26T19:{minute}:00Z").timestamp()
+        os.utime(path, (t, t))
+        event_files.load_file(path, "sos112", again=True)
+
+    def live():
+        return q(store, """SELECT attrs->>'municipality', t_start, geom IS NOT NULL, geom_quality, attrs->>'subtype_name' FROM event
+                            WHERE attrs->>'live' = 'true' ORDER BY t_start, 1""")
+
+    def told(*args):
+        assert cli.main(["ill", *args]) == 0
+        return json.loads(capsys.readouterr().out)
+
+    poll("10")
+    assert [r[2] for r in live()] == [True] * 4 and told()["rows"] == 0
+    year = put(data, "raw/sos112/files/interventions_2026.json.gz", spin_year([
+        spin_row("2026-12-26T11:31:15", 20000, 20600, 20601, 1, "Kranj"), spin_row("2026-12-26T19:00:00", 40000, 40300, 40305, 1, "Kranj")]))
+    event_files.load_file(year, "sos112")
+    gone, kept = (False, "unknown", None), (True, "approximate", FIRE)
+    after = live()
+    assert [r[0] for r in after] == ["Bled", "Kranj", "Kranj", "Kranj"] and [r[2:] for r in after] == [kept, gone, gone, kept]
+    poll("20")                                                                               # the list brings them again
+    assert live() == after and told() == {"rows": 0, "with_place": 0, "with_name": 0, "applied": False}
+
+    with store.connect() as conn:                                                            # as they were written before
+        conn.execute("""UPDATE event SET geom = ST_SetSRID(ST_MakePoint(14.52, 46.09), 4326), geom_quality = 'approximate'
+                         WHERE attrs->>'live' = 'true' AND attrs->>'municipality' = 'Kranj' AND t_start = %s""", [ill])
+    before = q(store, "SELECT count(*) FROM event")
+    assert told() == {"rows": 1, "with_place": 1, "with_name": 0, "applied": False} == told()   # nothing written
+    done = told("--apply")
+    assert done["changed"] == 1 and live() == after and told()["rows"] == 0 and q(store, "SELECT count(*) FROM event") == before
+    kept_ids = json.loads((data / "repair/ill-places" / done["ids"]).read_text(encoding="utf-8"))
+    assert list(kept_ids) == ["event_ids"] and len(kept_ids["event_ids"]) == 1               # the ids and no place
+
+
 def test_a_nameless_incident_that_is_still_on_the_list_stays(data):
     path = live_parquet(data / "raw/sos112/files/live_events.parquet", [
         ("2026-12-26T10:31:15Z", "Požar, eksplozija", n, "Kranj", 46.09, 14.52) for n in (None, FIRE)])
@@ -704,6 +752,50 @@ def test_filters_pages_and_geojson(client, store, monkeypatch):
     restricted = next(e["event_id"] for e in every if e["source"] == "sos112")
     assert client.get(f"{V1}/events/{restricted}").status_code == 404                      # not for anybody
     assert client.get(f"{V1}/events/999999", headers=h).status_code == 404
+
+
+def test_an_intervention_of_both_lists_is_one_when_asked_so(client, store, data, monkeypatch):
+    """The live list and the report have the same incidents under other ids: one start and one municipality are one."""
+    from soca_fm.api import deps, models
+    from soca_fm.api.access import Access
+
+    monkeypatch.setattr(deps, "resolve", lambda conn, session_cookie=None, bearer=None, ip=None: Access.system())
+    path = live_parquet(data / "raw/sos112/files/live_events.parquet", [
+        ("2026-12-10T10:00:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),
+        ("2026-12-10T11:00:00Z", "Požar, eksplozija", "Tehnična pomoč", "Kranj", 46.24, 14.35),        # the report: help to an ill person
+        ("2026-12-10T12:00:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),       # a minute beside the report's
+        ("2026-12-10T13:00:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),       # not in the report
+        ("2026-12-10T14:00:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),       # listed again with another start
+        ("2026-12-10T14:05:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),
+        ("2026-12-10T15:00:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),       # the same, and the first start is reported
+        ("2026-12-10T15:05:00Z", "Požar, eksplozija", "Požari v naravi", "Kranj", 46.24, 14.35),
+    ])
+    event_files.load_file(path, "sos112")
+    local = lambda utc: f"2026-12-10T{int(utc[:2]) + 1:02}{utc[2:]}"  # the report gives the local time
+    town = [11026963, "Kranj"]
+    event_files.load_file(put(data, "raw/sos112/files/interventions_2026.json.gz", spin_year([
+        spin_row(local("10:00:00"), 40000, 40300, 40305, *town), spin_row(local("11:00:00"), 20000, 20600, 20601, *town),
+        spin_row(local("12:01:00"), 40000, 40300, 40305, *town), spin_row(local("15:00:00"), 40000, 40300, 40305, *town),
+    ]), mtime=pd.Timestamp("2027-01-05", tz="UTC")), "sos112")
+    h = {"Authorization": "Bearer good"}
+    with store.connect() as conn:
+        town_id = conn.execute("INSERT INTO entity (type, name) VALUES ('municipality', 'Kranj') RETURNING entity_id").fetchone()[0]
+        conn.execute("UPDATE event SET entity_id = %s WHERE starts_with(type, 'intervention')", [town_id])
+        conn.execute("""UPDATE event SET attrs = attrs || jsonb_build_object('reported', left(attrs->>'reported', 13)),
+                               last_seen = t_start + interval '1 hour' WHERE attrs->>'live' = 'true'""")
+
+    def got(**p):
+        page = ok(client.get(f"{V1}/events", params={"type": "intervention", "start": "2026-12-01T00:00:00Z", **p}, headers=h), models.EventPage)
+        return [(e["t_start"][11:16], e["type"].removeprefix("intervention_"), bool(e["attrs"].get("live"))) for e in page["items"]]
+
+    assert len(got()) == 12
+    once = got(once="true")
+    assert [(at, live) for at, _, live in once] == [
+        ("15:00", False), ("14:05", True), ("13:00", True), ("12:01", False), ("12:00", True), ("11:00", False), ("10:00", False)]
+    assert dict((at, kind) for at, kind, _ in once)["11:00"] == "medical"
+    # who asks for the other kinds only is not told of it under the kind of the live list either
+    others = [t["code"] for t in client.get(f"{V1}/events/types").json()["items"] if t["parent"] == "intervention" and t["code"] != "intervention_medical"]
+    assert "11:00" not in [at for at, _, _ in got(once="true", type=others)]
 
 
 def test_the_types_with_their_scales(client):

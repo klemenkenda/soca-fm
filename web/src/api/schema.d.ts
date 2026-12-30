@@ -12024,9 +12024,9 @@ export interface components {
             quantity_name?: string | null;
             /**
              * Reason
-             * @description Why it is off. `season`: it rests now, as in the years before; `ended`: nothing for 90 days; `irregular`: its values come without a rhythm, or its archive is not asked again; `elsewhere`: the same quantity comes from the station by another feed.
+             * @description Why it is off. `season`: it rests now, as in the years before; `ended`: nothing for 90 days; `irregular`: its values come without a rhythm; `archive`: an archive that is not asked for newer values yet; `elsewhere`: the same quantity comes from the station by another feed.
              */
-            reason?: ("season" | "ended" | "irregular" | "elsewhere") | null;
+            reason?: ("season" | "ended" | "irregular" | "archive" | "elsewhere") | null;
             /** Series Id */
             series_id: number;
             /**
@@ -18798,6 +18798,8 @@ export interface operations {
                 open?: boolean | null;
                 /** @description `now`: what is going on, the latest to begin first. `coming`: what is announced, the nearest first. `over`: what has ended, the latest to begin first. An intervention, whose end nobody states, counts as going on for six hours. Left out: all of them, by their start, the newest first. */
                 phase?: ("now" | "coming" | "over") | null;
+                /** @description Interventions only: each incident once. The live list and the yearly report have the same ones under different ids; a live one is left out when the report has one with the same start in the same municipality, whatever its kind there. */
+                once?: boolean;
                 /** @description Items per page: up to 1000, as GeoJSON up to 5000. */
                 limit?: number;
                 /** @description `next` of the page before; leave out for the first. */
