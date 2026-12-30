@@ -145,7 +145,7 @@ test('gauges without a pair are of the municipality too, each once', () => {
 });
 
 test.each([
-  ['the nearest by its share, not by its flow', [gauge(6, 'Big', 200), gauge(7, 'Brook', 20)], {}, /^No high water: .* Brook is the nearest to it, with 20 m³\/s\.$/],
+  ['the nearest by its share, not by its flow', [gauge(6, 'Big', 200), gauge(7, 'Brook', 24)], {}, /^No high water: .* Brook is the nearest to it, with 24 m³\/s\.$/],
   ['one without levels', [gauge(6, 'Big', 200), gauge(7, 'Brook', 20)], { 70: [] }, /^No high water where ARSO has .* Big is the nearest to it, with 200 m³\/s\. For some/],
   ['none with levels', [gauge(7, 'Brook', 20)], { 70: [] }, /^Brook now has 20 m³\/s\. ARSO has no high-water level/],
   ['two above', [gauge(6, 'Big', 330), gauge(7, 'Brook', 60)], {}, /^High water: Brook has 60 m³\/s, above ARSO's third.* Also above a high-water level: Big\.$/],
