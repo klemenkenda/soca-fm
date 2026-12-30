@@ -2811,11 +2811,15 @@ for (const width of [1280, 390])
     const last_ts = new Date().toISOString();
     const level = { series_id: 60, source: 'example', quantity: 'water_level', quantity_name: 'Water level', variable: null, name: null, unit: 'cm', state: 'works', reason: null, last_ts, last_value: 131, flag: null, interval_s: 1800, late_after_s: 5400, silent_after_s: 23400, silent_since: null, share_30d: 1, alerts: [] };
     known.push({ ...known[0], entity_id: 6, name: 'A gauge at the upper bridge', municipality_id: own, state: 'works', silent_since: null, series: [level] });
+    // a value in words, longer than a phone is wide
+    const sample = { ...level, series_id: 61, quantity: 'water_bod5', quantity_name: 'Oxygen used in 5 days', unit: 'mg/L', state: 'off', last_value: 0.5, flag: 'below_detection' };
+    known.push({ ...known[0], entity_id: 7, name: 'The river below the town', kind: 'water_quality', municipality_id: own, state: 'off', silent_since: null, series: [sample] });
     await serveApi(page, table);
     await page.goto('/org/example');
     await expect(page.getByRole('heading', { level: 1, name: 'Municipality of Example' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Rivers and streams now' })).toContainText('A gauge at the upper bridge');
     await expect(page.getByRole('region', { name: 'Stations that have gone silent' })).toContainText('A gauge at the lower bridge');
+    await expect(page.getByRole('region', { name: 'Laboratory samples of the rivers' })).toContainText('The river below the town');
     // the normal map comes first, with its border and the two fires there as one mark; the layers wait to be asked for
     const first = page.getByRole('region', { name: 'Map: Municipality of Example' });
     await expect(first).toBeInViewport({ ratio: 0.5 });

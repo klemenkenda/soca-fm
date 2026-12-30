@@ -61,4 +61,5 @@
   .head h1 { font-size: 22px; }
   .emblem { width: 46px; height: 52px; padding: 4px; }
   .card { padding: 15px 16px; }
+  .measured a { white-space: normal; } /* a sample below what the laboratory can find is a long line */
 }
