@@ -2881,3 +2881,31 @@ for (const width of [1280, 390])
     await fits();
     await seen('objects');
   });
+
+for (const width of [1280, 390])
+  test(`the water and the town sensors of a portal at ${width} pixels: values with their time, and no page wider than the screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const table = org(answers(READER));
+    const now = new Date().toISOString();
+    const series = (series_id: number, quantity: string, last_value: number, unit: string, variable: string | null = null) => ({
+      series_id, source: 'example', quantity, quantity_name: null, variable, name: null, unit, state: 'works', reason: null, last_ts: now, last_value, flag: null,
+      interval_s: 600, late_after_s: 3000, silent_after_s: 23400, silent_since: null, share_30d: 1, alerts: [],
+    }); // prettier-ignore
+    const station = (entity_id: number, name: string, kind: string, list: object[]) => ({
+      entity_id, name, type: 'monitoring_station', kind, lon: 14.7, lat: 45.8, municipality_id: 1, state: 'works', last_ts: now, silent_since: null,
+      sources: [{ name: 'example', title: 'Example feed', publisher: 'Example owner', restricted: true }], series: list,
+    }); // prettier-ignore
+    const own = (table['GET /api/v1/org/example']!.body as { municipality: { entity_id: number } }).municipality.entity_id;
+    const water = [series(60, 'water_oxygen', 12, 'mg/L'), series(61, 'water_oxygen_saturation', 98, '%'), series(62, 'water_temperature', 4.2, 'Cel'), series(63, 'water_ph', 8.1, '1'), series(64, 'water_redox', 210, 'mV')];
+    const town = [series(70, 'air_temperature', -1.5, 'Cel'), series(71, 'relative_humidity', 88, '%'), series(72, 'noise_level', 57, 'dB{A}', 'noise_den')];
+    (table['GET /api/v1/org/example/sensors']!.body as { stations: object[] }).stations = [
+      station(6, 'Weir with a rather long name above the bridge', 'hydro', water),
+      station(7, 'Square', 'air_quality', town),
+    ].map((s) => ({ ...s, municipality_id: own }));
+    await serveApi(page, table);
+    await page.goto('/org/example');
+    const rivers = page.getByRole('region', { name: 'Water in the rivers now' });
+    for (const words of ['oxygen 12 mg/L', 'oxygen saturation 98 %', 'temperature 4.2 °C', 'pH 8.1', 'redox 210 mV']) await expect(rivers.getByRole('link', { name: words, exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Temperature, humidity and noise' })).toContainText('noise, whole day 57');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });

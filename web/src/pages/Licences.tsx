@@ -1,8 +1,8 @@
 // Whose the data are and on what terms: every source the reader may see. The board, which has no room for credits,
 // leads here.
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../components/Link';
 import { useMe, useSources } from '../api/queries';
 import { hasRole } from '../auth';
 import { creditOf } from '../components/Attribution';

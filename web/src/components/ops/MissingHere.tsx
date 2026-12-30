@@ -2,8 +2,8 @@
 // counted: nothing at all.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import { useOpsMissing, useOpsMissingAt } from '../../api/queries';
 import page from '../../pages/page.module.css';
 import css from './missing.module.css';

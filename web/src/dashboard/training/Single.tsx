@@ -1,7 +1,7 @@
 // Every series by itself: taken or left out, and why, with a strip of its years.
 import { useDeferredValue, type CSSProperties } from 'react';
-import { Link } from 'react-router';
 
+import { Link } from '../../components/Link';
 import { useMe } from '../../api/queries';
 import { colourOf } from '../../components/catalogue/fields';
 import { Answer } from '../../components/states';

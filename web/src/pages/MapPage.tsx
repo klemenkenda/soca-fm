@@ -3,8 +3,9 @@
 // without a position; on the right, for a chosen place, its series and a chart.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
+import { Link } from '../components/Link';
 import type { Schemas } from '../api/client';
 import {
   useAlerts,

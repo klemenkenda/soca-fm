@@ -1,8 +1,8 @@
 // The saved scenarios, and the way to a new one for those who may make it.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../components/Link';
 import { useRoadBreaks, useScenarios, useScenarioTypes } from '../api/scenarios';
 import { Answer } from '../components/states';
 import { formatTime, plainCode } from '../format';

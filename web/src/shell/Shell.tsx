@@ -2,8 +2,9 @@
 // for the language, the theme and leaving. On a narrow screen the navigation folds under a bar.
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 
+import { Link, NavLink } from '../components/Link';
 import { useAlerts, useExpected, useLogout, useMe, useMissing, useStatus } from '../api/queries';
 import { useWaiting } from '../api/refused';
 import { codePath, hasRole } from '../auth';

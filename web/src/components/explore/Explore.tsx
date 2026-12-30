@@ -3,8 +3,8 @@
 // how complete it is year by year.
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import { downloadUrl, useMe, useQuantities, useSeriesSample, useThresholds, type Series } from '../../api/queries';
 import { formatDay, formatNumber, formatUnit, plainCode } from '../../format';
 import { Download } from '../Download';

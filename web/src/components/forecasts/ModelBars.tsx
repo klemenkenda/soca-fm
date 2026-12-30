@@ -1,8 +1,8 @@
 // R² of all models of a group by prediction horizon, on the same forecasts: the figure of the forecasts page and of
 // the page of a model.
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../Link';
 import { useForecastModel, type ForecastModel } from '../../api/queries';
 import { formatNumber } from '../../format';
 import { HorizonBars } from './HorizonBars';

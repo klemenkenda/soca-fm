@@ -7,8 +7,8 @@
 // then those that the forecasts expect, with a broken outline. Another line comes up when something is wrong with the board itself.
 import { lazy, Suspense, useCallback, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
+import { Link } from '../components/Link';
 import { useMapRoads, useMe, useReady, type Alert } from '../api/queries';
 import { LoadKey } from '../components/board/LoadKey';
 import { ClockFace } from '../components/board/ClockFace';

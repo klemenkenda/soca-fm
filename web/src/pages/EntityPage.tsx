@@ -2,8 +2,9 @@
 // tied to, and what happened near it.
 import { Fragment, type ReactNode, Suspense, lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
+import { Link } from '../components/Link';
 import { TabName } from '../components/TabName';
 import type { Schemas } from '../api/client';
 import { useEntity, useMe, useQuantities } from '../api/queries';

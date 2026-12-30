@@ -10,6 +10,17 @@ Times are local (CET) unless marked UTC.
 - The answers for the whole country are as before.
 - To deploy: `jobs restart api`; build the web for the two sentences that say it.
 
+## 2026-12-30: Links that stay within a portal (code)
+
+- All links of the application go through `web/src/components/Link.tsx`. Within a portal a link leads to the portal's own page of the same thing, where it has one; everywhere else nothing changes. The linter refuses a link taken from the router.
+- No page looks different yet. To deploy: build the web, with the next change.
+
+## 2026-12-30: A portal for an organisation: the water and the town sensors on the first page (code)
+
+- Two cards more: oxygen, temperature, pH and redox potential of the rivers, and temperature, humidity and noise in the towns. Each place with the time of its values and links to the series, the municipality's own places first.
+- They read the list of the sensors that the page asks for anyway. Without such a place there is no card; a sample of last year is not shown as now.
+- To deploy: build the web.
+
 ## 2026-12-30: A portal for an organisation: sensors, map, objects (code)
 
 - Three more pages under `/org/<slug>`: the measuring places with what works, is late or silent and who owns them; the map of the measurements and the map of objects, both opened on the municipality, with its border drawn and all around it pale.
