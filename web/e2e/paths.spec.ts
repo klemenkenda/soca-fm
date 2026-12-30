@@ -2806,6 +2806,11 @@ for (const width of [1280, 390])
     await page.setViewportSize({ width, height: 900 });
     const table = org(answers(READER));
     (table['GET /api/v1/org/example']!.body as { modules: string[] }).modules.push('map');
+    const known = (table['GET /api/v1/org/example/sensors']!.body as { stations: Record<string, unknown>[] }).stations;
+    const own = (table['GET /api/v1/org/example']!.body as { municipality: { entity_id: number } }).municipality.entity_id;
+    const last_ts = new Date().toISOString();
+    const level = { series_id: 60, source: 'example', quantity: 'water_level', quantity_name: 'Water level', variable: null, name: null, unit: 'cm', state: 'works', reason: null, last_ts, last_value: 131, flag: null, interval_s: 1800, late_after_s: 5400, silent_after_s: 23400, silent_since: null, share_30d: 1, alerts: [] };
+    known.push({ ...known[0], entity_id: 6, name: 'A gauge at the upper bridge', municipality_id: own, state: 'works', silent_since: null, series: [level] });
     await serveApi(page, table);
     await page.goto('/org/example');
     await expect(page.getByRole('heading', { level: 1, name: 'Municipality of Example' })).toBeVisible();
@@ -2815,8 +2820,13 @@ for (const width of [1280, 390])
     const first = page.getByRole('region', { name: 'Map: Municipality of Example' });
     await expect(first).toBeInViewport({ ratio: 0.5 });
     await expect(first.locator('.leaflet-focus-pane path')).toHaveCount(2);
-    await expect(first.locator('.leaflet-alerts-pane .leaflet-marker-icon').filter({ hasText: /^2$/ })).toHaveCount(1);
+    await expect(first.locator('.leaflet-events-pane .leaflet-marker-icon').filter({ hasText: /^2$/ })).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Expand the layers' })).toBeVisible();
+    // beside it the same fires as a list; one that is pointed at is marked on the map
+    const before = page.getByRole('region', { name: 'Previous events' });
+    await before.getByRole('button', { name: /fire/i }).first().hover();
+    await expect(first.locator('.leaflet-alerts-pane span[class*=pointed]')).toHaveCount(1);
+    await expect(page.getByRole('region', { name: 'Events by hour, last 7 days' })).toBeVisible();
     await page.screenshot({ path: info.outputPath(`portal-first-${width}.png`), fullPage: true });
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     await fits();
@@ -2936,7 +2946,7 @@ for (const width of [1280, 390])
     ].map((s) => ({ ...s, municipality_id: own }));
     await serveApi(page, table);
     await page.goto('/org/example');
-    const rivers = page.getByRole('region', { name: 'Water in the rivers now' });
+    const rivers = page.getByRole('region', { name: 'Rivers and streams now' });
     for (const words of ['oxygen 12 mg/L', 'oxygen saturation 98 %', 'temperature 4.2 °C', 'pH 8.1', 'redox 210 mV']) await expect(rivers.getByRole('link', { name: words, exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Temperature, humidity and noise' })).toContainText('noise, whole day 57');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -3015,7 +3025,9 @@ for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['dark'
     await expect(page.getByRole('region', { name: 'What is coming' })).toContainText('188 m³/s');
     await page.waitForTimeout(2000); // the ground comes from elsewhere
     await page.screenshot({ path: info.outputPath(`board-${name}.png`), fullPage: name === 'phone' });
-    // no card lies over another
+    await expect(page.getByRole('link', { name: 'Data and licences' })).toHaveAttribute('href', '/org/example/licences');
+    // each gauge of the municipality has its value, also in a crowd; no card lies over another
+    if (name !== 'phone') for (const own of ['Izmišljeno', 'Zgornji Mlin', 'Spodnji Mlin', 'Zelenka']) await expect(list.locator('[data-card]:not([data-off])').filter({ hasText: own }).first()).toBeVisible();
     const boxes = await list.locator('[data-card]:not([data-off])').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON() as DOMRect));
     expect(boxes.length).toBeGreaterThan(name === 'phone' ? 2 : 7);
     for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).toBe(false);

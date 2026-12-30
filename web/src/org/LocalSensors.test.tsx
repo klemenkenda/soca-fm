@@ -28,6 +28,9 @@ const table = (stations: object[]) => ({
   'GET /api/v1/alerts': { body: empty },
   'GET /api/v1/forecasts/warnings': { body: empty },
   'GET /api/v1/events': { body: (r: Request) => (new URL(r.url).searchParams.get('format') === 'geojson' ? { type: 'FeatureCollection', features: [], attribution: [] } : empty) },
+  'GET /api/v1/events/types': { body: { items: [] } },
+  'GET /api/v1/sources': { body: { items: [], next: null } },
+  'GET /api/v1/rivers/travel-times': { body: { step_minutes: 30, reckoned_at: NOW, attribution: [], items: [] } },
   'GET /api/v1/latest': { body: { truncated: false, attribution: [], items: [] } },
 }); // prettier-ignore
 
@@ -39,10 +42,10 @@ test('the water of the own rivers comes first, each value a link, and a well is 
     station(8, 'Square', 1, [series(80, 'noise_level', 51, 'dB{A}', { variable: 'noise_night', interval_s: 86400, last_ts: '2026-12-29T00:00:00Z' }), series(81, 'noise_level', 57, 'dB{A}', { variable: 'noise_den', interval_s: 86400, last_ts: '2026-12-29T00:00:00Z' })]),
   ])); // prettier-ignore
   await renderApp('/org/example');
-  expect(await screen.findByRole('region', { name: 'Water in the rivers now' })).not.toHaveTextContent('Weir beside');
+  expect(await screen.findByRole('region', { name: 'Rivers and streams now' })).not.toHaveTextContent('Weir beside');
   await userEvent.click(screen.getByRole('checkbox', { name: 'With the neighbouring municipalities' }));
   await screen.findByRole('link', { name: 'Weir beside' });
-  const water = screen.getByRole('region', { name: 'Water in the rivers now' });
+  const water = screen.getByRole('region', { name: 'Rivers and streams now' });
   const links = within(water).getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')]);
   expect(links).toEqual([
     ['Weir here', '/org/example/entities/6'],
@@ -59,11 +62,11 @@ test('the water of the own rivers comes first, each value a link, and a well is 
   expect(within(town).getByText('29 Dec 2026')).toBeVisible(); // of a day: no hour
 });
 
-test('no such place, no card', async () => {
+test('no gauge: the card of the rivers says so; no sensor in the town: no card', async () => {
   stubApi(table([station(7, 'Dust', 1, [series(70, 'pm10', 12, 'ug/m3')])]));
   await renderApp('/org/example');
   expect(await screen.findByText('None. Every station here that we follow is reporting.')).toBeVisible();
-  expect(screen.queryByRole('region', { name: 'Water in the rivers now' })).toBeNull();
+  expect(screen.getByRole('region', { name: 'Rivers and streams now' })).toHaveTextContent('No gauge has reported here.');
   expect(screen.queryByRole('region', { name: 'Temperature, humidity and noise' })).toBeNull();
 });
 

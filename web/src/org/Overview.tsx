@@ -1,5 +1,6 @@
-// What is going on in the municipality, and beside it when the neighbours are added: warnings, rivers and wells, air, events, and stations that are silent.
-import { lazy, Suspense, type ReactNode } from 'react';
+// The first page: what is going on in the municipality, and beside it when the neighbours are added. As "Slovenia now" for
+// the country: the map with the events, the week by hour, and below them the warnings and what is measured now.
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Link } from '../components/Link';
@@ -9,17 +10,15 @@ import { OfficialWarnings } from '../components/alerts/OfficialWarnings';
 import { useOfficial } from '../components/alerts/useOfficial';
 import { Attribution } from '../components/Attribution';
 import { centreOf, within } from '../components/board/marks';
-import { useIncidents } from '../components/board/useIncidents';
-import { Answer, Loading } from '../components/states';
+import { Answer } from '../components/states';
 import { formatAge, formatNumber, formatTime, formatUnit } from '../format';
 import { placeName } from '../placeName';
 import { useLatestIn, useOrgSensors } from './api';
-import { areaAt, nearby, useOrg, type Area } from './context';
+import { nearby, OrgContext, useOrg, type Area } from './context';
 import { LabSamples } from './LabSamples';
 import { LocalSensors } from './LocalSensors';
+import { Now } from './Now';
 import css from './org.module.css';
-
-const NowMap = lazy(() => import('./maps/NowMap').then((m) => ({ default: m.NowMap })));
 
 /** Rows of a card before it says how many more there are. */
 const MOST = 8;
@@ -32,20 +31,15 @@ export function OrgOverview() {
   return (
     <>
       <p className={css.lead}>{t('org.overview.lead', { neighbours: org.neighbours.map((n) => n.name).join(', '), count: org.neighbours.length })}</p>
-      {org.modules.includes('map') && (
-        <section className={css.now} aria-label={t('org.nav.map')}>
-          <Suspense fallback={<Loading />}>
-            <NowMap />
-          </Suspense>
-        </section>
-      )}
+      <Now />
       <div className={css.cards}>
         <Warnings />
-        <Values title={t('org.overview.rivers')} quantities={['water_level', 'discharge']} none={t('org.overview.noRivers')} />
-        <Values title={t('org.overview.air')} quantities={['pm10', 'pm2_5']} none={t('org.overview.noAir')} />
         <LocalSensors />
+        {/* hardly a municipality has a station of its own, and the air does not stop at its border */}
+        <OrgContext value={org.whole ?? org}>
+          <Values title={t('org.overview.air')} quantities={['pm10', 'pm2_5']} none={t('org.overview.noAir')} />
+        </OrgContext>
         <LabSamples />
-        <Events />
         <Silent />
       </div>
       <p className={css.foot}>{t('org.for')}</p>
@@ -150,44 +144,6 @@ function Values({ title, quantities, none }: { title: string; quantities: [strin
       )}
     </Card>
   ); // prettier-ignore
-}
-
-/** The incidents of the last 24 hours; one known by its municipality only counts there. */
-function Events() {
-  const { t, i18n } = useTranslation();
-  const org = useOrg();
-  const { events, items } = useIncidents(org.ids);
-  const areas = [org.municipality, ...org.neighbours];
-  const here = items.flatMap(({ e, kind }) => {
-    const area = areaAt(org, e) ?? (e.lon == null ? areas.find((a) => a.entity_id === e.entity_id) : undefined);
-    return area ? [{ e, kind, area }] : [];
-  });
-  return (
-    <Card title={t('org.overview.events')}>
-      <Answer query={events}>
-        {(page) =>
-          here.length === 0 ? (
-            <p className={css.quiet}>{t('org.overview.noEvents')}</p>
-          ) : (
-            <>
-              <ul className={css.places}>
-                {here.slice(0, MOST).map(({ e, kind, area }) => (
-                  <li key={e.event_id}>
-                    <Link to={`/situation?event=${e.event_id}`}>{t(`board.kind.${kind}`)}</Link>
-                    <small>
-                      {area.name}, {formatTime(e.t_start, i18n.language)}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-              {here.length > MOST && <p className={css.quiet}>{t('org.overview.more', { count: here.length - MOST })}</p>}
-              <Attribution credits={page.attribution} />
-            </>
-          )
-        }
-      </Answer>
-    </Card>
-  );
 }
 
 function Silent() {
