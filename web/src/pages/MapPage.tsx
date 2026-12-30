@@ -717,6 +717,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
         </div>
         <p className={css.shown}>{t('map.shown', { count: dots.length, n: formatNumber(dots.length, lang) })}</p>
         {dots.some((d) => d.hollow) && <p className={css.hint}>{t('map.hollow')}</p>}
+        {focus && <p className={css.hint}>{t('orgMaps.recent')}</p>}
         {focus && focus.around.length > 0 && (
           <label className={css.check}>
             <input type="checkbox" checked={wide} onChange={(e) => setWide(e.target.checked)} />

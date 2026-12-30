@@ -33553,7 +33553,7 @@
     },
     "/api/v1/latest": {
       "get": {
-        "description": "One item per entity that measures the quantity: its newest value, when it was measured, how\nold that is, and the level of an open alert. Where an entity has several series of the quantity,\nthe official one is taken, else the freshest. `country` is set for places abroad: leave them out\nof anything said about Slovenia.",
+        "description": "One item per entity that measures the quantity: its newest value, when it was measured, how\nold that is, and the level of an open alert. Where an entity has several series of the quantity,\nthe official one is taken, else the freshest. `country` is set for places abroad: leave them out\nof anything said about Slovenia. With `municipality` a value more than a year old is left out.",
         "operationId": "latest_api_v1_latest_get",
         "parameters": [
           {
@@ -33998,7 +33998,7 @@
     },
     "/api/v1/map/sites": {
       "get": {
-        "description": "The places the caller may see series of, with their position and their series counted by\nkind and source: what the map's tree of layers and its markers need in one answer.",
+        "description": "The places the caller may see series of, with their position and their series counted by\nkind and source: what the map's tree of layers and its markers need in one answer. With `municipality` only series\nwith a value of the last year are counted, and a place without one is left out.",
         "operationId": "map_sites_api_v1_map_sites_get",
         "parameters": [
           {
@@ -36189,7 +36189,7 @@
     },
     "/api/v1/org/{slug}/sensors": {
       "get": {
-        "description": "Every station there with its measurements, of the sources the caller may see: the last value, how often values\nusually come, since when there are none, and how much of the last 30 days came.",
+        "description": "Every station there with its measurements, of the sources the caller may see: the last value, how often values\nusually come, since when there are none, and how much of the last 30 days came. Left out is what sent\nnothing for more than a year.",
         "operationId": "org_sensors_api_v1_org__slug__sensors_get",
         "parameters": [
           {

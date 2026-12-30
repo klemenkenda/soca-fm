@@ -15,7 +15,7 @@ from soca_fm.registry.doubtful import NOT_COMPARED
 from soca_fm.store.existing import existing
 
 from .access import Access
-from .registry import _POINT, Box, places_in_towns
+from .registry import _POINT, RECENT, Box, places_in_towns
 
 LEVELS = ("info", "warning", "alarm")  # alert levels, the mildest first
 LATEST_MAX = 20_000  # entities in one answer
@@ -45,7 +45,7 @@ def latest(
     and the highest level of the alerts open on that series (``alert_level``, None without one).
     Of two series of the same time the mean goes before the maximum: the wind, not its gust. A forecast stands
     only where nothing was measured in the day before it. Values of the future are not of now.
-    Series that are not to be compared with other places are left out (``registry.doubtful``).
+    Of ``municipalities`` only what has a value of the last year. Series that are not to be compared with other places are left out (``registry.doubtful``).
     A value whose flag masks is left out; its time stays. ``flag`` is for the caller to put into words."""
     where = [
         "s.quantity_id = %(quantity)s",
@@ -67,7 +67,7 @@ def latest(
         where.append("e.type = %(type)s")
         params["type"] = type
     if municipalities is not None:
-        where.append(places_in_towns("e", access))
+        where += [places_in_towns("e", access), f"l.ts >= {RECENT}"]
         params["towns"] = municipalities
     query = f"""
         SELECT t.*, (%(levels)s::text[])[(SELECT max(array_position(%(levels)s::text[], a.level)) FROM alert a

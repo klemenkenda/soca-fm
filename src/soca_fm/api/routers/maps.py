@@ -89,7 +89,8 @@ def map_grid(request: Request, db: Database, access: Caller) -> Response:
 @router.get("/map/sites", response_model=models.MapSites, summary="Every place with series, for the map")
 def map_sites(request: Request, db: Database, access: Caller, municipalities: Towns = None) -> Response:
     """The places the caller may see series of, with their position and their series counted by
-    kind and source: what the map's tree of layers and its markers need in one answer."""
+    kind and source: what the map's tree of layers and its markers need in one answer. With `municipality` only series
+    with a value of the last year are counted, and a place without one is left out."""
 
     def build() -> tuple[Any, list[int]]:
         return registry.map_sites(db.conn, access, municipalities=municipalities), []

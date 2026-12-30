@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: A portal shows what has sent a value in the last year (code)
+
+- `/org/{slug}/sensors`, and `/map/sites` and `/latest` with `municipality=`, leave out series whose newest value is more than 365 days old, and places with no other. The totals and the numbers on the map follow. What has been silent for less stays: finding it is what the page is for.
+- The answers for the whole country are as before.
+- To deploy: `jobs restart api`; build the web for the two sentences that say it.
+
 ## 2026-12-30: A portal for an organisation: sensors, map, objects (code)
 
 - Three more pages under `/org/<slug>`: the measuring places with what works, is late or silent and who owns them; the map of the measurements and the map of objects, both opened on the municipality, with its border drawn and all around it pale.
