@@ -131,6 +131,10 @@
     "plan": "Every day is planned by itself, once its prices are published. At midnight the battery is empty. There is no forecast of prices.",
     "battery": "Of the energy that goes in, {{trip}} % comes out, with at most {{cycles}} full cycles a day.",
     "limits": "Agreed power in blocks 1 to 5: {{kw}} kW. It is the power that would have been best in the year before these 365 days, since nobody knows the prices to come.",
+    "least": "Above 43 kW the least agreed power in block 1 is a share of the connection: {{steps}}. The first year of the battery is reckoned as {{first}}, the later ones with their own share.",
+    "leastIn": "{{share}} % in {{year}}",
+    "leastFrom": "{{share}} % from {{year}} on",
+    "amended": "Amendment of the act (in Slovenian)",
     "group": "The group of the network charge depends on the place of the connection, not on the size of the battery.",
     "free": "The three years without network charge are article 56.c of the act. After that it is paid in full."
   },
