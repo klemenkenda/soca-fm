@@ -9778,7 +9778,7 @@ export interface components {
             ];
             /**
              * Border
-             * @description Of the municipality, as a GeoJSON geometry, about 30 m exact.
+             * @description Of the municipality, as a GeoJSON geometry, about 2 m exact.
              */
             border: {
                 [key: string]: unknown;
@@ -9793,7 +9793,7 @@ export interface components {
             modules: ("situation" | "forecasts" | "dashboards" | "sensors" | "map" | "objects" | "scenarios")[];
             municipality: components["schemas"]["OrgTown"];
             /** Neighbours */
-            neighbours: components["schemas"]["OrgTown"][];
+            neighbours: components["schemas"]["OrgNeighbour"][];
             /** Slug */
             slug: string;
             /** Title */
@@ -9825,6 +9825,20 @@ export interface components {
              * @description In the caller's language.
              */
             title: string;
+        };
+        /** OrgNeighbour */
+        OrgNeighbour: {
+            /**
+             * Border
+             * @description As a GeoJSON geometry, about 5 m exact.
+             */
+            border: {
+                [key: string]: unknown;
+            };
+            /** Entity Id */
+            entity_id: number;
+            /** Name */
+            name: string;
         };
         /** OrgSensors */
         OrgSensors: {

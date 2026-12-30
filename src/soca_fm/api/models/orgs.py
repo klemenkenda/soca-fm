@@ -24,6 +24,10 @@ class OrgTown(Model):
     name: str
 
 
+class OrgNeighbour(OrgTown):
+    border: dict[str, Any] = Field(description="As a GeoJSON geometry, about 5 m exact.")
+
+
 class OrgEmblem(Model):
     url: str = Field(description="Show it only as an image (`<img>`).", examples=["/api/v1/org/example/emblem"])
     alt: str = Field(description="What it shows, in the caller's language.")
@@ -33,10 +37,10 @@ class Org(Model):
     slug: str
     title: str
     municipality: OrgTown
-    neighbours: list[OrgTown]
+    neighbours: list[OrgNeighbour]
     bbox: Box = Field(description="West, south, east, north of the municipality.")
     bbox_around: Box = Field(description="With the neighbours.")
-    border: dict[str, Any] = Field(description="Of the municipality, as a GeoJSON geometry, about 30 m exact.")
+    border: dict[str, Any] = Field(description="Of the municipality, as a GeoJSON geometry, about 2 m exact.")
     dashboards: list[str] = Field(description="Slugs in the order to show; those the caller may open.")
     modules: list[Literal["situation", "forecasts", "dashboards", "sensors", "map", "objects", "scenarios"]]
     emblem: OrgEmblem | None = None

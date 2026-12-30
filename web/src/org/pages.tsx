@@ -11,6 +11,8 @@ const DashboardPage = lazy(() => import('../pages/DashboardPage').then((m) => ({
 const Sensors = lazy(() => import('./sensors/Sensors').then((m) => ({ default: m.Sensors })));
 const OrgLicences = lazy(() => import('./Licences').then((m) => ({ default: m.OrgLicences })));
 const OrgMap = lazy(() => import('./maps/OrgMap').then((m) => ({ default: m.OrgMap })));
+const OrgEntity = lazy(() => import('./Things').then((m) => ({ default: m.OrgEntity })));
+const OrgSeries = lazy(() => import('./Things').then((m) => ({ default: m.OrgSeries })));
 const OrgObjects = lazy(() => import('./maps/OrgObjects').then((m) => ({ default: m.OrgObjects })));
 
 export interface OrgPage {
@@ -23,8 +25,6 @@ export interface OrgPage {
   label?: string;
   /** Key of the name on the browser's tab, where there is no label. A page without either names itself (`TabName`). */
   tab?: string;
-  /** Has a heading of its own although it stands in the menu. */
-  own?: boolean;
   /** The icon in the menu (`shell/icons.tsx`). */
   icon?: string;
   /** Shows the municipality alone, until the reader adds the neighbours with the switch of the frame. The page needs to
@@ -43,6 +43,8 @@ export const ORG_PAGES: OrgPage[] = [
   { path: 'sensors', module: 'sensors', label: 'org.nav.sensors', icon: 'status', Page: Sensors },
   { path: 'map', module: 'map', label: 'org.nav.map', icon: 'map', Page: OrgMap },
   { path: 'objects', module: 'objects', label: 'org.nav.objects', icon: 'objects', Page: OrgObjects },
+  { path: 'entities/:id', Page: OrgEntity },
+  { path: 'series/:id', Page: OrgSeries },
   { path: 'licences', label: 'licences.title', icon: 'catalogue', Page: OrgLicences },
   { path: 'account', tab: 'account.title', Page: AccountPage },
 ];

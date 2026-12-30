@@ -15885,7 +15885,7 @@
           },
           "border": {
             "additionalProperties": true,
-            "description": "Of the municipality, as a GeoJSON geometry, about 30 m exact.",
+            "description": "Of the municipality, as a GeoJSON geometry, about 2 m exact.",
             "title": "Border",
             "type": "object"
           },
@@ -15928,7 +15928,7 @@
           },
           "neighbours": {
             "items": {
-              "$ref": "#/components/schemas/OrgTown"
+              "$ref": "#/components/schemas/OrgNeighbour"
             },
             "title": "Neighbours",
             "type": "array"
@@ -16001,6 +16001,32 @@
           "title"
         ],
         "title": "OrgName",
+        "type": "object"
+      },
+      "OrgNeighbour": {
+        "additionalProperties": false,
+        "properties": {
+          "border": {
+            "additionalProperties": true,
+            "description": "As a GeoJSON geometry, about 5 m exact.",
+            "title": "Border",
+            "type": "object"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "border"
+        ],
+        "title": "OrgNeighbour",
         "type": "object"
       },
       "OrgSensors": {

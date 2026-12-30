@@ -22,7 +22,8 @@ from .registry import _IS_SERIES, _POINT, RECENT, in_towns, places_in_towns
 Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
 
-BORDER_DEG = 0.0003  # about 30 m
+BORDER_DEG = 0.00002  # about 2 m
+BESIDE_DEG = 0.00005  # about 5 m, of the neighbours: with the border at 2 m the two leave no gap that can be seen
 
 
 def _rows(conn: Conn, query: str, params: Any = None) -> list[Row]:
@@ -73,14 +74,14 @@ def emblem(conn: Conn, access: Access, slug: str) -> tuple[bytes, str] | None:
 
 
 def towns(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
-    """The municipalities in this order, each with its box; the first also with its border."""
+    """The municipalities in this order, each with its box and its border."""
     return _rows(
         conn,
         f"""SELECT e.entity_id, e.name, ST_XMin(e.geom) AS w, ST_YMin(e.geom) AS s, ST_XMax(e.geom) AS e, ST_YMax(e.geom) AS n,
-                   CASE WHEN w.n = 1 THEN ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, %(tol)s), 5) END AS border
+                   ST_AsGeoJSON(ST_SimplifyPreserveTopology(e.geom, CASE WHEN w.n = 1 THEN %(own)s ELSE %(beside)s END), 5) AS border
               FROM unnest(%(ids)s::bigint[]) WITH ORDINALITY AS w (id, n) JOIN entity e ON e.entity_id = w.id
              WHERE e.type = 'municipality' AND e.geom IS NOT NULL AND {access.clause("e.access_class", place="e.entity_id")} ORDER BY w.n""",
-        {"ids": ids, "tol": BORDER_DEG},
+        {"ids": ids, "own": BORDER_DEG, "beside": BESIDE_DEG},
     )
 
 

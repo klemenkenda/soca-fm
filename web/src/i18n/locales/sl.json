@@ -565,7 +565,10 @@
     "label": "Viri podatkov",
     "licence": "licenca {{licence}}",
     "none": "licenca ni navedena",
-    "perSet": "licenca pri vsakem naboru posebej"
+    "perSet": "licenca pri vsakem naboru posebej",
+    "ours": {
+      "sora_quality": "Lokalni senzorji na Poljanski Sori pri Zmincu"
+    }
   },
   "situation": {
     "title": "Stanje",

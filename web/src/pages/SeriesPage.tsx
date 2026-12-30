@@ -1,4 +1,5 @@
 // One series: what it measures, how it is stamped and where it is from; its curve and a file of it.
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router';
 
@@ -21,7 +22,8 @@ import { formatCount, formatInstant, formatNumber, formatPeriod, formatUnit, pla
 import { placeName } from '../placeName';
 import css from './page.module.css';
 
-export function SeriesPage() {
+/** `crumb`: another way back than the catalogue, for a page shown in a portal. */
+export function SeriesPage({ crumb }: { crumb?: ReactNode } = {}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const id = Number(useParams().id);
@@ -32,11 +34,7 @@ export function SeriesPage() {
 
   return (
     <>
-      {insider && (
-        <p className={css.crumbs}>
-          <Link to="/catalogue">{t('catalogue.title')}</Link>
-        </p>
-      )}
+      {(crumb || insider) && <p className={css.crumbs}>{crumb ?? <Link to="/catalogue">{t('catalogue.title')}</Link>}</p>}
       <Answer query={series}>
         {(data) => {
           const code = data.quantity ?? data.variable ?? '';

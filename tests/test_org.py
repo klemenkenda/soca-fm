@@ -109,7 +109,7 @@ def test_the_definition(portal):
     assert (en.title, en.municipality.name, [n.name for n in en.neighbours]) == ("Example", OWN, [NEXT])
     assert en.municipality.entity_id == town(twin, OWN) and en.modules == ["situation", "sensors"]
     assert en.bbox == (14.25, 46.10, 14.65, 46.35) and en.bbox_around == (14.05, 45.95, 14.65, 46.35)
-    assert en.border["type"] == "Polygon" and en.dashboards == ["closed", "open"]
+    assert en.border["type"] == en.neighbours[0].border["type"] == "Polygon" and en.dashboards == ["closed", "open"]
     sl = who["member"].get(V1 + "/org/example", params={"lang": "sl"}).json()
     assert sl["title"] == "Primer" and sl["emblem"]["alt"] == "Bel trikotnik"
     assert sl["dashboards"] == ["open"]  # the other is not for a member's class: its name is not told

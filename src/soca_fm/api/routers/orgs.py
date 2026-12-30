@@ -73,7 +73,7 @@ def org(slug: Named, db: Database, access: Caller, lang: Lang) -> Response:
             "slug": slug,
             "title": titled(row, lang),
             "municipality": names[0],
-            "neighbours": names[1:],
+            "neighbours": [{**n, "border": json.loads(t["border"])} for n, t in zip(names[1:], towns[1:], strict=True)],
             "bbox": [own["w"], own["s"], own["e"], own["n"]],
             "bbox_around": [f(t[k] for t in towns) for f, k in ((min, "w"), (min, "s"), (max, "e"), (max, "n"))],
             "border": json.loads(own["border"]),
