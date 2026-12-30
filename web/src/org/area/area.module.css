@@ -49,8 +49,8 @@ a.value:hover { text-decoration: none; border-color: var(--fg); }
 .clock { font-size: 1.5em; font-weight: 650; font-variant-numeric: tabular-nums; }
 .full { padding: 0.35em 0.8em; font: inherit; font-size: 0.86em; color: var(--fg); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--radius-s); cursor: pointer; }
 .board:fullscreen .full, .board:fullscreen .arrowBack { display: none; }
-.side { display: flex; flex-direction: column; gap: 0.8em; min-height: 0; overflow: hidden auto; scrollbar-width: thin; }
-.part { padding: 0.7em 0.95em 0.85em; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.side { display: flex; flex-direction: column; gap: 0.7em; font-size: 0.87em; min-height: 0; overflow: hidden auto; scrollbar-width: thin; }
+.part { padding: 0.6em 0.95em 0.7em; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
 .part:last-child { flex: 1 0 auto; }
 .part h2 { margin: 0 0 0.45em; font-size: 0.88em; font-weight: 650; color: var(--muted); }
 .part p { margin: 0; }
@@ -59,7 +59,7 @@ a.value:hover { text-decoration: none; border-color: var(--fg); }
 .rows small { color: var(--muted); font-size: 0.84em; }
 .rows b { font-variant-numeric: tabular-nums; }
 .rows .kind { display: flex; align-items: center; gap: 0.55em; }
-.rows .kind > span:first-child { flex: none; width: 1.45em; height: 1.45em; }
+.rows .kind > :first-child { box-sizing: border-box; flex: none; width: 1.45em; height: 1.45em; }
 .meter { flex: 1 0 100%; height: 0.42em; margin-top: 0.15em; overflow: hidden; background: var(--chip); border-radius: 1em; }
 .meter > span { display: block; height: 100%; background: var(--tone); border-radius: 1em; }
 .big { font-size: 1.5em; font-weight: 700; font-variant-numeric: tabular-nums; }
