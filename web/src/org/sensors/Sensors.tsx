@@ -18,9 +18,10 @@ import { ageSeconds, formatAge, formatDuration, formatNumber, formatSpan, format
 import { useNow, useTheme } from '../../hooks';
 import { placeName } from '../../placeName';
 import page from '../../pages/page.module.css';
+import { useOrgSensors } from '../api';
 import { useOrg } from '../context';
 import { useFocus } from '../maps/focusOf';
-import { COLOUR, inOrder, lacking, MARK, STATES, toLookAt, useSensors, type Measurement, type Sensors as Found, type State, type Station } from './data';
+import { COLOUR, inOrder, lacking, MARK, STATES, toLookAt, type Measurement, type Sensors as Found, type State, type Station } from './data';
 import css from './sensors.module.css';
 
 const NONE: never[] = [];
@@ -231,13 +232,13 @@ function Places({ data }: { data: Found }) {
 }
 
 export function Sensors() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const org = useOrg();
   const [area, setArea] = useState<'own' | 'around'>('own');
-  const sensors = useSensors(org.slug, area, i18n.language);
+  const sensors = useOrgSensors(org.slug, area);
   return (
     <>
-      <h1>{t('orgSensors.title')}</h1>
+      <h2 className={css.title}>{t('orgSensors.title')}</h2>
       <p className={page.lead}>{t('orgSensors.lead')}</p>
       {org.neighbours.length > 0 && (
         <div className={css.bar}>

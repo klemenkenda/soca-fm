@@ -247,6 +247,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
   const [theme] = useTheme();
   const [params, setParams] = useSearchParams();
   const selected = params.get('place') ? Number(params.get('place')) : null;
+  const Title = focus ? 'h2' : 'h1'; // the area has a heading of its own above
   const keyOf = (key: string) => (focus ? `${key}-${focus.key}` : key);
   const [wide, setWide] = useState(false); // the neighbours of the area too
   const ids = useMemo(() => (focus ? [focus.own, ...(wide ? focus.around : [])] : undefined), [focus, wide]);
@@ -683,7 +684,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
       )}
       <aside className={css.side} aria-label={t('map.layers')} hidden={!panel}>
         <div className={css.sideHead}>
-          <h1 className={css.title}>{t('map.title')}</h1>
+          <Title className={css.title}>{t('map.title')}</Title>
           <button
             type="button"
             className={css.minimize}

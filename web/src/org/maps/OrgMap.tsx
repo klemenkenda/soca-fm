@@ -3,8 +3,13 @@ import '../words';
 
 import { MapPage } from '../../pages/MapPage';
 import { useFocus } from './focusOf';
+import css from './maps.module.css';
 
 export function OrgMap() {
   const focus = useFocus();
-  return <MapPage key={focus.key} focus={focus} />;
+  return (
+    <div className={css.under}>
+      <MapPage key={focus.key} focus={focus} />
+    </div>
+  );
 }

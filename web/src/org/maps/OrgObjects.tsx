@@ -3,8 +3,13 @@ import '../words';
 
 import { EntityMapPage } from '../../pages/EntityMapPage';
 import { useFocus } from './focusOf';
+import css from './maps.module.css';
 
 export function OrgObjects() {
   const focus = useFocus();
-  return <EntityMapPage key={focus.key} focus={focus} />;
+  return (
+    <div className={css.under}>
+      <EntityMapPage key={focus.key} focus={focus} />
+    </div>
+  );
 }

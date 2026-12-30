@@ -1,4 +1,5 @@
 /* The measuring places of a municipality: the sum, then the map beside the list, one under the other on a phone. */
+.title { margin: 0 0 8px; font-size: 20px; }
 .sum { margin: 0 0 14px; font-size: 18px; font-weight: 600; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 0 0 16px; }
 .choice { display: flex; gap: 2px; padding: 2px; background: var(--chip); border-radius: 8px; }

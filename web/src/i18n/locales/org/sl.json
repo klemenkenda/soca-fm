@@ -4,7 +4,10 @@
     "label": "Strani: {{name}}",
     "overview": "Pregled",
     "forecasts": "Napovedi",
-    "dashboards": "Nadzorne plošče"
+    "dashboards": "Nadzorne plošče",
+    "sensors": "Senzorji",
+    "map": "Zemljevid",
+    "objects": "Objekti"
   },
   "quantity": {
     "water_level": "vodostaj",

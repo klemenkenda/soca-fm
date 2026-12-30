@@ -4,7 +4,10 @@
     "label": "Pages: {{name}}",
     "overview": "Overview",
     "forecasts": "Forecasts",
-    "dashboards": "Dashboards"
+    "dashboards": "Dashboards",
+    "sensors": "Sensors",
+    "map": "Map",
+    "objects": "Objects"
   },
   "quantity": {
     "water_level": "level",
