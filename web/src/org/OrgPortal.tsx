@@ -31,7 +31,7 @@ export function orgOf(answer: OrgAnswer, base: MapBase): Org {
   return {
     slug: answer.slug,
     name: answer.title,
-    emblem: answer.emblem,
+    emblem: answer.emblem ?? null,
     municipality: { ...answer.municipality, geometry: answer.border },
     neighbours: answer.neighbours.flatMap((n) => {
       const geometry = outline.get(n.entity_id);
