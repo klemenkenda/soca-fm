@@ -11847,9 +11847,9 @@ export interface components {
             quantity_name?: string | null;
             /**
              * Reason
-             * @description Why it is off. `season`: it rests now, as in the years before; `ended`: nothing for 90 days; `irregular`: its values come without a rhythm, or its archive is not asked again.
+             * @description Why it is off. `season`: it rests now, as in the years before; `ended`: nothing for 90 days; `irregular`: its values come without a rhythm, or its archive is not asked again; `elsewhere`: the same quantity comes from the station by another feed.
              */
-            reason?: ("season" | "ended" | "irregular") | null;
+            reason?: ("season" | "ended" | "irregular" | "elsewhere") | null;
             /** Series Id */
             series_id: number;
             /**

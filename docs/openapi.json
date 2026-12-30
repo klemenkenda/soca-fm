@@ -20727,7 +20727,8 @@
                 "enum": [
                   "season",
                   "ended",
-                  "irregular"
+                  "irregular",
+                  "elsewhere"
                 ],
                 "type": "string"
               },
@@ -20735,7 +20736,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why it is off. `season`: it rests now, as in the years before; `ended`: nothing for 90 days; `irregular`: its values come without a rhythm, or its archive is not asked again.",
+            "description": "Why it is off. `season`: it rests now, as in the years before; `ended`: nothing for 90 days; `irregular`: its values come without a rhythm, or its archive is not asked again; `elsewhere`: the same quantity comes from the station by another feed.",
             "title": "Reason"
           },
           "series_id": {

@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The sensors, maps and warnings of a portal, looked over with real data (code)
+
+- `/org/{slug}/sensors`: what does not come by one feed while the same quantity comes from the station by another is no lack any more (`off`, reason `elsewhere`). The gauges of ARSO were shown as working in part because their hourly archive is some days behind the live feed.
+- The page of the sensors: a place that works is one line, which opens; an owner stands there once and in a few words. The heading is no longer there twice, nor on the two maps.
+- The page of the warnings says what our warnings cover, and no longer that no measurement is above a threshold.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: The forecasts of a portal say what they mean for high water (code)
 
 - Under the forecast of a gauge: whether its highest value goes above ARSO's first, second or third high-water level, with that level. The places of the municipality come first, those of the neighbours after them with the name of theirs.

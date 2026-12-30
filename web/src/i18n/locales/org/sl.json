@@ -137,9 +137,10 @@
   "warnings": {
     "lead": "Uradna opozorila izdaja ARSO. Naša opozorila se odprejo samodejno, ko meritev preseže mejno vrednost, in niso uradna.",
     "open": "Naša opozorila zdaj",
-    "noOpen": "Nobena meritev ta čas ne presega mejne vrednosti.",
+    "noOpen": "Zdaj ni odprto nobeno naše opozorilo.",
     "past": "Pretekla opozorila",
-    "noPast": "Do zdaj ni bilo nobenega.",
-    "border": "Ob meji občine"
+    "noPast": "Do zdaj tu ni bilo nobenega našega opozorila.",
+    "border": "Ob meji občine",
+    "covers": "Naša opozorila spremljajo visoke vode na vodomerih ARSO ter onesnažen zrak (PM10, PM2,5, NO₂, SO₂, ozon) in sevanje na uradnih postajah. Manjših senzorjev zraka in hrupa ne zajemajo."
   }
 }
