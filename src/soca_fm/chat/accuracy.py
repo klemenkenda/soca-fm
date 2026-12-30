@@ -27,6 +27,7 @@ GROUPS = {
     "sea": ("Morje pri Kopru: gladina in temperatura", "sea level temperature morje gladina"),
     "groundwater": ("Gladina podzemne vode", "groundwater wells podzemna voda vodnjaki"),
     "lake_cerknica": ("Gladina Cerkniškega jezera", "lake cerknica jezero cerkniško"),
+    "water_temperature": ("Temperatura Sore", "water temperature river sora temperatura vode reke"),
     "traffic": ("Promet na števcih", "traffic roads promet ceste"),
 }
 
