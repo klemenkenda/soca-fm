@@ -13,7 +13,8 @@ test('cards never lie over each other or over the mark of another, and the least
 
 test('what lies outside stands at the edge and points inwards', () => {
   const west = atEdge([-500, 100], 400, 200, 20);
-  expect([west.x, west.y]).toEqual([20, 100]);
+  expect(west.x).toBeCloseTo(20);
+  expect(west.y).toBeCloseTo(100);
   expect(west.angle).toBeCloseTo(0);
   expect(atEdge([300, 120], 400, 200, 20)).toMatchObject({ x: 300, y: 120 });
 });

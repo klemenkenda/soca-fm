@@ -1,7 +1,7 @@
 // The normal map of the site under the board: the municipality with its neighbours, and on it each thing at its place
 // with what it says written beside it, where there is room. The words are laid out anew when the map has moved.
 import type L from 'leaflet';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useMapBase } from '../../api/queries';
 import { centreOf } from '../../components/board/marks';
@@ -58,12 +58,17 @@ export function AreaMap({ items, label }: { items: Item[]; label: string }) {
     };
   }, [map]);
 
-  // the cards are as large as their words: measured once they are there
-  useLayoutEffect(() => {
-    const found: Record<string, [number, number]> = {};
-    over.current?.querySelectorAll<HTMLElement>('[data-card]').forEach((el) => (found[el.dataset.card!] = [el.offsetWidth, el.offsetHeight]));
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- a size is known only once it is drawn; the same sizes change nothing
-    setSizes((was) => (JSON.stringify(was) === JSON.stringify(found) ? was : found));
+  // the cards are as large as their words: measured where they are drawn
+  useEffect(() => {
+    const el = over.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const cards = [...el.querySelectorAll<HTMLElement>('[data-card]')];
+    const seen = new ResizeObserver(() => {
+      const found = Object.fromEntries(cards.map((c) => [c.dataset.card!, [c.offsetWidth, c.offsetHeight] as [number, number]]));
+      setSizes((was) => (JSON.stringify(was) === JSON.stringify(found) ? was : found));
+    });
+    cards.forEach((c) => seen.observe(c));
+    return () => seen.disconnect();
   }, [items, view]);
 
   const { w, h, em } = view;

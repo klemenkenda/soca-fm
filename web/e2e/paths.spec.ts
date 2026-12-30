@@ -2963,9 +2963,10 @@ for (const width of [1280, 390])
     await fits();
   });
 
-for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['calm', 1512, 812, true], ['wall', 2560, 1440, false], ['phone', 390, 844, false]] as const)
+for (const [name, width, height, calm] of [['laptop', 1512, 812, false], ['dark', 1512, 812, false], ['calm', 1920, 1080, true], ['wall', 2560, 1440, false], ['phone', 390, 844, false]] as const)
   test(`the board of a portal, ${name}: the whole window, with the values at their places`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
+    if (name === 'dark') await page.addInitScript(() => localStorage.setItem('soca-theme', 'dark'));
     await serveApi(page, area(answers(READER), calm));
     await page.goto('/org/example/situation');
     const list = page.getByRole('list', { name: 'Map of the situation: Municipality of Example' });
