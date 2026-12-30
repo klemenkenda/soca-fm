@@ -19,8 +19,7 @@ const LOOKED_FOR = ['river_nitrate', 'water_ammonium', 'water_orthophosphate', '
 const YEAR = 365.25 * 86_400_000;
 
 export function Samples({ ids, river }: { ids: number[]; river: string | null }) {
-  const { t, i18n } = useTranslation();
-  const lang = i18n.language;
+  const { t } = useTranslation();
   const [place, setPlace] = useState<number | null>(null);
   const [what, setWhat] = useState<string>(LOOKED_FOR[0]!);
   // the places on the same river first
