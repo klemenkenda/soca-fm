@@ -28,6 +28,10 @@
       "wind": "veter {{value}}",
       "at": "Zadnja ura je {{hour}}"
     },
+    "pick": {
+      "lead": "Spodnje slike kažejo {{n}} od {{all}} mest: tisto v občini, kjer je bilo v zadnjih 24 urah največ prahu, uradno postajo in eno po vaši izbiri.",
+      "label": "Pokaži še:"
+    },
     "days": {
       "title": "Zadnjih 14 dni",
       "lead": "Povprečja celih dni. Dan z manj kot 18 urami vrednosti je prazen.",

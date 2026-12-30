@@ -13,7 +13,7 @@ import { useOrg } from '../../context';
 import org from '../../org.module.css';
 import { sharedTime, spanOf } from '../hours';
 import { Columns } from './Columns';
-import { placesOf, QUANTITIES, useAirNoise, verdict, whoOf, type AirNoise, type AirPlace, type Dust, type Quantity } from './data';
+import { having, picturedOf, placesOf, QUANTITIES, useAirNoise, verdict, whoOf, type AirNoise, type AirPlace, type Found, type Quantity } from './data';
 import { dustOf, levelOf } from './useNow';
 import css from './air.module.css';
 import './words';
@@ -24,15 +24,15 @@ export function AirAndNoise() {
   return <Answer query={answer}>{(data) => <Board data={data} />}</Answer>;
 }
 
-type Found = { place: AirPlace; dust: Dust };
-
 function Board({ data }: { data: AirNoise }) {
   const { t } = useTranslation();
   const [chosen, setChosen] = useState<Quantity>('pm2_5');
+  const [picked, setPicked] = useState<number | null>(null);
   const all = placesOf(data);
   const there = QUANTITIES.filter((q) => all.some((p) => p[q]));
   const quantity = there.includes(chosen) ? chosen : (there[0] ?? 'pm2_5');
   const found: Found[] = all.flatMap((place) => (place[quantity] ? [{ place, dust: place[quantity] }] : []));
+  const { shown, rest, third } = picturedOf(found, picked);
   const local = data.places.length > 0;
   return (
     <div className={css.page}>
@@ -47,10 +47,25 @@ function Board({ data }: { data: AirNoise }) {
           </div>
           <p className={css.lead}>{t('airNoise.note')}</p>
           <Today data={data} quantity={quantity} found={found} />
-          <Days data={data} quantity={quantity} found={found} />
-          <Hours found={found} />
-          <Why data={data} found={found} />
-          <Years found={found} />
+          {rest.length > 0 && (
+            <div className={css.pick}>
+              <p>{t('airNoise.pick.lead', { n: shown.length, all: found.length })}</p>
+              <label>
+                {t('airNoise.pick.label')}{' '}
+                <select value={third ?? ''} onChange={(e) => setPicked(Number(e.target.value))}>
+                  {rest.map(({ place }) => (
+                    <option key={place.entity_id} value={place.entity_id}>
+                      {placeName(place.name, t)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          <Days data={data} quantity={quantity} found={shown} />
+          <Hours found={shown} />
+          <Why data={data} found={having(shown, found, ({ dust }) => dust.calm || dust.inversion)} />
+          <Years found={found} shown={shown} />
         </>
       )}
       <Noise data={data} />
@@ -266,15 +281,16 @@ function Why({ data, found }: { data: AirNoise; found: Found[] }) {
 }
 
 /** Only of places that have measured long enough; as long as that is the official station alone, it says so. */
-function Years({ found }: { found: Found[] }) {
+function Years({ found, shown }: { found: Found[]; shown: Found[] }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
-  const long = found.filter(({ dust }) => dust.weekdays || dust.seasons);
+  const has = ({ dust }: Found) => dust.weekdays || dust.seasons;
+  const long = having(shown, found, has);
   if (long.length === 0) return null;
   const day = dateFormat(lang, { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' });
   // 5 January 2026 was a Monday
   const names = Array.from({ length: 7 }, (_, i) => dateFormat(lang, { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2026, 0, 5 + i)));
-  const only = long.every(({ place }) => place.official);
+  const only = found.filter(has).every(({ place }) => place.official);
   return (
     <Part title={t('airNoise.years.title')}>
       {long.map(({ place, dust }) => {

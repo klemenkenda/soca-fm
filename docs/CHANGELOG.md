@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Air and noise of a portal with many places: pictures of three (code, D-233)
+
+- With more than four places that measure the chosen dust, only three have pictures: the one with the most dust over the last 24 hours, the official station and one that the reader chooses. The first list still has all of them.
+- To deploy: pull, build the web.
+
 ## 2026-12-30: A portal in a large municipality: what the maps and the power cuts do not have (code, D-233, D-237)
 
 - `GET /org/{slug}` has `distributors`: the companies that distribute electricity in the municipality and beside it, and whether their power cuts are here. The pages say where they are not, and no longer that no power cut is known. Null for who may not see cuts. `useCutsGap` (web) has the sentence.
