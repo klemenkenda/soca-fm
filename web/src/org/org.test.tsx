@@ -92,6 +92,14 @@ test('the menu has the pages of the portal, and the tab its name', async () => {
   expect(screen.queryByRole('link', { name: 'The whole of SOCA-DT' })).toBeNull();
 });
 
+test('the menu of the whole site names no portal, not even to its member', async () => {
+  stubApi({ ...TABLE, 'GET /api/v1/sources': { body: { items: [], next: null } } });
+  await renderApp('/licences');
+  const menu = await screen.findByRole('navigation', { name: 'Main menu' });
+  expect(await within(menu).findByRole('link', { name: 'Scenarios' })).toBeInTheDocument(); // it is known who reads
+  expect(within(menu).queryByRole('link', { name: 'Example' })).toBeNull();
+});
+
 test('a member comes to the portal from the first page, an operator does not and has a way back from it', async () => {
   stubApi(TABLE);
   const { router } = await renderApp('/');

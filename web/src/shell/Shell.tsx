@@ -326,18 +326,15 @@ export function Shell({ pages }: { pages: Page[] }) {
         <Outlet />
       </Wall>
     );
-  const items: MenuItem[] = [
-    ...(me.data?.orgs ?? []).map((org) => ({ to: `/org/${encodeURIComponent(org.slug)}`, icon: 'org', label: org.title })),
-    ...pages
-      .filter((page) => page.label && hasRole(me.data, page.least))
-      .map((page) => ({
-        to: `/${page.path}`,
-        end: page.path === '',
-        icon: page.icon ?? 'situation',
-        label: t(page.label!),
-        badge: page.path === 'alerts' ? (mini: boolean) => <AlertCount mini={mini} /> : page.path === 'ops' ? (mini: boolean) => <TroubleCount mini={mini} /> : undefined,
-      })),
-  ];
+  const items = pages
+    .filter((page) => page.label && hasRole(me.data, page.least))
+    .map((page) => ({
+      to: `/${page.path}`,
+      end: page.path === '',
+      icon: page.icon ?? 'situation',
+      label: t(page.label!),
+      badge: page.path === 'alerts' ? (mini: boolean) => <AlertCount mini={mini} /> : page.path === 'ops' ? (mini: boolean) => <TroubleCount mini={mini} /> : undefined,
+    }));
   return (
     <Frame home="/" tagline={t('app.tagline')} items={items} helper>
       <Outlet />

@@ -24,6 +24,20 @@
       "noise_night": "noise at night"
     }
   },
+  "orgLab": {
+    "title": "Laboratory samples of the rivers",
+    "last": "last sample: {{day}}",
+    "rest_one": "{{count}} more measurement",
+    "rest_other": "{{count}} more measurements",
+    "about": "Samples are taken a few times a year and published later. They tell of their day, not of today.",
+    "quantity": {
+      "water_oxygen": "oxygen",
+      "river_nitrate": "nitrate",
+      "water_ammonium": "ammonium",
+      "water_total_phosphorus_po4": "phosphorus (as PO₄)",
+      "water_bod5": "oxygen use in 5 days (BOD₅)"
+    }
+  },
   "orgSensors": {
     "title": "Sensors",
     "lead": "Which measuring places work and which need a look. The measurements belong to different owners; who owns a place is written beside it. What has sent nothing for more than two years is not shown.",
