@@ -5355,6 +5355,62 @@
         "title": "CityTraffic",
         "type": "object"
       },
+      "CityWater": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "enum": [
+              "own",
+              "around"
+            ],
+            "title": "Area",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "rain": {
+            "items": {
+              "$ref": "#/components/schemas/WaterPlace"
+            },
+            "title": "Rain",
+            "type": "array"
+          },
+          "rivers": {
+            "items": {
+              "$ref": "#/components/schemas/WaterPlace"
+            },
+            "title": "Rivers",
+            "type": "array"
+          },
+          "wells": {
+            "items": {
+              "$ref": "#/components/schemas/Well"
+            },
+            "title": "Wells",
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "area",
+          "wells",
+          "rivers",
+          "rain"
+        ],
+        "title": "CityWater",
+        "type": "object"
+      },
       "ClosedEntity": {
         "additionalProperties": false,
         "description": "A bridge, a tunnel, or a stretch of road that is the only way in.",
@@ -28001,6 +28057,26 @@
         "title": "WaterCourse",
         "type": "object"
       },
+      "WaterDay": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "day",
+          "value"
+        ],
+        "title": "WaterDay",
+        "type": "object"
+      },
       "WaterForecast": {
         "additionalProperties": false,
         "properties": {
@@ -28352,6 +28428,78 @@
         "title": "WaterNow",
         "type": "object"
       },
+      "WaterPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "Means of whole days in UTC, of rain the sums.",
+            "items": {
+              "$ref": "#/components/schemas/WaterDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own": {
+            "title": "Own",
+            "type": "boolean"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "value": {
+            "description": "The newest: cm from the surface (negative below it), m³/s, or mm in a day.",
+            "title": "Value",
+            "type": "number"
+          },
+          "water": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The river, or the plain that the groundwater lies under.",
+            "title": "Water"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat",
+          "own",
+          "series_id",
+          "ts",
+          "value",
+          "days"
+        ],
+        "title": "WaterPlace",
+        "type": "object"
+      },
       "WaterValue": {
         "additionalProperties": false,
         "properties": {
@@ -28396,6 +28544,168 @@
           "unit"
         ],
         "title": "WaterValue",
+        "type": "object"
+      },
+      "Well": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "Means of whole days in UTC, of rain the sums.",
+            "items": {
+              "$ref": "#/components/schemas/WaterDay"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own": {
+            "title": "Own",
+            "type": "boolean"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "surface_known": {
+            "description": "Without the height of its surface a level cannot be set beside the archive.",
+            "title": "Surface Known",
+            "type": "boolean"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WellUsual"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "description": "The newest: cm from the surface (negative below it), m³/s, or mm in a day.",
+            "title": "Value",
+            "type": "number"
+          },
+          "water": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The river, or the plain that the groundwater lies under.",
+            "title": "Water"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat",
+          "own",
+          "series_id",
+          "ts",
+          "value",
+          "days",
+          "surface_known"
+        ],
+        "title": "Well",
+        "type": "object"
+      },
+      "WellSeason": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "Day of the year.",
+            "title": "Day",
+            "type": "integer"
+          },
+          "levels": {
+            "description": "As `levels` of the well.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Levels",
+            "type": "array"
+          }
+        },
+        "required": [
+          "day",
+          "levels"
+        ],
+        "title": "WellSeason",
+        "type": "object"
+      },
+      "WellUsual": {
+        "additionalProperties": false,
+        "properties": {
+          "course": {
+            "description": "The same through the year, every fifth day.",
+            "items": {
+              "$ref": "#/components/schemas/WellSeason"
+            },
+            "title": "Course",
+            "type": "array"
+          },
+          "first": {
+            "description": "First year of the archive.",
+            "title": "First",
+            "type": "integer"
+          },
+          "last": {
+            "title": "Last",
+            "type": "integer"
+          },
+          "levels": {
+            "description": "At this time, cm from the surface: 10, 25, 50, 75 and 90 % of years are lower.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "lower": {
+            "description": "In so many of `years` the mean level at this time was lower than now.",
+            "title": "Lower",
+            "type": "integer"
+          },
+          "years": {
+            "description": "Years with values at this time of the year, 15 days either way.",
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "years",
+          "first",
+          "last",
+          "lower",
+          "levels",
+          "course"
+        ],
+        "title": "WellUsual",
         "type": "object"
       },
       "Wind": {
@@ -38993,6 +39303,101 @@
           }
         },
         "summary": "Car parks and bicycle stations of a city",
+        "tags": [
+          "org"
+        ]
+      }
+    },
+    "/api/v1/org/{slug}/boards/city-water": {
+      "get": {
+        "description": "The wells with a level of the last four days, beside the years of their archive at this time of the year; the\nflow of the rivers and the rain of the last 30 days. Levels only: nothing here is about drinking water. `usual` is\nnull where the height of the well's surface is not known or its archive has fewer than ten years.",
+        "operationId": "water_under_the_city_api_v1_org__slug__boards_city_water_get",
+        "parameters": [
+          {
+            "description": "The portal's name in addresses.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The portal's name in addresses.",
+              "examples": [
+                "example"
+              ],
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`around`: also in the neighbours.",
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "default": "own",
+              "description": "`around`: also in the neighbours.",
+              "enum": [
+                "own",
+                "around"
+              ],
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CityWater"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "The water under a city",
         "tags": [
           "org"
         ]

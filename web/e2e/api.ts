@@ -950,6 +950,28 @@ export function cityAir(table: Record<string, Answer>): Record<string, Answer> {
   return table;
 }
 
+/** Wells with and without a usual level, a river and the rain. All invented. */
+export function cityWater(table: Record<string, Answer>): Record<string, Answer> {
+  org(table);
+  (table['GET /api/v1/org/example']!.body as { boards: string[] }).boards = ['city-water'];
+  const day = (back: number) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+  const place = (i: number, name: string, value: number, water: string | null, of: (back: number) => number, days: number) => ({
+    entity_id: 440 + i, name, lon: 14.55 + i * 0.04, lat: 45.76 + (i % 3) * 0.04, own: true, water, series_id: 800 + i, ts: new Date().toISOString(), value,
+    days: Array.from({ length: days }, (_, k) => ({ day: day(days - 1 - k), value: of(days - 1 - k) })),
+  }); // prettier-ignore
+  const course = Array.from({ length: 73 }, (_, i) => ({ day: 1 + 5 * i, levels: [-520, -470, -420, -370, -310].map((v) => Math.round(v + 60 * Math.cos(i / 11.6))) }));
+  const usual = { years: 41, first: 1982, last: 2025, lower: 5, levels: course.at(-1)!.levels, course };
+  table['GET /api/v1/org/example/boards/city-water'] = {
+    body: {
+      at: new Date().toISOString(), area: 'own', attribution: [{ ...CREDIT, attribution: 'Vir: ARSO' }],
+      wells: [-480, -350, -230].map((v, i) => ({ ...place(i, `Well ${i} with a long name (${i}234)`, v, 'The plain under the city', (back) => v - back, 44), surface_known: true, usual })).concat([{ ...place(3, 'Well without a height', -1344, 'The plain under the city', (back) => -1344 - back, 44), surface_known: false, usual: null }] as never),
+      rivers: [place(4, 'Lower bridge', 24.1, 'The river', (back) => 20 + 15 * Math.exp(-(((back - 12) / 3) ** 2)), 30)],
+      rain: [place(5, 'Gauge of rain', 0.3, null, (back) => (back % 9 === 4 ? 22 : 0), 28)],
+    },
+  }; // prettier-ignore
+  return table;
+}
+
 /** The rivers with sensors in the water of one of them, and samples of past years. All invented. */
 export function riverWater(table: Record<string, Answer>): Record<string, Answer> {
   rivers(table);

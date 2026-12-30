@@ -228,6 +228,56 @@ class CityTraffic(Model):
     attribution: list[Credit] = []
 
 
+class WaterDay(Model):
+    day: dt.date
+    value: float
+
+
+class WaterPlace(Model):
+    entity_id: int
+    name: str
+    lon: float
+    lat: float
+    own: bool
+    water: str | None = Field(None, description="The river, or the plain that the groundwater lies under.")
+    series_id: int
+    ts: dt.datetime
+    value: float = Field(description="The newest: cm from the surface (negative below it), m³/s, or mm in a day.")
+    days: list[WaterDay] = Field(description="Means of whole days in UTC, of rain the sums.")
+
+
+class WellSeason(Model):
+    day: int = Field(description="Day of the year.")
+    levels: list[int] = Field(description="As `levels` of the well.")
+
+
+class WellUsual(Model):
+    years: int = Field(description="Years with values at this time of the year, 15 days either way.")
+    first: int = Field(description="First year of the archive.")
+    last: int
+    lower: int = Field(description="In so many of `years` the mean level at this time was lower than now.")
+    levels: list[int] = Field(
+        description="At this time, cm from the surface: 10, 25, 50, 75 and 90 % of years are lower."
+    )
+    course: list[WellSeason] = Field(description="The same through the year, every fifth day.")
+
+
+class Well(WaterPlace):
+    surface_known: bool = Field(
+        description="Without the height of its surface a level cannot be set beside the archive."
+    )
+    usual: WellUsual | None = None
+
+
+class CityWater(Model):
+    at: dt.datetime
+    area: Literal["own", "around"]
+    wells: list[Well]
+    rivers: list[WaterPlace]
+    rain: list[WaterPlace]
+    attribution: list[Credit] = []
+
+
 class SafetyTown(Model):
     entity_id: int
     name: str

@@ -23,6 +23,12 @@ Times are local (CET) unless marked UTC.
 - Corrected: the hours of dust at the official stations stood one hour too late on this page. Their values are stamped with the end of the hour, and the code looked for another word for that.
 - To deploy: pull, `jobs restart api`, build the web.
 
+## 2026-12-30: Water under the city, a dashboard of a portal (code, D-237)
+
+- New board `city-water` (`GET /org/{slug}/boards/city-water`): the wells beside the years of their archive at this time of the year, the usual level through the year with the last days on it, and the rivers and the rain of 30 days. Levels only, nothing on drinking water.
+- The live levels are in cm from the surface, the archive in metres above the sea. They meet through the heights of the surface that the groundwater forecast uses (D-121, `data/forecast/groundwater_mix.npz`). A well without such a height is shown without a usual level, and says so. Every year counts the same; below ten years there is no usual level.
+- To deploy: pull, `jobs restart api`, build the web. No portal names the new board yet.
+
 ## 2026-12-30: The dashboards of a portal name their sources once, at the end (code, D-233)
 
 - The sources of the sentence at the top stood in its card, and those of each part under that part. Now all of them stand together at the end of the page, each once.
