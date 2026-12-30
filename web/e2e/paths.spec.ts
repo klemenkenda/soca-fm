@@ -2835,6 +2835,10 @@ for (const width of [1280, 390])
       if (width < 900) await page.getByRole('button', { name: 'Menu', exact: true }).click();
       await pages.getByRole('link', { name, exact: true }).click();
     };
+    await go('Warnings');
+    for (const name of ['Official warnings of ARSO', 'Expected warnings', 'Our warnings now', 'Past warnings']) await expect(page.getByRole('region', { name, exact: true })).toBeVisible();
+    await page.screenshot({ path: info.outputPath(`portal-warnings-${width}.png`), fullPage: true });
+    await fits();
     // the board: the two fires are in the municipality, what is in the others of the country is not on it
     await go('Situation board');
     const marks = page.getByRole('list', { name: 'Map of the situation: Municipality of Example' }).getByRole('listitem');
