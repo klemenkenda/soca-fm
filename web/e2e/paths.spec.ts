@@ -2857,14 +2857,14 @@ for (const width of [1280, 390])
     await expect(page.getByText('2 of 3 measuring places need a look.')).toBeVisible();
     await expect(page.getByRole('heading', { level: 3 })).toHaveText(['School', 'Bridge', 'Mill']);
     await expect(page.getByText('1 of 2 measurements does not come: Humidity')).toBeVisible();
-    await page.getByText('2 measurements').click();
+    await page.getByText('2 measurements', { exact: true }).click();
     await expect(page.getByRole('link', { name: 'Humidity' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Map of the measuring places' })).toBeVisible();
     await fits();
     await seen('sensors');
 
     const pages = page.getByRole('navigation', { name: 'Pages: Municipality of Example' });
-    await pages.getByRole('link', { name: 'Map' }).click();
+    await pages.getByRole('link', { name: 'Map', exact: true }).click();
     const map = page.getByRole('region', { name: 'Map: Municipality of Example' });
     await expect(map).toBeVisible();
     await expect(map.locator('.leaflet-focus-pane path')).toHaveCount(4); // what is pale, two neighbours, the border
