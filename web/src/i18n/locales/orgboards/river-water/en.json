@@ -29,7 +29,9 @@
       "span": "On average lowest at {{lowAt}} ({{low}}) and highest at {{highAt}} ({{high}}).",
       "days_one": "From {{count}} day.",
       "days_other": "From {{count}} days.",
-      "note": "The line is the average of each hour of the day, the band reaches from the lowest to the highest of these hours. These are the last days only; how it is in other seasons they do not say."
+      "note": "The line is the average of each hour of the day over the whole days, the band reaches from the lowest to the highest of these hours. These are the last days only; how it is in other seasons they do not say.",
+      "few": "For a usual day there are not enough whole days of measurements yet ({{n}} of {{of}}).",
+      "even": "On average the hours of the day do not differ by as much as the sensor can tell."
     },
     "course": {
       "title": "The last days",
@@ -40,7 +42,10 @@
       "scale": "scale {{low}} to {{high}}",
       "far": "{{place}}, {{km}} km away",
       "missing": "Some of the curves could not be loaded.",
-      "note": "Averages of hours. Each curve has a scale of its own, so a large swing in the picture can be a small one in the water. The measurements are not checked."
+      "note": "Averages of hours. Each curve has a scale of its own, so a large swing in the picture can be a small one in the water. The measurements are not checked.",
+      "silent": "The sensors sent no data {{spans}}.",
+      "between": "from {{from}} to {{to}}",
+      "since": "since {{from}}"
     },
     "others": {
       "title": "Water temperature elsewhere",
@@ -77,6 +82,7 @@
       "water_ph": "7 is neutral, less is acid, more is alkaline.",
       "electrical_conductivity": "How much is dissolved in the water, mostly minerals from the rock.",
       "sediment_concentration": "What floats in the water, mostly soil; after rain there is more of it."
-    }
+    },
+    "whole": "The sensor gives whole numbers only, so small changes do not show."
   }
 }

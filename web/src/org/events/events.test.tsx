@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 
 import type { EventItem } from '../../api/queries';
 import { person, renderApp, stubApi } from '../../test/app';
-import { askedFor, byMonth, once, reportEnd, startOf, USUAL } from './data';
+import { askedFor, byMonth, once, startOf, USUAL } from './data';
 
 const event = (event_id: number, type: string, t_start: string, more: Partial<EventItem> = {}): EventItem => ({
   event_id, type, source: 'x', ext_id: `x${event_id}`, t_start, t_end: null, first_seen: t_start, last_seen: t_start, geom_quality: 'unknown', lon: null, lat: null, entity_id: 1, severity: null, magnitude: null, attrs: {}, ...more,
@@ -33,7 +33,7 @@ test('a day begins at midnight in Slovenia, in winter, in summer and when the cl
   expect(startOf('2026-10-25', 1)).toBe('2026-10-25T23:00:00.000Z');
 });
 
-test('an intervention stands once: from the report where it reaches, from the live list after it', () => {
+test('an intervention stands once: from the report before its last day, from the live list from it on', () => {
   const live = { attrs: { live: true } };
   const all = [
     event(1, 'intervention_fire', '2026-12-20T10:00:00Z', live),
@@ -42,9 +42,9 @@ test('an intervention stands once: from the report where it reaches, from the li
     event(4, 'intervention_medical', '2026-12-09T10:00:00Z'),
     event(5, 'traffic_accident', '2026-12-08T10:00:00Z'),
   ];
-  expect(once(all, reportEnd(all)).map((e) => e.event_id)).toEqual([1, 3, 5]);
-  expect(reportEnd(all.slice(0, 2))).toBeNull();
-  expect(once(all.slice(0, 2), null)).toHaveLength(2);
+  expect(once(all, '2026-12-15').map((e) => e.event_id)).toEqual([1, 3, 5]);
+  expect(once(all, '2026-12-10').map((e) => e.event_id)).toEqual([1, 2, 5]);
+  expect(once(all.slice(0, 2), undefined)).toHaveLength(2);
 });
 
 test('the months are those of Slovenia', () => {
@@ -61,6 +61,7 @@ const TABLE = {
   'GET /api/v1/map/base': { body: { country: null, municipalities: [{ entity_id: 1, name: 'Example', geometry: box }], rivers: [] } },
   'GET /api/v1/events/types': { body: { items: TYPES } },
   'GET /api/v1/events': { body: { items: LIST, next: null, attribution: [] } },
+  'GET /api/v1/org/example/boards/safety': { body: { interventions: null } },
   'GET /api/v1/events/12': { body: { ...LIST[1], geometry: null, attribution: [] } },
   'GET /api/v1/events/13': { body: { ...LIST[2], geometry: null, attribution: [] } },
 }; // prettier-ignore

@@ -5,20 +5,23 @@ import { Link } from '../../../components/Link';
 import { formatTime } from '../../../format';
 import org from '../../org.module.css';
 import { scaleOf } from './Courses';
-import { isOld, LEAST_DAYS, QUANTITIES, seriesOf, usualDay, type Entity, type Quantity, type UsualDay, type Values } from './data';
+import { isOld, LEAST_DAYS, NEVER_BELOW_0, QUANTITIES, seriesOf, usualDay, type Entity, type Quantity, type UsualDay, type Values } from './data';
 import css from './riverWater.module.css';
-import { DIGITS, said } from './useNow';
+import { DIGITS, digitsOf, said } from './useNow';
 
 export function Meanings({ entity, hours, now }: { entity: Entity; hours: Map<number, Values>; now: number }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
+  const rows = QUANTITIES.flatMap((quantity) => {
+    const s = seriesOf(entity, quantity);
+    if (!s) return [];
+    const data = hours.get(s.series_id);
+    return [{ quantity, s, digits: digitsOf(quantity, data), day: data && usualDay(data.ts, data.value) }];
+  });
   return (
+    <>
     <div className={css.meanings}>
-      {QUANTITIES.map((quantity) => {
-        const s = seriesOf(entity, quantity);
-        if (!s) return null;
-        const data = hours.get(s.series_id);
-        const day = data && usualDay(data.ts, data.value);
+      {rows.map(({ quantity, s, digits, day }) => {
         const old = isOld(s.latest.ts, now);
         const title = t(`riverWater.name.${quantity}`);
         return (
@@ -29,24 +32,27 @@ export function Meanings({ entity, hours, now }: { entity: Entity; hours: Map<nu
               {old && <small> {formatTime(s.latest.ts, lang)}</small>}
             </p>
             <p className={css.about}>{t(`riverWater.means.${quantity}`)}</p>
-            {day && day.days >= LEAST_DAYS && <DayChart day={day} quantity={quantity} unit={s.unit} title={title} />}
+            {digits < DIGITS[quantity] && <p className={css.about}>{t('riverWater.whole')}</p>}
+            {day && (day.days >= LEAST_DAYS ? <DayChart day={day} quantity={quantity} digits={digits} unit={s.unit} title={title} /> : <p className={org.quiet}>{t('riverWater.day.few', { n: day.days, of: LEAST_DAYS })}</p>)}
           </section>
         );
       })}
     </div>
-  );
+    {rows.some((r) => r.day && r.day.days >= LEAST_DAYS) && <p className={org.quiet}>{t('riverWater.day.note')}</p>}
+    </>
+  ); // prettier-ignore
 }
 
 const [W, H] = [240, 80];
-function DayChart({ day, quantity, unit, title }: { day: UsualDay; quantity: Quantity; unit: string | null | undefined; title: string }) {
+function DayChart({ day, quantity, digits, unit, title }: { day: UsualDay; quantity: Quantity; digits: number; unit: string | null | undefined; title: string }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const there = day.hours.flatMap((h, i) => (h ? [{ ...h, i }] : []));
-  const [low, high] = scaleOf(there.flatMap((h) => [h.low, h.high]));
+  const [low, high] = scaleOf(there.flatMap((h) => [h.low, h.high]), undefined, NEVER_BELOW_0.has(quantity) ? 0 : undefined);
   const at = (i: number, v: number) => `${((i + 0.5) / 24) * W} ${(H - ((v - low) / (high - low)) * H).toFixed(1)}`;
   const top = there.reduce((a, h) => (h.mean > a.mean ? h : a));
   const least = there.reduce((a, h) => (h.mean < a.mean ? h : a));
-  const say = (v: number) => said(v, unit, Math.max(1, DIGITS[quantity]), lang);
+  const say = (v: number) => said(v, unit, digits, lang);
   const hour = (i: number) => `${i}–${i + 1} h`;
   return (
     <figure className={css.day}>
@@ -57,7 +63,7 @@ function DayChart({ day, quantity, unit, title }: { day: UsualDay; quantity: Qua
       </svg>
       <div className={css.clock} aria-hidden="true">{[0, 6, 12, 18, 24].map((h) => <span key={h}>{h}</span>)}</div>
       <figcaption>
-        {t('riverWater.day.span', { low: say(least.mean), lowAt: hour(least.i), high: say(top.mean), highAt: hour(top.i) })} {t('riverWater.day.days', { count: day.days })}
+        {say(least.mean) === say(top.mean) ? t('riverWater.day.even') : t('riverWater.day.span', { low: say(least.mean), lowAt: hour(least.i), high: say(top.mean), highAt: hour(top.i) })} {t('riverWater.day.days', { count: day.days })}
       </figcaption>
     </figure>
   ); // prettier-ignore

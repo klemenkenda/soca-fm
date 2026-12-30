@@ -17,8 +17,14 @@ export const QUANTITIES = ['water_temperature', 'water_oxygen', 'water_oxygen_sa
 export type Quantity = (typeof QUANTITIES)[number];
 /** The course goes back so far. */
 export const BACK_DAYS = 14;
-/** Fewer days than this make no usual day. */
-export const LEAST_DAYS = 3;
+/** Fewer whole days than this make no usual day. */
+export const LEAST_DAYS = 5;
+/** A day is whole with values in at least so many of its hours. */
+const WHOLE_DAY = 18;
+/** Silence as long as this is said. */
+const SILENT = 6 * HOUR;
+/** What cannot be less than nothing: its scale does not go below 0. */
+export const NEVER_BELOW_0 = new Set<string>(['discharge', 'water_oxygen', 'water_oxygen_saturation']);
 /** Values older than this are not of sensors that are there now. */
 const GONE = 30 * DAY;
 const OLD = 3 * HOUR;
@@ -86,21 +92,38 @@ export interface UsualDay {
   hours: ({ mean: number; low: number; high: number } | null)[];
   days: number;
 }
-/** How a day goes: each hour of it over all the days. */
+/** How a day goes: each hour of it over the whole days. Of days with holes one hour would be the mean of other days than
+ * the next, and the difference between them that of the days. */
 export function usualDay(ts: string[], value: (number | null)[]): UsualDay {
-  const at: number[][] = Array.from({ length: 24 }, () => []);
-  const days = new Set<string>();
+  const byDay = new Map<string, Map<number, number>>();
   ts.forEach((s, i) => {
     const v = value[i];
     if (v == null) return;
     const t = new Date(s);
-    at[Number(hourOf.format(t))]!.push(v);
-    days.add(dayOf.format(t));
+    const day = byDay.get(dayOf.format(t)) ?? new Map<number, number>();
+    byDay.set(dayOf.format(t), day.set(Number(hourOf.format(t)), v));
   });
+  const days = [...byDay.values()].filter((d) => d.size >= WHOLE_DAY);
+  const at = Array.from({ length: 24 }, (_, h) => days.flatMap((d) => d.get(h) ?? []));
   return {
     hours: at.map((vs) => (vs.length === 0 ? null : { mean: vs.reduce((a, v) => a + v, 0) / vs.length, low: Math.min(...vs), high: Math.max(...vs) })),
-    days: days.size,
+    days: days.length,
   };
+}
+
+/** When none of the sensors sent anything for long, since their first value here: hours of means, each an hour long. */
+export function silences(all: Values[], now: number): { from: number; to: number }[] {
+  const there = [...new Set(all.flatMap((d) => d.ts.flatMap((s, i) => (d.value[i] == null ? [] : [Date.parse(s)]))))].sort((a, b) => a - b);
+  return there.flatMap((t, i) => {
+    const [from, to] = [t + HOUR, there[i + 1] ?? now];
+    return to - from >= SILENT ? [{ from, to }] : [];
+  });
+}
+
+/** Whether a sensor gives whole numbers only: told by the lowest and the highest value of every hour, for a mean is seldom whole. */
+export function isWhole(d: Pick<Values, 'min' | 'max'>): boolean {
+  const seen = [...(d.min ?? []), ...(d.max ?? [])].filter((v): v is number => v != null);
+  return seen.length > 0 && seen.every(Number.isInteger);
 }
 
 /** Kilometres between two places, exact enough for a neighbourhood. */

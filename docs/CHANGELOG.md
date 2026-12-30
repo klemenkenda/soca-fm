@@ -12,6 +12,13 @@ Times are local (CET) unless marked UTC.
 - "Safety and outages" links from the interventions and the accidents to the single events of the newest year counted.
 - To deploy: build the web. An admin adds `scenarios` to `modules` in the definition and runs `org set`.
 
+## 2026-12-30: The water of a river: holes in the data are said (code)
+
+- A usual day is made only of days with values in at least 18 hours, and of at least five of them; until then the page says how many there are. When all the sensors sent nothing for six hours or more, the page says from when to when.
+- The scale of flow, oxygen and saturation does not go below 0. Where a sensor gives whole numbers only, the page says so and shows no decimals of means.
+- The list of events takes the end of the yearly report of interventions from `/org/{slug}/boards/safety`, as the dashboard of safety does.
+- To deploy: build the web.
+
 ## 2026-12-30: Safety and outages, a dashboard of a portal; times said once (code, D-237)
 
 - New: `GET /org/{slug}/boards/safety` and the page `web/src/org/boards/safety`: what goes on and is announced (official warnings, power cuts, interventions), the interventions of the 112 system by year, kind and month, per 1,000 inhabitants beside the neighbours, the road accidents of the police since 2009, and the earthquakes located there.
