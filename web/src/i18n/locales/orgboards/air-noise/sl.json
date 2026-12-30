@@ -1,0 +1,90 @@
+{
+  "airNoise": {
+    "title": "Zrak in hrup",
+    "now": {
+      "below": "Prahu je malo: v zadnjih 24 urah so vsa mesta v občini z dovolj vrednostmi pod dnevnima vrednostma WHO. Največ {{what}} je bilo tu: {{place}}, {{value}}.",
+      "above": "Prahu je več, kot priporoča WHO. {{place}}: v zadnjih 24 urah {{value}} {{what}}. Dnevna vrednost WHO je {{limit}}.",
+      "trapped": "Više je zdaj topleje, zato se zrak v dolinah slabo meša: to je verjeten vzrok.",
+      "sensor": "To je majhen senzor, ne uradna meritev.",
+      "few": "V zadnjih 24 urah je prišlo premalo vrednosti o prahu, da bi lahko povedali, kakšen je zrak zdaj.",
+      "noise": "Prahu v občini nihče ne meri. Hrup zadnje noči, {{place}}: {{value}}."
+    },
+    "which": "Prah",
+    "pm2_5": "PM2,5, drobni prah",
+    "pm10": "PM10, ves prah, ki ga vdihnemo",
+    "note": "Večina mest so majhni senzorji. Dobro pokažejo, kdaj in kje je prahu več, niso pa uradna meritev in njihovih vrednosti ne smemo brati kot preseganje mejne vrednosti.",
+    "official": "uradna postaja",
+    "beside": "v sosednji občini",
+    "sensorShort": "senzor",
+    "limits": {
+      "who": "WHO, dnevna vrednost: {{value}}",
+      "eu": "EU, dnevna mejna vrednost: {{value}}",
+      "eu_later": "EU, dnevna mejna vrednost od leta {{year}}: {{value}}"
+    },
+    "today": {
+      "title": "Prah v zadnjih 24 urah",
+      "none": "premalo vrednosti",
+      "hour": "zadnja ura {{value}} ({{time}})",
+      "wind": "veter {{value}}"
+    },
+    "days": {
+      "title": "Zadnjih 14 dni",
+      "lead": "Povprečja celih dni. Dan z manj kot 18 urami vrednosti je prazen.",
+      "of": "{{day}}: {{value}}",
+      "empty": "{{day}}: premalo vrednosti",
+      "above_one": "{{n}} od {{of}} dni nad vrednostjo WHO",
+      "above_two": "{{n}} od {{of}} dni nad vrednostjo WHO",
+      "above_few": "{{n}} od {{of}} dni nad vrednostjo WHO",
+      "above_other": "{{n}} od {{of}} dni nad vrednostjo WHO"
+    },
+    "hours": {
+      "title": "Ob kateri uri",
+      "lead": "Običajen potek dneva na vsakem mestu, iz njegovih zadnjih dni.",
+      "from_one": "iz {{n}} dneva",
+      "from_two": "iz {{n}} dni",
+      "from_few": "iz {{n}} dni",
+      "from_other": "iz {{n}} dni",
+      "of": "{{hour}}–{{next}} h: {{value}}",
+      "empty": "{{hour}} h: premalo vrednosti",
+      "worst": "največ {{hour}}–{{next}} h",
+      "few": "Dni je za zdaj premalo."
+    },
+    "why": {
+      "title": "S čim je povezan",
+      "lead": "Prah ostaja, kjer se zrak ne premika. Primerjane so ure zadnjih 28 dni na istem mestu. To pokaže verjeten vzrok, ne dokaže pa ga.",
+      "calm": "Mirno (veter pod 1 m/s)",
+      "calmElse": "Bolj vetrovne ure",
+      "inversion": "Inverzija: više je topleje",
+      "inversionElse": "Druge ure",
+      "more": "{{times}}-krat toliko prahu",
+      "same": "ni jasne razlike",
+      "less": "prahu je manj, torej tu to ni vzrok",
+      "hours_one": "{{n}} ura",
+      "hours_two": "{{n}} uri",
+      "hours_few": "{{n}} ure",
+      "hours_other": "{{n}} ur",
+      "heights": "Inverzija je določena po termometrih ARSO v okolici, med {{low}} in {{high}} m nad morjem."
+    },
+    "years": {
+      "title": "Dnevi v tednu in kurilna sezona",
+      "official": "Samo z uradne postaje {{place}}, od {{first}} do {{last}}. Senzorji še ne merijo dovolj dolgo.",
+      "own": "{{place}}, od {{first}} do {{last}}",
+      "week": "Po dnevih v tednu",
+      "season": "Kurilna sezona in ostali del leta",
+      "cold": "oktober–april",
+      "warm": "maj–september",
+      "days_one": "{{n}} dan",
+      "days_two": "{{n}} dneva",
+      "days_few": "{{n}} dnevi",
+      "days_other": "{{n}} dni"
+    },
+    "noise": {
+      "title": "Hrup",
+      "lead": "Raven vsakega dne in njegove noči, kot jo dajo senzorji. Pri celem dnevu štejeta večer in noč več, ker hrup takrat bolj moti.",
+      "all_day": "Cel dan",
+      "night": "Noč",
+      "last": "Zadnji: {{day}}",
+      "range": "od {{low}} do {{high}} v {{n}} dneh"
+    }
+  }
+}

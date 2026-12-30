@@ -6,6 +6,7 @@
      "group": "Example",                          whose members may open it; made when there is none
      "municipality": "Example", "neighbours": ["Next", 1234],        names or entity ids
      "dashboards": ["rivers"], "modules": ["situation", "sensors"],  in the order to show
+     "boards": ["floods", "air-noise"],           dashboards made for portals (BOARDS), in the order to show
      "emblem": {"file": "example.svg", "alt_en": "...", "alt_sl": "..."},
      "grants": ["some_source"]}                   sources that are not public, opened to members in this area only
 
@@ -32,9 +33,23 @@ from .errors import Forbidden
 Conn = psycopg.Connection[Any]
 
 MODULES = ("situation", "forecasts", "dashboards", "sensors", "map", "objects", "scenarios")
+# the dashboards made for portals, as web/src/org/boards has them; what a municipality has no data for is not shown
+BOARDS = ("air-noise", "traffic", "safety", "floods", "river-water")
 SLUG = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?")
 KEYS = frozenset(
-    {"slug", "title_en", "title_sl", "group", "municipality", "neighbours", "dashboards", "modules", "emblem", "grants"}
+    {
+        "slug",
+        "title_en",
+        "title_sl",
+        "group",
+        "municipality",
+        "neighbours",
+        "dashboards",
+        "boards",
+        "modules",
+        "emblem",
+        "grants",
+    }
 )
 NEIGHBOURS = 29  # with its own municipality as many as a filter of the API takes
 EMBLEM_MOST = 256 * 1024  # bytes
@@ -156,6 +171,11 @@ def put(conn: Conn, by: Access, what: dict[str, Any], emblem: bytes | None = Non
     there = {r[0] for r in conn.execute("SELECT slug FROM dashboard WHERE slug = ANY(%s)", [dashboards]).fetchall()}
     if gone := [d for d in dashboards if d not in there]:
         raise LookupError(f"no such dashboard: {', '.join(gone)}")
+    boards = _texts(what, "boards")
+    if wrong := [b for b in boards if b not in BOARDS]:
+        raise ValueError(f"no such board: {', '.join(wrong)}; there are {', '.join(BOARDS)}")
+    if both := sorted(set(boards) & set(dashboards)):
+        raise ValueError(f"both a board and a dashboard, which have one address: {', '.join(both)}")
     own = _town(conn, what.get("municipality"))
     around = [_town(conn, n) for n in what.get("neighbours", [])]
     if own in around or len(set(around)) < len(around) or len(around) > NEIGHBOURS:
@@ -170,14 +190,25 @@ def put(conn: Conn, by: Access, what: dict[str, Any], emblem: bytes | None = Non
     name = what["group"].strip()
     row = conn.execute("SELECT group_id FROM user_group WHERE name = %s", [name]).fetchone()
     group = int(row[0]) if row else groups.create(conn, by, name, f"Members of the portal {slug}")
-    values = [slug, what["title_en"].strip(), what["title_sl"].strip(), group, own, around, dashboards, modules, *drawn]
+    values = [
+        slug,
+        what["title_en"].strip(),
+        what["title_sl"].strip(),
+        group,
+        own,
+        around,
+        dashboards,
+        boards,
+        modules,
+        *drawn,
+    ]
     conn.execute(
-        """INSERT INTO org (slug, title_en, title_sl, group_id, municipality_id, neighbour_ids, dashboards, modules,
+        """INSERT INTO org (slug, title_en, title_sl, group_id, municipality_id, neighbour_ids, dashboards, boards, modules,
                             emblem, emblem_type, emblem_alt_en, emblem_alt_sl)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
            ON CONFLICT (slug) DO UPDATE SET title_en = excluded.title_en, title_sl = excluded.title_sl,
              group_id = excluded.group_id, municipality_id = excluded.municipality_id,
-             neighbour_ids = excluded.neighbour_ids, dashboards = excluded.dashboards, modules = excluded.modules,
+             neighbour_ids = excluded.neighbour_ids, dashboards = excluded.dashboards, boards = excluded.boards, modules = excluded.modules,
              emblem = excluded.emblem, emblem_type = excluded.emblem_type, emblem_alt_en = excluded.emblem_alt_en,
              emblem_alt_sl = excluded.emblem_alt_sl, updated_at = now()""",
         values,

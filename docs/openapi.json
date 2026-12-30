@@ -59,6 +59,174 @@
         "title": "Acknowledgement",
         "type": "object"
       },
+      "AirNoise": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "enum": [
+              "own",
+              "around"
+            ],
+            "title": "Area",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "heights": {
+            "description": "Metres above the sea of the thermometers that tell of an inversion.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Heights",
+            "type": "array"
+          },
+          "inversion_now": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: not known.",
+            "title": "Inversion Now"
+          },
+          "limits": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/DustLimit"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "enum": [
+                "pm10",
+                "pm2_5"
+              ]
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "noise": {
+            "items": {
+              "$ref": "#/components/schemas/NoisePlace"
+            },
+            "title": "Noise",
+            "type": "array"
+          },
+          "official": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AirPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The nearest official station, wherever it is."
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/AirPlace"
+            },
+            "title": "Places",
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "area",
+          "limits",
+          "places",
+          "heights",
+          "noise"
+        ],
+        "title": "AirNoise",
+        "type": "object"
+      },
+      "AirPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "official": {
+            "description": "False: a small sensor, not to be judged by the limits as a station is.",
+            "title": "Official",
+            "type": "boolean"
+          },
+          "own": {
+            "description": "In the municipality itself.",
+            "title": "Own",
+            "type": "boolean"
+          },
+          "pm10": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dust"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pm2_5": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dust"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Wind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat",
+          "own",
+          "official"
+        ],
+        "title": "AirPlace",
+        "type": "object"
+      },
       "Alert": {
         "additionalProperties": false,
         "properties": {
@@ -3540,6 +3708,37 @@
         "title": "BurjaWidget",
         "type": "object"
       },
+      "ByHour": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "So many days are behind it.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "means": {
+            "description": "From 0 to 23 o'clock in Slovenia, each hour by its start.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Means",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "means"
+        ],
+        "title": "ByHour",
+        "type": "object"
+      },
       "Catalogue": {
         "additionalProperties": false,
         "properties": {
@@ -4948,6 +5147,36 @@
         "title": "ClosedSection",
         "type": "object"
       },
+      "Compared": {
+        "additionalProperties": false,
+        "description": "The dust in some hours of the last 28 days, and in the others.",
+        "properties": {
+          "hours": {
+            "title": "Hours",
+            "type": "integer"
+          },
+          "hours_else": {
+            "title": "Hours Else",
+            "type": "integer"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          },
+          "mean_else": {
+            "title": "Mean Else",
+            "type": "number"
+          }
+        },
+        "required": [
+          "hours",
+          "hours_else",
+          "mean",
+          "mean_else"
+        ],
+        "title": "Compared",
+        "type": "object"
+      },
       "Covered": {
         "additionalProperties": false,
         "properties": {
@@ -5866,6 +6095,33 @@
         "title": "DataSeries",
         "type": "object"
       },
+      "DayValue": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None: too few hours of the day came.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "day"
+        ],
+        "title": "DayValue",
+        "type": "object"
+      },
       "DaysSeries": {
         "additionalProperties": false,
         "properties": {
@@ -6337,6 +6593,183 @@
           "status"
         ],
         "title": "Done",
+        "type": "object"
+      },
+      "Dust": {
+        "additionalProperties": false,
+        "properties": {
+          "by_hour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ByHour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calm": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Compared"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With less than 1 m/s of wind at the same place."
+          },
+          "days": {
+            "description": "The last 14 whole days.",
+            "items": {
+              "$ref": "#/components/schemas/DayValue"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "first": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First day behind `weekdays` and `seasons`, at most five years ago.",
+            "title": "First"
+          },
+          "inversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Compared"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While it was warmer 100 to 700 m higher up."
+          },
+          "last": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last"
+          },
+          "last_24h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean of the last 24 hours; null when more than six are missing.",
+            "title": "Last 24H"
+          },
+          "seasons": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Season"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "October to April, then May to September.",
+            "title": "Seasons"
+          },
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "ts": {
+            "description": "Start of the newest hour.",
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its mean, µg/m³.",
+            "title": "Value"
+          },
+          "weekdays": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Means from Monday to Sunday; from four weeks on.",
+            "title": "Weekdays"
+          }
+        },
+        "required": [
+          "series_id",
+          "ts",
+          "days"
+        ],
+        "title": "Dust",
+        "type": "object"
+      },
+      "DustLimit": {
+        "additionalProperties": false,
+        "properties": {
+          "from_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Not in force before this year.",
+            "title": "From Year"
+          },
+          "value": {
+            "description": "Mean of a day, µg/m³.",
+            "title": "Value",
+            "type": "number"
+          },
+          "who": {
+            "enum": [
+              "eu",
+              "who"
+            ],
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who",
+          "value"
+        ],
+        "title": "DustLimit",
         "type": "object"
       },
       "Edge": {
@@ -14075,6 +14508,58 @@
         "title": "Node",
         "type": "object"
       },
+      "NoisePlace": {
+        "additionalProperties": false,
+        "properties": {
+          "all_day": {
+            "description": "Level of day, evening and night (Lden), dB(A).",
+            "items": {
+              "$ref": "#/components/schemas/DayValue"
+            },
+            "title": "All Day",
+            "type": "array"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "night": {
+            "description": "Level at night, dB(A).",
+            "items": {
+              "$ref": "#/components/schemas/DayValue"
+            },
+            "title": "Night",
+            "type": "array"
+          },
+          "own": {
+            "title": "Own",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat",
+          "own",
+          "all_day",
+          "night"
+        ],
+        "title": "NoisePlace",
+        "type": "object"
+      },
       "OfficialWarningsWidget": {
         "additionalProperties": false,
         "description": "ARSO's official warnings, in force and announced.",
@@ -15881,6 +16366,15 @@
               }
             ],
             "title": "Bbox Around",
+            "type": "array"
+          },
+          "boards": {
+            "default": [],
+            "description": "Names of the dashboards made for portals, in the order to show.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Boards",
             "type": "array"
           },
           "border": {
@@ -19589,6 +20083,25 @@
           "value"
         ],
         "title": "ScenarioTotal",
+        "type": "object"
+      },
+      "Season": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          }
+        },
+        "required": [
+          "days",
+          "mean"
+        ],
+        "title": "Season",
         "type": "object"
       },
       "SecondFactor": {
@@ -26284,6 +26797,33 @@
           "unit"
         ],
         "title": "WaterValue",
+        "type": "object"
+      },
+      "Wind": {
+        "additionalProperties": false,
+        "properties": {
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "m/s, mean of the hour.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "ts"
+        ],
+        "title": "Wind",
         "type": "object"
       },
       "WinterRoad": {
@@ -36606,6 +37146,101 @@
           }
         },
         "summary": "What a portal is about",
+        "tags": [
+          "org"
+        ]
+      }
+    },
+    "/api/v1/org/{slug}/boards/air-noise": {
+      "get": {
+        "description": "Dust at the places the caller may see: the newest hour, the last 24 hours, the last 14 days, by the hour of the\nday, and in calm air and in an inversion against the other hours, over the last 28 days. Beside them the nearest\nofficial station, with its years by weekday and heating season, and the noise of the last 28 days. Small sensors\nare no official measurement. What there is too little of is null. Empty lists: nothing of it is measured there.",
+        "operationId": "air_and_noise_api_v1_org__slug__boards_air_noise_get",
+        "parameters": [
+          {
+            "description": "The portal's name in addresses.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The portal's name in addresses.",
+              "examples": [
+                "example"
+              ],
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`around`: also in the neighbours.",
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "default": "own",
+              "description": "`around`: also in the neighbours.",
+              "enum": [
+                "own",
+                "around"
+              ],
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AirNoise"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Air and noise in a municipality",
         "tags": [
           "org"
         ]
