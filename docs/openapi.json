@@ -16960,6 +16960,103 @@
         "title": "Place",
         "type": "object"
       },
+      "PlaceValue": {
+        "additionalProperties": false,
+        "properties": {
+          "series_id": {
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: marked as out of order.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "series_id",
+          "ts"
+        ],
+        "title": "PlaceValue",
+        "type": "object"
+      },
+      "PlaceValues": {
+        "additionalProperties": false,
+        "properties": {
+          "docks": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Docks"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own": {
+            "title": "Own",
+            "type": "boolean"
+          },
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PlaceValue"
+            },
+            "description": "By the code of the quantity.",
+            "title": "Values",
+            "type": "object"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat",
+          "own",
+          "values"
+        ],
+        "title": "PlaceValues",
+        "type": "object"
+      },
       "PlantKindCount": {
         "additionalProperties": false,
         "properties": {
@@ -18969,6 +19066,323 @@
           "closed"
         ],
         "title": "RoadClosureSpec",
+        "type": "object"
+      },
+      "RoadCounter": {
+        "additionalProperties": false,
+        "properties": {
+          "directions": {
+            "items": {
+              "$ref": "#/components/schemas/RoadDirection"
+            },
+            "title": "Directions",
+            "type": "array"
+          },
+          "entity_id": {
+            "title": "Entity Id",
+            "type": "integer"
+          },
+          "lat": {
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "title": "Lon",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "own": {
+            "title": "Own",
+            "type": "boolean"
+          },
+          "road": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road"
+          }
+        },
+        "required": [
+          "entity_id",
+          "name",
+          "lon",
+          "lat",
+          "own",
+          "directions"
+        ],
+        "title": "RoadCounter",
+        "type": "object"
+      },
+      "RoadCourse": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "means": {
+            "description": "Vehicles in each hour from 0 to 23 o'clock in Slovenia.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Means",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "means"
+        ],
+        "title": "RoadCourse",
+        "type": "object"
+      },
+      "RoadDirection": {
+        "additionalProperties": false,
+        "properties": {
+          "hour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadHour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "now": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadPace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "series_id": {
+            "description": "Of one of its lanes.",
+            "title": "Series Id",
+            "type": "integer"
+          },
+          "today": {
+            "description": "Vehicles in the whole hours of today, from midnight.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Today",
+            "type": "array"
+          },
+          "usual": {
+            "$ref": "#/components/schemas/RoadUsual"
+          }
+        },
+        "required": [
+          "name",
+          "series_id",
+          "today",
+          "usual"
+        ],
+        "title": "RoadDirection",
+        "type": "object"
+      },
+      "RoadHour": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "So many such days are behind `usual`.",
+            "title": "Days",
+            "type": "integer"
+          },
+          "ts": {
+            "description": "Start of the newest whole hour.",
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean of the same hour on days of the same kind.",
+            "title": "Usual"
+          },
+          "vehicles": {
+            "title": "Vehicles",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "vehicles",
+          "days"
+        ],
+        "title": "RoadHour",
+        "type": "object"
+      },
+      "RoadPace": {
+        "additionalProperties": false,
+        "properties": {
+          "speed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "km/h, weighted by the vehicles; null when none passed.",
+            "title": "Speed"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          },
+          "usual_speed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In free traffic: 85th percentile of the hours of 14 days.",
+            "title": "Usual Speed"
+          }
+        },
+        "required": [
+          "ts"
+        ],
+        "title": "RoadPace",
+        "type": "object"
+      },
+      "RoadUsual": {
+        "additionalProperties": false,
+        "properties": {
+          "off": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadCourse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Saturdays, Sundays and holidays; null below three days."
+          },
+          "work": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoadCourse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Workdays; null below three days."
+          }
+        },
+        "title": "RoadUsual",
+        "type": "object"
+      },
+      "RoadsBikes": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "enum": [
+              "own",
+              "around"
+            ],
+            "title": "Area",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "attribution": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Credit"
+            },
+            "title": "Attribution",
+            "type": "array"
+          },
+          "bikes": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceValues"
+            },
+            "title": "Bikes",
+            "type": "array"
+          },
+          "counters": {
+            "items": {
+              "$ref": "#/components/schemas/RoadCounter"
+            },
+            "title": "Counters",
+            "type": "array"
+          },
+          "day": {
+            "description": "What today is.",
+            "enum": [
+              "work",
+              "off"
+            ],
+            "title": "Day",
+            "type": "string"
+          },
+          "weather": {
+            "description": "Stations beside roads.",
+            "items": {
+              "$ref": "#/components/schemas/PlaceValues"
+            },
+            "title": "Weather",
+            "type": "array"
+          }
+        },
+        "required": [
+          "at",
+          "area",
+          "day",
+          "counters",
+          "bikes",
+          "weather"
+        ],
+        "title": "RoadsBikes",
         "type": "object"
       },
       "Scenario": {
@@ -37241,6 +37655,101 @@
           }
         },
         "summary": "Air and noise in a municipality",
+        "tags": [
+          "org"
+        ]
+      }
+    },
+    "/api/v1/org/{slug}/boards/traffic": {
+      "get": {
+        "description": "The road counters the caller may see, by direction: the speed now against the usual one, the newest whole hour\nagainst the same hour of such days, today so far, and the usual course of a workday and of a day off over the last\n28 days, each with the number of days behind it. The bicycle stations with their free bikes, and the road weather.\nRoadworks are events (`/events?type=roadworks`). Empty lists: nothing of it is there.",
+        "operationId": "traffic_and_bicycles_api_v1_org__slug__boards_traffic_get",
+        "parameters": [
+          {
+            "description": "The portal's name in addresses.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "The portal's name in addresses.",
+              "examples": [
+                "example"
+              ],
+              "pattern": "^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$",
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`around`: also in the neighbours.",
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "default": "own",
+              "description": "`around`: also in the neighbours.",
+              "enum": [
+                "own",
+                "around"
+              ],
+              "title": "Area",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoadsBikes"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No such thing, or not one the caller may see."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "An argument cannot be used."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests; `Retry-After` says when to try again."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The database is not available."
+          }
+        },
+        "summary": "Traffic and bicycles in a municipality",
         "tags": [
           "org"
         ]

@@ -2254,6 +2254,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/org/{slug}/boards/traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Traffic and bicycles in a municipality
+         * @description The road counters the caller may see, by direction: the speed now against the usual one, the newest whole hour
+         *     against the same hour of such days, today so far, and the usual course of a workday and of a day off over the last
+         *     28 days, each with the number of days behind it. The bicycle stations with their free bikes, and the road weather.
+         *     Roadworks are events (`/events?type=roadworks`). Empty lists: nothing of it is there.
+         */
+        get: operations["traffic_and_bicycles_api_v1_org__slug__boards_traffic_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/org/{slug}/emblem": {
         parameters: {
             query?: never;
@@ -10254,6 +10277,45 @@ export interface components {
             /** Y */
             y: number;
         };
+        /** PlaceValue */
+        PlaceValue: {
+            /** Series Id */
+            series_id: number;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** Unit */
+            unit?: string | null;
+            /**
+             * Value
+             * @description Null: marked as out of order.
+             */
+            value?: number | null;
+        };
+        /** PlaceValues */
+        PlaceValues: {
+            /** Docks */
+            docks?: number | null;
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Own */
+            own: boolean;
+            /**
+             * Values
+             * @description By the code of the quantity.
+             */
+            values: {
+                [key: string]: components["schemas"]["PlaceValue"];
+            };
+        };
         /** PlantKindCount */
         PlantKindCount: {
             /**
@@ -11124,6 +11186,130 @@ export interface components {
         RoadClosureSpec: {
             /** Closed */
             closed: (components["schemas"]["ClosedSection"] | components["schemas"]["ClosedLine"] | components["schemas"]["ClosedEntity"])[];
+        };
+        /** RoadCounter */
+        RoadCounter: {
+            /** Directions */
+            directions: components["schemas"]["RoadDirection"][];
+            /** Entity Id */
+            entity_id: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Own */
+            own: boolean;
+            /** Road */
+            road?: string | null;
+        };
+        /** RoadCourse */
+        RoadCourse: {
+            /** Days */
+            days: number;
+            /**
+             * Means
+             * @description Vehicles in each hour from 0 to 23 o'clock in Slovenia.
+             */
+            means: (number | null)[];
+        };
+        /** RoadDirection */
+        RoadDirection: {
+            hour?: components["schemas"]["RoadHour"] | null;
+            /** Name */
+            name: string;
+            now?: components["schemas"]["RoadPace"] | null;
+            /**
+             * Series Id
+             * @description Of one of its lanes.
+             */
+            series_id: number;
+            /**
+             * Today
+             * @description Vehicles in the whole hours of today, from midnight.
+             */
+            today: (number | null)[];
+            usual: components["schemas"]["RoadUsual"];
+        };
+        /** RoadHour */
+        RoadHour: {
+            /**
+             * Days
+             * @description So many such days are behind `usual`.
+             */
+            days: number;
+            /**
+             * Ts
+             * Format: date-time
+             * @description Start of the newest whole hour.
+             */
+            ts: string;
+            /**
+             * Usual
+             * @description Mean of the same hour on days of the same kind.
+             */
+            usual?: number | null;
+            /** Vehicles */
+            vehicles: number;
+        };
+        /** RoadPace */
+        RoadPace: {
+            /**
+             * Speed
+             * @description km/h, weighted by the vehicles; null when none passed.
+             */
+            speed?: number | null;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /**
+             * Usual Speed
+             * @description In free traffic: 85th percentile of the hours of 14 days.
+             */
+            usual_speed?: number | null;
+        };
+        /** RoadUsual */
+        RoadUsual: {
+            /** @description Saturdays, Sundays and holidays; null below three days. */
+            off?: components["schemas"]["RoadCourse"] | null;
+            /** @description Workdays; null below three days. */
+            work?: components["schemas"]["RoadCourse"] | null;
+        };
+        /** RoadsBikes */
+        RoadsBikes: {
+            /**
+             * Area
+             * @enum {string}
+             */
+            area: "own" | "around";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Bikes */
+            bikes: components["schemas"]["PlaceValues"][];
+            /** Counters */
+            counters: components["schemas"]["RoadCounter"][];
+            /**
+             * Day
+             * @description What today is.
+             * @enum {string}
+             */
+            day: "work" | "off";
+            /**
+             * Weather
+             * @description Stations beside roads.
+             */
+            weather: components["schemas"]["PlaceValues"][];
         };
         /** Scenario */
         Scenario: {
@@ -21367,6 +21553,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AirNoise"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    traffic_and_bicycles_api_v1_org__slug__boards_traffic_get: {
+        parameters: {
+            query?: {
+                /** @description `around`: also in the neighbours. */
+                area?: "own" | "around";
+            };
+            header?: never;
+            path: {
+                /** @description The portal's name in addresses. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoadsBikes"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */
