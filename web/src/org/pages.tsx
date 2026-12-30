@@ -3,6 +3,7 @@ import { lazy, type ComponentType } from 'react';
 
 import { OrgOverview } from './Overview';
 
+const OrgSituation = lazy(() => import('./Situation').then((m) => ({ default: m.OrgSituation })));
 const OrgForecasts = lazy(() => import('./Forecasts').then((m) => ({ default: m.OrgForecasts })));
 const OrgDashboards = lazy(() => import('./Dashboards').then((m) => ({ default: m.OrgDashboards })));
 const Sensors = lazy(() => import('./sensors/Sensors').then((m) => ({ default: m.Sensors })));
@@ -16,13 +17,17 @@ export interface OrgPage {
   module?: string;
   /** Key of the name in the locale files. */
   label: string;
+  /** Shows the municipality alone, until the reader adds the neighbours with the switch of the frame. The page needs to
+   * do nothing for it: `useOrg` gives it no neighbours. */
+  reach?: boolean;
   Page: ComponentType;
 }
 
 /** A new page is a line here. The first has no module: everybody has it. */
 export const ORG_PAGES: OrgPage[] = [
-  { path: '', label: 'org.nav.overview', Page: OrgOverview },
-  { path: 'forecasts', module: 'forecasts', label: 'org.nav.forecasts', Page: OrgForecasts },
+  { path: '', label: 'org.nav.overview', reach: true, Page: OrgOverview },
+  { path: 'situation', module: 'situation', label: 'org.nav.situation', reach: true, Page: OrgSituation },
+  { path: 'forecasts', module: 'forecasts', label: 'org.nav.forecasts', reach: true, Page: OrgForecasts },
   { path: 'dashboards', module: 'dashboards', label: 'org.nav.dashboards', Page: OrgDashboards },
   { path: 'sensors', module: 'sensors', label: 'org.nav.sensors', Page: Sensors },
   { path: 'map', module: 'map', label: 'org.nav.map', Page: OrgMap },

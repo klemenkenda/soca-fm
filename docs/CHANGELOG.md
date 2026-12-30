@@ -27,6 +27,12 @@ Times are local (CET) unless marked UTC.
 - The sensors of a portal: members see the open alerts on data of the neighbours too.
 - To deploy: stop the loaders for the migration if one runs for long (it puts triggers on `entity` and `event`), pull, `alembic upgrade head` (0043), `jobs restart api`. No build of the web. Then `python -m soca_fm.auth org set FILE.json` with the list in the file, by an admin.
 
+## 2026-12-30: The portal of an organisation: its situation board (code)
+
+- `/org/<slug>/situation`: the situation board for the municipality alone, with the same rules and marks. The board of the country (`/board`) looks as before.
+- The overview, the board and the forecasts show the own municipality only; a switch adds the neighbours, and it holds from page to page.
+- To deploy: build the web.
+
 ## 2026-12-30: A portal for an organisation: sensors, map, objects (code)
 
 - Three more pages under `/org/<slug>`: the measuring places with what works, is late or silent and who owns them; the map of the measurements and the map of objects, both opened on the municipality, with its border drawn and all around it pale.

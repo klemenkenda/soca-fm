@@ -103,27 +103,31 @@ export function useForecastGroups(enabled = true) {
   });
 }
 
+/** Entity ids of municipalities: only what lies in them. Whoever sees a source in their own area only gets nothing of it
+ * without naming the area, so a page about a part of the country always gives this. Undefined: the whole country. */
+export type Within = number[] | undefined;
+
 /** Two weeks per series of a group, for the small charts. */
-export function useForecastCurves(group: string) {
+export function useForecastCurves(group: string, municipality?: Within) {
   return useQuery({
-    queryKey: ['forecast-curves', group],
-    queryFn: () => unwrap(api.GET('/api/v1/forecasts/{group}/curves', { params: { path: { group } } })),
+    queryKey: ['forecast-curves', group, municipality],
+    queryFn: () => unwrap(api.GET('/api/v1/forecasts/{group}/curves', { params: { path: { group }, query: { municipality } } })),
     staleTime: 300_000,
     refetchInterval: 600_000,
   });
 }
 
 /** Apart from its hook, for a page that asks for several groups at once. */
-export const forecastSeriesQuery = (group: string) =>
+export const forecastSeriesQuery = (group: string, municipality?: Within) =>
   queryOptions({
-    queryKey: ['forecast-series', group],
-    queryFn: () => unwrap(api.GET('/api/v1/forecasts/{group}/series', { params: { path: { group } } })),
+    queryKey: ['forecast-series', group, municipality],
+    queryFn: () => unwrap(api.GET('/api/v1/forecasts/{group}/series', { params: { path: { group }, query: { municipality } } })),
     staleTime: 300_000,
     refetchInterval: 600_000,
   });
 
-export function useForecastSeries(group: string) {
-  return useQuery(forecastSeriesQuery(group));
+export function useForecastSeries(group: string, municipality?: Within) {
+  return useQuery(forecastSeriesQuery(group, municipality));
 }
 
 export function useSources(lang: string) {
@@ -582,24 +586,24 @@ export type Alert = Schemas['Alert'];
 type AlertClass = 'hazard' | 'values' | 'data' | 'system';
 
 /** Thresholds that the forecasts expect to be passed, the soonest first. They have not happened. */
-export function useExpected(lang: string) {
+export function useExpected(lang: string, municipality?: Within) {
   return useQuery({
-    queryKey: ['expected', lang],
+    queryKey: ['expected', lang, municipality],
     queryFn: () =>
-      unwrap(api.GET('/api/v1/forecasts/warnings', { params: { query: { lang: lang === 'sl' ? 'sl' : 'en' } } })),
+      unwrap(api.GET('/api/v1/forecasts/warnings', { params: { query: { municipality, lang: lang === 'sl' ? 'sl' : 'en' } } })),
     refetchInterval: 300_000,
     staleTime: 120_000,
   });
 }
 
 /** The open alerts of the given classes (all but hazard: operators only), alarms and newest first. */
-export function useAlerts(classes: AlertClass[], lang: string, enabled = true) {
+export function useAlerts(classes: AlertClass[], lang: string, enabled = true, municipality?: Within) {
   return useQuery({
-    queryKey: ['alerts', classes.join(','), lang],
+    queryKey: ['alerts', classes.join(','), lang, municipality],
     queryFn: () =>
       unwrap(
         api.GET('/api/v1/alerts', {
-          params: { query: { state: 'open', class: classes, limit: 500, lang: lang === 'sl' ? 'sl' : 'en' } },
+          params: { query: { state: 'open', class: classes, municipality, limit: 500, lang: lang === 'sl' ? 'sl' : 'en' } },
         }),
       ),
     enabled,
@@ -947,13 +951,13 @@ export interface OfficialPage {
 }
 
 /** ARSO's official warnings in force or announced at a time, with the outline of each area. */
-export function useOfficialWarnings(at: string) {
+export function useOfficialWarnings(at: string, municipality?: Within) {
   return useQuery({
-    queryKey: ['official-warnings', at],
+    queryKey: ['official-warnings', at, municipality],
     queryFn: () =>
       unwrap(
         api.GET('/api/v1/events', {
-          params: { query: { type: ['official_warning'], ends_after: at, format: 'geojson', limit: 1000 } },
+          params: { query: { type: ['official_warning'], ends_after: at, municipality, format: 'geojson', limit: 1000 } },
         }),
       ) as unknown as Promise<OfficialPage>,
     refetchInterval: 60_000,
@@ -962,12 +966,12 @@ export function useOfficialWarnings(at: string) {
 }
 
 /** Power cuts that go on now and those announced, the nearest first. Only for who may see them (`useCuts`). */
-export function usePowerCuts(on: boolean) {
+export function usePowerCuts(on: boolean, municipality?: Within) {
   return useQuery({
-    queryKey: ['power-cuts'],
+    queryKey: ['power-cuts', municipality],
     queryFn: async () => {
       const of = (phase: 'now' | 'coming') =>
-        unwrap(api.GET('/api/v1/events', { params: { query: { type: ['power_cut'], phase, limit: 1000 } } })) as Promise<
+        unwrap(api.GET('/api/v1/events', { params: { query: { type: ['power_cut'], phase, municipality, limit: 1000 } } })) as Promise<
           Schemas['EventPage']
         >;
       const [now, coming] = await Promise.all([of('now'), of('coming')]);
@@ -980,11 +984,11 @@ export function usePowerCuts(on: boolean) {
 }
 
 /** What of one type goes on now. */
-export function useEventsNow(type: string, on: boolean) {
+export function useEventsNow(type: string, on: boolean, municipality?: Within) {
   return useQuery({
-    queryKey: ['events-now', type],
+    queryKey: ['events-now', type, municipality],
     queryFn: () =>
-      unwrap(api.GET('/api/v1/events', { params: { query: { type: [type], phase: 'now', limit: 500 } } })) as Promise<Schemas['EventPage']>,
+      unwrap(api.GET('/api/v1/events', { params: { query: { type: [type], phase: 'now', municipality, limit: 500 } } })) as Promise<Schemas['EventPage']>,
     enabled: on,
     refetchInterval: 60_000,
   });
@@ -992,12 +996,12 @@ export function useEventsNow(type: string, on: boolean) {
 
 /** The events of some types since a time, for the board: all of them, page by page. One page is enough on nearly every
  * day; on 4 August 2023 it would have held only the last hours. */
-export function useBoardEvents(types: string[], start: string) {
+export function useBoardEvents(types: string[], start: string, municipality?: Within) {
   return useQuery({
-    queryKey: ['board-events', types.join(), start],
+    queryKey: ['board-events', types.join(), start, municipality],
     queryFn: async () => {
       const page = (cursor?: string) =>
-        unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, limit: PAGE, cursor } } })) as Promise<
+        unwrap(api.GET('/api/v1/events', { params: { query: { type: types, start, municipality, limit: PAGE, cursor } } })) as Promise<
           Schemas['EventPage']
         >;
       const first = await page();

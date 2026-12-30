@@ -13,7 +13,6 @@ import { useIncidents } from '../components/board/useIncidents';
 import { troubleOf } from '../components/status/trouble';
 import { useNarrow, useTheme } from '../hooks';
 import { LANGUAGE_NAMES, LANGUAGES, switchLanguage } from '../i18n';
-import { orgsOf } from '../org/api';
 import type { Page } from '../pages';
 import { HelperButton, HelperPanel } from '../components/chat/Helper';
 import { Icon } from './icons';
@@ -231,7 +230,7 @@ export function Shell({ pages }: { pages: Page[] }) {
         </Link>
         <nav id="main-nav" className={css.nav} aria-label={t('nav.label')}>
           <ul>
-            {orgsOf(me.data).map((org) => (
+            {(me.data?.orgs ?? []).map((org) => (
               <li key={org.slug}>
                 <NavLink
                   to={`/org/${encodeURIComponent(org.slug)}`}
