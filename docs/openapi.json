@@ -2715,10 +2715,30 @@
             "title": "First Day",
             "type": "string"
           },
+          "first_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The year of `cases`: the first of the battery.",
+            "title": "First Year"
+          },
           "last_day": {
             "format": "date",
             "title": "Last Day",
             "type": "string"
+          },
+          "later": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/BatteryLater"
+            },
+            "title": "Later",
+            "type": "array"
           },
           "missing": {
             "description": "Days in between without them; nothing is put in their place.",
@@ -2791,7 +2811,7 @@
             "type": "number"
           },
           "smallest_kw": {
-            "description": "And never less than this. Smaller batteries do not scale.",
+            "description": "Until the end of 2026 also never less than this; later the share is always more. Smaller batteries do not scale.",
             "title": "Smallest Kw",
             "type": "number"
           },
@@ -3048,6 +3068,36 @@
         "title": "BatteryDefault",
         "type": "object"
       },
+      "BatteryLater": {
+        "additionalProperties": false,
+        "description": "A later step of the least agreed power, with its cases: all else as in the first year.",
+        "properties": {
+          "cases": {
+            "description": "Only `published`, and only with a network charge.",
+            "items": {
+              "$ref": "#/components/schemas/BatteryCase"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "smallest_power": {
+            "title": "Smallest Power",
+            "type": "number"
+          },
+          "year": {
+            "description": "From this year on, until the next step.",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "smallest_power",
+          "cases"
+        ],
+        "title": "BatteryLater",
+        "type": "object"
+      },
       "BatteryMonth": {
         "additionalProperties": false,
         "properties": {
@@ -3114,11 +3164,30 @@
             "title": "First Day",
             "type": "string"
           },
+          "first_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Year"
+          },
           "last_day": {
             "description": "The last with both prices and measured radiation.",
             "format": "date",
             "title": "Last Day",
             "type": "string"
+          },
+          "later": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/SolarLater"
+            },
+            "title": "Later",
+            "type": "array"
           },
           "missing": {
             "description": "Days in between without one of them, left out on all sides.",
@@ -22804,7 +22873,7 @@
             "type": "number"
           },
           "smallest_kw": {
-            "description": "And never less than this. Smaller batteries do not scale.",
+            "description": "Until the end of 2026 also never less than this; later the share is always more. Smaller batteries do not scale.",
             "title": "Smallest Kw",
             "type": "number"
           },
@@ -22924,6 +22993,34 @@
           "limits"
         ],
         "title": "SolarCase",
+        "type": "object"
+      },
+      "SolarLater": {
+        "additionalProperties": false,
+        "properties": {
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/SolarCase"
+            },
+            "title": "Cases",
+            "type": "array"
+          },
+          "smallest_power": {
+            "title": "Smallest Power",
+            "type": "number"
+          },
+          "year": {
+            "description": "As in `/battery`.",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "smallest_power",
+          "cases"
+        ],
+        "title": "SolarLater",
         "type": "object"
       },
       "SolarMonth": {

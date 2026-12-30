@@ -18,7 +18,9 @@ class BatteryAssumed(Model):
     smallest_power: float = Field(
         description="Least agreed power in block 1, as a share of the connection above 43 kW."
     )
-    smallest_kw: float = Field(description="And never less than this. Smaller batteries do not scale.")
+    smallest_kw: float = Field(
+        description="Until the end of 2026 also never less than this; later the share is always more. Smaller batteries do not scale."
+    )
     fee: float = Field(description="EUR/MWh bought that the plans reckon with.")
 
 
@@ -49,6 +51,14 @@ class BatteryCase(Model):
     )
 
 
+class BatteryLater(Model):
+    """A later step of the least agreed power, with its cases: all else as in the first year."""
+
+    year: int = Field(description="From this year on, until the next step.")
+    smallest_power: float
+    cases: list[BatteryCase] = Field(description="Only `published`, and only with a network charge.")
+
+
 class BatteryDefault(Model):
     code: str = Field(description="Fixed.", examples=["battery_price"])
     value: float
@@ -73,8 +83,10 @@ class Battery(Model):
     )
     rules_since: dt.date
     prices_of: int = Field(description="The year whose prices of the network charge are used, for all the days.")
+    first_year: int | None = Field(None, description="The year of `cases`: the first of the battery.")
     battery: BatteryAssumed
     cases: list[BatteryCase]
+    later: list[BatteryLater] = []
     defaults: list[BatteryDefault]
     attribution: list[Credit] = []
 
@@ -121,6 +133,12 @@ class SolarCase(Model):
     limits: list[float] | None = Field(description="As in `/battery`.")
 
 
+class SolarLater(Model):
+    year: int = Field(description="As in `/battery`.")
+    smallest_power: float
+    cases: list[SolarCase]
+
+
 class SolarProof(Model):
     """One ratio between two of the cases, reckoned directly: what is left in a year, EUR for each kWh of battery."""
 
@@ -147,10 +165,12 @@ class BatterySolar(Model):
     rules: Literal["before", "2024", "2027"] = Field(description="As in `/battery`.")
     rules_since: dt.date
     prices_of: int = Field(description="As in `/battery`.")
+    first_year: int | None = None
     station: SolarStation = Field(description="Where the radiation was measured.")
     assumed: SolarAssumed
     panels: SolarAlone
     cases: list[SolarCase]
+    later: list[SolarLater] = []
     proof: SolarProof
     defaults: list[BatteryDefault]
     open: list[OpenPoint] = Field(description="What the rules leave open, or what was not checked.")

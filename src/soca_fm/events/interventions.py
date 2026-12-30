@@ -6,7 +6,8 @@ Privacy, the rules of D-025 and of plan 10:
   not store it, and this importer reads the columns it names and no others: a text that turned up
   in the file would still not reach the database.
 - Help with ill people never gets a position, whatever the file says. The list can name an incident
-  otherwise before or after; then no live row of its start and municipality has one (``no_place``).
+  otherwise before or after, and the report some days later; then no live row of its start and municipality has one, nor
+  the name the list gave it (``no_place``).
 - Positions of the live list are rounded to about 1 km by the connector and stay ``approximate``.
 - The report names only the municipality: no geometry.
 
@@ -35,19 +36,34 @@ from soca_fm.ingest import sos112, textutil
 from .store import Parsed
 
 UNITS = (2, 3, 5, 10)  # severity 0 for one unit, 1 for two, 2 for three or four, 3 up to nine, 4 from ten
-MEDICAL = 20600  # dogodekPodskupinaId: help with ill people
-LIVE_COLUMNS = ["start", "reported", "type", "event", "municipality", "lat", "lon"]
+MEDICAL = sos112.ILL
+LIVE_COLUMNS = ["start", "reported", "type", "event", "municipality", "lat", "lon", "cleared"]
 # SPIN groups without a type of ours
 OTHER = {"untyped", "retired"}
 # incidents that began before this keep their doubled rows; those listed on 25 December 2026 went by migration 0039
 RENAMED_FROM = pd.Timestamp("2026-12-26", tz="UTC")
-_NO_PLACE = """
-UPDATE event e SET geom = NULL, geom_quality = 'unknown'
-  FROM event ill, source s
- WHERE s.name = 'sos112' AND e.source_id = s.source_id AND ill.source_id = s.source_id
-   AND ill.type = 'intervention_medical'
-   AND e.t_start = ill.t_start AND e.attrs->>'municipality' IS NOT DISTINCT FROM ill.attrs->>'municipality'
-   AND starts_with(e.ext_id, 'live:') AND starts_with(ill.ext_id, 'live:') AND e.geom IS NOT NULL
+# The live rows of help with ill people that still say more than they may. The report names the kind some days later than
+# the list, and more often: its word counts too. The time of the call tells a row whose start was corrected on the list.
+_ILL = """
+WITH live AS MATERIALIZED (
+  SELECT e.event_id, e.source_id, e.t_start, e.attrs->>'municipality' AS place, e.attrs->>'reported' AS reported,
+         e.geom IS NOT NULL OR e.geom_quality <> 'unknown' AS placed,
+         e.type <> 'intervention_medical' AND e.attrs ? 'subtype_name' AS named
+    FROM event e JOIN source s USING (source_id) WHERE s.name = 'sos112' AND starts_with(e.ext_id, 'live:')
+), ill AS MATERIALIZED (
+  SELECT l.event_id, l.place, l.reported FROM live l
+   WHERE EXISTS (SELECT FROM event i WHERE i.source_id = l.source_id AND i.type = 'intervention_medical'
+                    AND i.t_start = l.t_start AND i.attrs->>'municipality' IS NOT DISTINCT FROM l.place)
+)
+SELECT l.event_id, l.placed, l.named FROM live l
+ WHERE (l.placed OR l.named)
+   AND EXISTS (SELECT FROM ill WHERE ill.event_id = l.event_id
+                  OR (ill.reported = l.reported AND ill.place IS NOT DISTINCT FROM l.place))
+"""
+_NO_PLACE = f"""
+UPDATE event e SET geom = NULL, geom_quality = 'unknown',
+       attrs = CASE WHEN x.named THEN e.attrs - 'subtype_name' ELSE e.attrs END
+  FROM ({_ILL}) x WHERE x.event_id = e.event_id
 """
 
 
@@ -142,6 +158,8 @@ def parse_live(path: Path) -> Parsed:
     have = set(pq.read_schema(path).names)
     d = pd.read_parquet(path, columns=[c for c in LIVE_COLUMNS if c in have])  # these columns, whatever else is there
     d = d.dropna(subset=["start"])
+    if "cleared" in d:  # help with ill people by the report: the name is gone, so the id is too, and the report has it
+        d = d[~d["cleared"].eq(True)]
     name = d["event"].fillna("").astype(str)
     ill = name.str.lower().str.contains("obolel")
     kind = d["type"].map(lambda t: _type(sos112.LIVE_TYPES[t][0]) if t in sos112.LIVE_TYPES else "intervention_other")
@@ -171,9 +189,15 @@ def parse_live(path: Path) -> Parsed:
     return Parsed(out, renamed=_renamed(d, name, ids), rows_read=len(d))
 
 
-def no_place(conn: psycopg.Connection[Any], _path: Path) -> int:
-    """After the events of the live list: the rows of an incident that is, or was, help with ill people lose their place."""
+def no_place(conn: psycopg.Connection[Any], _path: Path | None = None) -> int:
+    """After the live list and after the report: the live rows of an incident that is, or was, help with ill people lose
+    their place and what the list called them. The municipality stays, as in the report: by it the two are paired."""
     return conn.execute(_NO_PLACE).rowcount
 
 
-__all__ = ["LIVE_COLUMNS", "no_place", "parse_archive", "parse_live"]
+def left_over(conn: psycopg.Connection[Any]) -> list[tuple[int, bool, bool]]:
+    """(event, has a place, has a name) of the live rows that ``no_place`` would change."""
+    return [(int(i), bool(p), bool(n)) for i, p, n in conn.execute(_ILL + " ORDER BY 1")]
+
+
+__all__ = ["LIVE_COLUMNS", "left_over", "no_place", "parse_archive", "parse_live"]

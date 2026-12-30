@@ -6,6 +6,7 @@ import { useWords } from '../radiation/words';
 import { Bars } from './Bars';
 import css from './battery.module.css';
 import { RULES, useChoice } from './data';
+import { Least } from './Least';
 import { solarSettings, type Solar } from './solar';
 
 const mean = ({ panels: p }: Solar) => (1000 * p.sold) / (p.yield_kwh - p.cut_kwh);
@@ -45,6 +46,7 @@ export function SolarBasis({ answer: a }: { answer: Solar }) {
           <li>{t('gridBattery.how.battery', { trip: num(100 * a.assumed.round_trip), cycles: num(a.assumed.cycles_a_day) })}</li>
           <li>{t('gridBattery.solar.how.shared')}</li>
           <li>{t('gridBattery.how.rules', { since: day(a.rules_since), year: a.prices_of })} <a href={RULES} target="_blank" rel="noreferrer">{t('gridBattery.how.act')}</a></li>
+          <Least first={a.first_year} share={a.assumed.smallest_power} later={a.later} />
           <li>{t('gridBattery.solar.how.line', { between: two(proof.between), direct: two(proof.direct), off: num((100 * Math.abs(proof.between - proof.direct)) / Math.abs(proof.direct), 1) })}</li>
         </ul>
       </section>

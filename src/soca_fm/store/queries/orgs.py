@@ -155,26 +155,26 @@ def terms(conn: Conn, access: Access, ids: list[int]) -> list[Row]:
     )
 
 
-def delays(conn: Conn, source_ids: list[int], now: dt.datetime) -> dict[tuple[int, str], float]:
+def delays(conn: Conn, sources: dict[int, str], now: dt.datetime) -> dict[tuple[int, str], float]:
     """{(source, feed): how old in seconds its newest value usually is at most}: by the runs of the last week, else by
     the delay after the end of a day, for a feed that brings a day at once. A delay that the provider publishes stays:
-    the runs know only the newest value of the whole feed, and of the wells half come a day after the others."""
+    the runs know only the newest value of the whole feed, and of the wells half come a day after the others. ``sources``:
+    {source_id: name}, of rows that the caller was already given."""
     from soca_fm.completeness import rule_of
     from soca_fm.completeness.hours import RUNS
 
     out = {
         (int(s), str(f)): 86400.0 + float(d)
         for s, f, d in conn.execute(
-            "SELECT source_id, feed, delay_s FROM completeness_feed WHERE source_id = ANY(%s)", [source_ids]
+            "SELECT source_id, feed, delay_s FROM completeness_feed WHERE source_id = ANY(%s)", [list(sources)]
         ).fetchall()
     }
-    for s, name, f, b in conn.execute(
-        """SELECT b.source_id, so.name, b.feed, percentile_disc(0.9) WITHIN GROUP (ORDER BY b.behind_s)
-             FROM completeness_behind b JOIN source so USING (source_id)
-            WHERE b.source_id = ANY(%s) AND b.at > %s AND b.at <= %s GROUP BY 1, 2, 3 HAVING count(*) >= %s""",
-        [source_ids, now - dt.timedelta(days=7), now, RUNS],
+    for s, f, b in conn.execute(
+        """SELECT source_id, feed, percentile_disc(0.9) WITHIN GROUP (ORDER BY behind_s) FROM completeness_behind
+            WHERE source_id = ANY(%s) AND at > %s AND at <= %s GROUP BY 1, 2 HAVING count(*) >= %s""",
+        [list(sources), now - dt.timedelta(days=7), now, RUNS],
     ).fetchall():
-        published = rule_of(name, f).delay_h
+        published = rule_of(sources[int(s)], f).delay_h
         out[int(s), str(f)] = float(b) if published is None else 86400.0 + published * 3600
     return out
 

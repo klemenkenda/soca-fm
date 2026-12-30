@@ -467,7 +467,7 @@ def test_wells_that_come_a_day_after_the_others_are_not_silent(twin):  # noqa: F
                     "INSERT INTO completeness_behind (source_id, feed, at, behind_s) VALUES (%s, %s, %s, %s)",
                     [source, feed, NOW - dt.timedelta(hours=5 * k), 30 * 3600],
                 )
-        found = queries.delays(conn, [source], NOW)
+        found = queries.delays(conn, {source: "arso_hydro"}, NOW)
     assert found[source, "wells"] == (24 + 34) * 3600 and found[source, "other"] == 30 * 3600
 
     def state(hours):

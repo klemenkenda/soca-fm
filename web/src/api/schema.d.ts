@@ -4292,10 +4292,20 @@ export interface components {
              */
             first_day: string;
             /**
+             * First Year
+             * @description The year of `cases`: the first of the battery.
+             */
+            first_year?: number | null;
+            /**
              * Last Day
              * Format: date
              */
             last_day: string;
+            /**
+             * Later
+             * @default []
+             */
+            later: components["schemas"]["BatteryLater"][];
             /**
              * Missing
              * @description Days in between without them; nothing is put in their place.
@@ -4342,7 +4352,7 @@ export interface components {
             round_trip: number;
             /**
              * Smallest Kw
-             * @description And never less than this. Smaller batteries do not scale.
+             * @description Until the end of 2026 also never less than this; later the share is always more. Smaller batteries do not scale.
              */
             smallest_kw: number;
             /**
@@ -4465,6 +4475,24 @@ export interface components {
             /** Value */
             value: number;
         };
+        /**
+         * BatteryLater
+         * @description A later step of the least agreed power, with its cases: all else as in the first year.
+         */
+        BatteryLater: {
+            /**
+             * Cases
+             * @description Only `published`, and only with a network charge.
+             */
+            cases: components["schemas"]["BatteryCase"][];
+            /** Smallest Power */
+            smallest_power: number;
+            /**
+             * Year
+             * @description From this year on, until the next step.
+             */
+            year: number;
+        };
         /** BatteryMonth */
         BatteryMonth: {
             /**
@@ -4505,12 +4533,19 @@ export interface components {
              * Format: date
              */
             first_day: string;
+            /** First Year */
+            first_year?: number | null;
             /**
              * Last Day
              * Format: date
              * @description The last with both prices and measured radiation.
              */
             last_day: string;
+            /**
+             * Later
+             * @default []
+             */
+            later: components["schemas"]["SolarLater"][];
             /**
              * Missing
              * @description Days in between without one of them, left out on all sides.
@@ -12710,7 +12745,7 @@ export interface components {
             round_trip: number;
             /**
              * Smallest Kw
-             * @description And never less than this. Smaller batteries do not scale.
+             * @description Until the end of 2026 also never less than this; later the share is always more. Smaller batteries do not scale.
              */
             smallest_kw: number;
             /**
@@ -12781,6 +12816,18 @@ export interface components {
              * @description Into the battery from the panels.
              */
             stored_kwh: number;
+        };
+        /** SolarLater */
+        SolarLater: {
+            /** Cases */
+            cases: components["schemas"]["SolarCase"][];
+            /** Smallest Power */
+            smallest_power: number;
+            /**
+             * Year
+             * @description As in `/battery`.
+             */
+            year: number;
         };
         /** SolarMonth */
         SolarMonth: {
