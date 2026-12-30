@@ -4,6 +4,13 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Water of the Poljanska Sora from local sensors (code, D-232)
+
+- New source `sora_quality`: oxygen, water temperature, pH and redox potential of two probes at Zminec, every 10 minutes, and their history from 10 December. Restricted: with a login only.
+- New quantity `water_redox` and unit mV.
+- The address of the page is a setting, `SOCA_FM_SORA_QUALITY_URL` in `configs/secrets.env`, and is written nowhere in the repository. Without it the job stops with a message that names the setting.
+- To deploy: pull, set `SOCA_FM_SORA_QUALITY_URL`, restart the loader **and** the API, only then start the job `sora_quality`, then the job `registry`, then build the web. No migration.
+
 ## 2026-12-30: Energy-Charts: a server error counts as no answer (code)
 
 - On 30 December from 15:23 to 15:25 the API answered all six requests of the job with 503. Only no answer, 403 and 429 were noted for the rest of one try a day, so the job would have sent six requests again at every start. Now the first 5xx ends the asking in that run and is noted like the others: the next try is 24 hours later.
