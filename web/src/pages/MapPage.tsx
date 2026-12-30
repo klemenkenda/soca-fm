@@ -6,6 +6,8 @@ import { Trans, useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import { Link } from '../components/Link';
+import type { Map as LeafletInstance } from 'leaflet';
+
 import type { Schemas } from '../api/client';
 import {
   useAlerts,
@@ -240,8 +242,10 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
   );
 }
 
-/** The map of the country or, with a `focus`, of one area: then the places, lists and numbers are those of the area. */
-export function MapPage({ focus }: { focus?: Focus } = {}) {
+/** The map of the country or, with a `focus`, of one area: then the places, lists and numbers are those of the area.
+ * `brief`: on a page with other things, where the layers are put away until asked for and the page says whether the
+ * neighbours belong to it. */
+export function MapPage({ focus, brief = false, onMap }: { focus?: Focus; brief?: boolean; onMap?: (map: LeafletInstance | null) => void } = {}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const now = useNow();
@@ -250,7 +254,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
   const selected = params.get('place') ? Number(params.get('place')) : null;
   const Title = focus ? 'h2' : 'h1'; // the area has a heading of its own above
   const keyOf = (key: string) => (focus ? `${key}-${focus.key}` : key);
-  const [wide, setWide] = useState(false); // the neighbours of the area too
+  const [wide, setWide] = useState(brief && !!focus?.around.length); // the neighbours of the area too
   const ids = useMemo(() => (focus ? [focus.own, ...(wide ? focus.around : [])] : undefined), [focus, wide]);
   const here = useCallback((at: { lon?: number | null; lat?: number | null }) => !focus || lies(focus, at, wide), [focus, wide]);
   const drawn = useMemo(() => focus && { ...focus, wide }, [focus, wide]);
@@ -300,8 +304,10 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
 
   // the layers panel can be put away, and the whole page can fill the screen (the browser's full screen;
   // where there is none, the page covers the window)
-  const [panel, setPanel] = useState(() => localStorage.getItem(PANEL_KEY) !== 'hidden');
-  useEffect(() => localStorage.setItem(PANEL_KEY, panel ? 'shown' : 'hidden'), [panel]);
+  const [panel, setPanel] = useState(() => !brief && localStorage.getItem(PANEL_KEY) !== 'hidden');
+  useEffect(() => {
+    if (!brief) localStorage.setItem(PANEL_KEY, panel ? 'shown' : 'hidden');
+  }, [panel, brief]);
   const page = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState(false);
   useEffect(() => {
@@ -669,7 +675,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
   };
 
   return (
-    <div ref={page} className={css.page} data-panel={panel ? undefined : 'hidden'} data-full={full || undefined}>
+    <div ref={page} className={css.page} data-panel={panel ? undefined : 'hidden'} data-brief={brief || undefined} data-full={full || undefined}>
       {!panel && (
         <div className={css.strip}>
           <button
@@ -721,7 +727,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
         <p className={css.shown}>{t('map.shown', { count: dots.length, n: formatNumber(dots.length, lang) })}</p>
         {dots.some((d) => d.hollow) && <p className={css.hint}>{t('map.hollow')}</p>}
         {focus && <p className={css.hint}>{t('orgMaps.recent')}</p>}
-        {focus && focus.around.length > 0 && (
+        {focus && focus.around.length > 0 && !brief && (
           <label className={css.check}>
             <input type="checkbox" checked={wide} onChange={(e) => setWide(e.target.checked)} />
             {t('orgMaps.wide')}
@@ -1136,6 +1142,7 @@ export function MapPage({ focus }: { focus?: Focus } = {}) {
           basemap={basemap}
           dark={theme === 'dark'}
           onPick={pick}
+          onMap={onMap}
           label={focus ? t('orgMaps.mapOf', { name: focus.name }) : t('map.title')}
           focus={drawn}
         />

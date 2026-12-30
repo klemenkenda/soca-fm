@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The first page of a portal has the normal map (code)
+
+- In place of the drawing of the board: the map of the site, opened on the municipality, with its border, the ground outside pale, the sensors, warnings and power cuts, and the events of the last seven days as marks. The layers are put away until asked for.
+- To deploy: build the web.
+
 ## 2026-12-30: A portal is the whole of SOCA-DT, cut to its municipality (code)
 
 - `/org/<slug>` has the usual menu with its own pages and the name and emblem of the organisation beside "SOCA-DT", and no longer the menu of the whole site. The first page begins with the situation board.
