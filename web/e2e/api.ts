@@ -893,6 +893,57 @@ export function rivers(table: Record<string, Answer>): Record<string, Answer> {
   return table;
 }
 
+/** The rivers with sensors in the water of one of them, and samples of past years. All invented. */
+export function riverWater(table: Record<string, Answer>): Record<string, Answer> {
+  rivers(table);
+  (table['GET /api/v1/org/example']!.body as { boards: string[] }).boards = ['river-water', 'floods'];
+  const HOUR = 3_600_000;
+  const now = Math.floor(Date.now() / HOUR) * HOUR;
+  const iso = (hours: number) => new Date(now + hours * HOUR).toISOString();
+  const old = ['2019-03-12T23:00:00Z', '2020-06-20T22:00:00Z', '2021-09-14T22:00:00Z', '2023-02-08T23:00:00Z', '2024-10-02T22:00:00Z', '2025-06-17T22:00:00Z'];
+  const credit = { ...CREDIT, source: 'example', title: 'Example sensors', attribution: 'The owner of the example' };
+  const sun = (h: number) => Math.cos(((new Date(now + h * HOUR).getUTCHours() - 14) / 24) * 2 * Math.PI);
+  const hours = Array.from({ length: 200 }, (_, i) => i - 199);
+  const data = (series_id: number, unit: string, f: (h: number) => number) => {
+    table[`GET /api/v1/series/${series_id}/data`] = { body: { series_id, unit, start: iso(-336), end: iso(0), resolution: '1h', ts: hours.map(iso), value: hours.map(f), min: null, max: null, attribution: [credit] } };
+  };
+  const sensors = [
+    ['water_temperature', 'Cel', (h: number) => 7 + 0.8 * sun(h) - h / 200], ['water_oxygen', 'mg/L', (h: number) => 11 + 0.6 * sun(h - 2)], ['water_oxygen_saturation', '%', (h: number) => 93 + 6 * sun(h - 2)],
+    ['water_ph', '1', (h: number) => 8 + 0.1 * sun(h - 3)], ['water_redox', 'mV', (h: number) => 310 + 12 * Math.sin(h / 20)],
+  ] as const;
+  const series = (series_id: number, quantity: string, unit: string, value: number, ts: string) => ({ ...SERIES, series_id, quantity, unit, latest: { ts, value } });
+  sensors.forEach(([, unit, f], i) => data(300 + i, unit, f));
+  data(211, 'm3/s', (h) => 9 + 5 * Math.exp(-(((h + 90) / 12) ** 2)));
+  data(320, 'Cel', (h) => 4 + 5 * sun(h));
+  const entity = (entity_id: number, name: string, river: string, list: object[]) => {
+    table[`GET /api/v1/entities/${entity_id}`] = { body: { entity_id, name, type: 'monitoring_station', access_class: 'public', geom_quality: 'exact', lon: 14.66, lat: 45.85, attrs: { water_body: river }, relations: [], attribution: [credit], series: list } };
+  };
+  entity(301, 'Left river, sensors at the lower bridge', 'Left river', sensors.map(([quantity, unit, f], i) => series(300 + i, quantity, unit, f(0), iso(0))));
+  entity(302, 'Right river, the mill', 'Right river', [series(330, 'river_nitrate', 'mg/L', 4.1, old.at(-1)!)]);
+  entity(303, 'Left river, below the town', 'Left river', [series(331, 'river_nitrate', 'mg/L', 5.2, old.at(-1)!), series(332, 'water_ammonium', 'mg/L', 0.01, old.at(-1)!)]);
+  const samples = (series_id: number, value: number[], below: number[]) => {
+    table[`GET /api/v1/series/${series_id}/data`] = { body: { series_id, unit: 'mg/L', start: old[0], end: iso(0), resolution: 'raw', ts: old, value, remarks: below.length ? { below_detection: below } : null, attribution: [credit] } };
+  };
+  samples(330, [3, 4, 3.5, 5, 4.4, 4.1], []);
+  samples(331, [4, 6, 5.5, 7, 6.1, 5.2], []);
+  samples(332, [0.03, 0.01, 0.05, 0.02, 0.01, 0.01], [1, 4, 5]);
+  // the gauges measure the temperature of the water too
+  for (const [i, value] of [6.1, 6.8, 5.9, 6.5, 6.9].entries()) {
+    const gauge = table[`GET /api/v1/entities/${201 + i}`]!.body as { series: object[] };
+    gauge.series = [...gauge.series, series(340 + i, 'water_temperature', 'Cel', value, iso(0)), series(210 + i, 'discharge', 'm3/s', 9, iso(0))];
+  }
+  const rain = table['GET /api/v1/latest']!.body as { items: object[] };
+  const at = (entity_id: number, series_id: number, name: string, ts: string, value: number, unit: string) => ({ ...rain.items[0], entity_id, series_id, name, ts, value, unit });
+  table['GET /api/v1/latest'] = {
+    body: (_: unknown, url: URL) => {
+      const quantity = url.searchParams.get('quantity');
+      const items = quantity === 'water_oxygen' ? [at(301, 301, 'Left river, sensors', iso(0), 11, 'mg/L'), at(302, 333, 'Right river, the mill', old.at(-1)!, 10, 'mg/L'), at(303, 334, 'Left river, below the town', old.at(-1)!, 10, 'mg/L')] : quantity === 'air_temperature' ? [at(304, 320, 'An air station', iso(0), 4, 'Cel')] : rain.items;
+      return { ...rain, quantity, items };
+    },
+  };
+  return table;
+} // prettier-ignore
+
 /** An official warning of ARSO over some of the municipalities of `board`, `from` and `to` in hours from now. */
 export function officialWarning(
   id: number,

@@ -4,9 +4,11 @@ import { lazy } from 'react';
 
 import type { Board } from './board';
 import { useNow as useFloods } from './floods/useNow';
+import { useNow as useRiverWater } from './riverWater/useNow';
 
 export const BOARDS: Board[] = [
   { name: 'floods', label: 'floods.title', icon: 'river', useNow: useFloods, Page: lazy(() => import('./floods/Floods').then((m) => ({ default: m.Floods }))) },
+  { name: 'river-water', label: 'riverWater.title', icon: 'river', useNow: useRiverWater, Page: lazy(() => import('./riverWater/RiverWater').then((m) => ({ default: m.RiverWater }))) },
 ]; // prettier-ignore
 
 /** Those of a portal; a name that this version does not know is passed over. */

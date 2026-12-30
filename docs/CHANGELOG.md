@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: The water of a river, a dashboard of a portal (code)
+
+- `web/src/org/boards/riverWater`: what sensors in a river measure (temperature, oxygen, saturation, pH, redox), what each means, its usual day from the last 14 days, its course beside flow and air temperature, the water temperature at the gauges, and ARSO's laboratory samples over the years. No judgement of the water.
+- Shown where the definition of a portal names `river-water` among its `boards` and oxygen is measured in the municipality. What a reader may not see is left out by the API, as everywhere.
+- To deploy: build the web; an admin adds `river-water` to `boards` and runs `org set`.
+
 ## 2026-12-30: The frame for a portal's own dashboards (code, D-237)
 
 - The definition of a portal takes `boards`, the names of dashboards made for portals: `air-noise`, `traffic`, `safety`, `floods`, `river-water`. `/org/<slug>/dashboards` shows each as a card with a sentence that says how it is now, before the general ones. The dashboards themselves come one by one; a name whose dashboard is not there yet is passed over.
