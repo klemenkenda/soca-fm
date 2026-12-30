@@ -18,7 +18,8 @@
       "title": "Now and announced",
       "now": "Now",
       "coming": "Announced",
-      "over": "The last 30 days",
+      "over": "Interventions, accidents and power cuts of the last 30 days",
+      "all": "All of them, and earlier ones",
       "none": "Nothing is going on or announced.",
       "noneOver": "Nothing in the last 30 days.",
       "since": "Power cuts are collected here since {{cuts}} and official warnings since {{warnings}}, so there is no comparison over the year yet. Not every distributor's cuts are among them."
@@ -41,7 +42,10 @@
       "pick": "Kind",
       "year": "{{year}}: {{n}}",
       "part": "{{year}}, to {{day}}: {{n}}",
-      "mean": "{{kind}}: {{n}} a year in {{from}}–{{to}}"
+      "usual": "{{kind}}: {{n}} in the usual year, the median of {{from}}–{{to}}.",
+      "out": "{{year}} stands out with {{n}}.",
+      "peak": "In {{month}} alone there were {{n}}.",
+      "most": "Most frequent in that month: {{kind}}, {{n}}."
     },
     "months": {
       "title": "Interventions by month",
@@ -50,7 +54,7 @@
     },
     "rate": {
       "title": "Beside the neighbours",
-      "lead": "A year per 1,000 inhabitants, mean of {{from}}–{{to}}. Inhabitants by the census of 2021. A town with a main road or many visitors has more without being less safe.",
+      "lead": "Per 1,000 inhabitants in the usual year, the median of {{from}}–{{to}}, so that a single exceptional year does not count. Inhabitants by the census of 2021. A town with a main road or many visitors has more without being less safe.",
       "calls": "Interventions",
       "crashes": "Road accidents"
     },

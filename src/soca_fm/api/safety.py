@@ -5,12 +5,13 @@ Years and months are compared only as far as the report reaches: the running yea
 from __future__ import annotations
 
 import datetime as dt
+from statistics import median
 from typing import Any
 
 from soca_fm.store.queries.safety import KINDS
 
 ALL_KINDS = (*KINDS, "other")
-YEARS = 5  # whole years for the rate per 1,000 inhabitants, and for the usual month
+YEARS = 5  # whole years behind the usual one, and behind the usual month
 MONTHS = 24
 
 
@@ -29,9 +30,30 @@ def by_kind(rows: list[dict[str, Any]], town: int, years: range) -> dict[str, li
     return {k: [of.get((k, y), 0) for y in years] for k in ALL_KINDS}
 
 
-def rate(count: float, people: int | None, years: int) -> float | None:
-    """A year per 1,000 inhabitants."""
-    return round(1000 * count / people / years, 2) if people and years > 0 else None
+def rate(counts: list[int], people: int | None) -> float | None:
+    """Of the usual year, per 1,000 inhabitants: the median of ``counts``, as one storm would lift a mean to a multiple."""
+    return round(1000 * median(counts) / people, 2) if people and counts else None
+
+
+def peak(rows: list[dict[str, Any]], town: int, years: range) -> dict[str, Any] | None:
+    """Of the year with the most among ``years``: the month with the most, and its most frequent kind. The kind is null where
+    that is "other", as help to ill people is among it."""
+    mine = [r for r in rows if r["entity_id"] == town and r["start"].year in years]
+
+    def most(of: list[dict[str, Any]], key: Any) -> tuple[Any, int]:
+        sums: dict[Any, int] = {}
+        for r in of:
+            sums[key(r)] = sums.get(key(r), 0) + r["n"]
+        return max(sums.items(), key=lambda x: (x[1], str(x[0])))
+
+    if not mine:
+        return None
+    year, n = most(mine, lambda r: r["start"].year)
+    mine = [r for r in mine if r["start"].year == year]
+    month, in_month = most(mine, lambda r: r["start"].replace(day=1))
+    kind, of_kind = most([r for r in mine if r["start"].replace(day=1) == month], lambda r: r["kind"])
+    named = kind in KINDS
+    return {"year": year, "n": n, "month": month, "month_n": in_month, "kind": kind if named else None, "kind_n": of_kind if named else None}  # fmt: skip
 
 
 def months(rows: list[dict[str, Any]], town: int, last: dt.date) -> list[dict[str, Any]]:

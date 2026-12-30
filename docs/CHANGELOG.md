@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Safety and outages, looked over with real data (code, D-237)
+
+- The usual year is the median of the last five whole years and no longer their mean, also per 1,000 inhabitants beside the neighbours: one exceptional year had doubled the mean. A year with at least twice the usual number is named with its number, its month with the most and the most frequent kind in it (`peak`).
+- What is over: interventions, accidents and power cuts of the last 30 days, at most eight lines, and a link to the events for the rest. Official warnings that follow each other for one hazard and region are one line, and count as one.
+- The number of a column is said above it for pointer, touch and arrow keys; every fifth year and every half year is written under its column. The sources stand once, at the end of the page.
+
 ## 2026-12-30: Sensors of a portal that were called silent and are not (code)
 
 - The wells of ARSO: about half of them bring the day before a day after the others. The delay that `completeness/feeds.csv` states (34 h after the end of the day) is no longer replaced by the one learned from the newest value of the whole feed; 73 of 120 wells were called silent for that.

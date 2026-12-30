@@ -9,11 +9,16 @@
 .columns { display: flex; gap: 2px; height: 150px; border-bottom: 1px solid var(--line-strong); }
 /* the whole height answers the pointer, not only the column */
 .columns li { position: relative; flex: 1 1 0; display: flex; align-items: flex-end; min-width: 0; }
-.columns li:hover { background: var(--chip); }
+.columns li[data-at] { background: var(--chip); }
+.columns:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.said { min-height: 1.5em; margin: 0 0 4px; font-size: 14px; font-weight: 600; }
 .columns b { width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; }
 .columns li[data-part] b { background: none; border: 2px dashed var(--accent); border-bottom: 0; }
 .columns i { position: absolute; left: 0; right: 0; border-top: 2px solid var(--fg); }
-.ends { display: flex; justify-content: space-between; margin: 3px 0 8px; font-size: 12px; color: var(--muted); }
+.marks { display: flex; gap: 2px; height: 18px; margin: 3px 0 8px; font-size: 12px; color: var(--muted); }
+/* wider than its column, and in its middle */
+.marks span { display: flex; flex: 1 1 0; justify-content: center; min-width: 0; }
+.marks small { flex: none; font-size: inherit; white-space: nowrap; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .each { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap: 22px 28px; }

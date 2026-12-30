@@ -29,7 +29,7 @@ def safety_and_outages(
     access: Caller,
     area: Annotated[Literal["own", "around"], Query(description="`around`: also the neighbours.")] = "own",
 ) -> Response:
-    """Interventions of the 112 system by kind and year for each municipality, per 1,000 inhabitants, and by month for the
+    """Interventions of the 112 system by kind and year for each municipality, per 1,000 inhabitants in the usual year, and by month for the
     municipality of the portal; road accidents of the police by year and severity; earthquakes located there. Only from what
     the caller may see; a part that is null has nothing. Help with ill people is only in the total and in `other`. What goes
     on now, power cuts and official warnings are events (`/events`); `since` tells from when they are collected."""
@@ -60,11 +60,12 @@ def safety_and_outages(
                 {
                     "entity_id": t["entity_id"],
                     "kinds": (kinds := safety.by_kind(yearly, t["entity_id"], years)),
-                    "rate": safety.rate(sum(sum(v[recent[0] - first : recent[-1] - first + 1]) for v in kinds.values()) if recent else 0, people[t["entity_id"]], len(recent)),
+                    "rate": safety.rate([sum(v[y - first] for v in kinds.values()) for y in recent], people[t["entity_id"]]),
                 }
                 for t in towns
             ],
             "months": safety.months(monthly, own, last),
+            "peak": safety.peak(monthly, own, recent),
         }  # fmt: skip
 
     crashes = None
@@ -88,7 +89,7 @@ def safety_and_outages(
                         name: [sum(of.get((t["entity_id"], y, s), 0) for s in severities) for y in years]
                         for name, severities in (("all", range(5)), ("injured", (2, 3)), ("dead", (4,)))
                     },
-                    "rate": safety.rate(sum(of.get((t["entity_id"], y, s), 0) for y in recent for s in range(5)), people[t["entity_id"]], len(recent)),
+                    "rate": safety.rate([sum(of.get((t["entity_id"], y, s), 0) for s in range(5)) for y in recent], people[t["entity_id"]]),
                 }
                 for t in towns
             ],

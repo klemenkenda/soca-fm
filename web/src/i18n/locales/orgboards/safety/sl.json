@@ -26,7 +26,8 @@
       "title": "Zdaj in napovedano",
       "now": "Zdaj",
       "coming": "Napovedano",
-      "over": "Zadnjih 30 dni",
+      "over": "Intervencije, nesreče in izklopi elektrike v zadnjih 30 dneh",
+      "all": "Vsi, tudi starejši",
       "none": "Nič ne poteka in nič ni napovedano.",
       "noneOver": "V zadnjih 30 dneh ni bilo ničesar.",
       "since": "Izklope elektrike zbiramo od {{cuts}}, uradna opozorila od {{warnings}}, zato primerjave čez leto še ni. Med izklopi niso izklopi vseh distributerjev."
@@ -49,7 +50,10 @@
       "pick": "Vrsta",
       "year": "{{year}}: {{n}}",
       "part": "{{year}}, do {{day}}: {{n}}",
-      "mean": "{{kind}}: {{n}} na leto v obdobju {{from}}–{{to}}"
+      "usual": "{{kind}}: {{n}} v običajnem letu, mediana obdobja {{from}}–{{to}}.",
+      "out": "Izstopa leto {{year}}: {{n}}.",
+      "peak": "Največ v enem mesecu, {{month}}: {{n}}.",
+      "most": "Najpogosteje v tem mesecu: {{kind}}, {{n}}."
     },
     "months": {
       "title": "Intervencije po mesecih",
@@ -58,7 +62,7 @@
     },
     "rate": {
       "title": "Ob sosednjih občinah",
-      "lead": "Na leto na 1000 prebivalcev, povprečje {{from}}–{{to}}. Prebivalci po popisu 2021. Občina z glavno cesto ali veliko obiskovalci jih ima več, pa zato ni manj varna.",
+      "lead": "Na 1000 prebivalcev v običajnem letu, mediana obdobja {{from}}–{{to}}, da eno izjemno leto ne šteje. Prebivalci po popisu 2021. Občina z glavno cesto ali veliko obiskovalci jih ima več, pa zato ni manj varna.",
       "calls": "Intervencije",
       "crashes": "Prometne nesreče"
     },
