@@ -1,5 +1,6 @@
 // The portal of an organisation: who sees it, what of the country is shown on it, and in which order.
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
 import { person, renderApp, stubApi } from '../test/app';
 import { areaAt, nearby, type Org } from './context';
@@ -36,26 +37,35 @@ const TABLE = {
   'GET /api/v1/dashboards': { body: { may_create: false, items: [card('first'), card('other'), card('second')] } },
 }; // prettier-ignore
 
-test('the overview shows what lies there, the own before the neighbours, and nothing of elsewhere', async () => {
+test('the overview shows what lies there, the neighbours only when they are added, and nothing of elsewhere', async () => {
   const calls = stubApi(TABLE);
   await renderApp('/org/example');
   expect(await screen.findByRole('heading', { level: 1, name: 'Example' })).toBeVisible();
   expect(screen.getByRole('img', { name: 'The emblem of Example' })).toHaveAttribute('src', '/api/v1/org/example/emblem');
   const rivers = await screen.findByRole('region', { name: 'Rivers and streams now' });
-  const gauges = await within(rivers).findAllByRole('link', { name: /^Gauge/ });
-  expect(gauges.map((g) => g.textContent)).toEqual(['Gauge here', 'Gauge beside']);
-  const asked = calls.map((c) => new URL(c.url)).find((u) => u.pathname === '/api/v1/latest')!;
-  expect(asked.searchParams.getAll('municipality')).toEqual(['1', '2', '9']);
+  const gauges = async () => (await within(rivers).findAllByRole('link', { name: /^Gauge/ })).map((g) => g.textContent);
+  expect(await gauges()).toEqual(['Gauge here']);
   // what a member sees in this area only is not given without naming it
-  for (const path of ['/api/v1/alerts', '/api/v1/forecasts/warnings', '/api/v1/events'])
-    expect(calls.map((c) => new URL(c.url)).some((u) => u.pathname === path && u.searchParams.getAll('municipality').join() === '1,2,9'), path).toBe(true);
+  const asked = (of: string) => {
+    for (const path of ['/api/v1/latest', '/api/v1/alerts', '/api/v1/forecasts/warnings', '/api/v1/events'])
+      expect(calls.map((c) => new URL(c.url)).some((u) => u.pathname === path && u.searchParams.getAll('municipality').join() === of), path).toBe(true);
+  };
+  asked('1');
   const warnings = screen.getByRole('region', { name: 'Warnings' });
   expect(await within(warnings).findByText(/High water here/)).toBeInTheDocument();
-  expect(within(warnings).queryByText(/Far away/)).toBeNull();
+  expect(within(warnings).queryByText(/Far away|beside/)).toBeNull();
   const incidents = screen.getByRole('region', { name: 'Incidents of the last 24 hours' });
   expect(await within(incidents).findAllByRole('listitem')).toHaveLength(1); // known by its municipality only
   const silent = screen.getByRole('region', { name: 'Stations that have gone silent' });
-  expect((await within(silent).findAllByRole('link')).map((l) => l.textContent)).toEqual(['Silent here', 'Silent beside']);
+  const quiet = async () => (await within(silent).findAllByRole('link')).map((l) => l.textContent);
+  expect(await quiet()).toEqual(['Silent here']);
+
+  await userEvent.click(screen.getByRole('checkbox', { name: 'With the neighbouring municipalities' }));
+  await waitFor(async () => expect(await gauges()).toEqual(['Gauge here', 'Gauge beside']));
+  await waitFor(async () => expect(await quiet()).toEqual(['Silent here', 'Silent beside']));
+  expect(await within(warnings).findByText(/High water beside/)).toBeInTheDocument();
+  expect(within(warnings).queryByText(/Far away/)).toBeNull();
+  asked('1,2,9');
 });
 
 test('its dashboards come in its own order, and one that the reader may not see is left out', async () => {

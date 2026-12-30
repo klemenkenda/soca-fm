@@ -1,5 +1,6 @@
 {
   "for": "Notranja stran za občino. Vidijo jo samo njena skupina in skrbniki.",
+  "reach": "Tudi sosednje občine",
   "nav": {
     "label": "Strani: {{name}}",
     "overview": "Pregled",
@@ -39,11 +40,11 @@
     "more_other": "In še {{count}}."
   },
   "situation": {
-    "lead": "Kaj se zdaj dogaja v občini, ki je obrobljena, in ob njej. Tega, kar je drugje, na tem zemljevidu ni.",
+    "lead": "Kaj se zdaj dogaja tukaj. Tega, kar je drugje, na tem zemljevidu ni.",
     "calm": "Tu se zdaj nič ne dogaja."
   },
   "forecasts": {
-    "lead": "Napovedi za kraje v občini in ob njej. Črte naprej je izračunal model, niso izmerjene; pas pokaže, za koliko se lahko zmoti.",
+    "lead": "Napovedi za tukajšnje kraje. Črte naprej je izračunal model, niso izmerjene; pas pokaže, za koliko se lahko zmoti.",
     "none": "Za tukajšnje kraje še ni napovedi.",
     "about": "O tem modelu",
     "everywhere": "Te številke veljajo za vse kraje, ki jih model napoveduje, ne samo za tukajšnje."

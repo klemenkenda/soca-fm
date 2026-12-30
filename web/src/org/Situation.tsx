@@ -1,4 +1,4 @@
-// The situation board (`pages/Board.tsx`) for the municipality and its neighbours: the same rules and marks, and of
+// The situation board (`pages/Board.tsx`) for the municipality, with its neighbours when they are added: the same rules and marks, and of
 // what goes on only what is there.
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +15,7 @@ import { BoardPicture } from '../pages/Board';
 import { areaAt, useOrg, type Org } from './context';
 import own from './org.module.css';
 
-/** Of what the board has for the country, that of the municipality and its neighbours. */
+/** Of what the board has, that of the municipality and of those neighbours that are shown. */
 export function cutTo(data: BoardData, org: Org): BoardData {
   const areas = [org.municipality, ...org.neighbours];
   const ids = new Set(org.ids);

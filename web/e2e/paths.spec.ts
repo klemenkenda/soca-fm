@@ -2816,6 +2816,10 @@ for (const width of [1280, 390])
     const marks = page.getByRole('list', { name: 'Warnings, events and risks' }).getByRole('listitem');
     await expect(marks.filter({ hasText: 'fire' })).toHaveCount(1);
     await expect(marks.filter({ hasText: 'accident' })).toHaveCount(0);
+    const reach = page.getByRole('checkbox', { name: 'With the neighbouring municipalities' });
+    await expect(reach).not.toBeChecked();
+    await reach.check();
+    await expect(marks.filter({ hasText: 'fire' })).toHaveCount(1);
     await expect(page.getByRole('main')).toHaveCount(1);
     await fits();
     await pages.getByRole('link', { name: 'Forecasts' }).click();

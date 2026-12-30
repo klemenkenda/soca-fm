@@ -14,13 +14,16 @@ export interface OrgPage {
   module?: string;
   /** Key of the name in the locale files. */
   label: string;
+  /** Shows the municipality alone, until the reader adds the neighbours with the switch of the frame. The page needs to
+   * do nothing for it: `useOrg` gives it no neighbours. */
+  reach?: boolean;
   Page: ComponentType;
 }
 
 /** A new page is a line here. The first has no module: everybody has it. */
 export const ORG_PAGES: OrgPage[] = [
-  { path: '', label: 'org.nav.overview', Page: OrgOverview },
-  { path: 'situation', module: 'situation', label: 'org.nav.situation', Page: OrgSituation },
-  { path: 'forecasts', module: 'forecasts', label: 'org.nav.forecasts', Page: OrgForecasts },
+  { path: '', label: 'org.nav.overview', reach: true, Page: OrgOverview },
+  { path: 'situation', module: 'situation', label: 'org.nav.situation', reach: true, Page: OrgSituation },
+  { path: 'forecasts', module: 'forecasts', label: 'org.nav.forecasts', reach: true, Page: OrgForecasts },
   { path: 'dashboards', module: 'dashboards', label: 'org.nav.dashboards', Page: OrgDashboards },
 ];

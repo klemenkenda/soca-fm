@@ -1,5 +1,6 @@
 {
   "for": "An internal page for this municipality. Only its group and the administrators see it.",
+  "reach": "With the neighbouring municipalities",
   "nav": {
     "label": "Pages: {{name}}",
     "overview": "Overview",
@@ -35,11 +36,11 @@
     "more_other": "And {{count}} more."
   },
   "situation": {
-    "lead": "What is going on now in the municipality, outlined, and beside it. What is elsewhere is not on this map.",
+    "lead": "What is going on now here. What is elsewhere is not on this map.",
     "calm": "Nothing is going on here now."
   },
   "forecasts": {
-    "lead": "Forecasts for places in the municipality and beside it. The lines ahead are worked out by a model, not measured; the band shows how far off it may be.",
+    "lead": "Forecasts for places here. The lines ahead are worked out by a model, not measured; the band shows how far off it may be.",
     "none": "There is no forecast for a place here yet.",
     "about": "About this model",
     "everywhere": "These numbers are for all the places the model forecasts, not only for those here."

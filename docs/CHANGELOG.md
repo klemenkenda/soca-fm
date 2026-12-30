@@ -6,8 +6,15 @@ Times are local (CET) unless marked UTC.
 
 ## 2026-12-30: The portal of an organisation: its situation board (code)
 
-- `/org/<slug>/situation`: the situation board for the municipality and its neighbours, with the same rules and marks. The board of the country (`/board`) looks as before.
-- To deploy: after the first part of the portal; build the web.
+- `/org/<slug>/situation`: the situation board for the municipality alone, with the same rules and marks. The board of the country (`/board`) looks as before.
+- The overview, the board and the forecasts show the own municipality only; a switch adds the neighbours, and it holds from page to page.
+- To deploy: build the web.
+
+## 2026-12-30: The portal's sensors with their alerts, and no water supply by municipality (code, D-233)
+
+- `/org/{slug}/sensors` gives members the open alerts on data of the stations in the own municipality. Those of the neighbours, and `/alerts` itself, stay as they were: for operators.
+- Answers cut with `municipality=` leave out water sources, water treatment and reservoirs for all but admins.
+- To deploy: with the portal (0041), `jobs restart api`. No migration of its own.
 
 ## 2026-12-30: A portal for an organisation, first part (code)
 

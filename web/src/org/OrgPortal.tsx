@@ -1,6 +1,6 @@
 // The portal of an organisation, such as a municipality: its name and emblem, a navigation of its own, and pages that
-// show only what lies there and beside it. For its members and admins; everybody else is told that there is no such page.
-import { Suspense, useMemo } from 'react';
+// show only what lies there, and beside it when the reader asks. For its members and admins; everybody else is told that there is no such page.
+import { Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Route, Routes, useParams } from 'react-router';
 
@@ -13,7 +13,7 @@ import en from '../i18n/locales/org/en.json';
 import sl from '../i18n/locales/org/sl.json';
 import { NotFound } from '../pages/NotFound';
 import { useOrgAnswer, type OrgAnswer } from './api';
-import { OrgContext, type Area, type Box, type Org } from './context';
+import { alone, OrgContext, type Area, type Box, type Org } from './context';
 import css from './org.module.css';
 import { ORG_PAGES, type OrgPage } from './pages';
 
@@ -55,7 +55,23 @@ export function OrgPortal() {
 function Frame({ answer, base }: { answer: OrgAnswer; base: MapBase }) {
   const { t } = useTranslation();
   const org = useMemo(() => orgOf(answer, base), [answer, base]);
+  const [wide, setWide] = useState(false); // holds from page to page
+  const near = useMemo(() => (wide ? org : alone(org)), [org, wide]);
   const pages = pagesOf(answer.modules);
+  const draw = ({ reach, Page }: OrgPage) =>
+    reach ? (
+      <OrgContext value={near}>
+        {org.neighbours.length > 0 && (
+          <label className={css.reach}>
+            <input type="checkbox" checked={wide} onChange={(e) => setWide(e.target.checked)} />
+            {t('org.reach')}
+          </label>
+        )}
+        <Page />
+      </OrgContext>
+    ) : (
+      <Page />
+    );
   const root = `/org/${encodeURIComponent(org.slug)}`;
   return (
     <OrgContext value={org}>
@@ -81,7 +97,7 @@ function Frame({ answer, base }: { answer: OrgAnswer; base: MapBase }) {
       </nav>
       <Suspense fallback={<Loading />}>
         <Routes>
-          {pages.map(({ path, Page }) => (path === '' ? <Route key="first" index element={<Page />} /> : <Route key={path} path={path} element={<Page />} />))}
+          {pages.map((p) => (p.path === '' ? <Route key="first" index element={draw(p)} /> : <Route key={p.path} path={p.path} element={draw(p)} />))}
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>

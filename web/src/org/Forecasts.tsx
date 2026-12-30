@@ -1,4 +1,4 @@
-// The forecasts for places in the municipality and beside it: the groups that have any there, each with its model, how
+// The forecasts for places in the municipality, and beside it when the neighbours are added: the groups that have any there, each with its model, how
 // good it is, and its curves with the band. A model on trial comes as a group of its own, once it is good enough.
 import { useQueries } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
