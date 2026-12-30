@@ -4,6 +4,11 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-31: The wheel over a map in a dashboard scrolls the page (code)
+
+- A map in the middle of a page took the wheel: whoever scrolled past it zoomed it out to the whole country, and the page stood still. In the dashboards of a portal, on the page of one event and on the page of sensors the wheel now scrolls the page; the map is zoomed with its buttons, a double click or two fingers.
+- To deploy: build the web.
+
 ## 2026-12-31: A long laboratory value on a phone (web)
 
 - First page of a portal on a phone: a sample below what the laboratory can find is written over two lines; it reached out of its card.

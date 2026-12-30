@@ -96,7 +96,7 @@ function Place({ event, name, where }: { event: EventItem; name: string; where: 
   const dots = useMemo((): Dot[] => [{ id: event.event_id, lon: event.lon!, lat: event.lat!, colour: signOf(event).colour, tip: [name, where].filter(Boolean) }], [event, name, where]);
   return (
     <div className={css.map}>
-      <LeafletMap base={base.data} dots={dots} cells={[]} cellDeg={0.05} selected={selected} basemap="muted" dark={theme === 'dark'} onPick={() => undefined} label={t('orgEvents.map')} focus={focus} />
+      <LeafletMap inPage base={base.data} dots={dots} cells={[]} cellDeg={0.05} selected={selected} basemap="muted" dark={theme === 'dark'} onPick={() => undefined} label={t('orgEvents.map')} focus={focus} />
     </div>
   ); // prettier-ignore
 }

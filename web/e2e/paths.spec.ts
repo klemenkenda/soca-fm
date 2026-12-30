@@ -1,7 +1,7 @@
 // The paths of plan 15's acceptance: open the situation, click a station, see its chart with the
 // thresholds; search the catalogue and download a CSV; acknowledge an alert; switch the language.
 // (Running a saved scenario waits for plan 14.)
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { ALERT, ANALYST, ANONYMOUS, answers, arrivals, assistant, assistedAlerts, board, city, cityAir, cityWater, dashboards, floodTile, fromFile, indicator, news, officialWarning, OPERATOR, org, people, power, radiation, READER, refusedOn, rivers, riverWater, roadBreaks, scenarios, serveApi, silentSource, sunPrice } from './api';
 import { area } from './area';
@@ -3122,6 +3122,23 @@ for (const width of [1280, 390])
       await page.screenshot({ path: info.outputPath(`river-water-${width}${dark ? '-dark' : ''}.png`), fullPage: true });
     });
 
+/** The municipality fills a good part of a map in a page, and still does after the page was scrolled with the wheel over it. */
+async function staysOnMunicipality(page: Page, map: Locator) {
+  const share = () =>
+    map.evaluate((el) => {
+      const [all, own] = [el.getBoundingClientRect(), [...el.querySelectorAll('.leaflet-focus-pane path')].at(-1)?.getBoundingClientRect()];
+      return own ? Math.max(own.width / all.width, own.height / all.height) : 0;
+    });
+  await map.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect.poll(share).toBeGreaterThan(0.6);
+  const before = await page.evaluate(() => scrollY);
+  await map.hover();
+  await page.mouse.wheel(0, 300);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before);
+  await page.waitForTimeout(400); // a zoom would have begun by now
+  expect(await share()).toBeGreaterThan(0.6);
+}
+
 for (const width of [1280, 390])
   test(`getting around a city at ${width} pixels: full car parks, empty stations, and the slowest counters`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
@@ -3139,6 +3156,8 @@ for (const width of [1280, 390])
     await expect(roads).toContainText('The 8 slowest of 15 counters');
     await expect(roads.getByRole('listitem').first()).toContainText('Counter 7');
     await expect(roads.locator('.leaflet-container')).toBeVisible();
+    await staysOnMunicipality(page, map.locator('.leaflet-container'));
+    await staysOnMunicipality(page, roads.locator('.leaflet-container'));
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     expect(api.unexpected).toEqual([]);
     await page.screenshot({ path: info.outputPath(`city-traffic-${width}.png`), fullPage: true });
@@ -3175,6 +3194,7 @@ for (const width of [1280, 390])
       await expect(wells).toContainText('4.80 m below the surface');
       await expect(wells).toContainText('The height of the surface at this well is not known');
       await expect(wells.locator('.leaflet-container')).toBeVisible();
+      await staysOnMunicipality(page, wells.locator('.leaflet-container'));
       const year = page.getByRole('region', { name: 'Through the year' });
       const said = await year.getByText(/usually .* m below the surface/).textContent();
       await year.getByRole('slider').press('Home');
