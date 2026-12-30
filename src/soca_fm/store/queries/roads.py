@@ -16,6 +16,7 @@ Conn = psycopg.Connection[Any]
 Row = dict[str, Any]
 
 BIKES = ("bikes_available", "docks_free")
+PARKS = ("vacant_spaces",)
 WEATHER = ("road_surface_temperature", "water_film_thickness", "visibility", "air_temperature", "wind_speed")
 
 
@@ -44,13 +45,14 @@ def lanes(conn: Conn, access: Access, towns: list[int]) -> list[Row]:
 
 
 def newest(conn: Conn, access: Access, towns: list[int], codes: tuple[str, ...], kind: str, hours: int) -> list[Row]:
-    """The newest value of these quantities at places of a kind (``bike_station``), or at the stations of road
+    """The newest value of these quantities at places of a kind (``bike_station``, ``car_park``), or at the stations of road
     weather (``road``), not older than ``hours``. A value with a masking flag is None: a station out of order."""
-    of = "e.type = 'bike_station'" if kind == "bike_station" else "so.name = 'nap'"
+    of = {"road": "so.name = 'nap'", "car_park": "e.type = 'car_park'"}.get(kind, "e.type = 'bike_station'")
     return _rows(
         conn,
         f"""SELECT s.series_id, s.source_id, s.entity_id, e.name, ST_X(p.pt) AS lon, ST_Y(p.pt) AS lat, q.code AS quantity,
-                   s.unit, l.ts, CASE WHEN f.masks THEN NULL ELSE o.value END AS value, (e.attrs->>'docks')::float8 AS docks
+                   s.unit, l.ts, CASE WHEN f.masks THEN NULL ELSE o.value END AS value, (e.attrs->>'docks')::float8 AS docks,
+                   (s.meta #>> '{{raw,capacity}}')::float8 AS capacity, s.first_ts
               FROM series s JOIN source so ON so.source_id = s.source_id JOIN quantity q ON q.quantity_id = s.quantity_id
               JOIN entity e ON e.entity_id = s.entity_id AND {existing("e")} JOIN series_latest l ON l.series_id = s.series_id
               JOIN obs o ON o.series_id = l.series_id AND o.ts = l.ts LEFT JOIN flag f ON f.flag_id = o.flag
@@ -64,4 +66,4 @@ def newest(conn: Conn, access: Access, towns: list[int], codes: tuple[str, ...],
     )
 
 
-__all__ = ["BIKES", "WEATHER", "lanes", "newest"]
+__all__ = ["BIKES", "PARKS", "WEATHER", "lanes", "newest"]

@@ -60,6 +60,16 @@ def test_the_speed_against_the_usual_one():
     assert R.pace([of("a", "veh_per_h", 1, 300, back=90)], hours, NOW) is None
 
 
+def test_usual_free_spaces_only_from_three_weeks():
+    count = lambda t: (40 if t.dayofweek < 5 else 90) + t.hour  # noqa: E731
+    hours = R.vehicles(lane(1, 25 * 24, count), [1])
+    since = NOW - pd.Timedelta(days=25)
+    assert R.usual_free(hours, since, NOW) == (50, 18)  # Friday, 10 o'clock: workdays alone, and not today
+    assert R.usual_free(hours, NOW - pd.Timedelta(days=20), NOW) == (None, 0)
+    assert R.usual_free(hours[-24:], since, NOW) == (None, 0)  # too few days in which it counted
+    assert R.usual_free(hours[:0], since, NOW) == (None, 0)
+
+
 def test_the_dashboard_of_a_portal(portal):  # noqa: F811
     twin, who, _ = portal  # noqa: F811
     now = dt.datetime.now(dt.UTC).replace(minute=0, second=0, microsecond=0)
@@ -115,3 +125,51 @@ def test_the_dashboard_of_a_portal(portal):  # noqa: F811
     (road,) = ask("around").weather
     assert not road.own and road.values["road_surface_temperature"].value == -2
     assert who["outsider"].get(V1 + "/org/example/boards/traffic").status_code == 404
+
+
+def test_the_car_parks_and_bicycles_of_a_city(portal):  # noqa: F811
+    twin, who, _ = portal  # noqa: F811
+    now = dt.datetime.now(dt.UTC).replace(minute=0, second=0, microsecond=0)
+    with twin.connect() as conn:
+        one = lambda q, *a: conn.execute(q, a).fetchone()[0]  # noqa: E731
+        for code in ("vacant_spaces", "bikes_available"):
+            conn.execute("INSERT INTO quantity (code, unit, name_en, name_sl) VALUES (%s, '1', %s, %s) ON CONFLICT DO NOTHING", [code, code, code])  # fmt: skip
+        conn.execute("INSERT INTO entity_type (code, name_en, name_sl, geom_kind) VALUES ('bike_station', 'b', 'b', 'point'), ('car_park', 'c', 'c', 'point') ON CONFLICT DO NOTHING")  # fmt: skip
+
+        def put(source, access, kind, place, quantity, rows, capacity=None, placed=True, days=1):
+            s = one("INSERT INTO source (name, title, domain, publisher, access_class) VALUES (%s, %s, 'mobility', 'x', %s) ON CONFLICT (name) DO UPDATE SET access_class = excluded.access_class RETURNING source_id", source, source, access)  # fmt: skip
+            e = one("INSERT INTO entity (type, name, geom, attrs) VALUES (%s, %s, CASE WHEN %s THEN ST_SetSRID(ST_MakePoint(14.45, 46.2), 4326) END, '{}') RETURNING entity_id", kind, place, placed)  # fmt: skip
+            i = one(
+                "INSERT INTO series (key, source_id, entity_id, quantity_id, variable, unit, statistic, kind, access_class, meta, first_ts) "
+                "SELECT %s, %s, %s, quantity_id, code, unit, 'instant', 'measured', %s, %s, %s FROM quantity WHERE code = %s RETURNING series_id",
+                f"c:{place}", s, e, access, json.dumps({"raw": {"capacity": capacity}}), now - dt.timedelta(days=days), quantity,
+            )  # fmt: skip
+            with conn.cursor() as cur:
+                cur.executemany("INSERT INTO obs (series_id, ts, value, flag) VALUES (%s, %s, %s, 0)", [(i, *r) for r in rows])  # fmt: skip
+            conn.execute("INSERT INTO series_latest (series_id, ts, value) VALUES (%s, %s, %s)", [i, *rows[0]])
+
+        long = [(now - dt.timedelta(hours=h), 30) for h in range(26 * 24)]
+        put("parks", "restricted", "car_park", "Long read", "vacant_spaces", long, 80, days=26)
+        put("parks", "restricted", "car_park", "New", "vacant_spaces", [(now, 0)], 50)
+        put("parks", "restricted", "car_park", "More free than spaces", "vacant_spaces", [(now, 60)], 50)
+        put("parks", "restricted", "car_park", "Silent", "vacant_spaces", [(now - dt.timedelta(hours=9), 5)], 50)
+        put("parks", "restricted", "car_park", "Nowhere", "vacant_spaces", [(now, 5)], 50, placed=False)
+        put("wheels", "public", "bike_station", "Station", "bikes_available", [(now, 0)])
+
+    def ask():
+        r = who["member"].get(V1 + "/org/example/boards/city-traffic")
+        assert r.status_code == 200 and "no-store" in r.headers["cache-control"], r.text
+        return models.CityTraffic.model_validate(r.json())
+
+    closed = ask()  # the bicycles are public, of the car parks nothing is said
+    assert closed.parks == [] and [b.name for b in closed.bikes] == ["Station"]
+    assert {c.source for c in closed.attribution} == {"wheels"}
+    with twin.connect() as conn:
+        auth.users.grant(conn, SYSTEM, "parks", group_id=conn.execute("SELECT group_id FROM user_group").fetchone()[0])
+    got = {p.name: p for p in ask().parks}
+    assert set(got) == {"Long read", "New", "More free than spaces"}
+    assert (got["Long read"].free, got["Long read"].capacity, got["Long read"].usual) == (30, 80, 30)
+    assert got["Long read"].days >= 3
+    assert (got["New"].free, got["New"].usual, got["New"].days) == (0, None, 0)
+    assert got["More free than spaces"].capacity is None
+    assert who["outsider"].get(V1 + "/org/example/boards/city-traffic").status_code == 404

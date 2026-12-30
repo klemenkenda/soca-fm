@@ -13,6 +13,13 @@ Times are local (CET) unless marked UTC.
 - Under "Now and ahead" and under the last 7 days of the board stands which distributor's power cuts are not here (`useCutsGap`), as on the dashboard of safety: a list without a cut is else read as no cut.
 - To deploy: build the web.
 
+## 2026-12-30: Getting around the city, a dashboard of a portal (code, D-237)
+
+- New board `city-traffic` (`GET /org/{slug}/boards/city-traffic`): car parks with their free spaces, the fullest first, bicycle stations without a bicycle or without a free dock, a map of both, and the road counters. The usual free spaces at this hour are said only after three weeks of counts; before that the page says since when we count. Car parks are shown by the reader's rights; one without a position is in no municipality and does not appear.
+- Traffic and bicycles, with more than 12 counters: the eight slowest against their usual speed are a list, all are on a map, and the course of a day has a list to choose from.
+- Board of a portal: a road counter without vehicles sends 0 km/h, which was averaged with the other direction and halved its speed. It is no speed now, as on the dashboard of traffic.
+- To deploy: pull, `jobs restart api`, build the web. No portal names the new board yet.
+
 ## 2026-12-30: Events of a portal lead to their page (code)
 
 - On the first page, the board, the maps and the dashboards of a portal an event leads to `/org/<slug>/events/<id>`; several at one place, or a count, lead to the search that finds them. `?around=1` adds the neighbouring municipalities to the search.

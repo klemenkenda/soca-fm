@@ -1,0 +1,7 @@
+/* Many places of one kind on a map, with what the colours mean below it. */
+.map { position: relative; height: 420px; margin-top: 14px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-s); isolation: isolate; }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
+@media (max-width: 640px) {
+  .map { height: 340px; }
+}

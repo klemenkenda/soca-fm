@@ -2254,6 +2254,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/org/{slug}/boards/city-traffic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Car parks and bicycle stations of a city
+         * @description The car parks the caller may see with their free spaces, beside the usual ones in this hour once three weeks of
+         *     counts are there, and the bicycle stations with their free bikes and docks. A car park without a position is in no
+         *     municipality and so not among them. The road counters are in `boards/traffic`. Empty lists: nothing of it is there.
+         */
+        get: operations["city_traffic_api_v1_org__slug__boards_city_traffic_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/org/{slug}/boards/safety": {
         parameters: {
             query?: never;
@@ -4869,6 +4891,52 @@ export interface components {
              */
             means: (number | null)[];
         };
+        /** CarPark */
+        CarPark: {
+            /**
+             * Capacity
+             * @description Null: not known, or fewer than the spaces said to be free.
+             */
+            capacity?: number | null;
+            /**
+             * Days
+             * @description So many such days are behind `usual`.
+             */
+            days: number;
+            /** Entity Id */
+            entity_id: number;
+            /**
+             * Free
+             * @description Null: marked as out of order.
+             */
+            free?: number | null;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Name */
+            name: string;
+            /** Own */
+            own: boolean;
+            /** Series Id */
+            series_id: number;
+            /**
+             * Since
+             * Format: date-time
+             * @description Of its first count here.
+             */
+            since: string;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /**
+             * Usual
+             * @description Mean in this hour of such days; null below three weeks of counts.
+             */
+            usual?: number | null;
+        };
         /** Catalogue */
         Catalogue: {
             /**
@@ -5371,6 +5439,34 @@ export interface components {
              * @description Who made the product and what it is called.
              */
             text: string;
+        };
+        /** CityTraffic */
+        CityTraffic: {
+            /**
+             * Area
+             * @enum {string}
+             */
+            area: "own" | "around";
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Attribution
+             * @default []
+             */
+            attribution: components["schemas"]["Credit"][];
+            /** Bikes */
+            bikes: components["schemas"]["PlaceValues"][];
+            /**
+             * Day
+             * @description What today is.
+             * @enum {string}
+             */
+            day: "work" | "off";
+            /** Parks */
+            parks: components["schemas"]["CarPark"][];
         };
         /**
          * ClosedEntity
@@ -21913,6 +22009,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AirNoise"];
+                };
+            };
+            /** @description No such thing, or not one the caller may see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description An argument cannot be used. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests; `Retry-After` says when to try again. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The database is not available. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    city_traffic_api_v1_org__slug__boards_city_traffic_get: {
+        parameters: {
+            query?: {
+                /** @description `around`: also in the neighbours. */
+                area?: "own" | "around";
+            };
+            header?: never;
+            path: {
+                /** @description The portal's name in addresses. */
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CityTraffic"];
                 };
             };
             /** @description No such thing, or not one the caller may see. */

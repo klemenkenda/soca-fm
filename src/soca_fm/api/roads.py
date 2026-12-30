@@ -17,6 +17,7 @@ KINDS = ("work", "off")
 FRESH = pd.Timedelta(hours=1)  # older counts say nothing about the road now
 PACE_DAYS = 14  # as the map of the traffic has it: the speed in free traffic, from hours in which vehicles passed
 PACE_HOURS = 12
+PARK_DAYS = 21  # a car park read for less has no usual number of free spaces
 
 
 def vehicles(values: pd.DataFrame, lanes: list[int]) -> pd.Series:
@@ -95,6 +96,16 @@ def last_hour(hours: pd.Series, usual: dict[str, dict[str, Any] | None], now: pd
         "usual": of["means"][at.hour] if of else None,
         "days": of["days"] if of else 0,
     }
+
+
+def usual_free(hours: pd.Series, since: pd.Timestamp, now: pd.Timestamp) -> tuple[int | None, int]:
+    """The usual free spaces of a car park in this hour of such a day, of the whole days before today, and on how many
+    days it stands. ``hours``: hourly means by the local start of the hour; ``since``: its first count."""
+    if hours.empty or now - since < pd.Timedelta(days=PARK_DAYS):
+        return None, 0
+    past = hours[(hours.index >= now.normalize() - pd.Timedelta(days=DAYS)) & (hours.index < now.normalize())]
+    same = [float(v) for t, v in past.items() if t.hour == now.hour and kind(t.date()) == kind(now.date())]
+    return (round(sum(same) / len(same)), len(same)) if len(same) >= FEWEST_DAYS else (None, 0)
 
 
 def today(hours: pd.Series, now: pd.Timestamp) -> list[int | None]:

@@ -1,0 +1,48 @@
+{
+  "cityTraffic": {
+    "title": "Po mestu",
+    "now": {
+      "parks": "Prosta parkirna mesta: {{n}} (parkirišč: {{all}}).",
+      "tight": "Polno ali skoraj polno: {{names}}.",
+      "bikes": "Postaje s kolesi: brez koles {{empty}}, brez prostega mesta {{full}}, vseh {{all}}.",
+      "old": "V zadnjih urah ni prišlo nič novega."
+    },
+    "parks": {
+      "title": "Parkirišča",
+      "lead": "Prosta mesta po zadnjem štetju, najbolj polna najprej.",
+      "at": "Štetje: {{time}}",
+      "free": "prostih: {{n}}",
+      "of": "od {{all}} mest",
+      "out": "ne deluje",
+      "usual_one": "ob tej uri običajno {{n}} ({{count}} dan)",
+      "usual_two": "ob tej uri običajno {{n}} ({{count}} dneva)",
+      "usual_few": "ob tej uri običajno {{n}} ({{count}} dnevi)",
+      "usual_other": "ob tej uri običajno {{n}} ({{count}} dni)",
+      "notYet": "Običajno število ob tej uri bo tu po treh tednih štetja. Štetje se tu začne {{day}}.",
+      "share": "{{name}}: prosto {{share}} %"
+    },
+    "bikes": {
+      "title": "Postaje s kolesi",
+      "lead": "Postaje, kjer kolesa zdaj ne morete vzeti ali vrniti.",
+      "empty": "Brez koles ({{n}})",
+      "full": "Brez prostega mesta ({{n}})",
+      "none": "Nobena.",
+      "rest": "Na drugih postajah ({{n}}) je mogoče oboje.",
+      "out": "Ne delujejo ali nimajo zanesljivega štetja: {{n}}."
+    },
+    "map": {
+      "title": "Na zemljevidu",
+      "choose": "Kaj pokazati",
+      "parks": "Parkirišča",
+      "bikes": "Kolesa",
+      "label": "Zemljevid: {{what}}",
+      "enough": "prosta mesta",
+      "tight": "prosta manj kot desetina ali nič",
+      "unknown": "ni znano",
+      "both": "kolesa in prosta mesta",
+      "one": "brez koles ali brez prostega mesta",
+      "bikesFree": "koles: {{n}}",
+      "docksFree": "prostih mest: {{n}}"
+    }
+  }
+}

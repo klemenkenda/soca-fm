@@ -26,7 +26,10 @@
       "usualSpeed": "usually {{v}} km/h",
       "slow": "slower than usual",
       "empty": "no speed: no vehicles, or the usual one is not known",
-      "hour": "The last whole hour, {{hour}}"
+      "hour": "The last whole hour, {{hour}}",
+      "many": "The {{n}} slowest of {{all}} counters against their usual speed; all of them are on the map below.",
+      "asUsual": "at about the usual speed",
+      "map": "Map of the road counters"
     },
     "course": {
       "title": "The course of a day",

@@ -165,6 +165,30 @@ class RoadsBikes(Model):
     attribution: list[Credit] = []
 
 
+class CarPark(Model):
+    entity_id: int
+    name: str
+    lon: float
+    lat: float
+    own: bool
+    series_id: int
+    ts: dt.datetime
+    free: int | None = Field(None, description="Null: marked as out of order.")
+    capacity: int | None = Field(None, description="Null: not known, or fewer than the spaces said to be free.")
+    since: dt.datetime = Field(description="Of its first count here.")
+    usual: int | None = Field(None, description="Mean in this hour of such days; null below three weeks of counts.")
+    days: int = Field(description="So many such days are behind `usual`.")
+
+
+class CityTraffic(Model):
+    at: dt.datetime
+    area: Literal["own", "around"]
+    day: Literal["work", "off"] = Field(description="What today is.")
+    parks: list[CarPark]
+    bikes: list[PlaceValues]
+    attribution: list[Credit] = []
+
+
 class SafetyTown(Model):
     entity_id: int
     name: str
