@@ -59,6 +59,13 @@ Times are local (CET) unless marked UTC.
 - `GET /latest?municipality=` takes some hundredths of a second in place of about one for 15 municipalities: what measures is found first, and only of that is it asked where it lies.
 - To deploy: pull, `jobs restart api`, build the web.
 
+## 2026-12-30: Levels of wells at 0 m above the sea are marked as wrong (code and a repair of marks)
+
+- ARSO's archive has a 0 where nothing was measured: 8,351 daily levels in 87 wells, 1950 to 2016. Two wells, Medno (0841) and Gomilsko (0370), have nothing above 0 at all: 184 values below it. All 8,535 get the mark `invalid`, so charts, means and the training data leave them out. No value changes, none is deleted.
+- The rule (`arso_hydro.mark_levels`) holds for every table fetched from now on: 0 and below is wrong, unless the well's other levels lie below 10 m. That spares the wells by the coast (Brestovica, Klariči), which have no 0.
+- `python -m soca_fm.store.well_level_marks` counts and writes nothing; `--apply` marks the store day by day and then the files.
+- To deploy, in this order: pull; `python -m soca_fm.store.well_level_marks` (must say 8535 `to_mark`, 88 `wells`); not beside the backup, the loader's check or the job of the means: `python -m soca_fm.store.well_level_marks --apply` (must end with `written_by_loader` 0 and `left` 0); then `python -m soca_fm.store.stale --minutes 180 --rows 1000000000`, once for this and for the days of the river samples if that is still to be done. Without it the job of the night makes the means of these 421 months again, over some nights.
+
 ## 2026-12-30: Events of a portal lead to their page (code)
 
 - On the first page, the board, the maps and the dashboards of a portal an event leads to `/org/<slug>/events/<id>`; several at one place, or a count, lead to the search that finds them. `?around=1` adds the neighbouring municipalities to the search.
