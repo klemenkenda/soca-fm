@@ -140,7 +140,7 @@ test('the menu has the pages of the portal, and the tab its name', async () => {
   await renderApp('/org/example');
   const menu = await screen.findByRole('navigation', { name: 'Main menu' });
   const links = within(menu).getAllByRole('link');
-  expect(links.map((l) => l.getAttribute('href'))).toEqual(['/org/example', '/org/example/dashboards', '/org/example/forecasts', '/org/example/licences']);
+  expect(links.map((l) => l.getAttribute('href'))).toEqual(['/org/example', '/org/example/alerts', '/org/example/dashboards', '/org/example/forecasts', '/org/example/licences']);
   await waitFor(() => expect(document.title).toBe('SOCA-DT · Example'));
   expect(screen.queryByRole('link', { name: 'The whole of SOCA-DT' })).toBeNull();
 });
