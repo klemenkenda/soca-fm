@@ -4,6 +4,12 @@ What was changed on the machines and in the repository, newest first. Code chang
 history; this file also records what git does not: settings, folders, installed tools, restarts.
 Times are local (CET) unless marked UTC.
 
+## 2026-12-30: Sensors of a portal that were called silent and are not (code)
+
+- The wells of ARSO: about half of them bring the day before a day after the others. The delay that `completeness/feeds.csv` states (34 h after the end of the day) is no longer replaced by the one learned from the newest value of the whole feed; 73 of 120 wells were called silent for that.
+- An archive that is not asked again for newer values (`once` in `feeds.csv`: `arso_meteo`, the rivers of `arso_hydro`) is `off` with the new reason `archive`, not silent, and has no share of the last 30 days.
+- To deploy: pull, `jobs restart api`, build the web.
+
 ## 2026-12-30: "What if" in a portal: landslides and wildfire (code)
 
 - New: `/org/<slug>/what-if`, for a portal whose definition has the module `scenarios`: how many buildings, residents (estimate, to the nearest ten) and important facilities stand in the zones of landslides and wildfire by degree, and the share of the buildings beside the neighbours. The sums are those of `GET /exposure`; no scenario is run and no right is new.

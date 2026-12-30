@@ -73,7 +73,8 @@
       "season": "measures only in a part of the year",
       "ended": "nothing for 90 days or more",
       "irregular": "comes without a fixed rhythm",
-      "elsewhere": "the same quantity comes from this station by another way"
+      "elsewhere": "the same quantity comes from this station by another way",
+      "archive": "an archive that we have not read for newer values yet"
     },
     "last": "Last value {{age}}",
     "never": "No value yet",
