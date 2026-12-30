@@ -90,7 +90,7 @@
     "sending_other": "od {{count}} merilnih mest pošilja podatke",
     "silent": "Ne pošiljajo: {{names}}{{more}}",
     "ofMark": "{{share}} % prve visokovodne vrednosti",
-    "flowNote": "Pretok zdaj in najvišji v napovedi modela; ni uradna napoved. Črta kaže delež prve visokovodne vrednosti.",
+    "flowNote": "Pretok zdaj in najvišji v napovedi modela; ni uradna napoved.",
     "official": "ARSO: {{hazard}}, {{severity}}",
     "warningFrom": "opozorilo ({{hazard}}) od {{from}}",
     "warningNow": "velja opozorilo ({{hazard}})",
