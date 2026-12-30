@@ -1,0 +1,58 @@
+{
+  "orgMaps": {
+    "wide": "The neighbouring municipalities too",
+    "mapOf": "Map: {{name}}",
+    "objectsOf": "Map of objects: {{name}}",
+    "objectsAbout": "What stands in {{name}}: roads, bridges, watercourses, fire stations and more. What lies outside is pale. Choose what to show; a click on an object says what is known of it."
+  },
+  "orgSensors": {
+    "title": "Sensors",
+    "lead": "Which measuring places work and which need a look. The measurements belong to different owners; who owns a place is written beside it.",
+    "area": "Area",
+    "own": "This municipality",
+    "around": "With the neighbours",
+    "none": "There is no measuring place here that you may see.",
+    "nobody": "No place is in this state.",
+    "all": "All",
+    "at": "As of {{time}}",
+    "mapOf": "Map of the measuring places",
+    "list": "Measuring places",
+    "well_one": "The one measuring place works.",
+    "well_other": "All {{n}} measuring places work.",
+    "calm": "No measuring place needs a look.",
+    "look_one": "{{n}} of {{of}} measuring places needs a look.",
+    "look_other": "{{n}} of {{of}} measuring places need a look.",
+    "state": { "works": "Works", "partly": "Works in part", "late": "Late", "silent": "Silent", "off": "Not expected" },
+    "means": {
+      "works": "sends as usual",
+      "partly": "sends, but some of its measurements do not come",
+      "late": "the next value should have come already",
+      "silent": "nothing for much longer than usual",
+      "off": "nothing is expected now, so this is no fault"
+    },
+    "reason": {
+      "season": "measures only in a part of the year",
+      "ended": "nothing for 90 days or more",
+      "irregular": "comes without a fixed rhythm"
+    },
+    "last": "Last value {{age}}",
+    "never": "No value yet",
+    "since": "Silent since {{time}} ({{long}})",
+    "missing_one": "{{n}} of {{of}} measurements does not come: {{names}}",
+    "missing_other": "{{n}} of {{of}} measurements do not come: {{names}}",
+    "owner": "Owner of the data",
+    "restricted": "not public",
+    "details_one": "{{n}} measurement",
+    "details_other": "{{n}} measurements",
+    "what": "Measurement",
+    "value": "Last value",
+    "when": "When",
+    "how": "State",
+    "share": "Came in 30 days",
+    "shareHint": "Of the values that should have come in the last 30 whole days. A dash: not known.",
+    "usual": "usually every {{every}}",
+    "alerts": "Open alerts on the data",
+    "alertSince": "{{title}}, since {{time}}",
+    "openPlace": "Open the place"
+  }
+}

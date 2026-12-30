@@ -58,6 +58,7 @@ import { FieldLegend } from '../components/map/FieldLegend';
 import { busy, fieldOf } from '../components/map/fields';
 import { DOSE_LEVELS, doseColour, doseLevel, RADIATION_SOURCE } from '../components/map/radiation';
 import cutCss from '../components/cuts/cuts.module.css';
+import { lies, reaches, type Focus } from '../components/map/focus';
 import css from '../components/map/map.module.css';
 import { TypeWord } from '../components/map/PlantSign';
 import { inDrawingOrder, lookOf, PACES, slowOnes } from '../components/map/traffic';
@@ -126,9 +127,9 @@ const leaf = (g: MapSite['groups'][number]) => `${KIND_OF[g.kind] ?? 'measured'}
 const isLive = (s: MapSite, now: number) => s.last_ts != null && now - Date.parse(s.last_ts) < LIVE_S * 1000;
 
 /** The layers switched off, as saved; null until someone chooses (then only measured places show). */
-function readOff(): Set<string> | null {
+function readOff(key: string): Set<string> | null {
   try {
-    const saved = localStorage.getItem(OFF_KEY);
+    const saved = localStorage.getItem(key);
     return saved == null ? null : new Set(JSON.parse(saved) as string[]);
   } catch {
     return null;
@@ -238,14 +239,20 @@ function Drawer({ id, onClose }: { id: number; onClose: () => void }) {
   );
 }
 
-export function MapPage() {
+/** The map of the country or, with a `focus`, of one area: then the places, lists and numbers are those of the area. */
+export function MapPage({ focus }: { focus?: Focus } = {}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const now = useNow();
   const [theme] = useTheme();
   const [params, setParams] = useSearchParams();
   const selected = params.get('place') ? Number(params.get('place')) : null;
-  const sites = useMapSites();
+  const Title = focus ? 'h2' : 'h1'; // the area has a heading of its own above
+  const keyOf = (key: string) => (focus ? `${key}-${focus.key}` : key);
+  const [wide, setWide] = useState(false); // the neighbours of the area too
+  const ids = useMemo(() => (focus ? [focus.own, ...(wide ? focus.around : [])] : undefined), [focus, wide]);
+  const here = useCallback((at: { lon?: number | null; lat?: number | null }) => !focus || lies(focus, at, wide), [focus, wide]);
+  const sites = useMapSites(ids);
   const base = useMapBase();
   const sources = useSources(lang);
   const types = useEventTypes(lang);
@@ -265,7 +272,8 @@ export function MapPage() {
   const alerts = useAlerts(operator && dataAlerts ? ['hazard', 'values'] : ['hazard'], lang);
   const missing = useMissing(lang, operator && dataAlerts);
 
-  const [saved, setSaved] = useState<Set<string> | null>(readOff);
+  const [offKey, baseKey, trafficKey] = [keyOf(OFF_KEY), keyOf(BASE_KEY), keyOf(TRAFFIC_KEY)];
+  const [saved, setSaved] = useState<Set<string> | null>(() => readOff(keyOf(OFF_KEY)));
   const [open, setOpen] = useState<Set<string>>(() => new Set(['measured']));
   const [search, setSearch] = useState('');
   const [liveOnly, setLiveOnly] = useState(false);
@@ -279,13 +287,13 @@ export function MapPage() {
   const serious = useMemo(() => new Set(seriousOnly ? ['traffic_accident'] : []), [seriousOnly]);
   const densityData = useEventDensities(long ? shownLayers : [], long, serious);
   const [basemap, setBasemap] = useState<Basemap>(() => {
-    const b = localStorage.getItem(BASE_KEY);
+    const b = localStorage.getItem(keyOf(BASE_KEY));
     return b && b in BASEMAPS ? (b as Basemap) : 'osm'; // OpenStreetMap unless chosen otherwise
   });
   useEffect(() => {
-    if (saved) localStorage.setItem(OFF_KEY, JSON.stringify([...saved]));
-  }, [saved]);
-  useEffect(() => localStorage.setItem(BASE_KEY, basemap), [basemap]);
+    if (saved) localStorage.setItem(offKey, JSON.stringify([...saved]));
+  }, [saved, offKey]);
+  useEffect(() => localStorage.setItem(baseKey, basemap), [basemap, baseKey]);
 
   // the layers panel can be put away, and the whole page can fill the screen (the browser's full screen;
   // where there is none, the page covers the window)
@@ -396,16 +404,16 @@ export function MapPage() {
   const expected = useExpected(lang);
   // a value outside its possible range says nothing of the place: no alert mark; the place itself stays
   const [alertItems, wrongPlaces] = useMemo(() => {
-    const all = alerts.data?.items ?? [];
+    const all = (alerts.data?.items ?? []).filter(here);
     const wrong = all.filter((a) => glyphOf(a) === 'range');
     // a station that sends nothing has one mark, not one per measurement
     const silent =
       operator && dataAlerts && missing.data
-        ? [...missing.data.places, ...missing.data.sources.flatMap((s) => s.places)].map((p) => placeAsAlert(p, t))
+        ? [...missing.data.places, ...missing.data.sources.flatMap((s) => s.places)].map((p) => placeAsAlert(p, t)).filter(here)
         : [];
     return [[...all.filter((a) => glyphOf(a) !== 'range'), ...silent], new Set(wrong.map((a) => a.entity_id ?? a.subject)).size];
-  }, [alerts.data, missing.data, operator, dataAlerts, t]);
-  const coming = useMemo(() => expected.data?.items ?? [], [expected.data]);
+  }, [alerts.data, missing.data, operator, dataAlerts, t, here]);
+  const coming = useMemo(() => (expected.data?.items ?? []).filter(here), [expected.data, here]);
   const marks: AlertMark[] = useMemo(
     () =>
       // what is expected lies under what is measured at the same place
@@ -431,10 +439,15 @@ export function MapPage() {
   // ARSO's warnings are for areas: the outline in the colour of the warning, broken before it begins
   const [showOfficial, setShowOfficial] = useState(true);
   const official = useOfficial();
+  const warnings = useMemo(
+    () => (focus ? official.items.filter((o) => reaches(focus, o.geometry)) : official.items),
+    [official.items, focus],
+  );
+  const warningCount = focus ? byArea(warnings).length : official.groups.length;
   const areas: Area[] = useMemo(
     () =>
       showOfficial
-        ? byArea(official.items).map((group) => ({
+        ? byArea(warnings).map((group) => ({
             ids: group.map((o) => o.id),
             geometry: group[0]!.geometry,
             colour: SEVERITY_COLOUR[group[0]!.severity],
@@ -453,7 +466,7 @@ export function MapPage() {
             ],
           }))
         : [],
-    [showOfficial, official.items, t, lang],
+    [showOfficial, warnings, t, lang],
   );
   const placesShown = useMemo(
     () =>
@@ -466,11 +479,11 @@ export function MapPage() {
   const liveCount = useMemo(() => (sites.data?.sites ?? []).filter((s) => isLive(s, now)).length, [sites.data, now]);
 
   // traffic now: each direction of a counter against its usual speed, and the jams reported
-  const [showTraffic, setShowTraffic] = useState(() => localStorage.getItem(TRAFFIC_KEY) === 'on');
-  useEffect(() => localStorage.setItem(TRAFFIC_KEY, showTraffic ? 'on' : 'off'), [showTraffic]);
+  const [showTraffic, setShowTraffic] = useState(() => localStorage.getItem(trafficKey) === 'on');
+  useEffect(() => localStorage.setItem(trafficKey, showTraffic ? 'on' : 'off'), [showTraffic, trafficKey]);
   const traffic = useMapTraffic().data;
-  const counters = useMemo(() => traffic?.counters ?? [], [traffic]);
-  const jams = useMemo(() => traffic?.jams ?? [], [traffic]);
+  const counters = useMemo(() => (traffic?.counters ?? []).filter(here), [traffic, here]);
+  const jams = useMemo(() => (traffic?.jams ?? []).filter(here), [traffic, here]);
   const slow = useMemo(() => slowOnes(counters), [counters]);
   const nameOfCounter = (c: (typeof counters)[number]) => [c.name, c.direction].filter(Boolean).join(', ');
   const speedOf = useCallback(
@@ -558,7 +571,7 @@ export function MapPage() {
     [allCuts, liveCuts, cutsOn, laterCuts, cutsNow],
   );
   const { points: cutPoints, words: cutWords } = useCutPoints(cuts);
-  const unplacedCuts = liveCuts ? cutItems.length - allCuts.length : 0;
+  const unplacedCuts = liveCuts && !focus ? cutItems.length - allCuts.length : 0;
   const cells: HeatCell[] = useMemo(() => {
     const found: { lon: number; lat: number; group: string; n: number; magnitude?: number | null }[] = [];
     if (long) {
@@ -601,6 +614,7 @@ export function MapPage() {
   const cellDeg = (long ? densityData.find(Boolean)?.cell_deg : summary.data?.cell_deg) ?? 0.05;
   /** What is known of a layer's number: of a long period only once the layer is on. */
   const totalOf = (g: string) => {
+    if (focus) return undefined; // the numbers are those of the country
     const cutsNumber = cutsKnown ? cutItems.length : undefined;
     const n = long ? densityData.find((d) => d?.type === g)?.n : g === 'power_cut' ? cutsNumber : (eventTotals.get(g) ?? 0);
     const closed = CLOSED_SOURCE[g];
@@ -670,7 +684,7 @@ export function MapPage() {
       )}
       <aside className={css.side} aria-label={t('map.layers')} hidden={!panel}>
         <div className={css.sideHead}>
-          <h1 className={css.title}>{t('map.title')}</h1>
+          <Title className={css.title}>{t('map.title')}</Title>
           <button
             type="button"
             className={css.minimize}
@@ -703,6 +717,12 @@ export function MapPage() {
         </div>
         <p className={css.shown}>{t('map.shown', { count: dots.length, n: formatNumber(dots.length, lang) })}</p>
         {dots.some((d) => d.hollow) && <p className={css.hint}>{t('map.hollow')}</p>}
+        {focus && focus.around.length > 0 && (
+          <label className={css.check}>
+            <input type="checkbox" checked={wide} onChange={(e) => setWide(e.target.checked)} />
+            {t('orgMaps.wide')}
+          </label>
+        )}
         {/* the places on the map as a list, for the keyboard and screen readers (plan 15 step 24) */}
         <details className={css.asList}>
           <summary>{t('map.asList')}</summary>
@@ -725,7 +745,7 @@ export function MapPage() {
             <p className={css.hint}>{t('map.listMore', { n: formatNumber(placesShown.length - 300, lang) })}</p>
           )}
         </details>
-        {titleOf.has('drinking_water') && (
+        {!focus && titleOf.has('drinking_water') && (
           <p className={css.hint}>
             <Trans i18nKey="waterAreas.elsewhere">
               x<Link to="/objects?layer=water">x</Link>
@@ -738,7 +758,7 @@ export function MapPage() {
           <label className={css.check}>
             <input type="checkbox" checked={showOfficial} onChange={(e) => setShowOfficial(e.target.checked)} />
             <span className={css.srcName}>{t('official.title')}</span>
-            <span className={css.n}>{formatNumber(official.groups.length, lang)}</span>
+            <span className={css.n}>{formatNumber(warningCount, lang)}</span>
           </label>
           <label className={css.check}>
             <input type="checkbox" checked={showAlerts} onChange={(e) => setShowAlerts(e.target.checked)} />
@@ -756,9 +776,11 @@ export function MapPage() {
               <span className={css.srcName}>{t('alerts.data')}</span>
             </label>
           )}
-          <div className={css.official}>
-            <OfficialWarnings />
-          </div>
+          {!focus && ( // the list is that of the whole country
+            <div className={css.official}>
+              <OfficialWarnings />
+            </div>
+          )}
           <LeftOut marked places={wrongPlaces} to="/alerts?class=values" />
           {alerts.isSuccess && alertItems.length === 0 && wrongPlaces === 0 && (
             <p className={css.hint}>{t('alerts.none')}</p>
@@ -977,7 +999,7 @@ export function MapPage() {
                     <label className={`${css.check} ${css.sub}`}>
                       <input type="checkbox" checked={roadOn} onChange={(e) => setRoadOn(e.target.checked)} />
                       <span className={css.srcName}>{t('map.roadWeather')}</span>
-                      <span className={css.n}>{roadOn ? formatCount(road.points.length, lang) : ''}</span>
+                      <span className={css.n}>{roadOn && !focus ? formatCount(road.points.length, lang) : ''}</span>
                     </label>
                     {road.points.length > 0 && (
                       <ul className={roadCss.legend}>
@@ -1031,7 +1053,7 @@ export function MapPage() {
           {police && police.start && (
             <p className={css.hint}>
               {t('map.policeUntil', { from: formatLocalDay(police.start, lang), to: formatLocalDay(police.end, lang) })}
-              {police.unplaced > 0 && ` ${t('map.eventsUnplaced', { n: formatNumber(police.unplaced, lang) })}`}
+              {police.unplaced > 0 && !focus && ` ${t('map.eventsUnplaced', { n: formatNumber(police.unplaced, lang) })}`}
             </p>
           )}
         </section>
@@ -1110,7 +1132,8 @@ export function MapPage() {
           basemap={basemap}
           dark={theme === 'dark'}
           onPick={pick}
-          label={t('map.title')}
+          label={focus ? t('orgMaps.mapOf', { name: focus.name }) : t('map.title')}
+          focus={focus}
         />
         <div className={css.tools}>
           <button

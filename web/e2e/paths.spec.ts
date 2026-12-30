@@ -2820,3 +2820,63 @@ for (const width of [1280, 390])
     await expect(page.getByText('Dashboards chosen for this municipality.')).toBeVisible();
     await fits();
   });
+
+for (const width of [1280, 390])
+  test(`the sensors and the maps of a portal at ${width} pixels: what needs a look, whose it is, and the area alone`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const table = org(answers(READER));
+    (table['GET /api/v1/org/example']!.body as { modules: string[] }).modules = ['sensors', 'map', 'objects'];
+    const now = new Date().toISOString();
+    const before = new Date(Date.now() - 30 * 3600_000).toISOString();
+    const series = (series_id: number, quantity_name: string, state: string, more: object = {}) => ({
+      series_id, source: 'example', quantity: null, quantity_name, variable: null, name: null, unit: 'Cel', state, reason: null, last_ts: now, last_value: 1.5, flag: null,
+      interval_s: 600, late_after_s: 3000, silent_after_s: 23400, silent_since: null, share_30d: 0.978, alerts: [], ...more,
+    }); // prettier-ignore
+    const station = (entity_id: number, name: string, state: string, list: object[], more: object = {}) => ({
+      entity_id, name, type: 'monitoring_station', kind: null, lon: 14.6 + entity_id / 100, lat: 45.8, municipality_id: 1, state, last_ts: now, silent_since: null,
+      sources: [{ name: 'example', title: 'Example feed', publisher: 'The owner of the example with a rather long name', restricted: true }], series: list, ...more,
+    }); // prettier-ignore
+    const quiet = { silent_since: before, last_ts: before };
+    table['GET /api/v1/org/example/sensors'] = {
+      body: {
+        at: now, area: 'own', alerts_shown: false, attribution: [], totals: { stations: 3, works: 1, partly: 1, late: 0, silent: 1, off: 0 },
+        stations: [
+          station(5, 'Mill', 'works', [series(50, 'Air temperature', 'works')]),
+          station(6, 'Bridge', 'partly', [series(60, 'Water level', 'works'), series(61, 'Humidity', 'silent', quiet)]),
+          station(7, 'School', 'silent', [series(70, 'PM10', 'silent', quiet)], quiet),
+        ],
+      },
+    }; // prettier-ignore
+    const type = (code: string, name: string, n: number) => ({ code, name, geom_kind: 'point', critical: true, n, n_placed: n, sources: [] });
+    table['GET /api/v1/entities/types'] = { body: { items: [type('fire_station', 'Fire station', 12), type('reservoir', 'Reservoir', 3)], networks: [], attribution: [] } };
+    const api = await serveApi(page, table);
+    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    const seen = async (name: string) => info.attach(`${name}-${width}`, { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.goto('/org/example/sensors');
+    await expect(page.getByText('2 of 3 measuring places need a look.')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3 })).toHaveText(['School', 'Bridge', 'Mill']);
+    await expect(page.getByText('1 of 2 measurements does not come: Humidity')).toBeVisible();
+    await page.getByText('2 measurements', { exact: true }).click();
+    await expect(page.getByRole('link', { name: 'Humidity' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Map of the measuring places' })).toBeVisible();
+    await fits();
+    await seen('sensors');
+
+    const pages = page.getByRole('navigation', { name: 'Pages: Municipality of Example' });
+    await pages.getByRole('link', { name: 'Map', exact: true }).click();
+    const map = page.getByRole('region', { name: 'Map: Municipality of Example' });
+    await expect(map).toBeVisible();
+    await expect(map.locator('.leaflet-focus-pane path')).toHaveCount(4); // what is pale, two neighbours, the border
+    const asked = api.made.map((r) => new URL(r.url())).filter((u) => u.pathname === '/api/v1/map/sites');
+    expect(asked.map((u) => u.searchParams.getAll('municipality').length)).toEqual([1]);
+    await fits();
+    await seen('map');
+
+    await pages.getByRole('link', { name: 'Objects' }).click();
+    await expect(page.getByText('12 objects on the map')).toBeVisible();
+    await expect(page.getByText('Reservoir')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Map of objects: Municipality of Example' })).toBeVisible();
+    await fits();
+    await seen('objects');
+  });

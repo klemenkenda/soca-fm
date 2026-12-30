@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { Schemas } from '../api/client';
-import { useEntity, useEntitySearch, useEntityTypes, useMapBase, useMapGrid, useSources, useWaterAreas, useWaterNow } from '../api/queries';
+import { useEntity, useEntitySearch, useEntityTypes, useMapBase, useMapGrid, useMe, useSources, useWaterAreas, useWaterNow } from '../api/queries';
 import { Attribution } from '../components/Attribution';
 import { EntityDrawer } from '../components/map/EntityDrawer';
 import { corners, FIRST, GROUPS, lookOf, SECTIONS_FROM, type Look } from '../components/map/entityKinds';
@@ -19,6 +19,7 @@ import { PLANT_KINDS, PLANT_TYPES, typeWord, type PlantKind } from '../component
 import own from '../components/map/entityMap.module.css';
 import { FLOODS_FROM, floodTiles, type Flood } from '../components/map/floodZones';
 import { BASEMAPS, LeafletMap, resolve, tipOf, type Basemap } from '../components/map/Leaflet';
+import { lies, type Focus } from '../components/map/focus';
 import css from '../components/map/map.module.css';
 import { useEntityLayer } from '../components/map/useEntityLayer';
 import { useGridLayer } from '../components/map/useGridLayer';
@@ -50,6 +51,7 @@ const NETWORK_COLOUR: Record<Network, string> = { roads: 'var(--dim)', rivers: '
 const NONE: never[] = [];
 const WATER_AREA = 'drinking_water_area';
 const NO_PLACES: WaterPlace[] = [];
+const NO_AREAS: WaterArea[] = [];
 const WATER_PANE = 'water-today';
 const LAKE_M = 11_000; // the width of the map that holds the whole of Lake Cerknica
 
@@ -60,9 +62,14 @@ function riverWidth(widthClass: number, zoom: number): number {
   return 0.6 + 0.4 * widthClass;
 }
 
-function readOn(): Set<string> {
+/** What a municipality sees first: also what it looks after itself, and the lines by which one finds one's way. */
+const FIRST_IN_AREA = [...FIRST, 'pharmacy', 'bridge', 'watercourse', 'school'];
+/** Parts of the supply of drinking water: on the map of an area for admins only. */
+const NOT_IN_AREA = new Set(['water_source', 'water_treatment', 'reservoir']);
+
+function readOn(key: string, first: string[]): Set<string> {
   try {
-    const saved = localStorage.getItem(ON_KEY);
+    const saved = localStorage.getItem(key);
     if (saved) {
       const on = new Set(JSON.parse(saved) as string[]);
       // who switched everything off wants an empty map
@@ -72,12 +79,12 @@ function readOn(): Set<string> {
   } catch {
     // what is saved cannot be read: start as a first visit
   }
-  return new Set(FIRST);
+  return new Set(first);
 }
 
-function readPlantsOff(): Set<PlantKind> {
+function readPlantsOff(key: string): Set<PlantKind> {
   try {
-    const saved = JSON.parse(localStorage.getItem(PLANTS_OFF_KEY) ?? '[]') as PlantKind[];
+    const saved = JSON.parse(localStorage.getItem(key) ?? '[]') as PlantKind[];
     return new Set(saved.filter((k) => PLANT_KINDS.includes(k)));
   } catch {
     return new Set();
@@ -133,7 +140,9 @@ function Sign({ look, kind, glyph }: { look: Look; kind: string; glyph?: Glyph }
   );
 }
 
-export function EntityMapPage() {
+/** The map of the objects of the country or, with a `focus`, of one area. Then the types and their
+ * numbers are those of the area. */
+export function EntityMapPage({ focus }: { focus?: Focus } = {}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const [theme] = useTheme();
@@ -141,7 +150,7 @@ export function EntityMapPage() {
   const [params, setParams] = useSearchParams();
   const selected = params.get('entity') ? Number(params.get('entity')) : null;
   // the electricity grid by itself, a view of its own with an address of its own
-  const grid = params.get('view') === 'grid';
+  const grid = !focus && params.get('view') === 'grid';
   const gridData = useMapGrid(grid);
   /** Where the page goes: the view and the layer stay as they are unless told otherwise, the chosen object does not. */
   const go = useCallback(
@@ -156,13 +165,24 @@ export function EntityMapPage() {
       ),
     [setParams],
   );
-  const types = useEntityTypes(lang);
+  const ids = useMemo(() => (focus ? [focus.own] : undefined), [focus]);
+  const types = useEntityTypes(lang, ids);
+  const admin = useMe().data?.role === 'admin';
+  const hides = useCallback((code: string) => focus != null && !admin && NOT_IN_AREA.has(code), [focus, admin]);
+  const known = useMemo(
+    () => (types.data?.items ?? []).filter((x) => !focus || (x.n_placed > 0 && !hides(x.code))),
+    [types.data, focus, hides],
+  );
+  const Title = focus ? 'h2' : 'h1'; // the area has a heading of its own above
+  const keyOf = (key: string) => (focus ? `${key}-${focus.key}` : key);
+  const [onKey, plantsKey, baseKey] = [keyOf(ON_KEY), keyOf(PLANTS_OFF_KEY), keyOf(BASE_KEY)];
+  const first = focus ? FIRST_IN_AREA : FIRST;
   const base = useMapBase();
 
-  const [on, setOn] = useState(readOn);
-  const [plantsOff, setPlantsOff] = useState(readPlantsOff);
+  const [on, setOn] = useState(() => readOn(onKey, first));
+  const [plantsOff, setPlantsOff] = useState(() => readPlantsOff(plantsKey));
   const [plantsOpen, setPlantsOpen] = useState(true);
-  const [networks, setNetworks] = useState<Set<Network>>(new Set());
+  const [networks, setNetworks] = useState<Set<Network>>(() => new Set(focus ? ['roads'] : []));
   const [flood, setFlood] = useState<Flood | null>(null);
   const sources = useSources(lang);
   const mayWater = sources.data?.items.some((s) => s.name === 'drinking_water') ?? false;
@@ -177,20 +197,24 @@ export function EntityMapPage() {
     if (el) cameFor.current = false;
   }, []);
   const waterAreas = useWaterAreas(mayWater && waterOn);
+  const waterItems = useMemo(
+    () => (focus ? waterAreas.data?.items.filter((a) => lies(focus, a)) : waterAreas.data?.items) ?? NO_AREAS,
+    [waterAreas.data, focus],
+  );
   const [folded, setFolded] = useState<Set<string>>(new Set(['measuring']));
   const [search, setSearch] = useState('');
   const [basemap, setBasemap] = useState<Basemap>(() => {
-    const b = localStorage.getItem(BASE_KEY);
+    const b = localStorage.getItem(baseKey);
     return b && b in BASEMAPS ? (b as Basemap) : 'muted'; // a quiet ground: the colours are the objects'
   });
   useEffect(() => {
-    localStorage.setItem(ON_KEY, JSON.stringify([...on]));
-    for (const [key] of LATER) localStorage.setItem(key, '1');
-  }, [on]);
-  useEffect(() => localStorage.setItem(PLANTS_OFF_KEY, JSON.stringify([...plantsOff].sort())), [plantsOff]);
-  useEffect(() => localStorage.setItem(BASE_KEY, basemap), [basemap]);
+    localStorage.setItem(onKey, JSON.stringify([...on]));
+    if (onKey === ON_KEY) for (const [key] of LATER) localStorage.setItem(key, '1');
+  }, [on, onKey]);
+  useEffect(() => localStorage.setItem(plantsKey, JSON.stringify([...plantsOff].sort())), [plantsOff, plantsKey]);
+  useEffect(() => localStorage.setItem(baseKey, basemap), [basemap, baseKey]);
 
-  const byCode = useMemo(() => new Map((types.data?.items ?? []).map((x) => [x.code, x])), [types.data]);
+  const byCode = useMemo(() => new Map(known.map((x) => [x.code, x])), [known]);
   const nameOf = useCallback((code: string) => byCode.get(code)?.name ?? plainCode(code), [byCode]);
   // the two types of power plants are one line of the list, which opens into the kinds
   const plants = useMemo(() => {
@@ -207,7 +231,7 @@ export function EntityMapPage() {
     setOn((o) => changed(o, PLANT_TYPES, kinds.length > 0));
   };
   const groups = useMemo(() => {
-    const some = (types.data?.items ?? []).filter((x) => x.n > 0);
+    const some = known.filter((x) => x.n > 0);
     return GROUPS.map((g) => {
       const place = (x: EntityType) => (g.types.includes(x.code) ? g.types.indexOf(x.code) : g.types.length);
       return {
@@ -216,7 +240,7 @@ export function EntityMapPage() {
           .sort((a, b) => place(a) - place(b)),
       };
     }).filter((g) => g.types.length > 0);
-  }, [types.data, mayWater]);
+  }, [known, mayWater]);
   const missing = useMemo(
     () =>
       (types.data?.items ?? [])
@@ -305,8 +329,8 @@ export function EntityMapPage() {
     go({});
   };
   const waterPlaces = useMemo(
-    () => (!grid && waterOn && waterAreas.data ? placesOf(waterAreas.data.items) : NO_PLACES),
-    [grid, waterOn, waterAreas.data],
+    () => (!grid && waterOn && waterAreas.data ? placesOf(waterItems) : NO_PLACES),
+    [grid, waterOn, waterAreas.data, waterItems],
   );
   const pickWater = useCallback(
     (ids: number[]) => {
@@ -318,9 +342,9 @@ export function EntityMapPage() {
   const pickPlace = useCallback((p: WaterPlace) => pickWater(p.areas.map((a) => a.entity_id)), [pickWater]);
   const waterChoice = useMemo<WaterChoice | null>(() => {
     if (!water || !waterAreas.data) return null;
-    const byId = new Map(waterAreas.data.items.map((a) => [a.entity_id, a]));
+    const byId = new Map(waterItems.map((a) => [a.entity_id, a]));
     return { areas: water.ids.flatMap((id) => byId.get(id) ?? []), open: water.open == null ? null : byId.get(water.open) ?? null };
-  }, [water, waterAreas.data]);
+  }, [water, waterAreas.data, waterItems]);
   const waterAt = waterChoice?.areas[0];
   useWaterAreaLayer(map, waterPlaces, { chosen: waterAt ? `${waterAt.lat},${waterAt.lon}` : null, onPick: pickPlace });
   const pickFromList = (a: WaterArea) => {
@@ -410,7 +434,8 @@ export function EntityMapPage() {
   }, [map, outline, dark]);
 
   const word = search.trim();
-  const found = useEntitySearch(word, lang);
+  const found = useEntitySearch(word, lang, ids);
+  const foundItems = (found.data?.items ?? []).filter((e) => !hides(e.type));
   const pickFound = (e: { entity_id: number; type: string }) => {
     if (grid || e.type !== WATER_AREA || !mayWater) return pick(e.entity_id);
     pickWater([e.entity_id]);
@@ -428,9 +453,9 @@ export function EntityMapPage() {
   return (
     <div className={css.page} data-full={full || undefined}>
       <aside className={css.side} aria-label={t('entityMap.title')}>
-        <h1 className={css.title}>{t('entityMap.title')}</h1>
-        <p className={css.hint}>{t('entityMap.about')}</p>
-        <div className={own.views} role="group" aria-label={t('grid.views')}>
+        <Title className={css.title}>{t('entityMap.title')}</Title>
+        <p className={css.hint}>{focus ? t('orgMaps.objectsAbout', { name: focus.name }) : t('entityMap.about')}</p>
+        {!focus && <div className={own.views} role="group" aria-label={t('grid.views')}>
           <button type="button" aria-pressed={!grid} onClick={() => go({ grid: false })}>
             {t('grid.allObjects')}
           </button>
@@ -440,7 +465,7 @@ export function EntityMapPage() {
             }}>
             {t('grid.title')}
           </button>
-        </div>
+        </div>}
         <input
           type="search"
           className={css.search}
@@ -451,7 +476,7 @@ export function EntityMapPage() {
         />
         {word.length >= 2 && found.data && (
           <ul className={`${css.unplaced} ${own.found}`} aria-label={t('entityMap.found')}>
-            {found.data.items.map((e) => (
+            {foundItems.map((e) => (
               <li key={e.entity_id}>
                 <button type="button" aria-pressed={e.entity_id === selected} onClick={() => pickFound(e)}>
                   <span className={css.srcName}>{placeName(e.name, t)}</span>
@@ -461,7 +486,7 @@ export function EntityMapPage() {
                 </button>
               </li>
             ))}
-            {found.data.items.length === 0 && <li className={css.hint}>{t('entityMap.notFound')}</li>}
+            {foundItems.length === 0 && <li className={css.hint}>{t('entityMap.notFound')}</li>}
           </ul>
         )}
         {grid ? (
@@ -471,7 +496,7 @@ export function EntityMapPage() {
           {() => (
             <>
               <div className={css.actions}>
-                <button type="button" onClick={() => setOn(new Set(FIRST))}>
+                <button type="button" onClick={() => setOn(new Set(first))}>
                   {t('entityMap.first')}
                 </button>
                 <button type="button" onClick={() => setOn(new Set())}>
@@ -558,7 +583,7 @@ export function EntityMapPage() {
                                     ))}
                                   </ul>
                                 )}
-                                <p className={own.lack}>{t('entityMap.plantsHint')}</p>
+                                {!focus && <p className={own.lack}>{t('entityMap.plantsHint')}</p>}
                                 {plants.placed < plants.n && (
                                   <p className={own.lack}>
                                     {t('entityMap.unplaced', { n: formatCount(plants.n - plants.placed, lang) })}
@@ -582,7 +607,7 @@ export function EntityMapPage() {
                             {x.code === 'road_segment' && x.n_placed > 0 && on.has(x.code) && Math.round(zoom) < SECTIONS_FROM && (
                               <p className={own.lack}>{t('entityMap.zoomInRoads')}</p>
                             )}
-                            {x.code === 'small_power_plant' && x.n_placed > 0 && <p className={own.lack}>{t('entityMap.plantsHint')}</p>}
+                            {!focus && x.code === 'small_power_plant' && x.n_placed > 0 && <p className={own.lack}>{t('entityMap.plantsHint')}</p>}
                             {x.n_placed < x.n && (
                               <p className={own.lack}>
                                 {x.n_placed === 0
@@ -645,12 +670,12 @@ export function EntityMapPage() {
                   </label>
                   {waterOn && waterAreas.isError && <p className={css.hint} role="alert">{t('waterAreas.failed')}</p>}
                   {waterOn && waterAreas.data && (
-                    <WaterAreasPanel areas={waterAreas.data.items} since={waterAreas.data.since} onPick={pickFromList} />
+                    <WaterAreasPanel areas={waterItems} since={waterAreas.data.since} onPick={pickFromList} />
                   )}
                 </section>
               )}
 
-              {missing.length > 0 && (
+              {!focus && missing.length > 0 && (
                 <section className={css.block} aria-labelledby="missing-title">
                   <h2 id="missing-title">{t('entityMap.missing')}</h2>
                   <p className={css.hint}>{t('entityMap.missingHint')}</p>
@@ -675,7 +700,8 @@ export function EntityMapPage() {
           dark={dark}
           onPick={pick}
           onMap={setMap}
-          label={t('entityMap.title')}
+          label={focus ? t('orgMaps.objectsOf', { name: focus.name }) : t('entityMap.title')}
+          focus={focus}
         />
         <div className={css.tools}>
           <button
@@ -711,7 +737,7 @@ export function EntityMapPage() {
           onClose={() => setWater(null)}
         />
       )}
-      {other != null && (grid || !waterAt) && <EntityDrawer key={other} id={other} nameOf={nameOf} onClose={close} onPick={pick} />}
+      {other != null && (grid || !waterAt) && !(focus && selected != null && (!type || hides(type))) && <EntityDrawer key={other} id={other} nameOf={nameOf} onClose={close} onPick={pick} />}
     </div>
   );
 }
