@@ -1,0 +1,50 @@
+{
+  "for": "Notranja stran za občino. Vidijo jo samo njena skupina in skrbniki.",
+  "nav": {
+    "label": "Strani: {{name}}",
+    "overview": "Pregled",
+    "forecasts": "Napovedi",
+    "dashboards": "Nadzorne plošče"
+  },
+  "quantity": {
+    "water_level": "vodostaj",
+    "discharge": "pretok",
+    "pm10": "PM10",
+    "pm2_5": "PM2,5"
+  },
+  "overview": {
+    "lead_zero": "Kaj se zdaj dogaja v občini.",
+    "lead_one": "Kaj se zdaj dogaja v občini in v sosednji: {{neighbours}}.",
+    "lead_two": "Kaj se zdaj dogaja v občini in v sosednjih: {{neighbours}}.",
+    "lead_few": "Kaj se zdaj dogaja v občini in v sosednjih: {{neighbours}}.",
+    "lead_other": "Kaj se zdaj dogaja v občini in v sosednjih: {{neighbours}}.",
+    "warnings": "Opozorila",
+    "noWarnings": "Tu zdaj ni opozoril in napovedi jih ne pričakujejo.",
+    "allWarnings": "Vsa opozorila v državi",
+    "partMissing": "Vsega ni bilo mogoče naložiti, zato tu morda kaj manjka.",
+    "rivers": "Reke in potoki zdaj",
+    "noRivers": "Tu ni podatkov z nobene vodomerne postaje.",
+    "air": "Prašni delci v zraku zdaj",
+    "noAir": "Tu ni podatkov o prašnih delcih.",
+    "events": "Dogodki zadnjih 24 ur",
+    "noEvents": "Tu ne vemo za nobenega.",
+    "silent": "Postaje, ki so utihnile",
+    "noSilent": "Nobena. Vse postaje, ki jih tu spremljamo, pošiljajo podatke.",
+    "noStations": "Tu še ne spremljamo nobene postaje.",
+    "since": "od {{time}}",
+    "more_one": "In še {{count}}.",
+    "more_two": "In še {{count}}.",
+    "more_few": "In še {{count}}.",
+    "more_other": "In še {{count}}."
+  },
+  "forecasts": {
+    "lead": "Napovedi za kraje v občini in ob njej. Črte naprej je izračunal model, niso izmerjene; pas pokaže, za koliko se lahko zmoti.",
+    "none": "Za tukajšnje kraje še ni napovedi.",
+    "about": "O tem modelu",
+    "everywhere": "Te številke veljajo za vse kraje, ki jih model napoveduje, ne samo za tukajšnje."
+  },
+  "dashboards": {
+    "lead": "Nadzorne plošče, izbrane za to občino.",
+    "none": "Nobena nadzorna plošča še ni izbrana."
+  }
+}

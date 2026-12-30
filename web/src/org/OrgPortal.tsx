@@ -1,0 +1,90 @@
+// The portal of an organisation, such as a municipality: its name and emblem, a navigation of its own, and pages that
+// show only what lies there and beside it. For its members and admins; everybody else is told that there is no such page.
+import { Suspense, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { NavLink, Route, Routes, useParams } from 'react-router';
+
+import { ApiError } from '../api/client';
+import { useMapBase, type MapBase } from '../api/queries';
+import { TabName } from '../components/TabName';
+import { Answer, Loading } from '../components/states';
+import i18n from '../i18n';
+import en from '../i18n/locales/org/en.json';
+import sl from '../i18n/locales/org/sl.json';
+import { NotFound } from '../pages/NotFound';
+import { useOrgAnswer, type OrgAnswer } from './api';
+import { OrgContext, type Area, type Org } from './context';
+import css from './org.module.css';
+import { ORG_PAGES, type OrgPage } from './pages';
+
+for (const [lang, words] of [['en', en], ['sl', sl]] as const) i18n.addResourceBundle(lang, 'translation', { org: words }, true, false);
+
+/** The pages of an organisation: the first, and those of its modules that there are, in its order. */
+export const pagesOf = (modules: string[]): OrgPage[] => [
+  ...ORG_PAGES.filter((p) => !p.module),
+  ...modules.flatMap((m) => ORG_PAGES.filter((p) => p.module === m)),
+];
+
+/** The answer with the outlines of the neighbours, which the map of the country has. */
+export function orgOf(answer: OrgAnswer, base: MapBase): Org {
+  const outline = new Map(base.municipalities.map((m) => [m.entity_id, m.geometry as Area['geometry']]));
+  return {
+    slug: answer.slug,
+    name: answer.title,
+    emblem: answer.emblem,
+    municipality: { ...answer.municipality, geometry: answer.border },
+    neighbours: answer.neighbours.flatMap((n) => {
+      const geometry = outline.get(n.entity_id);
+      return geometry ? [{ ...n, geometry }] : [];
+    }),
+    box: answer.bbox,
+    around: answer.bbox_around,
+    dashboards: answer.dashboards,
+  };
+}
+
+export function OrgPortal() {
+  const { slug = '' } = useParams();
+  const answer = useOrgAnswer(slug);
+  const base = useMapBase();
+  if (answer.error instanceof ApiError && answer.error.status === 404) return <NotFound />;
+  return <Answer query={answer}>{(a) => <Answer query={base}>{(b) => <Frame answer={a} base={b} />}</Answer>}</Answer>;
+}
+
+function Frame({ answer, base }: { answer: OrgAnswer; base: MapBase }) {
+  const { t } = useTranslation();
+  const org = useMemo(() => orgOf(answer, base), [answer, base]);
+  const pages = pagesOf(answer.modules);
+  const root = `/org/${encodeURIComponent(org.slug)}`;
+  return (
+    <OrgContext value={org}>
+      <TabName name={org.name} />
+      <div className={css.portal}>
+      <header className={css.head}>
+        {org.emblem && <img className={css.emblem} src={org.emblem.url} alt={org.emblem.alt} />}
+        <div>
+          <h1>{org.name}</h1>
+          <p>{t('org.for')}</p>
+        </div>
+      </header>
+      <nav className={css.nav} aria-label={t('org.nav.label', { name: org.name })}>
+        <ul>
+          {pages.map((p) => (
+            <li key={p.path}>
+              <NavLink to={p.path ? `${root}/${p.path}` : root} end={p.path === ''}>
+                {t(p.label)}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <Suspense fallback={<Loading />}>
+        <Routes>
+          {pages.map(({ path, Page }) => (path === '' ? <Route key="first" index element={<Page />} /> : <Route key={path} path={path} element={<Page />} />))}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
+      </div>
+    </OrgContext>
+  ); // prettier-ignore
+}

@@ -66,7 +66,7 @@ export function DashboardsPage() {
   );
 }
 
-function Card({ to, title, about, draft, children }: {
+export function Card({ to, title, about, draft, children }: {
   to: string;
   title: string;
   about?: string | null;
