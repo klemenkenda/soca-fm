@@ -106,7 +106,10 @@
     },
     "back": "Back to the overview",
     "around": "with the neighbours",
-    "barNote": "Bar: how much of ARSO's first high-water mark that is."
+    "barNote": "Bar: how much of ARSO's first high-water mark that is.",
+    "bikes": "free bicycles: {{n}}",
+    "spaces": "free parking spaces: {{n}}",
+    "diesel": "diesel: €{{price}}/l"
   },
   "happening": {
     "ahead": "Now and ahead",

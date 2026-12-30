@@ -21,10 +21,12 @@ import page from '../../pages/page.module.css';
 import { useOrgSensors } from '../api';
 import { useOrg } from '../context';
 import { useFocus } from '../maps/focusOf';
-import { COLOUR, inOrder, lacking, MARK, shortOwner, STATES, toLookAt, type Measurement, type Sensors as Found, type State, type Station } from './data';
+import { COLOUR, inOrder, lacking, MARK, says, shortOwner, STATES, toLookAt, whatOf, type Measurement, type Sensors as Found, type State, type Station, type What } from './data';
 import css from './sensors.module.css';
 
 const NONE: never[] = [];
+/** More places than this are searched. */
+const MANY = 12;
 
 function useNameOf() {
   const { i18n } = useTranslation();
@@ -205,7 +207,20 @@ function Places({ data }: { data: Found }) {
   const focus = useMemo(() => (data.area === 'around' ? { ...own, box: org.around, clear: true } : own), [own, org, data.area]);
   const [only, setOnly] = useState<State | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
-  const shown = useMemo(() => inOrder(data.stations, lang).filter((s) => !only || s.state === only), [data.stations, only, lang]);
+  const [words, setWords] = useState('');
+  const [what, setWhat] = useState<What | ''>('');
+  const kinds = useMemo(() => {
+    const n = new Map<What, number>();
+    for (const s of data.stations) n.set(whatOf(s), (n.get(whatOf(s)) ?? 0) + 1);
+    return [...n].sort((a, b) => b[1] - a[1]);
+  }, [data.stations]);
+  // of what is looked for; the sentence above the numbers is of all
+  const found = useMemo(
+    () => inOrder(data.stations, lang).filter((s) => (!what || whatOf(s) === what) && says(words, [placeName(s.name, t), ...s.series.map((x) => x.quantity_name)])),
+    [data.stations, what, words, lang, t],
+  );
+  const shown = useMemo(() => found.filter((s) => !only || s.state === only), [found, only]);
+  const count = (state: State) => found.filter((s) => s.state === state).length;
   const dots: Dot[] = useMemo(
     () =>
       // the last drawn lies on top: what needs a look
@@ -233,17 +248,36 @@ function Places({ data }: { data: Found }) {
             ? t('orgSensors.calm')
             : t('orgSensors.well', { count: of, n: formatNumber(of, lang) })}
       </p>
+      {of > MANY && (
+        <div className={css.search}>
+          <label>
+            {t('orgSensors.search')}
+            <input type="search" value={words} onChange={(e) => setWords(e.target.value)} />
+          </label>
+          <label>
+            {t('orgSensors.kind')}
+            <select value={what} onChange={(e) => setWhat(e.target.value as What | '')}>
+              <option value="">{t('orgSensors.all')}</option>
+              {kinds.map(([k, n]) => (
+                <option key={k} value={k}>
+                  {t(`orgSensors.kinds.${k}`)} ({formatNumber(n, lang)})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       <div className={css.tiles} role="group" aria-label={t('orgSensors.how')}>
         {STATES.map((s) => (
           <button
             key={s}
             type="button"
             aria-pressed={only === s}
-            disabled={data.totals[s] === 0 && only !== s}
+            disabled={count(s) === 0 && only !== s}
             onClick={() => setOnly((o) => (o === s ? null : s))}
           >
             <StateIcon state={MARK[s]} size={20} />
-            <b>{formatNumber(data.totals[s], lang)}</b>
+            <b>{formatNumber(count(s), lang)}</b>
             <span>{t(`orgSensors.state.${s}`)}</span>
             <small>{t(`orgSensors.means.${s}`)}</small>
           </button>

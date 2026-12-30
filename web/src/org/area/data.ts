@@ -51,6 +51,24 @@ const KINDS: [Kind, string[]][] = [
   ['weather', ['air_temperature', 'precipitation', 'wind_speed']],
 ];
 
+/** What a city has at every corner, by the type of the place: on the board one line tells it, marks of it would cover the map. */
+export const AT_CORNERS: Record<string, 'bikes' | 'fuel' | 'parking' | 'charging'> = { bike_station: 'bikes', fuel_station: 'fuel', car_park: 'parking', charging_site: 'charging' };
+/** A litre of fuel is never this cheap: such a price stands for one that was not reported. */
+const NO_PRICE = 0.5;
+
+/** The free bicycles and parking spaces of the municipality together, and what diesel costs there; null where nothing tells it. */
+export function cornersOf(stations: OrgStation[], own: number): { bikes: number | null; spaces: number | null; diesel: [number, number] | null } {
+  const values = (type: string, fits: (s: OrgStation['series'][number]) => boolean) =>
+    stations.flatMap((p) => (p.type !== type || p.municipality_id !== own ? [] : p.series.flatMap((s) => (fits(s) && s.last_value != null && s.state !== 'off' && s.state !== 'silent' ? [s.last_value] : []))));
+  const sum = (list: number[]) => (list.length > 0 ? list.reduce((a, b) => a + b, 0) : null);
+  const prices = values('fuel_station', (s) => s.variable === 'price_dizel').filter((v) => v > NO_PRICE);
+  return {
+    bikes: sum(values('bike_station', (s) => s.quantity === 'bikes_available')),
+    spaces: sum(values('car_park', (s) => s.quantity === 'vacant_spaces')),
+    diesel: prices.length > 0 ? [Math.min(...prices), Math.max(...prices)] : null,
+  };
+}
+
 /** The newest value of each quantity; of several series of one, such as the two directions of a road, `join` tells what they are together. */
 export function valuesOf(station: OrgStation, now: number, bad: (value: number, unit: string | null, quantity: string) => boolean): Value[] {
   const by = new Map<string, Value[]>();
@@ -113,7 +131,7 @@ export function usePlaces() {
   const places = useMemo(() => {
     const bad = (value: number, unit: string | null, q: string) => impossible(value, unit, quantities.data?.get(q));
     const own = (sensors.data?.stations ?? []).flatMap((s): Place[] => {
-      if (s.state === 'off') return [];
+      if (s.state === 'off' || s.type in AT_CORNERS) return [];
       const values = valuesOf(s, minute, bad);
       return [{ id: s.entity_id, name: s.name, lon: s.lon, lat: s.lat, kind: kindOf(s), values, silent: s.state === 'silent' || values.length === 0, own: s.municipality_id === org.municipality.entity_id, above: null }];
     });

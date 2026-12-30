@@ -15,9 +15,10 @@ import { ageSeconds, formatAge, formatNumber, formatUnit } from '../../format';
 import { useNow } from '../../hooks';
 import { groupOfImportant } from '../../important';
 import { placeName } from '../../placeName';
+import type { OrgStation } from '../api';
 import css from './area.module.css';
 import type { Item } from './AreaMap';
-import { OLD_S, waterColour, type Kind, type Place, type Value, type Water, type Way } from './data';
+import { cornersOf, OLD_S, waterColour, type Kind, type Place, type Value, type Water, type Way } from './data';
 
 const BOLT = 'M13 2 5 13.500h5.500L9.500 22 19 9.500h-6z';
 /** Of what a place sends, what its card says, in this order. */
@@ -65,12 +66,19 @@ const freshOf = (p: Place, now: number): Value[] =>
   SAID[p.kind].flatMap((q) => p.values.find((v) => v.quantity === q && ageSeconds(v.ts, now) <= OLD_S) ?? []).slice(0, MOST[p.kind]);
 
 /** Air, weather and roads of the municipality itself, as a list beside the map. */
-export function Besides({ places }: { places: Place[] }) {
+export function Besides({ places, stations, own }: { places: Place[]; stations: OrgStation[]; own: number }) {
   const { t, i18n } = useTranslation();
   const now = useNow();
   const lang = i18n.language;
   const rows = BESIDES.flatMap(([kind, most]) => places.filter((p) => p.own && p.kind === kind && freshOf(p, now).length > 0).slice(0, most));
-  if (rows.length === 0) return null;
+  const { bikes, spaces, diesel } = cornersOf(stations, own);
+  const price = (v: number) => formatNumber(v, lang, 2);
+  const corners = [
+    bikes !== null && t('org.board.bikes', { n: formatNumber(bikes, lang) }),
+    spaces !== null && t('org.board.spaces', { n: formatNumber(spaces, lang) }),
+    diesel && t('org.board.diesel', { price: [...new Set(diesel.map(price))].join('–') }),
+  ].filter((x) => x);
+  if (rows.length + corners.length === 0) return null;
   return (
     <section className={css.part} aria-label={t('org.board.here')}>
       <h2>{t('org.board.here')}</h2>
@@ -92,6 +100,11 @@ export function Besides({ places }: { places: Place[] }) {
             </span>
           </li>
         ))}
+        {corners.length > 0 && (
+          <li>
+            <small>{corners.join(' · ')}</small>
+          </li>
+        )}
       </ul>
     </section>
   );

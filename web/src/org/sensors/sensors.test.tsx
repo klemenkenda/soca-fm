@@ -73,6 +73,23 @@ test('a state chosen above leaves only its places', async () => {
   expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(3);
 });
 
+test('of many places those are found that are looked for, by name, by what they measure and by kind', async () => {
+  const many = Array.from({ length: 14 }, (_, i) => station(100 + i, `Stand ${i}`, 'works', [series(200 + i, 'Free bicycles', 'works', { quantity: 'bikes_available' })], { type: 'bike_station' }));
+  stubApi({ ...TABLE, 'GET /api/v1/org/example/sensors': { body: answer([...STATIONS, ...many]) } });
+  await renderApp('/org/example/sensors');
+  const names = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+  const search = await screen.findByRole('searchbox', { name: 'Search by name or measurement' });
+  await userEvent.type(search, 'brid');
+  expect(names()).toEqual(['Bridge']);
+  await userEvent.clear(search);
+  await userEvent.type(search, 'pm10');
+  expect(names()).toEqual(['School']);
+  await userEvent.clear(search);
+  await userEvent.selectOptions(screen.getByRole('combobox', { name: 'What it measures' }), 'bikes');
+  expect(names()).toHaveLength(14);
+  expect(screen.getByRole('button', { name: /^0 ?Silent/ })).toBeDisabled();
+});
+
 test('who may not see the alerts sees the states; no places and all well are said in words', async () => {
   stubApi({ ...TABLE, 'GET /api/v1/org/example/sensors': { body: answer(STATIONS, false) } });
   const first = await renderApp('/org/example/sensors');

@@ -47,7 +47,7 @@
     "own": "Ta občina",
     "around": "S sosednjimi občinami",
     "none": "Tu ni merilnega mesta, ki bi ga smeli videti.",
-    "nobody": "V tem stanju ni nobenega mesta.",
+    "nobody": "Takega merilnega mesta ni.",
     "all": "Vsa",
     "at": "Stanje: {{time}}",
     "mapOf": "Zemljevid merilnih mest",
@@ -104,7 +104,22 @@
     "usual": "običajno na {{every}}",
     "alerts": "Odprta opozorila o podatkih",
     "alertSince": "{{title}}, od {{time}}",
-    "openPlace": "Odpri mesto"
+    "openPlace": "Odpri mesto",
+    "search": "Išči po imenu ali meritvi",
+    "kind": "Kaj meri",
+    "kinds": {
+      "gauge": "Reke in potoki",
+      "water": "Kakovost vode",
+      "air": "Zrak",
+      "weather": "Vreme",
+      "road": "Promet",
+      "ground": "Podtalnica",
+      "bikes": "Kolesa",
+      "fuel": "Bencinski servisi",
+      "parking": "Parkirišča",
+      "charging": "Polnilnice",
+      "other": "Drugo"
+    }
   },
   "orgSources": {
     "lead": "Čigavi so podatki v tem portalu in pod kakšnimi pogoji se smejo uporabljati. Našteto je, kar meri ali se dogaja v občini ali pri sosedah, in to, iz česar črpajo strani portala. Česar ni že več kot dve leti, tu ni.",
